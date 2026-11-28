@@ -8,11 +8,13 @@ Rectangle {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+    readonly property color composerBackground: themeManager ? themeManager.value("chat.composer_background", themeManager.value("background.surface", "#1B2935")) : "#1B2935"
+    readonly property color composerText: themeManager ? themeManager.value("chat.composer_text", "#F4F6F8") : "#F4F6F8"
 
     height: inputFrame.height + units.gu(3) +
             (root.statusText !== "" ? units.gu(2.5) : 0) +
             (root.contextLabel !== "" ? units.gu(2.5) : 0)
-    color: root.themeManager ? root.themeManager.value("background.surface", "#1B2935") : "#1b2935"
+    color: root.composerBackground
 
     signal sendRequested(string message)
     signal attachRequested(string caption)
@@ -130,8 +132,8 @@ Rectangle {
         }
 
         clip: true
-        radius: units.gu(2)
-        color: "#263744"
+        radius: units.gu(root.themeManager ? root.themeManager.value("components.corner_radius", 1.5) : 1.5)
+        color: root.composerBackground
 
         Rectangle {
             id: attachButton
@@ -183,8 +185,8 @@ Rectangle {
                 bottomMargin: units.gu(1)
             }
 
-            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
-            selectionColor: "#477fa0"
+            color: root.composerText
+            selectionColor: root.themeManager ? root.themeManager.value("components.selection", "#477FA0") : "#477fa0"
             font.pixelSize: units.gu(1.8 * root.themeTextScale)
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
