@@ -6,6 +6,10 @@ import QtGraphicalEffects 1.0
 Item {
     id: root
 
+    property var themeManager
+    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+
     property var roomsModel
     property string selectedRoom: ""
     // Active MatrixRTC memberships indexed by room ID.
@@ -804,6 +808,8 @@ Item {
             // -------------------------------------------------
 
             Text {
+
+                font.family: root.themeFontFamily
                 anchors {
                     left: parent.left
                     leftMargin: units.gu(2)
@@ -814,9 +820,9 @@ Item {
                 visible: entryRowType === "section"
 
                 text: entryName
-                color: "#91a4b5"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
 
-                font.pixelSize: units.gu(1.4)
+                font.pixelSize: units.gu(1.4 * root.themeTextScale)
                 font.bold: true
             }
 
@@ -856,15 +862,17 @@ Item {
                     // -----------------------------------------
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         width: units.gu(2)
                         height: units.gu(6)
 
                         visible: entryRowType === "space"
 
                         text: entryExpanded ? "▾" : "▸"
-                        color: "#b4c4d1"
+                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b4c4d1"
 
-                        font.pixelSize: units.gu(2)
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
 
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -923,11 +931,13 @@ Item {
                                 width: roomAvatarImage.width
                                 height: roomAvatarImage.height
                                 radius: width / 2
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             }
                         }
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             visible:
@@ -938,7 +948,7 @@ Item {
                                   entryKind === "dm" ? "●" :
                                   entryAvatar
 
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             font.bold: true
 
                             font.pixelSize:
@@ -1018,6 +1028,8 @@ Item {
                             }
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 id: avatarUnreadBadgeText
 
                                 anchors.centerIn: parent
@@ -1026,9 +1038,9 @@ Item {
                                     ? "99+"
                                     : String(entryUnreadCount)
 
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.bold: true
-                                font.pixelSize: units.gu(1.15)
+                                font.pixelSize: units.gu(1.15 * root.themeTextScale)
                             }
                         }
 
@@ -1051,10 +1063,12 @@ Item {
                         spacing: units.gu(0.5)
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             width: parent.width
 
                             text: entryName
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
 
                             font.bold: true
                             font.pixelSize:
@@ -1116,13 +1130,15 @@ Item {
                             }
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 width: parent.width -
                                        (entryHasOngoingCall
                                         ? units.gu(1.5)
                                         : 0)
 
                                 text: entryPreview
-                                color: "#9aabba"
+                                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
 
                                 font.pixelSize:
                                     entryDepth === 0
