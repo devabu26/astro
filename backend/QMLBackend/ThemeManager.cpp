@@ -7,6 +7,29 @@
 #include <QUrl>
 #include <QDebug>
 
+
+namespace {
+
+QVariantMap defaultThemeValues()
+{
+    return {
+        {"text.primary", "#F4F6F8"},
+        {"text.secondary", "#A8B7C5"},
+        {"text.font_family", "Ubuntu"},
+        {"text.body_size", 1.8},
+        {"text.small_size", 1.3},
+        {"text.heading_size", 2.8},
+        {"background.page", "#101820"},
+        {"background.surface", "#1B2935"},
+        {"background.surface_raised", "#223342"},
+        {"header.background", "#1B2935"},
+        {"header.text", "#F4F6F8"},
+        {"header.icon", "#F4F6F8"}
+    };
+}
+
+} // namespace
+
 ThemeManager::ThemeManager(QObject *parent)
     : QObject(parent)
 {
