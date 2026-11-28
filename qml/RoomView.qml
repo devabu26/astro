@@ -299,6 +299,9 @@ Item {
     }
 
     property var backend
+    property var themeManager
+    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
 
     property string openMessageActionsId: ""
     property var activeMessageBubble: null
@@ -1858,7 +1861,7 @@ Item {
         id: conversation
 
         anchors.fill: parent
-        color: "#101820"
+        color: root.themeManager ? root.themeManager.value("background.page", "#101820") : "#101820"
 
         Item {
             anchors.fill: parent
@@ -1886,7 +1889,7 @@ Item {
                     width: parent.width
                     height: units.gu(8)
 
-                    color: "#1b2935"
+                    color: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
                     z: 10
 
                     // Back button on narrow layouts.
