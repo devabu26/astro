@@ -1290,7 +1290,7 @@ Item {
                         font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "‹"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(4 * root.themeTextScale)
                     }
 
@@ -1314,7 +1314,7 @@ Item {
                         font.family: root.themeFontFamily
                         width: parent.width
                         text: root.roomName || "Voice call"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
                         elide: Text.ElideRight
@@ -1325,7 +1325,7 @@ Item {
                         font.family: root.themeFontFamily
                         width: parent.width
                         text: "MatrixRTC"
-                        color: "#91a4b5"
+                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                         font.pixelSize: units.gu(1.3 * root.themeTextScale)
                     }
                 }
@@ -1399,7 +1399,7 @@ Item {
                             (root.participants.length === 1
                              ? " participant"
                              : " participants")
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                     font.pixelSize: units.gu(2.4 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
@@ -1554,7 +1554,7 @@ Item {
                                   : (modelData.name ||
                                      modelData.identity ||
                                      "Participant")
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             style: Text.Outline
                             styleColor: "#80000000"
@@ -1613,7 +1613,7 @@ Item {
                                                 modelData.name
                                             )
                                         )
-                                    color: "white"
+                                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                     font.pixelSize: parent.parent.avatarSize * 0.38
                                     font.bold: true
                                     visible: !participantAvatarMask.visible
@@ -1638,7 +1638,7 @@ Item {
                                         width: participantAvatarMask.width
                                         height: participantAvatarMask.height
                                         radius: width / 2
-                                        color: "white"
+                                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                     }
                                     cached: true
                                     visible: participantAvatarImage.status === Image.Ready
@@ -1656,7 +1656,7 @@ Item {
                                         parent.parent.participantIdentity,
                                         modelData.name
                                     )
-                                    color: "white"
+                                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                     font.pixelSize: units.gu(2 * root.themeTextScale)
                                 }
 
@@ -1709,7 +1709,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted ? "×" : "●"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -1718,7 +1718,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted ? "Muted" : "Mic"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -1749,7 +1749,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.videoStarted ? "●" : "○"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -1761,7 +1761,7 @@ Item {
                                       ? "Camera"
                                       : (root.nativeCameraRunning
                                          ? "Camera on" : "Starting…")
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -1787,7 +1787,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "⌃"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
@@ -1815,7 +1815,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.screenShareStarted ? "●" : "▣"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -1824,7 +1824,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.screenShareStarted ? "Sharing" : "Share"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -1854,7 +1854,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "⟳"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -1863,7 +1863,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Flip"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -1893,7 +1893,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "📞"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -1902,7 +1902,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Join Call"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -1933,7 +1933,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "×"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(3 * root.themeTextScale)
                             }
 
@@ -1942,7 +1942,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Leave Call"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -1972,7 +1972,7 @@ Item {
                               : root.callActive
                                 ? "Audio connected"
                                 : "Not in a call"
-                    color: "#91a4b5"
+                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                     font.pixelSize: units.gu(1.3 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -2006,7 +2006,7 @@ Item {
                 id: cameraResolutionHeading
                 width: parent.width
                 text: "Available camera resolutions"
-                color: "white"
+                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                 font.bold: true
                 font.pixelSize: units.gu(1.7 * root.themeTextScale)
             }
@@ -2017,7 +2017,7 @@ Item {
                 width: parent.width
                 visible: root.cameraResolutions.length === 0
                 text: "No preview sizes reported by this camera."
-                color: "#b8c8d4"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8c8d4"
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.3 * root.themeTextScale)
             }
@@ -2055,7 +2055,7 @@ Item {
                               (root.cameraResolutionWidth === resolutionWidth &&
                                root.cameraResolutionHeight === resolutionHeight
                                ? "Selected ✓" : "Select")
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(1.35 * root.themeTextScale)
                     }
 
@@ -2075,7 +2075,7 @@ Item {
                 text: root.videoStarted
                       ? "Selecting a size restarts outgoing video."
                       : "Sizes are specific to this camera."
-                color: "#b8c8d4"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8c8d4"
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.15 * root.themeTextScale)
             }
@@ -2119,7 +2119,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: "Share your screen"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                     font.pixelSize: units.gu(2.3 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
@@ -2130,7 +2130,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: "Would you also like to share audio playing on this device? Your microphone setting is unchanged."
-                    color: "#b8c7d3"
+                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8c7d3"
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
