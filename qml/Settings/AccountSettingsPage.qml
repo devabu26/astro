@@ -6,6 +6,7 @@ Item {
     id: root
 
     property var backend
+    property var themeManager
 
     property string matrixUserId: ""
     property string matrixDisplayName: ""
@@ -179,8 +180,8 @@ Item {
         Rectangle {
             width: parent.width
             height: Math.max(units.gu(17), accountProfileContent.height + units.gu(4))
-            radius: units.gu(2)
-            color: "#1b2935"
+            radius: units.gu(root.themeManager ? root.themeManager.value("components.corner_radius", 1.5) : 2)
+            color: root.themeManager ? root.themeManager.value("background.surface", "#1B2935") : "#1b2935"
 
             Row {
                 id: accountProfileContent
@@ -199,8 +200,10 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: width / 2
-                        color: "#344451"
+                        radius: root.themeManager && root.themeManager.value("avatars.radius", "circle") === "square" ? 0
+                              : root.themeManager && root.themeManager.value("avatars.radius", "circle") === "rounded" ? units.gu(2)
+                              : width / 2
+                        color: root.themeManager ? root.themeManager.value("navigation.avatar_background", "#526575") : "#344451"
                         clip: true
 
                         Image {
