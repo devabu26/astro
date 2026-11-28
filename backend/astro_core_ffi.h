@@ -176,6 +176,23 @@ char *astro_matrix_get_account_profile_json(
     char **error_out
 );
 
+/* Matrix account profile editing: 1 success, -1 error. */
+int32_t astro_matrix_set_account_display_name(
+    AstroMatrixClient *handle,
+    const char *display_name,
+    char **error_out
+);
+int32_t astro_matrix_upload_account_avatar(
+    AstroMatrixClient *handle,
+    const char *file_path,
+    const char *content_type,
+    char **error_out
+);
+int32_t astro_matrix_remove_account_avatar(
+    AstroMatrixClient *handle,
+    char **error_out
+);
+
 char *astro_matrix_get_devices_json(
     AstroMatrixClient *handle,
     char **error_out
