@@ -7,18 +7,23 @@ Item {
     id: root
 
     property var backend
+    property var themeManager
     property var notificationPreferences
     signal backRequested()
 
     property string selectedCategory: ""
     property bool wideLayout: width >= units.gu(90)
 
-    readonly property color pageColor: "#101820"
-    readonly property color panelColor: "#1b2935"
-    readonly property color raisedColor: "#223342"
+    readonly property color pageColor: themeManager ? themeManager.value("background.page", "#101820") : "#101820"
+    readonly property color panelColor: themeManager ? themeManager.value("header.background", "#1B2935") : "#1B2935"
+    readonly property color raisedColor: themeManager ? themeManager.value("background.surface_raised", "#223342") : "#223342"
     readonly property color accentColor: "#a78bfa"
-    readonly property color primaryText: "#f4f6f8"
-    readonly property color secondaryText: "#a8b7c5"
+    readonly property color primaryText: themeManager ? themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
+    readonly property color secondaryText: themeManager ? themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+    readonly property string themeFont: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+    readonly property real bodyTextSize: themeManager ? themeManager.value("text.body_size", 1.8) : 1.8
+    readonly property real smallTextSize: themeManager ? themeManager.value("text.small_size", 1.3) : 1.3
+    readonly property real headingTextSize: themeManager ? themeManager.value("text.heading_size", 2.8) : 2.8
 
     property var categories: [
         { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
@@ -126,7 +131,7 @@ Item {
                               || root.wideLayout
                               ? "Settings" : root.selectedCategory
                         color: root.primaryText
-                        font.pixelSize: units.gu(2.5)
+                        font.pixelSize: units.gu(root.headingTextSize)
                         font.bold: true
                     }
 
@@ -136,7 +141,7 @@ Item {
                         text: root.categorySubtitle(
                                   root.selectedCategory)
                         color: root.secondaryText
-                        font.pixelSize: units.gu(1.35)
+                        font.pixelSize: units.gu(root.smallTextSize)
                     }
                 }
             }
@@ -202,7 +207,7 @@ Item {
                                     root.selectedCategory === modelData.name
                                     ? 1 : 0
 
-                                border.color: "#6554a4"
+                                border.color: root.accentColor
 
                                 Row {
                                     anchors.fill: parent
@@ -238,7 +243,7 @@ Item {
                                             width: parent.width
                                             text: modelData.name
                                             color: root.primaryText
-                                            font.pixelSize: units.gu(1.8)
+                                            font.pixelSize: units.gu(root.bodyTextSize)
                                             font.bold:
                                                 root.selectedCategory === modelData.name
                                             elide: Text.ElideRight
@@ -248,7 +253,7 @@ Item {
                                             width: parent.width
                                             text: modelData.subtitle
                                             color: root.secondaryText
-                                            font.pixelSize: units.gu(1.3)
+                                            font.pixelSize: units.gu(root.smallTextSize)
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -270,7 +275,7 @@ Item {
                     width: 1
                     height: parent.height
                     anchors.right: parent.right
-                    color: "#30414e"
+                    color: root.raisedColor
                 }
             }
 
@@ -301,7 +306,7 @@ Item {
                         Text {
                             text: root.selectedCategory
                             color: root.primaryText
-                            font.pixelSize: units.gu(2.8)
+                            font.pixelSize: units.gu(root.headingTextSize)
                             font.bold: true
                             visible: root.selectedCategory !== ""
                                      && root.selectedCategory !== "About Astro"
@@ -311,7 +316,7 @@ Item {
                             text: root.categorySubtitle(
                                       root.selectedCategory)
                             color: root.secondaryText
-                            font.pixelSize: units.gu(1.6)
+                            font.pixelSize: units.gu(root.bodyTextSize)
                             visible: root.selectedCategory !== ""
                                      && root.selectedCategory !== "About Astro"
                         }
