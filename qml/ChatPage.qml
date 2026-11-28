@@ -1244,6 +1244,7 @@ function loadRooms(json, finished) {
 
                     RoomNavigator {
                         id: roomNavigator
+                        themeManager: root.themeManager
 
                         width: parent.width
 
