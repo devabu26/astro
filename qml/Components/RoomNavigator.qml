@@ -848,7 +848,7 @@ Item {
 
                 color: root.selectedRoom === entryName &&
                        entryRowType !== "space"
-                       ? "#293c4c"
+                       ? (root.themeManager ? root.themeManager.value("navigation.selected_background", "#223342") : "#293c4c")
                        : "transparent"
 
                 Row {
@@ -1074,7 +1074,9 @@ Item {
                             width: parent.width
 
                             text: entryName
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.selectedRoom === entryName && entryRowType !== "space"
+                                   ? (root.themeManager ? root.themeManager.value("navigation.selected_text", "#F4F6F8") : "white")
+                                   : (root.themeManager ? root.themeManager.value("navigation.text", "#A8B7C5") : "white")
 
                             font.bold: true
                             font.pixelSize:
