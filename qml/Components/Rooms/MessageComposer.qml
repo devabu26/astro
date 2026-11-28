@@ -5,10 +5,14 @@ import Lomiri.Components 1.3
 Rectangle {
     id: root
 
+    property var themeManager
+    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+
     height: inputFrame.height + units.gu(3) +
             (root.statusText !== "" ? units.gu(2.5) : 0) +
             (root.contextLabel !== "" ? units.gu(2.5) : 0)
-    color: "#1b2935"
+    color: root.themeManager ? root.themeManager.value("background.surface", "#1B2935") : "#1b2935"
 
     signal sendRequested(string message)
     signal attachRequested(string caption)
@@ -144,10 +148,12 @@ Rectangle {
             color: attachMouse.pressed ? "#40596b" : "transparent"
 
             Text {
+
+                font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "+"
-                color: "#b8cbd8"
-                font.pixelSize: units.gu(3)
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8cbd8"
+                font.pixelSize: units.gu(3 * root.themeTextScale)
             }
 
             MouseArea {
@@ -177,9 +183,9 @@ Rectangle {
                 bottomMargin: units.gu(1)
             }
 
-            color: "white"
+            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
             selectionColor: "#477fa0"
-            font.pixelSize: units.gu(1.8)
+            font.pixelSize: units.gu(1.8 * root.themeTextScale)
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
             readOnly: root.sending || root.attachmentBusy
@@ -201,11 +207,13 @@ Rectangle {
             }
 
             Text {
+
+                font.family: root.themeFontFamily
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(0.5)
                 text: "Also write a message…"
                 color: "#91a4b2"
-                font.pixelSize: units.gu(1.8)
+                font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 verticalAlignment: Text.AlignVCenter
 
                 visible: messageInput.text.length === 0
@@ -230,10 +238,12 @@ Rectangle {
             color: clipboardMouse.pressed ? "#40596b" : "transparent"
 
             Text {
+
+                font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "▤"
-                color: "#b8cbd8"
-                font.pixelSize: units.gu(2.5)
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8cbd8"
+                font.pixelSize: units.gu(2.5 * root.themeTextScale)
             }
 
             MouseArea {
@@ -249,6 +259,8 @@ Rectangle {
     }
 
     Text {
+
+        font.family: root.themeFontFamily
         id: contextLabelText
 
         anchors {
@@ -260,8 +272,8 @@ Rectangle {
 
         height: units.gu(2.2)
         text: root.contextLabel
-        color: "white"
-        font.pixelSize: units.gu(1.5)
+        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+        font.pixelSize: units.gu(1.5 * root.themeTextScale)
         font.bold: root.contextMode === "edit"
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
@@ -284,10 +296,12 @@ Rectangle {
         visible: root.contextLabel !== ""
 
         Text {
+
+            font.family: root.themeFontFamily
             anchors.centerIn: parent
             text: "×"
-            color: "white"
-            font.pixelSize: units.gu(2)
+            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+            font.pixelSize: units.gu(2 * root.themeTextScale)
         }
 
         MouseArea {
@@ -298,6 +312,8 @@ Rectangle {
     }
 
     Text {
+
+        font.family: root.themeFontFamily
         id: attachmentStatusLabel
 
         anchors {
@@ -310,8 +326,8 @@ Rectangle {
 
         height: units.gu(2.2)
         text: root.statusText
-        color: "#b8cbd8"
-        font.pixelSize: units.gu(1.4)
+        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8cbd8"
+        font.pixelSize: units.gu(1.4 * root.themeTextScale)
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         visible: root.statusText !== ""
@@ -359,10 +375,12 @@ Rectangle {
                              messageInput.selectionEnd ? 0.45 : 1
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: modelData.label
-                        color: "white"
-                        font.pixelSize: units.gu(1.5)
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
 
                     MouseArea {
@@ -415,12 +433,14 @@ opacity: root.currentMessage().trim().length > 0 &&
          ? 1 : 0.55
 
         Text {
+
+            font.family: root.themeFontFamily
             anchors.centerIn: parent
 
             text: "➤"
-            color: "white"
+            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
 
-            font.pixelSize: units.gu(2.5)
+            font.pixelSize: units.gu(2.5 * root.themeTextScale)
         }
 
         MouseArea {
