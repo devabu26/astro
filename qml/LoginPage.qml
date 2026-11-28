@@ -242,7 +242,7 @@ Item {
                           ? "Welcome back"
                           : "Welcome to Astro"
 
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                     font.pixelSize: units.gu(3 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
@@ -258,7 +258,7 @@ Item {
                           ? "Unlock your encrypted Astro storage to continue."
                           : "Create encrypted storage to protect your Matrix account data."
 
-                    color: "#9aabba"
+                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
                     font.pixelSize: units.gu(1.8 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -282,7 +282,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         text: "STORAGE PASSPHRASE"
-                        color: "#91a4b5"
+                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
@@ -309,7 +309,7 @@ Item {
                         visible: !root.existingStorage
 
                         text: "CONFIRM PASSPHRASE"
-                        color: "#91a4b5"
+                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
@@ -405,7 +405,7 @@ Item {
                 font.family: root.themeFontFamily
                 width: parent.width
                 text: "Connect to Matrix"
-                color: "white"
+                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                 font.pixelSize: units.gu(3 * root.themeTextScale)
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter
@@ -416,7 +416,7 @@ Item {
                 font.family: root.themeFontFamily
                 width: parent.width
                 text: "Sign in with your Matrix account."
-                color: "#9aabba"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -425,7 +425,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "HOMESERVER"
-                color: "#91a4b5"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -444,7 +444,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "USERNAME"
-                color: "#91a4b5"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -462,7 +462,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "PASSWORD"
-                color: "#91a4b5"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -572,7 +572,7 @@ Item {
                     width: parent.width
 
                     text: "Delete all Astro data?"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                     font.pixelSize: units.gu(2.5 * root.themeTextScale)
                     font.bold: true
 
@@ -587,7 +587,7 @@ Item {
 
                     text: "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone."
 
-                    color: "#c4ced6"
+                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#c4ced6"
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
 
                     horizontalAlignment: Text.AlignHCenter
