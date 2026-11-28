@@ -226,25 +226,28 @@ Item {
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "✦"
                     color: "#80b9e8"
-                    font.pixelSize: units.gu(8)
+                    font.pixelSize: units.gu(8 * root.themeTextScale)
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: root.existingStorage
                           ? "Welcome back"
                           : "Welcome to Astro"
 
                     color: "white"
-                    font.pixelSize: units.gu(3)
+                    font.pixelSize: units.gu(3 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width - units.gu(6)
                     anchors.horizontalCenter: parent.horizontalCenter
 
@@ -253,7 +256,7 @@ Item {
                           : "Create encrypted storage to protect your Matrix account data."
 
                     color: "#9aabba"
-                    font.pixelSize: units.gu(1.8)
+                    font.pixelSize: units.gu(1.8 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
                 }
@@ -273,10 +276,11 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
+            font.family: root.themeFontFamily
                         text: "STORAGE PASSPHRASE"
                         color: "#91a4b5"
                         font.bold: true
-                        font.pixelSize: units.gu(1.5)
+                        font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
 
                     TextField {
@@ -296,12 +300,13 @@ Item {
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         visible: !root.existingStorage
 
                         text: "CONFIRM PASSPHRASE"
                         color: "#91a4b5"
                         font.bold: true
-                        font.pixelSize: units.gu(1.5)
+                        font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
 
                     TextField {
@@ -331,6 +336,7 @@ Item {
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         width: parent.width
 
                         text: root.storageResult
@@ -338,7 +344,7 @@ Item {
                                ? "#75c995"
                                : "#91a4b5"
 
-                        font.pixelSize: units.gu(1.6)
+                        font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap
                     }
@@ -350,11 +356,12 @@ Item {
                         color: "transparent"
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "Clear local data"
                             color: "#e57373"
-                            font.pixelSize: units.gu(1.7)
+                            font.pixelSize: units.gu(1.7 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -387,27 +394,30 @@ Item {
             spacing: units.gu(2)
 
             Text {
+            font.family: root.themeFontFamily
                 width: parent.width
                 text: "Connect to Matrix"
                 color: "white"
-                font.pixelSize: units.gu(3)
+                font.pixelSize: units.gu(3 * root.themeTextScale)
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter
             }
 
             Text {
+            font.family: root.themeFontFamily
                 width: parent.width
                 text: "Sign in with your Matrix account."
                 color: "#9aabba"
-                font.pixelSize: units.gu(1.8)
+                font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
             }
 
             Text {
+            font.family: root.themeFontFamily
                 text: "HOMESERVER"
                 color: "#91a4b5"
                 font.bold: true
-                font.pixelSize: units.gu(1.5)
+                font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
 
             TextField {
@@ -421,10 +431,11 @@ Item {
             }
 
             Text {
+            font.family: root.themeFontFamily
                 text: "USERNAME"
                 color: "#91a4b5"
                 font.bold: true
-                font.pixelSize: units.gu(1.5)
+                font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
 
             TextField {
@@ -437,10 +448,11 @@ Item {
             }
 
             Text {
+            font.family: root.themeFontFamily
                 text: "PASSWORD"
                 color: "#91a4b5"
                 font.bold: true
-                font.pixelSize: units.gu(1.5)
+                font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
 
             TextField {
@@ -466,13 +478,14 @@ Item {
             }
 
             Text {
+            font.family: root.themeFontFamily
                 width: parent.width
                 text: root.storageResult
                 color: root.storageResult.indexOf("successful") !== -1
                        ? "#75c995"
                        : "#91a4b5"
 
-                font.pixelSize: units.gu(1.6)
+                font.pixelSize: units.gu(1.6 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
             }
@@ -484,11 +497,12 @@ Item {
                 color: "transparent"
 
                 Text {
+            font.family: root.themeFontFamily
                     anchors.centerIn: parent
 
                     text: "Clear local data"
                     color: "#e57373"
-                    font.pixelSize: units.gu(1.7)
+                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
                 }
 
                 MouseArea {
@@ -539,11 +553,12 @@ Item {
                 spacing: units.gu(2)
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
 
                     text: "Delete all Astro data?"
                     color: "white"
-                    font.pixelSize: units.gu(2.5)
+                    font.pixelSize: units.gu(2.5 * root.themeTextScale)
                     font.bold: true
 
                     horizontalAlignment: Text.AlignHCenter
@@ -551,12 +566,13 @@ Item {
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
 
                     text: "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone."
 
                     color: "#c4ced6"
-                    font.pixelSize: units.gu(1.7)
+                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
 
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
