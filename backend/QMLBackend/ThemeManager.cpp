@@ -14,6 +14,7 @@ QVariantMap defaultThemeValues()
 {
     return {
         // Typography
+        {"theme.style", "dark"},
         {"text.primary", "#F4F6F8"},
         {"text.secondary", "#A8B7C5"},
         {"text.font_family", "Ubuntu"},
