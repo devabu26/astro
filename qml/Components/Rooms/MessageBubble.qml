@@ -4,6 +4,10 @@ import QtGraphicalEffects 1.0
 
 Item {
     id: root
+
+    property var themeManager
+    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
     z: root.isActiveVideoPlayback ? 2 : 0
 
     signal imageClicked(string imageUrl)
@@ -404,6 +408,8 @@ Item {
                 visible: root.showAvatar && senderAvatarImage.status !== Image.Ready
 
                 Text {
+
+                    font.family: root.themeFontFamily
                     anchors.centerIn: parent
 
                     text: {
@@ -418,9 +424,9 @@ Item {
 
                         return name.charAt(0).toUpperCase()
                     }
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                     font.bold: true
-                    font.pixelSize: units.gu(2)
+                    font.pixelSize: units.gu(2 * root.themeTextScale)
                     visible: root.showAvatar && senderAvatarImage.status !== Image.Ready
                 }
             }
@@ -481,6 +487,8 @@ Item {
                 spacing: units.gu(0.5)
 
                 Text {
+
+                    font.family: root.themeFontFamily
                     width: parent.width
 
                     text: root.isOwn
@@ -489,7 +497,7 @@ Item {
 
                     color: "#80b9e8"
                     font.bold: true
-                    font.pixelSize: units.gu(1.5)
+                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
 
                     elide: Text.ElideRight
                 }
@@ -574,6 +582,7 @@ Item {
                     height: bodyText.height
                     visible: !root.isSticker
                     Text {
+                        font.family: root.themeFontFamily
                         id: encryptionLock
 
                         visible: root.isEncrypted
@@ -585,7 +594,7 @@ Item {
 
                         text: "🔒"
                         color: "#a9d6ed"
-                        font.pixelSize: units.gu(1.8)
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -805,13 +814,15 @@ Item {
                     spacing: 0
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         width: parent.width
                         height: parent.height
 
                         text: root.timestamp
-                        color: "#a9bac6"
+                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#a9bac6"
 
-                        font.pixelSize: units.gu(1.3)
+                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignRight
                     }
@@ -825,10 +836,12 @@ Item {
                                ? "#526e82" : "#354957"
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "☺"
                             color: "#ffffff"
-                            font.pixelSize: units.gu(2.5)
+                            font.pixelSize: units.gu(2.5 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -896,10 +909,12 @@ Item {
                         color: actionMouse.pressed ? "#66849a" : "#354957"
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: modelData.glyph
-                            color: "white"
-                            font.pixelSize: units.gu(2.3)
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            font.pixelSize: units.gu(2.3 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -958,12 +973,14 @@ Item {
                         border.color: "#80b9e8"
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             id: reactionLabel
                             anchors.centerIn: parent
                             text: (reaction.key || "") + " " +
                                   String(reaction.count || 0)
-                            color: "white"
-                            font.pixelSize: units.gu(1.6)
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -1031,10 +1048,12 @@ Item {
                                    ? "#526e82" : "transparent"
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: modelData.label
-                                color: "white"
-                                font.pixelSize: units.gu(1.5)
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                                font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             }
 
                             MouseArea {
