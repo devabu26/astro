@@ -124,6 +124,61 @@ void Backend::refreshMatrixAccountProfile()
 }
 
 
+void Backend::setMatrixAccountDisplayName(const QString &displayName)
+{
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("display-name"),
+            QStringLiteral("Unlock encrypted storage first")
+        );
+        return;
+    }
+
+    if (displayName.trimmed().isEmpty()) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("display-name"),
+            QStringLiteral("Display name must not be empty")
+        );
+        return;
+    }
+
+    emit requestSetMatrixAccountDisplayName(displayName.trimmed());
+}
+
+void Backend::uploadMatrixAccountAvatar(const QString &fileUrl)
+{
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("avatar"),
+            QStringLiteral("Unlock encrypted storage first")
+        );
+        return;
+    }
+
+    if (fileUrl.trimmed().isEmpty()) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("avatar"),
+            QStringLiteral("No profile picture was selected")
+        );
+        return;
+    }
+
+    emit requestUploadMatrixAccountAvatar(fileUrl);
+}
+
+void Backend::removeMatrixAccountAvatar()
+{
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("remove-avatar"),
+            QStringLiteral("Unlock encrypted storage first")
+        );
+        return;
+    }
+
+    emit requestRemoveMatrixAccountAvatar();
+}
+
 void Backend::refreshMatrixDevices()
 {
     if (!m_storageReady) {
