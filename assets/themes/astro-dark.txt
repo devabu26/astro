@@ -1,6 +1,5 @@
 # Astro theme definition
-# Format: UTF-8 key=value pairs grouped by section.
-# Colours use #RRGGBB. Text sizes are Lomiri grid units (gu).
+# UTF-8 key=value format. Colours use #RRGGBB; sizes and spacing use Lomiri grid units.
 
 [theme]
 id=astro-dark
@@ -8,14 +7,20 @@ name=Astro Dark
 author=Astro
 version=1
 description=Astro's default dark appearance
+style=dark
 
 [text]
 primary=#F4F6F8
 secondary=#A8B7C5
 font_family=Ubuntu
+heading_font_family=Ubuntu
 body_size=1.8
 small_size=1.3
 heading_size=2.8
+message_size=1.8
+username_size=1.5
+timestamp_size=1.3
+line_spacing=1.0
 
 [background]
 page=#101820
@@ -26,3 +31,52 @@ surface_raised=#223342
 background=#1B2935
 text=#F4F6F8
 icon=#F4F6F8
+
+[components]
+accent=#A78BFA
+accent_text=#FFFFFF
+border=#30414E
+success=#4CAF80
+warning=#E5AE55
+error=#D96B75
+selection=#477FA0
+corner_radius=1.5
+message_corner_radius=1.5
+button_corner_radius=1.0
+panel_opacity=1.0
+border_width=0
+divider_width=0.5
+message_spacing=1.0
+panel_spacing=1.0
+
+[chat]
+message_sent=#263B4D
+message_received=#1B2935
+message_sent_text=#F4F6F8
+message_received_text=#F4F6F8
+composer_background=#1B2935
+composer_text=#F4F6F8
+link=#A78BFA
+reply_background=#223342
+quote_background=#223342
+code_background=#101820
+code_text=#E6EDF3
+reaction_background=#354957
+reaction_selected=#315F78
+edited_text=#A8B7C5
+deleted_text=#D96B75
+encrypted_indicator=#A9D6ED
+notification_background=#223342
+
+[navigation]
+background=#101820
+text=#A8B7C5
+selected_background=#223342
+selected_text=#F4F6F8
+unread_indicator=#A78BFA
+mention_indicator=#D96B75
+avatar_background=#526575
+separator=#30414E
+
+[avatars]
+radius=circle
