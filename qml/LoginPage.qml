@@ -54,8 +54,8 @@ Item {
         if (octets.length !== 4 || octets[0] !== "127")
             return false
 
+        for (var i = 0; i < octets.length; i++) {
             if (!/^\d{1,3}$/.test(octets[i]) ||
-            if (!/^\\d{1,3}$/.test(octets[i]) ||
                 Number(octets[i]) < 0 || Number(octets[i]) > 255)
                 return false
         }
