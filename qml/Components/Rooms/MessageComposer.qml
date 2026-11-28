@@ -187,7 +187,7 @@ Rectangle {
 
             color: root.composerText
             selectionColor: root.themeManager ? root.themeManager.value("components.selection", "#477FA0") : "#477fa0"
-            font.pixelSize: units.gu(1.8 * root.themeTextScale)
+            font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.message_size", 1.8) : 1.8) * root.themeTextScale)
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
             readOnly: root.sending || root.attachmentBusy
