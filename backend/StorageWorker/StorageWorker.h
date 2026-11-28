@@ -101,6 +101,9 @@ public slots:
     // ---------------------------------------------------------
 
     void fetchMatrixAccountProfile();
+    void setMatrixAccountDisplayName(const QString &displayName);
+    void uploadMatrixAccountAvatar(const QString &fileUrl);
+    void removeMatrixAccountAvatar();
     void fetchMatrixDevices();
     void requestDeviceVerification(const QString &deviceId);
     void renameMatrixDevice(
@@ -290,6 +293,7 @@ signals:
     // ---------------------------------------------------------
 
     void matrixAccountProfileUpdated(const QString &json, const QString &error);
+    void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesUpdated(const QString &json, const QString &error);
 
     /*
