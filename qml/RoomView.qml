@@ -1904,7 +1904,7 @@ Item {
                         height: units.gu(5)
 
                         radius: units.gu(2.5)
-                        color: "#293c4c"
+                        color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342"
 
                         visible: !root.wideLayout
 
@@ -1912,7 +1912,7 @@ Item {
                             anchors.centerIn: parent
 
                             text: "‹"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
 
                             font.pixelSize: units.gu(3)
                         }
@@ -3448,7 +3448,7 @@ Item {
                     width: parent.width
                     height: units.gu(5.5)
                     text: root.pendingDeleteBody
-                    color: "#d3dce3"
+                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
                     font.pixelSize: units.gu(1.6)
                     wrapMode: Text.Wrap
                     elide: Text.ElideRight
@@ -3459,7 +3459,7 @@ Item {
                 Text {
                     width: parent.width
                     text: "This will remove the message for room participants."
-                    color: "#b8cbd8"
+                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
                     font.pixelSize: units.gu(1.4)
                     wrapMode: Text.Wrap
                 }
