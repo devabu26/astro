@@ -96,7 +96,8 @@ Item {
                              || root.selectedCategory === ""
 
                     Text {
-                            font.family: root.themeFont
+
+                        font.family: root.themeFont
                         anchors.centerIn: parent
                         text: "‹"
                         color: root.primaryText
@@ -129,7 +130,8 @@ Item {
                     spacing: units.gu(0.2)
 
                     Text {
-                            font.family: root.themeFont
+
+                        font.family: root.themeFont
                         text: root.selectedCategory === ""
                               || root.wideLayout
                               ? "Settings" : root.selectedCategory
@@ -139,7 +141,8 @@ Item {
                     }
 
                     Text {
-                            font.family: root.themeFont
+
+                        font.family: root.themeFont
                         visible: root.selectedCategory !== ""
                                  && !root.wideLayout
                         text: root.categorySubtitle(
@@ -185,6 +188,7 @@ Item {
                         spacing: units.gu(1)
 
                         Text {
+
                             font.family: root.themeFont
                             text: "YOUR PREFERENCES"
                             color: root.accentColor
@@ -232,7 +236,8 @@ Item {
                                         anchors.verticalCenter: parent.verticalCenter
 
                                         Text {
-                            font.family: root.themeFont
+
+                                            font.family: root.themeFont
                                             anchors.centerIn: parent
                                             text: modelData.symbol
                                             color: root.accentColor
@@ -246,7 +251,8 @@ Item {
                                         spacing: units.gu(0.3)
 
                                         Text {
-                            font.family: root.themeFont
+
+                                            font.family: root.themeFont
                                             width: parent.width
                                             text: modelData.name
                                             color: root.primaryText
@@ -257,7 +263,8 @@ Item {
                                         }
 
                                         Text {
-                            font.family: root.themeFont
+
+                                            font.family: root.themeFont
                                             width: parent.width
                                             text: modelData.subtitle
                                             color: root.secondaryText
@@ -312,6 +319,7 @@ Item {
                         spacing: units.gu(2)
 
                         Text {
+
                             font.family: root.themeFont
                             text: root.selectedCategory
                             color: root.primaryText
@@ -322,6 +330,7 @@ Item {
                         }
 
                         Text {
+
                             font.family: root.themeFont
                             text: root.categorySubtitle(
                                       root.selectedCategory)
@@ -375,7 +384,8 @@ Item {
                             visible: root.selectedCategory === "Chats & Rooms"
 
                             Text {
-                            font.family: root.themeFont
+
+                                font.family: root.themeFont
                                 width: parent.width
                                 text: "Chat and room preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
@@ -391,7 +401,8 @@ Item {
                             visible: root.selectedCategory === "Calls"
 
                             Text {
-                            font.family: root.themeFont
+
+                                font.family: root.themeFont
                                 width: parent.width
                                 text: "Audio, video and screen-sharing preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
@@ -407,7 +418,8 @@ Item {
                             visible: root.selectedCategory === "Media & Storage"
 
                             Text {
-                            font.family: root.themeFont
+
+                                font.family: root.themeFont
                                 width: parent.width
                                 text: "Media, downloads and storage preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
@@ -423,7 +435,8 @@ Item {
                             visible: root.selectedCategory === "Network"
 
                             Text {
-                            font.family: root.themeFont
+
+                                font.family: root.themeFont
                                 width: parent.width
                                 text: "Homeserver, connectivity and synchronisation information will be added here when implemented."
                                 color: root.secondaryText
