@@ -302,6 +302,12 @@ Item {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
+    function avatarRadius(size) {
+        if (root.avatarRadiusMode === "square") return 0
+        if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
+        return size / 2
+    }
 
     property string openMessageActionsId: ""
     property var activeMessageBubble: null
@@ -1953,9 +1959,9 @@ Item {
 
                         width: units.gu(5)
                         height: units.gu(5)
-                        radius: units.gu(1)
+                        radius: root.avatarRadius(width)
 
-                        color: root.avatarFallbackColour
+                        color: root.themeManager ? root.themeManager.value("navigation.avatar_background", root.avatarFallbackColour) : root.avatarFallbackColour
                         clip: true
 
                         Text {
@@ -2048,7 +2054,7 @@ Item {
 
                         width: units.gu(5)
                         height: units.gu(5)
-                        radius: units.gu(1)
+                        radius: root.avatarRadius(width)
 
                         color: root.rtcCallState.joinedByMe === true
                                ? (callButtonMouse.pressed ? "#258449" : "#2e9d58")
