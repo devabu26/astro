@@ -96,10 +96,11 @@ Item {
                              || root.selectedCategory === ""
 
                     Text {
+                            font.family: root.themeFont
                         anchors.centerIn: parent
                         text: "‹"
                         color: root.primaryText
-                        font.pixelSize: units.gu(3.2)
+                        font.pixelSize: units.gu(3.2 * root.bodyTextSize / 1.8)
                     }
 
                     MouseArea {
@@ -128,6 +129,7 @@ Item {
                     spacing: units.gu(0.2)
 
                     Text {
+                            font.family: root.themeFont
                         text: root.selectedCategory === ""
                               || root.wideLayout
                               ? "Settings" : root.selectedCategory
@@ -137,6 +139,7 @@ Item {
                     }
 
                     Text {
+                            font.family: root.themeFont
                         visible: root.selectedCategory !== ""
                                  && !root.wideLayout
                         text: root.categorySubtitle(
@@ -182,9 +185,10 @@ Item {
                         spacing: units.gu(1)
 
                         Text {
+                            font.family: root.themeFont
                             text: "YOUR PREFERENCES"
                             color: root.accentColor
-                            font.pixelSize: units.gu(1.35)
+                            font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
                             font.bold: true
                             leftPadding: units.gu(1)
                             bottomPadding: units.gu(0.5)
@@ -228,10 +232,11 @@ Item {
                                         anchors.verticalCenter: parent.verticalCenter
 
                                         Text {
+                            font.family: root.themeFont
                                             anchors.centerIn: parent
                                             text: modelData.symbol
                                             color: root.accentColor
-                                            font.pixelSize: units.gu(2.3)
+                                            font.pixelSize: units.gu(2.3 * root.bodyTextSize / 1.8)
                                         }
                                     }
 
@@ -241,6 +246,7 @@ Item {
                                         spacing: units.gu(0.3)
 
                                         Text {
+                            font.family: root.themeFont
                                             width: parent.width
                                             text: modelData.name
                                             color: root.primaryText
@@ -251,6 +257,7 @@ Item {
                                         }
 
                                         Text {
+                            font.family: root.themeFont
                                             width: parent.width
                                             text: modelData.subtitle
                                             color: root.secondaryText
@@ -305,6 +312,7 @@ Item {
                         spacing: units.gu(2)
 
                         Text {
+                            font.family: root.themeFont
                             text: root.selectedCategory
                             color: root.primaryText
                             font.pixelSize: units.gu(root.headingTextSize)
@@ -314,6 +322,7 @@ Item {
                         }
 
                         Text {
+                            font.family: root.themeFont
                             text: root.categorySubtitle(
                                       root.selectedCategory)
                             color: root.secondaryText
@@ -336,18 +345,10 @@ Item {
                         }
 
                         // APPEARANCE
-                        Column {
+                        Loader {
                             width: parent.width
-                            spacing: units.gu(1)
-                            visible: root.selectedCategory === "Appearance"
-
-                            Text {
-                                width: parent.width
-                                text: "Theme, colours, typography and chat layout preferences will be available here."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
-                                wrapMode: Text.WordWrap
-                            }
+                            active: root.selectedCategory === "Appearance"
+                            sourceComponent: appearanceSettingsComponent
                         }
 
                         // NOTIFICATIONS
@@ -374,10 +375,11 @@ Item {
                             visible: root.selectedCategory === "Chats & Rooms"
 
                             Text {
+                            font.family: root.themeFont
                                 width: parent.width
                                 text: "Chat and room preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
                             }
                         }
@@ -389,10 +391,11 @@ Item {
                             visible: root.selectedCategory === "Calls"
 
                             Text {
+                            font.family: root.themeFont
                                 width: parent.width
                                 text: "Audio, video and screen-sharing preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
                             }
                         }
@@ -404,10 +407,11 @@ Item {
                             visible: root.selectedCategory === "Media & Storage"
 
                             Text {
+                            font.family: root.themeFont
                                 width: parent.width
                                 text: "Media, downloads and storage preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
                             }
                         }
@@ -419,10 +423,11 @@ Item {
                             visible: root.selectedCategory === "Network"
 
                             Text {
+                            font.family: root.themeFont
                                 width: parent.width
                                 text: "Homeserver, connectivity and synchronisation information will be added here when implemented."
                                 color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
                             }
                         }
