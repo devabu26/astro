@@ -9,6 +9,12 @@ Item {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
+    function avatarRadius(size) {
+        if (root.avatarRadiusMode === "square") return 0
+        if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
+        return size / 2
+    }
 
     property var roomsModel
     property string selectedRoom: ""
@@ -888,12 +894,12 @@ Item {
                         width: avatarSize
                         height: avatarSize
 
-                        radius: avatarSize / 2
+                        radius: root.avatarRadius(avatarSize)
 
                         // Keep the badge visible outside the avatar.
                         clip: false
 
-                        color: entryColour
+                        color: root.themeManager ? root.themeManager.value("navigation.avatar_background", entryColour) : entryColour
 
                         anchors.verticalCenter: parent.verticalCenter
 
@@ -930,7 +936,7 @@ Item {
                             maskSource: Rectangle {
                                 width: roomAvatarImage.width
                                 height: roomAvatarImage.height
-                                radius: width / 2
+                                radius: root.avatarRadius(width)
                                 color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             }
                         }
