@@ -19,6 +19,10 @@ Item {
         themeManager ? themeManager.value("text.body_size", 1.8) : 1.8
     readonly property real headingSize:
         themeManager ? themeManager.value("text.heading_size", 2.8) : 2.8
+    readonly property color accentColor:
+        themeManager ? themeManager.value("components.accent", "#A78BFA") : "#A78BFA"
+    readonly property string avatarShape:
+        themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
 
     Column {
         width: parent.width
@@ -66,7 +70,7 @@ Item {
         Rectangle {
             width: parent.width
             height: units.gu(9)
-            radius: units.gu(1.5)
+            radius: units.gu(root.themeManager ? root.themeManager.value("components.corner_radius", 1.5) : 1.5)
             color: root.panelBackground
 
             Column {
@@ -142,7 +146,7 @@ Item {
 
         Text {
             width: parent.width
-            text: "Theme colours, typography and header styling are currently read from the bundled astro-dark.txt definition. Theme editing and importing will be added separately."
+            text: "Themes control colours, typography, chat surfaces, navigation, component geometry and avatar shape. Theme files are bundled as UTF-8 text definitions."
             color: root.mutedText
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.4)
