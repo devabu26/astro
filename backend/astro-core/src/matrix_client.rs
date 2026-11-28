@@ -1568,24 +1568,6 @@ impl MatrixClientManager {
             let active_timeline_room = Arc::clone(&self.active_timeline_room);
             let pending_timeline_recovery =
                 Arc::clone(&self.pending_timeline_recovery);
-            // Ask the homeserver to lazy-load room members during sync.
-            // This substantially reduces initial state payloads for accounts
-            // that belong to many large rooms.
-            let sync_settings = self.runtime.block_on(async {
-                let mut filter = FilterDefinition::default();
-                filter.room.state.lazy_load_options =
-                    LazyLoadOptions::Enabled { include_redundant_members: false };
-
-                let filter_id = client
-                    .get_or_upload_filter("astro-lazy-room-members-v1", filter)
-                    .await
-                    .map_err(|error| format!("Could not configure Matrix member lazy-loading: {error}"))?;
-
-                Ok::<SyncSettings, String>(
-                    SyncSettings::new().filter(SyncFilter::FilterId(filter_id))
-                )
-            })?;
-
             let (cancel_tx, mut cancel_rx) = tokio::sync::oneshot::channel::<()>();
 
             let thread = std::thread::Builder::new()
@@ -1596,6 +1578,27 @@ impl MatrixClientManager {
                     let local = tokio::task::LocalSet::new();
 
                     local.block_on(&runtime, async move {
+                        // Configure lazy member loading inside the background
+                        // sync thread so filter lookup/upload never delays the
+                        // cached room snapshot reaching the UI.
+                        let sync_settings = async {
+                            let mut filter = FilterDefinition::default();
+                            filter.room.state.lazy_load_options =
+                                LazyLoadOptions::Enabled { include_redundant_members: false };
+
+                            match client
+                                .get_or_upload_filter("astro-lazy-room-members-v1", filter)
+                                .await
+                            {
+                                Ok(filter_id) => SyncSettings::new()
+                                    .filter(SyncFilter::FilterId(filter_id)),
+                                Err(error) => {
+                                    eprintln!("ASTRO DEBUG: Could not configure lazy member loading; using default sync filter: {error}");
+                                    SyncSettings::default()
+                                }
+                            }
+                        }.await;
+
                         let mut retry_delay_secs = 2u64;
                         let sync_was_disconnected = Arc::new(AtomicBool::new(false));
 
