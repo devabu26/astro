@@ -16,7 +16,6 @@ Item {
     property string profileStatus: ""
     property bool profileLoading: false
     property bool profileActionBusy: false
-    property bool avatarPickerOpen: false
     property var activeProfileTransfer: null
 
     function refreshAccountProfile() {
