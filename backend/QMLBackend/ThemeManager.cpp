@@ -100,7 +100,7 @@ void ThemeManager::setThemeDirectory(const QUrl &url)
     m_themeDirectory = QDir::cleanPath(path);
     discoverThemes();
 
-    QSettings settings;
+    QSettings settings(QStringLiteral("Astro"), QStringLiteral("Astro"));
     const QString savedId = settings.value(kSettingsKey, kDefaultThemeId).toString();
     const QString desiredId = m_themeIds.contains(savedId)
         ? savedId
@@ -182,7 +182,7 @@ bool ThemeManager::selectTheme(const QString &id)
         return false;
 
     m_themeId = id;
-    QSettings settings;
+    QSettings settings(QStringLiteral("Astro"), QStringLiteral("Astro"));
     settings.setValue(kSettingsKey, m_themeId);
     settings.sync();
 
