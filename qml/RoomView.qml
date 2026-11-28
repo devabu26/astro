@@ -1909,7 +1909,8 @@ Item {
                         visible: !root.wideLayout
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "‹"
@@ -1958,12 +1959,13 @@ Item {
                         clip: true
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: root.roomName.length > 0
                                 ? root.roomName.charAt(0).toUpperCase()
                                 : "#"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             font.bold: true
                             visible: conversationAvatarImage.status !== Image.Ready
@@ -1982,7 +1984,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         anchors {
                             left: conversationAvatar.right
                             leftMargin: units.gu(2)
@@ -1992,7 +1995,7 @@ Item {
                         }
 
                         text: root.roomName
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("header.text", "#F4F6F8") : "white"
 
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
@@ -2003,7 +2006,7 @@ Item {
                     // A persistent lock marks rooms whose Matrix state
                     // confirms end-to-end encryption.
                     Text {
-            font.family: root.themeFontFamily
+                        font.family: root.themeFontFamily
                         id: roomEncryptionLock
                         anchors {
                             right: callButton.left
@@ -2057,7 +2060,8 @@ Item {
                         visible: root.roomId.length > 0
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "📞"
                             color: "white"
@@ -2092,7 +2096,8 @@ Item {
                                ? "#40596b" : "transparent"
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "⋮"
                             color: "white"
@@ -2144,7 +2149,8 @@ Item {
                                      root.isLoadingOlder ? 0.5 : 1
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors {
                                     left: parent.left
                                     leftMargin: units.gu(2)
@@ -2334,7 +2340,8 @@ Item {
                                 color: "#293c4c"
 
                                 Text {
-            font.family: root.themeFontFamily
+
+                                    font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: "Load older messages"
                                     color: "#d5e1eb"
@@ -2356,7 +2363,8 @@ Item {
                             }
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 visible: messageModel.count === 0 &&
                                          !root.isLoadingInitial
 
@@ -2401,7 +2409,8 @@ Item {
                                         spacing: units.gu(0.5)
 
                                         Text {
-            font.family: root.themeFontFamily
+
+                                            font.family: root.themeFontFamily
                                             width: parent.width
 
                                             visible: index === 0 ||
@@ -2642,7 +2651,8 @@ Item {
                         }
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "↓"
@@ -2820,7 +2830,8 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "📎"
@@ -2830,7 +2841,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         height: parent.height
                         text: "File"
                         color: "white"
@@ -2866,7 +2878,8 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "☺"
@@ -2876,7 +2889,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         height: parent.height
                         text: "Emoji"
                         color: "white"
@@ -2911,7 +2925,8 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "▧"
@@ -2921,7 +2936,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         height: parent.height
                         text: "GIF / Sticker"
                         color: "white"
@@ -3004,7 +3020,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "×"
                 color: "white"
@@ -3137,7 +3154,8 @@ Item {
                         }
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "Ⅱ"
                             color: "#ffffff"
@@ -3171,7 +3189,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.fullscreenVideoPlayer
                               ? root.formatVideoTime(
@@ -3197,7 +3216,8 @@ Item {
                         color: "#245b78"
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "↓"
                             color: "white"
@@ -3458,7 +3478,8 @@ Item {
                 spacing: units.gu(1.2)
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: "Delete message?"
                     color: "white"
@@ -3467,7 +3488,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     height: units.gu(5.5)
                     text: root.pendingDeleteBody
@@ -3480,7 +3502,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: "This will remove the message for room participants."
                     color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
@@ -3506,7 +3529,8 @@ Item {
                                    ? "#526e82" : "#354957"
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "Cancel"
                                 color: "white"
@@ -3537,7 +3561,8 @@ Item {
                             opacity: root.deleteRequestInFlight ? 0.5 : 1
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: root.deleteRequestInFlight
                                       ? "Deleting…" : "Delete"
