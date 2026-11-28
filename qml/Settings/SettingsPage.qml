@@ -20,6 +20,7 @@ Item {
     readonly property color accentColor: "#a78bfa"
     readonly property color primaryText: themeManager ? themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
     readonly property color headerText: themeManager ? themeManager.value("header.text", "#F4F6F8") : "#F4F6F8"
+    readonly property color headerIcon: themeManager ? themeManager.value("header.icon", "#F4F6F8") : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
     readonly property string themeFont: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
     readonly property real bodyTextSize: themeManager ? themeManager.value("text.body_size", 1.8) : 1.8
@@ -100,7 +101,7 @@ Item {
                         font.family: root.themeFont
                         anchors.centerIn: parent
                         text: "‹"
-                        color: root.primaryText
+                        color: root.headerIcon
                         font.pixelSize: units.gu(3.2 * root.bodyTextSize / 1.8)
                     }
 
