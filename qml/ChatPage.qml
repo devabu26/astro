@@ -736,7 +736,7 @@ function loadRooms(json, finished) {
                          : parent.width
 
                 height: parent.height
-                color: root.themeManager ? root.themeManager.value("background.surface", "#1B2935") : "#17232e"
+                color: root.themeManager ? root.themeManager.value("navigation.background", root.themeManager.value("background.surface", "#1B2935")) : "#17232e"
 
                 visible: !root.fullscreenLandscapeVideo &&
                          (root.wideLayout || !root.showConversation)
