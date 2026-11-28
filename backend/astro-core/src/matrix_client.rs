@@ -81,6 +81,41 @@ use crate::session_storage::{delete_session, load_session, save_session};
 
 static STORE_COUNTER: AtomicU64 = AtomicU64::new(0);
 
+/// Reject homeserver URLs that could send Matrix credentials over plaintext HTTP.
+/// HTTP is permitted only for explicit loopback development servers.
+fn validate_homeserver_url(homeserver: &str) -> Result<(), String> {
+    let url = url::Url::parse(homeserver.trim())
+        .map_err(|_| "Invalid homeserver URL. Enter a valid HTTPS URL.".to_string())?;
+
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err("Homeserver URLs must not contain embedded usernames or passwords.".into());
+    }
+
+    match url.scheme() {
+        "https" => {
+            if url.host().is_none() {
+                return Err("The homeserver URL must include a hostname.".into());
+            }
+            Ok(())
+        }
+        "http" => {
+            let is_loopback = match url.host() {
+                Some(url::Host::Domain(host)) => host == "localhost",
+                Some(url::Host::Ipv4(address)) => address.is_loopback(),
+                Some(url::Host::Ipv6(address)) => address.is_loopback(),
+                None => false,
+            };
+
+            if is_loopback {
+                Ok(())
+            } else {
+                Err("Astro requires HTTPS for homeserver connections. Use an https:// address.".into())
+            }
+        }
+        _ => Err("Astro requires an HTTPS homeserver URL. Only localhost development servers may use HTTP.".into()),
+    }
+}
+
 const RTC_VIDEO_FRAME_QUEUE_LIMIT: usize = 12;
 const RTC_AUDIO_FRAME_QUEUE_LIMIT: usize = 200;
 const RTC_VIDEO_MAX_WIDTH: u32 = 1920;
@@ -826,6 +861,8 @@ impl MatrixClientManager {
         homeserver: &str,
         session_path: PathBuf,
     ) -> Result<Self, String> {
+        validate_homeserver_url(homeserver)?;
+
         eprintln!("ASTRO DEBUG: Creating Tokio runtime");
 
         let runtime = Builder::new_multi_thread()
@@ -1046,6 +1083,8 @@ impl MatrixClientManager {
         username: &str,
         password: &str,
     ) -> Result<Self, String> {
+        validate_homeserver_url(homeserver)?;
+
         eprintln!("ASTRO DEBUG: Starting Matrix login");
 
         // Every new login gets a separate SDK store and device identity.
