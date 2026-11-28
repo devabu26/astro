@@ -1286,10 +1286,11 @@ Item {
                     color: "#263b4a"
 
                     Text {
+            font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "‹"
                         color: "white"
-                        font.pixelSize: units.gu(4)
+                        font.pixelSize: units.gu(4 * root.themeTextScale)
                     }
 
                     MouseArea {
@@ -1308,19 +1309,21 @@ Item {
                     spacing: units.gu(0.3)
 
                     Text {
+            font.family: root.themeFontFamily
                         width: parent.width
                         text: root.roomName || "Voice call"
                         color: "white"
-                        font.pixelSize: units.gu(2)
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
                         elide: Text.ElideRight
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         width: parent.width
                         text: "MatrixRTC"
                         color: "#91a4b5"
-                        font.pixelSize: units.gu(1.3)
+                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
                     }
                 }
 
@@ -1329,12 +1332,13 @@ Item {
                     spacing: units.gu(0.8)
 
                     Text {
+            font.family: root.themeFontFamily
                         // Encrypted rooms fail closed: an active call can only
                         // start after its local LiveKit E2EE key provider is installed.
                         visible: root.callActive && root.roomEncrypted
                         text: "🔒"
                         color: "#b9d8f2"
-                        font.pixelSize: units.gu(2)
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -1371,15 +1375,17 @@ Item {
                     visible: root.participants.length === 0
 
                     Text {
+            font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "A"
                         color: "#d8e7f1"
-                        font.pixelSize: units.gu(6)
+                        font.pixelSize: units.gu(6 * root.themeTextScale)
                         font.bold: true
                     }
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: root.participants.length === 0
                           ? (root.roomName || "Your call")
@@ -1388,36 +1394,39 @@ Item {
                              ? " participant"
                              : " participants")
                     color: "white"
-                    font.pixelSize: units.gu(2.4)
+                    font.pixelSize: units.gu(2.4 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
                     visible: root.participants.length === 0
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: root.statusText()
                     color: root.callActive ? "#8de0ad" : "#a9bac6"
-                    font.pixelSize: units.gu(1.7)
+                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     visible: root.videoStarted
                     text: "Camera is publishing"
                     color: "#8de0ad"
-                    font.pixelSize: units.gu(1.4)
+                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     visible: root.actionError.length > 0
                     text: root.actionError
                     color: "#ffaaa5"
-                    font.pixelSize: units.gu(1.4)
+                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -1524,6 +1533,7 @@ Item {
                         }
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.left: parent.left
                             anchors.bottom: parent.bottom
                             anchors.margins: units.gu(2)
@@ -1535,7 +1545,7 @@ Item {
                                      modelData.identity ||
                                      "Participant")
                             color: "white"
-                            font.pixelSize: units.gu(1.8)
+                            font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             style: Text.Outline
                             styleColor: "#80000000"
                             z: 2
@@ -1584,6 +1594,7 @@ Item {
                                 clip: true
 
                                 Text {
+            font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: root.participantInitial(
                                             root.participantDisplayName(
@@ -1628,20 +1639,22 @@ Item {
                                 spacing: units.gu(0.5)
 
                                 Text {
+            font.family: root.themeFontFamily
                                     text: root.participantDisplayName(
                                         parent.parent.participantIdentity,
                                         modelData.name
                                     )
                                     color: "white"
-                                    font.pixelSize: units.gu(2)
+                                    font.pixelSize: units.gu(2 * root.themeTextScale)
                                 }
 
                                 Text {
+            font.family: root.themeFontFamily
                                     text: modelData.speaking === true
                                         ? "Speaking" : "Connected"
                                     color: modelData.speaking === true
                                         ? "#8de0ad" : "#a9bac6"
-                                    font.pixelSize: units.gu(1.4)
+                                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
                                 }
                             }
                         }
@@ -1679,17 +1692,19 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted ? "×" : "●"
                                 color: "white"
-                                font.pixelSize: units.gu(2.5)
+                                font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted ? "Muted" : "Mic"
                                 color: "white"
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
 
@@ -1715,20 +1730,22 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.videoStarted ? "●" : "○"
                                 color: "white"
-                                font.pixelSize: units.gu(2.5)
+                                font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: !root.videoStarted
                                       ? "Camera"
                                       : (root.nativeCameraRunning
                                          ? "Camera on" : "Starting…")
                                 color: "white"
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
 
@@ -1749,10 +1766,11 @@ Item {
                             z: 2
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "⌃"
                                 color: "white"
-                                font.pixelSize: units.gu(1.8)
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
                             MouseArea {
@@ -1775,17 +1793,19 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.screenShareStarted ? "●" : "▣"
                                 color: "white"
-                                font.pixelSize: units.gu(2.5)
+                                font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.screenShareStarted ? "Sharing" : "Share"
                                 color: "white"
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
 
@@ -1810,17 +1830,19 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "⟳"
                                 color: "white"
-                                font.pixelSize: units.gu(2.5)
+                                font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Flip"
                                 color: "white"
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
 
@@ -1845,17 +1867,19 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "📞"
                                 color: "white"
-                                font.pixelSize: units.gu(2.5)
+                                font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Join Call"
                                 color: "white"
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
 
@@ -1881,17 +1905,19 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "×"
                                 color: "white"
-                                font.pixelSize: units.gu(3)
+                                font.pixelSize: units.gu(3 * root.themeTextScale)
                             }
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Leave Call"
                                 color: "white"
-                                font.pixelSize: units.gu(1.2)
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
 
@@ -1906,6 +1932,7 @@ Item {
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: root.muted
                           ? "Your microphone is muted"
@@ -1919,7 +1946,7 @@ Item {
                                 ? "Audio connected"
                                 : "Not in a call"
                     color: "#91a4b5"
-                    font.pixelSize: units.gu(1.3)
+                    font.pixelSize: units.gu(1.3 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                 }
             }
@@ -1947,21 +1974,23 @@ Item {
             spacing: units.gu(0.5)
 
             Text {
+            font.family: root.themeFontFamily
                 id: cameraResolutionHeading
                 width: parent.width
                 text: "Available camera resolutions"
                 color: "white"
                 font.bold: true
-                font.pixelSize: units.gu(1.7)
+                font.pixelSize: units.gu(1.7 * root.themeTextScale)
             }
 
             Text {
+            font.family: root.themeFontFamily
                 width: parent.width
                 visible: root.cameraResolutions.length === 0
                 text: "No preview sizes reported by this camera."
                 color: "#b8c8d4"
                 wrapMode: Text.WordWrap
-                font.pixelSize: units.gu(1.3)
+                font.pixelSize: units.gu(1.3 * root.themeTextScale)
             }
 
             ListView {
@@ -1988,6 +2017,7 @@ Item {
                            ? "#315d48" : "#263b4a"
 
                     Text {
+            font.family: root.themeFontFamily
                         anchors.fill: parent
                         anchors.leftMargin: units.gu(1)
                         verticalAlignment: Text.AlignVCenter
@@ -1996,7 +2026,7 @@ Item {
                                root.cameraResolutionHeight === resolutionHeight
                                ? "Selected ✓" : "Select")
                         color: "white"
-                        font.pixelSize: units.gu(1.35)
+                        font.pixelSize: units.gu(1.35 * root.themeTextScale)
                     }
 
                     MouseArea {
@@ -2008,6 +2038,7 @@ Item {
             }
 
             Text {
+            font.family: root.themeFontFamily
                 id: cameraResolutionFooter
                 width: parent.width
                 text: root.videoStarted
@@ -2015,7 +2046,7 @@ Item {
                       : "Sizes are specific to this camera."
                 color: "#b8c8d4"
                 wrapMode: Text.WordWrap
-                font.pixelSize: units.gu(1.15)
+                font.pixelSize: units.gu(1.15 * root.themeTextScale)
             }
         }
     }
@@ -2053,19 +2084,21 @@ Item {
                 spacing: units.gu(1.5)
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: "Share your screen"
                     color: "white"
-                    font.pixelSize: units.gu(2.3)
+                    font.pixelSize: units.gu(2.3 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: "Would you also like to share audio playing on this device? Your microphone setting is unchanged."
                     color: "#b8c7d3"
-                    font.pixelSize: units.gu(1.5)
+                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
                 }
