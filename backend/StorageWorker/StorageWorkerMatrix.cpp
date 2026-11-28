@@ -445,6 +445,128 @@ void StorageWorker::fetchMatrixAccountProfile()
     emit matrixAccountProfileUpdated(result, QString());
 }
 
+void StorageWorker::setMatrixAccountDisplayName(const QString &displayName)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("display-name"), error);
+    };
+
+    if (!m_matrixClient) {
+        finish(QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    const QString cleaned = displayName.trimmed();
+    if (cleaned.isEmpty()) {
+        finish(QStringLiteral("Display name must not be empty"));
+        return;
+    }
+
+    const QByteArray nameBytes = cleaned.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_display_name(
+        m_matrixClient, nameBytes.constData(), &error
+    );
+
+    QString message;
+    if (result < 0) {
+        message = error ? QString::fromUtf8(error)
+                        : QStringLiteral("Could not update Matrix display name");
+    }
+    if (error)
+        astro_string_free(error);
+
+    finish(message);
+}
+
+void StorageWorker::uploadMatrixAccountAvatar(const QString &fileUrl)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("avatar"), error);
+    };
+
+    if (!m_matrixClient) {
+        finish(QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    const QUrl sourceUrl(fileUrl);
+    if (!sourceUrl.isValid() || !sourceUrl.isLocalFile()) {
+        finish(QStringLiteral("The selected profile picture is not a local file"));
+        return;
+    }
+
+    const QFileInfo fileInfo(sourceUrl.toLocalFile());
+    constexpr qint64 maximumAvatarSize = 10LL * 1024LL * 1024LL;
+    if (!fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable()) {
+        finish(QStringLiteral("Selected profile picture is not readable"));
+        return;
+    }
+    if (fileInfo.size() <= 0 || fileInfo.size() > maximumAvatarSize) {
+        finish(QStringLiteral("Profile picture must be between 1 byte and 10 MiB"));
+        return;
+    }
+
+    QImage image;
+    if (!image.load(fileInfo.absoluteFilePath())) {
+        finish(QStringLiteral("Selected file is not a supported image"));
+        return;
+    }
+
+    QMimeDatabase mimeDatabase;
+    const QMimeType mimeType = mimeDatabase.mimeTypeForFile(
+        fileInfo, QMimeDatabase::MatchContent
+    );
+    const QString contentType = mimeType.isValid()
+        ? mimeType.name() : QString();
+
+    if (!contentType.startsWith(QStringLiteral("image/"))) {
+        finish(QStringLiteral("Selected file is not an image"));
+        return;
+    }
+
+    const QByteArray pathBytes = fileInfo.absoluteFilePath().toUtf8();
+    const QByteArray mimeBytes = contentType.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_upload_account_avatar(
+        m_matrixClient, pathBytes.constData(), mimeBytes.constData(), &error
+    );
+
+    QString message;
+    if (result < 0) {
+        message = error ? QString::fromUtf8(error)
+                        : QStringLiteral("Could not upload Matrix profile picture");
+    }
+    if (error)
+        astro_string_free(error);
+
+    finish(message);
+}
+
+void StorageWorker::removeMatrixAccountAvatar()
+{
+    if (!m_matrixClient) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("remove-avatar"),
+            QStringLiteral("No active Matrix session")
+        );
+        return;
+    }
+
+    char *error = nullptr;
+    const int result = astro_matrix_remove_account_avatar(m_matrixClient, &error);
+
+    QString message;
+    if (result < 0) {
+        message = error ? QString::fromUtf8(error)
+                        : QStringLiteral("Could not remove Matrix profile picture");
+    }
+    if (error)
+        astro_string_free(error);
+
+    emit matrixAccountProfileChangeFinished(QStringLiteral("remove-avatar"), message);
+}
+
 void StorageWorker::fetchMatrixDevices()
 {
     if (!m_matrixClient) {
