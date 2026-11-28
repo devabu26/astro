@@ -8,6 +8,12 @@ Item {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
+    function avatarRadius(size) {
+        if (root.avatarRadiusMode === "square") return 0
+        if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
+        return size / 2
+    }
     z: root.isActiveVideoPlayback ? 2 : 0
 
     signal imageClicked(string imageUrl)
@@ -403,8 +409,8 @@ Item {
                 id: avatarBackground
 
                 anchors.fill: parent
-                radius: width / 2
-                color: "#40566a"
+                radius: root.avatarRadius(width)
+                color: root.themeManager ? root.themeManager.value("navigation.avatar_background", "#526575") : "#40566a"
                 visible: root.showAvatar && senderAvatarImage.status !== Image.Ready
 
                 Text {
@@ -447,7 +453,7 @@ Item {
                     maskSource: Rectangle {
                         width: senderAvatarImage.width
                         height: senderAvatarImage.height
-                        radius: width / 2
+                        radius: root.avatarRadius(senderAvatarImage.width)
                     }
                 }
             }
@@ -461,13 +467,15 @@ Item {
             width: root.width - units.gu(7)
             height: messageContent.height + units.gu(2)
 
-            radius: units.gu(1.5)
+            radius: units.gu(root.themeManager ? root.themeManager.value("components.message_corner_radius", 1.5) : 1.5)
 
             color: root.isActiveVideoPlayback
                    ? "transparent"
                    : Qt.tint(
                        Qt.lighter(
-                           root.isOwn ? "#245b78" : "#263744",
+                           root.themeManager
+                               ? root.themeManager.value(root.isOwn ? "chat.message_sent" : "chat.message_received", root.isOwn ? "#263B4D" : "#1B2935")
+                               : (root.isOwn ? "#245b78" : "#263744"),
                            1.0 + root.swipeProgress * 0.32
                        ),
                        Qt.rgba(0.10, 1.0, 0.28, root.swipeProgress * 0.55)
@@ -495,7 +503,7 @@ Item {
                           ? "You"
                           : (root.senderDisplayName || root.sender)
 
-                    color: "#80b9e8"
+                    color: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : "#80b9e8"
                     font.bold: true
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)
 
@@ -612,9 +620,9 @@ Item {
                               : root.body
 
                         color: root.isEncrypted
-                               ? "#a9d6ed"
-                               : "white"
-                        selectionColor: "#477fa0"
+                               ? (root.themeManager ? root.themeManager.value("chat.encrypted_indicator", "#A9D6ED") : "#a9d6ed")
+                               : root.themeManager ? root.themeManager.value(root.isOwn ? "chat.message_sent_text" : "chat.message_received_text", "#F4F6F8") : "white"
+                        selectionColor: root.themeManager ? root.themeManager.value("components.selection", "#477FA0") : "#477fa0"
 
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
@@ -968,7 +976,7 @@ Item {
                         width: reactionLabel.implicitWidth + units.gu(1.6)
                         height: units.gu(4)
                         radius: units.gu(2)
-                        color: reaction.is_own ? "#315f78" : "#354957"
+                        color: root.themeManager ? root.themeManager.value(reaction.is_own ? "chat.reaction_selected" : "chat.reaction_background", reaction.is_own ? "#315F78" : "#354957") : (reaction.is_own ? "#315f78" : "#354957")
                         border.width: reaction.is_own ? 1 : 0
                         border.color: "#80b9e8"
 
