@@ -2426,6 +2426,7 @@ Item {
                                         }
 
                                         RoomEventBubble {
+                                            themeManager: root.themeManager
                                             width: messageList.width
                                             visible: model.msgtype === "m.room.event"
                                             body: model.body
@@ -2433,6 +2434,7 @@ Item {
 
                                         MessageBubble {
                                             id: messageBubbleItem
+                                            themeManager: root.themeManager
 
                                             collapsed: model.msgtype === "m.room.event"
 
@@ -2702,6 +2704,7 @@ Item {
 
                 MessageComposer {
                     id: messageComposer
+                    themeManager: root.themeManager
 
                     width: parent.width
 
