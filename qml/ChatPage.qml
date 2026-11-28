@@ -736,7 +736,7 @@ function loadRooms(json, finished) {
                          : parent.width
 
                 height: parent.height
-                color: "#17232e"
+                color: root.themeManager ? root.themeManager.value("background.surface", "#1B2935") : "#17232e"
 
                 visible: !root.fullscreenLandscapeVideo &&
                          (root.wideLayout || !root.showConversation)
@@ -799,7 +799,7 @@ function loadRooms(json, finished) {
                             width: units.gu(19)
                             height: units.gu(10)
                             radius: units.gu(1)
-                            color: "#263744"
+                            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
                             border.color: "#526575"
                             border.width: units.dp(1)
                             visible: root.sortMenuVisible
@@ -832,7 +832,7 @@ function loadRooms(json, finished) {
                                                 verticalCenter: parent.verticalCenter
                                             }
                                             text: modelData.label
-                                            color: "white"
+                                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                             font.pixelSize: units.gu(1.5 * root.themeTextScale)
                                         }
 
@@ -861,7 +861,7 @@ function loadRooms(json, finished) {
                             }
 
                             text: "CONVERSATIONS"
-                            color: "#91a4b5"
+                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
                             font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             font.bold: true
                         }
@@ -975,7 +975,7 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: "#263744"
+                                    color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
 
                                     TextField {
                                         id: chatSearchField
@@ -989,7 +989,7 @@ function loadRooms(json, finished) {
                                         placeholderText:
                                             "Search rooms, people or Spaces"
 
-                                        color: "white"
+                                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                         font.pixelSize: units.gu(1.6 * root.themeTextScale)
 
                                         onTextChanged: {
@@ -1003,7 +1003,7 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: "#263744"
+                                    color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
 
                                     Text {
 
@@ -1038,7 +1038,7 @@ function loadRooms(json, finished) {
                                 height: units.gu(8)
 
                                 radius: units.gu(1.5)
-                                color: "#263744"
+                                color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
 
                                 Row {
                                     anchors {
@@ -1165,7 +1165,7 @@ function loadRooms(json, finished) {
                             height: units.gu(11)
 
                             radius: units.gu(1)
-                            color: "#263744"
+                            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
 
                             border.color: "#526575"
                             border.width: units.dp(1)
@@ -1192,7 +1192,7 @@ function loadRooms(json, finished) {
                                         anchors.centerIn: parent
 
                                         text: "Expand all Spaces"
-                                        color: "white"
+                                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                                     }
@@ -1220,7 +1220,7 @@ function loadRooms(json, finished) {
                                         anchors.centerIn: parent
 
                                         text: "Collapse all Spaces"
-                                        color: "white"
+                                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                                     }
