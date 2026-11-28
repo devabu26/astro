@@ -31,6 +31,38 @@ Item {
         passphrase = ""
     }
 
+    // Require HTTPS for remote homeservers. Plain HTTP is allowed only
+    // for loopback development servers.
+    function isAllowedHomeserverUrl(value) {
+        var address = value.trim()
+
+        if (/^https:\/\//i.test(address))
+            return true
+
+        if (!/^http:\/\//i.test(address))
+            return false
+
+        var authority = address.substring(7).split(/[\/?#]/)[0].toLowerCase()
+        if (authority === "localhost" ||
+            authority.indexOf("localhost:") === 0 ||
+            authority === "[::1]" ||
+            authority.indexOf("[::1]:") === 0)
+            return true
+
+        var host = authority.split(":")[0]
+        var octets = host.split(".")
+        if (octets.length !== 4 || octets[0] !== "127")
+            return false
+
+        for (var i = 0; i < octets.length; i++) {
+            if (!/^\\d{1,3}$/.test(octets[i]) ||
+                Number(octets[i]) < 0 || Number(octets[i]) > 255)
+                return false
+        }
+
+        return true
+    }
+
     // Signs in to the Matrix account.
     function signInToMatrix() {
         if (homeserverField.text.trim().length === 0 ||
@@ -40,6 +72,13 @@ Item {
         }
 
         var homeserver = homeserverField.text.trim()
+        if (!root.isAllowedHomeserverUrl(homeserver)) {
+            root.storageResult =
+                "Astro requires HTTPS for homeserver connections. " +
+                "Use an https:// address. HTTP is allowed only for localhost development servers."
+            return
+        }
+
         var username = matrixUsername.text.trim()
         var password = matrixPassword.text
 
