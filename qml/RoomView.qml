@@ -1909,12 +1909,13 @@ Item {
                         visible: !root.wideLayout
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "‹"
                             color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
 
-                            font.pixelSize: units.gu(3)
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -1957,12 +1958,13 @@ Item {
                         clip: true
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: root.roomName.length > 0
                                 ? root.roomName.charAt(0).toUpperCase()
                                 : "#"
                             color: "white"
-                            font.pixelSize: units.gu(2.5)
+                            font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             font.bold: true
                             visible: conversationAvatarImage.status !== Image.Ready
                         }
@@ -1980,6 +1982,7 @@ Item {
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         anchors {
                             left: conversationAvatar.right
                             leftMargin: units.gu(2)
@@ -1991,7 +1994,7 @@ Item {
                         text: root.roomName
                         color: "white"
 
-                        font.pixelSize: units.gu(2)
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
 
                         elide: Text.ElideRight
@@ -2000,6 +2003,7 @@ Item {
                     // A persistent lock marks rooms whose Matrix state
                     // confirms end-to-end encryption.
                     Text {
+            font.family: root.themeFontFamily
                         id: roomEncryptionLock
                         anchors {
                             right: callButton.left
@@ -2009,7 +2013,7 @@ Item {
                         visible: root.isEncrypted
                         text: "🔒"
                         color: "#8cf0ad"
-                        font.pixelSize: units.gu(2.2)
+                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -2053,10 +2057,11 @@ Item {
                         visible: root.roomId.length > 0
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "📞"
                             color: "white"
-                            font.pixelSize: units.gu(2.5)
+                            font.pixelSize: units.gu(2.5 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -2087,10 +2092,11 @@ Item {
                                ? "#40596b" : "transparent"
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "⋮"
                             color: "white"
-                            font.pixelSize: units.gu(3)
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -2138,6 +2144,7 @@ Item {
                                      root.isLoadingOlder ? 0.5 : 1
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors {
                                     left: parent.left
                                     leftMargin: units.gu(2)
@@ -2146,7 +2153,7 @@ Item {
 
                                 text: "Refresh timeline"
                                 color: "white"
-                                font.pixelSize: units.gu(1.8)
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
                             MouseArea {
@@ -2327,10 +2334,11 @@ Item {
                                 color: "#293c4c"
 
                                 Text {
+            font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: "Load older messages"
                                     color: "#d5e1eb"
-                                    font.pixelSize: units.gu(1.6)
+                                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
 
                                 MouseArea {
@@ -2348,6 +2356,7 @@ Item {
                             }
 
                             Text {
+            font.family: root.themeFontFamily
                                 visible: messageModel.count === 0 &&
                                          !root.isLoadingInitial
 
@@ -2359,7 +2368,7 @@ Item {
                                 color: "#9aabba"
 
                                 horizontalAlignment: Text.AlignHCenter
-                                font.pixelSize: units.gu(1.8)
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
                             // =====================================
@@ -2392,6 +2401,7 @@ Item {
                                         spacing: units.gu(0.5)
 
                                         Text {
+            font.family: root.themeFontFamily
                                             width: parent.width
 
                                             visible: index === 0 ||
@@ -2400,7 +2410,7 @@ Item {
                                             text: model.dateLabel
 
                                             color: "#9aabba"
-                                            font.pixelSize: units.gu(1.6)
+                                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             font.bold: true
 
                                             horizontalAlignment: Text.AlignHCenter
@@ -2632,12 +2642,13 @@ Item {
                         }
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "↓"
                             color: "white"
 
-                            font.pixelSize: units.gu(3)
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                             font.bold: true
                         }
 
@@ -2809,19 +2820,21 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
+            font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "📎"
                         color: "white"
-                        font.pixelSize: units.gu(2)
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         height: parent.height
                         text: "File"
                         color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
@@ -2853,19 +2866,21 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
+            font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "☺"
                         color: "white"
-                        font.pixelSize: units.gu(2.2)
+                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         height: parent.height
                         text: "Emoji"
                         color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
@@ -2896,19 +2911,21 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
+            font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "▧"
                         color: "white"
-                        font.pixelSize: units.gu(2.2)
+                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         height: parent.height
                         text: "GIF / Sticker"
                         color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
@@ -2987,10 +3004,11 @@ Item {
             }
 
             Text {
+            font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "×"
                 color: "white"
-                font.pixelSize: units.gu(4)
+                font.pixelSize: units.gu(4 * root.themeTextScale)
             }
 
             MouseArea {
@@ -3119,10 +3137,11 @@ Item {
                         }
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "Ⅱ"
                             color: "#ffffff"
-                            font.pixelSize: units.gu(3)
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                             visible: root.fullscreenVideoPlayer &&
                                      root.fullscreenVideoPlayer.playbackState ===
                                          MediaPlayer.PlayingState
@@ -3152,6 +3171,7 @@ Item {
                     }
 
                     Text {
+            font.family: root.themeFontFamily
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.fullscreenVideoPlayer
                               ? root.formatVideoTime(
@@ -3162,7 +3182,7 @@ Item {
                                 )
                               : "0:00 / 0:00"
                         color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                     }
 
                     Item {
@@ -3177,10 +3197,11 @@ Item {
                         color: "#245b78"
 
                         Text {
+            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "↓"
                             color: "white"
-                            font.pixelSize: units.gu(3.5)
+                            font.pixelSize: units.gu(3.5 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -3437,19 +3458,21 @@ Item {
                 spacing: units.gu(1.2)
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: "Delete message?"
                     color: "white"
                     font.bold: true
-                    font.pixelSize: units.gu(2.2)
+                    font.pixelSize: units.gu(2.2 * root.themeTextScale)
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     height: units.gu(5.5)
                     text: root.pendingDeleteBody
                     color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
-                    font.pixelSize: units.gu(1.6)
+                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
                     wrapMode: Text.Wrap
                     elide: Text.ElideRight
                     maximumLineCount: 4
@@ -3457,10 +3480,11 @@ Item {
                 }
 
                 Text {
+            font.family: root.themeFontFamily
                     width: parent.width
                     text: "This will remove the message for room participants."
                     color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
-                    font.pixelSize: units.gu(1.4)
+                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.Wrap
                 }
 
@@ -3482,10 +3506,11 @@ Item {
                                    ? "#526e82" : "#354957"
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "Cancel"
                                 color: "white"
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
 
                             MouseArea {
@@ -3512,12 +3537,13 @@ Item {
                             opacity: root.deleteRequestInFlight ? 0.5 : 1
 
                             Text {
+            font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: root.deleteRequestInFlight
                                       ? "Deleting…" : "Delete"
                                 color: "white"
                                 font.bold: true
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
 
                             MouseArea {
