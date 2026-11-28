@@ -771,7 +771,8 @@ function loadRooms(json, finished) {
                             color: root.sortMenuVisible ? "#40566a" : "transparent"
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: roomNavigator.sortMode === "recent" ? "Recent ▾" : "A–Z ▾"
                                 color: "#b4c4d1"
@@ -823,7 +824,8 @@ function loadRooms(json, finished) {
                                                ? "#40566a" : "#344b5c"
 
                                         Text {
-            font.family: root.themeFontFamily
+
+                                            font.family: root.themeFontFamily
                                             anchors {
                                                 left: parent.left
                                                 leftMargin: units.gu(1.5)
@@ -850,7 +852,8 @@ function loadRooms(json, finished) {
                         }
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors {
                                 left: parent.left
                                 leftMargin: units.gu(2)
@@ -882,7 +885,8 @@ function loadRooms(json, finished) {
                                    : "transparent"
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
 
                                 text: "⋯"
@@ -919,7 +923,8 @@ function loadRooms(json, finished) {
                         clip: true
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors {
                                 left: parent.left
                                 leftMargin: units.gu(7)
@@ -1001,7 +1006,8 @@ function loadRooms(json, finished) {
                                     color: "#263744"
 
                                     Text {
-            font.family: root.themeFontFamily
+
+                                        font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
                                         text: "×"
@@ -1104,7 +1110,8 @@ function loadRooms(json, finished) {
                                                 }
 
                                                 Text {
-            font.family: root.themeFontFamily
+
+                                                    font.family: root.themeFontFamily
                                                     anchors.horizontalCenter:
                                                         parent.horizontalCenter
 
@@ -1180,7 +1187,8 @@ function loadRooms(json, finished) {
                                     color: "#344b5c"
 
                                     Text {
-            font.family: root.themeFontFamily
+
+                                        font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
                                         text: "Expand all Spaces"
@@ -1207,7 +1215,8 @@ function loadRooms(json, finished) {
                                     color: "#344b5c"
 
                                     Text {
-            font.family: root.themeFontFamily
+
+                                        font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
                                         text: "Collapse all Spaces"
