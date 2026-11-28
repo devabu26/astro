@@ -1427,6 +1427,70 @@ impl MatrixClientManager {
         })
     }
 
+    /// Update the current Matrix account's display name.
+    pub fn set_account_display_name(&self, display_name: &str) -> Result<(), String> {
+        let display_name = display_name.trim();
+        if display_name.is_empty() {
+            return Err("Display name must not be empty".into());
+        }
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            client.account().set_display_name(Some(display_name)).await
+                .map_err(|error| format!("Could not update Matrix display name: {error}"))
+        })
+    }
+
+    /// Upload and set the current Matrix account's avatar from a local image.
+    pub fn upload_account_avatar(&self, file_path: &str, content_type: &str) -> Result<(), String> {
+        const MAX_AVATAR_SIZE: u64 = 10 * 1024 * 1024;
+
+        let path = Path::new(file_path);
+        let metadata = fs::metadata(path)
+            .map_err(|error| format!("Could not inspect selected profile picture: {error}"))?;
+
+        if !metadata.is_file() || metadata.len() == 0 {
+            return Err("Selected profile picture is empty or is not a regular file".into());
+        }
+        if metadata.len() > MAX_AVATAR_SIZE {
+            return Err("Profile picture exceeds the 10 MiB upload limit".into());
+        }
+
+        let content_type: mime::Mime = content_type.parse()
+            .map_err(|error| format!("Invalid profile picture MIME type: {error}"))?;
+        if content_type.type_().as_str() != "image" {
+            return Err("Please select an image for your profile picture".into());
+        }
+
+        let data = fs::read(path)
+            .map_err(|error| format!("Could not read selected profile picture: {error}"))?;
+        if data.is_empty() {
+            return Err("Selected profile picture is empty".into());
+        }
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            client.account().upload_avatar(&content_type, data).await
+                .map(|_| ())
+                .map_err(|error| format!("Could not upload Matrix profile picture: {error}"))
+        })
+    }
+
+    /// Remove the current Matrix account's avatar.
+    pub fn remove_account_avatar(&self) -> Result<(), String> {
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            client.account().set_avatar_url(None).await
+                .map_err(|error| format!("Could not remove Matrix profile picture: {error}"))
+        })
+    }
+
     /// Retrieve all registered Matrix sessions and their encryption trust status.
     pub fn devices_json(&self) -> Result<String, String> {
         let client = self
