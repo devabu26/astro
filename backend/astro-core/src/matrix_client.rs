@@ -116,6 +116,36 @@ fn validate_homeserver_url(homeserver: &str) -> Result<(), String> {
     }
 }
 
+#[cfg(test)]
+mod homeserver_url_security_tests {
+    use super::validate_homeserver_url;
+
+    #[test]
+    fn accepts_https_homeservers() {
+        assert!(validate_homeserver_url("https://matrix.example.org").is_ok());
+        assert!(validate_homeserver_url("https://matrix.example.org:8448/path").is_ok());
+    }
+
+    #[test]
+    fn rejects_plain_http_remote_homeservers() {
+        assert!(validate_homeserver_url("http://matrix.example.org").is_err());
+        assert!(validate_homeserver_url("http://192.0.2.10:8008").is_err());
+    }
+
+    #[test]
+    fn permits_http_only_for_loopback_development() {
+        assert!(validate_homeserver_url("http://localhost:8008").is_ok());
+        assert!(validate_homeserver_url("http://127.0.0.1:8008").is_ok());
+        assert!(validate_homeserver_url("http://[::1]:8008").is_ok());
+    }
+
+    #[test]
+    fn rejects_unsupported_schemes_and_embedded_credentials() {
+        assert!(validate_homeserver_url("ftp://matrix.example.org").is_err());
+        assert!(validate_homeserver_url("https://user:secret@matrix.example.org").is_err());
+    }
+}
+
 const RTC_VIDEO_FRAME_QUEUE_LIMIT: usize = 12;
 const RTC_AUDIO_FRAME_QUEUE_LIMIT: usize = 200;
 const RTC_VIDEO_MAX_WIDTH: u32 = 1920;
