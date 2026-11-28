@@ -78,6 +78,9 @@ public:
 
     Q_INVOKABLE void logoutMatrix();
     Q_INVOKABLE void refreshMatrixAccountProfile();
+    Q_INVOKABLE void setMatrixAccountDisplayName(const QString &displayName);
+    Q_INVOKABLE void uploadMatrixAccountAvatar(const QString &fileUrl);
+    Q_INVOKABLE void removeMatrixAccountAvatar();
     Q_INVOKABLE void setPushToken(const QString &token);
     Q_INVOKABLE void setPushPrivacyLevel(const QString &privacyLevel);
     Q_INVOKABLE void setPushNotificationsEnabled(bool enabled);
@@ -236,6 +239,7 @@ signals:
     // ---------------------------------------------------------
 
     void matrixAccountProfileRetrieved(const QString &json, const QString &error);
+    void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesRetrieved(const QString &json, const QString &error);
     void matrixRoomsRetrieved(const QString &json, bool finished);
 
@@ -436,6 +440,9 @@ signals:
 
     // Matrix room requests.
     void requestFetchMatrixAccountProfile();
+    void requestSetMatrixAccountDisplayName(const QString &displayName);
+    void requestUploadMatrixAccountAvatar(const QString &fileUrl);
+    void requestRemoveMatrixAccountAvatar();
     void requestFetchMatrixDevices();
     void requestStartDeviceVerification(const QString &deviceId);
     void requestRenameMatrixDevice(const QString &deviceId, const QString &displayName);
