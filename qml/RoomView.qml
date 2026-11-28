@@ -2064,7 +2064,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "📞"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             font.pixelSize: units.gu(2.5 * root.themeTextScale)
                         }
 
@@ -2100,7 +2100,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "⋮"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             font.pixelSize: units.gu(3 * root.themeTextScale)
                         }
 
@@ -2158,7 +2158,7 @@ Item {
                                 }
 
                                 text: "Refresh timeline"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
@@ -2337,14 +2337,14 @@ Item {
                                          !root.isLoadingOlder
 
                                 radius: units.gu(1)
-                                color: "#293c4c"
+                                color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#293c4c"
 
                                 Text {
 
                                     font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: "Load older messages"
-                                    color: "#d5e1eb"
+                                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "#d5e1eb"
                                     font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
 
@@ -2373,7 +2373,7 @@ Item {
                                 text: root.timelineLoadError !== ""
                                       ? "Couldn't load messages. Use the menu to retry."
                                       : "No messages to display"
-                                color: "#9aabba"
+                                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
 
                                 horizontalAlignment: Text.AlignHCenter
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
@@ -2418,7 +2418,7 @@ Item {
 
                                             text: model.dateLabel
 
-                                            color: "#9aabba"
+                                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             font.bold: true
 
@@ -2656,7 +2656,7 @@ Item {
                             anchors.centerIn: parent
 
                             text: "↓"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
 
                             font.pixelSize: units.gu(3 * root.themeTextScale)
                             font.bold: true
@@ -2835,7 +2835,7 @@ Item {
                         width: units.gu(3)
                         height: parent.height
                         text: "📎"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2845,7 +2845,7 @@ Item {
                         font.family: root.themeFontFamily
                         height: parent.height
                         text: "File"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2883,7 +2883,7 @@ Item {
                         width: units.gu(3)
                         height: parent.height
                         text: "☺"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2893,7 +2893,7 @@ Item {
                         font.family: root.themeFontFamily
                         height: parent.height
                         text: "Emoji"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2930,7 +2930,7 @@ Item {
                         width: units.gu(3)
                         height: parent.height
                         text: "▧"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2940,7 +2940,7 @@ Item {
                         font.family: root.themeFontFamily
                         height: parent.height
                         text: "GIF / Sticker"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -3024,7 +3024,7 @@ Item {
                 font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "×"
-                color: "white"
+                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                 font.pixelSize: units.gu(4 * root.themeTextScale)
             }
 
@@ -3200,7 +3200,7 @@ Item {
                                     root.fullscreenVideoPlayer.duration
                                 )
                               : "0:00 / 0:00"
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                     }
 
@@ -3220,7 +3220,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "↓"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             font.pixelSize: units.gu(3.5 * root.themeTextScale)
                         }
 
@@ -3468,7 +3468,7 @@ Item {
             anchors.centerIn: parent
 
             radius: units.gu(1.5)
-            color: "#263744"
+            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
             border.color: "#7890a2"
 
             Column {
@@ -3482,7 +3482,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: "Delete message?"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                     font.bold: true
                     font.pixelSize: units.gu(2.2 * root.themeTextScale)
                 }
@@ -3533,7 +3533,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "Cancel"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
 
@@ -3566,7 +3566,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: root.deleteRequestInFlight
                                       ? "Deleting…" : "Delete"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                                 font.bold: true
                                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
