@@ -460,6 +460,16 @@ Item {
         }
     }
 
+
+    Component {
+        id: appearanceSettingsComponent
+
+        AppearanceSettingsPage {
+            width: parent.width
+            themeManager: root.themeManager
+        }
+    }
+
 Component {
         id: notificationSettingsComponent
 
