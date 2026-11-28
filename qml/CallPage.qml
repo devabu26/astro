@@ -1286,7 +1286,8 @@ Item {
                     color: "#263b4a"
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "‹"
                         color: "white"
@@ -1309,7 +1310,8 @@ Item {
                     spacing: units.gu(0.3)
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         width: parent.width
                         text: root.roomName || "Voice call"
                         color: "white"
@@ -1319,7 +1321,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         width: parent.width
                         text: "MatrixRTC"
                         color: "#91a4b5"
@@ -1332,7 +1335,8 @@ Item {
                     spacing: units.gu(0.8)
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         // Encrypted rooms fail closed: an active call can only
                         // start after its local LiveKit E2EE key provider is installed.
                         visible: root.callActive && root.roomEncrypted
@@ -1375,7 +1379,8 @@ Item {
                     visible: root.participants.length === 0
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "A"
                         color: "#d8e7f1"
@@ -1385,7 +1390,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: root.participants.length === 0
                           ? (root.roomName || "Your call")
@@ -1401,7 +1407,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: root.statusText()
                     color: root.callActive ? "#8de0ad" : "#a9bac6"
@@ -1411,7 +1418,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     visible: root.videoStarted
                     text: "Camera is publishing"
@@ -1421,7 +1429,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     visible: root.actionError.length > 0
                     text: root.actionError
@@ -1533,7 +1542,8 @@ Item {
                         }
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.left: parent.left
                             anchors.bottom: parent.bottom
                             anchors.margins: units.gu(2)
@@ -1594,7 +1604,8 @@ Item {
                                 clip: true
 
                                 Text {
-            font.family: root.themeFontFamily
+
+                                    font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: root.participantInitial(
                                             root.participantDisplayName(
@@ -1639,7 +1650,8 @@ Item {
                                 spacing: units.gu(0.5)
 
                                 Text {
-            font.family: root.themeFontFamily
+
+                                    font.family: root.themeFontFamily
                                     text: root.participantDisplayName(
                                         parent.parent.participantIdentity,
                                         modelData.name
@@ -1649,7 +1661,8 @@ Item {
                                 }
 
                                 Text {
-            font.family: root.themeFontFamily
+
+                                    font.family: root.themeFontFamily
                                     text: modelData.speaking === true
                                         ? "Speaking" : "Connected"
                                     color: modelData.speaking === true
@@ -1692,7 +1705,8 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted ? "×" : "●"
                                 color: "white"
@@ -1700,7 +1714,8 @@ Item {
                             }
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted ? "Muted" : "Mic"
                                 color: "white"
@@ -1730,7 +1745,8 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.videoStarted ? "●" : "○"
                                 color: "white"
@@ -1738,7 +1754,8 @@ Item {
                             }
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: !root.videoStarted
                                       ? "Camera"
@@ -1766,7 +1783,8 @@ Item {
                             z: 2
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "⌃"
                                 color: "white"
@@ -1793,7 +1811,8 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.screenShareStarted ? "●" : "▣"
                                 color: "white"
@@ -1801,7 +1820,8 @@ Item {
                             }
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.screenShareStarted ? "Sharing" : "Share"
                                 color: "white"
@@ -1830,7 +1850,8 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "⟳"
                                 color: "white"
@@ -1838,7 +1859,8 @@ Item {
                             }
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Flip"
                                 color: "white"
@@ -1867,7 +1889,8 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "📞"
                                 color: "white"
@@ -1875,7 +1898,8 @@ Item {
                             }
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Join Call"
                                 color: "white"
@@ -1905,7 +1929,8 @@ Item {
                             spacing: units.gu(0.4)
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "×"
                                 color: "white"
@@ -1913,7 +1938,8 @@ Item {
                             }
 
                             Text {
-            font.family: root.themeFontFamily
+
+                                font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "Leave Call"
                                 color: "white"
@@ -1932,7 +1958,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: root.muted
                           ? "Your microphone is muted"
@@ -1974,7 +2001,8 @@ Item {
             spacing: units.gu(0.5)
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 id: cameraResolutionHeading
                 width: parent.width
                 text: "Available camera resolutions"
@@ -1984,7 +2012,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 width: parent.width
                 visible: root.cameraResolutions.length === 0
                 text: "No preview sizes reported by this camera."
@@ -2017,7 +2046,8 @@ Item {
                            ? "#315d48" : "#263b4a"
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         anchors.fill: parent
                         anchors.leftMargin: units.gu(1)
                         verticalAlignment: Text.AlignVCenter
@@ -2038,7 +2068,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 id: cameraResolutionFooter
                 width: parent.width
                 text: root.videoStarted
@@ -2084,7 +2115,8 @@ Item {
                 spacing: units.gu(1.5)
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: "Share your screen"
                     color: "white"
@@ -2094,7 +2126,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: "Would you also like to share audio playing on this device? Your microphone setting is unchanged."
                     color: "#b8c7d3"
