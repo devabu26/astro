@@ -505,7 +505,7 @@ Item {
 
                     color: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : "#80b9e8"
                     font.bold: true
-                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                    font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.username_size", 1.5) : 1.5) * root.themeTextScale)
 
                     elide: Text.ElideRight
                 }
@@ -602,7 +602,7 @@ Item {
 
                         text: "🔒"
                         color: "#a9d6ed"
-                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.message_size", 1.8) : 1.8) * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -830,7 +830,7 @@ Item {
                         text: root.timestamp
                         color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#a9bac6"
 
-                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.timestamp_size", 1.3) : 1.3) * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignRight
                     }
