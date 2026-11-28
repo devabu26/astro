@@ -226,7 +226,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "✦"
                     color: "#80b9e8"
@@ -234,7 +235,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: root.existingStorage
                           ? "Welcome back"
@@ -247,7 +249,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width - units.gu(6)
                     anchors.horizontalCenter: parent.horizontalCenter
 
@@ -276,7 +279,8 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         text: "STORAGE PASSPHRASE"
                         color: "#91a4b5"
                         font.bold: true
@@ -300,7 +304,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         visible: !root.existingStorage
 
                         text: "CONFIRM PASSPHRASE"
@@ -336,7 +341,8 @@ Item {
                     }
 
                     Text {
-            font.family: root.themeFontFamily
+
+                        font.family: root.themeFontFamily
                         width: parent.width
 
                         text: root.storageResult
@@ -356,7 +362,8 @@ Item {
                         color: "transparent"
 
                         Text {
-            font.family: root.themeFontFamily
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "Clear local data"
@@ -394,7 +401,8 @@ Item {
             spacing: units.gu(2)
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 width: parent.width
                 text: "Connect to Matrix"
                 color: "white"
@@ -404,7 +412,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 width: parent.width
                 text: "Sign in with your Matrix account."
                 color: "#9aabba"
@@ -413,7 +422,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 text: "HOMESERVER"
                 color: "#91a4b5"
                 font.bold: true
@@ -431,7 +441,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 text: "USERNAME"
                 color: "#91a4b5"
                 font.bold: true
@@ -448,7 +459,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 text: "PASSWORD"
                 color: "#91a4b5"
                 font.bold: true
@@ -478,7 +490,8 @@ Item {
             }
 
             Text {
-            font.family: root.themeFontFamily
+
+                font.family: root.themeFontFamily
                 width: parent.width
                 text: root.storageResult
                 color: root.storageResult.indexOf("successful") !== -1
@@ -497,7 +510,8 @@ Item {
                 color: "transparent"
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     anchors.centerIn: parent
 
                     text: "Clear local data"
@@ -553,7 +567,8 @@ Item {
                 spacing: units.gu(2)
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
 
                     text: "Delete all Astro data?"
@@ -566,7 +581,8 @@ Item {
                 }
 
                 Text {
-            font.family: root.themeFontFamily
+
+                    font.family: root.themeFontFamily
                     width: parent.width
 
                     text: "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone."
