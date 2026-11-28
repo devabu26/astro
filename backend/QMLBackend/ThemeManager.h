@@ -14,7 +14,7 @@ class ThemeManager : public QObject
     Q_PROPERTY(QString themeId READ themeId NOTIFY themeChanged)
     Q_PROPERTY(QStringList availableThemeNames READ availableThemeNames NOTIFY themesChanged)
     Q_PROPERTY(QStringList availableThemeIds READ availableThemeIds NOTIFY themesChanged)
-    Q_PROPERTY(int selectedThemeIndex READ selectedThemeIndex NOTIFY themesChanged)
+    Q_PROPERTY(int selectedThemeIndex READ selectedThemeIndex NOTIFY themeChanged)
 
 public:
     explicit ThemeManager(QObject *parent = nullptr);
