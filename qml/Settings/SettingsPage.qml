@@ -17,7 +17,7 @@ Item {
     readonly property color pageColor: themeManager ? themeManager.value("background.page", "#101820") : "#101820"
     readonly property color panelColor: themeManager ? themeManager.value("header.background", "#1B2935") : "#1B2935"
     readonly property color raisedColor: themeManager ? themeManager.value("background.surface_raised", "#223342") : "#223342"
-    readonly property color accentColor: "#a78bfa"
+    readonly property color accentColor: themeManager ? themeManager.value("components.accent", "#A78BFA") : "#a78bfa"
     readonly property color primaryText: themeManager ? themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
     readonly property color headerText: themeManager ? themeManager.value("header.text", "#F4F6F8") : "#F4F6F8"
     readonly property color headerIcon: themeManager ? themeManager.value("header.icon", "#F4F6F8") : "#F4F6F8"
@@ -351,6 +351,7 @@ Item {
                             onLoaded: {
                                 if (item)
                                     item.backend = root.backend
+                                item.themeManager = root.themeManager
                             }
                         }
 
