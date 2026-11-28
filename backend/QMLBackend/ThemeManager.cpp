@@ -13,23 +13,120 @@ namespace {
 QVariantMap defaultThemeValues()
 {
     return {
+        // Typography
         {"text.primary", "#F4F6F8"},
         {"text.secondary", "#A8B7C5"},
         {"text.font_family", "Ubuntu"},
+        {"text.heading_font_family", "Ubuntu"},
         {"text.body_size", 1.8},
         {"text.small_size", 1.3},
         {"text.heading_size", 2.8},
+        {"text.message_size", 1.8},
+        {"text.username_size", 1.5},
+        {"text.timestamp_size", 1.3},
+        {"text.line_spacing", 1.0},
+
+        // Surfaces and headers
         {"background.page", "#101820"},
         {"background.surface", "#1B2935"},
         {"background.surface_raised", "#223342"},
         {"header.background", "#1B2935"},
         {"header.text", "#F4F6F8"},
-        {"header.icon", "#F4F6F8"}
+        {"header.icon", "#F4F6F8"},
+
+        // General component colours and geometry
+        {"components.accent", "#A78BFA"},
+        {"components.accent_text", "#FFFFFF"},
+        {"components.border", "#30414E"},
+        {"components.success", "#4CAF80"},
+        {"components.warning", "#E5AE55"},
+        {"components.error", "#D96B75"},
+        {"components.selection", "#477FA0"},
+        {"components.corner_radius", 1.5},
+        {"components.message_corner_radius", 1.5},
+        {"components.button_corner_radius", 1.0},
+        {"components.panel_opacity", 1.0},
+        {"components.border_width", 0.0},
+        {"components.divider_width", 0.5},
+        {"components.message_spacing", 1.0},
+        {"components.panel_spacing", 1.0},
+
+        // Chat
+        {"chat.message_sent", "#263B4D"},
+        {"chat.message_received", "#1B2935"},
+        {"chat.message_sent_text", "#F4F6F8"},
+        {"chat.message_received_text", "#F4F6F8"},
+        {"chat.composer_background", "#1B2935"},
+        {"chat.composer_text", "#F4F6F8"},
+        {"chat.link", "#A78BFA"},
+        {"chat.reply_background", "#223342"},
+        {"chat.quote_background", "#223342"},
+        {"chat.code_background", "#101820"},
+        {"chat.code_text", "#E6EDF3"},
+        {"chat.reaction_background", "#354957"},
+        {"chat.reaction_selected", "#315F78"},
+        {"chat.edited_text", "#A8B7C5"},
+        {"chat.deleted_text", "#D96B75"},
+        {"chat.encrypted_indicator", "#A9D6ED"},
+        {"chat.notification_background", "#223342"},
+
+        // Navigation
+        {"navigation.background", "#101820"},
+        {"navigation.text", "#A8B7C5"},
+        {"navigation.selected_background", "#223342"},
+        {"navigation.selected_text", "#F4F6F8"},
+        {"navigation.unread_indicator", "#A78BFA"},
+        {"navigation.mention_indicator", "#D96B75"},
+        {"navigation.avatar_background", "#526575"},
+        {"navigation.separator", "#30414E"},
+
+        // Avatar geometry: circle, rounded, or square
+        {"avatars.radius", "circle"}
     };
 }
 
 const QString kDefaultThemeId = QStringLiteral("astro-dark");
 const QString kSettingsKey = QStringLiteral("appearance/selectedTheme");
+
+bool isColourKey(const QString &key)
+{
+    return key.startsWith(QStringLiteral("text.")) &&
+               (key == QStringLiteral("text.primary") ||
+                key == QStringLiteral("text.secondary")) ||
+           key.startsWith(QStringLiteral("background.")) ||
+           key.startsWith(QStringLiteral("header.")) ||
+           key.startsWith(QStringLiteral("components.")) &&
+               (key == QStringLiteral("components.accent") ||
+                key == QStringLiteral("components.accent_text") ||
+                key == QStringLiteral("components.border") ||
+                key == QStringLiteral("components.success") ||
+                key == QStringLiteral("components.warning") ||
+                key == QStringLiteral("components.error") ||
+                key == QStringLiteral("components.selection")) ||
+           key.startsWith(QStringLiteral("chat.")) &&
+               key != QStringLiteral("chat.message_spacing") &&
+               key != QStringLiteral("chat.panel_spacing") ||
+           key.startsWith(QStringLiteral("navigation."));
+}
+
+bool isNumericKey(const QString &key)
+{
+    return key == QStringLiteral("text.body_size") ||
+           key == QStringLiteral("text.small_size") ||
+           key == QStringLiteral("text.heading_size") ||
+           key == QStringLiteral("text.message_size") ||
+           key == QStringLiteral("text.username_size") ||
+           key == QStringLiteral("text.timestamp_size") ||
+           key == QStringLiteral("text.line_spacing") ||
+           key == QStringLiteral("components.corner_radius") ||
+           key == QStringLiteral("components.message_corner_radius") ||
+           key == QStringLiteral("components.button_corner_radius") ||
+           key == QStringLiteral("components.panel_opacity") ||
+           key == QStringLiteral("components.border_width") ||
+           key == QStringLiteral("components.divider_width") ||
+           key == QStringLiteral("components.message_spacing") ||
+           key == QStringLiteral("components.panel_spacing");
+}
 
 } // namespace
 
@@ -46,48 +143,19 @@ void ThemeManager::setDefaults()
     m_themeId = kDefaultThemeId;
 }
 
-QVariantMap ThemeManager::values() const
-{
-    return m_values;
-}
+QVariantMap ThemeManager::values() const { return m_values; }
+QString ThemeManager::themeName() const { return m_themeName; }
+QString ThemeManager::themeId() const { return m_themeId; }
+QStringList ThemeManager::availableThemeNames() const { return m_themeNames; }
+QStringList ThemeManager::availableThemeIds() const { return m_themeIds; }
+int ThemeManager::selectedThemeIndex() const { return m_themeIds.indexOf(m_themeId); }
 
-QString ThemeManager::themeName() const
-{
-    return m_themeName;
-}
-
-QString ThemeManager::themeId() const
-{
-    return m_themeId;
-}
-
-QStringList ThemeManager::availableThemeNames() const
-{
-    return m_themeNames;
-}
-
-QStringList ThemeManager::availableThemeIds() const
-{
-    return m_themeIds;
-}
-
-int ThemeManager::selectedThemeIndex() const
-{
-    return m_themeIds.indexOf(m_themeId);
-}
-
-QVariant ThemeManager::value(
-    const QString &key,
-    const QVariant &fallback
-) const
+QVariant ThemeManager::value(const QString &key, const QVariant &fallback) const
 {
     return m_values.value(key, fallback);
 }
 
-QString ThemeManager::lastError() const
-{
-    return m_lastError;
-}
+QString ThemeManager::lastError() const { return m_lastError; }
 
 void ThemeManager::setThemeDirectory(const QUrl &url)
 {
@@ -107,12 +175,7 @@ void ThemeManager::setThemeDirectory(const QUrl &url)
         : (m_themeIds.contains(kDefaultThemeId) ? kDefaultThemeId
                                                 : (m_themeIds.isEmpty() ? QString() : m_themeIds.first()));
 
-    if (!desiredId.isEmpty()) {
-        if (!selectTheme(desiredId)) {
-            setDefaults();
-            emit themeChanged();
-        }
-    } else {
+    if (desiredId.isEmpty() || !selectTheme(desiredId)) {
         setDefaults();
         emit themeChanged();
     }
@@ -130,11 +193,12 @@ void ThemeManager::discoverThemes()
         QDir::Name
     );
 
+    static const QRegularExpression safeId(
+        QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+    );
+
     for (const QFileInfo &fileInfo : files) {
         const QString id = fileInfo.completeBaseName();
-        static const QRegularExpression safeId(
-            QStringLiteral("^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
-        );
         if (!safeId.match(id).hasMatch())
             continue;
 
@@ -152,13 +216,12 @@ void ThemeManager::discoverThemes()
                 section = line.mid(1, line.length() - 2).trimmed();
                 continue;
             }
-            if (section != QStringLiteral("theme"))
-                continue;
             const int equals = line.indexOf('=');
-            if (equals <= 0 || line.left(equals).trimmed() != QStringLiteral("name"))
-                continue;
-            name = line.mid(equals + 1).trimmed();
-            break;
+            if (section == QStringLiteral("theme") && equals > 0 &&
+                line.left(equals).trimmed() == QStringLiteral("name")) {
+                name = line.mid(equals + 1).trimmed();
+                break;
+            }
         }
 
         if (name.isEmpty() || name.length() > 80)
@@ -206,8 +269,7 @@ bool ThemeManager::loadTheme(const QUrl &url)
 
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        m_lastError = QStringLiteral("Could not open theme file: %1")
-                          .arg(file.errorString());
+        m_lastError = QStringLiteral("Could not open theme file: %1").arg(file.errorString());
         return false;
     }
 
@@ -217,12 +279,8 @@ bool ThemeManager::loadTheme(const QUrl &url)
     QTextStream stream(&file);
     stream.setCodec("UTF-8");
 
-    const QRegularExpression colourPattern(
-        QStringLiteral("^#[0-9A-Fa-f]{6}$")
-    );
-    const QRegularExpression controlPattern(
-        QStringLiteral("[\\x00-\\x1F]")
-    );
+    static const QRegularExpression colourPattern(QStringLiteral("^#[0-9A-Fa-f]{6}$"));
+    static const QRegularExpression controlPattern(QStringLiteral("[\\x00-\\x1F]"));
 
     while (!stream.atEnd()) {
         const QString line = stream.readLine().trimmed();
@@ -248,34 +306,61 @@ bool ThemeManager::loadTheme(const QUrl &url)
             continue;
         }
 
-        if (fullKey == QStringLiteral("text.primary") ||
-            fullKey == QStringLiteral("text.secondary") ||
-            fullKey == QStringLiteral("background.page") ||
-            fullKey == QStringLiteral("background.surface") ||
-            fullKey == QStringLiteral("background.surface_raised") ||
-            fullKey == QStringLiteral("header.background") ||
-            fullKey == QStringLiteral("header.text") ||
-            fullKey == QStringLiteral("header.icon")) {
+        // Unknown keys are ignored. Existing theme files remain valid because
+        // every supported setting starts with a built-in fallback value.
+        if (!candidate.contains(fullKey))
+            continue;
+
+        if (isColourKey(fullKey)) {
             if (colourPattern.match(raw).hasMatch())
                 candidate.insert(fullKey, raw.toUpper());
             continue;
         }
 
-        if (fullKey == QStringLiteral("text.font_family")) {
-            if (!raw.isEmpty() && raw.length() <= 64 && !controlPattern.match(raw).hasMatch())
+        if (isNumericKey(fullKey)) {
+            bool ok = false;
+            const double number = raw.toDouble(&ok);
+            double minimum = 0.0;
+            double maximum = 10.0;
+
+            if (fullKey.startsWith(QStringLiteral("text."))) {
+                minimum = fullKey == QStringLiteral("text.line_spacing") ? 0.5 : 0.8;
+                maximum = fullKey == QStringLiteral("text.line_spacing") ? 3.0 : 5.0;
+            } else if (fullKey == QStringLiteral("components.panel_opacity")) {
+                minimum = 0.0;
+                maximum = 1.0;
+            } else if (fullKey == QStringLiteral("components.border_width") ||
+                       fullKey == QStringLiteral("components.divider_width")) {
+                minimum = 0.0;
+                maximum = 4.0;
+            } else {
+                minimum = 0.0;
+                maximum = 8.0;
+            }
+
+            if (ok && number >= minimum && number <= maximum)
+                candidate.insert(fullKey, number);
+            continue;
+        }
+
+        if (fullKey == QStringLiteral("avatars.radius")) {
+            if (raw == QStringLiteral("circle") ||
+                raw == QStringLiteral("rounded") ||
+                raw == QStringLiteral("square"))
                 candidate.insert(fullKey, raw);
             continue;
         }
 
-        if (fullKey == QStringLiteral("text.body_size") ||
-            fullKey == QStringLiteral("text.small_size") ||
-            fullKey == QStringLiteral("text.heading_size")) {
-            bool ok = false;
-            const double size = raw.toDouble(&ok);
-            if (ok && size >= 0.8 && size <= 5.0)
-                candidate.insert(fullKey, size);
+        if (fullKey == QStringLiteral("theme.style")) {
+            if (raw == QStringLiteral("dark") ||
+                raw == QStringLiteral("light") ||
+                raw == QStringLiteral("custom"))
+                candidate.insert(fullKey, raw);
             continue;
         }
+
+        if (!raw.isEmpty() && raw.length() <= 64 && !controlPattern.match(raw).hasMatch())
+            candidate.insert(fullKey, raw);
     }
 
     if (candidateName.isEmpty())
