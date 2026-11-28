@@ -210,7 +210,7 @@ Item {
     }
 
     function emojiMessageFontSize() {
-        var normalSize = units.gu(1.8);
+        var normalSize = units.gu((root.themeManager ? root.themeManager.value("text.message_size", 1.8) : 1.8) * root.themeTextScale);
 
         if (root.isEncrypted || root.isSticker)
             return normalSize;
@@ -480,8 +480,8 @@ Item {
                        ),
                        Qt.rgba(0.10, 1.0, 0.28, root.swipeProgress * 0.55)
                    )
-            border.width: root.messageSelected ? units.gu(0.25) : 0
-            border.color: "#83d9a5"
+            border.width: root.messageSelected ? units.gu(0.25) : units.gu(root.themeManager ? root.themeManager.value("components.border_width", 0) : 0)
+            border.color: root.themeManager ? root.themeManager.value("components.border", "#30414E") : "#83d9a5"
             Column {
                 id: messageContent
 
@@ -602,7 +602,7 @@ Item {
 
                         text: "🔒"
                         color: "#a9d6ed"
-                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.message_size", 1.8) : 1.8) * root.themeTextScale)
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -626,7 +626,7 @@ Item {
 
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
-
+                        lineHeight: font.pixelSize * (root.themeManager ? root.themeManager.value("text.line_spacing", 1.0) : 1.0)
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText
                         readOnly: true
