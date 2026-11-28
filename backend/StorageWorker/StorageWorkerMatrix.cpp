@@ -12,6 +12,9 @@
 #include <QCameraViewfinderSettings>
 #include <QStringList>
 #include <QImage>
+#include <QFileInfo>
+#include <QMimeDatabase>
+#include <QUrl>
 #include <QVideoSurfaceFormat>
 #include <QOpenGLContext>
 #include <QOffscreenSurface>
