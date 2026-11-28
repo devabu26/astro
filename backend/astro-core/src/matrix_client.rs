@@ -8,6 +8,8 @@ use matrix_sdk::ruma::api::client::device::delete_device;
 use matrix_sdk::ruma::api::client::push::{PusherIds, PusherInit, PusherKind};
 use matrix_sdk::ruma::api::client::receipt::create_receipt::v3::ReceiptType;
 use matrix_sdk::ruma::api::client::uiaa;
+use matrix_sdk::ruma::api::client::filter::{FilterDefinition, LazyLoadOptions};
+use matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter as SyncFilter;
 use matrix_sdk::ruma::events::key::verification::VerificationMethod;
 use matrix_sdk::ruma::events::room::message::{
     RoomMessageEventContent, RoomMessageEventContentWithoutRelation,
@@ -1566,6 +1568,24 @@ impl MatrixClientManager {
             let active_timeline_room = Arc::clone(&self.active_timeline_room);
             let pending_timeline_recovery =
                 Arc::clone(&self.pending_timeline_recovery);
+            // Ask the homeserver to lazy-load room members during sync.
+            // This substantially reduces initial state payloads for accounts
+            // that belong to many large rooms.
+            let sync_settings = self.runtime.block_on(async {
+                let mut filter = FilterDefinition::default();
+                filter.room.state.lazy_load_options =
+                    LazyLoadOptions::Enabled { include_redundant_members: false };
+
+                let filter_id = client
+                    .get_or_upload_filter("astro-lazy-room-members-v1", filter)
+                    .await
+                    .map_err(|error| format!("Could not configure Matrix member lazy-loading: {error}"))?;
+
+                Ok::<SyncSettings, String>(
+                    SyncSettings::new().filter(SyncFilter::FilterId(filter_id))
+                )
+            })?;
+
             let (cancel_tx, mut cancel_rx) = tokio::sync::oneshot::channel::<()>();
 
             let thread = std::thread::Builder::new()
@@ -1591,7 +1611,7 @@ impl MatrixClientManager {
                                     break;
                                 }
                                 result = client.sync_with_result_callback(
-                                    SyncSettings::default(),
+                                    sync_settings.clone(),
                                     move |result| {
                                         let active_room = Arc::clone(&callback_room);
                                         let recovery_queue =
@@ -2085,13 +2105,11 @@ impl MatrixClientManager {
             .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
+        // Build the room snapshot from the persisted local store first.
+        // Network sync runs independently in the continuous sync task below;
+        // startup must not wait for a homeserver round trip before returning rooms.
         let rooms_json = self.runtime.block_on(async {
-            client
-                .sync_once(SyncSettings::default().timeout(Duration::from_secs(10)))
-                .await
-                .map_err(|e| format!("Matrix room sync failed: {e}"))?;
-
-            // Build the Matrix Space graph from the synchronised room state.
+            // Build the Matrix Space graph from the locally available room state.
             let space_service = SpaceService::new(client.clone()).await;
             let _top_level_spaces = space_service.top_level_joined_spaces().await;
 
