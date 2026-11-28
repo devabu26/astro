@@ -1,5 +1,6 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import Lomiri.Content 1.1
 
 Item {
     id: root
@@ -8,9 +9,15 @@ Item {
 
     property string matrixUserId: ""
     property string matrixDisplayName: ""
+    property string matrixAvatarUri: ""
     property string matrixAvatarData: ""
+    property string displayNameDraft: ""
     property string profileError: ""
+    property string profileStatus: ""
     property bool profileLoading: false
+    property bool profileActionBusy: false
+    property bool avatarPickerOpen: false
+    property var activeProfileTransfer: null
 
     function refreshAccountProfile() {
         if (!root.backend)
@@ -19,6 +26,44 @@ Item {
         root.profileLoading = true
         root.profileError = ""
         root.backend.refreshMatrixAccountProfile()
+    }
+
+    function finishProfileAvatarTransfer() {
+        var transfer = root.activeProfileTransfer
+        root.activeProfileTransfer = null
+
+        if (transfer && transfer.state !== ContentTransfer.Finalized)
+            transfer.finalize()
+    }
+
+    function saveDisplayName() {
+        if (!root.backend || root.profileActionBusy)
+            return
+
+        var cleaned = root.displayNameDraft.trim()
+        if (cleaned.length === 0) {
+            root.profileStatus = ""
+            root.profileError = "Display name must not be empty."
+            return
+        }
+
+        if (cleaned === root.matrixDisplayName)
+            return
+
+        root.profileError = ""
+        root.profileStatus = "Saving display name…"
+        root.profileActionBusy = true
+        root.backend.setMatrixAccountDisplayName(cleaned)
+    }
+
+    function removeProfilePicture() {
+        if (!root.backend || root.profileActionBusy || root.matrixAvatarUri === "")
+            return
+
+        root.profileError = ""
+        root.profileStatus = "Removing profile picture…"
+        root.profileActionBusy = true
+        root.backend.removeMatrixAccountAvatar()
     }
 
     Component.onCompleted: refreshAccountProfile()
@@ -45,6 +90,8 @@ Item {
                 root.matrixUserId = profile.user_id || ""
                 root.matrixDisplayName =
                     profile.display_name || root.matrixUserId
+                root.displayNameDraft = root.matrixDisplayName
+                root.matrixAvatarUri = profile.avatar_url || ""
                 root.matrixAvatarData = ""
 
                 if (profile.avatar_url && root.backend)
@@ -56,6 +103,26 @@ Item {
                 root.profileError = "Could not read your Matrix account profile."
                 console.warn("ASTRO: Could not parse Matrix account profile:", parseError)
             }
+        }
+
+        onMatrixAccountProfileChangeFinished: {
+            root.profileActionBusy = false
+            root.finishProfileAvatarTransfer()
+
+            if (error !== "") {
+                root.profileError = error
+                root.profileStatus = ""
+                return
+            }
+
+            if (action === "display-name")
+                root.profileStatus = "Display name updated."
+            else if (action === "avatar")
+                root.profileStatus = "Profile picture updated."
+            else
+                root.profileStatus = "Profile picture removed."
+
+            root.refreshAccountProfile()
         }
 
         onSenderAvatarRetrieved: {
@@ -71,8 +138,11 @@ Item {
         onMatrixLogoutSucceeded: {
             root.matrixUserId = ""
             root.matrixDisplayName = ""
+            root.displayNameDraft = ""
+            root.matrixAvatarUri = ""
             root.matrixAvatarData = ""
             root.profileError = ""
+            root.profileStatus = ""
         }
 
         onMatrixLoginSucceeded: root.refreshAccountProfile()
@@ -176,16 +246,90 @@ Item {
                         visible: text !== ""
                     }
 
+                    Label {
+                        width: parent.width
+                        text: root.profileStatus
+                        color: "#9bd6b0"
+                        wrapMode: Text.WordWrap
+                        visible: text !== ""
+                    }
+
                     Button {
                         text: root.profileLoading
                               ? "Refreshing…"
                               : "Refresh account profile"
                         color: "#385267"
-                        enabled: !root.profileLoading
+                        enabled: !root.profileLoading && !root.profileActionBusy
                         onClicked: root.refreshAccountProfile()
                     }
                 }
             }
+        }
+
+        Label {
+            text: "PROFILE"
+            color: "#a78bfa"
+            fontSize: "small"
+        }
+
+        Label {
+            text: "Display name"
+            color: "white"
+        }
+
+        TextField {
+            id: displayNameField
+            width: parent.width
+            text: root.displayNameDraft
+            placeholderText: "Your Matrix display name"
+            enabled: !root.profileActionBusy && root.matrixUserId !== ""
+            onTextChanged: root.displayNameDraft = text
+        }
+
+        Button {
+            width: parent.width
+            text: root.profileActionBusy ? "Please wait…" : "Save display name"
+            color: "#385267"
+            enabled: !root.profileActionBusy &&
+                     !root.profileLoading &&
+                     root.matrixUserId !== "" &&
+                     root.displayNameDraft.trim() !== "" &&
+                     root.displayNameDraft.trim() !== root.matrixDisplayName
+            onClicked: root.saveDisplayName()
+        }
+
+        Label {
+            text: "Profile picture"
+            color: "white"
+        }
+
+        Button {
+            width: parent.width
+            text: "Choose profile picture"
+            color: "#385267"
+            enabled: !root.profileActionBusy && root.matrixUserId !== ""
+            onClicked: {
+                root.profileError = ""
+                root.profileStatus = ""
+                root.avatarPickerOpen = true
+            }
+        }
+
+        Button {
+            width: parent.width
+            text: "Remove profile picture"
+            color: "#49333a"
+            enabled: !root.profileActionBusy &&
+                     root.matrixUserId !== "" &&
+                     root.matrixAvatarUri !== ""
+            onClicked: root.removeProfilePicture()
+        }
+
+        Label {
+            width: parent.width
+            text: "Your display name and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Images up to 10 MiB are supported."
+            color: "#91a4b5"
+            wrapMode: Text.WordWrap
         }
 
         Label {
@@ -210,5 +354,64 @@ Item {
             color: "#91a4b5"
             wrapMode: Text.WordWrap
         }
+    }
+
+    ContentPeerPicker {
+        anchors.fill: parent
+        z: 10000
+        visible: root.avatarPickerOpen
+        contentType: ContentType.Pictures
+        handler: ContentHandler.Source
+        showTitle: true
+        headerText: "Choose a profile picture"
+
+        onPeerSelected: {
+            peer.selectionType = ContentTransfer.Single
+            root.activeProfileTransfer = peer.request()
+            root.avatarPickerOpen = false
+
+            if (!root.activeProfileTransfer)
+                root.profileError = "Could not open the image picker."
+        }
+
+        onCancelPressed: root.avatarPickerOpen = false
+    }
+
+    Connections {
+        target: root.activeProfileTransfer
+
+        onStateChanged: {
+            var transfer = root.activeProfileTransfer
+            if (!transfer)
+                return
+
+            if (transfer.state === ContentTransfer.Charged) {
+                var items = transfer.items
+                if (!items || items.length === 0 || !items[0].url) {
+                    root.profileError = "No image was selected."
+                    root.finishProfileAvatarTransfer()
+                    return
+                }
+
+                if (!root.backend || root.profileActionBusy) {
+                    root.finishProfileAvatarTransfer()
+                    return
+                }
+
+                root.profileError = ""
+                root.profileStatus = "Uploading profile picture…"
+                root.profileActionBusy = true
+                root.backend.uploadMatrixAccountAvatar(String(items[0].url))
+            } else if (transfer.state === ContentTransfer.Aborted) {
+                root.profileError = "Image selection was cancelled."
+                root.finishProfileAvatarTransfer()
+            }
+        }
+    }
+
+    ContentTransferHint {
+        anchors.fill: parent
+        z: 10001
+        activeTransfer: root.activeProfileTransfer
     }
 }
