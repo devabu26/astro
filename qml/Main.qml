@@ -23,9 +23,9 @@ MainView {
         id: astroThemeManager
 
         Component.onCompleted: {
-            var themeUrl = Qt.resolvedUrl("../assets/themes/astro-dark.txt")
-            if (!loadTheme(themeUrl))
-                console.warn("ASTRO_THEME: Could not load astro-dark:", lastError())
+            setThemeDirectory(Qt.resolvedUrl("../assets/themes/"))
+            if (lastError())
+                console.warn("ASTRO_THEME: Could not initialise themes:", lastError())
         }
     }
 
