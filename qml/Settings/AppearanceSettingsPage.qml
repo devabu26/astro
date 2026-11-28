@@ -24,6 +24,45 @@ Item {
         width: parent.width
         spacing: units.gu(2)
 
+        Text {
+            width: parent.width
+            text: "Theme"
+            color: root.mainText
+            font.family: root.fontFamily
+            font.bold: true
+            font.pixelSize: units.gu(2)
+        }
+
+        OptionSelector {
+            id: themeSelector
+            width: parent.width
+            text: "Choose theme"
+            model: root.themeManager ? root.themeManager.availableThemeNames : []
+            selectedIndex: root.themeManager ? root.themeManager.selectedThemeIndex : -1
+            containerHeight: itemHeight * 5
+
+            onDelegateClicked: {
+                if (!root.themeManager || index < 0
+                    || index >= root.themeManager.availableThemeIds.length)
+                    return
+
+                var themeId = root.themeManager.availableThemeIds[index]
+                if (!root.themeManager.selectTheme(themeId))
+                    console.warn("ASTRO_THEME: Could not select theme:",
+                                 root.themeManager.lastError())
+            }
+        }
+
+        Text {
+            width: parent.width
+            visible: !root.themeManager
+                     || root.themeManager.availableThemeNames.length === 0
+            text: "No themes were found."
+            color: root.mutedText
+            font.family: root.fontFamily
+            font.pixelSize: units.gu(1.4)
+        }
+
         Rectangle {
             width: parent.width
             height: units.gu(9)
