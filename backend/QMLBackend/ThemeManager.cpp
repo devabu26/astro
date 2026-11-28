@@ -15,20 +15,7 @@ ThemeManager::ThemeManager(QObject *parent)
 
 void ThemeManager::setDefaults()
 {
-    m_values = {
-        {"text.primary", "#F4F6F8"},
-        {"text.secondary", "#A8B7C5"},
-        {"text.font_family", "Ubuntu"},
-        {"text.body_size", 1.8},
-        {"text.small_size", 1.3},
-        {"text.heading_size", 2.8},
-        {"background.page", "#101820"},
-        {"background.surface", "#1B2935"},
-        {"background.surface_raised", "#223342"},
-        {"header.background", "#1B2935"},
-        {"header.text", "#F4F6F8"},
-        {"header.icon", "#F4F6F8"}
-    };
+    m_values = defaultThemeValues();
     m_themeName = QStringLiteral("Astro Dark");
 }
 
@@ -70,7 +57,7 @@ bool ThemeManager::loadTheme(const QUrl &url)
         return false;
     }
 
-    QVariantMap candidate = m_values;
+    QVariantMap candidate = defaultThemeValues();
     QString section;
     QString candidateName;
     QTextStream stream(&file);
