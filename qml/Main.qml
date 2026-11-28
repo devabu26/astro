@@ -19,6 +19,16 @@ MainView {
     // Application properties
     // =========================================================
 
+    ThemeManager {
+        id: astroThemeManager
+
+        Component.onCompleted: {
+            var themeUrl = Qt.resolvedUrl("../assets/themes/astro-dark.txt")
+            if (!loadTheme(themeUrl))
+                console.warn("ASTRO_THEME: Could not load astro-dark:", lastError())
+        }
+    }
+
     property string storageResult:
         "Enter your storage passphrase to continue."
 
@@ -621,6 +631,7 @@ MainView {
             anchors.fill: parent
 
             backend: astroBackend
+            themeManager: astroThemeManager
             existingStorage: root.existingStorage
             storageResult: root.storageResult
 
@@ -637,6 +648,7 @@ MainView {
             anchors.fill: parent
 
             backend: astroBackend
+            themeManager: astroThemeManager
             notificationPreferences: notificationPreferences
 
             visible: astroBackend.storageReady &&
@@ -659,6 +671,7 @@ MainView {
 
             mainRoot: root
             backend: astroBackend
+            themeManager: astroThemeManager
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
@@ -677,6 +690,7 @@ MainView {
             anchors.fill: parent
 
             backend: astroBackend
+            themeManager: astroThemeManager
             roomId: root.callRoomId
             roomName: root.callRoomName
             roomEncrypted: chatPage.roomIsEncrypted(root.callRoomId)
