@@ -15,6 +15,9 @@ Item {
     // =========================================================
 
     property var backend
+    property var themeManager
+    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
     property var mainRoot
 
     property bool wideLayout: width >= units.gu(75)
@@ -712,7 +715,7 @@ function loadRooms(json, finished) {
         id: applicationBackground
 
         anchors.fill: parent
-        color: "#101820"
+        color: root.themeManager ? root.themeManager.value("background.page", "#101820") : "#101820"
         visible: backend.storageReady
 
         Row {
@@ -1280,7 +1283,7 @@ function loadRooms(json, finished) {
                         width: parent.width
                         height: units.gu(8)
 
-                        color: "#1b2935"
+                        color: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
 
                         Button {
                             anchors {
@@ -1317,6 +1320,7 @@ function loadRooms(json, finished) {
                          root.showConversation
 
                 backend: root.backend
+                themeManager: root.themeManager
                 roomId: root.selectedRoomId
                 roomName: root.selectedRoom
                 avatarUrl: root.selectedRoomAvatarUrl
