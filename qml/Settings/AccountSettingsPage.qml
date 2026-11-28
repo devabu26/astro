@@ -36,6 +36,18 @@ Item {
             transfer.finalize()
     }
 
+    function openAvatarPicker() {
+        if (!root.backend || root.profileActionBusy ||
+                root.matrixUserId === "" || root.activeProfileTransfer)
+            return
+
+        root.profileError = ""
+        root.profileStatus = ""
+        root.activeProfileTransfer = imageSourcePeer.request()
+        if (!root.activeProfileTransfer)
+            root.profileError = "Could not open the image picker."
+    }
+
     function saveDisplayName() {
         if (!root.backend || root.profileActionBusy)
             return
@@ -181,34 +193,90 @@ Item {
                 }
                 spacing: units.gu(2)
 
-                Rectangle {
-                    width: units.gu(9)
+                Item {
+                    id: profileAvatar
+                    width: units.gu(12)
                     height: width
-                    radius: width / 2
-                    color: "#344451"
-                    clip: true
 
-                    Image {
+                    Rectangle {
                         anchors.fill: parent
-                        source: root.matrixAvatarData
-                        visible: source !== ""
-                        fillMode: Image.PreserveAspectCrop
-                        smooth: true
+                        radius: width / 2
+                        color: "#344451"
+                        clip: true
+
+                        Image {
+                            anchors.fill: parent
+                            source: root.matrixAvatarData
+                            visible: source !== ""
+                            fillMode: Image.PreserveAspectCrop
+                            smooth: true
+                        }
+
+                        Label {
+                            anchors.centerIn: parent
+                            visible: root.matrixAvatarData === ""
+                            text: root.matrixDisplayName.length > 0
+                                  ? root.matrixDisplayName.charAt(0).toUpperCase()
+                                  : "?"
+                            color: "white"
+                            fontSize: "x-large"
+                        }
                     }
 
-                    Label {
-                        anchors.centerIn: parent
-                        visible: root.matrixAvatarData === ""
-                        text: root.matrixDisplayName.length > 0
-                              ? root.matrixDisplayName.charAt(0).toUpperCase()
-                              : "?"
-                        color: "white"
-                        fontSize: "x-large"
+                    Rectangle {
+                        width: units.gu(4)
+                        height: width
+                        radius: width / 2
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        color: "#a78bfa"
+                        border.color: "#ffffff"
+                        border.width: units.dp(1)
+                        z: 2
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: "✏️"
+                            fontSize: "large"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !root.profileActionBusy &&
+                                     root.matrixUserId !== ""
+                            onClicked: root.openAvatarPicker()
+                        }
+                    }
+
+                    Rectangle {
+                        width: units.gu(4)
+                        height: width
+                        radius: width / 2
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        color: "#d96b75"
+                        border.color: "#ffffff"
+                        border.width: units.dp(1)
+                        visible: root.matrixAvatarUri !== ""
+                        z: 2
+
+                        Label {
+                            anchors.centerIn: parent
+                            text: "❌"
+                            fontSize: "small"
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !root.profileActionBusy &&
+                                     root.matrixAvatarUri !== ""
+                            onClicked: root.removeProfilePicture()
+                        }
                     }
                 }
 
                 Column {
-                    width: parent.width - units.gu(11)
+                    width: parent.width - units.gu(14)
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.7)
 
@@ -303,28 +371,6 @@ Item {
             color: "white"
         }
 
-        Button {
-            width: parent.width
-            text: "Choose profile picture"
-            color: "#385267"
-            enabled: !root.profileActionBusy && root.matrixUserId !== ""
-            onClicked: {
-                root.profileError = ""
-                root.profileStatus = ""
-                root.avatarPickerOpen = true
-            }
-        }
-
-        Button {
-            width: parent.width
-            text: "Remove profile picture"
-            color: "#49333a"
-            enabled: !root.profileActionBusy &&
-                     root.matrixUserId !== "" &&
-                     root.matrixAvatarUri !== ""
-            onClicked: root.removeProfilePicture()
-        }
-
         Label {
             width: parent.width
             text: "Your display name and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Images up to 10 MiB are supported."
@@ -356,26 +402,13 @@ Item {
         }
     }
 
-    ContentPeerPicker {
-        anchors.fill: parent
-        z: 10000
-        visible: root.avatarPickerOpen
+    ContentPeer {
+        id: imageSourcePeer
         contentType: ContentType.Pictures
         handler: ContentHandler.Source
-        showTitle: true
-        headerText: "Choose a profile picture"
-
-        onPeerSelected: {
-            peer.selectionType = ContentTransfer.Single
-            root.activeProfileTransfer = peer.request()
-            root.avatarPickerOpen = false
-
-            if (!root.activeProfileTransfer)
-                root.profileError = "Could not open the image picker."
-        }
-
-        onCancelPressed: root.avatarPickerOpen = false
+        selectionType: ContentTransfer.Single
     }
+
 
     Connections {
         target: root.activeProfileTransfer
