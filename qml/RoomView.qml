@@ -346,6 +346,7 @@ Item {
     property bool pendingInitialScroll: false
     property bool roomMenuVisible: false
     property bool leavingRoom: false
+    property bool leaveConfirmationVisible: false
     property string roomLeaveError: ""
     property string timelineLoadError: ""
 
@@ -366,6 +367,7 @@ Item {
             root.leavingRoom = false
             if (error !== "") {
                 root.roomLeaveError = error
+                root.leaveConfirmationVisible = true
                 console.warn("ASTRO: Could not leave room:", error)
                 return
             }
@@ -383,10 +385,19 @@ Item {
     }
 
     function leaveRoom() {
-        if (!root.backend || root.roomId === "" || root.leavingRoom)
+        if (root.roomId === "" || root.leavingRoom)
             return
 
         root.roomMenuVisible = false
+        root.roomLeaveError = ""
+        root.leaveConfirmationVisible = true
+    }
+
+    function confirmLeaveRoom() {
+        if (!root.backend || root.roomId === "" || root.leavingRoom)
+            return
+
+        root.leaveConfirmationVisible = false
         root.roomLeaveError = ""
         root.leavingRoom = true
         messageComposer.dismissKeyboard()
@@ -3588,6 +3599,154 @@ Item {
     }
 
 
+
+    // =====================================
+    // Leave room confirmation
+    // =====================================
+
+    Rectangle {
+        id: leaveConfirmationOverlay
+        anchors.fill: parent
+        color: root.themeManager
+               ? root.themeManager.values["overlay.scrim"]
+               : "#99000000"
+        visible: root.leaveConfirmationVisible
+        z: 11999
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                // Keep taps on the backdrop from reaching the room.
+            }
+        }
+
+        Rectangle {
+            width: Math.min(parent.width - units.gu(4), units.gu(38))
+            height: Math.min(parent.height - units.gu(4),
+                             leaveDialogContent.implicitHeight + units.gu(4))
+            anchors.centerIn: parent
+            radius: units.gu(1.5)
+            color: root.themeManager
+                   ? root.themeManager.values["background.surface_raised"]
+                   : "#263744"
+            border.color: root.themeManager
+                          ? root.themeManager.values["settings.dialog_border"]
+                          : "#7890A2"
+
+            Column {
+                id: leaveDialogContent
+                anchors.fill: parent
+                anchors.margins: units.gu(2)
+                spacing: units.gu(1.2)
+
+                Text {
+                    width: parent.width
+                    text: "Leave chat?"
+                    color: root.themeManager
+                           ? root.themeManager.values["text.primary"]
+                           : "white"
+                    font.family: root.themeFontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(2.2 * root.themeTextScale)
+                }
+
+                Text {
+                    width: parent.width
+                    text: "Are you sure you want to leave "
+                          + (root.roomName !== "" ? root.roomName : "this chat")
+                          + "? You will no longer receive messages from this room."
+                    color: root.themeManager
+                           ? root.themeManager.values["text.secondary"]
+                           : "#A8B7C5"
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.roomLeaveError !== ""
+                    text: root.roomLeaveError
+                    color: root.themeManager
+                           ? root.themeManager.values["status_error"]
+                           : "#FF8585"
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                    wrapMode: Text.Wrap
+                }
+
+                Row {
+                    width: parent.width
+                    height: units.gu(4.5)
+                    spacing: units.gu(1)
+
+                    Rectangle {
+                        width: (parent.width - units.gu(1)) / 2
+                        height: parent.height
+                        radius: units.gu(0.8)
+                        color: cancelLeaveMouse.pressed
+                               ? (root.themeManager
+                                  ? root.themeManager.values["chat.control_pressed"]
+                                  : "#526E82")
+                               : (root.themeManager
+                                  ? root.themeManager.values["chat.control_background"]
+                                  : "#354957")
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Cancel"
+                            color: root.themeManager
+                                   ? root.themeManager.values["text.primary"]
+                                   : "white"
+                            font.family: root.themeFontFamily
+                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                        }
+
+                        MouseArea {
+                            id: cancelLeaveMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                root.leaveConfirmationVisible = false
+                                root.roomLeaveError = ""
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: (parent.width - units.gu(1)) / 2
+                        height: parent.height
+                        radius: units.gu(0.8)
+                        color: confirmLeaveMouse.pressed
+                               ? (root.themeManager
+                                  ? root.themeManager.values["chat.swipe_error"]
+                                  : "#A34F55")
+                               : (root.themeManager
+                                  ? root.themeManager.values["chat.swipe_error_background"]
+                                  : "#803D43")
+                        opacity: root.leavingRoom ? 0.5 : 1
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.leavingRoom ? "Leaving…" : "Leave chat"
+                            color: root.themeManager
+                                   ? root.themeManager.values["text.primary"]
+                                   : "white"
+                            font.family: root.themeFontFamily
+                            font.bold: true
+                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                        }
+
+                        MouseArea {
+                            id: confirmLeaveMouse
+                            anchors.fill: parent
+                            enabled: !root.leavingRoom
+                            onClicked: root.confirmLeaveRoom()
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     // =====================================
     // Message deletion confirmation
