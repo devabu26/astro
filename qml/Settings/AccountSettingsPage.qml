@@ -347,13 +347,38 @@ Item {
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
 
-        TextField {
-            id: displayNameField
+        Rectangle {
             width: parent.width
-            text: root.displayNameDraft
-            placeholderText: "Your Matrix display name"
-            enabled: !root.profileActionBusy && root.matrixUserId !== ""
-            onTextChanged: root.displayNameDraft = text
+            height: units.gu(5)
+            radius: units.gu(1)
+            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+            border.width: 1
+            border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+
+            TextInput {
+                id: displayNameField
+                anchors.fill: parent
+                anchors.leftMargin: units.gu(1)
+                anchors.rightMargin: units.gu(1)
+                verticalAlignment: TextInput.AlignVCenter
+                color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                text: root.displayNameDraft
+                enabled: !root.profileActionBusy && root.matrixUserId !== ""
+                onTextChanged: root.displayNameDraft = text
+
+                Text {
+                    anchors.fill: parent
+                    text: "Your Matrix display name"
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    verticalAlignment: Text.AlignVCenter
+                    visible: displayNameField.text.length === 0
+                    enabled: false
+                }
+            }
         }
 
         Button {
