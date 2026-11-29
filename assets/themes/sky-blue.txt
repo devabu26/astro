@@ -33,13 +33,13 @@ text=#173247
 icon=#173247
 
 [components]
-accent=#167FC4
+accent=#087FCE
 accent_text=#F7FBFE
-border=#B8D8EA
+border=#91CBE8
 success=#287B67
 warning=#93631C
 error=#B44759
-selection=#8CC8EA
+selection=#73BCE8
 corner_radius=1.5
 message_corner_radius=1.5
 button_corner_radius=1.0
@@ -69,13 +69,16 @@ encrypted_indicator=#247F91
 notification_background=#F7FBFE
 
 [navigation]
-background=#E1F1FA
+background=#D2ECFA
 text=#557184
-selected_background=#F7FBFE
+selected_background=#F7FCFF
 selected_text=#173247
 unread_indicator=#167FC4
 mention_indicator=#B44759
-avatar_background=#548FB7
+avatar_background=#287FB8
+avatar_room_background=#287FB8
+avatar_space_background=#625FD0
+avatar_dm_background=#0799B5
 separator=#B8D8EA
 
 [avatars]
@@ -90,7 +93,7 @@ control_text=#F7FBFE
 control_icon=#F7FBFE
 control_disabled=#647F90
 progress_track=#647F90
-progress_fill=#32A7E5
+progress_fill=#159FE8
 
 [call]
 banner_background=#F2F6F8
@@ -98,7 +101,7 @@ banner_border=#78AFCF
 banner_text=#173247
 banner_secondary_text=#35576D
 participant_background=#F7FBFE
-participant_border=#B8D8EA
+participant_border=#91CBE8
 participant_text=#173247
 participant_secondary_text=#557184
 action_background=#168BC5
@@ -111,7 +114,7 @@ status_error=#B44759
 
 [verification]
 panel_background=#F7FBFE
-panel_border=#B8D8EA
+panel_border=#91CBE8
 primary_text=#173247
 secondary_text=#557184
 identity=#087EBC
@@ -124,7 +127,7 @@ error_text=#B44759
 
 [notification]
 background=#F7FBFE
-border=#B8D8EA
+border=#91CBE8
 title=#173247
 body=#35576D
 highlight=#173247
@@ -148,7 +151,7 @@ success_text=#287B67
 error_text=#B44759
 
 [settings]
-card_border=#B8D8EA
+card_border=#91CBE8
 card_background=#F7FBFE
 button_primary=#167FC4
 button_secondary=#287DA8
@@ -177,7 +180,7 @@ caption_background=#DD101820
 accent=#087EBC
 accent_secondary=#167FC4
 progress_track=#647F90
-progress_fill=#32A7E5
+progress_fill=#159FE8
 button_background=#087EBC
 button_text=#F7FBFE
 annotation=#087EBC
@@ -186,7 +189,7 @@ annotation_text=#F7FBFE
 [login]
 primary_text=#173247
 secondary_text=#557184
-accent=#167FC4
+accent=#087FCE
 error=#B44759
 success=#287B67
 surface=#F7FBFE
@@ -217,7 +220,7 @@ action_disabled=#7DAFCB
 
 [chat]
 menu_background=#F7FBFE
-menu_border=#B8D8EA
+menu_border=#91CBE8
 menu_hover=#DDEFFA
 menu_text=#173247
 menu_muted=#557184
@@ -228,9 +231,9 @@ control_pressed=#B2D9EF
 control_border=#7DAFCB
 control_muted=#557184
 control_active=#087EBC
-room_space=#5265A4
-room_direct=#247F91
-room_group=#167FC4
+room_space=#625FD0
+room_direct=#0799B5
+room_group=#087FCE
 status_online=#287B67
 status_offline=#B44759
 status_mention=#B44759
@@ -253,7 +256,7 @@ info=#35576D
 
 [emoji]
 panel_background=#F7FBFE
-panel_border=#B8D8EA
+panel_border=#91CBE8
 primary_text=#173247
 secondary_text=#557184
 surface=#DDEFFA
