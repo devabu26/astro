@@ -971,6 +971,7 @@ Backend::Backend(QObject *parent)
             m_storageOperationInProgress = false;
 
             emit matrixLoginSucceeded();
+            applyMobileDataPolicy();
 
             emit storageStatusChanged(
                 QStringLiteral("Matrix login successful")
