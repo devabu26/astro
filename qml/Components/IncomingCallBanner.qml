@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property string caller: ""
     property string roomId: ""
     property string eventId: ""
@@ -70,9 +72,9 @@ Item {
         anchors.right: parent.right
         height: contentColumn.implicitHeight + units.gu(3)
         radius: units.gu(1)
-        color: "#263b4a"
+        color: root.themeManager ? root.themeManager.value("#263B4A", "undefined") : "undefined"
         border.width: units.dp(1)
-        border.color: "#4e819e"
+        border.color: root.themeManager ? root.themeManager.value("#4E819E", "undefined") : "undefined"
 
         Column {
             id: contentColumn
@@ -86,7 +88,7 @@ Item {
                 width: parent.width
                 text: root.callIntent === "video" ? "Incoming video call" :
                     (root.callIntent === "audio" ? "Incoming voice call" : "Incoming call")
-                color: "white"
+                color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                 font.bold: true
                 fontSize: "large"
                 wrapMode: Text.NoWrap
@@ -96,7 +98,7 @@ Item {
             Label {
                 width: parent.width
                 text: root.caller
-                color: "#d5e5ee"
+                color: root.themeManager ? root.themeManager.value("#D5E5EE", "undefined") : "undefined"
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
