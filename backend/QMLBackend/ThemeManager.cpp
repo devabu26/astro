@@ -196,6 +196,7 @@ QVariantMap defaultThemeValues()
         {"login.error", "#FF8585"},
         {"login.success", "#9BD6B0"},
         {"login.surface", "#1B2935"},
+        {"login.animation", "none"},
         {"login.accent_secondary", "#80B9E8"},
         {"login.success_muted", "#75C995"},
         {"login.error_muted", "#E57373"},
