@@ -428,6 +428,20 @@ Backend::Backend(QObject *parent)
        &StorageWorker::revokeMatrixDevice,
        Qt::QueuedConnection
    );
+   connect(
+       this,
+       &Backend::requestExportMatrixRoomKeys,
+       m_storageWorker,
+       &StorageWorker::exportMatrixRoomKeys,
+       Qt::QueuedConnection
+   );
+   connect(
+       this,
+       &Backend::requestImportMatrixRoomKeys,
+       m_storageWorker,
+       &StorageWorker::importMatrixRoomKeys,
+       Qt::QueuedConnection
+   );
 
    connect(
        this,
@@ -1281,6 +1295,20 @@ Backend::Backend(QObject *parent)
        &StorageWorker::matrixDeviceRevocationFinished,
        this,
        &Backend::matrixDeviceRevocationFinished,
+       Qt::QueuedConnection
+   );
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomKeysExported,
+       this,
+       &Backend::matrixRoomKeysExported,
+       Qt::QueuedConnection
+   );
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomKeysImported,
+       this,
+       &Backend::matrixRoomKeysImported,
        Qt::QueuedConnection
    );
 
