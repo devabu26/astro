@@ -124,6 +124,7 @@ public slots:
 
     void fetchRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
+    void leaveMatrixRoom(const QString &roomId);
     void paginateRoomTimeline(const QString &roomId);
     void markRoomAsRead(const QString &roomId);
     void sendRoomMessage(const QString &roomId, const QString &message);
