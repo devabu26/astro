@@ -302,7 +302,7 @@ function togglePlayback() {
     Rectangle {
         anchors.fill: parent
         radius: units.gu(1)
-        color: root.isActivePlayback ? "transparent" : root.themeManager ? root.themeManager.value("media.background", "#080D12") : "#080D12"
+        color: root.isActivePlayback ? "transparent" : root.themeManager ? root.themeManager.values["media.background"] : "#080D12"
         clip: true
 
         // RoomView reparents its single VideoOutput into this host when
@@ -392,7 +392,7 @@ function togglePlayback() {
             height: units.gu(9)
             radius: width / 2
 
-            color: root.themeManager ? root.themeManager.value("media.control_background", "#BB263744") : "#BB263744"
+            color: root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744"
 
             visible: !root.downloading &&
                      root.controlsVisible &&
@@ -408,7 +408,7 @@ function togglePlayback() {
                 onPaint: {
                     var ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
-                    ctx.fillStyle = root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+                    ctx.fillStyle = root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                     ctx.beginPath()
                     ctx.moveTo(0, 0)
                     ctx.lineTo(width, height / 2)
@@ -421,7 +421,7 @@ function togglePlayback() {
             Text {
                 anchors.centerIn: parent
                 text: "↻"
-                color: root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+                color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(4)
                 visible: root.playbackFinished
             }
@@ -458,7 +458,7 @@ function togglePlayback() {
             visible: root.errorMessage !== ""
             text: root.errorMessage
 
-            color: root.themeManager ? root.themeManager.value("media.accent_secondary", "#D6AAFF") : "#D6AAFF"
+            color: root.themeManager ? root.themeManager.values["media.accent_secondary"] : "#D6AAFF"
             font.pixelSize: units.gu(1.5)
             wrapMode: Text.Wrap
         }
@@ -478,7 +478,7 @@ function togglePlayback() {
             height: units.gu(9)
             radius: units.gu(1)
             z: 7
-            color: root.themeManager ? root.themeManager.value("media.caption_background", "#DD101820") : "#DD101820"
+            color: root.themeManager ? root.themeManager.values["media.caption_background"] : "#DD101820"
 
             visible: root.isActivePlayback &&
                      root.videoUrl !== "" &&
@@ -501,7 +501,7 @@ function togglePlayback() {
                         width: parent.width
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: root.themeManager ? root.themeManager.value("media.progress_track", "#657580") : "#657580"
+                        color: root.themeManager ? root.themeManager.values["media.progress_track"] : "#657580"
                     }
 
                     Rectangle {
@@ -512,7 +512,7 @@ function togglePlayback() {
                                : 0
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: root.themeManager ? root.themeManager.value("media.accent", "#55B8E8") : "#55B8E8"
+                        color: root.themeManager ? root.themeManager.values["media.accent"] : "#55B8E8"
                     }
 
                     MouseArea {
@@ -538,7 +538,7 @@ function togglePlayback() {
                         width: units.gu(5)
                         height: units.gu(5)
                         radius: width / 2
-                        color: root.themeManager ? root.themeManager.value("media.control_background", "#BB263744") : "#BB263744"
+                        color: root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744"
 
                         Canvas {
                             anchors.centerIn: parent
@@ -549,7 +549,7 @@ function togglePlayback() {
                             onPaint: {
                                 var ctx = getContext("2d")
                                 ctx.clearRect(0, 0, width, height)
-                                ctx.fillStyle = root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+                                ctx.fillStyle = root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                                 ctx.beginPath()
                                 ctx.moveTo(0, 0)
                                 ctx.lineTo(width, height / 2)
@@ -562,7 +562,7 @@ function togglePlayback() {
                         Text {
                             anchors.centerIn: parent
                             text: "Ⅱ"
-                            color: root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(2.5)
                             visible: root.displayedPlaying
                         }
@@ -580,7 +580,7 @@ function togglePlayback() {
                               " / " +
                               root.formatVideoTime(root.displayedDuration)
 
-                        color: root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+                        color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                         font.pixelSize: units.gu(1.5)
                     }
 
@@ -596,12 +596,12 @@ function togglePlayback() {
                         width: units.gu(5)
                         height: units.gu(5)
                         radius: width / 2
-                        color: root.themeManager ? root.themeManager.value("media.button_background", "#245B78") : "#245B78"
+                        color: root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78"
 
                         Text {
                             anchors.centerIn: parent
                             text: "↓"
-                            color: root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(3)
                         }
 
@@ -617,12 +617,12 @@ function togglePlayback() {
                         width: units.gu(5)
                         height: units.gu(5)
                         radius: width / 2
-                        color: root.themeManager ? root.themeManager.value("media.button_background", "#245B78") : "#245B78"
+                        color: root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78"
 
                         Text {
                             anchors.centerIn: parent
                             text: "⛶"
-                            color: root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(2.5)
                         }
 
@@ -740,7 +740,7 @@ function togglePlayback() {
         z: 31
         visible: root.exportStatus !== ""
         text: root.exportStatus
-        color: root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
+        color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
         font.pixelSize: units.gu(1.7)
     }
 
