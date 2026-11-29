@@ -9,12 +9,12 @@ Item {
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: RoomNavigator themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
-            "navigation:", root.themeManager ? root.themeManager.value("navigation.background", "<missing>") : "<no manager>")
+            "navigation:", root.themeManager ? root.themeManager.values["navigation.background"] : "<no manager>")
     }
     property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
-    readonly property string avatarRadiusMode: themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
@@ -781,7 +781,7 @@ Item {
             property string entryPreview: model.preview || ""
             property string entryAvatar: model.avatar || ""
             property string entryAvatarUrl: model.avatarUrl || ""
-            property string entryColour: model.colour || (root.themeManager ? root.themeManager.value("navigation.avatar_background", "#526575") : "#526575")
+            property string entryColour: model.colour || (root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#526575")
             property string entryKind: model.kind || ""
             property string entryRoomId: model.roomId || ""
             property bool entryHasOngoingCall:
@@ -831,7 +831,7 @@ Item {
                 visible: entryRowType === "section"
 
                 text: entryName
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
+                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
 
                 font.pixelSize: units.gu(1.4 * root.themeTextScale)
                 font.bold: true
@@ -853,7 +853,7 @@ Item {
 
                 color: root.selectedRoom === entryName &&
                        entryRowType !== "space"
-                       ? (root.themeManager ? root.themeManager.value("navigation.selected_background", "#223342") : "#293c4c")
+                       ? (root.themeManager ? root.themeManager.values["navigation.selected_background"] : "#293c4c")
                        : "transparent"
 
                 Row {
@@ -881,7 +881,7 @@ Item {
                         visible: entryRowType === "space"
 
                         text: entryExpanded ? "▾" : "▸"
-                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b4c4d1"
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#b4c4d1"
 
                         font.pixelSize: units.gu(2 * root.themeTextScale)
 
@@ -904,7 +904,7 @@ Item {
                         // Keep the badge visible outside the avatar.
                         clip: false
 
-                        color: root.themeManager ? root.themeManager.value("navigation.avatar_background", entryColour) : entryColour
+                        color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : entryColour
 
                         anchors.verticalCenter: parent.verticalCenter
 
@@ -942,7 +942,7 @@ Item {
                                 width: roomAvatarImage.width
                                 height: roomAvatarImage.height
                                 radius: root.avatarRadius(width)
-                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             }
                         }
 
@@ -959,7 +959,7 @@ Item {
                                   entryKind === "dm" ? "●" :
                                   entryAvatar
 
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             font.bold: true
 
                             font.pixelSize:
@@ -987,8 +987,8 @@ Item {
                             radius: height / 2
 
                             color: entryMentionCount > 0
-                                ? (root.themeManager ? root.themeManager.value("chat.status_mention", "#C94F58") : "#C94F58")
-                                : (root.themeManager ? root.themeManager.value("chat.status_unread", "#526D85") : "#526D85")
+                                ? (root.themeManager ? root.themeManager.values["chat.status_mention"] : "#C94F58")
+                                : (root.themeManager ? root.themeManager.values["chat.status_unread"] : "#526D85")
 
                             anchors {
                                 right: parent.right
@@ -1049,7 +1049,7 @@ Item {
                                     ? "99+"
                                     : String(entryUnreadCount)
 
-                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.bold: true
                                 font.pixelSize: units.gu(1.15 * root.themeTextScale)
                             }
@@ -1080,8 +1080,8 @@ Item {
 
                             text: entryName
                             color: root.selectedRoom === entryName && entryRowType !== "space"
-                                   ? (root.themeManager ? root.themeManager.value("navigation.selected_text", "#F4F6F8") : "white")
-                                   : (root.themeManager ? root.themeManager.value("navigation.text", "#A8B7C5") : "white")
+                                   ? (root.themeManager ? root.themeManager.values["navigation.selected_text"] : "white")
+                                   : (root.themeManager ? root.themeManager.values["navigation.text"] : "white")
 
                             font.bold: true
                             font.pixelSize:
@@ -1114,7 +1114,7 @@ Item {
                                            ? units.gu(1.8) : 0
                                     height: width
                                     radius: width / 2
-                                    color: (root.themeManager ? root.themeManager.value("chat.status_offline", "#FF354F") : "#FF354F")
+                                    color: (root.themeManager ? root.themeManager.values["chat.status_offline"] : "#FF354F")
                                     opacity: 0.16
                                     visible: entryCallJoinedByMe
                                 }
@@ -1125,7 +1125,7 @@ Item {
                                            ? units.gu(1.35) : 0
                                     height: width
                                     radius: width / 2
-                                    color: (root.themeManager ? root.themeManager.value("chat.status_offline", "#FF354F") : "#FF354F")
+                                    color: (root.themeManager ? root.themeManager.values["chat.status_offline"] : "#FF354F")
                                     opacity: 0.28
                                     visible: entryCallJoinedByMe
                                 }
@@ -1138,7 +1138,7 @@ Item {
                                     height: width
                                     radius: width / 2
                                     color: entryCallJoinedByMe
-                                           ? (root.themeManager ? root.themeManager.value("chat.status_offline", "#FF354F") : "#FF354F") : (root.themeManager ? root.themeManager.value("chat.status_online", "#35C759") : "#35C759")
+                                           ? (root.themeManager ? root.themeManager.values["chat.status_offline"] : "#FF354F") : (root.themeManager ? root.themeManager.values["chat.status_online"] : "#35C759")
                                 }
                             }
 
@@ -1151,7 +1151,7 @@ Item {
                                         : 0)
 
                                 text: entryPreview
-                                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#9aabba"
 
                                 font.pixelSize:
                                     entryDepth === 0
