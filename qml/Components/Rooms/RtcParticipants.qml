@@ -276,7 +276,7 @@ Item {
                        ? units.gu(3) : 0
                 visible: root.actionError.length > 0
                 text: root.actionError
-                color: root.themeManager ? root.themeManager.value("#FF8585", "undefined") : "undefined"
+                color: root.themeManager ? root.themeManager.value("call.status_error", "#FF8585") : "#FF8585"
                 font.pixelSize: units.gu(1.15)
                 wrapMode: Text.WordWrap
                 verticalAlignment: Text.AlignVCenter
