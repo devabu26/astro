@@ -1037,8 +1037,12 @@ function loadRooms(json, finished) {
                                         verticalAlignment: TextInput.AlignVCenter
                                         clip: true
 
-                                        onTextChanged: {
-                                            roomNavigator.searchText = text
+                                        // displayText includes uncommitted input-method
+                                        // composition (preeditText), unlike text. Using it
+                                        // keeps filtering and the placeholder in sync with
+                                        // every visible character typed on the device.
+                                        onDisplayTextChanged: {
+                                            roomNavigator.searchText = displayText
                                         }
 
                                         Text {
@@ -1048,7 +1052,7 @@ function loadRooms(json, finished) {
                                             font.family: root.themeFontFamily
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             verticalAlignment: Text.AlignVCenter
-                                            visible: chatSearchField.text.length === 0
+                                            visible: chatSearchField.displayText.length === 0
                                             enabled: false
                                         }
                                     }
