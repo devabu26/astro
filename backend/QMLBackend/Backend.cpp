@@ -36,6 +36,7 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
+#include <QDBusInterface>
 
 // =============================================================
 
@@ -696,6 +697,8 @@ void Backend::setStorageReady(bool ready)
     m_storageReady = ready;
 
     emit storageReadyChanged();
+    if (ready)
+        applyMobileDataPolicy();
 }
 
 QString Backend::rtcHangupToneUrl() const
