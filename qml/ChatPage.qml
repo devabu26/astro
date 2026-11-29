@@ -811,6 +811,9 @@ function loadRooms(json, finished) {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 anchors.centerIn: parent
                                 text: "+"
+                                color: root.themeManager
+                                       ? root.themeManager.values["text.primary"]
+                                       : "#FFFFFF"
                                 font.pixelSize: units.gu(2.5)
                             }
 
