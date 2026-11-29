@@ -861,7 +861,7 @@ function loadRooms(json, finished) {
                             }
 
                             text: "CONVERSATIONS"
-                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#91A4B5") : "#91A4B5")
+                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91A4B5")
                             font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             font.bold: true
                         }
@@ -1105,7 +1105,7 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? "white"
+                                                        ? (root.themeManager ? root.themeManager.value("components.accent_text", "#FFFFFF") : "#FFFFFF")
                                                         : (root.themeManager ? root.themeManager.value("text.secondary", "#AABAC7") : "#AABAC7")
                                                 }
 
@@ -1120,7 +1120,7 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? "white"
+                                                        ? (root.themeManager ? root.themeManager.value("components.accent_text", "#FFFFFF") : "#FFFFFF")
                                                         : (root.themeManager ? root.themeManager.value("text.secondary", "#AABAC7") : "#AABAC7")
 
                                                     font.pixelSize:
