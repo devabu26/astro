@@ -194,23 +194,20 @@ Item {
 
                 Rectangle {
                     width: parent.width
-                    height: Math.max(units.gu(7),
-                                     encryptionLabels.implicitHeight + units.gu(2))
+                    height: encryptionContent.implicitHeight + units.gu(3)
                     radius: units.gu(1)
                     color: root.surfaceColour
                     border.color: root.borderColour
                     border.width: units.dp(1)
 
-                    Row {
+                    Column {
+                        id: encryptionContent
                         anchors.fill: parent
-                        anchors.leftMargin: units.gu(1.5)
-                        anchors.rightMargin: units.gu(1.5)
+                        anchors.margins: units.gu(1.5)
                         spacing: units.gu(1)
 
                         Column {
-                            id: encryptionLabels
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - units.gu(6) - units.gu(1)
+                            width: parent.width
                             spacing: units.gu(0.3)
 
                             Text {
@@ -224,7 +221,9 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: root.encrypted ? "Messages are encrypted" : "Messages are not encrypted"
+                                text: root.encrypted
+                                      ? "Messages are encrypted"
+                                      : "Messages are not encrypted"
                                 color: root.secondaryText
                                 font.family: root.themeFont
                                 font.pixelSize: units.gu(1.35 * root.textScale)
@@ -232,30 +231,42 @@ Item {
                             }
                         }
 
-                        Rectangle {
-                            width: units.gu(5)
+                        Row {
+                            width: parent.width
                             height: units.gu(3)
-                            anchors.verticalCenter: parent.verticalCenter
-                            radius: height / 2
-                            color: root.encrypted ? root.accentColour : root.borderColour
+                            spacing: units.gu(1)
+
+                            Item {
+                                width: parent.width - encryptionSwitch.width - parent.spacing
+                                height: parent.height
+                            }
 
                             Rectangle {
-                                width: units.gu(2.4)
-                                height: width
-                                radius: width / 2
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: root.encrypted ? parent.width - width - units.gu(0.3) : units.gu(0.3)
-                                color: "#FFFFFF"
-                            }
-                        }
+                                id: encryptionSwitch
+                                width: units.gu(5)
+                                height: units.gu(3)
+                                radius: height / 2
+                                color: root.encrypted ? root.accentColour : root.borderColour
 
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: root.encrypted = !root.encrypted
+                                Rectangle {
+                                    width: units.gu(2.4)
+                                    height: width
+                                    radius: width / 2
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: root.encrypted
+                                       ? parent.width - width - units.gu(0.3)
+                                       : units.gu(0.3)
+                                    color: "#FFFFFF"
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.encrypted = !root.encrypted
+                                }
+                            }
                         }
                     }
                 }
-
                 Rectangle {
                     width: parent.width
                     height: units.gu(6)
