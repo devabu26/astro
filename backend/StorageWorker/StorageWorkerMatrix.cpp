@@ -679,7 +679,7 @@ void StorageWorker::resumeMatrixSync()
 }
 
 
-void StorageWorker::pauseMatrixSync()
+void StorageWorker::pauseMatrixSync(bool stopRtcSticky)
 {
     if (!m_matrixClient) {
         emit matrixSyncPauseFinished(QString());
@@ -687,7 +687,7 @@ void StorageWorker::pauseMatrixSync()
     }
 
     char *error = nullptr;
-    const int32_t result = astro_matrix_pause_sync(m_matrixClient, &error);
+    const int32_t result = astro_matrix_pause_sync(m_matrixClient, stopRtcSticky ? 1 : 0, &error);
 
     QString message;
     if (error) {
