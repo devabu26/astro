@@ -75,7 +75,10 @@ selected_background=#FFF9FB
 selected_text=#49313D
 unread_indicator=#C34E78
 mention_indicator=#C94F69
-avatar_background=#B77B91
+avatar_background=#C17C96
+avatar_room_background=#C17C96
+avatar_space_background=#9D82C4
+avatar_dm_background=#5D9B91
 separator=#EBD3DC
 
 [avatars]
