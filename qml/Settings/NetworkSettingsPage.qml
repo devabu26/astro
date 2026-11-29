@@ -102,7 +102,7 @@ Item {
 
         Text {
             width: parent.width
-            text: "Restrict background usage: continuous background synchronisation and automatic media downloads are paused. Deliberate actions such as opening a room, sending messages and starting calls remain available."
+            text: "Restrict background usage: continuous synchronisation pauses when Astro is in the background. While Astro is open, syncing and deliberate actions remain available; automatic media downloads are still restricted over mobile data."
             color: root.mutedText
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.4)
@@ -111,7 +111,7 @@ Item {
 
         Text {
             width: parent.width
-            text: "Block all: Astro blocks new Matrix network requests while mobile data is active. Existing requests may take a moment to finish. Wi-Fi and wired connections are unaffected."
+            text: "Block all: Astro blocks new Matrix requests and stops active RTC media when mobile data is active. Requests already in progress may take a moment to finish. Wi-Fi and wired connections are unaffected. If the connection type cannot be identified, restrictive policies are applied conservatively."
             color: root.mutedText
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.4)
