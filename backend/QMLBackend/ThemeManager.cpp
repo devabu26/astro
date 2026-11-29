@@ -258,6 +258,13 @@ QVariantMap defaultThemeValues()
         {"chat.reply_accent", "#83D9A5"},
         {"chat.encryption_accent", "#A9D6ED"},
 
+        // Optional full-height theme side banners
+        {"side_banners.enabled", "false"},
+        {"side_banners.primary", "#38234F"},
+        {"side_banners.secondary", "#B58A32"},
+        {"side_banners.width", 3.2},
+        {"side_banners.stripe_height", 1.2},
+
         // Emoji and reaction picker
         {"emoji.panel_background", "#1E303D"},
         {"emoji.panel_border", "#587184"},
@@ -317,6 +324,8 @@ bool isColourKey(const QString &key)
            key.startsWith(QStringLiteral("media.")) ||
            (key.startsWith(QStringLiteral("login.")) &&
             key != QStringLiteral("login.animation")) ||
+           key == QStringLiteral("side_banners.primary") ||
+           key == QStringLiteral("side_banners.secondary") ||
            key.startsWith(QStringLiteral("emoji."));
 }
 
@@ -336,7 +345,9 @@ bool isNumericKey(const QString &key)
            key == QStringLiteral("components.border_width") ||
            key == QStringLiteral("components.divider_width") ||
            key == QStringLiteral("components.message_spacing") ||
-           key == QStringLiteral("components.panel_spacing");
+           key == QStringLiteral("components.panel_spacing") ||
+           key == QStringLiteral("side_banners.width") ||
+           key == QStringLiteral("side_banners.stripe_height");
 }
 
 } // namespace
@@ -578,6 +589,12 @@ bool ThemeManager::loadTheme(const QUrl &url)
 
             if (ok && number >= minimum && number <= maximum)
                 candidate.insert(fullKey, number);
+            continue;
+        }
+
+        if (fullKey == QStringLiteral("side_banners.enabled")) {
+            if (raw == QStringLiteral("true") || raw == QStringLiteral("false"))
+                candidate.insert(fullKey, raw);
             continue;
         }
 
