@@ -486,6 +486,22 @@ MainView {
             root.callRoomName = ""
             root.existingStorage = false
 
+            // Reset preferences held by live QML Settings objects too.
+            // Their backing files were deleted, but the objects remain alive.
+            loginAnimationPreferences.loginAnimationsEnabled = true
+            generalPreferences.language = "en"
+            notificationPreferences.privacyLevel = "sender_room"
+            notificationPreferences.pushNotificationsEnabled = true
+            notificationPreferences.bannerNotificationsEnabled = true
+
+            if (chatPage && chatPage.resetLocalPreferences)
+                chatPage.resetLocalPreferences()
+
+            // Re-read the now-cleared appearance.ini; this selects Astro Dark.
+            astroThemeManager.setThemeDirectory(
+                Qt.resolvedUrl("../assets/themes/")
+            )
+
             verificationDialog.closeDialog()
             chatPage.stopRoomLoading()
         }
