@@ -888,6 +888,8 @@ mod session;
 mod sync;
 mod rtc;
 mod account;
+mod devices;
+mod verification;
 mod messaging;
 
 
