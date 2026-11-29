@@ -345,6 +345,7 @@ pub unsafe extern "C" fn astro_matrix_resume_sync(
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_pause_sync(
     handle: *mut MatrixClientManager,
+    stop_rtc_sticky: i32,
     error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() {
@@ -358,7 +359,7 @@ pub unsafe extern "C" fn astro_matrix_pause_sync(
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         let manager = unsafe { &mut *handle };
-        manager.pause_sync()
+        manager.pause_sync(stop_rtc_sticky != 0)
     }));
 
     match result {
