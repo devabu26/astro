@@ -275,7 +275,7 @@ void Backend::resumeMatrixSync()
 {
     if (!continuousSyncAllowed()) {
         if (m_storageReady)
-            emit requestPauseMatrixSync();
+            emit requestPauseMatrixSync(!networkAccessAllowed());
         m_matrixResumeInProgress = false;
         return;
     }
