@@ -466,6 +466,9 @@ void Backend::requestOlderRoomTimeline(const QString &roomId)
 
 void Backend::markRoomAsRead(const QString &roomId)
 {
+    if (!networkAccessAllowed())
+        return;
+
     if (!m_storageReady || roomId.isEmpty()) {
         return;
     }
@@ -1093,6 +1096,14 @@ void Backend::acceptVerificationRequest(
     const QString &flowId
 )
 {
+    if (!networkAccessAllowed()) {
+        emit matrixVerificationActionFinished(
+            userId, flowId, QStringLiteral("accept"),
+            QStringLiteral("Network access is blocked by the mobile-data policy")
+        );
+        return;
+    }
+
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("accept"),
@@ -1110,6 +1121,14 @@ void Backend::cancelVerificationRequest(
     const QString &flowId
 )
 {
+    if (!networkAccessAllowed()) {
+        emit matrixVerificationActionFinished(
+            userId, flowId, QStringLiteral("cancel"),
+            QStringLiteral("Network access is blocked by the mobile-data policy")
+        );
+        return;
+    }
+
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("cancel"),
@@ -1127,6 +1146,14 @@ void Backend::confirmVerification(
     const QString &flowId
 )
 {
+    if (!networkAccessAllowed()) {
+        emit matrixVerificationActionFinished(
+            userId, flowId, QStringLiteral("confirm"),
+            QStringLiteral("Network access is blocked by the mobile-data policy")
+        );
+        return;
+    }
+
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("confirm"),
@@ -1144,6 +1171,14 @@ void Backend::mismatchVerification(
     const QString &flowId
 )
 {
+    if (!networkAccessAllowed()) {
+        emit matrixVerificationActionFinished(
+            userId, flowId, QStringLiteral("mismatch"),
+            QStringLiteral("Network access is blocked by the mobile-data policy")
+        );
+        return;
+    }
+
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("mismatch"),
