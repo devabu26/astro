@@ -188,6 +188,8 @@ add_custom_command(
         backend/astro-core/src/ffi.rs
         backend/astro-core/src/storage.rs
         backend/astro-core/src/matrix_client.rs
+        backend/astro-core/src/matrix_client/messaging.rs
+        backend/astro-core/src/ffi/messaging.rs
         backend/astro-core/src/notifications.rs
         backend/astro-core/src/media.rs
         backend/astro-core/src/session_storage.rs
