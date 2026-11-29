@@ -111,7 +111,7 @@ Item {
 
                 Button {
                     text: "Accept"
-                    color: UbuntuColors.green
+                    color: root.themeManager && root.themeManager.values["call.action_success"] ? root.themeManager.values["call.action_success"] : "#0E8420"
                     onClicked: {
                         root.acceptRequested(root.roomId, root.eventId)
                         root.clear()
@@ -120,7 +120,7 @@ Item {
 
                 Button {
                     text: "Decline"
-                    color: UbuntuColors.red
+                    color: root.themeManager && root.themeManager.values["call.action_danger"] ? root.themeManager.values["call.action_danger"] : "#D40000"
                     onClicked: {
                         root.declineRequested(root.roomId, root.eventId)
                         root.clear()
