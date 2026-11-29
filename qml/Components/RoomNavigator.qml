@@ -6,6 +6,12 @@ import QtGraphicalEffects 1.0
 Item {
     id: root
 
+    Component.onCompleted: {
+        console.log("ASTRO_THEME_DIAG: RoomNavigator themeManager:",
+            root.themeManager ? root.themeManager.themeId : "NULL",
+            "navigation:", root.themeManager ? root.themeManager.value("navigation.background", "<missing>") : "<no manager>")
+        rebuild()
+    }
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
