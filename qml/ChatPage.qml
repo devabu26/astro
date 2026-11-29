@@ -1392,6 +1392,7 @@ function loadRooms(json, finished) {
 
     MatrixLoadingAnimation {
         id: matrixLoadingAnimation
+        themeManager: root.themeManager
 
         anchors.fill: parent
 
