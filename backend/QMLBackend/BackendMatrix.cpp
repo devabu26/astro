@@ -42,9 +42,7 @@
 
 void Backend::setPushToken(const QString &token)
 {
-    if (!networkAccessAllowed())
-        return;
-
+    
     if (token.isEmpty()) {
         return;
     }
@@ -55,22 +53,14 @@ void Backend::setPushToken(const QString &token)
 
 void Backend::setPushNotificationsEnabled(bool enabled)
 {
-    if (!networkAccessAllowed()) {
-        emit storageStatusChanged(QStringLiteral("Push settings cannot be changed while network access is blocked"));
-        return;
-    }
-
+    
     emit requestSetPushNotificationsEnabled(enabled);
 }
 
 
 void Backend::setPushPrivacyLevel(const QString &privacyLevel)
 {
-    if (!networkAccessAllowed()) {
-        emit storageStatusChanged(QStringLiteral("Push settings cannot be changed while network access is blocked"));
-        return;
-    }
-
+    
     if (privacyLevel != "sender_room"
         && privacyLevel != "full_message"
         && privacyLevel != "private") {
@@ -88,11 +78,7 @@ void Backend::loginMatrix(
     const QString &password
 )
 {
-    if (!networkAccessAllowed()) {
-        emit storageStatusChanged(QStringLiteral("Matrix access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral(
@@ -132,11 +118,7 @@ void Backend::loginMatrix(
 
 void Backend::refreshMatrixAccountProfile()
 {
-    if (!networkAccessAllowed()) {
-        emit matrixAccountProfileRetrieved(QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixAccountProfileRetrieved(
             QString(),
@@ -151,11 +133,7 @@ void Backend::refreshMatrixAccountProfile()
 
 void Backend::setMatrixAccountDisplayName(const QString &displayName)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixAccountProfileChangeFinished(QStringLiteral("display-name"), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixAccountProfileChangeFinished(
             QStringLiteral("display-name"),
@@ -177,11 +155,7 @@ void Backend::setMatrixAccountDisplayName(const QString &displayName)
 
 void Backend::uploadMatrixAccountAvatar(const QString &fileUrl)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixAccountProfileChangeFinished(QStringLiteral("avatar"), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixAccountProfileChangeFinished(
             QStringLiteral("avatar"),
@@ -203,11 +177,7 @@ void Backend::uploadMatrixAccountAvatar(const QString &fileUrl)
 
 void Backend::removeMatrixAccountAvatar()
 {
-    if (!networkAccessAllowed()) {
-        emit matrixAccountProfileChangeFinished(QStringLiteral("remove-avatar"), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixAccountProfileChangeFinished(
             QStringLiteral("remove-avatar"),
@@ -221,11 +191,7 @@ void Backend::removeMatrixAccountAvatar()
 
 void Backend::refreshMatrixDevices()
 {
-    if (!networkAccessAllowed()) {
-        emit matrixDevicesRetrieved(QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixDevicesRetrieved(
             QString(),
@@ -240,11 +206,7 @@ void Backend::refreshMatrixDevices()
 
 bool Backend::refreshMatrixRooms()
 {
-    if (!networkAccessAllowed()) {
-        emit storageStatusChanged(QStringLiteral("Matrix access is blocked by the mobile-data policy"));
-        return false;
-    }
-
+    
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral(
@@ -275,17 +237,9 @@ bool Backend::refreshMatrixRooms()
 
 void Backend::resumeMatrixSync()
 {
-    if (!continuousSyncAllowed()) {
-        if (m_storageReady)
-            emit requestPauseMatrixSync(!networkAccessAllowed());
-        m_matrixResumeInProgress = false;
-        return;
-    }
-
-    if (!m_storageReady || !m_matrixSessionActive || m_matrixResumeInProgress)
+    if (!m_storageReady || !m_matrixSessionActive)
         return;
 
-    m_matrixResumeInProgress = true;
     emit requestResumeMatrixSync();
 }
 
@@ -296,11 +250,7 @@ void Backend::resumeMatrixSync()
 
 void Backend::requestDeviceVerification(const QString &deviceId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixDeviceVerificationFinished(deviceId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || deviceId.isEmpty()) {
         emit matrixDeviceVerificationFinished(
             deviceId,
@@ -320,11 +270,7 @@ void Backend::renameMatrixDevice(
     const QString &displayName
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixDeviceRenameFinished(deviceId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || deviceId.isEmpty() || displayName.trimmed().isEmpty()) {
         emit matrixDeviceRenameFinished(
             deviceId,
@@ -344,11 +290,7 @@ void Backend::renameMatrixDevice(
 void Backend::checkMatrixDeviceManagementUrl(
     const QString &deviceId
 ) {
-    if (!networkAccessAllowed()) {
-        emit matrixDeviceManagementUrlReady(deviceId, QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || deviceId.isEmpty()) {
         emit matrixDeviceManagementUrlReady(
             deviceId,
@@ -369,11 +311,7 @@ void Backend::revokeMatrixDevice(
     const QString &password
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixDeviceRevocationFinished(deviceId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || deviceId.isEmpty() || password.isEmpty()) {
         emit matrixDeviceRevocationFinished(
             deviceId,
@@ -465,11 +403,7 @@ void Backend::importMatrixRoomKeys(
 
 void Backend::requestRoomTimeline(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixTimelineRetrieved(roomId, QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixTimelineRetrieved(
             roomId,
@@ -495,11 +429,7 @@ void Backend::requestRoomTimeline(const QString &roomId)
 
 void Backend::requestRefreshRoomTimeline(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixTimelineRetrieved(roomId, QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixTimelineRetrieved(
             roomId,
@@ -524,11 +454,7 @@ void Backend::requestRefreshRoomTimeline(const QString &roomId)
 // Leave a joined Matrix room.
 void Backend::leaveMatrixRoom(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixRoomLeaveFinished(roomId, QStringLiteral("Encrypted storage is not open"));
         return;
@@ -546,11 +472,7 @@ void Backend::leaveMatrixRoom(const QString &roomId)
 
 void Backend::requestOlderRoomTimeline(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixOlderTimelineRetrieved(roomId, QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixOlderTimelineRetrieved(
             roomId,
@@ -575,9 +497,7 @@ void Backend::requestOlderRoomTimeline(const QString &roomId)
 
 void Backend::markRoomAsRead(const QString &roomId)
 {
-    if (!networkAccessAllowed())
-        return;
-
+    
     if (!m_storageReady || roomId.isEmpty()) {
         return;
     }
@@ -588,11 +508,7 @@ void Backend::markRoomAsRead(const QString &roomId)
 
 void Backend::createDirectChat(const QString &userId, bool encrypted)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixDirectChatCreated(QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixDirectChatCreated(QString(), QStringLiteral("Unlock encrypted storage first"));
         return;
@@ -612,11 +528,7 @@ void Backend::sendRoomMessage(
     const QString &message
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixMessageSent(roomId, QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixMessageSent(
             roomId,
@@ -657,11 +569,7 @@ void Backend::sendRoomAttachment(
     const QString &caption
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixAttachmentSent(requestKey, roomId, QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixAttachmentSent(
             requestKey, roomId, QString(),
@@ -690,11 +598,7 @@ void Backend::sendRoomAttachment(
 
 void Backend::declineRtcCall(const QString &roomId, const QString &eventId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty() || eventId.isEmpty()) {
         emit matrixRtcActionFinished(
             roomId,
@@ -710,11 +614,7 @@ void Backend::declineRtcCall(const QString &roomId, const QString &eventId)
 
 void Backend::acceptRtcCall(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcActionFinished(
             roomId,
@@ -730,11 +630,7 @@ void Backend::acceptRtcCall(const QString &roomId)
 
 void Backend::joinRtcRoom(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcActionFinished(
             roomId,
@@ -764,11 +660,7 @@ void Backend::leaveRtcRoom(const QString &roomId)
 
 void Backend::startRtcAudio(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcAudioActionFinished(
             roomId,
@@ -797,11 +689,7 @@ void Backend::stopRtcAudio(const QString &roomId)
 
 void Backend::setRtcAudioMuted(const QString &roomId, bool muted)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcAudioActionFinished(
             roomId,
@@ -820,11 +708,7 @@ void Backend::startRtcVideo(
     int height
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcVideoActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcVideoActionFinished(
             roomId,
@@ -855,11 +739,7 @@ void Backend::startRtcScreenShare(
     bool includeDeviceAudio
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcScreenShareActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     qInfo() << "ASTRO_SCREEN_SHARE: backend request received"
             << "storageReady:" << m_storageReady
             << "roomIdEmpty:" << roomId.isEmpty()
@@ -910,11 +790,7 @@ QObject *Backend::rtcCamera() const
 
 void Backend::switchRtcCamera(const QString &roomId)
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcVideoActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty() ||
         !m_nativeRtcCamera || !m_nativeRtcCamera->isRunning() ||
         m_rtcCameraRoomId != roomId) {
@@ -959,14 +835,7 @@ void Backend::startRtcBackgroundCamera(
     const QString &deviceId
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixRtcBackgroundCameraActionFinished(
-            roomId, false, QString(),
-            QStringLiteral("Network access is blocked by the mobile-data policy")
-        );
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty() || !m_nativeRtcCamera) {
         emit matrixRtcBackgroundCameraActionFinished(
             roomId, false, QString(),
@@ -1133,11 +1002,7 @@ void Backend::toggleRoomReaction(
     const QString &reactionKey
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixReactionToggled(roomId, eventId, reactionKey, false, QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady) {
         emit matrixReactionToggled(
             roomId, eventId, reactionKey, false,
@@ -1164,11 +1029,7 @@ void Backend::sendRoomReply(
     const QString &message
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixMessageActionFinished(roomId, eventId, QStringLiteral("reply"), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty() ||
         eventId.isEmpty() || message.trimmed().isEmpty()) {
         emit matrixMessageActionFinished(
@@ -1190,11 +1051,7 @@ void Backend::editRoomMessage(
     const QString &message
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixMessageActionFinished(roomId, eventId, QStringLiteral("edit"), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty() ||
         eventId.isEmpty() || message.trimmed().isEmpty()) {
         emit matrixMessageActionFinished(
@@ -1215,11 +1072,7 @@ void Backend::redactRoomEvent(
     const QString &eventId
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixMessageActionFinished(roomId, eventId, QStringLiteral("delete"), QStringLiteral("Network access is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (!m_storageReady || roomId.isEmpty() || eventId.isEmpty()) {
         emit matrixMessageActionFinished(
             roomId, eventId, QStringLiteral("delete"),
@@ -1239,14 +1092,7 @@ void Backend::acceptVerificationRequest(
     const QString &flowId
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixVerificationActionFinished(
-            userId, flowId, QStringLiteral("accept"),
-            QStringLiteral("Network access is blocked by the mobile-data policy")
-        );
-        return;
-    }
-
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("accept"),
@@ -1264,14 +1110,7 @@ void Backend::cancelVerificationRequest(
     const QString &flowId
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixVerificationActionFinished(
-            userId, flowId, QStringLiteral("cancel"),
-            QStringLiteral("Network access is blocked by the mobile-data policy")
-        );
-        return;
-    }
-
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("cancel"),
@@ -1289,14 +1128,7 @@ void Backend::confirmVerification(
     const QString &flowId
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixVerificationActionFinished(
-            userId, flowId, QStringLiteral("confirm"),
-            QStringLiteral("Network access is blocked by the mobile-data policy")
-        );
-        return;
-    }
-
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("confirm"),
@@ -1314,14 +1146,7 @@ void Backend::mismatchVerification(
     const QString &flowId
 )
 {
-    if (!networkAccessAllowed()) {
-        emit matrixVerificationActionFinished(
-            userId, flowId, QStringLiteral("mismatch"),
-            QStringLiteral("Network access is blocked by the mobile-data policy")
-        );
-        return;
-    }
-
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("mismatch"),
@@ -1336,11 +1161,7 @@ void Backend::mismatchVerification(
 
 void Backend::logoutMatrix()
 {
-    if (!networkAccessAllowed()) {
-        emit storageStatusChanged(QStringLiteral("Logout requires network access and is blocked by the mobile-data policy"));
-        return;
-    }
-
+    
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral(
