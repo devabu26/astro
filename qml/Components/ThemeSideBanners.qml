@@ -5,13 +5,13 @@ import QtQuick 2.7
 Item {
     id: root
 
-    property bool enabled: false
+    property bool active: false
     property real bannerWidth: units.gu(3.2)
     property color primaryColour: "#38234F"
     property color secondaryColour: "#B58A32"
     property real stripeHeight: units.gu(1.2)
 
-    visible: enabled
+    visible: active
     clip: true
 
     Repeater {
