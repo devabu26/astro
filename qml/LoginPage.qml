@@ -287,7 +287,8 @@ Item {
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
 
-                    TextField {
+                    ThemedTextField {
+                        themeManager: root.themeManager
                         id: unlockPassphrase
 
                         width: parent.width
@@ -314,7 +315,8 @@ Item {
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
 
-                    TextField {
+                    ThemedTextField {
+                        themeManager: root.themeManager
                         id: confirmPassphrase
 
                         width: parent.width
@@ -430,7 +432,8 @@ Item {
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
 
-            TextField {
+            ThemedTextField {
+                        themeManager: root.themeManager
                 id: homeserverField
 
                 width: parent.width
@@ -449,7 +452,8 @@ Item {
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
 
-            TextField {
+            ThemedTextField {
+                        themeManager: root.themeManager
                 id: matrixUsername
 
                 width: parent.width
@@ -467,7 +471,8 @@ Item {
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
 
-            TextField {
+            ThemedTextField {
+                        themeManager: root.themeManager
                 id: matrixPassword
 
                 width: parent.width
