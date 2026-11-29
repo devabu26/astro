@@ -13,6 +13,7 @@ Item {
 
     signal backRequested()
     signal chatCreated(string roomId, string userId)
+    signal createSpaceRequested()
 
     readonly property color pageColour:
         themeManager ? themeManager.values["background.page"] : "#101820"
@@ -287,6 +288,29 @@ Item {
                         anchors.fill: parent
                         enabled: !root.creating && usernameField.text.trim().length > 0
                         onClicked: root.submit()
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(6)
+                    radius: units.gu(1)
+                    color: root.surfaceColour
+                    border.color: root.borderColour
+                    border.width: units.dp(1)
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Create Space"
+                        color: root.primaryText
+                        font.family: root.themeFont
+                        font.pixelSize: units.gu(1.8 * root.textScale)
+                        font.bold: true
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.createSpaceRequested()
                     }
                 }
 
