@@ -8,12 +8,12 @@ Item {
     property var backend
     property var notificationPreferences
 
-    readonly property color pageColor: "#101820"
-    readonly property color panelColor: "#1b2935"
-    readonly property color raisedColor: "#223342"
-    readonly property color accentColor: "#a78bfa"
-    readonly property color primaryText: "#f4f6f8"
-    readonly property color secondaryText: "#a8b7c5"
+    readonly property color pageColor: root.themeManager ? root.themeManager.value("background.page", "#101820") : "#101820"
+    readonly property color panelColor: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342"
+    readonly property color accentColor: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : "#A78BFA"
+    readonly property color primaryText: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
 
     implicitHeight: contentColumn.height
 
@@ -55,7 +55,7 @@ Item {
             radius: units.gu(1)
             color: root.panelColor
             border.width: units.dp(1)
-            border.color: "#344653"
+            border.color: root.themeManager ? root.themeManager.value("settings.card_border", "#344653") : "#344653"
 
             Column {
                 id: pushContent
@@ -115,7 +115,7 @@ Item {
             radius: units.gu(1)
             color: root.panelColor
             border.width: units.dp(1)
-            border.color: "#344653"
+            border.color: root.themeManager ? root.themeManager.value("settings.card_border", "#344653") : "#344653"
 
             Column {
                 id: bannerContent
@@ -204,7 +204,7 @@ Item {
                 border.width: root.notificationPreferences.privacyLevel === modelData.value
                               ? units.dp(2) : units.dp(1)
                 border.color: root.notificationPreferences.privacyLevel === modelData.value
-                              ? root.accentColor : "#344653"
+                              ? root.accentColor : root.themeManager ? root.themeManager.value("settings.card_border", "#344653") : "#344653"
 
                 Column {
                     id: optionContent
@@ -261,7 +261,7 @@ Item {
             width: parent.width
             height: privacyNote.height + units.gu(3)
             radius: units.gu(1)
-            color: "#192630"
+            color: root.themeManager ? root.themeManager.value("settings.card_background", "#192630") : "#192630"
 
             Text {
                 id: privacyNote
