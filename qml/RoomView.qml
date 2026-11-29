@@ -302,13 +302,13 @@ Item {
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: RoomView themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
-            "page:", root.themeManager ? root.themeManager.value("background.page", "<missing>") : "<no manager>",
-            "header:", root.themeManager ? root.themeManager.value("header.background", "<missing>") : "<no manager>")
+            "page:", root.themeManager ? root.themeManager.values["background.page"] : "<no manager>",
+            "header:", root.themeManager ? root.themeManager.values["header.background"] : "<no manager>")
     }
     property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
-    readonly property string avatarRadiusMode: themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
@@ -325,7 +325,7 @@ Item {
     property string roomName: "Welcome to Astro"
     property bool isEncrypted: false
     property string avatarUrl: ""
-    property string avatarFallbackColour: root.themeManager ? root.themeManager.value("chat.room_group", "#A16B9B") : "#A16B9B"
+    property string avatarFallbackColour: root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"
 
     // Event requested by an in-app notification.
     property string targetEventId: ""
@@ -1873,7 +1873,7 @@ Item {
         id: conversation
 
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("background.page", "#101820") : "#101820"
+        color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
 
         Item {
             anchors.fill: parent
@@ -1901,7 +1901,7 @@ Item {
                     width: parent.width
                     height: units.gu(8)
 
-                    color: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
+                    color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
                     z: 10
 
                     // Back button on narrow layouts.
@@ -1916,7 +1916,7 @@ Item {
                         height: units.gu(5)
 
                         radius: units.gu(2.5)
-                        color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342"
+                        color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
 
                         visible: !root.wideLayout
 
@@ -1926,7 +1926,7 @@ Item {
                             anchors.centerIn: parent
 
                             text: "‹"
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                             font.pixelSize: units.gu(3 * root.themeTextScale)
                         }
@@ -1967,7 +1967,7 @@ Item {
                         height: units.gu(5)
                         radius: root.avatarRadius(width)
 
-                        color: root.themeManager ? root.themeManager.value("navigation.avatar_background", root.avatarFallbackColour) : root.avatarFallbackColour
+                        color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : root.avatarFallbackColour
                         clip: true
 
                         Text {
@@ -1977,7 +1977,7 @@ Item {
                             text: root.roomName.length > 0
                                 ? root.roomName.charAt(0).toUpperCase()
                                 : "#"
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             font.bold: true
                             visible: conversationAvatarImage.status !== Image.Ready
@@ -2007,7 +2007,7 @@ Item {
                         }
 
                         text: root.roomName
-                        color: root.themeManager ? root.themeManager.value("header.text", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["header.text"] : "white"
 
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
@@ -2027,7 +2027,7 @@ Item {
                         }
                         visible: root.isEncrypted
                         text: "🔒"
-                        color: (root.themeManager ? root.themeManager.value("call.success_bright", "#8CF0AD") : "#8CF0AD")
+                        color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8CF0AD")
                         font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2042,7 +2042,7 @@ Item {
                         radius: 12
                         samples: 25
                         spread: 0.18
-                        color: (root.themeManager ? root.themeManager.value("call.success_bright", "#55F28A") : "#55F28A")
+                        color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#55F28A")
                         opacity: root.rtcCallState.joinedByMe === true ? 0.78 : 0
                         visible: opacity > 0
                         z: 9
@@ -2063,11 +2063,11 @@ Item {
                         radius: root.avatarRadius(width)
 
                         color: root.rtcCallState.joinedByMe === true
-                               ? (callButtonMouse.pressed ? (root.themeManager ? root.themeManager.value("call.action_joined", "#258449") : "#258449") : (root.themeManager ? root.themeManager.value("call.success", "#2E9D58") : "#2E9D58"))
-                               : (callButtonMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_hover", "#40596B") : "#40596B") : "transparent")
+                               ? (callButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#258449") : (root.themeManager ? root.themeManager.values["call.success"] : "#2E9D58"))
+                               : (callButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent")
                         border.width: root.rtcCallState.joinedByMe === true
                                       ? units.dp(1) : 0
-                        border.color: (root.themeManager ? root.themeManager.value("call.success_bright", "#8CF0AD") : "#8CF0AD")
+                        border.color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8CF0AD")
 
                         visible: root.roomId.length > 0
 
@@ -2076,7 +2076,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "📞"
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             font.pixelSize: units.gu(2.5 * root.themeTextScale)
                         }
 
@@ -2105,14 +2105,14 @@ Item {
                         radius: units.gu(1)
 
                         color: roomMenuMouse.pressed
-                               ? (root.themeManager ? root.themeManager.value("chat.control_hover", "#40596B") : "#40596B") : "transparent"
+                               ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
 
                         Text {
 
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "⋮"
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             font.pixelSize: units.gu(3 * root.themeTextScale)
                         }
 
@@ -2143,8 +2143,8 @@ Item {
                         height: units.gu(6)
 
                         radius: units.gu(1.5)
-                        color: (root.themeManager ? root.themeManager.value("chat.control_background", "#354B5B") : "#354B5B")
-                        border.color: (root.themeManager ? root.themeManager.value("chat.control_border", "#587184") : "#587184")
+                        color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
+                        border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
 
                         visible: root.roomMenuVisible
                         z: 100
@@ -2155,7 +2155,7 @@ Item {
 
                             radius: units.gu(1)
                             color: refreshTimelineMouse.pressed
-                                   ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                             opacity: root.isLoadingInitial ||
                                      root.isLoadingOlder ? 0.5 : 1
@@ -2170,7 +2170,7 @@ Item {
                                 }
 
                                 text: "Refresh timeline"
-                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
@@ -2351,14 +2351,14 @@ Item {
                                          !root.isLoadingOlder
 
                                 radius: units.gu(1)
-                                color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342"
+                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
 
                                 Text {
 
                                     font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: "Load older messages"
-                                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
                                     font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
 
@@ -2387,7 +2387,7 @@ Item {
                                 text: root.timelineLoadError !== ""
                                       ? "Couldn't load messages. Use the menu to retry."
                                       : "No messages to display"
-                                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
                                 horizontalAlignment: Text.AlignHCenter
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
@@ -2432,7 +2432,7 @@ Item {
 
                                             text: model.dateLabel
 
-                                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+                                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             font.bold: true
 
@@ -2650,7 +2650,7 @@ Item {
 
                         radius: units.gu(3)
 
-                        color: (root.themeManager ? root.themeManager.value("media.button_background", "#245B78") : "#245B78")
+                        color: (root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78")
 
                         visible: messageModel.count > 0 &&
                                  !root.isAtBottom &&
@@ -2672,7 +2672,7 @@ Item {
                             anchors.centerIn: parent
 
                             text: "↓"
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                             font.pixelSize: units.gu(3 * root.themeTextScale)
                             font.bold: true
@@ -2698,7 +2698,7 @@ Item {
                         z: 10
 
                         visible: root.isLoadingInitial
-                        color: root.themeManager ? root.themeManager.value("media.background", "#080D12") : "#080D12"
+                        color: root.themeManager ? root.themeManager.values["media.background"] : "#080D12"
 
                         LoadingIndicator {
                             themeManager: root.themeManager
@@ -2811,8 +2811,8 @@ Item {
         width: units.gu(27)
         height: units.gu(18)
         radius: units.gu(1.5)
-        color: (root.themeManager ? root.themeManager.value("chat.control_background", "#354B5B") : "#354B5B")
-        border.color: (root.themeManager ? root.themeManager.value("chat.control_border", "#587184") : "#587184")
+        color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
+        border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
 
         //complex but works...
         // Keep the known-good position, adjusting for the open keyboard.
@@ -2840,7 +2840,7 @@ Item {
                 height: units.gu(5.5)
                 radius: units.gu(1)
                 color: fileOptionMouse.pressed
-                       ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
+                       ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                 Row {
                     anchors.fill: parent
@@ -2853,7 +2853,7 @@ Item {
                         width: units.gu(3)
                         height: parent.height
                         text: "📎"
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2863,7 +2863,7 @@ Item {
                         font.family: root.themeFontFamily
                         height: parent.height
                         text: "File"
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2888,7 +2888,7 @@ Item {
                 height: units.gu(5.5)
                 radius: units.gu(1)
                 color: emojiOptionMouse.pressed
-                       ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
+                       ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                 Row {
                     anchors.fill: parent
@@ -2901,7 +2901,7 @@ Item {
                         width: units.gu(3)
                         height: parent.height
                         text: "☺"
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2911,7 +2911,7 @@ Item {
                         font.family: root.themeFontFamily
                         height: parent.height
                         text: "Emoji"
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2948,7 +2948,7 @@ Item {
                         width: units.gu(3)
                         height: parent.height
                         text: "▧"
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2958,7 +2958,7 @@ Item {
                         font.family: root.themeFontFamily
                         height: parent.height
                         text: "GIF / Sticker"
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -2990,7 +2990,7 @@ Item {
         anchors.fill: parent
         z: 2000
         visible: false
-        color: (root.themeManager ? root.themeManager.value("media.background", "#080D12") : "#080D12")
+        color: (root.themeManager ? root.themeManager.values["media.background"] : "#080D12")
 
         MouseArea {
             anchors.fill: parent
@@ -3030,7 +3030,7 @@ Item {
             height: units.gu(6)
             radius: width / 2
             z: 10
-            color: (root.themeManager ? root.themeManager.value("media.control_background", "#BB263744") : "#BB263744")
+            color: (root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744")
             opacity: root.fullscreenControlsVisible ? 1 : 0
 
             Behavior on opacity {
@@ -3042,7 +3042,7 @@ Item {
                 font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "×"
-                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                 font.pixelSize: units.gu(4 * root.themeTextScale)
             }
 
@@ -3065,7 +3065,7 @@ Item {
 
             height: units.gu(15)
             radius: units.gu(1)
-            color: (root.themeManager ? root.themeManager.value("media.caption_background", "#DD101820") : "#DD101820")
+            color: (root.themeManager ? root.themeManager.values["media.caption_background"] : "#DD101820")
             z: 5
             opacity: root.fullscreenControlsVisible ? 1 : 0
             visible: opacity > 0
@@ -3091,7 +3091,7 @@ Item {
                         width: parent.width
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: (root.themeManager ? root.themeManager.value("media.progress_track", "#657580") : "#657580")
+                        color: (root.themeManager ? root.themeManager.values["media.progress_track"] : "#657580")
                     }
 
                     Rectangle {
@@ -3104,7 +3104,7 @@ Item {
                                : 0
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: (root.themeManager ? root.themeManager.value("media.accent", "#55B8E8") : "#55B8E8")
+                        color: (root.themeManager ? root.themeManager.values["media.accent"] : "#55B8E8")
                     }
 
                     Rectangle {
@@ -3121,7 +3121,7 @@ Item {
                         width: units.gu(2)
                         height: units.gu(2)
                         radius: width / 2
-                        color: (root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF")
+                        color: (root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF")
                     }
 
                     MouseArea {
@@ -3148,7 +3148,7 @@ Item {
                         width: units.gu(7)
                         height: units.gu(7)
                         radius: width / 2
-                        color: (root.themeManager ? root.themeManager.value("media.control_background", "#BB263744") : "#BB263744")
+                        color: (root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744")
 
                         Canvas {
                             anchors.centerIn: parent
@@ -3161,7 +3161,7 @@ Item {
                             onPaint: {
                                 var ctx = getContext("2d")
                                 ctx.clearRect(0, 0, width, height)
-                                ctx.fillStyle = (root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF")
+                                ctx.fillStyle = (root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF")
                                 ctx.beginPath()
                                 ctx.moveTo(0, 0)
                                 ctx.lineTo(width, height / 2)
@@ -3176,7 +3176,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "Ⅱ"
-                            color: (root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF")
+                            color: (root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF")
                             font.pixelSize: units.gu(3 * root.themeTextScale)
                             visible: root.fullscreenVideoPlayer &&
                                      root.fullscreenVideoPlayer.playbackState ===
@@ -3218,7 +3218,7 @@ Item {
                                     root.fullscreenVideoPlayer.duration
                                 )
                               : "0:00 / 0:00"
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                     }
 
@@ -3231,14 +3231,14 @@ Item {
                         width: units.gu(7)
                         height: units.gu(7)
                         radius: width / 2
-                        color: (root.themeManager ? root.themeManager.value("media.button_background", "#245B78") : "#245B78")
+                        color: (root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78")
 
                         Text {
 
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "↓"
-                            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             font.pixelSize: units.gu(3.5 * root.themeTextScale)
                         }
 
@@ -3468,7 +3468,7 @@ Item {
         id: deleteConfirmationOverlay
 
         anchors.fill: parent
-        color: (root.themeManager ? root.themeManager.value("overlay.scrim", "#99000000") : "#99000000")
+        color: (root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000")
         visible: root.deleteConfirmationVisible
         z: 12000
 
@@ -3488,8 +3488,8 @@ Item {
             anchors.centerIn: parent
 
             radius: units.gu(1.5)
-            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
-            border.color: (root.themeManager ? root.themeManager.value("settings.dialog_border", "#7890A2") : "#7890A2")
+            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
+            border.color: (root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#7890A2")
 
             Column {
                 id: deleteDialogContent
@@ -3502,7 +3502,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: "Delete message?"
-                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.bold: true
                     font.pixelSize: units.gu(2.2 * root.themeTextScale)
                 }
@@ -3513,7 +3513,7 @@ Item {
                     width: parent.width
                     height: units.gu(5.5)
                     text: root.pendingDeleteBody
-                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                     font.pixelSize: units.gu(1.6 * root.themeTextScale)
                     wrapMode: Text.Wrap
                     elide: Text.ElideRight
@@ -3526,7 +3526,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: "This will remove the message for room participants."
-                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.Wrap
                 }
@@ -3546,14 +3546,14 @@ Item {
                             height: units.gu(4.5)
                             radius: units.gu(0.8)
                             color: cancelDeleteMouse.pressed
-                                   ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "#354957"
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "#354957"
 
                             Text {
 
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "Cancel"
-                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
 
@@ -3577,7 +3577,7 @@ Item {
                             height: units.gu(4.5)
                             radius: units.gu(0.8)
                             color: confirmDeleteMouse.pressed
-                                   ? (root.themeManager ? root.themeManager.value("chat.swipe_error", "#A34F55") : "#A34F55") : (root.themeManager ? root.themeManager.value("chat.swipe_error_background", "#803D43") : "#803D43")
+                                   ? (root.themeManager ? root.themeManager.values["chat.swipe_error"] : "#A34F55") : (root.themeManager ? root.themeManager.values["chat.swipe_error_background"] : "#803D43")
                             opacity: root.deleteRequestInFlight ? 0.5 : 1
 
                             Text {
@@ -3586,7 +3586,7 @@ Item {
                                 anchors.centerIn: parent
                                 text: root.deleteRequestInFlight
                                       ? "Deleting…" : "Delete"
-                                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.bold: true
                                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
