@@ -431,20 +431,11 @@ Item {
                         }
 
                         // NETWORK
-                        Column {
+                        Loader {
+                            id: networkSettingsLoader
                             width: parent.width
-                            spacing: units.gu(1)
-                            visible: root.selectedCategory === "Network"
-
-                            Text {
-
-                                font.family: root.themeFont
-                                width: parent.width
-                                text: "Homeserver, connectivity and synchronisation information will be added here when implemented."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
-                                wrapMode: Text.WordWrap
-                            }
+                            active: root.selectedCategory === "Network"
+                            sourceComponent: networkSettingsComponent
                         }
 
                         // ABOUT ASTRO
@@ -501,6 +492,16 @@ Component {
         id: securitySettingsComponent
 
         SecuritySettingsPage {
+            themeManager: root.themeManager
+            width: parent.width
+            backend: root.backend
+        }
+    }
+
+    Component {
+        id: networkSettingsComponent
+
+        NetworkSettingsPage {
             themeManager: root.themeManager
             width: parent.width
             backend: root.backend
