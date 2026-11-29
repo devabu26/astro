@@ -3,8 +3,13 @@ import Lomiri.Components 1.3
 import QtQuick.Layouts 1.3
 import Ubuntu.Content 1.1
 
-Item {
+Flickable {
     id: root
+
+    contentWidth: width
+    contentHeight: securityContent.implicitHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
 
 
     property var themeManager
@@ -24,7 +29,6 @@ Item {
     readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
     readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
 
-    implicitHeight: securityContent.implicitHeight
 
     property var matrixDevices: []
     property bool matrixDevicesLoading: false
@@ -280,7 +284,7 @@ Item {
 
     Column {
         id: securityContent
-        width: parent.width
+        width: root.width
         spacing: units.gu(1)
 
                         // PRIVACY AND SECURITY
