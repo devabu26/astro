@@ -776,7 +776,7 @@ Item {
             property string entryPreview: model.preview || ""
             property string entryAvatar: model.avatar || ""
             property string entryAvatarUrl: model.avatarUrl || ""
-            property string entryColour: model.colour || "#526575"
+            property string entryColour: model.colour || (root.themeManager ? root.themeManager.value("navigation.avatar_background", "#526575") : "#526575")
             property string entryKind: model.kind || ""
             property string entryRoomId: model.roomId || ""
             property bool entryHasOngoingCall:
@@ -982,8 +982,8 @@ Item {
                             radius: height / 2
 
                             color: entryMentionCount > 0
-                                ? "#c94f58"
-                                : "#526d85"
+                                ? (root.themeManager ? root.themeManager.value("chat.status_mention", "#C94F58") : "#C94F58")
+                                : (root.themeManager ? root.themeManager.value("chat.status_unread", "#526D85") : "#526D85")
 
                             anchors {
                                 right: parent.right
@@ -1109,7 +1109,7 @@ Item {
                                            ? units.gu(1.8) : 0
                                     height: width
                                     radius: width / 2
-                                    color: "#ff354f"
+                                    color: (root.themeManager ? root.themeManager.value("chat.status_offline", "#FF354F") : "#FF354F")
                                     opacity: 0.16
                                     visible: entryCallJoinedByMe
                                 }
@@ -1120,7 +1120,7 @@ Item {
                                            ? units.gu(1.35) : 0
                                     height: width
                                     radius: width / 2
-                                    color: "#ff354f"
+                                    color: (root.themeManager ? root.themeManager.value("chat.status_offline", "#FF354F") : "#FF354F")
                                     opacity: 0.28
                                     visible: entryCallJoinedByMe
                                 }
@@ -1133,7 +1133,7 @@ Item {
                                     height: width
                                     radius: width / 2
                                     color: entryCallJoinedByMe
-                                           ? "#ff354f" : "#35c759"
+                                           ? (root.themeManager ? root.themeManager.value("chat.status_offline", "#FF354F") : "#FF354F") : (root.themeManager ? root.themeManager.value("chat.status_online", "#35C759") : "#35C759")
                                 }
                             }
 
