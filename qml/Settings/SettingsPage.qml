@@ -203,8 +203,12 @@ Item {
                     anchors.fill: parent
                     anchors.margins: units.gu(2)
                     contentWidth: width
-                    contentHeight: categoryColumn.height
+                    // Column.height is not automatically its full content
+                    // height. Use implicitHeight so every category remains
+                    // reachable on shorter screens and with larger theme fonts.
+                    contentHeight: categoryColumn.implicitHeight
                     clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
                     Column {
                         id: categoryColumn
