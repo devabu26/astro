@@ -608,4 +608,5 @@ private:
     void applyMobileDataPolicy();
     bool networkAccessAllowed() const;
     bool backgroundNetworkAccessAllowed() const;
+    bool continuousSyncAllowed() const;
 };
