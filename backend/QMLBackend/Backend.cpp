@@ -77,32 +77,8 @@ QString privacySettingsFilePath()
     return directory.filePath(QStringLiteral("privacy.ini"));
 }
 
-QString networkSettingsFilePath()
-{
-    const QString configPath =
-        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    if (configPath.isEmpty())
-        return QString();
-
-    QDir directory(configPath);
-    if (!directory.mkpath(QStringLiteral(".")))
-        return QString();
-
-    return directory.filePath(QStringLiteral("network.ini"));
-}
-
 } // namespace
 
-
-QString Backend::networkConnectionType() const
-{
-    return m_networkConnectionType;
-}
-
-QString Backend::mobileDataPolicy() const
-{
-    return m_mobileDataPolicy;
-}
 
 bool Backend::onlySendToVerifiedUsers() const
 {
@@ -139,125 +115,6 @@ void Backend::setOnlySendToVerifiedUsers(bool enabled)
     );
     qInfo() << "ASTRO_E2EE: only send to verified users set to" << enabled;
 }
-
-void Backend::setMobileDataPolicy(const QString &policy)
-{
-    if (policy != QStringLiteral("allow_all") &&
-        policy != QStringLiteral("restrict_background") &&
-        policy != QStringLiteral("block_all")) {
-        qWarning() << "ASTRO_NETWORK: rejected invalid mobile-data policy" << policy;
-        return;
-    }
-
-    if (m_mobileDataPolicy == policy)
-        return;
-
-    const QString path = networkSettingsFilePath();
-    if (path.isEmpty()) {
-        emit storageStatusChanged(
-            QStringLiteral("Could not locate Astro's network settings file")
-        );
-        return;
-    }
-
-    QSettings settings(path, QSettings::IniFormat);
-    settings.setValue(QStringLiteral("network/mobileDataPolicy"), policy);
-    settings.sync();
-    if (settings.status() != QSettings::NoError) {
-        emit storageStatusChanged(
-            QStringLiteral("Could not save mobile-data preferences")
-        );
-        return;
-    }
-
-    m_mobileDataPolicy = policy;
-    emit mobileDataPolicyChanged();
-    qInfo() << "ASTRO_NETWORK: mobile-data policy changed to" << policy;
-    applyMobileDataPolicy();
-}
-
-bool Backend::networkAccessAllowed() const
-{
-    const bool cellular =
-        m_networkConnectionType == QStringLiteral("cellular");
-
-    if (cellular)
-        return m_mobileDataPolicy != QStringLiteral("block_all");
-
-    if (m_networkConnectionType == QStringLiteral("wifi") ||
-        m_networkConnectionType == QStringLiteral("ethernet"))
-        return true;
-
-    // Do not silently assume an unknown connection is Wi-Fi.
-    return m_mobileDataPolicy == QStringLiteral("allow_all");
-}
-
-bool Backend::backgroundNetworkAccessAllowed() const
-{
-    const bool knownNonCellular =
-        m_networkConnectionType == QStringLiteral("wifi") ||
-        m_networkConnectionType == QStringLiteral("ethernet");
-
-    if (knownNonCellular)
-        return true;
-
-    return m_mobileDataPolicy == QStringLiteral("allow_all");
-}
-
-bool Backend::continuousSyncAllowed() const
-{
-    const bool knownNonCellular =
-        m_networkConnectionType == QStringLiteral("wifi") ||
-        m_networkConnectionType == QStringLiteral("ethernet");
-
-    if (knownNonCellular)
-        return true;
-
-    if (m_networkConnectionType == QStringLiteral("cellular")) {
-        return m_mobileDataPolicy == QStringLiteral("allow_all") ||
-            (m_mobileDataPolicy == QStringLiteral("restrict_background") &&
-             m_applicationActive);
-    }
-
-    return m_mobileDataPolicy == QStringLiteral("allow_all");
-}
-
-void Backend::applyMobileDataPolicy()
-{
-    if (!m_storageReady || !m_matrixSessionActive)
-        return;
-
-    if (continuousSyncAllowed()) {
-        if (!m_matrixResumeInProgress) {
-            m_matrixResumeInProgress = true;
-            emit requestResumeMatrixSync();
-        }
-    } else {
-        m_matrixResumeInProgress = false;
-        emit requestPauseMatrixSync(!networkAccessAllowed());
-        if (!networkAccessAllowed())
-            emit requestEnforceMobileDataBlock();
-    }
-}
-
-void Backend::setNetworkConnectionType(const QString &type)
-{
-    QString nextType = type.trimmed().toLower();
-    if (nextType != QStringLiteral("cellular") &&
-        nextType != QStringLiteral("wifi") &&
-        nextType != QStringLiteral("ethernet")) {
-        nextType = QStringLiteral("unknown");
-    }
-
-    if (m_networkConnectionType == nextType)
-        return;
-
-    m_networkConnectionType = nextType;
-    qInfo() << "ASTRO_NETWORK: connection type updated to" << nextType;
-    emit networkConnectionTypeChanged();
-    applyMobileDataPolicy();
-}
-
 
 Backend::~Backend()
 {
@@ -745,12 +602,9 @@ void Backend::setStorageReady(bool ready)
     m_storageReady = ready;
     if (!ready) {
         m_matrixSessionActive = false;
-        m_matrixResumeInProgress = false;
     }
 
     emit storageReadyChanged();
-    if (ready)
-        applyMobileDataPolicy();
 }
 
 QString Backend::rtcHangupToneUrl() const
