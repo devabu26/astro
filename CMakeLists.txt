@@ -204,6 +204,7 @@ add_custom_command(
         backend/astro-core/src/ffi/session.rs
         backend/astro-core/src/ffi/storage.rs
         backend/astro-core/src/ffi/utility.rs
+        backend/astro-core/src/ffi/key_export.rs
         backend/astro-core/src/ffi/verification.rs
         backend/astro-core/src/matrix_client.rs
         backend/astro-core/src/matrix_client/account.rs
@@ -213,6 +214,7 @@ add_custom_command(
         backend/astro-core/src/matrix_client/session.rs
         backend/astro-core/src/matrix_client/sync.rs
         backend/astro-core/src/matrix_client/verification.rs
+        backend/astro-core/src/matrix_client/key_export.rs
         backend/astro-core/src/media.rs
         backend/astro-core/src/notifications.rs
         backend/astro-core/src/rtc_e2ee.rs
