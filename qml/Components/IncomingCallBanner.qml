@@ -85,6 +85,7 @@ Item {
             spacing: units.gu(1)
 
             Label {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: root.callIntent === "video" ? "Incoming video call" :
                     (root.callIntent === "audio" ? "Incoming voice call" : "Incoming call")
@@ -96,6 +97,7 @@ Item {
             }
 
             Label {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: root.caller
                 color: root.themeManager ? root.themeManager.values["call.banner_secondary_text"] : "#D5E5EE"
