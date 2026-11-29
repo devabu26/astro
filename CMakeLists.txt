@@ -94,6 +94,8 @@ find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia)
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
     backend/QMLBackend/ThemeManager.cpp
+    backend/QMLBackend/GlobalClickMonitor.cpp
+    backend/QMLBackend/GlobalClickMonitor.h
     backend/QMLBackend/ThemeManager.h
     backend/QMLBackend/BackendConnections.cpp
     backend/QMLBackend/BackendSecretService.cpp
