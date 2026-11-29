@@ -2297,7 +2297,7 @@ Item {
                                 }
                                 text: root.leavingRoom ? "Leaving chat…" : "Leave chat"
                                 color: root.themeManager
-                                       ? root.themeManager.values["status.error"]
+                                       ? root.themeManager.values["status_error"]
                                        : "#FF8585"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
