@@ -50,10 +50,22 @@ Item {
         detailFlickable.contentY = 0
     }
 
-    onSelectedCategoryChanged: {
-        if (detailFlickable)
-            detailFlickable.contentY = 0
+    function resetDetailScroll() {
+        if (!detailFlickable)
+            return
+
+        detailFlickable.contentY = 0
+
+        // Category loaders can change the detail column's content height
+        // after the selection signal. Reset again after that layout pass,
+        // otherwise Flickable may retain the previous page's scroll offset.
+        Qt.callLater(function() {
+            if (detailFlickable)
+                detailFlickable.contentY = 0
+        })
     }
+
+    onSelectedCategoryChanged: resetDetailScroll()
 
     function categorySubtitle(name) {
         for (var i = 0; i < categories.length; ++i) {
@@ -456,6 +468,8 @@ Item {
                             width: parent.width
                             active: root.selectedCategory === "About Astro"
                             sourceComponent: aboutSettingsComponent
+
+                            onLoaded: root.resetDetailScroll()
                         }
 
                         Item {
