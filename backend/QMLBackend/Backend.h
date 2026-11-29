@@ -5,6 +5,7 @@
 #include <QStringList>
 #include <QByteArray>
 #include <QPointer>
+#include <QVariant>
 #include <QString>
 
 
