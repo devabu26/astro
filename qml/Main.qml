@@ -107,6 +107,12 @@ MainView {
     }
 
     Settings {
+        id: loginAnimationPreferences
+        category: "Appearance"
+        property bool loginAnimationsEnabled: true
+    }
+
+    Settings {
         id: notificationPreferences
         category: "Notifications"
         property string privacyLevel: "sender_room"
@@ -661,6 +667,7 @@ MainView {
 
             backend: astroBackend
             themeManager: astroThemeManager
+            loginAnimationsEnabled: loginAnimationPreferences.loginAnimationsEnabled
             existingStorage: root.existingStorage
             storageResult: root.storageResult
 
@@ -679,6 +686,7 @@ MainView {
             backend: astroBackend
             themeManager: astroThemeManager
             notificationPreferences: notificationPreferences
+            loginAnimationPreferences: loginAnimationPreferences
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
