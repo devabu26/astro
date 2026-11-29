@@ -70,6 +70,11 @@ Item {
                 ? "recent" : "name"
     }
 
+    // Reset QML-persisted preferences when the user clears all local data.
+    function resetLocalPreferences() {
+        roomNavigationSettings.sortMode = "name"
+    }
+
     function rtcParticipantDisplayName(name, identity) {
         var displayName = String(name || "").trim()
         var matrixIdentity = String(identity || "").trim()
