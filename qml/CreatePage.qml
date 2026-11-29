@@ -1,0 +1,291 @@
+import QtQuick 2.7
+import Lomiri.Components 1.3
+
+Item {
+    id: root
+
+    property var backend
+    property var themeManager
+    property bool creating: false
+    property bool encrypted: true
+    property string statusMessage: ""
+    property bool statusIsError: false
+
+    signal backRequested()
+    signal chatCreated(string roomId, string userId)
+
+    readonly property color pageColour:
+        themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color headerColour:
+        themeManager ? themeManager.values["header.background"] : "#1B2935"
+    readonly property color primaryText:
+        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText:
+        themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
+    readonly property color accentColour:
+        themeManager ? themeManager.values["components.accent"] : "#65B9D6"
+    readonly property color surfaceColour:
+        themeManager ? themeManager.values["background.surface"] : "#1B2935"
+    readonly property color borderColour:
+        themeManager ? themeManager.values["components.border"] : "#40566A"
+    readonly property string themeFont:
+        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property real textScale:
+        themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    function submit() {
+        var userId = usernameField.text.trim()
+        if (creating || userId.length === 0)
+            return
+
+        if (!userId.startsWith("@") || userId.indexOf(":") < 2) {
+            statusIsError = true
+            statusMessage = "Enter a full Matrix username, e.g. @alice:example.org"
+            return
+        }
+
+        if (!root.backend) {
+            statusIsError = true
+            statusMessage = "Matrix backend is unavailable"
+            return
+        }
+
+        statusMessage = "Creating chat…"
+        statusIsError = false
+        creating = true
+        root.backend.createDirectChat(userId, encrypted)
+    }
+
+    Connections {
+        target: root.backend
+
+        onMatrixDirectChatCreated: {
+            root.creating = false
+            if (error && error.length > 0) {
+                root.statusIsError = true
+                root.statusMessage = error
+                return
+            }
+
+            root.statusMessage = ""
+            root.chatCreated(roomId, usernameField.text.trim())
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        color: root.pageColour
+    }
+
+    Column {
+        anchors.fill: parent
+        spacing: 0
+
+        Rectangle {
+            width: parent.width
+            height: units.gu(8)
+            color: root.headerColour
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: units.gu(1)
+                anchors.rightMargin: units.gu(2)
+                spacing: units.gu(1)
+
+                Rectangle {
+                    width: units.gu(5)
+                    height: units.gu(5)
+                    radius: units.gu(1)
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: backMouse.pressed
+                           ? (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#40566A")
+                           : "transparent"
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: root.themeManager ? root.themeManager.values["header.icon"] : "#F4F6F8"
+                        font.family: root.themeFont
+                        font.pixelSize: units.gu(3.2 * root.textScale)
+                    }
+
+                    MouseArea {
+                        id: backMouse
+                        anchors.fill: parent
+                        onClicked: root.backRequested()
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Create"
+                    color: root.primaryText
+                    font.family: root.themeFont
+                    font.pixelSize: units.gu(2.3 * root.textScale)
+                    font.bold: true
+                }
+            }
+        }
+
+        Flickable {
+            width: parent.width
+            height: parent.height - units.gu(8)
+            contentWidth: width
+            contentHeight: createContent.height + units.gu(4)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+            Column {
+                id: createContent
+                width: parent.width
+                spacing: units.gu(2)
+                padding: units.gu(2)
+
+                Text {
+                    width: parent.width
+                    text: "Start a new chat"
+                    color: root.primaryText
+                    font.family: root.themeFont
+                    font.pixelSize: units.gu(2.2 * root.textScale)
+                    font.bold: true
+                }
+
+                Text {
+                    width: parent.width
+                    wrapMode: Text.WordWrap
+                    text: "Enter someone's Matrix username to invite them into a new direct conversation."
+                    color: root.secondaryText
+                    font.family: root.themeFont
+                    font.pixelSize: units.gu(1.7 * root.textScale)
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(7)
+                    radius: units.gu(1)
+                    color: root.surfaceColour
+                    border.color: root.borderColour
+                    border.width: units.dp(1)
+
+                    TextInput {
+                        id: usernameField
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1.5)
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: root.primaryText
+                        selectedTextColor: root.themeManager ? root.themeManager.values["text.selection"] : "#FFFFFF"
+                        selectionColor: root.accentColour
+                        font.family: root.themeFont
+                        font.pixelSize: units.gu(1.8 * root.textScale)
+                        clip: true
+                        selectByMouse: true
+                        inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                        onAccepted: root.submit()
+
+                        Text {
+                            anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
+                            text: "@username:server.org"
+                            color: root.secondaryText
+                            font: usernameField.font
+                            visible: usernameField.text.length === 0
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(7)
+                    radius: units.gu(1)
+                    color: root.surfaceColour
+                    border.color: root.borderColour
+                    border.width: units.dp(1)
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(1.5)
+                        anchors.rightMargin: units.gu(1.5)
+                        spacing: units.gu(1)
+
+                        Column {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: parent.width - units.gu(7)
+                            spacing: units.gu(0.3)
+
+                            Text {
+                                text: "End-to-end encryption"
+                                color: root.primaryText
+                                font.family: root.themeFont
+                                font.pixelSize: units.gu(1.7 * root.textScale)
+                            }
+
+                            Text {
+                                text: root.encrypted ? "Messages are encrypted" : "Messages are not encrypted"
+                                color: root.secondaryText
+                                font.family: root.themeFont
+                                font.pixelSize: units.gu(1.35 * root.textScale)
+                            }
+                        }
+
+                        Rectangle {
+                            width: units.gu(5)
+                            height: units.gu(3)
+                            radius: height / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: root.encrypted ? root.accentColour : root.borderColour
+
+                            Rectangle {
+                                width: units.gu(2.4)
+                                height: width
+                                radius: width / 2
+                                anchors.verticalCenter: parent.verticalCenter
+                                x: root.encrypted ? parent.width - width - units.gu(0.3) : units.gu(0.3)
+                                color: "#FFFFFF"
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.encrypted = !root.encrypted
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(6)
+                    radius: units.gu(1)
+                    color: root.creating ? root.borderColour : root.accentColour
+                    opacity: usernameField.text.trim().length === 0 ? 0.55 : 1
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.creating ? "Creating…" : "Create chat"
+                        color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
+                        font.family: root.themeFont
+                        font.pixelSize: units.gu(1.8 * root.textScale)
+                        font.bold: true
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !root.creating && usernameField.text.trim().length > 0
+                        onClicked: root.submit()
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.statusMessage.length > 0
+                    wrapMode: Text.WordWrap
+                    text: root.statusMessage
+                    color: root.statusIsError
+                           ? (root.themeManager ? root.themeManager.values["components.error"] : "#E46B75")
+                           : root.secondaryText
+                    font.family: root.themeFont
+                    font.pixelSize: units.gu(1.5 * root.textScale)
+                }
+            }
+        }
+    }
+}
