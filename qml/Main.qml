@@ -779,7 +779,7 @@ MainView {
     // reserves matching margins so banners never cover controls.
     ThemeSideBanners {
         anchors.fill: parent
-        enabled: root.sideBannersEnabled
+        active: root.sideBannersEnabled
         bannerWidth: units.gu(root.sideBannerWidth)
         primaryColour: astroThemeManager.values["side_banners.primary"]
         secondaryColour: astroThemeManager.values["side_banners.secondary"]
