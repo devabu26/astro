@@ -2,6 +2,7 @@
 
 #include <QQuickItem>
 #include <QPointer>
+#include <QPointF>
 
 class QQuickWindow;
 
@@ -23,4 +24,6 @@ signals:
 private:
     void attachToWindow(QQuickWindow *window);
     QPointer<QQuickWindow> m_window;
+    QPointF m_pressPosition;
+    bool m_primaryPressed = false;
 };
