@@ -573,6 +573,7 @@ Item {
             width: parent.width
             themeManager: root.themeManager
             loginAnimationPreferences: root.loginAnimationPreferences
+            sideBannerPreferences: root.loginAnimationPreferences
         }
     }
 
