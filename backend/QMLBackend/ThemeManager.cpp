@@ -259,7 +259,7 @@ QVariantMap defaultThemeValues()
         {"chat.encryption_accent", "#A9D6ED"},
 
         // Optional full-height theme side banners
-        {"side_banners.enabled", "false"},
+        {"side_banners.display", "none"},
         {"side_banners.primary", "#38234F"},
         {"side_banners.secondary", "#B58A32"},
         {"side_banners.width", 3.2},
@@ -592,8 +592,10 @@ bool ThemeManager::loadTheme(const QUrl &url)
             continue;
         }
 
-        if (fullKey == QStringLiteral("side_banners.enabled")) {
-            if (raw == QStringLiteral("true") || raw == QStringLiteral("false"))
+        if (fullKey == QStringLiteral("side_banners.display")) {
+            if (raw == QStringLiteral("all-rooms") ||
+                raw == QStringLiteral("login-page") ||
+                raw == QStringLiteral("none"))
                 candidate.insert(fullKey, raw);
             continue;
         }
