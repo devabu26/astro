@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property var backend
     property string roomId: ""
 
@@ -220,6 +222,7 @@ Item {
 
     ImageViewer {
         id: imageViewer
+        themeManager: root.themeManager
 
         anchors.fill: parent
         z: 1000
