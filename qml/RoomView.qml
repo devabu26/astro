@@ -372,14 +372,12 @@ Item {
 
             root.roomMenuVisible = false
             root.roomLeaveError = ""
-            root.roomId = ""
-            root.roomName = "Welcome to Astro"
-            root.avatarUrl = ""
             root.selectedMessageEventId = ""
             root.openMessageActionsId = ""
             root.reactionPickerVisible = false
             root.reactionPickerEventId = ""
             root.stopSharedVideo()
+            root.roomLeft(roomId)
             root.backRequested()
         }
     }
@@ -539,6 +537,7 @@ Item {
     }
 
     signal backRequested()
+    signal roomLeft(string roomId)
     signal callRequested(string roomId, string roomName)
     signal joinCallRequested(string roomId, string roomName)
     signal sendMessageRequested(string roomId, string message)
