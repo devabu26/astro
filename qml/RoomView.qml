@@ -345,6 +345,8 @@ Item {
     property bool hasMoreHistory: true
     property bool pendingInitialScroll: false
     property bool roomMenuVisible: false
+    property bool leavingRoom: false
+    property string roomLeaveError: ""
     property string timelineLoadError: ""
 
     // Scroll state.
@@ -352,6 +354,47 @@ Item {
     property real previousMessageContentHeight: 0
     property bool readReceiptSent: false
     property string selectedMessageEventId: ""
+
+    Connections {
+        target: root.backend
+        ignoreUnknownSignals: true
+
+        function onMatrixRoomLeaveFinished(roomId, error) {
+            if (roomId !== root.roomId)
+                return
+
+            root.leavingRoom = false
+            if (error !== "") {
+                root.roomLeaveError = error
+                console.warn("ASTRO: Could not leave room:", error)
+                return
+            }
+
+            root.roomMenuVisible = false
+            root.roomLeaveError = ""
+            root.roomId = ""
+            root.roomName = "Welcome to Astro"
+            root.avatarUrl = ""
+            root.selectedMessageEventId = ""
+            root.openMessageActionsId = ""
+            root.reactionPickerVisible = false
+            root.reactionPickerEventId = ""
+            root.stopSharedVideo()
+            root.backRequested()
+        }
+    }
+
+    function leaveRoom() {
+        if (!root.backend || root.roomId === "" || root.leavingRoom)
+            return
+
+        root.roomMenuVisible = false
+        root.roomLeaveError = ""
+        root.leavingRoom = true
+        messageComposer.dismissKeyboard()
+        root.stopSharedVideo()
+        root.backend.leaveMatrixRoom(root.roomId)
+    }
 
     function refreshTimeline() {
         if (
@@ -2185,7 +2228,7 @@ Item {
                         }
 
                         width: units.gu(27)
-                        height: units.gu(6)
+                        height: units.gu(11)
 
                         radius: units.gu(1.5)
                         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
@@ -2227,6 +2270,44 @@ Item {
                                          !root.isLoadingOlder
 
                                 onClicked: root.refreshTimeline()
+                            }
+                        }
+
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                top: parent.top
+                                topMargin: units.gu(5.5)
+                                leftMargin: units.gu(0.5)
+                                rightMargin: units.gu(0.5)
+                            }
+                            height: units.gu(4.5)
+                            radius: units.gu(1)
+                            color: leaveRoomMouse.pressed
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : "transparent"
+                            opacity: root.leavingRoom ? 0.5 : 1
+
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    left: parent.left
+                                    leftMargin: units.gu(1.5)
+                                    verticalCenter: parent.verticalCenter
+                                }
+                                text: root.leavingRoom ? "Leaving chat…" : "Leave chat"
+                                color: root.themeManager
+                                       ? root.themeManager.values["status.error"]
+                                       : "#FF8585"
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+
+                            MouseArea {
+                                id: leaveRoomMouse
+                                anchors.fill: parent
+                                enabled: !root.leavingRoom
+                                onClicked: root.leaveRoom()
                             }
                         }
                     }
