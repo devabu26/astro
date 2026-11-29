@@ -563,6 +563,7 @@ private:
     RtcCameraVideoSurface *m_rtcVideoSurface = nullptr;
     QString m_rtcVideoRoomId;
     QString m_rtcAudioRoomId;
+    QString m_rtcJoinedRoomId;
     int m_rtcVideoWidth = 0;
     int m_rtcVideoHeight = 0;
     QString m_rtcScreenShareRoomId;
