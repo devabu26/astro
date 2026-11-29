@@ -1118,7 +1118,7 @@ Item {
                                            ? units.gu(1.8) : 0
                                     height: width
                                     radius: width / 2
-                                    color: (root.themeManager ? root.themeManager.values["chat.status_offline"] : "#FF354F")
+                                    color: (root.themeManager ? root.themeManager.values["chat.call_joined_indicator"] : "#FF354F")
                                     opacity: 0.16
                                     visible: entryCallJoinedByMe
                                 }
@@ -1129,7 +1129,7 @@ Item {
                                            ? units.gu(1.35) : 0
                                     height: width
                                     radius: width / 2
-                                    color: (root.themeManager ? root.themeManager.values["chat.status_offline"] : "#FF354F")
+                                    color: (root.themeManager ? root.themeManager.values["chat.call_joined_indicator"] : "#FF354F")
                                     opacity: 0.28
                                     visible: entryCallJoinedByMe
                                 }
@@ -1142,7 +1142,7 @@ Item {
                                     height: width
                                     radius: width / 2
                                     color: entryCallJoinedByMe
-                                           ? (root.themeManager ? root.themeManager.values["chat.status_offline"] : "#FF354F") : (root.themeManager ? root.themeManager.values["chat.status_online"] : "#35C759")
+                                           ? (root.themeManager ? root.themeManager.values["chat.call_joined_indicator"] : "#FF354F") : (root.themeManager ? root.themeManager.values["chat.call_ongoing_indicator"] : "#35C759")
                                 }
                             }
 
