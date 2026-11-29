@@ -2095,8 +2095,6 @@ Item {
                     }
 
                     Text {
-
-                        font.family: root.themeFontFamily
                         anchors {
                             left: conversationAvatar.right
                             leftMargin: units.gu(2)
