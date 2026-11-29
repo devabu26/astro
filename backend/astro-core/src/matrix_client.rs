@@ -247,10 +247,12 @@ fn pack_remote_video_frame(buffer: &dyn VideoBuffer) -> Option<Vec<u8>> {
 }
 
 type TimelineUpdateStream = Pin<Box<dyn Stream<Item = Vec<VectorDiff<Arc<TimelineItem>>>>>>;
+type ReceiptMemberProfiles = HashMap<String, (Option<String>, Option<String>)>;
 
 fn timeline_item_to_json(
     item: &TimelineItem,
     own_user_id: Option<&str>,
+    receipt_profiles: &ReceiptMemberProfiles,
 ) -> Option<serde_json::Value> {
     let event = item.as_event()?;
     let content = event.content();
@@ -437,7 +439,20 @@ fn timeline_item_to_json(
                     .map(|own_id| user_id.as_str() != own_id)
                     .unwrap_or(true)
             })
-            .map(ToString::to_string)
+            .map(|user_id| {
+                let user_id_string = user_id.to_string();
+                let (display_name, avatar_uri) = receipt_profiles
+                    .get(&user_id_string)
+                    .cloned()
+                    .unwrap_or((None, None));
+                serde_json::json!({
+                    "user_id": user_id_string,
+                    "display_name": display_name
+                        .filter(|name| !name.trim().is_empty())
+                        .unwrap_or_else(|| user_id.to_string()),
+                    "avatar_uri": avatar_uri
+                })
+            })
             .collect::<Vec<_>>()
     } else {
         Vec::new()
@@ -839,6 +854,7 @@ pub struct MatrixClientManager {
     pending_timeline_recovery: Arc<Mutex<Vec<String>>>,
     timelines: HashMap<String, Timeline>,
     timeline_update_streams: HashMap<String, TimelineUpdateStream>,
+    timeline_member_profiles: HashMap<String, ReceiptMemberProfiles>,
     last_unread_counts: HashMap<String, (u64, u64)>,
     last_unread_check: Option<Instant>,
     verification_requests: Arc<Mutex<Vec<PendingVerificationRequest>>>,
