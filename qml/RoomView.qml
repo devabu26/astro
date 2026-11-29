@@ -2248,25 +2248,29 @@ Item {
                         z: 100
 
                         Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: units.gu(0.5)
-
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                top: parent.top
+                                leftMargin: units.gu(0.5)
+                                rightMargin: units.gu(0.5)
+                                topMargin: units.gu(0.5)
+                            }
+                            height: units.gu(5)
                             radius: units.gu(1)
                             color: refreshTimelineMouse.pressed
-                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
-
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : "transparent"
                             opacity: root.isLoadingInitial ||
                                      root.isLoadingOlder ? 0.5 : 1
 
                             Text {
-
                                 font.family: root.themeFontFamily
                                 anchors {
                                     left: parent.left
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-
                                 text: "Refresh timeline"
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
@@ -2275,10 +2279,8 @@ Item {
                             MouseArea {
                                 id: refreshTimelineMouse
                                 anchors.fill: parent
-
                                 enabled: !root.isLoadingInitial &&
                                          !root.isLoadingOlder
-
                                 onClicked: root.refreshTimeline()
                             }
                         }
@@ -2292,7 +2294,7 @@ Item {
                                 leftMargin: units.gu(0.5)
                                 rightMargin: units.gu(0.5)
                             }
-                            height: units.gu(4.5)
+                            height: units.gu(5)
                             radius: units.gu(1)
                             color: leaveRoomMouse.pressed
                                    ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
@@ -2303,7 +2305,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors {
                                     left: parent.left
-                                    leftMargin: units.gu(1.5)
+                                    leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
                                 text: root.leavingRoom ? "Leaving chat…" : "Leave chat"
