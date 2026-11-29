@@ -2318,5 +2318,4 @@ impl MatrixClientManager {
         serde_json::json!({ "updates": changed_updates }).to_string()
     }
 
-    /// Change the display name of a registered Matrix device.
 }
