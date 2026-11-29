@@ -23,12 +23,12 @@ timestamp_size=1.3
 line_spacing=1.0
 
 [background]
-page=#F4F6F8
+page=#FFFFFF
 surface=#FFFFFF
-surface_raised=#E8EEF2
+surface_raised=#F2F5F7
 
 [header]
-background=#E8EEF2
+background=#FFFFFF
 text=#17232E
 icon=#17232E
 
@@ -50,28 +50,28 @@ message_spacing=1.0
 panel_spacing=1.0
 
 [chat]
-message_sent=#E1EAF2
+message_sent=#EAF2F8
 message_received=#FFFFFF
 message_sent_text=#17232E
 message_received_text=#17232E
 composer_background=#FFFFFF
 composer_text=#17232E
 link=#7052B8
-reply_background=#E8EEF2
-quote_background=#E8EEF2
-code_background=#F0F3F6
+reply_background=#FFFFFF
+quote_background=#FFFFFF
+code_background=#F5F7F9
 code_text=#243746
-reaction_background=#E8EEF2
-reaction_selected=#D5E3EF
+reaction_background=#FFFFFF
+reaction_selected=#DCEAF4
 edited_text=#5F7180
 deleted_text=#B83F50
 encrypted_indicator=#287A80
-notification_background=#E8EEF2
+notification_background=#FFFFFF
 
 [navigation]
 background=#F4F6F8
 text=#5F7180
-selected_background=#E8EEF2
+selected_background=#FFFFFF
 selected_text=#17232E
 unread_indicator=#7052B8
 mention_indicator=#B83F50
@@ -93,7 +93,7 @@ progress_track=#657580
 progress_fill=#55B8E8
 
 [call]
-banner_background=#E5EDF2
+banner_background=#F2F6F8
 banner_border=#8AAFC4
 banner_text=#17232E
 banner_secondary_text=#405565
@@ -149,7 +149,7 @@ error_text=#B83F50
 
 [settings]
 card_border=#D5DEE5
-card_background=#F0F3F6
+card_background=#FFFFFF
 button_primary=#7052B8
 button_secondary=#47718C
 button_success=#287A52
@@ -193,8 +193,8 @@ surface=#FFFFFF
 
 [call]
 surface=#FFFFFF
-surface_raised=#F0F3F6
-surface_alt=#E5EDF2
+surface_raised=#F4F7F9
+surface_alt=#EDF3F6
 border=#A9B8C3
 accent=#356F9A
 success=#287A52
@@ -218,13 +218,13 @@ action_disabled=#A9B8C3
 [chat]
 menu_background=#FFFFFF
 menu_border=#D5DEE5
-menu_hover=#E8EEF2
+menu_hover=#F1F4F6
 menu_text=#17232E
 menu_muted=#5F7180
 menu_separator=#D5DEE5
-control_background=#E8EEF2
-control_hover=#D5E3EF
-control_pressed=#C5D7E3
+control_background=#FFFFFF
+control_hover=#E6EFF5
+control_pressed=#D9E6EE
 control_border=#A9B8C3
 control_muted=#5F7180
 control_active=#356F9A
@@ -247,7 +247,7 @@ success_muted=#287A52
 error_muted=#B83F50
 dialog_scrim=#99000000
 dialog_border=#B83F50
-input_background=#F0F3F6
+input_background=#F5F7F9
 muted=#5F7180
 info=#405565
 
@@ -256,15 +256,15 @@ panel_background=#FFFFFF
 panel_border=#D5DEE5
 primary_text=#17232E
 secondary_text=#5F7180
-surface=#E8EEF2
+surface=#F2F5F7
 muted_text=#5F7180
 selected_background=#D5E3EF
-hover_background=#E8EEF2
+hover_background=#FFFFFF
 
 [settings]
-category_selected=#DCE7EE
-category_hover=#E8EEF2
-category_active=#D5E3EF
+category_selected=#E7EFF4
+category_hover=#F1F4F6
+category_active=#DCEAF4
 
 [call]
 action_danger=#B83F50
