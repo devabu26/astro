@@ -25,7 +25,7 @@ line_spacing=1.0
 [background]
 page=#F7FBFE
 surface=#F7FBFE
-surface_raised=#E5F1F8
+surface_raised=#DDEFFA
 
 [header]
 background=#F7FBFE
@@ -33,13 +33,13 @@ text=#173247
 icon=#173247
 
 [components]
-accent=#286FA6
+accent=#167FC4
 accent_text=#F7FBFE
-border=#C7DCE9
+border=#B8D8EA
 success=#287B67
 warning=#93631C
 error=#B44759
-selection=#9BC9E4
+selection=#8CC8EA
 corner_radius=1.5
 message_corner_radius=1.5
 button_corner_radius=1.0
@@ -56,27 +56,27 @@ message_sent_text=#173247
 message_received_text=#173247
 composer_background=#F7FBFE
 composer_text=#173247
-link=#286FA6
+link=#167FC4
 reply_background=#F7FBFE
 quote_background=#F7FBFE
-code_background=#EDF5FA
+code_background=#E4F2FA
 code_text=#24475E
 reaction_background=#F7FBFE
-reaction_selected=#CFE4F2
+reaction_selected=#B8DCF1
 edited_text=#557184
 deleted_text=#B44759
 encrypted_indicator=#247F91
 notification_background=#F7FBFE
 
 [navigation]
-background=#EAF4FA
+background=#E1F1FA
 text=#557184
 selected_background=#F7FBFE
 selected_text=#173247
-unread_indicator=#286FA6
+unread_indicator=#167FC4
 mention_indicator=#B44759
-avatar_background=#6F9BB7
-separator=#C7DCE9
+avatar_background=#548FB7
+separator=#B8D8EA
 
 [avatars]
 radius=circle
@@ -90,19 +90,19 @@ control_text=#F7FBFE
 control_icon=#F7FBFE
 control_disabled=#647F90
 progress_track=#647F90
-progress_fill=#48A9DD
+progress_fill=#32A7E5
 
 [call]
 banner_background=#F2F6F8
-banner_border=#8AAFC4
+banner_border=#78AFCF
 banner_text=#173247
 banner_secondary_text=#35576D
 participant_background=#F7FBFE
-participant_border=#C7DCE9
+participant_border=#B8D8EA
 participant_text=#173247
 participant_secondary_text=#557184
-action_background=#247EAD
-action_active=#315F78
+action_background=#168BC5
+action_active=#236B91
 action_success=#287B67
 action_danger=#B44759
 status_success=#287B67
@@ -111,10 +111,10 @@ status_error=#B44759
 
 [verification]
 panel_background=#F7FBFE
-panel_border=#C7DCE9
+panel_border=#B8D8EA
 primary_text=#173247
 secondary_text=#557184
-identity=#1976A8
+identity=#087EBC
 muted=#6B8799
 danger_background=#F6E5E8
 success_background=#D9F0E8
@@ -124,20 +124,20 @@ error_text=#B44759
 
 [notification]
 background=#F7FBFE
-border=#C7DCE9
+border=#B8D8EA
 title=#173247
 body=#35576D
 highlight=#173247
 secondary=#6B8799
 
 [loading]
-spinner=#1976A8
+spinner=#087EBC
 label=#557184
 animation_glow=#397D88
 animation_core=#438EAE
 
 [account]
-primary_action=#286FA6
+primary_action=#167FC4
 primary_action_text=#F7FBFE
 secondary_action=#287DA8
 secondary_action_text=#F7FBFE
@@ -148,9 +148,9 @@ success_text=#287B67
 error_text=#B44759
 
 [settings]
-card_border=#C7DCE9
+card_border=#B8D8EA
 card_background=#F7FBFE
-button_primary=#286FA6
+button_primary=#167FC4
 button_secondary=#287DA8
 button_success=#287B67
 button_danger=#B44759
@@ -158,15 +158,15 @@ button_cancel=#557184
 status_success=#287B67
 status_warning=#93631C
 status_error=#B44759
-status_info=#1976A8
+status_info=#087EBC
 dialog_text=#35576D
-dialog_border=#91B2C6
+dialog_border=#7DAFCB
 
 [document]
 primary_text=#173247
 secondary_text=#557184
 error_text=#B44759
-link=#286FA6
+link=#167FC4
 
 [media]
 background=#10283A
@@ -174,97 +174,97 @@ control_background=#BB17415A
 control_text=#F7FBFE
 caption_text=#F7FBFE
 caption_background=#DD101820
-accent=#1976A8
-accent_secondary=#286FA6
+accent=#087EBC
+accent_secondary=#167FC4
 progress_track=#647F90
-progress_fill=#48A9DD
-button_background=#1976A8
+progress_fill=#32A7E5
+button_background=#087EBC
 button_text=#F7FBFE
-annotation=#1976A8
+annotation=#087EBC
 annotation_text=#F7FBFE
 
 [login]
 primary_text=#173247
 secondary_text=#557184
-accent=#286FA6
+accent=#167FC4
 error=#B44759
 success=#287B67
 surface=#F7FBFE
 
 [call]
 surface=#F7FBFE
-surface_raised=#F4F7F9
-surface_alt=#E1EEF6
-border=#91B2C6
-accent=#1976A8
+surface_raised=#EAF4FA
+surface_alt=#D5EAF7
+border=#7DAFCB
+accent=#087EBC
 success=#287B67
 success_bright=#287B67
 muted=#6B8799
 muted_text=#557184
-video_surface=#EDF5FA
-video_surface_alt=#DDECF5
+video_surface=#E4F2FA
+video_surface_alt=#CBE5F5
 video_text=#173247
 video_border=#287B67
 danger=#B44759
 danger_muted=#B44759
-disabled_surface=#91B2C6
-control_active=#1976A8
+disabled_surface=#7DAFCB
+control_active=#087EBC
 control_idle=#557184
 overlay=#80000000
 action_joined=#287B67
 action_idle=#287DA8
-action_disabled=#91B2C6
+action_disabled=#7DAFCB
 
 [chat]
 menu_background=#F7FBFE
-menu_border=#C7DCE9
-menu_hover=#EAF3F8
+menu_border=#B8D8EA
+menu_hover=#DDEFFA
 menu_text=#173247
 menu_muted=#557184
-menu_separator=#C7DCE9
+menu_separator=#B8D8EA
 control_background=#F7FBFE
-control_hover=#DDECF5
-control_pressed=#C5DDEC
-control_border=#91B2C6
+control_hover=#CBE5F5
+control_pressed=#B2D9EF
+control_border=#7DAFCB
 control_muted=#557184
-control_active=#1976A8
+control_active=#087EBC
 room_space=#5265A4
 room_direct=#247F91
-room_group=#286FA6
+room_group=#167FC4
 status_online=#287B67
 status_offline=#B44759
 status_mention=#B44759
-status_unread=#6F9BB7
+status_unread=#548FB7
 swipe_success=#287B67
 swipe_error=#B44759
 swipe_error_background=#F6E5E8
 reply_accent=#287B67
-encryption_accent=#1976A8
+encryption_accent=#087EBC
 
 [login]
-accent_secondary=#1976A8
+accent_secondary=#087EBC
 success_muted=#287B67
 error_muted=#B44759
 dialog_scrim=#990D2535
 dialog_border=#B44759
-input_background=#EDF5FA
+input_background=#E4F2FA
 muted=#557184
 info=#35576D
 
 [emoji]
 panel_background=#F7FBFE
-panel_border=#C7DCE9
+panel_border=#B8D8EA
 primary_text=#173247
 secondary_text=#557184
-surface=#E5F1F8
+surface=#DDEFFA
 muted_text=#557184
-selected_background=#C9E1F0
+selected_background=#B6DCF1
 hover_background=#F7FBFE
 
 [settings]
-category_selected=#DCECF6
-category_hover=#EAF3F8
-category_active=#CFE4F2
+category_selected=#CDE6F5
+category_hover=#DDEFFA
+category_active=#B8DCF1
 
 [call]
 action_danger=#B44759
