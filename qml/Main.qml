@@ -63,8 +63,8 @@ MainView {
     property string pendingIncomingCallSender: ""
     property string pendingIncomingCallIntent: "unknown"
     property double pendingIncomingCallExpiry: 0
-    property bool sideBannersEnabled:
-        astroThemeManager.values["side_banners.enabled"] === "true"
+    property string sideBannerDisplay:
+        astroThemeManager.values["side_banners.display"] || "none"
     property real sideBannerWidth:
         Number(astroThemeManager.values["side_banners.width"] || 3.2)
 
@@ -661,9 +661,9 @@ MainView {
 
     Page {
         anchors.fill: parent
-        anchors.leftMargin: root.sideBannersEnabled
+        anchors.leftMargin: root.sideBannerDisplay === "all-rooms"
             ? units.gu(root.sideBannerWidth) : 0
-        anchors.rightMargin: root.sideBannersEnabled
+        anchors.rightMargin: root.sideBannerDisplay === "all-rooms"
             ? units.gu(root.sideBannerWidth) : 0
 
         header: Item {
@@ -679,6 +679,10 @@ MainView {
             id: loginPage
 
             anchors.fill: parent
+            anchors.leftMargin: root.sideBannerDisplay === "login-page"
+                ? units.gu(root.sideBannerWidth) : 0
+            anchors.rightMargin: root.sideBannerDisplay === "login-page"
+                ? units.gu(root.sideBannerWidth) : 0
 
             backend: astroBackend
             themeManager: astroThemeManager
@@ -779,7 +783,9 @@ MainView {
     // reserves matching margins so banners never cover controls.
     ThemeSideBanners {
         anchors.fill: parent
-        active: root.sideBannersEnabled
+        active: root.sideBannerDisplay === "all-rooms" ||
+                (root.sideBannerDisplay === "login-page" &&
+                 !root.matrixAuthenticated)
         bannerWidth: units.gu(root.sideBannerWidth)
         primaryColour: astroThemeManager.values["side_banners.primary"]
         secondaryColour: astroThemeManager.values["side_banners.secondary"]
