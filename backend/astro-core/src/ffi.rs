@@ -40,7 +40,6 @@ mod rooms;
 mod media;
 mod utility;
 mod key_export;
-mod key_export;
 
 pub use storage::*;
 pub use session::*;
@@ -53,5 +52,4 @@ pub use account::*;
 pub use rooms::*;
 pub use media::*;
 pub use utility::*;
-pub use key_export::*;
 pub use key_export::*;
