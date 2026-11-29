@@ -140,6 +140,7 @@ QVariantMap defaultThemeValues()
         {"loading.label", "#9AABBA"},
         {"loading.animation_glow", "#397D88"},
         {"loading.animation_core", "#8CCAE6"},
+        {"loading.leaves", "none"},
 
         // Account and settings actions
         {"account.primary_action", "#A78BFA"},
@@ -320,7 +321,8 @@ bool isColourKey(const QString &key)
            key.startsWith(QStringLiteral("call.")) ||
            key.startsWith(QStringLiteral("verification.")) ||
            key.startsWith(QStringLiteral("notification.")) ||
-           key.startsWith(QStringLiteral("loading.")) ||
+           (key.startsWith(QStringLiteral("loading.")) &&
+            key != QStringLiteral("loading.leaves")) ||
            key.startsWith(QStringLiteral("account.")) ||
            key.startsWith(QStringLiteral("settings.")) ||
            key.startsWith(QStringLiteral("document.")) ||
