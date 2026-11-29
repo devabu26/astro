@@ -3,5 +3,8 @@
         "pictures",
         "videos",
         "documents"
+    ],
+    "destination": [
+        "documents"
     ]
 }
