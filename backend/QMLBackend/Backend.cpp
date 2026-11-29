@@ -63,6 +63,20 @@ bool validRtcCameraResolution(int width, int height)
         qint64(width) * height <= 1920LL * 1920LL;
 }
 
+QString privacySettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("privacy.ini"));
+}
+
 QString networkSettingsFilePath()
 {
     const QString configPath =
@@ -88,6 +102,42 @@ QString Backend::networkConnectionType() const
 QString Backend::mobileDataPolicy() const
 {
     return m_mobileDataPolicy;
+}
+
+bool Backend::onlySendToVerifiedUsers() const
+{
+    return m_onlySendToVerifiedUsers;
+}
+
+void Backend::setOnlySendToVerifiedUsers(bool enabled)
+{
+    if (m_onlySendToVerifiedUsers == enabled)
+        return;
+
+    const QString path = privacySettingsFilePath();
+    if (path.isEmpty()) {
+        emit storageStatusChanged(
+            QStringLiteral("Could not locate Astro privacy settings")
+        );
+        return;
+    }
+
+    QSettings settings(path, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("encryption/onlySendToVerifiedUsers"), enabled);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        emit storageStatusChanged(
+            QStringLiteral("Could not save encryption privacy preference")
+        );
+        return;
+    }
+
+    m_onlySendToVerifiedUsers = enabled;
+    emit onlySendToVerifiedUsersChanged();
+    emit storageStatusChanged(
+        QStringLiteral("Encryption preference saved. Reconnect to Matrix for this change to take effect.")
+    );
+    qInfo() << "ASTRO_E2EE: only send to verified users set to" << enabled;
 }
 
 void Backend::setMobileDataPolicy(const QString &policy)
