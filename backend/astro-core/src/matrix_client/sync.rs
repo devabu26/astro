@@ -965,6 +965,14 @@ impl MatrixClientManager {
 
         // Keep the existing SDK Timeline alive. It owns the room event-cache
         // handle and observer that must survive forget_room().
+        let receipt_profiles = self.runtime.block_on(async {
+            let room = client.get_room(&parsed_room_id)
+                .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+            Ok::<_, String>(room_receipt_member_profiles(&room).await)
+        })?;
+        self.timeline_member_profiles
+            .insert(room_id.to_owned(), receipt_profiles.clone());
+
         let timeline = self
             .timelines
             .get(room_id)
@@ -1065,6 +1073,11 @@ impl MatrixClientManager {
             .as_ref()
             .and_then(|client| client.user_id())
             .map(ToString::to_string);
+
+        let receipt_profiles = self.timeline_member_profiles
+            .get(room_id)
+            .cloned()
+            .unwrap_or_default();
 
         let timeline = self
             .timelines
@@ -1292,6 +1305,11 @@ impl MatrixClientManager {
                 continue;
             };
 
+            let receipt_profiles = self.timeline_member_profiles
+                .get(&room_id)
+                .cloned()
+                .unwrap_or_default();
+
             let (items, update_stream) = runtime.block_on(timeline.subscribe());
 
             // Replace the old subscription with the fresh one. The
@@ -1303,7 +1321,7 @@ impl MatrixClientManager {
 
             for item in items.iter() {
                 if let Some(message) =
-                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref())
+                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
                 {
                     updates.push(serde_json::json!({
                         "room_id": room_id,
@@ -1326,6 +1344,11 @@ impl MatrixClientManager {
         const MAX_BATCHES_PER_ROOM: usize = 32;
 
         for (room_id, stream) in self.timeline_update_streams.iter_mut() {
+            let receipt_profiles = self.timeline_member_profiles
+                .get(room_id)
+                .cloned()
+                .unwrap_or_default();
+
             for _ in 0..MAX_BATCHES_PER_ROOM {
                 let batch = match stream.next().now_or_never() {
                     Some(Some(batch)) => batch,
@@ -1357,7 +1380,7 @@ impl MatrixClientManager {
                             // that model may also contain older paginated items.
                             for value in values.iter() {
                                 if let Some(message) =
-                                    timeline_item_to_json(value.as_ref(), own_user_id.as_deref())
+                                    timeline_item_to_json(value.as_ref(), own_user_id.as_deref(), &receipt_profiles)
                                 {
                                     updates.push(serde_json::json!({
                                         "room_id": room_id,
