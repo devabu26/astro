@@ -280,7 +280,7 @@ void Backend::resumeMatrixSync()
         return;
     }
 
-    if (!m_storageReady || m_matrixResumeInProgress)
+    if (!m_storageReady || !m_matrixSessionActive || m_matrixResumeInProgress)
         return;
 
     m_matrixResumeInProgress = true;
