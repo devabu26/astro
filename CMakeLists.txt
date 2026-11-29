@@ -49,7 +49,7 @@ install(FILES backend/notifications/push-apparmor.json DESTINATION ${DATA_DIR})
 install(DIRECTORY assets DESTINATION ${DATA_DIR})
 
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
-install(FILES README.md LICENSE DESTINATION ${DATA_DIR})
+install(FILES README.md LICENSE content-hub.json DESTINATION ${DATA_DIR})
 
 # Translations
 file(GLOB_RECURSE I18N_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/po qml/*.qml qml/*.js)
