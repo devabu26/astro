@@ -18,9 +18,9 @@ Rectangle {
     height: units.gu(32)
 
     radius: units.gu(2)
-    color: (picker.themeManager ? picker.themeManager.value("emoji.panel_background", "#1E303D") : "#1E303D")
+    color: (picker.themeManager ? picker.themeManager.values["emoji.panel_background"] : "#1E303D")
     border.width: 1
-    border.color: (picker.themeManager ? picker.themeManager.value("emoji.panel_border", "#587184") : "#587184")
+    border.color: (picker.themeManager ? picker.themeManager.values["emoji.panel_border"] : "#587184")
     clip: true
 
     property var categories: [
@@ -76,7 +76,7 @@ Rectangle {
                 width: parent.width - units.gu(5)
                 anchors.verticalCenter: parent.verticalCenter
                 text: picker.pickerTitle
-                color: (picker.themeManager ? picker.themeManager.value("emoji.primary_text", "#FFFFFF") : "#FFFFFF")
+                color: (picker.themeManager ? picker.themeManager.values["emoji.primary_text"] : "#FFFFFF")
                 font.bold: true
                 font.pixelSize: units.gu(1.8)
             }
@@ -85,7 +85,7 @@ Rectangle {
                 width: units.gu(5)
                 height: parent.height
                 text: "×"
-                color: (picker.themeManager ? picker.themeManager.value("emoji.secondary_text", "#A9BAC6") : "#A9BAC6")
+                color: (picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
                 font.pixelSize: units.gu(3)
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
@@ -101,14 +101,14 @@ Rectangle {
             width: parent.width
             height: units.gu(4)
             radius: units.gu(1)
-            color: (picker.themeManager ? picker.themeManager.value("emoji.surface", "#263744") : "#263744")
+            color: (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
 
             TextInput {
                 id: searchInput
                 anchors.fill: parent
                 anchors.margins: units.gu(1)
 
-                color: (picker.themeManager ? picker.themeManager.value("emoji.primary_text", "#FFFFFF") : "#FFFFFF")
+                color: (picker.themeManager ? picker.themeManager.values["emoji.primary_text"] : "#FFFFFF")
                 font.pixelSize: units.gu(1.7)
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
@@ -118,7 +118,7 @@ Rectangle {
                 Text {
                     anchors.fill: parent
                     text: "Search emoji"
-                    color: (picker.themeManager ? picker.themeManager.value("emoji.muted_text", "#91A5B3") : "#91A5B3")
+                    color: (picker.themeManager ? picker.themeManager.values["emoji.muted_text"] : "#91A5B3")
                     font.pixelSize: units.gu(1.7)
                     verticalAlignment: Text.AlignVCenter
                     visible: searchInput.text.length === 0
@@ -146,7 +146,7 @@ Rectangle {
                         height: units.gu(4)
                         radius: units.gu(1)
                         color: picker.selectedCategory === modelData.key
-                               ? (picker.themeManager ? picker.themeManager.value("emoji.selected_background", "#315F78") : "#315F78") : (picker.themeManager ? picker.themeManager.value("emoji.surface", "#263744") : "#263744")
+                               ? (picker.themeManager ? picker.themeManager.values["emoji.selected_background"] : "#315F78") : (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
 
                         Text {
                             anchors.centerIn: parent
@@ -181,7 +181,7 @@ Rectangle {
 
                 radius: units.gu(0.8)
                 color: emojiMouse.pressed
-                       ? (picker.themeManager ? picker.themeManager.value("emoji.hover_background", "#526E82") : "#526E82") : "transparent"
+                       ? (picker.themeManager ? picker.themeManager.values["emoji.hover_background"] : "#526E82") : "transparent"
 
                 Text {
                     anchors.centerIn: parent
