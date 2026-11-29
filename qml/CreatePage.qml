@@ -194,7 +194,8 @@ Item {
 
                 Rectangle {
                     width: parent.width
-                    height: units.gu(7)
+                    height: Math.max(units.gu(7),
+                                     encryptionLabels.implicitHeight + units.gu(2))
                     radius: units.gu(1)
                     color: root.surfaceColour
                     border.color: root.borderColour
@@ -207,30 +208,35 @@ Item {
                         spacing: units.gu(1)
 
                         Column {
+                            id: encryptionLabels
                             anchors.verticalCenter: parent.verticalCenter
-                            width: parent.width - units.gu(7)
+                            width: parent.width - units.gu(6) - units.gu(1)
                             spacing: units.gu(0.3)
 
                             Text {
+                                width: parent.width
                                 text: "End-to-end encryption"
                                 color: root.primaryText
                                 font.family: root.themeFont
                                 font.pixelSize: units.gu(1.7 * root.textScale)
+                                wrapMode: Text.WordWrap
                             }
 
                             Text {
+                                width: parent.width
                                 text: root.encrypted ? "Messages are encrypted" : "Messages are not encrypted"
                                 color: root.secondaryText
                                 font.family: root.themeFont
                                 font.pixelSize: units.gu(1.35 * root.textScale)
+                                wrapMode: Text.WordWrap
                             }
                         }
 
                         Rectangle {
                             width: units.gu(5)
                             height: units.gu(3)
-                            radius: height / 2
                             anchors.verticalCenter: parent.verticalCenter
+                            radius: height / 2
                             color: root.encrypted ? root.accentColour : root.borderColour
 
                             Rectangle {
