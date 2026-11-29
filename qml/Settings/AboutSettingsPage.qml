@@ -11,12 +11,6 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    Column {
-        id: aboutContent
-        width: root.width
-        spacing: units.gu(1)
-
-
     property var themeManager
     property string aboutDocument: ""
     property bool wideLayout: false
@@ -26,6 +20,13 @@ Flickable {
     readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+
+    Column {
+        id: aboutContent
+        width: root.width
+        spacing: units.gu(1)
+
+
 
     // Called by the parent Settings header.
     // Returns true if a document was closed.
