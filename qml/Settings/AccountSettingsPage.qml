@@ -328,7 +328,7 @@ Item {
                         text: root.profileLoading
                               ? "Refreshing…"
                               : "Refresh account profile"
-                        color: root.themeManager ? root.themeManager.value("#385267", "undefined") : "undefined"
+                        color: root.themeManager ? root.themeManager.value(root.themeManager ? root.themeManager.value("account.secondary_action", "#385267") : "#385267", "undefined") : "undefined"
                         enabled: !root.profileLoading && !root.profileActionBusy
                         onClicked: root.refreshAccountProfile()
                     }
@@ -359,7 +359,7 @@ Item {
         Button {
             width: parent.width
             text: root.profileActionBusy ? "Please wait…" : "Save display name"
-            color: root.themeManager ? root.themeManager.value("#385267", "undefined") : "undefined"
+            color: root.themeManager ? root.themeManager.value(root.themeManager ? root.themeManager.value("account.secondary_action", "#385267") : "#385267", "undefined") : "undefined"
             enabled: !root.profileActionBusy &&
                      !root.profileLoading &&
                      root.matrixUserId !== "" &&
