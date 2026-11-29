@@ -63,6 +63,10 @@ MainView {
     property string pendingIncomingCallSender: ""
     property string pendingIncomingCallIntent: "unknown"
     property double pendingIncomingCallExpiry: 0
+    property bool sideBannersEnabled:
+        astroThemeManager.values["side_banners.enabled"] === "true"
+    property real sideBannerWidth:
+        Number(astroThemeManager.values["side_banners.width"] || 3.2)
 
     function openCallPage(roomId, roomName, startImmediately) {
         if (!roomId)
@@ -657,6 +661,10 @@ MainView {
 
     Page {
         anchors.fill: parent
+        anchors.leftMargin: root.sideBannersEnabled
+            ? units.gu(root.sideBannerWidth) : 0
+        anchors.rightMargin: root.sideBannersEnabled
+            ? units.gu(root.sideBannerWidth) : 0
 
         header: Item {
             height: 0
@@ -765,6 +773,20 @@ MainView {
                 root.incomingCall = false
             }
         }
+    }
+
+    // Theme decorations remain outside the page content. The Page
+    // reserves matching margins so banners never cover controls.
+    ThemeSideBanners {
+        anchors.fill: parent
+        enabled: root.sideBannersEnabled
+        bannerWidth: units.gu(root.sideBannerWidth)
+        primaryColour: astroThemeManager.values["side_banners.primary"]
+        secondaryColour: astroThemeManager.values["side_banners.secondary"]
+        stripeHeight: units.gu(
+            Number(astroThemeManager.values["side_banners.stripe_height"] || 1.2)
+        )
+        z: 50
     }
 
     // =========================================================
