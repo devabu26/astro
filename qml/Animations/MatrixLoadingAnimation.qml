@@ -197,13 +197,6 @@ Item {
        pulseAnimation.start()
     }
 
-    Timer {
-       interval: 750
-       repeat: true
-       running: root.active && root.parent !== null && root.parent.visible
-       onTriggered: root.resumeIfNeeded()
-    }
-
     Connections {
        target: root.parent
        onVisibleChanged: {
