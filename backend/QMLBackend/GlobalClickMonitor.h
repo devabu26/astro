@@ -1,0 +1,23 @@
+#pragma once
+
+#include <QQuickItem>
+#include <QPointer>
+
+class QQuickWindow;
+
+// Observes completed primary-button clicks without accepting or consuming
+// input events, so buttons, text fields and Flickables keep their behaviour.
+class GlobalClickMonitor : public QQuickItem
+{
+    Q_OBJECT
+
+public:
+    explicit GlobalClickMonitor(QQuickItem *parent = nullptr);
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
+private:
+    void attachToWindow(QQuickWindow *window);
+    QPointer<QQuickWindow> m_window;
+};
