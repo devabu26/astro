@@ -30,6 +30,16 @@ Item {
     property bool matrixDevicesLoading: false
     property string matrixDevicesError: ""
     property string deviceActionMessage: ""
+    property var keyTransfer: null
+    property string keyExportPath: ""
+    property string keyImportUrl: ""
+    property bool keyExportDialogVisible: false
+    property bool keyImportDialogVisible: false
+    property bool keyImportPickerVisible: false
+    property bool keyExportPickerVisible: false
+    property bool keyTransferBusy: false
+    property string keyTransferMessage: ""
+    property string keyTransferError: ""
 
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
