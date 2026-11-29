@@ -23,6 +23,7 @@ pub unsafe extern "C" fn astro_matrix_login(
         let homeserver = read_input(homeserver, "Homeserver")?;
         let username = read_input(username, "Username")?;
         let password = read_input(password, "Password")?;
+        let only_send_to_verified_users = only_send_to_verified_users != 0;
 
         if path.is_empty()
             || passphrase.is_empty()
