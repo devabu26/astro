@@ -138,6 +138,7 @@ spinner=#B99AE8
 label=#AA9DB7
 animation_glow=#76599A
 animation_core=#B99AE8
+leaves=black
 
 [account]
 primary_action=#B99AE8
