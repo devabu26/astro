@@ -265,3 +265,6 @@ hover_background=#E8EEF2
 category_selected=#DCE7EE
 category_hover=#E8EEF2
 category_active=#D5E3EF
+
+[call]
+action_danger=#B83F50
