@@ -81,6 +81,9 @@ QVariantMap defaultThemeValues()
         {"navigation.unread_indicator", "#A78BFA"},
         {"navigation.mention_indicator", "#D96B75"},
         {"navigation.avatar_background", "#526575"},
+        {"navigation.avatar_room_background", "#526575"},
+        {"navigation.avatar_space_background", "#7766B5"},
+        {"navigation.avatar_dm_background", "#3D8D8A"},
         {"navigation.separator", "#30414E"},
 
         // Avatar geometry: circle, rounded, or square
