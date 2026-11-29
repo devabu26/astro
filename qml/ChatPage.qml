@@ -31,6 +31,7 @@ Item {
     property bool fullscreenLandscapeVideo:
         roomView.fullscreenVideoActive && width > height
     property bool showConversation: false
+    property bool showingFriends: false
 
     property string selectedRoomId: ""
     property string selectedRoom: "Welcome to Astro"
@@ -723,7 +724,7 @@ function loadRooms(json, finished) {
 
         anchors.fill: parent
         color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
-        visible: backend.storageReady
+        visible: backend.storageReady && !root.showingFriends
 
         Row {
             anchors.fill: parent
@@ -761,6 +762,41 @@ function loadRooms(json, finished) {
                         height: units.gu(8)
                         // Keep the heading and its dropdown above the search/navigation controls.
                         z: 20
+
+                        // Friends shortcut sits immediately beside the room sort selector.
+                        Rectangle {
+                            id: friendsButton
+
+                            anchors {
+                                right: roomSortButton.left
+                                rightMargin: units.gu(0.5)
+                                verticalCenter: parent.verticalCenter
+                            }
+
+                            width: units.gu(5)
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: friendsMouse.pressed
+                                   ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A")
+                                   : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "👤"
+                                font.pixelSize: units.gu(2.5)
+                            }
+
+                            MouseArea {
+                                id: friendsMouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.sortMenuVisible = false
+                                    root.moreMenuVisible = false
+                                    root.dismissSearchKeyboard()
+                                    root.showingFriends = true
+                                }
+                            }
+                        }
 
                         // Room ordering selector sits beside the existing overflow menu.
                         Rectangle {
@@ -1404,6 +1440,16 @@ function loadRooms(json, finished) {
                 }
             }
         }
+    }
+
+    FriendsPage {
+        id: friendsPage
+        anchors.fill: parent
+        z: 1000
+        visible: root.showingFriends
+        themeManager: root.themeManager
+
+        onBackRequested: root.showingFriends = false
     }
 
     // =========================================================
