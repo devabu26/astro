@@ -213,7 +213,6 @@ public:
     Q_INVOKABLE void revokeMatrixDevice(const QString &deviceId, const QString &password);
     Q_INVOKABLE void mismatchVerification(const QString &userId, const QString &flowId);
     Q_INVOKABLE QString matrixRoomKeyExportPath() const;
-    Q_INVOKABLE QString matrixRoomKeyExportPath() const;
     Q_INVOKABLE void exportMatrixRoomKeys(const QString &path, const QString &password);
     Q_INVOKABLE void importMatrixRoomKeys(const QString &fileUrl, const QString &password);
 
