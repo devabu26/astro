@@ -117,6 +117,7 @@ add_library(AstroBackend MODULE
     backend/astro_core_ffi.h
     backend/plugin.cpp
     backend/plugin.h
+    assets/fonts/tinos.qrc
 )
 
 target_include_directories(AstroBackend PRIVATE
