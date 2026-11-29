@@ -310,6 +310,8 @@ signals:
     void matrixSyncResumeFinished(const QString &error);
     void matrixSyncPauseFinished(const QString &error);
 
+    void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
+
     void matrixTimelineUpdated(
         const QString &roomId,
         const QString &json,
