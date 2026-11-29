@@ -1430,6 +1430,18 @@ function loadRooms(json, finished) {
                     root.showConversation = false
                 }
 
+                onRoomLeft: {
+                    root.selectedRoomId = ""
+                    root.selectedRoom = "Welcome to Astro"
+                    root.selectedPreview = ""
+                    root.selectedRoomAvatarUrl = ""
+                    root.selectedRoomKind = ""
+                    root.selectedRoomEncrypted = false
+                    root.showConversation = false
+                    if (root.backend)
+                        root.backend.refreshMatrixRooms()
+                }
+
                 onCallRequested: {
                     if (!root.mainRoot)
                         return
