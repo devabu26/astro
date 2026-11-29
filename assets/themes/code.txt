@@ -245,6 +245,7 @@ reply_accent=#65FF8B
 encryption_accent=#65FF8B
 
 [login]
+animation=stripes
 accent_secondary=#65FF8B
 success_muted=#39D977
 error_muted=#FF5C70
