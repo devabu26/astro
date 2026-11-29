@@ -2309,7 +2309,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                 }
                                 text: root.leavingRoom ? "Leaving chat…" : "Leave chat"
-                                color: root.themeManager
+                                color: root.themeManager && root.themeManager.values["status_error"]
                                        ? root.themeManager.values["status_error"]
                                        : "#FF8585"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
@@ -3669,7 +3669,7 @@ Item {
                     width: parent.width
                     visible: root.roomLeaveError !== ""
                     text: root.roomLeaveError
-                    color: root.themeManager
+                    color: root.themeManager && root.themeManager.values["status_error"]
                            ? root.themeManager.values["status_error"]
                            : "#FF8585"
                     font.family: root.themeFontFamily
