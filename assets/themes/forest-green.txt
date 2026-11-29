@@ -265,3 +265,8 @@ hover_background=#4A7055
 category_selected=#14251B
 category_hover=#2B4031
 category_active=#315A43
+
+[chat]
+# Room call status indicators: local user joined / call active in room
+call_joined_indicator=#FF6B6B
+call_ongoing_indicator=#62D68B
