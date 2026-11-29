@@ -6,6 +6,7 @@ impl MatrixClientManager {
         passphrase: &str,
         homeserver: &str,
         session_path: PathBuf,
+        only_send_to_verified_users: bool,
     ) -> Result<Self, String> {
         validate_homeserver_url(homeserver)?;
 
@@ -27,10 +28,14 @@ impl MatrixClientManager {
             Client::builder()
                 .homeserver_url(homeserver)
                 .handle_refresh_tokens()
-                // Outgoing room-key sharing is restricted to devices signed
-                // by their owner's cross-signing identity. Incoming events are
-                // decrypted regardless of sender-device trust (see below).
-                .with_room_key_recipient_strategy(CollectStrategy::IdentityBasedStrategy)
+                // Outgoing room-key sharing follows the user's privacy preference.
+                // OnlyTrustedDevices is intentionally stricter than identity-based
+                // sharing and requires interactive trust for other users.
+                .with_room_key_recipient_strategy(if only_send_to_verified_users {
+                    CollectStrategy::OnlyTrustedDevices
+                } else {
+                    CollectStrategy::IdentityBasedStrategy
+                })
                 .with_decryption_settings(DecryptionSettings {
                     sender_device_trust_requirement: TrustRequirement::Untrusted,
                 })
@@ -229,6 +234,7 @@ impl MatrixClientManager {
         homeserver: &str,
         username: &str,
         password: &str,
+        only_send_to_verified_users: bool,
     ) -> Result<Self, String> {
         validate_homeserver_url(homeserver)?;
 
@@ -241,7 +247,13 @@ impl MatrixClientManager {
 
         let session_path = database_path.join("astro-session.bin");
 
-        let manager = Self::create(&store_path, passphrase, homeserver, session_path)?;
+        let manager = Self::create(
+            &store_path,
+            passphrase,
+            homeserver,
+            session_path,
+            only_send_to_verified_users,
+        )?;
 
         manager.configure_session_callbacks(passphrase, homeserver, Some(store_id.clone()))?;
 
@@ -298,7 +310,11 @@ impl MatrixClientManager {
         Ok(manager)
     }
 
-    pub fn restore(database_path: &Path, passphrase: &str) -> Result<Option<Self>, String> {
+    pub fn restore(
+        database_path: &Path,
+        passphrase: &str,
+        only_send_to_verified_users: bool,
+    ) -> Result<Option<Self>, String> {
         eprintln!("ASTRO DEBUG: Checking for saved Matrix session");
 
         let session_path = database_path.join("astro-session.bin");
@@ -330,7 +346,13 @@ impl MatrixClientManager {
         let saved_store_id = saved.store_id.clone();
         let saved_homeserver = saved.homeserver.clone();
 
-        let manager = Self::create(&store_path, passphrase, &saved.homeserver, session_path)?;
+        let manager = Self::create(
+            &store_path,
+            passphrase,
+            &saved.homeserver,
+            session_path,
+            only_send_to_verified_users,
+        )?;
 
         manager.configure_session_callbacks(
             passphrase,
