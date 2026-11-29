@@ -5,7 +5,6 @@
 #include <QStringList>
 #include <QByteArray>
 #include <QPointer>
-#include <QVariant>
 #include <QString>
 
 
@@ -61,6 +60,7 @@ public:
     QString networkConnectionType() const;
     QString mobileDataPolicy() const;
     Q_INVOKABLE void setMobileDataPolicy(const QString &policy);
+    Q_INVOKABLE void setNetworkConnectionType(const QString &type);
 
     // ---------------------------------------------------------
     // Encrypted storage operations
@@ -566,13 +566,6 @@ signals:
         const QString &mimeType
     );
 
-private slots:
-    void handleNetworkManagerPropertiesChanged(
-        const QString &interfaceName,
-        const QVariantMap &changedProperties,
-        const QStringList &invalidatedProperties
-    );
-
 private:
     // ---------------------------------------------------------
     // Internal storage state
@@ -607,7 +600,6 @@ private:
     // ---------------------------------------------------------
 
     void setStorageReady(bool ready);
-    void refreshNetworkConnectionType();
     void applyMobileDataPolicy();
     bool networkAccessAllowed() const;
     bool backgroundNetworkAccessAllowed() const;
