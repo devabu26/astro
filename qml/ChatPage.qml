@@ -15,7 +15,7 @@ Item {
     // =========================================================
 
     property var backend
-    Component.onCompleted: {
+    onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: ChatPage themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
             "page:", root.themeManager ? root.themeManager.value("background.page", "<missing>") : "<no manager>",
