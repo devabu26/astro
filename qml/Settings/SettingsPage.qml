@@ -41,7 +41,18 @@ Item {
     ]
 
     function selectCategory(name) {
+        if (selectedCategory === name)
+            return
+
+        // Each settings category is a new detail view. Never carry the
+        // previous category's scroll offset into the next page.
         selectedCategory = name
+        detailFlickable.contentY = 0
+    }
+
+    onSelectedCategoryChanged: {
+        if (detailFlickable)
+            detailFlickable.contentY = 0
     }
 
     function categorySubtitle(name) {
@@ -308,6 +319,7 @@ Item {
                          || root.selectedCategory !== ""
 
                 Flickable {
+                    id: detailFlickable
                     anchors.fill: parent
                     anchors.margins: units.gu(2)
                     contentWidth: width
