@@ -787,7 +787,7 @@ function loadRooms(json, finished) {
                             }
 
                             MouseArea {
-                                id: friendsMouse
+                                id: createMouse
                                 anchors.fill: parent
                                 onClicked: {
                                     root.sortMenuVisible = false
