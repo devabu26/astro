@@ -295,6 +295,9 @@ void Backend::processRtcCameraFrame(
     const QVideoFrame &frame
 )
 {
+    if (!networkAccessAllowed())
+        return;
+
     if (!m_storageWorker || roomId.isEmpty() || !frame.isValid())
         return;
 
@@ -310,6 +313,9 @@ void Backend::processRtcCameraImage(
     const QImage &image
 )
 {
+    if (!networkAccessAllowed())
+        return;
+
     if (!m_storageWorker || roomId.isEmpty() || image.isNull() ||
         roomId != m_rtcCameraRoomId)
         return;
