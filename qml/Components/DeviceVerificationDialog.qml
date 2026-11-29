@@ -126,6 +126,7 @@ Item {
             spacing: units.gu(1.5)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 text: "Verify device"
@@ -138,6 +139,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 text: root.isOutgoing
@@ -151,6 +153,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 text: root.userId
@@ -164,6 +167,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible: root.roomId !== ""
@@ -190,6 +194,7 @@ Item {
                          !root.isOutgoing
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "This device wants to verify your session."
@@ -202,6 +207,7 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Accept only if you recognise this verification request."
@@ -263,6 +269,7 @@ Item {
                     root.verificationState === "created"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Waiting for the other device…"
@@ -292,6 +299,7 @@ Item {
                     root.verificationState === "confirmed"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Compare these emoji"
@@ -304,6 +312,7 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Check that the emoji appear in the same order on both devices."
@@ -329,6 +338,7 @@ Item {
                             spacing: units.gu(0.3)
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
 
                                 text: modelData.symbol || ""
@@ -340,6 +350,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
 
                                 text: modelData.description || ""
@@ -355,6 +366,7 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     visible: root.verificationState === "confirmed"
@@ -408,6 +420,7 @@ Item {
 
             // Successful verification
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible: root.verificationState === "done"
@@ -425,6 +438,7 @@ Item {
 
             // Cancelled verification
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible:
@@ -445,6 +459,7 @@ Item {
 
             // Error message
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible: root.errorMessage !== ""
