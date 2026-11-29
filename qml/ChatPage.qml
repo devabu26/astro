@@ -138,15 +138,36 @@ Item {
     // Matrix room loading state
     // =========================================================
 
+    // Safety timeout: never leave the startup/loading animation active
+    // indefinitely if the Matrix room-sync completion signal is missed.
+    Timer {
+        id: roomLoadingTimeout
+        interval: 40000
+        repeat: false
+
+        onTriggered: {
+            if (!root.roomsLoading)
+                return
+
+            console.warn(
+                "ASTRO: Matrix room loading exceeded 40 seconds; hiding loading animation"
+            )
+            root.stopRoomLoading()
+        }
+    }
+
     function startRoomLoading() {
+        roomLoadingTimeout.stop()
         roomsLoading = true
+        roomLoadingTimeout.start()
 
         console.log(
-            "ASTRO: Matrix room synchronisation started"
+            "ASTRO: Matrix room synchronisation started (40-second maximum)"
         )
     }
 
     function stopRoomLoading() {
+        roomLoadingTimeout.stop()
         roomsLoading = false
 
         console.log(
