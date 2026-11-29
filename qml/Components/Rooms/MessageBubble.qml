@@ -110,18 +110,18 @@ Item {
         id: receiptPopoverComponent
 
         Popover {
-                caller: seenByText
-                contentWidth: units.gu(38)
-                contentHeight: Math.min(
+            caller: seenByText
+            autoClose: true
+            contentWidth: units.gu(38)
             contentHeight: Math.min(
                 units.gu(8) * root.readReceiptCount + units.gu(2),
                 units.gu(42)
             )
-    
+
             Column {
                 width: parent.width
                 spacing: units.gu(0.5)
-    
+
                 Text {
                     text: "Read by"
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
@@ -132,7 +132,7 @@ Item {
                     height: units.gu(4)
                     verticalAlignment: Text.AlignVCenter
                 }
-    
+
                 Flickable {
                     width: parent.width
                     height: Math.min(
@@ -143,26 +143,26 @@ Item {
                     contentHeight: readerColumn.height
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
-    
+
                     Column {
                         id: readerColumn
                         width: parent.width
                         spacing: units.gu(0.5)
-    
+
                         Repeater {
                             model: root.readReceiptReaders
-    
+
                             delegate: Row {
                                 width: readerColumn.width
                                 height: units.gu(7)
                                 spacing: units.gu(1)
-    
+
                                 Rectangle {
                                     width: units.gu(5.5)
                                     height: width
                                     radius: root.avatarRadius(width)
                                     color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#40566a"
-    
+
                                     Image {
                                         id: readerAvatar
                                         anchors.fill: parent
@@ -179,7 +179,7 @@ Item {
                                             }
                                         }
                                     }
-    
+
                                     Text {
                                         anchors.centerIn: parent
                                         visible: readerAvatar.status !== Image.Ready
@@ -192,12 +192,12 @@ Item {
                                         font.pixelSize: units.gu(2.2 * root.themeTextScale)
                                     }
                                 }
-    
+
                                 Column {
                                     width: parent.width - units.gu(6.5)
                                     height: parent.height
                                     spacing: 0
-    
+
                                     Text {
                                         width: parent.width
                                         text: modelData.display_name || modelData.user_id || "Unknown user"
@@ -207,7 +207,7 @@ Item {
                                         elide: Text.ElideRight
                                         verticalAlignment: Text.AlignVCenter
                                     }
-    
+
                                     Text {
                                         width: parent.width
                                         text: modelData.user_id || ""
@@ -223,7 +223,6 @@ Item {
                     }
                 }
             }
-        }
         }
     }
 
