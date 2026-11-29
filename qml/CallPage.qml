@@ -1140,9 +1140,9 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: "#182630"
+            color: (root.themeManager ? root.themeManager.value("call.surface", "#182630") : "#182630")
             border.width: units.gu(0.25)
-            border.color: "#8da5b5"
+            border.color: (root.themeManager ? root.themeManager.value("call.border", "#8DA5B5") : "#8DA5B5")
             radius: units.gu(0.8)
         }
 
@@ -1259,7 +1259,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("background.page", "#101820") : "#101820"
+        color: root.themeManager ? root.themeManager.value("background.page", (root.themeManager ? root.themeManager.value("call.video_surface", "#101820") : "#101820")) : (root.themeManager ? root.themeManager.value("call.video_surface", "#101820") : "#101820")
     }
 
     Column {
@@ -1270,7 +1270,7 @@ Item {
         Rectangle {
             width: parent.width
             height: units.gu(8)
-            color: "#172530"
+            color: (root.themeManager ? root.themeManager.value("call.surface_raised", "#172530") : "#172530")
 
             Row {
                 anchors.fill: parent
@@ -1283,7 +1283,7 @@ Item {
                     width: units.gu(5)
                     height: units.gu(5)
                     radius: units.gu(1)
-                    color: "#263b4a"
+                    color: (root.themeManager ? root.themeManager.value("call.surface_alt", "#263B4A") : "#263B4A")
 
                     Text {
 
@@ -1341,7 +1341,7 @@ Item {
                         // start after its local LiveKit E2EE key provider is installed.
                         visible: root.callActive && root.roomEncrypted
                         text: "🔒"
-                        color: "#b9d8f2"
+                        color: (root.themeManager ? root.themeManager.value("call.accent", "#B9D8F2") : "#B9D8F2")
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -1351,7 +1351,7 @@ Item {
                         width: units.gu(2)
                         height: units.gu(2)
                         radius: width / 2
-                        color: root.callActive ? "#52c78a" : "#71808c"
+                        color: root.callActive ? (root.themeManager ? root.themeManager.value("call.success", "#52C78A") : "#52C78A") : (root.themeManager ? root.themeManager.value("call.muted", "#71808C") : "#71808C")
                     }
                 }
             }
@@ -1363,7 +1363,7 @@ Item {
             height: parent.height -
                     units.gu(8) -
                     units.gu(19)
-            color: "#101820"
+            color: (root.themeManager ? root.themeManager.value("call.video_surface", "#101820") : "#101820")
 
             Column {
                 anchors.centerIn: parent
@@ -1375,7 +1375,7 @@ Item {
                     width: units.gu(15)
                     height: units.gu(15)
                     radius: width / 2
-                    color: "#263f52"
+                    color: (root.themeManager ? root.themeManager.value("call.video_surface_alt", "#263F52") : "#263F52")
                     visible: root.participants.length === 0
 
                     Text {
@@ -1383,7 +1383,7 @@ Item {
                         font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "A"
-                        color: "#d8e7f1"
+                        color: (root.themeManager ? root.themeManager.value("call.video_text", "#D8E7F1") : "#D8E7F1")
                         font.pixelSize: units.gu(6 * root.themeTextScale)
                         font.bold: true
                     }
@@ -1411,7 +1411,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: root.statusText()
-                    color: root.callActive ? "#8de0ad" : "#a9bac6"
+                    color: root.callActive ? (root.themeManager ? root.themeManager.value("call.success_bright", "#8DE0AD") : "#8DE0AD") : (root.themeManager ? root.themeManager.value("call.muted_text", "#A9BAC6") : "#A9BAC6")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -1423,7 +1423,7 @@ Item {
                     width: parent.width
                     visible: root.videoStarted
                     text: "Camera is publishing"
-                    color: "#8de0ad"
+                    color: (root.themeManager ? root.themeManager.value("call.success_bright", "#8DE0AD") : "#8DE0AD")
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -1434,7 +1434,7 @@ Item {
                     width: parent.width
                     visible: root.actionError.length > 0
                     text: root.actionError
-                    color: "#ffaaa5"
+                    color: (root.themeManager ? root.themeManager.value("call.danger", "#FFAAA5") : "#FFAAA5")
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
@@ -1474,13 +1474,13 @@ Item {
 
                         clip: true
                         color: modelData.speaking === true
-                            ? "#294c43" : "#263b4a"
+                            ? (root.themeManager ? root.themeManager.value("call.action_joined", "#294C43") : "#294C43") : (root.themeManager ? root.themeManager.value("call.surface_alt", "#263B4A") : "#263B4A")
 
                         border.width: root.participants.length === 1
                                     ? 0
                                     : (modelData.speaking === true
                                         ? units.gu(0.2) : 0)
-                        border.color: "#65d69b"
+                        border.color: (root.themeManager ? root.themeManager.value("call.video_border", "#65D69B") : "#65D69B")
 
                         RtcVideoItem {
                             id: remoteScreenVideo
@@ -1557,7 +1557,7 @@ Item {
                             color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
                             font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             style: Text.Outline
-                            styleColor: "#80000000"
+                            styleColor: (root.themeManager ? root.themeManager.value("call.overlay", "#80000000") : "#80000000")
                             z: 2
                         }
 
@@ -1600,7 +1600,7 @@ Item {
                                 width: parent.avatarSize
                                 height: parent.avatarSize
                                 radius: width / 2
-                                color: "#426b8a"
+                                color: (root.themeManager ? root.themeManager.value("call.action_background", "#426B8A") : "#426B8A")
                                 clip: true
 
                                 Text {
@@ -1666,7 +1666,7 @@ Item {
                                     text: modelData.speaking === true
                                         ? "Speaking" : "Connected"
                                     color: modelData.speaking === true
-                                        ? "#8de0ad" : "#a9bac6"
+                                        ? (root.themeManager ? root.themeManager.value("call.success_bright", "#8DE0AD") : "#8DE0AD") : (root.themeManager ? root.themeManager.value("call.muted_text", "#A9BAC6") : "#A9BAC6")
                                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                                 }
                             }
@@ -1680,7 +1680,7 @@ Item {
         Rectangle {
             width: parent.width
             height: units.gu(19)
-            color: "#172530"
+            color: (root.themeManager ? root.themeManager.value("call.surface_raised", "#172530") : "#172530")
 
             Column {
                 anchors.fill: parent
@@ -1697,7 +1697,7 @@ Item {
                         width: (parent.width - units.gu(5)) / 6
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: root.muted ? "#8a5555" : "#294c43"
+                        color: root.muted ? (root.themeManager ? root.themeManager.value("call.danger_muted", "#8A5555") : "#8A5555") : (root.themeManager ? root.themeManager.value("call.action_joined", "#294C43") : "#294C43")
                         opacity: root.callActive ? 1 : 0.4
 
                         Column {
@@ -1737,7 +1737,7 @@ Item {
                         width: (parent.width - units.gu(5)) / 6
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: root.videoStarted ? "#294c43" : "#263b4a"
+                        color: root.videoStarted ? (root.themeManager ? root.themeManager.value("call.action_joined", "#294C43") : "#294C43") : (root.themeManager ? root.themeManager.value("call.surface_alt", "#263B4A") : "#263B4A")
                         opacity: root.callActive ? 1 : 0.4
 
                         Column {
@@ -1779,7 +1779,7 @@ Item {
                             anchors.right: parent.right
                             anchors.top: parent.top
                             radius: units.gu(0.5)
-                            color: root.cameraResolutionMenuVisible ? "#52718a" : "#40596d"
+                            color: root.cameraResolutionMenuVisible ? (root.themeManager ? root.themeManager.value("call.control_active", "#52718A") : "#52718A") : (root.themeManager ? root.themeManager.value("call.control_idle", "#40596D") : "#40596D")
                             z: 2
 
                             Text {
@@ -1803,7 +1803,7 @@ Item {
                         width: (parent.width - units.gu(5)) / 6
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: root.screenShareStarted ? "#294c43" : "#263b4a"
+                        color: root.screenShareStarted ? (root.themeManager ? root.themeManager.value("call.action_joined", "#294C43") : "#294C43") : (root.themeManager ? root.themeManager.value("call.surface_alt", "#263B4A") : "#263B4A")
                         opacity: root.callActive ? 1 : 0.4
 
                         Column {
@@ -1842,7 +1842,7 @@ Item {
                         width: (parent.width - units.gu(5)) / 6
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: "#263b4a"
+                        color: (root.themeManager ? root.themeManager.value("call.surface_alt", "#263B4A") : "#263B4A")
                         opacity: root.nativeCameraRunning ? 1 : 0.35
 
                         Column {
@@ -1881,7 +1881,7 @@ Item {
                         width: (parent.width - units.gu(5)) / 6
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: "#315d48"
+                        color: (root.themeManager ? root.themeManager.value("call.action_success", "#315D48") : "#315D48")
                         opacity: root.callActive ? 0.35 : 1
 
                         Column {
@@ -1921,7 +1921,7 @@ Item {
                         height: units.gu(7)
                         radius: units.gu(1)
                         color: (root.callActive || root.membershipJoined)
-                               ? "#853f43" : "#58636d"
+                               ? (root.themeManager ? root.themeManager.value("call.danger_muted", "#853F43") : "#853F43") : (root.themeManager ? root.themeManager.value("call.disabled_surface", "#58636D") : "#58636D")
                         opacity: (root.callActive || root.membershipJoined) ? 1 : 0.5
 
                         Column {
@@ -1989,7 +1989,7 @@ Item {
         height: Math.min(root.height * 0.7, units.gu(40))
         radius: units.gu(1)
         color: "#172633"
-        border.color: "#60798c"
+        border.color: (root.themeManager ? root.themeManager.value("call.border", "#60798C") : "#60798C")
         border.width: 1
         x: Math.max(0, Math.min(root.width - width,
                                 cameraControl.mapToItem(root, 0, 0).x))
@@ -2043,7 +2043,7 @@ Item {
                     radius: units.gu(0.6)
                     color: root.cameraResolutionWidth === resolutionWidth &&
                            root.cameraResolutionHeight === resolutionHeight
-                           ? "#315d48" : "#263b4a"
+                           ? (root.themeManager ? root.themeManager.value("call.action_success", "#315D48") : "#315D48") : (root.themeManager ? root.themeManager.value("call.surface_alt", "#263B4A") : "#263B4A")
 
                     Text {
 
@@ -2089,7 +2089,7 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            color: "#99000000"
+            color: (root.themeManager ? root.themeManager.value("overlay.scrim", "#99000000") : "#99000000")
 
             MouseArea {
                 anchors.fill: parent
@@ -2145,7 +2145,7 @@ Item {
                 Button {
                     width: parent.width
                     text: "Share screen + device audio"
-                    color: "#287a55"
+                    color: (root.themeManager ? root.themeManager.value("call.action_success", "#287A55") : "#287A55")
                     onClicked: root.beginScreenShare(true)
                 }
 
