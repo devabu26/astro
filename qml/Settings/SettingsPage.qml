@@ -38,7 +38,6 @@ Item {
         { name: "Chats & Rooms", subtitle: "Messages and room behaviour", symbol: "▤" },
         { name: "Calls", subtitle: "Audio, video and screen sharing", symbol: "🕽" },
         { name: "Media & Storage", subtitle: "Images, stickers, downloads and cache", symbol: "▧" },
-        { name: "Network", subtitle: "Connectivity and mobile-data usage", symbol: "🌐" },
         { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
     ]
 
@@ -535,14 +534,6 @@ Item {
                             }
                         }
 
-                        // NETWORK
-                        Loader {
-                            id: networkSettingsLoader
-                            width: parent.width
-                            active: root.selectedCategory === "Network"
-                            sourceComponent: networkSettingsComponent
-                        }
-
                         // ABOUT ASTRO
                         Loader {
                             id: aboutSettingsLoader
@@ -606,14 +597,5 @@ Component {
         }
     }
 
-    Component {
-        id: networkSettingsComponent
-
-        NetworkSettingsPage {
-            themeManager: root.themeManager
-            width: parent.width
-            backend: root.backend
-        }
-    }
 
 }
