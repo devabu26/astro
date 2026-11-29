@@ -678,6 +678,28 @@ void StorageWorker::resumeMatrixSync()
     emit matrixSyncResumeFinished(message);
 }
 
+
+void StorageWorker::pauseMatrixSync()
+{
+    if (!m_matrixClient) {
+        emit matrixSyncPauseFinished(QString());
+        return;
+    }
+
+    char *error = nullptr;
+    const int32_t result = astro_matrix_pause_sync(m_matrixClient, &error);
+
+    QString message;
+    if (error) {
+        message = QString::fromUtf8(error);
+        astro_string_free(error);
+    }
+    if (result == 0 && message.isEmpty())
+        message = QStringLiteral("Could not pause Matrix background syncing");
+
+    emit matrixSyncPauseFinished(message);
+}
+
 // =============================================================
 // Room timeline retrieval
 // =============================================================
