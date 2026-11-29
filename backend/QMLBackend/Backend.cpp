@@ -156,12 +156,31 @@ bool Backend::backgroundNetworkAccessAllowed() const
     return m_mobileDataPolicy == QStringLiteral("allow_all");
 }
 
+bool Backend::continuousSyncAllowed() const
+{
+    const bool knownNonCellular =
+        m_networkConnectionType == QStringLiteral("802-11-wireless") ||
+        m_networkConnectionType == QStringLiteral("802-3-ethernet");
+
+    if (knownNonCellular)
+        return true;
+
+    if (m_networkConnectionType == QStringLiteral("gsm") ||
+        m_networkConnectionType == QStringLiteral("cdma")) {
+        return m_mobileDataPolicy == QStringLiteral("allow_all") ||
+            (m_mobileDataPolicy == QStringLiteral("restrict_background") &&
+             m_applicationActive);
+    }
+
+    return m_mobileDataPolicy == QStringLiteral("allow_all");
+}
+
 void Backend::applyMobileDataPolicy()
 {
     if (!m_storageReady)
         return;
 
-    if (backgroundNetworkAccessAllowed()) {
+    if (continuousSyncAllowed()) {
         if (!m_matrixResumeInProgress) {
             m_matrixResumeInProgress = true;
             emit requestResumeMatrixSync();
