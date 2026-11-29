@@ -121,9 +121,12 @@ Item {
             color: index % 2 === 0 ? root.accentColour : root.secondaryColour
             opacity: 0.12
 
+            // Keep the entire stripe outside the clipped viewport at
+            // both ends of its journey. Looping at root.width alone made
+            // the stripe restart while its trailing edge was still visible.
             NumberAnimation on x {
-                from: -parent.width
-                to: root.width
+                from: -width
+                to: root.width + width
                 duration: 14000 + index * 900
                 loops: Animation.Infinite
                 running: root.visible
