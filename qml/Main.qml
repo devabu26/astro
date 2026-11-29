@@ -113,6 +113,12 @@ MainView {
     }
 
     Settings {
+        id: generalPreferences
+        category: "General"
+        property string language: "en"
+    }
+
+    Settings {
         id: notificationPreferences
         category: "Notifications"
         property string privacyLevel: "sender_room"
@@ -687,6 +693,7 @@ MainView {
             themeManager: astroThemeManager
             notificationPreferences: notificationPreferences
             loginAnimationPreferences: loginAnimationPreferences
+            generalPreferences: generalPreferences
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
