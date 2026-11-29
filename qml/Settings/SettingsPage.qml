@@ -334,6 +334,7 @@ Item {
                             font.bold: true
                             visible: root.selectedCategory !== ""
                                      && root.selectedCategory !== "About Astro"
+                            height: visible ? implicitHeight : 0
                         }
 
                         Text {
@@ -352,6 +353,7 @@ Item {
                             width: parent.width
                             spacing: units.gu(1)
                             visible: root.selectedCategory === "General"
+                            height: visible ? implicitHeight : 0
 
                             Rectangle {
                                 width: parent.width
@@ -426,9 +428,9 @@ Item {
                         Loader {
                             id: accountSettingsLoader
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "Account"
                             source: Qt.resolvedUrl("AccountSettingsPage.qml")
 
@@ -442,9 +444,9 @@ Item {
                         // APPEARANCE
                         Loader {
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "Appearance"
                             sourceComponent: appearanceSettingsComponent
                         }
@@ -453,9 +455,9 @@ Item {
                         Loader {
                             id: notificationSettingsLoader
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "Notifications"
                             sourceComponent: notificationSettingsComponent
                         }
@@ -463,9 +465,9 @@ Item {
                         // PRIVACY AND SECURITY
                         Loader {
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "Privacy & Security"
                             sourceComponent: securitySettingsComponent
                         }
@@ -475,9 +477,9 @@ Item {
                         // CHATS AND ROOMS
                         Flickable {
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             contentWidth: width
                             contentHeight: chatRoomsContent.implicitHeight
                             clip: true
@@ -504,9 +506,9 @@ Item {
                         // CALLS
                         Flickable {
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             contentWidth: width
                             contentHeight: callsContent.implicitHeight
                             clip: true
@@ -533,9 +535,9 @@ Item {
                         // MEDIA AND STORAGE
                         Flickable {
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             contentWidth: width
                             contentHeight: mediaContent.implicitHeight
                             clip: true
@@ -563,9 +565,9 @@ Item {
                         Loader {
                             id: aboutSettingsLoader
                             width: parent.width
-                            height: root.selectedCategory === "About Astro"
+                            height: active ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "About Astro"
                             sourceComponent: aboutSettingsComponent
 
