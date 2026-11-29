@@ -145,8 +145,8 @@ bool Backend::networkAccessAllowed() const
 bool Backend::backgroundNetworkAccessAllowed() const
 {
     const bool knownNonCellular =
-        m_networkConnectionType == QStringLiteral("802-11-wireless") ||
-        m_networkConnectionType == QStringLiteral("802-3-ethernet");
+        m_networkConnectionType == QStringLiteral("wifi") ||
+        m_networkConnectionType == QStringLiteral("ethernet");
 
     if (knownNonCellular)
         return true;
@@ -157,8 +157,8 @@ bool Backend::backgroundNetworkAccessAllowed() const
 bool Backend::continuousSyncAllowed() const
 {
     const bool knownNonCellular =
-        m_networkConnectionType == QStringLiteral("802-11-wireless") ||
-        m_networkConnectionType == QStringLiteral("802-3-ethernet");
+        m_networkConnectionType == QStringLiteral("wifi") ||
+        m_networkConnectionType == QStringLiteral("ethernet");
 
     if (knownNonCellular)
         return true;
