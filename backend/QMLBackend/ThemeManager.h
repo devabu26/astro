@@ -47,6 +47,7 @@ private:
     QString m_themeDirectory;
     QStringList m_themeIds;
     QStringList m_themeNames;
+    bool m_randomThemeEnabled = false;
 
     void setDefaults();
     void discoverThemes();
