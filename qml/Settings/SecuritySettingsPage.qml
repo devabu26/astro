@@ -1171,7 +1171,11 @@ Item {
         target: root.backend
         onMatrixRoomKeysExported: {
             root.keyTransferBusy = false
-            if (error !== "") { root.keyTransferError = error; return }
+            if (error !== "") {
+                root.keyTransferError = error
+                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+                return
+            }
             root.keyTransferError = ""
             root.keyExportDialogVisible = false
             root.keyExportPickerVisible = true
