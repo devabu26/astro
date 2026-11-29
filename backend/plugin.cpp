@@ -7,10 +7,7 @@
 #include <QtQml/qqml.h>
 #include <QtCore/QtGlobal>
 #include <QFontDatabase>
-#include <QCoreApplication>
-#include <QDir>
 #include <QFile>
-#include <QStandardPaths>
 #include <QDebug>
 
 namespace {
