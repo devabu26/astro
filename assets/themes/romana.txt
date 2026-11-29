@@ -12,8 +12,8 @@ style=light
 [text]
 primary=#38234F
 secondary=#796A86
-font_family=Times New Roman
-heading_font_family=Times New Roman
+font_family=Tinos
+heading_font_family=Tinos
 body_size=1.8
 small_size=1.3
 heading_size=2.8
