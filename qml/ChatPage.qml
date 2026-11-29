@@ -781,6 +781,7 @@ function loadRooms(json, finished) {
                                    : "transparent"
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 anchors.centerIn: parent
                                 text: "+"
                                 font.pixelSize: units.gu(2.5)
