@@ -111,7 +111,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("#1B2935", "undefined") : "undefined"
+        color: root.themeManager ? root.themeManager.value("call.participant_background", "#1B2935") : "undefined"
     }
 
     Row {
@@ -129,9 +129,9 @@ Item {
                 width: units.gu(3.2)
                 height: units.gu(3.2)
                 radius: width / 2
-                color: root.themeManager ? root.themeManager.value("#426B8A", "undefined") : "undefined"
+                color: root.themeManager ? root.themeManager.value("call.action_background", "#426B8A") : "undefined"
                 border.width: units.gu(0.2)
-                border.color: root.themeManager ? root.themeManager.value("#1B2935", "undefined") : "undefined"
+                border.color: root.themeManager ? root.themeManager.value("call.participant_background", "#1B2935") : "undefined"
                 clip: true
 
                 property var participant: root.participants[index]
@@ -143,7 +143,7 @@ Item {
                     text: parent.name.length
                           ? parent.name.charAt(0).toUpperCase()
                           : "?"
-                    color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                    color: root.themeManager ? root.themeManager.value("call.participant_text", "#FFFFFF") : "undefined"
                     font.bold: true
                     font.pixelSize: units.gu(1.4)
                 }
@@ -164,14 +164,14 @@ Item {
             width: units.gu(3.2)
             height: units.gu(3.2)
             radius: width / 2
-            color: root.themeManager ? root.themeManager.value("#354B5B", "undefined") : "undefined"
+            color: root.themeManager ? root.themeManager.value("call.participant_border", "#354B5B") : "undefined"
             border.width: units.gu(0.2)
-            border.color: root.themeManager ? root.themeManager.value("#1B2935", "undefined") : "undefined"
+            border.color: root.themeManager ? root.themeManager.value("call.participant_background", "#1B2935") : "undefined"
 
             Text {
                 anchors.centerIn: parent
                 text: "+" + (root.participants.length - 7)
-                color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                color: root.themeManager ? root.themeManager.value("call.participant_text", "#FFFFFF") : "undefined"
                 font.pixelSize: units.gu(1.2)
                 font.bold: true
             }
@@ -184,7 +184,7 @@ Item {
             text: root.participants.length +
                   (root.participants.length === 1
                    ? " in call" : " in call")
-            color: root.themeManager ? root.themeManager.value("#C5D3DC", "undefined") : "undefined"
+            color: root.themeManager ? root.themeManager.value("call.participant_secondary_text", "#C5D3DC") : "undefined"
             font.pixelSize: units.gu(1.4)
         }
     }
@@ -204,7 +204,7 @@ Item {
         height: parent.height - units.gu(4)
 
         radius: units.gu(1)
-        color: root.themeManager ? root.themeManager.value("#263B4A", "undefined") : "undefined"
+        color: root.themeManager ? root.themeManager.value("call.banner_background", "#263B4A") : "undefined"
         visible: root.expanded
         z: 2
 
@@ -220,7 +220,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: units.gu(1)
                     text: "People in this call"
-                    color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                    color: root.themeManager ? root.themeManager.value("call.participant_text", "#FFFFFF") : "undefined"
                     font.bold: true
                     font.pixelSize: units.gu(1.5)
                 }
@@ -234,7 +234,7 @@ Item {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "×"
-                    color: root.themeManager ? root.themeManager.value("#C5D3DC", "undefined") : "undefined"
+                    color: root.themeManager ? root.themeManager.value("call.participant_secondary_text", "#C5D3DC") : "undefined"
                     font.pixelSize: units.gu(2.5)
                 }
             }
@@ -243,7 +243,7 @@ Item {
                 width: parent.width
                 height: units.gu(4)
                 radius: units.gu(0.5)
-                color: root.joinedByMe ? root.themeManager ? root.themeManager.value("#315D48", "undefined") : "undefined" : root.themeManager ? root.themeManager.value("#31516A", "undefined") : "undefined"
+                color: root.joinedByMe ? root.themeManager ? root.themeManager.value("call.action_success", "#315D48") : "undefined" : root.themeManager ? root.themeManager.value("call.action_active", "#31516A") : "undefined"
 
                 Text {
                     anchors.centerIn: parent
@@ -252,7 +252,7 @@ Item {
                           : root.joinedByMe
                             ? "Leave Call"
                             : "Join Call"
-                    color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                    color: root.themeManager ? root.themeManager.value("call.participant_text", "#FFFFFF") : "undefined"
                     font.pixelSize: units.gu(1.4)
                     font.bold: true
                 }
@@ -309,13 +309,13 @@ Item {
                         width: units.gu(3.5)
                         height: units.gu(3.5)
                         radius: width / 2
-                        color: root.themeManager ? root.themeManager.value("#426B8A", "undefined") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("call.action_background", "#426B8A") : "undefined"
                         clip: true
 
                         Text {
                             anchors.centerIn: parent
                             text: parent.parent.name.charAt(0).toUpperCase()
-                            color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                            color: root.themeManager ? root.themeManager.value("call.participant_text", "#FFFFFF") : "undefined"
                             font.bold: true
                         }
 
@@ -336,7 +336,7 @@ Item {
                         Text {
                             width: parent.width
                             text: parent.parent.name
-                            color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                            color: root.themeManager ? root.themeManager.value("call.participant_text", "#FFFFFF") : "undefined"
                             font.pixelSize: units.gu(1.5)
                             elide: Text.ElideRight
                         }
@@ -348,7 +348,7 @@ Item {
                                   ? "Device: " +
                                     (parent.parent.participant.origin.claimed.device_id || "Unknown")
                                   : parent.parent.participant.sender || ""
-                            color: root.themeManager ? root.themeManager.value("#C5D3DC", "undefined") : "undefined"
+                            color: root.themeManager ? root.themeManager.value("call.participant_secondary_text", "#C5D3DC") : "undefined"
                             font.pixelSize: units.gu(1.1)
                             elide: Text.ElideRight
                         }
