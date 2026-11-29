@@ -271,5 +271,5 @@ action_danger=#B44759
 
 [chat]
 # Room call status indicators: local user joined / call active in room
-call_joined_indicator=#C62828
-call_ongoing_indicator=#228B55
+call_joined_indicator=#20BFD0
+call_ongoing_indicator=#3478D4
