@@ -80,7 +80,7 @@ Item {
         anchors.fill: parent
         z: 1000
         visible: root.opened
-        color: root.themeManager ? root.themeManager.value("overlay.media_scrim", "#E6101720") : "#E6101720"
+        color: root.themeManager ? root.themeManager.values["overlay.media_scrim"] : "#E6101720"
 
         PinchArea {
             id: imagePinchArea
@@ -352,7 +352,7 @@ Item {
             width: units.gu(13)
             height: units.gu(6)
             radius: units.gu(1)
-            color: root.themeManager ? root.themeManager.value("overlay.control_surface", "#BB263744") : "#BB263744"
+            color: root.themeManager ? root.themeManager.values["overlay.control_surface"] : "#BB263744"
             z: 3
 
             opacity: 1
@@ -360,7 +360,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: root.exporting ? "Preparing…" : "↓ Download"
-                color: root.themeManager ? root.themeManager.value("overlay.control_text", "#FFFFFF") : "#FFFFFF"
+                color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(1.7)
             }
 
@@ -386,13 +386,13 @@ Item {
             width: units.gu(6)
             height: units.gu(6)
             radius: width / 2
-            color: root.themeManager ? root.themeManager.value("overlay.control_surface", "#BB263744") : "#BB263744"
+            color: root.themeManager ? root.themeManager.values["overlay.control_surface"] : "#BB263744"
             z: 3
 
             Text {
                 anchors.centerIn: parent
                 text: "×"
-                color: root.themeManager ? root.themeManager.value("overlay.control_text", "#FFFFFF") : "#FFFFFF"
+                color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(4)
             }
 
@@ -412,7 +412,7 @@ Item {
             z: 4
             visible: root.exportStatus !== ""
             text: root.exportStatus
-            color: root.themeManager ? root.themeManager.value("overlay.control_text", "#FFFFFF") : "#FFFFFF"
+            color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
             font.pixelSize: units.gu(1.7)
             horizontalAlignment: Text.AlignHCenter
         }
@@ -426,7 +426,7 @@ Item {
 
             z: 3
             text: "Double-tap or pinch to zoom · Drag to move · Tap outside to close"
-            color: root.themeManager ? root.themeManager.value("overlay.control_icon", "#D0FFFFFF") : "#D0FFFFFF"
+            color: root.themeManager ? root.themeManager.values["overlay.control_icon"] : "#D0FFFFFF"
             font.pixelSize: units.gu(1.6)
         }
     }
