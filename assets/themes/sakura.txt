@@ -246,6 +246,7 @@ encryption_accent=#C34E78
 
 [login]
 animation=particles
+logo_fade=pulse
 accent_secondary=#C34E78
 success_muted=#4F8A69
 error_muted=#C94F69
