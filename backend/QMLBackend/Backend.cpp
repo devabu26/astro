@@ -716,8 +716,10 @@ void Backend::setStorageReady(bool ready)
     }
 
     m_storageReady = ready;
-    if (!ready)
+    if (!ready) {
         m_matrixSessionActive = false;
+        m_matrixResumeInProgress = false;
+    }
 
     emit storageReadyChanged();
     if (ready)
