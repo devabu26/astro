@@ -8,8 +8,8 @@ Item {
 
     property var backend
     property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+    readonly property real themeTextScale: themeManager ? (themeManager.values["text.body_size"] !== undefined ? themeManager.values["text.body_size"] : 1.8) undefined ? themeManager.values["text.body_size"] : 1.8 / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? (themeManager.values["text.font_family"] !== undefined ? themeManager.values["text.font_family"] : "Ubuntu")fined ? themeManager.values["text.font_family"] : "Ubuntu" : "Ubuntu"
     property bool existingStorage: false
     property string storageResult: "Enter your storage passphrase to continue."
     property bool showDeleteConfirmation: false
@@ -205,7 +205,7 @@ Item {
     // Encrypted storage panel.
     Rectangle {
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("background.page", (root.themeManager ? root.themeManager.value("login.input_background", "#101820") : "#101820")) : (root.themeManager ? root.themeManager.value("login.input_background", "#101820") : "#101820")
+        color: root.themeManager ? (root.themeManager.values["background.page"] !== undefined ? root.themeManager.values["background.page"] : (root.themeManager ? (root.themeManager.values["login.input_background"] !== undefined ? root.themeManager.values["login.input_background"] : "#101820")ined ? root.themeManager.values["login.input_background"] : "#101820" : "#101820"))ager.values["login.input_background"] : "#101820" : "#101820") : (root.themeManager ? (root.themeManager.values["login.input_background"] !== undefined ? root.themeManager.values["login.input_background"] : "#101820")ined ? root.themeManager.values["login.input_background"] : "#101820" : "#101820")
         visible: !backend.storageReady
 
         Flickable {
@@ -230,7 +230,7 @@ Item {
                     font.family: root.themeFontFamily
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "✦"
-                    color: (root.themeManager ? root.themeManager.value("login.accent_secondary", "#80B9E8") : "#80B9E8")
+                    color: (root.themeManager ? (root.themeManager.values["login.accent_secondary"] !== undefined ? root.themeManager.values["login.accent_secondary"] : "#80B9E8")ined ? root.themeManager.values["login.accent_secondary"] : "#80B9E8" : "#80B9E8")
                     font.pixelSize: units.gu(8 * root.themeTextScale)
                 }
 
@@ -242,7 +242,7 @@ Item {
                           ? "Welcome back"
                           : "Welcome to Astro"
 
-                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                    color: root.themeManager ? (root.themeManager.values["text.primary"] !== undefined ? root.themeManager.values["text.primary"] : "#F4F6F8")ined ? root.themeManager.values["text.primary"] : "#F4F6F8" : "white"
                     font.pixelSize: units.gu(3 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
@@ -258,7 +258,7 @@ Item {
                           ? "Unlock your encrypted Astro storage to continue."
                           : "Create encrypted storage to protect your Matrix account data."
 
-                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
+                    color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : "#9aabba"
                     font.pixelSize: units.gu(1.8 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
@@ -282,7 +282,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         text: "STORAGE PASSPHRASE"
-                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
+                        color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["login.muted"] !== undefined ? root.themeManager.values["login.muted"] : "#91A4B5")ined ? root.themeManager.values["login.muted"] : "#91A4B5" : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
@@ -309,7 +309,7 @@ Item {
                         visible: !root.existingStorage
 
                         text: "CONFIRM PASSPHRASE"
-                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
+                        color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["login.muted"] !== undefined ? root.themeManager.values["login.muted"] : "#91A4B5")ined ? root.themeManager.values["login.muted"] : "#91A4B5" : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
@@ -347,8 +347,8 @@ Item {
 
                         text: root.storageResult
                         color: root.storageResult.indexOf("successfully") !== -1
-                               ? (root.themeManager ? root.themeManager.value("login.success_muted", "#75C995") : "#75C995")
-                               : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
+                               ? (root.themeManager ? (root.themeManager.values["login.success_muted"] !== undefined ? root.themeManager.values["login.success_muted"] : "#75C995")ined ? root.themeManager.values["login.success_muted"] : "#75C995" : "#75C995")
+                               : (root.themeManager ? (root.themeManager.values["login.muted"] !== undefined ? root.themeManager.values["login.muted"] : "#91A4B5")ined ? root.themeManager.values["login.muted"] : "#91A4B5" : "#91A4B5")
 
                         font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         horizontalAlignment: Text.AlignHCenter
@@ -367,7 +367,7 @@ Item {
                             anchors.centerIn: parent
 
                             text: "Clear local data"
-                            color: (root.themeManager ? root.themeManager.value("login.error_muted", "#E57373") : "#E57373")
+                            color: (root.themeManager ? (root.themeManager.values["login.error_muted"] !== undefined ? root.themeManager.values["login.error_muted"] : "#E57373")ined ? root.themeManager.values["login.error_muted"] : "#E57373" : "#E57373")
                             font.pixelSize: units.gu(1.7 * root.themeTextScale)
                         }
 
@@ -388,7 +388,7 @@ Item {
     // Matrix sign-in panel.
     Rectangle {
         anchors.fill: parent
-        color: (root.themeManager ? root.themeManager.value("login.input_background", "#101820") : "#101820")
+        color: (root.themeManager ? (root.themeManager.values["login.input_background"] !== undefined ? root.themeManager.values["login.input_background"] : "#101820")ined ? root.themeManager.values["login.input_background"] : "#101820" : "#101820")
         visible: backend.storageReady
 
         Column {
@@ -405,7 +405,7 @@ Item {
                 font.family: root.themeFontFamily
                 width: parent.width
                 text: "Connect to Matrix"
-                color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                color: root.themeManager ? (root.themeManager.values["text.primary"] !== undefined ? root.themeManager.values["text.primary"] : "#F4F6F8")ined ? root.themeManager.values["text.primary"] : "#F4F6F8" : "white"
                 font.pixelSize: units.gu(3 * root.themeTextScale)
                 font.bold: true
                 horizontalAlignment: Text.AlignHCenter
@@ -416,7 +416,7 @@ Item {
                 font.family: root.themeFontFamily
                 width: parent.width
                 text: "Sign in with your Matrix account."
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#9aabba"
+                color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : "#9aabba"
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
             }
@@ -425,7 +425,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "HOMESERVER"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
+                color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["login.muted"] !== undefined ? root.themeManager.values["login.muted"] : "#91A4B5")ined ? root.themeManager.values["login.muted"] : "#91A4B5" : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -444,7 +444,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "USERNAME"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
+                color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["login.muted"] !== undefined ? root.themeManager.values["login.muted"] : "#91A4B5")ined ? root.themeManager.values["login.muted"] : "#91A4B5" : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -462,7 +462,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "PASSWORD"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
+                color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["login.muted"] !== undefined ? root.themeManager.values["login.muted"] : "#91A4B5")ined ? root.themeManager.values["login.muted"] : "#91A4B5" : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -495,8 +495,8 @@ Item {
                 width: parent.width
                 text: root.storageResult
                 color: root.storageResult.indexOf("successful") !== -1
-                       ? (root.themeManager ? root.themeManager.value("login.success_muted", "#75C995") : "#75C995")
-                       : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
+                       ? (root.themeManager ? (root.themeManager.values["login.success_muted"] !== undefined ? root.themeManager.values["login.success_muted"] : "#75C995")ined ? root.themeManager.values["login.success_muted"] : "#75C995" : "#75C995")
+                       : (root.themeManager ? (root.themeManager.values["login.muted"] !== undefined ? root.themeManager.values["login.muted"] : "#91A4B5")ined ? root.themeManager.values["login.muted"] : "#91A4B5" : "#91A4B5")
 
                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
@@ -515,7 +515,7 @@ Item {
                     anchors.centerIn: parent
 
                     text: "Clear local data"
-                    color: (root.themeManager ? root.themeManager.value("login.error_muted", "#E57373") : "#E57373")
+                    color: (root.themeManager ? (root.themeManager.values["login.error_muted"] !== undefined ? root.themeManager.values["login.error_muted"] : "#E57373")ined ? root.themeManager.values["login.error_muted"] : "#E57373" : "#E57373")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
                 }
 
@@ -536,7 +536,7 @@ Item {
         anchors.fill: parent
 
         visible: root.showDeleteConfirmation
-        color: (root.themeManager ? root.themeManager.value("login.dialog_scrim", "#99000000") : "#99000000")
+        color: (root.themeManager ? (root.themeManager.values["login.dialog_scrim"] !== undefined ? root.themeManager.values["login.dialog_scrim"] : "#99000000")ed ? root.themeManager.values["login.dialog_scrim"] : "#99000000" : "#99000000")
         z: 100
 
         MouseArea {
@@ -554,8 +554,8 @@ Item {
             anchors.centerIn: parent
 
             radius: units.gu(2)
-            color: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
-            border.color: (root.themeManager ? root.themeManager.value("login.error_muted", "#E57373") : "#E57373")
+            color: root.themeManager ? (root.themeManager.values["header.background"] !== undefined ? root.themeManager.values["header.background"] : "#1B2935")ined ? root.themeManager.values["header.background"] : "#1B2935" : "#1B2935"
+            border.color: (root.themeManager ? (root.themeManager.values["login.error_muted"] !== undefined ? root.themeManager.values["login.error_muted"] : "#E57373")ined ? root.themeManager.values["login.error_muted"] : "#E57373" : "#E57373")
             border.width: 1
 
             Column {
@@ -572,7 +572,7 @@ Item {
                     width: parent.width
 
                     text: "Delete all Astro data?"
-                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                    color: root.themeManager ? (root.themeManager.values["text.primary"] !== undefined ? root.themeManager.values["text.primary"] : "#F4F6F8")ined ? root.themeManager.values["text.primary"] : "#F4F6F8" : "white"
                     font.pixelSize: units.gu(2.5 * root.themeTextScale)
                     font.bold: true
 
@@ -587,7 +587,7 @@ Item {
 
                     text: "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone."
 
-                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.info", "#C4CED6") : "#C4CED6")
+                    color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["login.info"] !== undefined ? root.themeManager.values["login.info"] : "#C4CED6")ined ? root.themeManager.values["login.info"] : "#C4CED6" : "#C4CED6")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
 
                     horizontalAlignment: Text.AlignHCenter
