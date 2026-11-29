@@ -268,3 +268,8 @@ category_active=#D9E4D8
 
 [call]
 action_danger=#A95E58
+
+[chat]
+# Room call status indicators: local user joined / call active in room
+call_joined_indicator=#B5483F
+call_ongoing_indicator=#477A4F
