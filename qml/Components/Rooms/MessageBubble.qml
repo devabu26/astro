@@ -48,6 +48,15 @@ Item {
     property string body: ""
     property string timestamp: ""
     property string reactionsJson: "[]"
+    property string readReceiptsJson: "[]"
+    readonly property int readReceiptCount: {
+        try {
+            var receipts = JSON.parse(root.readReceiptsJson || "[]")
+            return Array.isArray(receipts) ? receipts.length : 0
+        } catch (error) {
+            return 0
+        }
+    }
     property string imageUrl: ""
     property bool isImage: false
     property bool isSticker: false
@@ -828,7 +837,10 @@ Item {
                         width: parent.width
                         height: parent.height
 
-                        text: root.timestamp
+                        text: root.timestamp +
+                              (root.isOwn && root.readReceiptCount > 0
+                               ? " · Seen by " + root.readReceiptCount
+                               : "")
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : "#a9bac6"
 
                         font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale)
