@@ -210,6 +210,7 @@ int32_t astro_matrix_resume_sync(
 
 int32_t astro_matrix_pause_sync(
     AstroMatrixClient *handle,
+    int32_t stop_rtc_sticky,
     char **error_out
 );
 
