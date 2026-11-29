@@ -29,6 +29,8 @@ class Backend : public QObject
         READ applicationState
         NOTIFY applicationStateChanged
     )
+    Q_PROPERTY(QString networkConnectionType READ networkConnectionType NOTIFY networkConnectionTypeChanged)
+    Q_PROPERTY(QString mobileDataPolicy READ mobileDataPolicy NOTIFY mobileDataPolicyChanged)
     Q_PROPERTY(QObject *rtcCamera READ rtcCamera NOTIFY rtcCameraChanged)
 
 public:
@@ -55,6 +57,9 @@ public:
     bool storageReady() const;
     int applicationState() const;
     QObject *rtcCamera() const;
+    QString networkConnectionType() const;
+    QString mobileDataPolicy() const;
+    Q_INVOKABLE void setMobileDataPolicy(const QString &policy);
 
     // ---------------------------------------------------------
     // Encrypted storage operations
@@ -313,6 +318,8 @@ signals:
     );
     void applicationActiveChanged(bool active);
     void applicationStateChanged(int state);
+    void networkConnectionTypeChanged();
+    void mobileDataPolicyChanged();
     void matrixRtcScreenShareActionFinished(
         const QString &roomId,
         const QString &error
@@ -451,6 +458,7 @@ signals:
     void requestFetchMatrixRooms();
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
+    void requestPauseMatrixSync();
     void requestFetchRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestPaginateRoomTimeline(const QString &roomId);
@@ -556,6 +564,13 @@ signals:
         const QString &mimeType
     );
 
+private slots:
+    void handleNetworkManagerPropertiesChanged(
+        const QString &interfaceName,
+        const QVariantMap &changedProperties,
+        const QStringList &invalidatedProperties
+    );
+
 private:
     // ---------------------------------------------------------
     // Internal storage state
@@ -566,6 +581,7 @@ private:
     int m_applicationState = 4; // Qt::ApplicationActive
     bool m_storageOperationInProgress = false;
     bool m_matrixResumeInProgress = false;
+    QString m_networkConnectionType = QStringLiteral("unknown");
 
     // ---------------------------------------------------------
     // Worker thread
@@ -588,4 +604,8 @@ private:
     // ---------------------------------------------------------
 
     void setStorageReady(bool ready);
+    void refreshNetworkConnectionType();
+    void applyMobileDataPolicy();
+    bool networkAccessAllowed() const;
+    bool backgroundNetworkAccessAllowed() const;
 };
