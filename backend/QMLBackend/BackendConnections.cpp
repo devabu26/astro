@@ -894,6 +894,7 @@ Backend::Backend(QObject *parent)
             m_storageOperationInProgress = false;
 
             setStorageReady(false);
+            m_matrixSessionActive = false;
 
             emit storageStatusChanged(
                 QStringLiteral("Encrypted storage closed")
@@ -942,7 +943,10 @@ Backend::Backend(QObject *parent)
         this,
         [this](bool restored)
         {
+            m_matrixSessionActive = restored;
             emit matrixSessionRestored(restored);
+            if (restored)
+                applyMobileDataPolicy();
 
             emit storageStatusChanged(
                 restored
@@ -969,6 +973,7 @@ Backend::Backend(QObject *parent)
         [this]()
         {
             m_storageOperationInProgress = false;
+            m_matrixSessionActive = true;
 
             emit matrixLoginSucceeded();
             applyMobileDataPolicy();
@@ -990,6 +995,7 @@ Backend::Backend(QObject *parent)
         [this]()
         {
             m_storageOperationInProgress = false;
+            m_matrixSessionActive = false;
 
             emit matrixLogoutSucceeded();
 
