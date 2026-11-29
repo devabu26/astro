@@ -503,7 +503,7 @@ Item {
                           ? "You"
                           : (root.senderDisplayName || root.sender)
 
-                    color: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : (root.themeManager ? root.themeManager.value("chat.encrypted_indicator", "#80B9E8") : "#80B9E8")
+                    color: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : "#A78BFA"
                     font.bold: true
                     font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.username_size", 1.5) : 1.5) * root.themeTextScale)
 
