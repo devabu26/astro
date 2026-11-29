@@ -6,6 +6,7 @@ Item {
     id: root
 
     property var themeManager
+    readonly property color replyAccentColor: themeManager ? themeManager.value("chat.reply_accent", "#83D9A5") : "#83D9A5"
     readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
     readonly property string avatarRadiusMode: themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
@@ -478,10 +479,10 @@ Item {
                                : (root.isOwn ? "#245b78" : "#263744"),
                            1.0 + root.swipeProgress * 0.32
                        ),
-                       Qt.rgba(0.10, 1.0, 0.28, root.swipeProgress * 0.55)
+                       Qt.rgba(root.replyAccentColor.r, root.replyAccentColor.g, root.replyAccentColor.b, root.swipeProgress * 0.55)
                    )
             border.width: root.messageSelected ? units.gu(0.25) : units.gu(root.themeManager ? root.themeManager.value("components.border_width", 0) : 0)
-            border.color: root.themeManager ? root.themeManager.value("components.border", "#30414E") : "#83d9a5"
+            border.color: root.themeManager ? root.themeManager.value("components.border", "#30414E") : "#30414E"
             Column {
                 id: messageContent
 
