@@ -1078,7 +1078,6 @@ Backend::Backend(QObject *parent)
        &StorageWorker::matrixSyncResumeFinished,
        this,
        [this](const QString &error) {
-           m_matrixResumeInProgress = false;
 
            if (!error.isEmpty()) {
                emit storageStatusChanged(
@@ -1333,9 +1332,6 @@ Backend::Backend(QObject *parent)
     // ---------------------------------------------------------
 
     m_storageThread->start();
-
-    // QtSystemInfo's NetworkInfo QML component supplies the current
-    // connection type under Ubuntu Touch's connectivity AppArmor policy.
 
     // ---------------------------------------------------------
     // Report the application data directory.
