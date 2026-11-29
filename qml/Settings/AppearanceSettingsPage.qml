@@ -6,23 +6,23 @@ Item {
 
     property var themeManager
     readonly property color pageBackground:
-        themeManager ? themeManager.value("background.page", "#101820") : "#101820"
+        themeManager ? themeManager.values["background.page"] : "#101820"
     readonly property color panelBackground:
-        themeManager ? themeManager.value("background.surface", "#1B2935") : "#1B2935"
+        themeManager ? themeManager.values["background.surface"] : "#1B2935"
     readonly property color mainText:
-        themeManager ? themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
+        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color mutedText:
-        themeManager ? themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+        themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
     readonly property string fontFamily:
-        themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property real bodySize:
-        themeManager ? themeManager.value("text.body_size", 1.8) : 1.8
+        themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real headingSize:
-        themeManager ? themeManager.value("text.heading_size", 2.8) : 2.8
+        themeManager ? themeManager.values["text.heading_size"] : 2.8
     readonly property color accentColor:
-        themeManager ? themeManager.value("components.accent", "#A78BFA") : "#A78BFA"
+        themeManager ? themeManager.values["components.accent"] : "#A78BFA"
     readonly property string avatarShape:
-        themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
+        themeManager ? themeManager.values["avatars.radius"] : "circle"
 
     // The page is hosted by a Loader inside the settings Flickable. Expose
     // the content height so the Loader reserves space for the whole page.
@@ -76,7 +76,7 @@ Item {
         Rectangle {
             width: parent.width
             height: units.gu(9)
-            radius: units.gu(root.themeManager ? root.themeManager.value("components.corner_radius", 1.5) : 1.5)
+            radius: units.gu(root.themeManager ? root.themeManager.values["components.corner_radius"] : 1.5)
             color: root.panelBackground
 
             Column {
@@ -163,12 +163,12 @@ Item {
             width: parent.width
             height: units.gu(5)
             radius: units.gu(1)
-            color: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
+            color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
 
             Text {
                 anchors.centerIn: parent
                 text: "Astro header preview"
-                color: root.themeManager ? root.themeManager.value("header.text", "#F4F6F8") : "#F4F6F8"
+                color: root.themeManager ? root.themeManager.values["header.text"] : "#F4F6F8"
                 font.family: root.fontFamily
                 font.pixelSize: units.gu(root.bodySize)
                 font.bold: true
