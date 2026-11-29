@@ -704,6 +704,10 @@ void StorageWorker::enforceMobileDataBlock()
 {
     qInfo() << "ASTRO_NETWORK: stopping active RTC media for full mobile-data block";
 
+    const QString joinedRoom = m_rtcJoinedRoomId;
+    if (!joinedRoom.isEmpty())
+        leaveRtcRoom(joinedRoom);
+
     if (!m_rtcScreenShareRoomId.isEmpty())
         stopRtcScreenShare(m_rtcScreenShareRoomId);
 
@@ -1495,6 +1499,9 @@ void StorageWorker::joinRtcRoom(const QString &roomId)
     if (result < 0 && errorMessage.isEmpty())
         errorMessage = QStringLiteral("Could not join call presence");
 
+    if (result >= 0 && errorMessage.isEmpty())
+        m_rtcJoinedRoomId = roomId;
+
     emit matrixRtcActionFinished(roomId, errorMessage);
 }
 
@@ -1523,6 +1530,10 @@ void StorageWorker::leaveRtcRoom(const QString &roomId)
     }
     if (result < 0 && errorMessage.isEmpty())
         errorMessage = QStringLiteral("Could not leave call presence");
+
+    if (result >= 0 && errorMessage.isEmpty() &&
+        m_rtcJoinedRoomId == roomId)
+        m_rtcJoinedRoomId.clear();
 
     emit matrixRtcActionFinished(roomId, errorMessage);
 }
