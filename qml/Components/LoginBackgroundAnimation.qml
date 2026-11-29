@@ -107,30 +107,47 @@ Item {
         }
     }
 
-    // Reserved theme styles. These are intentionally subtle and can be
-    // populated independently without changing LoginPage.qml.
-    Repeater {
-        model: root.animationStyle === "stripes" ? 8 : 0
+    // A seamless moving stripe field. Rather than animating each stripe
+    // across the whole screen (which leaves gaps and visibly restarts),
+    // move a repeating set by exactly one stripe interval. Since the
+    // pattern repeats at that interval, the loop boundary is invisible.
+    Item {
+        id: stripeField
+        anchors.fill: parent
+        visible: root.animationStyle === "stripes"
+        clip: true
 
-        delegate: Rectangle {
-            width: root.width * 1.5
-            height: units.gu(0.35)
-            x: -width
-            y: index * (root.height / 8)
-            rotation: -18
-            color: index % 2 === 0 ? root.accentColour : root.secondaryColour
-            opacity: 0.12
+        property real stripeSpacing: units.gu(5.5)
+        property real stripeThickness: units.gu(0.8)
+        property real offset: 0
+        property int stripeCount: Math.ceil(root.height / stripeSpacing) + 10
 
-            // Keep the entire stripe outside the clipped viewport at
-            // both ends of its journey. Looping at root.width alone made
-            // the stripe restart while its trailing edge was still visible.
-            NumberAnimation on x {
-                from: -width
-                to: root.width + width
-                duration: 14000 + index * 900
-                loops: Animation.Infinite
-                running: root.visible
+        NumberAnimation on offset {
+            from: 0
+            to: stripeField.stripeSpacing
+            duration: 2600
+            loops: Animation.Infinite
+            running: stripeField.visible
+            easing.type: Easing.Linear
+        }
+
+        Repeater {
+            model: stripeField.stripeCount
+
+            delegate: Rectangle {
+                width: root.width * 1.8
+                height: stripeField.stripeThickness
+                x: (root.width - width) / 2
+                y: index * stripeField.stripeSpacing
+                   - stripeField.stripeSpacing * 5
+                   - stripeField.offset
+                rotation: -18
+                transformOrigin: Item.Center
+                color: index % 2 === 0
+                       ? root.accentColour : root.secondaryColour
+                opacity: 0.24
             }
         }
     }
+
 }
