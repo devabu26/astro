@@ -5,6 +5,8 @@ import Ubuntu.Content 1.1
 Item {
     id: root
 
+
+    property var themeManager
     property string imageUrl: ""
     property bool opened: false
 
@@ -78,7 +80,7 @@ Item {
         anchors.fill: parent
         z: 1000
         visible: root.opened
-        color: "#e6101720"
+        color: root.themeManager ? root.themeManager.value("#E6101720", "undefined") : "undefined"
 
         PinchArea {
             id: imagePinchArea
@@ -350,7 +352,7 @@ Item {
             width: units.gu(13)
             height: units.gu(6)
             radius: units.gu(1)
-            color: "#bb263744"
+            color: root.themeManager ? root.themeManager.value("#BB263744", "undefined") : "undefined"
             z: 3
 
             opacity: 1
@@ -358,7 +360,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: root.exporting ? "Preparing…" : "↓ Download"
-                color: "white"
+                color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                 font.pixelSize: units.gu(1.7)
             }
 
@@ -384,13 +386,13 @@ Item {
             width: units.gu(6)
             height: units.gu(6)
             radius: width / 2
-            color: "#bb263744"
+            color: root.themeManager ? root.themeManager.value("#BB263744", "undefined") : "undefined"
             z: 3
 
             Text {
                 anchors.centerIn: parent
                 text: "×"
-                color: "white"
+                color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                 font.pixelSize: units.gu(4)
             }
 
@@ -410,7 +412,7 @@ Item {
             z: 4
             visible: root.exportStatus !== ""
             text: root.exportStatus
-            color: "white"
+            color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
             font.pixelSize: units.gu(1.7)
             horizontalAlignment: Text.AlignHCenter
         }
@@ -424,7 +426,7 @@ Item {
 
             z: 3
             text: "Double-tap or pinch to zoom · Drag to move · Tap outside to close"
-            color: "#d0ffffff"
+            color: root.themeManager ? root.themeManager.value("#D0FFFFFF", "undefined") : "undefined"
             font.pixelSize: units.gu(1.6)
         }
     }
