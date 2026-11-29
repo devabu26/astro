@@ -8,6 +8,7 @@
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTextStream>
+#include <QRandomGenerator>
 #include <QUrl>
 
 namespace {
@@ -370,6 +371,7 @@ void ThemeManager::setDefaults()
     m_values = defaultThemeValues();
     m_themeName = QStringLiteral("Astro Dark");
     m_themeId = kDefaultThemeId;
+    m_randomThemeEnabled = false;
 }
 
 QVariantMap ThemeManager::values() const { return m_values; }
@@ -377,7 +379,12 @@ QString ThemeManager::themeName() const { return m_themeName; }
 QString ThemeManager::themeId() const { return m_themeId; }
 QStringList ThemeManager::availableThemeNames() const { return m_themeNames; }
 QStringList ThemeManager::availableThemeIds() const { return m_themeIds; }
-int ThemeManager::selectedThemeIndex() const { return m_themeIds.indexOf(m_themeId); }
+int ThemeManager::selectedThemeIndex() const
+{
+    return m_themeIds.indexOf(
+        m_randomThemeEnabled ? QStringLiteral("random") : m_themeId
+    );
+}
 
 QVariant ThemeManager::value(const QString &key, const QVariant &fallback) const
 {
@@ -471,21 +478,43 @@ void ThemeManager::discoverThemes()
         m_themeNames.append(name);
     }
 
+    // Random Theme is a persistent selection mode, not a theme file.
+    m_themeIds.append(QStringLiteral("random"));
+    m_themeNames.append(QStringLiteral("Random Theme"));
+
     emit themesChanged();
 }
 
 bool ThemeManager::selectTheme(const QString &id)
 {
+    const bool randomSelection = id == QStringLiteral("random");
     if (!m_themeIds.contains(id)) {
         m_lastError = QStringLiteral("The selected theme is not available.");
         return false;
     }
 
-    const QString path = QDir(m_themeDirectory).filePath(id + QStringLiteral(".txt"));
+    QString actualThemeId = id;
+    if (randomSelection) {
+        QStringList choices = m_themeIds;
+        choices.removeAll(QStringLiteral("random"));
+        if (choices.isEmpty()) {
+            m_lastError = QStringLiteral("No themes are available for random selection.");
+            return false;
+        }
+
+        const int choice = QRandomGenerator::global()->bounded(choices.size());
+        actualThemeId = choices.at(choice);
+    }
+
+    const QString path = QDir(m_themeDirectory).filePath(
+        actualThemeId + QStringLiteral(".txt")
+    );
     if (!loadTheme(QUrl::fromLocalFile(path)))
         return false;
 
-    m_themeId = id;
+    m_themeId = actualThemeId;
+    m_randomThemeEnabled = randomSelection;
+
     const QString settingsPath = themeSettingsFilePath();
     if (settingsPath.isEmpty()) {
         m_lastError = QStringLiteral("The theme was applied, but the app config directory is unavailable.");
@@ -495,21 +524,27 @@ bool ThemeManager::selectTheme(const QString &id)
     }
 
     QSettings settings(settingsPath, QSettings::IniFormat);
-    settings.setValue(kSettingsKey, m_themeId);
+    settings.setValue(
+        kSettingsKey,
+        randomSelection ? QStringLiteral("random") : actualThemeId
+    );
     settings.sync();
 
     if (settings.status() != QSettings::NoError) {
         m_lastError = QStringLiteral("The theme was applied, but its selection could not be saved.");
         qWarning() << "ASTRO_THEME: failed to persist selected theme"
-                   << m_themeId
+                   << (randomSelection ? QStringLiteral("random") : actualThemeId)
                    << "path:" << settingsPath
                    << "status:" << static_cast<int>(settings.status());
         emit themeChanged();
         return false;
     }
 
-    qInfo() << "ASTRO_THEME: persisted selected theme"
-            << m_themeId << "path:" << settingsPath;
+    qInfo() << "ASTRO_THEME: applied theme" << actualThemeId
+            << (randomSelection ? "(random mode)" : "(fixed selection)")
+            << "and persisted selection"
+            << (randomSelection ? QStringLiteral("random") : actualThemeId)
+            << "path:" << settingsPath;
 
     emit themeChanged();
     return true;
