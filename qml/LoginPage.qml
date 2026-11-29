@@ -203,26 +203,18 @@ Item {
             }
     }
 
-    // Theme-selected decorative login background effect.
-    LoginBackgroundAnimation {
-        anchors.fill: parent
-        z: 2
-        animationStyle: root.themeManager
-                       ? root.themeManager.values["login.animation"]
-                       : "none"
-        accentColour: root.themeManager
-                      ? root.themeManager.values["login.accent"]
-                      : "#C34E78"
-        secondaryColour: root.themeManager
-                         ? root.themeManager.values["login.accent_secondary"]
-                         : "#E58EAC"
-    }
-
     // Encrypted storage panel.
     Rectangle {
         anchors.fill: parent
         color: root.themeManager ? root.themeManager.values["background.page"] : (root.themeManager ? root.themeManager.values["login.input_background"] : "#101820")
         visible: !backend.storageReady
+
+        LoginBackgroundAnimation {
+            anchors.fill: parent
+            animationStyle: root.themeManager ? root.themeManager.values["login.animation"] : "none"
+            accentColour: root.themeManager ? root.themeManager.values["login.accent"] : "#C34E78"
+            secondaryColour: root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#E58EAC"
+        }
 
         Flickable {
             anchors.fill: parent
@@ -408,6 +400,13 @@ Item {
         anchors.fill: parent
         color: (root.themeManager ? root.themeManager.values["login.input_background"] : "#101820")
         visible: backend.storageReady
+
+        LoginBackgroundAnimation {
+            anchors.fill: parent
+            animationStyle: root.themeManager ? root.themeManager.values["login.animation"] : "none"
+            accentColour: root.themeManager ? root.themeManager.values["login.accent"] : "#C34E78"
+            secondaryColour: root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#E58EAC"
+        }
 
         Column {
             width: Math.min(
