@@ -827,6 +827,10 @@ impl MatrixClientManager {
             .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
+        let receipt_profiles = self.runtime.block_on(room_receipt_member_profiles(&room));
+        self.timeline_member_profiles
+            .insert(room_id.to_owned(), receipt_profiles.clone());
+
         // Reuse an existing SDK Timeline when this room has already
         // been opened. Building another Timeline for the same room
         // can register duplicate room-cache state.
@@ -849,6 +853,7 @@ impl MatrixClientManager {
                         timeline_item_to_json(
                             item.as_ref(),
                             own_user_id.as_deref(),
+                            &receipt_profiles,
                         )
                     })
                     .collect();
@@ -913,7 +918,7 @@ impl MatrixClientManager {
 
             let messages: Vec<serde_json::Value> = items
                 .iter()
-                .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref()))
+                .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
 
             let json = serde_json::json!({
@@ -1020,7 +1025,7 @@ impl MatrixClientManager {
             let messages: Vec<serde_json::Value> = items
                 .iter()
                 .filter_map(|item| {
-                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref())
+                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
                 })
                 .collect();
 
@@ -1076,7 +1081,7 @@ impl MatrixClientManager {
 
             let messages: Vec<serde_json::Value> = items
                 .iter()
-                .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref()))
+                .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
 
             Ok(serde_json::json!({
@@ -1335,7 +1340,7 @@ impl MatrixClientManager {
                         | VectorDiff::Insert { value, .. }
                         | VectorDiff::Set { value, .. } => {
                             if let Some(message) =
-                                timeline_item_to_json(value.as_ref(), own_user_id.as_deref())
+                                timeline_item_to_json(value.as_ref(), own_user_id.as_deref(), &receipt_profiles)
                             {
                                 updates.push(serde_json::json!({
                                     "room_id": room_id,
