@@ -315,7 +315,8 @@ bool isColourKey(const QString &key)
            key.startsWith(QStringLiteral("settings.")) ||
            key.startsWith(QStringLiteral("document.")) ||
            key.startsWith(QStringLiteral("media.")) ||
-           key.startsWith(QStringLiteral("login.")) ||
+           (key.startsWith(QStringLiteral("login.")) &&
+            key != QStringLiteral("login.animation")) ||
            key.startsWith(QStringLiteral("emoji."));
 }
 
