@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property int nextNotificationId: 1
 
     signal openRequested(string roomId, string eventId)
@@ -52,9 +54,9 @@ Item {
                 height: cardContent.implicitHeight + units.gu(3)
 
                 radius: units.gu(1)
-                color: "#303b46"
+                color: root.themeManager ? root.themeManager.value("#303B46", "undefined") : "undefined"
                 border.width: units.dp(1)
-                border.color: "#536574"
+                border.color: root.themeManager ? root.themeManager.value("#536574", "undefined") : "undefined"
                 clip: true
 
                 function dismiss(direction) {
@@ -111,7 +113,7 @@ Item {
                     Text {
                         width: parent.width
                         text: model.title
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                         font.bold: true
                         font.pixelSize: units.gu(1.8)
                         wrapMode: Text.Wrap
@@ -123,7 +125,7 @@ Item {
                         width: parent.width
                         visible: model.roomName !== ""
                         text: model.roomName
-                        color: "#b9cbd8"
+                        color: root.themeManager ? root.themeManager.value("#B9CBD8", "undefined") : "undefined"
                         font.pixelSize: units.gu(1.45)
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
@@ -132,7 +134,7 @@ Item {
                     Text {
                         width: parent.width
                         text: model.body
-                        color: "#f0f3f5"
+                        color: root.themeManager ? root.themeManager.value("#F0F3F5", "undefined") : "undefined"
                         font.pixelSize: units.gu(1.6)
                         wrapMode: Text.Wrap
                         maximumLineCount: 3
@@ -143,7 +145,7 @@ Item {
                         width: parent.width
                         visible: model.roomId !== "" && model.eventId !== ""
                         text: "Tap to open message  ·  Swipe to dismiss"
-                        color: "#a9bac7"
+                        color: root.themeManager ? root.themeManager.value("#A9BAC7", "undefined") : "undefined"
                         font.pixelSize: units.gu(1.2)
                     }
                 }
