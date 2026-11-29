@@ -14,6 +14,7 @@ Item {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? themeManager.values["text.heading_font_family"] : themeFontFamily
     readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
@@ -1092,7 +1093,7 @@ Item {
 
                         Text {
 
-                            font.family: root.themeFontFamily
+                            font.family: root.themeHeadingFontFamily
                             width: parent.width
 
                             text: entryName
