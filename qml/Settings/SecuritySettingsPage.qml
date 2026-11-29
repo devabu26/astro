@@ -1121,7 +1121,10 @@ Item {
             root.keyTransfer = peer.request()
             root.keyExportPickerVisible = false
         }
-        onCancelPressed: root.keyExportPickerVisible = false
+        onCancelPressed: {
+            root.keyExportPickerVisible = false
+            if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+        }
     }
 
     ContentTransferHint {
@@ -1155,9 +1158,11 @@ Item {
                 root.keyTransfer = null
                 root.keyTransferBusy = false
                 root.keyTransferMessage = "Encryption data exported successfully."
+                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
             } else if (root.keyTransfer.state === ContentTransfer.Aborted) {
                 root.keyTransfer = null
                 root.keyTransferBusy = false
+                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
             }
         }
     }
@@ -1231,7 +1236,7 @@ Item {
                 width: parent.width
                 text: root.keyTransferBusy ? (root.keyExportDialogVisible ? "Exporting…" : "Importing…") : (root.keyExportDialogVisible ? "Create encrypted export" : "Import room keys")
                 color: root.primaryButtonColor
-                enabled: !root.keyTransferBusy && (root.keyExportDialogVisible ? keyExportPassword.text.length > 0 && keyExportPasswordConfirm.text.length > 0 : keyImportPassword.text.length > 0)
+                enabled: !root.keyTransferBusy && (root.keyExportDialogVisible ? keyExportPassword.text.length >= 8 && keyExportPasswordConfirm.text.length >= 8 : keyImportPassword.text.length > 0)
                 onClicked: {
                     if (root.keyExportDialogVisible) {
                         if (keyExportPassword.text !== keyExportPasswordConfirm.text) { root.keyTransferError = "The passwords do not match."; return }
