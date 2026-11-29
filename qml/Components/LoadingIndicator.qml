@@ -5,6 +5,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property string label: "Loading…"
     property real spinnerSize: units.gu(3)
     property real labelSize: units.gu(1.5)
@@ -20,7 +22,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
 
             text: "⟳"
-            color: "#80b9e8"
+            color: root.themeManager ? root.themeManager.value("#80B9E8", "undefined") : "undefined"
 
             font.pixelSize: root.spinnerSize
 
@@ -35,7 +37,7 @@ Item {
 
         Text {
             text: root.label
-            color: "#9aabba"
+            color: root.themeManager ? root.themeManager.value("#9AABBA", "undefined") : "undefined"
 
             font.pixelSize: root.labelSize
             horizontalAlignment: Text.AlignHCenter
