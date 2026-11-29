@@ -120,6 +120,7 @@ public slots:
     void syncMatrixRooms();
     void resumeMatrixSync();
     void pauseMatrixSync();
+    void enforceMobileDataBlock();
 
     void fetchRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
@@ -561,6 +562,7 @@ private:
     QString m_rtcSwitchCameraAfterBackgroundUnloadDeviceId;
     RtcCameraVideoSurface *m_rtcVideoSurface = nullptr;
     QString m_rtcVideoRoomId;
+    QString m_rtcAudioRoomId;
     int m_rtcVideoWidth = 0;
     int m_rtcVideoHeight = 0;
     QString m_rtcScreenShareRoomId;
