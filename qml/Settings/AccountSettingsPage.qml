@@ -168,14 +168,18 @@ Item {
         }
     }
 
-    Column {
-        anchors {
-            left: parent.left
-            right: parent.right
-            top: parent.top
-        }
+    Flickable {
+        id: accountScroll
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: accountContent.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
 
-        spacing: units.gu(2)
+        Column {
+            id: accountContent
+            width: accountScroll.width
+            spacing: units.gu(2)
 
         Rectangle {
             width: parent.width
@@ -426,6 +430,7 @@ Item {
             text: "Logging out ends your current Matrix session."
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
+        }
         }
     }
 
