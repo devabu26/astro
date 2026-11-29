@@ -80,6 +80,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
+                            font.family: root.fontFamily
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.themeMenuOpen ? "▴" : "▾"
                             color: root.mainText
