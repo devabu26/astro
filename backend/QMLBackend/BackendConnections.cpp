@@ -116,6 +116,7 @@ Backend::Backend(QObject *parent)
                 if (m_applicationActive != active) {
                     m_applicationActive = active;
                     emit applicationActiveChanged(active);
+                    applyMobileDataPolicy();
                 }
             }
         );
@@ -1037,7 +1038,7 @@ Backend::Backend(QObject *parent)
            // The first response is the cached room snapshot. Do not
            // start a background catch-up sync when mobile-data policy pauses it.
            if (!finished) {
-               if (backgroundNetworkAccessAllowed())
+               if (continuousSyncAllowed())
                    emit requestSyncMatrixRooms();
                else
                    emit storageStatusChanged(
