@@ -426,6 +426,7 @@ Item {
                         Loader {
                             id: accountSettingsLoader
                             width: parent.width
+                            height: detailViewport.height
                             active: root.selectedCategory === "Account"
                             source: Qt.resolvedUrl("AccountSettingsPage.qml")
 
@@ -439,6 +440,7 @@ Item {
                         // APPEARANCE
                         Loader {
                             width: parent.width
+                            height: detailViewport.height
                             active: root.selectedCategory === "Appearance"
                             sourceComponent: appearanceSettingsComponent
                         }
@@ -447,6 +449,7 @@ Item {
                         Loader {
                             id: notificationSettingsLoader
                             width: parent.width
+                            height: detailViewport.height
                             active: root.selectedCategory === "Notifications"
                             sourceComponent: notificationSettingsComponent
                         }
@@ -454,6 +457,7 @@ Item {
                         // PRIVACY AND SECURITY
                         Loader {
                             width: parent.width
+                            height: detailViewport.height
                             active: root.selectedCategory === "Privacy & Security"
                             sourceComponent: securitySettingsComponent
                         }
@@ -515,6 +519,7 @@ Item {
                         Loader {
                             id: aboutSettingsLoader
                             width: parent.width
+                            height: detailViewport.height
                             active: root.selectedCategory === "About Astro"
                             sourceComponent: aboutSettingsComponent
 
