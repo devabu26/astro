@@ -477,7 +477,7 @@ Item {
                         // CHATS AND ROOMS
                         Flickable {
                             width: parent.width
-                            height: active ? (root.selectedCategory === "About Astro"
+                            height: visible ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
                                 : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             contentWidth: width
@@ -506,7 +506,7 @@ Item {
                         // CALLS
                         Flickable {
                             width: parent.width
-                            height: active ? (root.selectedCategory === "About Astro"
+                            height: visible ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
                                 : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             contentWidth: width
@@ -535,7 +535,7 @@ Item {
                         // MEDIA AND STORAGE
                         Flickable {
                             width: parent.width
-                            height: active ? (root.selectedCategory === "About Astro"
+                            height: visible ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
                                 : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             contentWidth: width
