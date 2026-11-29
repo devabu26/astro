@@ -16,7 +16,7 @@
   <img src="https://img.shields.io/badge/status-early%20release-orange" alt="Early release">
 </p>
 
-Astro is an open-source Matrix client built specifically for Ubuntu Touch. It combines a Qt/QML interface with a C++ application backend and a Rust-powered Matrix core.
+Astro is an open-source Matrix client built specifically for Ubuntu Touch. It combines a Qt/QML interface with a C++ application backend and a Rust-powered Matrix core. AI tools were used for parts of this project (I know!!!).
 
 > **Project status:** Astro is in early release. Core messaging and calling features are available, while stability, performance and room-management capabilities continue to be developed.
 
