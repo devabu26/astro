@@ -3,6 +3,7 @@
 #include <QEvent>
 #include <QMouseEvent>
 #include <QQuickWindow>
+#include <QTouchEvent>
 
 GlobalClickMonitor::GlobalClickMonitor(QQuickItem *parent)
     : QQuickItem(parent)
@@ -27,7 +28,13 @@ void GlobalClickMonitor::attachToWindow(QQuickWindow *window)
 
 bool GlobalClickMonitor::eventFilter(QObject *watched, QEvent *event)
 {
-    if (watched == m_window && event->type() == QEvent::MouseButtonRelease) {
+    if (watched == m_window && event->type() == QEvent::TouchEnd) {
+        const auto *touchEvent = static_cast<QTouchEvent *>(event);
+        if (!touchEvent->touchPoints().isEmpty()) {
+            const QPointF position = touchEvent->touchPoints().first().pos();
+            emit clicked(position.x(), position.y());
+        }
+    } else if (watched == m_window && event->type() == QEvent::MouseButtonRelease) {
         const auto *mouseEvent = static_cast<QMouseEvent *>(event);
 
         if (mouseEvent->button() == Qt::LeftButton) {
