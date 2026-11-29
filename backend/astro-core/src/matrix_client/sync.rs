@@ -889,6 +889,7 @@ impl MatrixClientManager {
         let (timeline, json, update_stream) = self.runtime.block_on(async {
             let timeline = TimelineBuilder::new(&room)
                 .with_unable_to_decrypt_hook(Arc::clone(&self.utd_hook))
+                .track_read_marker_and_receipts(TimelineReadReceiptTracking::MessageLikeEvents)
                 .build()
                 .await
                 .map_err(|error| format!("Could not build room timeline: {error}"))?;
