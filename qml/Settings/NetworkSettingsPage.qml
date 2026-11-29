@@ -28,12 +28,11 @@ Item {
         if (!backend)
             return "Connection status unavailable"
         switch (backend.networkConnectionType) {
-        case "802-11-wireless":
+        case "wifi":
             return "Connected over Wi-Fi"
-        case "802-3-ethernet":
+        case "ethernet":
             return "Connected over wired Ethernet"
-        case "gsm":
-        case "cdma":
+        case "cellular":
             return "Connected over mobile data"
         default:
             return "Connection type unknown"
