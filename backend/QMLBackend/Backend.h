@@ -459,7 +459,7 @@ signals:
     void requestFetchMatrixRooms();
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
-    void requestPauseMatrixSync();
+    void requestPauseMatrixSync(bool stopRtcSticky);
     void requestEnforceMobileDataBlock();
     void requestFetchRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
