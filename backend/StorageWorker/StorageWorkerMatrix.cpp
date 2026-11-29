@@ -862,10 +862,7 @@ void StorageWorker::leaveMatrixRoom(const QString &roomId)
     }
 
     if (result == 1) {
-        // Drop the active timeline polling state; the room will disappear
-        // from the joined-room snapshot on the next Matrix room refresh.
-        if (m_timelinePollTimer)
-            m_timelinePollTimer->stop();
+        // The normal room-list sync will remove the departed room.
         emit matrixRoomLeaveFinished(roomId, QString());
     } else {
         emit matrixRoomLeaveFinished(
