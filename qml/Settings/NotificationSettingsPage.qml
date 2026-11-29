@@ -44,7 +44,6 @@ Flickable {
     Column {
         id: contentColumn
         width: root.width
-        width: parent.width
         spacing: units.gu(2)
 
         Text {
