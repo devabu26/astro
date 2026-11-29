@@ -16,9 +16,9 @@ Rectangle {
     height: units.gu(32)
 
     radius: units.gu(2)
-    color: "#1e303d"
+    color: (root.themeManager ? root.themeManager.value("emoji.panel_background", "#1E303D") : "#1E303D")
     border.width: 1
-    border.color: "#587184"
+    border.color: (root.themeManager ? root.themeManager.value("emoji.panel_border", "#587184") : "#587184")
     clip: true
 
     property var categories: [
@@ -74,7 +74,7 @@ Rectangle {
                 width: parent.width - units.gu(5)
                 anchors.verticalCenter: parent.verticalCenter
                 text: picker.pickerTitle
-                color: "#ffffff"
+                color: (root.themeManager ? root.themeManager.value("emoji.primary_text", "#FFFFFF") : "#FFFFFF")
                 font.bold: true
                 font.pixelSize: units.gu(1.8)
             }
@@ -83,7 +83,7 @@ Rectangle {
                 width: units.gu(5)
                 height: parent.height
                 text: "×"
-                color: "#a9bac6"
+                color: (root.themeManager ? root.themeManager.value("emoji.secondary_text", "#A9BAC6") : "#A9BAC6")
                 font.pixelSize: units.gu(3)
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
@@ -99,14 +99,14 @@ Rectangle {
             width: parent.width
             height: units.gu(4)
             radius: units.gu(1)
-            color: "#263744"
+            color: (root.themeManager ? root.themeManager.value("emoji.surface", "#263744") : "#263744")
 
             TextInput {
                 id: searchInput
                 anchors.fill: parent
                 anchors.margins: units.gu(1)
 
-                color: "#ffffff"
+                color: (root.themeManager ? root.themeManager.value("emoji.primary_text", "#FFFFFF") : "#FFFFFF")
                 font.pixelSize: units.gu(1.7)
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
@@ -116,7 +116,7 @@ Rectangle {
                 Text {
                     anchors.fill: parent
                     text: "Search emoji"
-                    color: "#91a5b3"
+                    color: (root.themeManager ? root.themeManager.value("emoji.muted_text", "#91A5B3") : "#91A5B3")
                     font.pixelSize: units.gu(1.7)
                     verticalAlignment: Text.AlignVCenter
                     visible: searchInput.text.length === 0
@@ -144,7 +144,7 @@ Rectangle {
                         height: units.gu(4)
                         radius: units.gu(1)
                         color: picker.selectedCategory === modelData.key
-                               ? "#315f78" : "#263744"
+                               ? (root.themeManager ? root.themeManager.value("emoji.selected_background", "#315F78") : "#315F78") : (root.themeManager ? root.themeManager.value("emoji.surface", "#263744") : "#263744")
 
                         Text {
                             anchors.centerIn: parent
@@ -179,7 +179,7 @@ Rectangle {
 
                 radius: units.gu(0.8)
                 color: emojiMouse.pressed
-                       ? "#526e82" : "transparent"
+                       ? (root.themeManager ? root.themeManager.value("emoji.hover_background", "#526E82") : "#526E82") : "transparent"
 
                 Text {
                     anchors.centerIn: parent
