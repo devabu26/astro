@@ -3288,6 +3288,7 @@ Item {
 
     RoomMedia {
         id: roomMedia
+        themeManager: root.themeManager
 
         anchors.fill: parent
         z: 1000
@@ -3310,6 +3311,7 @@ Item {
 
     EmojiReactionPicker {
         id: roomEmojiReactionPicker
+        themeManager: root.themeManager
 
         z: 3000
         visible: root.reactionPickerVisible
