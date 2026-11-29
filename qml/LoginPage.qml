@@ -9,6 +9,7 @@ Item {
 
     property var backend
     property var themeManager
+    property bool loginAnimationsEnabled: true
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     property bool existingStorage: false
@@ -211,7 +212,7 @@ Item {
 
         LoginBackgroundAnimation {
             anchors.fill: parent
-            animationStyle: root.themeManager && root.themeManager.values["login.animation"] ? root.themeManager.values["login.animation"] : "none"
+            animationStyle: root.loginAnimationsEnabled && root.themeManager && root.themeManager.values["login.animation"] ? root.themeManager.values["login.animation"] : "none"
             accentColour: root.themeManager ? root.themeManager.values["login.accent"] : "#C34E78"
             secondaryColour: root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#E58EAC"
         }
@@ -403,7 +404,7 @@ Item {
 
         LoginBackgroundAnimation {
             anchors.fill: parent
-            animationStyle: root.themeManager ? root.themeManager.values["login.animation"] : "none"
+            animationStyle: root.loginAnimationsEnabled && root.themeManager ? root.themeManager.values["login.animation"] : "none"
             accentColour: root.themeManager ? root.themeManager.values["login.accent"] : "#C34E78"
             secondaryColour: root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#E58EAC"
         }
