@@ -220,7 +220,7 @@ Item {
                             text: root.matrixDisplayName.length > 0
                                   ? root.matrixDisplayName.charAt(0).toUpperCase()
                                   : "?"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                             fontSize: "x-large"
                         }
                     }
@@ -231,8 +231,8 @@ Item {
                         radius: width / 2
                         anchors.left: parent.left
                         anchors.top: parent.top
-                        color: "#a78bfa"
-                        border.color: "#ffffff"
+                        color: root.themeManager ? root.themeManager.value("#A78BFA", "undefined") : "undefined"
+                        border.color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                         border.width: units.dp(1)
                         z: 2
 
@@ -256,8 +256,8 @@ Item {
                         radius: width / 2
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        color: "#d96b75"
-                        border.color: "#ffffff"
+                        color: root.themeManager ? root.themeManager.value("#D96B75", "undefined") : "undefined"
+                        border.color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                         border.width: units.dp(1)
                         visible: root.matrixAvatarUri !== ""
                         z: 2
@@ -284,7 +284,7 @@ Item {
 
                     Label {
                         text: "Matrix account"
-                        color: "#a78bfa"
+                        color: root.themeManager ? root.themeManager.value("#A78BFA", "undefined") : "undefined"
                         fontSize: "small"
                     }
 
@@ -295,7 +295,7 @@ Item {
                               : (root.profileLoading
                                  ? "Loading account…"
                                  : "Account profile unavailable")
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                         fontSize: "large"
                         wrapMode: Text.WordWrap
                     }
@@ -303,7 +303,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.matrixUserId
-                        color: "#91a4b5"
+                        color: root.themeManager ? root.themeManager.value("#91A4B5", "undefined") : "undefined"
                         wrapMode: Text.WordWrap
                         visible: text !== ""
                     }
@@ -311,7 +311,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.profileError
-                        color: "#ff8585"
+                        color: root.themeManager ? root.themeManager.value("#FF8585", "undefined") : "undefined"
                         wrapMode: Text.WordWrap
                         visible: text !== ""
                     }
@@ -319,7 +319,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.profileStatus
-                        color: "#9bd6b0"
+                        color: root.themeManager ? root.themeManager.value("#9BD6B0", "undefined") : "undefined"
                         wrapMode: Text.WordWrap
                         visible: text !== ""
                     }
@@ -328,7 +328,7 @@ Item {
                         text: root.profileLoading
                               ? "Refreshing…"
                               : "Refresh account profile"
-                        color: "#385267"
+                        color: root.themeManager ? root.themeManager.value("#385267", "undefined") : "undefined"
                         enabled: !root.profileLoading && !root.profileActionBusy
                         onClicked: root.refreshAccountProfile()
                     }
@@ -338,13 +338,13 @@ Item {
 
         Label {
             text: "PROFILE"
-            color: "#a78bfa"
+            color: root.themeManager ? root.themeManager.value("#A78BFA", "undefined") : "undefined"
             fontSize: "small"
         }
 
         Label {
             text: "Display name"
-            color: "white"
+            color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
         }
 
         TextField {
@@ -359,7 +359,7 @@ Item {
         Button {
             width: parent.width
             text: root.profileActionBusy ? "Please wait…" : "Save display name"
-            color: "#385267"
+            color: root.themeManager ? root.themeManager.value("#385267", "undefined") : "undefined"
             enabled: !root.profileActionBusy &&
                      !root.profileLoading &&
                      root.matrixUserId !== "" &&
@@ -370,19 +370,19 @@ Item {
 
         Label {
             text: "Profile picture"
-            color: "white"
+            color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
         }
 
         Label {
             width: parent.width
             text: "Your display name and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Images up to 10 MiB are supported."
-            color: "#91a4b5"
+            color: root.themeManager ? root.themeManager.value("#91A4B5", "undefined") : "undefined"
             wrapMode: Text.WordWrap
         }
 
         Label {
             text: "SESSION"
-            color: "#a78bfa"
+            color: root.themeManager ? root.themeManager.value("#A78BFA", "undefined") : "undefined"
             fontSize: "small"
         }
 
@@ -399,7 +399,7 @@ Item {
 
         Label {
             text: "Logging out ends your current Matrix session."
-            color: "#91a4b5"
+            color: root.themeManager ? root.themeManager.value("#91A4B5", "undefined") : "undefined"
             wrapMode: Text.WordWrap
         }
     }
