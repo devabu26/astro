@@ -32,6 +32,7 @@ AstroMatrixClient *astro_matrix_login(
     const char *homeserver,
     const char *username,
     const char *password,
+    int32_t only_send_to_verified_users,
     char **error_out
 );
 
@@ -44,6 +45,7 @@ AstroMatrixClient *astro_matrix_login(
 int32_t astro_matrix_restore(
     const char *path,
     const char *passphrase,
+    int32_t only_send_to_verified_users,
     AstroMatrixClient **client_out,
     char **error_out
 );
