@@ -628,7 +628,6 @@ Item {
 
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
-                        lineHeight: font.pixelSize * (root.themeManager ? root.themeManager.value("text.line_spacing", 1.0) : 1.0)
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText
                         readOnly: true
