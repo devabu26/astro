@@ -116,6 +116,7 @@ add_library(AstroBackend MODULE
     backend/StorageWorker/StorageWorkerNotifications.cpp
     backend/StorageWorker/StorageWorkerMatrix.cpp
     backend/StorageWorker/StorageWorkerDevices.cpp
+    backend/StorageWorker/StorageWorkerKeys.cpp
     backend/StorageWorker/StorageWorkerMedia.cpp
     backend/astro_core_ffi.h
     backend/plugin.cpp
