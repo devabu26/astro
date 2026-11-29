@@ -578,6 +578,7 @@ private:
     bool m_matrixResumeInProgress = false;
     bool m_matrixSessionActive = false;
     QString m_networkConnectionType = QStringLiteral("unknown");
+    QString m_mobileDataPolicy = QStringLiteral("allow_all");
 
     // ---------------------------------------------------------
     // Worker thread
