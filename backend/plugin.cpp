@@ -3,6 +3,7 @@
 #include "RtcVideoItem.h"
 #include "RtcCameraVideoFilter.h"
 #include "ThemeManager.h"
+#include "GlobalClickMonitor.h"
 
 #include <QtQml/qqml.h>
 #include <QtCore/QtGlobal>
@@ -85,6 +86,13 @@ void AstroBackendPlugin::registerTypes(const char *uri)
 
     registerBundledTinosFonts();
     registerBundledPixelifySansFont();
+
+    qmlRegisterType<GlobalClickMonitor>(
+        uri,
+        1,
+        0,
+        "GlobalClickMonitor"
+    );
 
     qmlRegisterType<ThemeManager>(
         uri,
