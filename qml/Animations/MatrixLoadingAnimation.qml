@@ -12,6 +12,8 @@ import QtQuick 2.7
 Item {
     id: root
 
+
+    property var themeManager
     // The parent controls when the animation starts and stops.
     property bool active: false
     property bool exitPending: false
@@ -51,7 +53,7 @@ Item {
             height: units.gu(6)
 
             rotation: 45
-            color: "#397d88"
+            color: root.themeManager ? root.themeManager.value("loading.animation_glow", "#397D88") : "#397D88"
             opacity: 0.35
             radius: units.gu(0.5)
         }
@@ -64,7 +66,7 @@ Item {
             height: units.gu(3.5)
 
             rotation: 45
-            color: "#8ccae6"
+            color: root.themeManager ? root.themeManager.value("loading.animation_core", "#8CCAE6") : "#8CCAE6"
             radius: units.gu(0.3)
         }
     }
