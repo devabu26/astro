@@ -735,9 +735,6 @@ Item {
         restoreCameraResolution()
         console.info(
             "ASTRO_CALL_RINGBACK: audio capabilities",
-            "availability:", ringbackAudio.availability,
-            "supportedRoles:", ringbackAudio.supportedAudioRoles(),
-            "selectedRole:", ringbackAudio.audioRole,
             "source:", ringbackSource
         )
         if (backend && directCall) {
