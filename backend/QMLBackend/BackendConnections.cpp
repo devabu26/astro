@@ -34,6 +34,8 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
+#include <QDBusInterface>
+#include <QSettings>
 
 // =============================================================
 // Backend construction and worker-thread setup
@@ -47,6 +49,27 @@ Backend::Backend(QObject *parent)
     QCoreApplication::setApplicationName(
         QStringLiteral("astro.madabu")
     );
+
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (!configPath.isEmpty()) {
+        QDir configDirectory(configPath);
+        if (configDirectory.mkpath(QStringLiteral("."))) {
+            QSettings networkSettings(
+                configDirectory.filePath(QStringLiteral("network.ini")),
+                QSettings::IniFormat
+            );
+            const QString savedPolicy = networkSettings.value(
+                QStringLiteral("network/mobileDataPolicy"),
+                QStringLiteral("allow_all")
+            ).toString();
+            if (savedPolicy == QStringLiteral("allow_all") ||
+                savedPolicy == QStringLiteral("restrict_background") ||
+                savedPolicy == QStringLiteral("block_all")) {
+                m_mobileDataPolicy = savedPolicy;
+            }
+        }
+    }
 
     m_notificationManager = new NotificationManager(this);
 
@@ -1272,6 +1295,18 @@ Backend::Backend(QObject *parent)
     // ---------------------------------------------------------
 
     m_storageThread->start();
+
+    // Track NetworkManager connection changes. The app deliberately treats
+    // a missing service or unrecognised connection type as unknown.
+    QDBusConnection::system().connect(
+        QStringLiteral("org.freedesktop.NetworkManager"),
+        QStringLiteral("/org/freedesktop/NetworkManager"),
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("PropertiesChanged"),
+        this,
+        SLOT(handleNetworkManagerPropertiesChanged(QString,QVariantMap,QStringList))
+    );
+    refreshNetworkConnectionType();
 
     // ---------------------------------------------------------
     // Report the application data directory.
