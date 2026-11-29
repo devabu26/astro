@@ -72,9 +72,9 @@ Item {
         anchors.right: parent.right
         height: contentColumn.implicitHeight + units.gu(3)
         radius: units.gu(1)
-        color: root.themeManager ? root.themeManager.value("#263B4A", "undefined") : "undefined"
+        color: root.themeManager ? root.themeManager.value("call.banner_background", "#263B4A") : "undefined"
         border.width: units.dp(1)
-        border.color: root.themeManager ? root.themeManager.value("#4E819E", "undefined") : "undefined"
+        border.color: root.themeManager ? root.themeManager.value("call.banner_border", "#4E819E") : "undefined"
 
         Column {
             id: contentColumn
@@ -88,7 +88,7 @@ Item {
                 width: parent.width
                 text: root.callIntent === "video" ? "Incoming video call" :
                     (root.callIntent === "audio" ? "Incoming voice call" : "Incoming call")
-                color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                color: root.themeManager ? root.themeManager.value("call.banner_text", "#FFFFFF") : "undefined"
                 font.bold: true
                 fontSize: "large"
                 wrapMode: Text.NoWrap
@@ -98,7 +98,7 @@ Item {
             Label {
                 width: parent.width
                 text: root.caller
-                color: root.themeManager ? root.themeManager.value("#D5E5EE", "undefined") : "undefined"
+                color: root.themeManager ? root.themeManager.value("call.banner_secondary_text", "#D5E5EE") : "undefined"
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
