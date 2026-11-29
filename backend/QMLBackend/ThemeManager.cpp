@@ -329,7 +329,8 @@ bool isColourKey(const QString &key)
            key.startsWith(QStringLiteral("document.")) ||
            key.startsWith(QStringLiteral("media.")) ||
            (key.startsWith(QStringLiteral("login.")) &&
-            key != QStringLiteral("login.animation")) ||
+            key != QStringLiteral("login.animation") &&
+            key != QStringLiteral("login.logo_fade")) ||
            key == QStringLiteral("side_banners.primary") ||
            key == QStringLiteral("side_banners.secondary") ||
            key.startsWith(QStringLiteral("emoji."));
