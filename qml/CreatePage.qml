@@ -137,10 +137,9 @@ Item {
 
             Column {
                 id: createContent
-                width: parent.width
-                spacing: units.gu(2)
                 x: units.gu(2)
                 width: parent.width - units.gu(4)
+                spacing: units.gu(2)
 
                 Text {
                     width: parent.width
