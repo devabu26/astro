@@ -265,6 +265,9 @@ QVariantMap defaultThemeValues()
         {"side_banners.width", 3.2},
         {"side_banners.stripe_height", 1.2},
 
+        // Optional global click/tap particle effects
+        {"interaction.click_particles", "none"},
+
         // Emoji and reaction picker
         {"emoji.panel_background", "#1E303D"},
         {"emoji.panel_border", "#587184"},
@@ -589,6 +592,13 @@ bool ThemeManager::loadTheme(const QUrl &url)
 
             if (ok && number >= minimum && number <= maximum)
                 candidate.insert(fullKey, number);
+            continue;
+        }
+
+        if (fullKey == QStringLiteral("interaction.click_particles")) {
+            if (raw == QStringLiteral("none") ||
+                raw == QStringLiteral("sakura"))
+                candidate.insert(fullKey, raw);
             continue;
         }
 
