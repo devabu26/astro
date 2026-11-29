@@ -254,6 +254,13 @@ input_background=#F1E8D8
 muted=#796A86
 info=#574465
 
+[side_banners]
+enabled=true
+primary=#38234F
+secondary=#B58A32
+width=3.2
+stripe_height=1.2
+
 [emoji]
 panel_background=#FBF6E9
 panel_border=#D8C9AA
