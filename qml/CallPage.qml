@@ -1259,7 +1259,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("background.page", (root.themeManager ? root.themeManager.value("call.video_surface", "#101820") : "#101820")) : (root.themeManager ? root.themeManager.value("call.video_surface", "#101820") : "#101820")
+        color: root.themeManager ? root.themeManager.value("background.page", "#101820") : (root.themeManager ? root.themeManager.value("call.video_surface", "#101820") : "#101820")
     }
 
     Column {
