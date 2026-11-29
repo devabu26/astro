@@ -260,3 +260,8 @@ surface=#263744
 muted_text=#91A5B3
 selected_background=#315F78
 hover_background=#526E82
+
+[settings]
+category_selected=#14212B
+category_hover=#30304A
+category_active=#493D70
