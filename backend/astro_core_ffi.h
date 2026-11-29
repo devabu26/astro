@@ -390,6 +390,22 @@ char *astro_matrix_get_cached_rooms_json(
     char **error_out
 );
 
+/* Password-protected Matrix Megolm room-key export/import. */
+int32_t astro_matrix_export_room_keys(
+    AstroMatrixClient *handle,
+    const char *path,
+    const char *passphrase,
+    char **error_out
+);
+int32_t astro_matrix_import_room_keys(
+    AstroMatrixClient *handle,
+    const char *path,
+    const char *passphrase,
+    uint64_t *imported_out,
+    uint64_t *total_out,
+    char **error_out
+);
+
 int32_t astro_matrix_logout(
     AstroMatrixClient *handle,
     char **error_out
