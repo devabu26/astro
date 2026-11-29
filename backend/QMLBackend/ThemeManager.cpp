@@ -198,6 +198,7 @@ QVariantMap defaultThemeValues()
         {"login.success", "#9BD6B0"},
         {"login.surface", "#1B2935"},
         {"login.animation", "none"},
+        {"login.logo_fade", "off"},
         {"login.accent_secondary", "#80B9E8"},
         {"login.success_muted", "#75C995"},
         {"login.error_muted", "#E57373"},
@@ -594,6 +595,13 @@ bool ThemeManager::loadTheme(const QUrl &url)
 
             if (ok && number >= minimum && number <= maximum)
                 candidate.insert(fullKey, number);
+            continue;
+        }
+
+        if (fullKey == QStringLiteral("login.logo_fade")) {
+            if (raw == QStringLiteral("off") ||
+                raw == QStringLiteral("pulse"))
+                candidate.insert(fullKey, raw);
             continue;
         }
 
