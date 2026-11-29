@@ -377,6 +377,7 @@ void ThemeManager::setDefaults()
 QVariantMap ThemeManager::values() const { return m_values; }
 QString ThemeManager::themeName() const { return m_themeName; }
 QString ThemeManager::themeId() const { return m_themeId; }
+bool ThemeManager::randomThemeEnabled() const { return m_randomThemeEnabled; }
 QStringList ThemeManager::availableThemeNames() const { return m_themeNames; }
 QStringList ThemeManager::availableThemeIds() const { return m_themeIds; }
 int ThemeManager::selectedThemeIndex() const
@@ -447,7 +448,7 @@ void ThemeManager::discoverThemes()
 
     for (const QFileInfo &fileInfo : files) {
         const QString id = fileInfo.completeBaseName();
-        if (!safeId.match(id).hasMatch())
+        if (!safeId.match(id).hasMatch() || id == QStringLiteral("random"))
             continue;
 
         QFile file(fileInfo.absoluteFilePath());
