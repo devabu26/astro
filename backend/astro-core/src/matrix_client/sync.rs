@@ -1,6 +1,15 @@
 use super::*;
 
 impl MatrixClientManager {
+    /// Temporarily stop the continuous sync task while importing room keys.
+    /// MatrixRTC sticky-event renewal is intentionally left running.
+    pub(super) fn pause_sync(&mut self) -> Result<(), String> {
+        if let Some(task) = self.sync_task.take() {
+            task.stop();
+        }
+        Ok(())
+    }
+
     pub(super) fn start_sync_task(&mut self) -> Result<(), String> {
         // Start continuous syncing once the initial room sync has succeeded.
         if self
