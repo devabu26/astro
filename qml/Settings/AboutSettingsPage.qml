@@ -10,7 +10,7 @@ Column {
     property bool wideLayout: false
 
     readonly property color panelColor: root.themeManager ? root.themeManager.value("#1B2935", "undefined") : "undefined"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.value("#223342", "undefined") : "undefined"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.value(root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342", "undefined") : "undefined"
     readonly property color accentColor: root.themeManager ? root.themeManager.value("#A78BFA", "undefined") : "undefined"
     readonly property color primaryText: root.themeManager ? root.themeManager.value("#F4F6F8", "undefined") : "undefined"
     readonly property color secondaryText: root.themeManager ? root.themeManager.value("#A8B7C5", "undefined") : "undefined"
