@@ -785,7 +785,7 @@ MainView {
         anchors.fill: parent
         effect: astroThemeManager.values["interaction.click_particles"] || "none"
         primaryColour: astroThemeManager.values["login.accent"] || "#C34E78"
-        secondaryColour: astroThemeManager.values["login.accent_secondary"] || "#E58EAC"
+        secondaryColour: astroThemeManager.values["loading.animation_glow"] || "#F4A7C4"
     }
 
     ThemeSideBanners {
