@@ -43,31 +43,9 @@ Item {
     ]
 
     function selectCategory(name) {
-        if (selectedCategory === name)
-            return
-
-        // Each settings category is a new detail view. Never carry the
-        // previous category's scroll offset into the next page.
-        selectedCategory = name
-        detailFlickable.contentY = 0
+        if (selectedCategory !== name)
+            selectedCategory = name
     }
-
-    function resetDetailScroll() {
-        if (!detailFlickable)
-            return
-
-        detailFlickable.contentY = 0
-
-        // Category loaders can change the detail column's content height
-        // after the selection signal. Reset again after that layout pass,
-        // otherwise Flickable may retain the previous page's scroll offset.
-        Qt.callLater(function() {
-            if (detailFlickable)
-                detailFlickable.contentY = 0
-        })
-    }
-
-    onSelectedCategoryChanged: resetDetailScroll()
 
     function categorySubtitle(name) {
         for (var i = 0; i < categories.length; ++i) {
@@ -336,12 +314,10 @@ Item {
                 visible: root.wideLayout
                          || root.selectedCategory !== ""
 
-                Flickable {
-                    id: detailFlickable
+                Item {
+                    id: detailViewport
                     anchors.fill: parent
                     anchors.margins: units.gu(2)
-                    contentWidth: width
-                    contentHeight: detailColumn.implicitHeight
                     clip: true
 
                     Column {
@@ -542,7 +518,6 @@ Item {
                             active: root.selectedCategory === "About Astro"
                             sourceComponent: aboutSettingsComponent
 
-                            onLoaded: root.resetDetailScroll()
                         }
 
                         Item {
