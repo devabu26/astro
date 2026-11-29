@@ -17,6 +17,9 @@ public:
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override;
 
+signals:
+    void clicked(qreal x, qreal y);
+
 private:
     void attachToWindow(QQuickWindow *window);
     QPointer<QQuickWindow> m_window;
