@@ -135,6 +135,7 @@ impl MatrixClientManager {
         Ok(Self {
             timelines: HashMap::new(),
             timeline_update_streams: HashMap::new(),
+            timeline_member_profiles: HashMap::new(),
             last_unread_counts: HashMap::new(),
             last_unread_check: None,
             verification_requests,
