@@ -57,7 +57,7 @@ use livekit::webrtc::video_frame::{
 use matrix_sdk_ui::spaces::SpaceService;
 use matrix_sdk_ui::timeline::{
     MembershipChange, Timeline, TimelineBuilder, TimelineEventItemId,
-    TimelineItem, TimelineItemContent,
+    TimelineItem, TimelineItemContent, TimelineReadReceiptTracking,
 };
 use matrix_sdk_ui::unable_to_decrypt_hook::{
     UnableToDecryptHook, UnableToDecryptInfo, UtdHookManager,
@@ -426,6 +426,23 @@ fn timeline_item_to_json(
     }
 
 
+    // Read receipts are tracked by the SDK Timeline and attached to the
+    // event item. Only expose other users who have read our own messages.
+    // This avoids rendering meaningless receipt indicators on incoming events.
+    let read_receipts = if event.is_own() {
+        event.read_receipts()
+            .keys()
+            .filter(|user_id| {
+                own_user_id
+                    .map(|own_id| user_id.as_str() != own_id)
+                    .unwrap_or(true)
+            })
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+    } else {
+        Vec::new()
+    };
+
     let reactions = event
         .reactions()
         .iter()
@@ -460,6 +477,7 @@ fn timeline_item_to_json(
         "timestamp": u64::from(event.timestamp().get()),
         "is_own": event.is_own(),
         "is_encrypted": is_encrypted,
+        "read_receipts": read_receipts,
         "reactions": reactions
     }))
 }
