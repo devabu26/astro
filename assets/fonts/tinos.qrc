@@ -1,0 +1,8 @@
+<RCC>
+    <qresource prefix="/fonts/tinos">
+        <file alias="Tinos-Regular.ttf.b64">tinos/Tinos-Regular.ttf.b64</file>
+        <file alias="Tinos-Bold.ttf.b64">tinos/Tinos-Bold.ttf.b64</file>
+        <file alias="Tinos-Italic.ttf.b64">tinos/Tinos-Italic.ttf.b64</file>
+        <file alias="Tinos-BoldItalic.ttf.b64">tinos/Tinos-BoldItalic.ttf.b64</file>
+    </qresource>
+</RCC>
