@@ -273,6 +273,7 @@ Item {
                 }
 
                 LoadingIndicator {
+                    themeManager: root.themeManager
                     width: parent.width
                     height: units.gu(7)
 
@@ -458,6 +459,7 @@ Item {
 
             // Busy indicator
             LoadingIndicator {
+                themeManager: root.themeManager
                 width: parent.width
                 height: units.gu(6)
 
