@@ -24,8 +24,14 @@ Item {
     readonly property string avatarShape:
         themeManager ? themeManager.value("avatars.radius", "circle") : "circle"
 
+    // The page is hosted by a Loader inside the settings Flickable. Expose
+    // the content height so the Loader reserves space for the whole page.
+    implicitHeight: contentColumn.implicitHeight
+    height: contentColumn.implicitHeight
+
     Column {
-        width: parent.width
+        id: contentColumn
+        width: root.width
         spacing: units.gu(2)
 
         Text {
