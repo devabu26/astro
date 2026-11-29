@@ -31,11 +31,24 @@ impl MatrixClientManager {
         // Stop continuous sync while mutating the crypto store.
         self.pause_sync(false)?;
         let result = self.runtime.block_on(async {
-            client.encryption()
+            let import = client.encryption()
                 .import_room_keys(path, passphrase)
                 .await
-                .map(|result| (result.imported_count as u64, result.total_count as u64))
-                .map_err(|error| format!("Could not import Matrix room keys: {error}"))
+                .map_err(|error| format!("Could not import Matrix room keys: {error}"))?;
+
+            // Ask already-open timelines to retry events which were waiting
+            // for any of the imported Megolm sessions.
+            for (room_id, sessions_by_user) in &import.keys {
+                if let Some(timeline) = self.timelines.get(room_id.as_str()) {
+                    let session_ids = sessions_by_user
+                        .values()
+                        .flat_map(|sessions| sessions.iter().cloned())
+                        .collect::<Vec<_>>();
+                    timeline.retry_decryption(session_ids).await;
+                }
+            }
+
+            Ok((import.imported_count as u64, import.total_count as u64))
         });
 
         let resume = self.start_sync_task();
