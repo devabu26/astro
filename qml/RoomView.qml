@@ -1209,7 +1209,8 @@ Item {
                         msgtype: message.msgtype || "m.text",
                         isOwn: message.is_own === true,
                         isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || [])
+                        reactionsJson: JSON.stringify(message.reactions || []),
+                        readReceiptsJson: JSON.stringify(message.read_receipts || [])
                     })
                 }
 
@@ -1366,7 +1367,8 @@ Item {
                             msgtype: message.msgtype || "m.text",
                             isOwn: message.is_own === true,
                             isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || [])
+                        reactionsJson: JSON.stringify(message.reactions || []),
+                        readReceiptsJson: JSON.stringify(message.read_receipts || [])
                         })
 
                         seenEventIds[eventId] = true
@@ -1536,7 +1538,8 @@ Item {
                         msgtype: message.msgtype || "m.text",
                         isOwn: message.is_own === true,
                         isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || [])
+                        reactionsJson: JSON.stringify(message.reactions || []),
+                        readReceiptsJson: JSON.stringify(message.read_receipts || [])
                     }
 
                     if (existingIndex >= 0) {
@@ -2616,6 +2619,7 @@ Item {
                                             body: model.body
                                             timestamp: model.timestamp
                                             reactionsJson: model.reactionsJson
+                                            readReceiptsJson: model.readReceiptsJson
 
                                             isOwn: model.isOwn
                                             isEncrypted: model.isEncrypted
