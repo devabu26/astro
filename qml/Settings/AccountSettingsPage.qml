@@ -220,7 +220,7 @@ Item {
                             text: root.matrixDisplayName.length > 0
                                   ? root.matrixDisplayName.charAt(0).toUpperCase()
                                   : "?"
-                            color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "undefined"
+                            color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "#FFFFFF"
                             fontSize: "x-large"
                         }
                     }
@@ -231,8 +231,8 @@ Item {
                         radius: width / 2
                         anchors.left: parent.left
                         anchors.top: parent.top
-                        color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "undefined"
-                        border.color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "#A78BFA"
+                        border.color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "#FFFFFF"
                         border.width: units.dp(1)
                         z: 2
 
@@ -256,8 +256,8 @@ Item {
                         radius: width / 2
                         anchors.right: parent.right
                         anchors.bottom: parent.bottom
-                        color: root.themeManager ? root.themeManager.value("account.danger_action", "#D96B75") : "undefined"
-                        border.color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.danger_action", "#D96B75") : "#D96B75"
+                        border.color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "#FFFFFF"
                         border.width: units.dp(1)
                         visible: root.matrixAvatarUri !== ""
                         z: 2
@@ -284,7 +284,7 @@ Item {
 
                     Label {
                         text: "Matrix account"
-                        color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "#A78BFA"
                         fontSize: "small"
                     }
 
@@ -295,7 +295,7 @@ Item {
                               : (root.profileLoading
                                  ? "Loading account…"
                                  : "Account profile unavailable")
-                        color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "#FFFFFF"
                         fontSize: "large"
                         wrapMode: Text.WordWrap
                     }
@@ -303,7 +303,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.matrixUserId
-                        color: root.themeManager ? root.themeManager.value("account.muted_text", "#91A4B5") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.muted_text", "#91A4B5") : "#91A4B5"
                         wrapMode: Text.WordWrap
                         visible: text !== ""
                     }
@@ -311,7 +311,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.profileError
-                        color: root.themeManager ? root.themeManager.value("account.error_text", "#FF8585") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.error_text", "#FF8585") : "#FF8585"
                         wrapMode: Text.WordWrap
                         visible: text !== ""
                     }
@@ -319,7 +319,7 @@ Item {
                     Label {
                         width: parent.width
                         text: root.profileStatus
-                        color: root.themeManager ? root.themeManager.value("account.success_text", "#9BD6B0") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.success_text", "#9BD6B0") : "#9BD6B0"
                         wrapMode: Text.WordWrap
                         visible: text !== ""
                     }
@@ -328,7 +328,7 @@ Item {
                         text: root.profileLoading
                               ? "Refreshing…"
                               : "Refresh account profile"
-                        color: root.themeManager ? root.themeManager.value("account.secondary_action", "#385267") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("account.secondary_action", "#385267") : "#385267"
                         enabled: !root.profileLoading && !root.profileActionBusy
                         onClicked: root.refreshAccountProfile()
                     }
@@ -338,13 +338,13 @@ Item {
 
         Label {
             text: "PROFILE"
-            color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "undefined"
+            color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "#A78BFA"
             fontSize: "small"
         }
 
         Label {
             text: "Display name"
-            color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "undefined"
+            color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "#FFFFFF"
         }
 
         TextField {
@@ -359,7 +359,7 @@ Item {
         Button {
             width: parent.width
             text: root.profileActionBusy ? "Please wait…" : "Save display name"
-            color: root.themeManager ? root.themeManager.value("account.secondary_action", "#385267") : "undefined"
+            color: root.themeManager ? root.themeManager.value("account.secondary_action", "#385267") : "#385267"
             enabled: !root.profileActionBusy &&
                      !root.profileLoading &&
                      root.matrixUserId !== "" &&
@@ -370,19 +370,19 @@ Item {
 
         Label {
             text: "Profile picture"
-            color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "undefined"
+            color: root.themeManager ? root.themeManager.value("account.primary_action_text", "#FFFFFF") : "#FFFFFF"
         }
 
         Label {
             width: parent.width
             text: "Your display name and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Images up to 10 MiB are supported."
-            color: root.themeManager ? root.themeManager.value("account.muted_text", "#91A4B5") : "undefined"
+            color: root.themeManager ? root.themeManager.value("account.muted_text", "#91A4B5") : "#91A4B5"
             wrapMode: Text.WordWrap
         }
 
         Label {
             text: "SESSION"
-            color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "undefined"
+            color: root.themeManager ? root.themeManager.value("account.primary_action", "#A78BFA") : "#A78BFA"
             fontSize: "small"
         }
 
@@ -399,7 +399,7 @@ Item {
 
         Label {
             text: "Logging out ends your current Matrix session."
-            color: root.themeManager ? root.themeManager.value("account.muted_text", "#91A4B5") : "undefined"
+            color: root.themeManager ? root.themeManager.value("account.muted_text", "#91A4B5") : "#91A4B5"
             wrapMode: Text.WordWrap
         }
     }
