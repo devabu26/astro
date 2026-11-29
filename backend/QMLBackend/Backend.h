@@ -140,6 +140,7 @@ public:
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
+    Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
     Q_INVOKABLE void requestOlderRoomTimeline(const QString &roomId);
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
     Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message);
@@ -269,6 +270,7 @@ signals:
         const QString &error
     );
     void matrixDirectChatCreated(const QString &roomId, const QString &error);
+    void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
@@ -465,6 +467,7 @@ signals:
     void requestEnforceMobileDataBlock();
     void requestFetchRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
+    void requestLeaveMatrixRoom(const QString &roomId);
     void requestPaginateRoomTimeline(const QString &roomId);
     void requestMarkRoomAsRead(const QString &roomId);
     void requestSendRoomMessage(const QString &roomId, const QString &message);
