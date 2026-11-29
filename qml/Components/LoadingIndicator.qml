@@ -25,13 +25,13 @@ Item {
 
             delegate: Item {
                 id: fallingLeaf
-                width: units.gu(1.6)
-                height: units.gu(2.4)
+                width: units.gu(2.0)
+                height: units.gu(3.0)
                 x: root.width > width
                    ? ((index * 37 + 13) % 100) / 100 * (root.width - width)
                    : 0
                 y: -height
-                opacity: 0.88 - (index % 3) * 0.12
+                opacity: 0.95 - (index % 3) * 0.08
                 rotation: index * 47
 
                 Canvas {
@@ -48,13 +48,15 @@ Item {
                                           width * 0.88, height * 0.22,
                                           width * 0.5, 0)
                         ctx.closePath()
-                        ctx.fillStyle = "#08060A"
+                        // Silver-charcoal leaves remain visible against Gothic's
+                        // near-black loading background.
+                        ctx.fillStyle = "#555555"
                         ctx.fill()
                         ctx.beginPath()
                         ctx.moveTo(width * 0.5, height * 0.08)
                         ctx.lineTo(width * 0.5, height * 0.91)
-                        ctx.strokeStyle = "#302638"
-                        ctx.lineWidth = 0.7
+                        ctx.strokeStyle = "#B0B0B0"
+                        ctx.lineWidth = 1.0
                         ctx.stroke()
                     }
                 }
