@@ -1003,6 +1003,27 @@ Item {
         }
     }
 
+    function prepareReceiptReaders(receipts) {
+        var readers = Array.isArray(receipts) ? receipts : []
+
+        for (var i = 0; i < readers.length; i++) {
+            var reader = readers[i]
+            if (reader.avatar_uri) {
+                if (root.cachedSenderAvatar(reader.avatar_uri) === "") {
+                    root.requestSenderAvatar(
+                        reader.user_id || "",
+                        reader.avatar_uri
+                    )
+                }
+                reader.avatar_url = root.cachedSenderAvatar(reader.avatar_uri)
+            } else {
+                reader.avatar_url = ""
+            }
+        }
+
+        return JSON.stringify(readers)
+    }
+
     function storeSenderAvatar(requestKey, dataUrl) {
         var request = root.senderAvatarRequests[requestKey]
 
@@ -1026,8 +1047,29 @@ Item {
             return
 
         for (var i = 0; i < messageModel.count; i++) {
-            if (messageModel.get(i).senderAvatarUri === request.uri) {
+            var item = messageModel.get(i)
+            if (item.senderAvatarUri === request.uri) {
                 messageModel.setProperty(i, "senderAvatarUrl", dataUrl)
+            }
+
+            try {
+                var readers = JSON.parse(item.readReceiptsJson || "[]")
+                var changed = false
+                for (var j = 0; j < readers.length; j++) {
+                    if (readers[j].avatar_uri === request.uri) {
+                        readers[j].avatar_url = dataUrl
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    messageModel.setProperty(
+                        i,
+                        "readReceiptsJson",
+                        JSON.stringify(readers)
+                    )
+                }
+            } catch (error) {
+                // Ignore malformed cached receipt data.
             }
         }
     }
@@ -1210,7 +1252,7 @@ Item {
                         isOwn: message.is_own === true,
                         isEncrypted: message.is_encrypted === true,
                         reactionsJson: JSON.stringify(message.reactions || []),
-                        readReceiptsJson: JSON.stringify(message.read_receipts || [])
+                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
                     })
                 }
 
@@ -1368,7 +1410,7 @@ Item {
                             isOwn: message.is_own === true,
                             isEncrypted: message.is_encrypted === true,
                         reactionsJson: JSON.stringify(message.reactions || []),
-                        readReceiptsJson: JSON.stringify(message.read_receipts || [])
+                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
                         })
 
                         seenEventIds[eventId] = true
@@ -1539,7 +1581,7 @@ Item {
                         isOwn: message.is_own === true,
                         isEncrypted: message.is_encrypted === true,
                         reactionsJson: JSON.stringify(message.reactions || []),
-                        readReceiptsJson: JSON.stringify(message.read_receipts || [])
+                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
                     }
 
                     if (existingIndex >= 0) {
