@@ -700,6 +700,20 @@ void StorageWorker::pauseMatrixSync()
     emit matrixSyncPauseFinished(message);
 }
 
+void StorageWorker::enforceMobileDataBlock()
+{
+    qInfo() << "ASTRO_NETWORK: stopping active RTC media for full mobile-data block";
+
+    if (!m_rtcScreenShareRoomId.isEmpty())
+        stopRtcScreenShare(m_rtcScreenShareRoomId);
+
+    if (!m_rtcAudioRoomId.isEmpty()) {
+        stopRtcAudio(m_rtcAudioRoomId);
+    } else if (!m_rtcVideoRoomId.isEmpty()) {
+        stopRtcVideo(m_rtcVideoRoomId);
+    }
+}
+
 // =============================================================
 // Room timeline retrieval
 // =============================================================
@@ -1541,6 +1555,7 @@ void StorageWorker::startRtcAudio(const QString &roomId)
         errorMessage = QStringLiteral("Could not start LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
+        m_rtcAudioRoomId = roomId;
         // Remote audio and video queues belong to the LiveKit audio session.
         // Keep their polling asleep until that session is actually connected.
         if (m_rtcAudioPollTimer)
@@ -4456,6 +4471,8 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         errorMessage = QStringLiteral("Could not stop LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
+        if (m_rtcAudioRoomId == roomId)
+            m_rtcAudioRoomId.clear();
         // No remote media queues remain active after the LiveKit audio
         // session ends. Stop both pollers rather than waking the worker while
         // Astro is idle. Deferred camera teardown reaches this point only
