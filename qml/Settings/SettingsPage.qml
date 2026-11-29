@@ -7,18 +7,28 @@ Item {
     id: root
 
     property var backend
+    property var themeManager
     property var notificationPreferences
+    property var loginAnimationPreferences
+    property var generalPreferences
     signal backRequested()
 
     property string selectedCategory: ""
     property bool wideLayout: width >= units.gu(90)
 
-    readonly property color pageColor: "#101820"
-    readonly property color panelColor: "#1b2935"
-    readonly property color raisedColor: "#223342"
-    readonly property color accentColor: "#a78bfa"
-    readonly property color primaryText: "#f4f6f8"
-    readonly property color secondaryText: "#a8b7c5"
+    readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
+    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color headerText: themeManager ? themeManager.values["header.text"] : "#F4F6F8"
+    readonly property color headerIcon: themeManager ? themeManager.values["header.icon"] : "#F4F6F8"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
+    readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
+    readonly property real headingTextSize: themeManager ? themeManager.values["text.heading_size"] : 2.8
 
     property var categories: [
         { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
@@ -29,12 +39,12 @@ Item {
         { name: "Chats & Rooms", subtitle: "Messages and room behaviour", symbol: "▤" },
         { name: "Calls", subtitle: "Audio, video and screen sharing", symbol: "🕽" },
         { name: "Media & Storage", subtitle: "Images, stickers, downloads and cache", symbol: "▧" },
-        { name: "Network", subtitle: "Homeserver, sync and connectivity", symbol: "🌐" },
         { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
     ]
 
     function selectCategory(name) {
-        selectedCategory = name
+        if (selectedCategory !== name)
+            selectedCategory = name
     }
 
     function categorySubtitle(name) {
@@ -90,10 +100,12 @@ Item {
                              || root.selectedCategory === ""
 
                     Text {
+
+                        font.family: root.themeFont
                         anchors.centerIn: parent
                         text: "‹"
-                        color: root.primaryText
-                        font.pixelSize: units.gu(3.2)
+                        color: root.headerIcon
+                        font.pixelSize: units.gu(3.2 * root.bodyTextSize / 1.8)
                     }
 
                     MouseArea {
@@ -122,21 +134,25 @@ Item {
                     spacing: units.gu(0.2)
 
                     Text {
+
+                        font.family: root.themeHeadingFontFamily
                         text: root.selectedCategory === ""
                               || root.wideLayout
                               ? "Settings" : root.selectedCategory
                         color: root.primaryText
-                        font.pixelSize: units.gu(2.5)
+                        font.pixelSize: units.gu(root.headingTextSize)
                         font.bold: true
                     }
 
                     Text {
+
+                        font.family: root.themeFont
                         visible: root.selectedCategory !== ""
                                  && !root.wideLayout
                         text: root.categorySubtitle(
                                   root.selectedCategory)
                         color: root.secondaryText
-                        font.pixelSize: units.gu(1.35)
+                        font.pixelSize: units.gu(root.smallTextSize)
                     }
                 }
             }
@@ -158,7 +174,7 @@ Item {
 
                 height: parent.height
                 color: root.wideLayout
-                       ? "#14212b" : root.pageColor
+                       ? (root.themeManager ? root.themeManager.values["settings.category_selected"] : "#14212B") : root.pageColor
 
                 visible: root.wideLayout
                          || root.selectedCategory === ""
@@ -167,8 +183,12 @@ Item {
                     anchors.fill: parent
                     anchors.margins: units.gu(2)
                     contentWidth: width
-                    contentHeight: categoryColumn.height
+                    // Column.height is not automatically its full content
+                    // height. Use implicitHeight so every category remains
+                    // reachable on shorter screens and with larger theme fonts.
+                    contentHeight: categoryColumn.implicitHeight
                     clip: true
+                    boundsBehavior: Flickable.StopAtBounds
 
                     Column {
                         id: categoryColumn
@@ -176,9 +196,11 @@ Item {
                         spacing: units.gu(1)
 
                         Text {
+
+                            font.family: root.themeFont
                             text: "YOUR PREFERENCES"
                             color: root.accentColor
-                            font.pixelSize: units.gu(1.35)
+                            font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
                             font.bold: true
                             leftPadding: units.gu(1)
                             bottomPadding: units.gu(0.5)
@@ -193,7 +215,7 @@ Item {
                                 radius: units.gu(1.5)
 
                                 color: root.selectedCategory === modelData.name
-                                       ? "#30304a"
+                                       ? (root.themeManager ? root.themeManager.values["settings.category_hover"] : "#30304A")
                                        : (categoryMouse.pressed
                                           ? root.raisedColor
                                           : "transparent")
@@ -202,7 +224,7 @@ Item {
                                     root.selectedCategory === modelData.name
                                     ? 1 : 0
 
-                                border.color: "#6554a4"
+                                border.color: root.accentColor
 
                                 Row {
                                     anchors.fill: parent
@@ -217,15 +239,17 @@ Item {
 
                                         color:
                                             root.selectedCategory === modelData.name
-                                            ? "#493d70" : root.raisedColor
+                                            ? (root.themeManager ? root.themeManager.values["settings.category_active"] : "#493D70") : root.raisedColor
 
                                         anchors.verticalCenter: parent.verticalCenter
 
                                         Text {
+
+                                            font.family: root.themeFont
                                             anchors.centerIn: parent
                                             text: modelData.symbol
                                             color: root.accentColor
-                                            font.pixelSize: units.gu(2.3)
+                                            font.pixelSize: units.gu(2.3 * root.bodyTextSize / 1.8)
                                         }
                                     }
 
@@ -235,20 +259,24 @@ Item {
                                         spacing: units.gu(0.3)
 
                                         Text {
+
+                                            font.family: root.themeFont
                                             width: parent.width
                                             text: modelData.name
                                             color: root.primaryText
-                                            font.pixelSize: units.gu(1.8)
+                                            font.pixelSize: units.gu(root.bodyTextSize)
                                             font.bold:
                                                 root.selectedCategory === modelData.name
                                             elide: Text.ElideRight
                                         }
 
                                         Text {
+
+                                            font.family: root.themeFont
                                             width: parent.width
                                             text: modelData.subtitle
                                             color: root.secondaryText
-                                            font.pixelSize: units.gu(1.3)
+                                            font.pixelSize: units.gu(root.smallTextSize)
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -270,7 +298,7 @@ Item {
                     width: 1
                     height: parent.height
                     anchors.right: parent.right
-                    color: "#30414e"
+                    color: root.raisedColor
                 }
             }
 
@@ -286,11 +314,10 @@ Item {
                 visible: root.wideLayout
                          || root.selectedCategory !== ""
 
-                Flickable {
+                Item {
+                    id: detailViewport
                     anchors.fill: parent
                     anchors.margins: units.gu(2)
-                    contentWidth: width
-                    contentHeight: detailColumn.height
                     clip: true
 
                     Column {
@@ -299,55 +326,138 @@ Item {
                         spacing: units.gu(2)
 
                         Text {
+
+                            font.family: root.themeFont
                             text: root.selectedCategory
                             color: root.primaryText
-                            font.pixelSize: units.gu(2.8)
+                            font.pixelSize: units.gu(root.headingTextSize)
                             font.bold: true
+                            visible: root.selectedCategory !== ""
+                                     && root.selectedCategory !== "About Astro"
+                            height: visible ? implicitHeight : 0
+                        }
+
+                        Text {
+
+                            font.family: root.themeFont
+                            text: root.categorySubtitle(
+                                      root.selectedCategory)
+                            color: root.secondaryText
+                            font.pixelSize: units.gu(root.bodyTextSize)
                             visible: root.selectedCategory !== ""
                                      && root.selectedCategory !== "About Astro"
                         }
 
-                        Text {
-                            text: root.categorySubtitle(
-                                      root.selectedCategory)
-                            color: root.secondaryText
-                            font.pixelSize: units.gu(1.6)
-                            visible: root.selectedCategory !== ""
-                                     && root.selectedCategory !== "About Astro"
+                        // GENERAL
+                        Column {
+                            width: parent.width
+                            spacing: units.gu(1)
+                            visible: root.selectedCategory === "General"
+                            height: visible ? implicitHeight : 0
+
+                            Rectangle {
+                                width: parent.width
+                                height: units.gu(8)
+                                radius: units.gu(root.themeManager
+                                    ? root.themeManager.values["components.corner_radius"] : 1.5)
+                                color: root.themeManager
+                                    ? root.themeManager.values["background.surface"] : "#1B2935"
+                                border.color: root.themeManager
+                                    ? root.themeManager.values["components.border"] : "#30414E"
+                                border.width: units.gu(0.1)
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: units.gu(1.5)
+                                    spacing: units.gu(1)
+
+                                    Column {
+                                        width: parent.width - units.gu(13)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: units.gu(0.3)
+
+                                        Text {
+                                            text: "Language"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+
+                                        Text {
+                                            text: "Choose the language used by Astro."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: units.gu(11)
+                                        height: units.gu(4)
+                                        radius: units.gu(1)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: root.themeManager
+                                            ? root.themeManager.values["settings.category_selected"] : "#263B4D"
+                                        border.color: root.accentColor
+                                        border.width: units.gu(0.2)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "English"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: {
+                                                if (root.generalPreferences)
+                                                    root.generalPreferences.language = "en"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // ACCOUNT
                         Loader {
                             id: accountSettingsLoader
                             width: parent.width
+                            height: active ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "Account"
                             source: Qt.resolvedUrl("AccountSettingsPage.qml")
 
                             onLoaded: {
                                 if (item)
                                     item.backend = root.backend
+                                item.themeManager = root.themeManager
                             }
                         }
 
                         // APPEARANCE
-                        Column {
+                        Loader {
                             width: parent.width
-                            spacing: units.gu(1)
-                            visible: root.selectedCategory === "Appearance"
-
-                            Text {
-                                width: parent.width
-                                text: "Theme, colours, typography and chat layout preferences will be available here."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
-                                wrapMode: Text.WordWrap
-                            }
+                            height: active ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
+                            active: root.selectedCategory === "Appearance"
+                            sourceComponent: appearanceSettingsComponent
                         }
 
                         // NOTIFICATIONS
                         Loader {
                             id: notificationSettingsLoader
                             width: parent.width
+                            height: active ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "Notifications"
                             sourceComponent: notificationSettingsComponent
                         }
@@ -355,6 +465,9 @@ Item {
                         // PRIVACY AND SECURITY
                         Loader {
                             width: parent.width
+                            height: active ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "Privacy & Security"
                             sourceComponent: securitySettingsComponent
                         }
@@ -362,62 +475,89 @@ Item {
 
 
                         // CHATS AND ROOMS
-                        Column {
+                        Flickable {
                             width: parent.width
-                            spacing: units.gu(1)
+                            height: visible ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
+                            contentWidth: width
+                            contentHeight: chatRoomsContent.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
                             visible: root.selectedCategory === "Chats & Rooms"
 
+                            Column {
+                                id: chatRoomsContent
+                                width: parent.width
+                                spacing: units.gu(1)
+
                             Text {
+
+                                font.family: root.themeFont
                                 width: parent.width
                                 text: "Chat and room preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
+                            }
                             }
                         }
 
                         // CALLS
-                        Column {
+                        Flickable {
                             width: parent.width
-                            spacing: units.gu(1)
+                            height: visible ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
+                            contentWidth: width
+                            contentHeight: callsContent.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
                             visible: root.selectedCategory === "Calls"
 
+                            Column {
+                                id: callsContent
+                                width: parent.width
+                                spacing: units.gu(1)
+
                             Text {
+
+                                font.family: root.themeFont
                                 width: parent.width
                                 text: "Audio, video and screen-sharing preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
+                            }
                             }
                         }
 
                         // MEDIA AND STORAGE
-                        Column {
+                        Flickable {
                             width: parent.width
-                            spacing: units.gu(1)
+                            height: visible ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
+                            contentWidth: width
+                            contentHeight: mediaContent.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
                             visible: root.selectedCategory === "Media & Storage"
 
+                            Column {
+                                id: mediaContent
+                                width: parent.width
+                                spacing: units.gu(1)
+
                             Text {
+
+                                font.family: root.themeFont
                                 width: parent.width
                                 text: "Media, downloads and storage preferences will be added here when the functionality is implemented."
                                 color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
                             }
-                        }
-
-                        // NETWORK
-                        Column {
-                            width: parent.width
-                            spacing: units.gu(1)
-                            visible: root.selectedCategory === "Network"
-
-                            Text {
-                                width: parent.width
-                                text: "Homeserver, connectivity and synchronisation information will be added here when implemented."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6)
-                                wrapMode: Text.WordWrap
                             }
                         }
 
@@ -425,8 +565,12 @@ Item {
                         Loader {
                             id: aboutSettingsLoader
                             width: parent.width
+                            height: active ? (root.selectedCategory === "About Astro"
+                                ? detailViewport.height
+                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
                             active: root.selectedCategory === "About Astro"
                             sourceComponent: aboutSettingsComponent
+
                         }
 
                         Item {
@@ -444,8 +588,21 @@ Item {
         id: aboutSettingsComponent
 
         AboutSettingsPage {
+            themeManager: root.themeManager
             width: parent.width
             wideLayout: root.wideLayout
+        }
+    }
+
+
+    Component {
+        id: appearanceSettingsComponent
+
+        AppearanceSettingsPage {
+            width: parent.width
+            themeManager: root.themeManager
+            loginAnimationPreferences: root.loginAnimationPreferences
+            sideBannerPreferences: root.loginAnimationPreferences
         }
     }
 
@@ -453,6 +610,7 @@ Component {
         id: notificationSettingsComponent
 
         NotificationSettingsPage {
+            themeManager: root.themeManager
             width: parent.width
             backend: root.backend
             notificationPreferences: root.notificationPreferences
@@ -463,9 +621,11 @@ Component {
         id: securitySettingsComponent
 
         SecuritySettingsPage {
+            themeManager: root.themeManager
             width: parent.width
             backend: root.backend
         }
     }
+
 
 }

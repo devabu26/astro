@@ -2,13 +2,132 @@
 #include "Backend.h"
 #include "RtcVideoItem.h"
 #include "RtcCameraVideoFilter.h"
+#include "ThemeManager.h"
+#include "GlobalClickMonitor.h"
 
 #include <QtQml/qqml.h>
 #include <QtCore/QtGlobal>
+#include <QFontDatabase>
+#include <QFile>
+#include <QDebug>
+
+namespace {
+
+void registerBundledTinosFonts()
+{
+    const QStringList styles = {
+        QStringLiteral("Tinos-Regular"),
+        QStringLiteral("Tinos-Bold"),
+        QStringLiteral("Tinos-Italic"),
+        QStringLiteral("Tinos-BoldItalic")
+    };
+
+    for (const QString &style : styles) {
+        const QString resourcePath =
+            QStringLiteral(":/fonts/tinos/") + style + QStringLiteral(".ttf.b64");
+        QFile source(resourcePath);
+        if (!source.open(QIODevice::ReadOnly)) {
+            qWarning() << "ASTRO_FONTS: bundled Tinos resource is missing"
+                       << resourcePath << source.errorString();
+            continue;
+        }
+
+        const QByteArray fontData = QByteArray::fromBase64(source.readAll());
+        if (fontData.isEmpty()) {
+            qWarning() << "ASTRO_FONTS: bundled Tinos font is empty" << style;
+            continue;
+        }
+
+        const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
+        if (fontId < 0) {
+            qWarning() << "ASTRO_FONTS: Qt could not register" << style;
+            continue;
+        }
+
+        qInfo() << "ASTRO_FONTS: registered bundled font"
+                << style << QFontDatabase::applicationFontFamilies(fontId);
+    }
+}
+
+
+void registerBundledGrenzeGotischFont()
+{
+    const QString resourcePath =
+        QStringLiteral(":/fonts/grenze-gotisch/GrenzeGotisch-Regular.ttf.b64");
+    QFile source(resourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_FONTS: bundled Grenze Gotisch resource is missing"
+                   << resourcePath << source.errorString();
+        return;
+    }
+
+    const QByteArray fontData = QByteArray::fromBase64(source.readAll());
+    if (fontData.isEmpty()) {
+        qWarning() << "ASTRO_FONTS: bundled Grenze Gotisch font is empty";
+        return;
+    }
+
+    const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
+    if (fontId < 0) {
+        qWarning() << "ASTRO_FONTS: Qt could not register Grenze Gotisch";
+        return;
+    }
+
+    qInfo() << "ASTRO_FONTS: registered bundled Grenze Gotisch"
+            << QFontDatabase::applicationFontFamilies(fontId);
+}
+
+void registerBundledPixelifySansFont()
+{
+    const QString resourcePath =
+        QStringLiteral(":/fonts/pixelify-sans/PixelifySans-wght.ttf.b64");
+    QFile source(resourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_FONTS: bundled Pixelify Sans resource is missing"
+                   << resourcePath << source.errorString();
+        return;
+    }
+
+    const QByteArray fontData = QByteArray::fromBase64(source.readAll());
+    if (fontData.isEmpty()) {
+        qWarning() << "ASTRO_FONTS: bundled Pixelify Sans font is empty";
+        return;
+    }
+
+    const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
+    if (fontId < 0) {
+        qWarning() << "ASTRO_FONTS: Qt could not register Pixelify Sans";
+        return;
+    }
+
+    qInfo() << "ASTRO_FONTS: registered bundled Pixelify Sans"
+            << QFontDatabase::applicationFontFamilies(fontId);
+}
+
+} // namespace
+
 
 void AstroBackendPlugin::registerTypes(const char *uri)
 {
     Q_ASSERT(QLatin1String(uri) == QLatin1String("Astro.Backend"));
+
+    registerBundledTinosFonts();
+    registerBundledPixelifySansFont();
+    registerBundledGrenzeGotischFont();
+
+    qmlRegisterType<GlobalClickMonitor>(
+        uri,
+        1,
+        0,
+        "GlobalClickMonitor"
+    );
+
+    qmlRegisterType<ThemeManager>(
+        uri,
+        1,
+        0,
+        "ThemeManager"
+    );
 
     qmlRegisterType<Backend>(
         uri,

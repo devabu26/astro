@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property int nextNotificationId: 1
 
     signal openRequested(string roomId, string eventId)
@@ -52,9 +54,9 @@ Item {
                 height: cardContent.implicitHeight + units.gu(3)
 
                 radius: units.gu(1)
-                color: "#303b46"
+                color: root.themeManager ? root.themeManager.values["notification.background"] : "#303B46"
                 border.width: units.dp(1)
-                border.color: "#536574"
+                border.color: root.themeManager ? root.themeManager.values["notification.border"] : "#536574"
                 clip: true
 
                 function dismiss(direction) {
@@ -109,9 +111,10 @@ Item {
                     spacing: units.gu(0.5)
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         text: model.title
-                        color: "white"
+                        color: root.themeManager ? root.themeManager.values["notification.title"] : "#FFFFFF"
                         font.bold: true
                         font.pixelSize: units.gu(1.8)
                         wrapMode: Text.Wrap
@@ -120,19 +123,21 @@ Item {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         visible: model.roomName !== ""
                         text: model.roomName
-                        color: "#b9cbd8"
+                        color: root.themeManager ? root.themeManager.values["notification.body"] : "#B9CBD8"
                         font.pixelSize: units.gu(1.45)
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         text: model.body
-                        color: "#f0f3f5"
+                        color: root.themeManager ? root.themeManager.values["notification.highlight"] : "#F0F3F5"
                         font.pixelSize: units.gu(1.6)
                         wrapMode: Text.Wrap
                         maximumLineCount: 3
@@ -140,10 +145,11 @@ Item {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         visible: model.roomId !== "" && model.eventId !== ""
                         text: "Tap to open message  ·  Swipe to dismiss"
-                        color: "#a9bac7"
+                        color: root.themeManager ? root.themeManager.values["notification.secondary"] : "#A9BAC7"
                         font.pixelSize: units.gu(1.2)
                     }
                 }

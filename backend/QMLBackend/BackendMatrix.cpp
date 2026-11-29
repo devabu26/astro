@@ -20,6 +20,7 @@
 #include <QAbstractVideoSurface>
 #include <QCameraInfo>
 #include <QTimer>
+#include <QUrl>
 #include <QMetaObject>
 #include <functional>
 
@@ -41,6 +42,7 @@
 
 void Backend::setPushToken(const QString &token)
 {
+    
     if (token.isEmpty()) {
         return;
     }
@@ -51,12 +53,14 @@ void Backend::setPushToken(const QString &token)
 
 void Backend::setPushNotificationsEnabled(bool enabled)
 {
+    
     emit requestSetPushNotificationsEnabled(enabled);
 }
 
 
 void Backend::setPushPrivacyLevel(const QString &privacyLevel)
 {
+    
     if (privacyLevel != "sender_room"
         && privacyLevel != "full_message"
         && privacyLevel != "private") {
@@ -74,6 +78,7 @@ void Backend::loginMatrix(
     const QString &password
 )
 {
+    
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral(
@@ -101,7 +106,8 @@ void Backend::loginMatrix(
     emit requestLoginMatrix(
         homeserver,
         username,
-        password
+        password,
+        m_onlySendToVerifiedUsers
     );
 }
 
@@ -112,6 +118,7 @@ void Backend::loginMatrix(
 
 void Backend::refreshMatrixAccountProfile()
 {
+    
     if (!m_storageReady) {
         emit matrixAccountProfileRetrieved(
             QString(),
@@ -124,8 +131,67 @@ void Backend::refreshMatrixAccountProfile()
 }
 
 
+void Backend::setMatrixAccountDisplayName(const QString &displayName)
+{
+    
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("display-name"),
+            QStringLiteral("Unlock encrypted storage first")
+        );
+        return;
+    }
+
+    if (displayName.trimmed().isEmpty()) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("display-name"),
+            QStringLiteral("Display name must not be empty")
+        );
+        return;
+    }
+
+    emit requestSetMatrixAccountDisplayName(displayName.trimmed());
+}
+
+void Backend::uploadMatrixAccountAvatar(const QString &fileUrl)
+{
+    
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("avatar"),
+            QStringLiteral("Unlock encrypted storage first")
+        );
+        return;
+    }
+
+    if (fileUrl.trimmed().isEmpty()) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("avatar"),
+            QStringLiteral("No profile picture was selected")
+        );
+        return;
+    }
+
+    emit requestUploadMatrixAccountAvatar(fileUrl);
+}
+
+void Backend::removeMatrixAccountAvatar()
+{
+    
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("remove-avatar"),
+            QStringLiteral("Unlock encrypted storage first")
+        );
+        return;
+    }
+
+    emit requestRemoveMatrixAccountAvatar();
+}
+
 void Backend::refreshMatrixDevices()
 {
+    
     if (!m_storageReady) {
         emit matrixDevicesRetrieved(
             QString(),
@@ -140,6 +206,7 @@ void Backend::refreshMatrixDevices()
 
 bool Backend::refreshMatrixRooms()
 {
+    
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral(
@@ -170,10 +237,9 @@ bool Backend::refreshMatrixRooms()
 
 void Backend::resumeMatrixSync()
 {
-    if (!m_storageReady || m_matrixResumeInProgress)
+    if (!m_storageReady || !m_matrixSessionActive)
         return;
 
-    m_matrixResumeInProgress = true;
     emit requestResumeMatrixSync();
 }
 
@@ -184,6 +250,7 @@ void Backend::resumeMatrixSync()
 
 void Backend::requestDeviceVerification(const QString &deviceId)
 {
+    
     if (!m_storageReady || deviceId.isEmpty()) {
         emit matrixDeviceVerificationFinished(
             deviceId,
@@ -203,6 +270,7 @@ void Backend::renameMatrixDevice(
     const QString &displayName
 )
 {
+    
     if (!m_storageReady || deviceId.isEmpty() || displayName.trimmed().isEmpty()) {
         emit matrixDeviceRenameFinished(
             deviceId,
@@ -222,6 +290,7 @@ void Backend::renameMatrixDevice(
 void Backend::checkMatrixDeviceManagementUrl(
     const QString &deviceId
 ) {
+    
     if (!m_storageReady || deviceId.isEmpty()) {
         emit matrixDeviceManagementUrlReady(
             deviceId,
@@ -242,6 +311,7 @@ void Backend::revokeMatrixDevice(
     const QString &password
 )
 {
+    
     if (!m_storageReady || deviceId.isEmpty() || password.isEmpty()) {
         emit matrixDeviceRevocationFinished(
             deviceId,
@@ -258,8 +328,82 @@ void Backend::revokeMatrixDevice(
 }
 
 
+
+QString Backend::matrixRoomKeyExportPath() const
+{
+    const QString dataPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dataPath.isEmpty())
+        return QString();
+
+    QDir directory(dataPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("matrix-room-keys.txt"));
+}
+
+void Backend::cleanupMatrixRoomKeyExport(const QString &path)
+{
+    if (path.isEmpty() || path != matrixRoomKeyExportPath())
+        return;
+
+    if (QFile::exists(path) && !QFile::remove(path))
+        qWarning() << "ASTRO: Could not remove temporary Matrix room-key export";
+}
+
+void Backend::exportMatrixRoomKeys(
+    const QString &path,
+    const QString &password
+)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomKeysExported(
+            path, QStringLiteral("Unlock storage and sign in to Matrix first")
+        );
+        return;
+    }
+    if (path.trimmed().isEmpty() || password.isEmpty()) {
+        emit matrixRoomKeysExported(
+            path, QStringLiteral("Choose an export location and enter a password")
+        );
+        return;
+    }
+    emit requestExportMatrixRoomKeys(path, password);
+}
+
+void Backend::importMatrixRoomKeys(
+    const QString &fileUrl,
+    const QString &password
+)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomKeysImported(
+            0, 0, QStringLiteral("Unlock storage and sign in to Matrix first")
+        );
+        return;
+    }
+    if (password.isEmpty()) {
+        emit matrixRoomKeysImported(
+            0, 0, QStringLiteral("Enter the password for this encryption-data file")
+        );
+        return;
+    }
+
+    const QUrl url(fileUrl);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrl;
+    if (path.trimmed().isEmpty()) {
+        emit matrixRoomKeysImported(
+            0, 0, QStringLiteral("The selected encryption-data file has no local path")
+        );
+        return;
+    }
+    emit requestImportMatrixRoomKeys(path, password);
+}
+
 void Backend::requestRoomTimeline(const QString &roomId)
 {
+    
     if (!m_storageReady) {
         emit matrixTimelineRetrieved(
             roomId,
@@ -285,6 +429,7 @@ void Backend::requestRoomTimeline(const QString &roomId)
 
 void Backend::requestRefreshRoomTimeline(const QString &roomId)
 {
+    
     if (!m_storageReady) {
         emit matrixTimelineRetrieved(
             roomId,
@@ -306,10 +451,28 @@ void Backend::requestRefreshRoomTimeline(const QString &roomId)
     emit requestRefreshRoomTimelineWorker(roomId);
 }
 
+// Leave a joined Matrix room.
+void Backend::leaveMatrixRoom(const QString &roomId)
+{
+    
+    if (!m_storageReady) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Encrypted storage is not open"));
+        return;
+    }
+
+    if (roomId.isEmpty()) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Room ID is empty"));
+        return;
+    }
+
+    emit requestLeaveMatrixRoom(roomId);
+}
+
 // Request another batch of older messages for an existing room timeline.
 
 void Backend::requestOlderRoomTimeline(const QString &roomId)
 {
+    
     if (!m_storageReady) {
         emit matrixOlderTimelineRetrieved(
             roomId,
@@ -334,6 +497,7 @@ void Backend::requestOlderRoomTimeline(const QString &roomId)
 
 void Backend::markRoomAsRead(const QString &roomId)
 {
+    
     if (!m_storageReady || roomId.isEmpty()) {
         return;
     }
@@ -342,11 +506,29 @@ void Backend::markRoomAsRead(const QString &roomId)
 }
 
 
+void Backend::createDirectChat(const QString &userId, bool encrypted)
+{
+    
+    if (!m_storageReady) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("Unlock encrypted storage first"));
+        return;
+    }
+
+    if (userId.trimmed().isEmpty()) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("Enter a Matrix username"));
+        return;
+    }
+
+    emit requestCreateDirectChat(userId.trimmed(), encrypted);
+}
+
+
 void Backend::sendRoomMessage(
     const QString &roomId,
     const QString &message
 )
 {
+    
     if (!m_storageReady) {
         emit matrixMessageSent(
             roomId,
@@ -387,6 +569,7 @@ void Backend::sendRoomAttachment(
     const QString &caption
 )
 {
+    
     if (!m_storageReady) {
         emit matrixAttachmentSent(
             requestKey, roomId, QString(),
@@ -415,6 +598,7 @@ void Backend::sendRoomAttachment(
 
 void Backend::declineRtcCall(const QString &roomId, const QString &eventId)
 {
+    
     if (!m_storageReady || roomId.isEmpty() || eventId.isEmpty()) {
         emit matrixRtcActionFinished(
             roomId,
@@ -430,6 +614,7 @@ void Backend::declineRtcCall(const QString &roomId, const QString &eventId)
 
 void Backend::acceptRtcCall(const QString &roomId)
 {
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcActionFinished(
             roomId,
@@ -445,6 +630,7 @@ void Backend::acceptRtcCall(const QString &roomId)
 
 void Backend::joinRtcRoom(const QString &roomId)
 {
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcActionFinished(
             roomId,
@@ -474,6 +660,7 @@ void Backend::leaveRtcRoom(const QString &roomId)
 
 void Backend::startRtcAudio(const QString &roomId)
 {
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcAudioActionFinished(
             roomId,
@@ -502,6 +689,7 @@ void Backend::stopRtcAudio(const QString &roomId)
 
 void Backend::setRtcAudioMuted(const QString &roomId, bool muted)
 {
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcAudioActionFinished(
             roomId,
@@ -520,6 +708,7 @@ void Backend::startRtcVideo(
     int height
 )
 {
+    
     if (!m_storageReady || roomId.isEmpty()) {
         emit matrixRtcVideoActionFinished(
             roomId,
@@ -550,6 +739,7 @@ void Backend::startRtcScreenShare(
     bool includeDeviceAudio
 )
 {
+    
     qInfo() << "ASTRO_SCREEN_SHARE: backend request received"
             << "storageReady:" << m_storageReady
             << "roomIdEmpty:" << roomId.isEmpty()
@@ -600,6 +790,7 @@ QObject *Backend::rtcCamera() const
 
 void Backend::switchRtcCamera(const QString &roomId)
 {
+    
     if (!m_storageReady || roomId.isEmpty() ||
         !m_nativeRtcCamera || !m_nativeRtcCamera->isRunning() ||
         m_rtcCameraRoomId != roomId) {
@@ -644,6 +835,7 @@ void Backend::startRtcBackgroundCamera(
     const QString &deviceId
 )
 {
+    
     if (!m_storageReady || roomId.isEmpty() || !m_nativeRtcCamera) {
         emit matrixRtcBackgroundCameraActionFinished(
             roomId, false, QString(),
@@ -810,6 +1002,7 @@ void Backend::toggleRoomReaction(
     const QString &reactionKey
 )
 {
+    
     if (!m_storageReady) {
         emit matrixReactionToggled(
             roomId, eventId, reactionKey, false,
@@ -836,6 +1029,7 @@ void Backend::sendRoomReply(
     const QString &message
 )
 {
+    
     if (!m_storageReady || roomId.isEmpty() ||
         eventId.isEmpty() || message.trimmed().isEmpty()) {
         emit matrixMessageActionFinished(
@@ -857,6 +1051,7 @@ void Backend::editRoomMessage(
     const QString &message
 )
 {
+    
     if (!m_storageReady || roomId.isEmpty() ||
         eventId.isEmpty() || message.trimmed().isEmpty()) {
         emit matrixMessageActionFinished(
@@ -877,6 +1072,7 @@ void Backend::redactRoomEvent(
     const QString &eventId
 )
 {
+    
     if (!m_storageReady || roomId.isEmpty() || eventId.isEmpty()) {
         emit matrixMessageActionFinished(
             roomId, eventId, QStringLiteral("delete"),
@@ -896,6 +1092,7 @@ void Backend::acceptVerificationRequest(
     const QString &flowId
 )
 {
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("accept"),
@@ -913,6 +1110,7 @@ void Backend::cancelVerificationRequest(
     const QString &flowId
 )
 {
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("cancel"),
@@ -930,6 +1128,7 @@ void Backend::confirmVerification(
     const QString &flowId
 )
 {
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("confirm"),
@@ -947,6 +1146,7 @@ void Backend::mismatchVerification(
     const QString &flowId
 )
 {
+    
     if (!m_storageReady || userId.isEmpty() || flowId.isEmpty()) {
         emit matrixVerificationActionFinished(
             userId, flowId, QStringLiteral("mismatch"),
@@ -961,6 +1161,7 @@ void Backend::mismatchVerification(
 
 void Backend::logoutMatrix()
 {
+    
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral(

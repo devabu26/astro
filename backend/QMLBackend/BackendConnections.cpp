@@ -34,6 +34,8 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
+#include <QSettings>
+
 
 // =============================================================
 // Backend construction and worker-thread setup
@@ -47,6 +49,21 @@ Backend::Backend(QObject *parent)
     QCoreApplication::setApplicationName(
         QStringLiteral("astro.madabu")
     );
+
+    const QString privacyPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (!privacyPath.isEmpty()) {
+        QDir privacyDirectory(privacyPath);
+        if (privacyDirectory.mkpath(QStringLiteral("."))) {
+            QSettings privacySettings(
+                privacyDirectory.filePath(QStringLiteral("privacy.ini")),
+                QSettings::IniFormat
+            );
+            m_onlySendToVerifiedUsers = privacySettings.value(
+                QStringLiteral("encryption/onlySendToVerifiedUsers"), false
+            ).toBool();
+        }
+    }
 
     m_notificationManager = new NotificationManager(this);
 
@@ -238,6 +255,30 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestSetMatrixAccountDisplayName,
+        m_storageWorker,
+        &StorageWorker::setMatrixAccountDisplayName,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestUploadMatrixAccountAvatar,
+        m_storageWorker,
+        &StorageWorker::uploadMatrixAccountAvatar,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestRemoveMatrixAccountAvatar,
+        m_storageWorker,
+        &StorageWorker::removeMatrixAccountAvatar,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
         &Backend::requestFetchMatrixDevices,
         m_storageWorker,
         &StorageWorker::fetchMatrixDevices,
@@ -273,6 +314,20 @@ Backend::Backend(QObject *parent)
        &Backend::requestRevokeMatrixDevice,
        m_storageWorker,
        &StorageWorker::revokeMatrixDevice,
+       Qt::QueuedConnection
+   );
+   connect(
+       this,
+       &Backend::requestExportMatrixRoomKeys,
+       m_storageWorker,
+       &StorageWorker::exportMatrixRoomKeys,
+       Qt::QueuedConnection
+   );
+   connect(
+       this,
+       &Backend::requestImportMatrixRoomKeys,
+       m_storageWorker,
+       &StorageWorker::importMatrixRoomKeys,
        Qt::QueuedConnection
    );
 
@@ -410,6 +465,23 @@ Backend::Backend(QObject *parent)
    );
 
    connect(
+       this,
+       &Backend::requestLeaveMatrixRoom,
+       m_storageWorker,
+       &StorageWorker::leaveMatrixRoom,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomLeaveFinished,
+       this,
+       [this](const QString &roomId, const QString &error) {
+           emit matrixRoomLeaveFinished(roomId, error);
+       }
+   );
+
+   connect(
         this,
         &Backend::requestPaginateRoomTimeline,
         m_storageWorker,
@@ -431,6 +503,23 @@ Backend::Backend(QObject *parent)
         m_storageWorker,
         &StorageWorker::sendRoomMessage,
         Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestCreateDirectChat,
+        m_storageWorker,
+        &StorageWorker::createDirectChat,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        m_storageWorker,
+        &StorageWorker::matrixDirectChatCreated,
+        this,
+        [this](const QString &roomId, const QString &error) {
+            emit matrixDirectChatCreated(roomId, error);
+        }
     );
 
     connect(
@@ -817,6 +906,7 @@ Backend::Backend(QObject *parent)
             m_storageOperationInProgress = false;
 
             setStorageReady(false);
+            m_matrixSessionActive = false;
 
             emit storageStatusChanged(
                 QStringLiteral("Encrypted storage closed")
@@ -865,6 +955,7 @@ Backend::Backend(QObject *parent)
         this,
         [this](bool restored)
         {
+            m_matrixSessionActive = restored;
             emit matrixSessionRestored(restored);
 
             emit storageStatusChanged(
@@ -892,12 +983,9 @@ Backend::Backend(QObject *parent)
         [this]()
         {
             m_storageOperationInProgress = false;
+            m_matrixSessionActive = true;
 
             emit matrixLoginSucceeded();
-
-            emit storageStatusChanged(
-                QStringLiteral("Matrix login successful")
-            );
         }
     );
 
@@ -912,6 +1000,7 @@ Backend::Backend(QObject *parent)
         [this]()
         {
             m_storageOperationInProgress = false;
+            m_matrixSessionActive = false;
 
             emit matrixLogoutSucceeded();
 
@@ -939,6 +1028,12 @@ Backend::Backend(QObject *parent)
 
             if (deleted) {
                 setStorageReady(false);
+
+                if (m_onlySendToVerifiedUsers) {
+                    m_onlySendToVerifiedUsers = false;
+                    emit onlySendToVerifiedUsersChanged();
+                }
+
                 emit dataDeleted();
             }
 
@@ -966,7 +1061,7 @@ Backend::Backend(QObject *parent)
            // QML can queue avatar requests while handling the cached list.
            emit matrixRoomsRetrieved(json, finished);
 
-           // Schedule network sync only after cached rooms reach QML.
+           // Deliver cached rooms, then perform the network catch-up sync.
            if (!finished) {
                emit requestSyncMatrixRooms();
                return;
@@ -986,7 +1081,6 @@ Backend::Backend(QObject *parent)
        &StorageWorker::matrixSyncResumeFinished,
        this,
        [this](const QString &error) {
-           m_matrixResumeInProgress = false;
 
            if (!error.isEmpty()) {
                emit storageStatusChanged(
@@ -1004,6 +1098,14 @@ Backend::Backend(QObject *parent)
        [this](const QString &json, const QString &error) {
            emit matrixAccountProfileRetrieved(json, error);
        },
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixAccountProfileChangeFinished,
+       this,
+       &Backend::matrixAccountProfileChangeFinished,
        Qt::QueuedConnection
    );
 
@@ -1031,6 +1133,20 @@ Backend::Backend(QObject *parent)
        &StorageWorker::matrixDeviceRevocationFinished,
        this,
        &Backend::matrixDeviceRevocationFinished,
+       Qt::QueuedConnection
+   );
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomKeysExported,
+       this,
+       &Backend::matrixRoomKeysExported,
+       Qt::QueuedConnection
+   );
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomKeysImported,
+       this,
+       &Backend::matrixRoomKeysImported,
        Qt::QueuedConnection
    );
 

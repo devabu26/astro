@@ -1,0 +1,379 @@
+use super::*;
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_get_cached_rooms_json(
+    handle: *mut MatrixClientManager,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let manager = unsafe { &mut *handle };
+        manager.cached_rooms_json()
+    }));
+
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_error(error_out, "Room data contained an invalid null character");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while retrieving cached Matrix rooms",
+            );
+            ptr::null_mut()
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_get_rooms_json(
+    handle: *mut MatrixClientManager,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let manager = unsafe { &mut *handle };
+        manager.rooms_json()
+    }));
+
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_error(error_out, "Room data contained an invalid null character");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while retrieving Matrix rooms",
+            );
+            ptr::null_mut()
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_get_room_timeline_json(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = unsafe { read_input(room_id, "Room ID")? };
+        let manager = unsafe { &mut *handle };
+        manager.room_timeline_json(room_id)
+    }));
+
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_error(
+                    error_out,
+                    "Timeline data contained an invalid null character",
+                );
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while retrieving Matrix timeline",
+            );
+            ptr::null_mut()
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_leave_room(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return 0;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = unsafe { read_input(room_id, "Room ID")? };
+        let manager = unsafe { &*handle };
+        manager.leave_room(room_id)
+    }));
+
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            0
+        }
+        Err(_) => {
+            set_error(error_out, "Unexpected Rust panic while leaving Matrix room");
+            0
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_mark_room_as_read(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = unsafe { read_input(room_id, "Room ID")? };
+        let manager = unsafe { &*handle };
+        manager.mark_room_as_read(room_id)
+    }));
+
+    match result {
+        Ok(Ok(true)) => 1,
+        Ok(Ok(false)) => 0,
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            -1
+        }
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while sending Matrix read receipt",
+            );
+            -1
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_refresh_room_timeline_json(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = unsafe { read_input(room_id, "Room ID")? };
+        let manager = unsafe { &mut *handle };
+        manager.refresh_room_timeline_json(room_id)
+    }));
+
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_error(
+                    error_out,
+                    "Timeline data contained an invalid null character",
+                );
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while refreshing Matrix timeline",
+            );
+            ptr::null_mut()
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_paginate_room_timeline_json(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = unsafe { read_input(room_id, "Room ID")? };
+        let manager = unsafe { &mut *handle };
+        manager.paginate_room_timeline_json(room_id)
+    }));
+
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_error(
+                    error_out,
+                    "Timeline data contained an invalid null character",
+                );
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while paginating room timeline",
+            );
+            ptr::null_mut()
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_poll_room_timeline_updates_json(
+    handle: *mut MatrixClientManager,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let manager = unsafe { &mut *handle };
+        manager.poll_room_timeline_updates_json()
+    }));
+
+    match result {
+        Ok(json) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_error(
+                    error_out,
+                    "Timeline update data contained an invalid null character",
+                );
+                ptr::null_mut()
+            }
+        },
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while polling Matrix timeline updates",
+            );
+            ptr::null_mut()
+        }
+    }
+}
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_resume_sync(
+    handle: *mut MatrixClientManager,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return 0;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let manager = unsafe { &mut *handle };
+        manager.resume_sync()
+    }));
+
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            0
+        }
+        Err(_) => {
+            set_error(
+                error_out,
+                "Unexpected Rust panic while resuming Matrix sync",
+            );
+            0
+        }
+    }
+}
+
+

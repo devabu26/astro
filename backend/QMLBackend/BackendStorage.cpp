@@ -71,7 +71,7 @@ void Backend::openStorage(const QString &passphrase)
         QStringLiteral("Opening encrypted storage...")
     );
 
-    emit requestOpenStorage(passphrase);
+    emit requestOpenStorage(passphrase, m_onlySendToVerifiedUsers);
 }
 
 // =============================================================

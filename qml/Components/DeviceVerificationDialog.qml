@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     anchors.fill: parent
     visible: false
     z: 1000
@@ -82,7 +84,7 @@ Item {
     // Dark background overlay
     Rectangle {
         anchors.fill: parent
-        color: "#99000000"
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
 
         MouseArea {
             anchors.fill: parent
@@ -109,7 +111,7 @@ Item {
         )
 
         radius: units.gu(1)
-        color: "#1b2935"
+        color: root.themeManager ? root.themeManager.values["verification.panel_background"] : "#1B2935"
 
         Column {
             id: contentColumn
@@ -124,10 +126,11 @@ Item {
             spacing: units.gu(1.5)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 text: "Verify device"
-                color: "white"
+                color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
 
                 font.pixelSize: units.gu(2.5)
                 font.bold: true
@@ -136,12 +139,13 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 text: root.isOutgoing
                       ? "Verify another session belonging to:"
                       : "Verify that this device belongs to:"
-                color: "#b8c7d3"
+                color: root.themeManager ? root.themeManager.values["verification.secondary_text"] : "#B8C7D3"
 
                 font.pixelSize: units.gu(1.6)
                 wrapMode: Text.Wrap
@@ -149,10 +153,11 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 text: root.userId
-                color: "#80b9e8"
+                color: root.themeManager ? root.themeManager.values["verification.identity"] : "#80B9E8"
 
                 font.pixelSize: units.gu(1.7)
                 font.bold: true
@@ -162,12 +167,13 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible: root.roomId !== ""
 
                 text: "Room verification request"
-                color: "#9aabba"
+                color: root.themeManager ? root.themeManager.values["verification.muted"] : "#9AABBA"
 
                 font.pixelSize: units.gu(1.4)
                 horizontalAlignment: Text.AlignHCenter
@@ -176,7 +182,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: 1
-                color: "#405361"
+                color: root.themeManager ? root.themeManager.values["verification.panel_border"] : "#405361"
             }
 
             // Incoming request
@@ -188,11 +194,12 @@ Item {
                          !root.isOutgoing
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "This device wants to verify your session."
 
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
                     font.pixelSize: units.gu(1.7)
 
                     wrapMode: Text.Wrap
@@ -200,11 +207,12 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Accept only if you recognise this verification request."
 
-                    color: "#b8c7d3"
+                    color: root.themeManager ? root.themeManager.values["verification.secondary_text"] : "#B8C7D3"
                     font.pixelSize: units.gu(1.4)
 
                     wrapMode: Text.Wrap
@@ -219,7 +227,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "Reject"
-                        color: "#703b43"
+                        color: root.themeManager ? root.themeManager.values["verification.danger_background"] : "#703B43"
                         enabled: !root.busy
 
                         onClicked: {
@@ -235,7 +243,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "Accept"
-                        color: "#287a55"
+                        color: root.themeManager ? root.themeManager.values["verification.success_background"] : "#287A55"
                         enabled: !root.busy
 
                         onClicked: {
@@ -261,16 +269,18 @@ Item {
                     root.verificationState === "created"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Waiting for the other device…"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
 
                     font.pixelSize: units.gu(1.7)
                     horizontalAlignment: Text.AlignHCenter
                 }
 
                 LoadingIndicator {
+                    themeManager: root.themeManager
                     width: parent.width
                     height: units.gu(7)
 
@@ -289,10 +299,11 @@ Item {
                     root.verificationState === "confirmed"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Compare these emoji"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
 
                     font.pixelSize: units.gu(2)
                     font.bold: true
@@ -301,11 +312,12 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     text: "Check that the emoji appear in the same order on both devices."
 
-                    color: "#b8c7d3"
+                    color: root.themeManager ? root.themeManager.values["verification.secondary_text"] : "#B8C7D3"
                     font.pixelSize: units.gu(1.4)
 
                     wrapMode: Text.Wrap
@@ -326,10 +338,11 @@ Item {
                             spacing: units.gu(0.3)
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
 
                                 text: modelData.symbol || ""
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
 
                                 font.pixelSize: units.gu(4)
 
@@ -337,10 +350,11 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
 
                                 text: modelData.description || ""
-                                color: "#b8c7d3"
+                                color: root.themeManager ? root.themeManager.values["verification.secondary_text"] : "#B8C7D3"
 
                                 font.pixelSize: units.gu(1.1)
 
@@ -352,12 +366,13 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
                     visible: root.verificationState === "confirmed"
 
                     text: "Waiting for verification to finish…"
-                    color: "#80b9e8"
+                    color: root.themeManager ? root.themeManager.values["verification.identity"] : "#80B9E8"
 
                     font.pixelSize: units.gu(1.5)
                     horizontalAlignment: Text.AlignHCenter
@@ -373,7 +388,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "Not a match"
-                        color: "#703b43"
+                        color: root.themeManager ? root.themeManager.values["verification.danger_background"] : "#703B43"
                         enabled: !root.busy
 
                         onClicked: {
@@ -389,7 +404,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "They match"
-                        color: "#287a55"
+                        color: root.themeManager ? root.themeManager.values["verification.success_background"] : "#287A55"
                         enabled: !root.busy
 
                         onClicked: {
@@ -405,12 +420,13 @@ Item {
 
             // Successful verification
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible: root.verificationState === "done"
 
                 text: "✓  Device successfully verified"
-                color: "#70d69b"
+                color: root.themeManager ? root.themeManager.values["verification.success_text"] : "#70D69B"
 
                 font.pixelSize: units.gu(1.8)
                 font.bold: true
@@ -422,6 +438,7 @@ Item {
 
             // Cancelled verification
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible:
@@ -432,7 +449,7 @@ Item {
                     ? "Verification rejected: the emoji did not match."
                     : "Verification was cancelled."
 
-                color: "#e59a9a"
+                color: root.themeManager ? root.themeManager.values["verification.warning_text"] : "#E59A9A"
 
                 font.pixelSize: units.gu(1.7)
                 horizontalAlignment: Text.AlignHCenter
@@ -442,12 +459,13 @@ Item {
 
             // Error message
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
                 visible: root.errorMessage !== ""
 
                 text: root.errorMessage
-                color: "#ff8585"
+                color: root.themeManager ? root.themeManager.values["verification.error_text"] : "#FF8585"
 
                 font.pixelSize: units.gu(1.4)
                 wrapMode: Text.Wrap
@@ -456,6 +474,7 @@ Item {
 
             // Busy indicator
             LoadingIndicator {
+                themeManager: root.themeManager
                 width: parent.width
                 height: units.gu(6)
 

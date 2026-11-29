@@ -5,6 +5,8 @@ import "emoji-data.js" as EmojiData
 Rectangle {
     id: picker
 
+    property var themeManager
+
     signal reactionSelected(string reactionKey)
     signal dismissed()
 
@@ -16,9 +18,9 @@ Rectangle {
     height: units.gu(32)
 
     radius: units.gu(2)
-    color: "#1e303d"
+    color: (picker.themeManager ? picker.themeManager.values["emoji.panel_background"] : "#1E303D")
     border.width: 1
-    border.color: "#587184"
+    border.color: (picker.themeManager ? picker.themeManager.values["emoji.panel_border"] : "#587184")
     clip: true
 
     property var categories: [
@@ -71,19 +73,21 @@ Rectangle {
             height: units.gu(4)
 
             Text {
+                font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width - units.gu(5)
                 anchors.verticalCenter: parent.verticalCenter
                 text: picker.pickerTitle
-                color: "#ffffff"
+                color: (picker.themeManager ? picker.themeManager.values["emoji.primary_text"] : "#FFFFFF")
                 font.bold: true
                 font.pixelSize: units.gu(1.8)
             }
 
             Text {
+                font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 width: units.gu(5)
                 height: parent.height
                 text: "×"
-                color: "#a9bac6"
+                color: (picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
                 font.pixelSize: units.gu(3)
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
@@ -99,14 +103,15 @@ Rectangle {
             width: parent.width
             height: units.gu(4)
             radius: units.gu(1)
-            color: "#263744"
+            color: (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
 
             TextInput {
+                font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 id: searchInput
                 anchors.fill: parent
                 anchors.margins: units.gu(1)
 
-                color: "#ffffff"
+                color: (picker.themeManager ? picker.themeManager.values["emoji.primary_text"] : "#FFFFFF")
                 font.pixelSize: units.gu(1.7)
                 verticalAlignment: TextInput.AlignVCenter
                 clip: true
@@ -114,9 +119,10 @@ Rectangle {
                 onTextChanged: picker.searchText = text
 
                 Text {
+                    font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.fill: parent
                     text: "Search emoji"
-                    color: "#91a5b3"
+                    color: (picker.themeManager ? picker.themeManager.values["emoji.muted_text"] : "#91A5B3")
                     font.pixelSize: units.gu(1.7)
                     verticalAlignment: Text.AlignVCenter
                     visible: searchInput.text.length === 0
@@ -144,9 +150,10 @@ Rectangle {
                         height: units.gu(4)
                         radius: units.gu(1)
                         color: picker.selectedCategory === modelData.key
-                               ? "#315f78" : "#263744"
+                               ? (picker.themeManager ? picker.themeManager.values["emoji.selected_background"] : "#315F78") : (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
 
                         Text {
+                            font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: modelData.icon
                             font.pixelSize: units.gu(2.3)
@@ -179,9 +186,10 @@ Rectangle {
 
                 radius: units.gu(0.8)
                 color: emojiMouse.pressed
-                       ? "#526e82" : "transparent"
+                       ? (picker.themeManager ? picker.themeManager.values["emoji.hover_background"] : "#526E82") : "transparent"
 
                 Text {
+                    font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.centerIn: parent
                     text: modelData.emoji
                     font.pixelSize: units.gu(2.7)

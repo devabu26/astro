@@ -6,6 +6,22 @@ import QtGraphicalEffects 1.0
 Item {
     id: root
 
+    onThemeManagerChanged: {
+        console.log("ASTRO_THEME_DIAG: RoomNavigator themeManager:",
+            root.themeManager ? root.themeManager.themeId : "NULL",
+            "navigation:", root.themeManager ? root.themeManager.values["navigation.background"] : "<no manager>")
+    }
+    property var themeManager
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? themeManager.values["text.heading_font_family"] : themeFontFamily
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+    function avatarRadius(size) {
+        if (root.avatarRadiusMode === "square") return 0
+        if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
+        return size / 2
+    }
+
     property var roomsModel
     property string selectedRoom: ""
     // Active MatrixRTC memberships indexed by room ID.
@@ -251,12 +267,24 @@ Item {
             var leftName = String(left.name || "").toLowerCase()
             var rightName = String(right.name || "").toLowerCase()
 
-            if (root.sortMode === "recent") {
+            if (root.sortMode === "new" ||
+                root.sortMode === "latest" ||
+                root.sortMode === "recent" ||
+                root.sortMode === "old") {
                 var leftTime = activityForRoom(left)
                 var rightTime = activityForRoom(right)
 
-                if (leftTime !== rightTime)
-                    return rightTime - leftTime
+                if (leftTime !== rightTime) {
+                    return root.sortMode === "old"
+                            ? leftTime - rightTime
+                            : rightTime - leftTime
+                }
+            } else if (root.sortMode === "members") {
+                var leftMembers = Number(left.memberCount || 0)
+                var rightMembers = Number(right.memberCount || 0)
+
+                if (leftMembers !== rightMembers)
+                    return rightMembers - leftMembers
             }
 
             if (leftName < rightName)
@@ -290,7 +318,11 @@ Item {
     function toggleSpace(spaceId) {
         // Remember the first visible row and its offset before
         // rebuilding the model.
-        var probeY = roomList.contentY + 2
+        // ListView.indexAt() and itemAt() take viewport coordinates,
+        // not content coordinates. Using contentY here makes the probe
+        // fall outside the viewport once the list is scrolled, so no anchor
+        // is found and the fallback can reposition the list at its bottom.
+        var probeY = 2
         var visibleIndex = roomList.indexAt(2, probeY)
         var anchorRoomId = ""
         var anchorRowType = ""
@@ -395,6 +427,7 @@ Item {
             unreadCount: Number(room.unreadCount || 0),
             mentionCount: Number(room.mentionCount || 0),
             lastActivity: Number(room.lastActivity || 0),
+            memberCount: Number(room.memberCount || 0),
             depth: depth,
             expanded: false
         })
@@ -766,7 +799,7 @@ Item {
             property string entryPreview: model.preview || ""
             property string entryAvatar: model.avatar || ""
             property string entryAvatarUrl: model.avatarUrl || ""
-            property string entryColour: model.colour || "#526575"
+            property string entryColour: model.colour || (root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#526575")
             property string entryKind: model.kind || ""
             property string entryRoomId: model.roomId || ""
             property bool entryHasOngoingCall:
@@ -804,6 +837,8 @@ Item {
             // -------------------------------------------------
 
             Text {
+
+                font.family: root.themeFontFamily
                 anchors {
                     left: parent.left
                     leftMargin: units.gu(2)
@@ -814,9 +849,9 @@ Item {
                 visible: entryRowType === "section"
 
                 text: entryName
-                color: "#91a4b5"
+                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
 
-                font.pixelSize: units.gu(1.4)
+                font.pixelSize: units.gu(1.4 * root.themeTextScale)
                 font.bold: true
             }
 
@@ -836,7 +871,7 @@ Item {
 
                 color: root.selectedRoom === entryName &&
                        entryRowType !== "space"
-                       ? "#293c4c"
+                       ? (root.themeManager ? root.themeManager.values["navigation.selected_background"] : "#293c4c")
                        : "transparent"
 
                 Row {
@@ -856,15 +891,17 @@ Item {
                     // -----------------------------------------
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         width: units.gu(2)
                         height: units.gu(6)
 
                         visible: entryRowType === "space"
 
                         text: entryExpanded ? "▾" : "▸"
-                        color: "#b4c4d1"
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#b4c4d1"
 
-                        font.pixelSize: units.gu(2)
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
 
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
@@ -880,12 +917,12 @@ Item {
                         width: avatarSize
                         height: avatarSize
 
-                        radius: avatarSize / 2
+                        radius: root.avatarRadius(avatarSize)
 
                         // Keep the badge visible outside the avatar.
                         clip: false
 
-                        color: entryColour
+                        color: root.themeManager ? (entryKind === "space" ? root.themeManager.values["navigation.avatar_space_background"] : entryKind === "dm" ? root.themeManager.values["navigation.avatar_dm_background"] : root.themeManager.values["navigation.avatar_room_background"]) : entryColour
 
                         anchors.verticalCenter: parent.verticalCenter
 
@@ -922,12 +959,14 @@ Item {
                             maskSource: Rectangle {
                                 width: roomAvatarImage.width
                                 height: roomAvatarImage.height
-                                radius: width / 2
-                                color: "white"
+                                radius: root.avatarRadius(width)
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             }
                         }
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             visible:
@@ -938,7 +977,7 @@ Item {
                                   entryKind === "dm" ? "●" :
                                   entryAvatar
 
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                             font.bold: true
 
                             font.pixelSize:
@@ -966,8 +1005,8 @@ Item {
                             radius: height / 2
 
                             color: entryMentionCount > 0
-                                ? "#c94f58"
-                                : "#526d85"
+                                ? (root.themeManager ? root.themeManager.values["chat.status_mention"] : "#C94F58")
+                                : (root.themeManager ? root.themeManager.values["chat.status_unread"] : "#526D85")
 
                             anchors {
                                 right: parent.right
@@ -1018,6 +1057,8 @@ Item {
                             }
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 id: avatarUnreadBadgeText
 
                                 anchors.centerIn: parent
@@ -1026,9 +1067,9 @@ Item {
                                     ? "99+"
                                     : String(entryUnreadCount)
 
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.bold: true
-                                font.pixelSize: units.gu(1.15)
+                                font.pixelSize: units.gu(1.15 * root.themeTextScale)
                             }
                         }
 
@@ -1051,10 +1092,14 @@ Item {
                         spacing: units.gu(0.5)
 
                         Text {
+
+                            font.family: root.themeHeadingFontFamily
                             width: parent.width
 
                             text: entryName
-                            color: "white"
+                            color: root.selectedRoom === entryName && entryRowType !== "space"
+                                   ? (root.themeManager ? root.themeManager.values["navigation.selected_text"] : "white")
+                                   : (root.themeManager ? root.themeManager.values["navigation.text"] : "white")
 
                             font.bold: true
                             font.pixelSize:
@@ -1087,7 +1132,7 @@ Item {
                                            ? units.gu(1.8) : 0
                                     height: width
                                     radius: width / 2
-                                    color: "#ff354f"
+                                    color: (root.themeManager ? root.themeManager.values["chat.call_joined_indicator"] : "#FF354F")
                                     opacity: 0.16
                                     visible: entryCallJoinedByMe
                                 }
@@ -1098,7 +1143,7 @@ Item {
                                            ? units.gu(1.35) : 0
                                     height: width
                                     radius: width / 2
-                                    color: "#ff354f"
+                                    color: (root.themeManager ? root.themeManager.values["chat.call_joined_indicator"] : "#FF354F")
                                     opacity: 0.28
                                     visible: entryCallJoinedByMe
                                 }
@@ -1111,18 +1156,20 @@ Item {
                                     height: width
                                     radius: width / 2
                                     color: entryCallJoinedByMe
-                                           ? "#ff354f" : "#35c759"
+                                           ? (root.themeManager ? root.themeManager.values["chat.call_joined_indicator"] : "#FF354F") : (root.themeManager ? root.themeManager.values["chat.call_ongoing_indicator"] : "#35C759")
                                 }
                             }
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 width: parent.width -
                                        (entryHasOngoingCall
                                         ? units.gu(1.5)
                                         : 0)
 
                                 text: entryPreview
-                                color: "#9aabba"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#9aabba"
 
                                 font.pixelSize:
                                     entryDepth === 0

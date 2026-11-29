@@ -1,32 +1,49 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.3
+import Ubuntu.Content 1.1
 
-Item {
+Flickable {
     id: root
 
+    contentWidth: width
+    contentHeight: securityContent.implicitHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+
+
+    property var themeManager
     property var backend
 
     property bool dangerZoneExpanded: false
 
-    readonly property color pageColor: "#101820"
-    readonly property color panelColor: "#1b2935"
-    readonly property color raisedColor: "#223342"
-    readonly property color accentColor: "#a78bfa"
-    readonly property color primaryText: "#f4f6f8"
-    readonly property color secondaryText: "#a8b7c5"
-    readonly property color primaryButtonColor: "#8069c4"
-    readonly property color secondaryButtonColor: "#385267"
-    readonly property color verificationButtonColor: "#286b65"
-    readonly property color dangerButtonColor: "#854653"
-    readonly property color cancelButtonColor: "#344451"
+    readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property color primaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+    readonly property color secondaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_secondary"] : "#385267"
+    readonly property color verificationButtonColor: root.themeManager ? root.themeManager.values["settings.button_success"] : "#286B65"
+    readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
+    readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
 
-    implicitHeight: securityContent.height
 
     property var matrixDevices: []
     property bool matrixDevicesLoading: false
     property string matrixDevicesError: ""
     property string deviceActionMessage: ""
+    property var keyTransfer: null
+    property string keyExportPath: ""
+    property string keyImportUrl: ""
+    property bool keyExportDialogVisible: false
+    property bool keyImportDialogVisible: false
+    property bool keyImportPickerVisible: false
+    property bool keyExportPickerVisible: false
+    property bool keyTransferBusy: false
+    property string keyTransferMessage: ""
+    property string keyTransferError: ""
 
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
@@ -94,10 +111,10 @@ Item {
 
     function deviceVerificationColour(device) {
         if (device.is_verified === true)
-            return "#70d69b"
+            return root.themeManager ? root.themeManager.values["settings.status_success"] : "#70D69B"
 
         if (device.is_verified === false)
-            return "#e5b96f"
+            return root.themeManager ? root.themeManager.values["settings.status_warning"] : "#E5B96F"
 
         return root.secondaryText
     }
@@ -267,7 +284,7 @@ Item {
 
     Column {
         id: securityContent
-        width: parent.width
+        width: root.width
         spacing: units.gu(1)
 
                         // PRIVACY AND SECURITY
@@ -276,6 +293,7 @@ Item {
                             spacing: units.gu(1)
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 text: "BACKGROUND ACTIVITY"
                                 color: root.accentColor
                                 font.pixelSize: units.gu(1.4)
@@ -298,6 +316,7 @@ Item {
                                     spacing: units.gu(1)
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Allow Astro to run in the background"
                                         color: root.primaryText
@@ -307,6 +326,7 @@ Item {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Prevent Ubuntu Touch from suspending Astro when you switch apps or turn off the screen. This may increase battery and data usage."
                                         color: root.secondaryText
@@ -315,6 +335,7 @@ Item {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Background permission is managed by Ubuntu Touch. Check its current state in UT Tweak Tool."
                                         color: root.secondaryText
@@ -323,9 +344,10 @@ Item {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         id: utTweaksLink
                                         text: "Open UT Tweak Tool"
-                                        color: "#8ecbff"
+                                        color: root.themeManager ? root.themeManager.values["settings.status_info"] : "#8ECBFF"
                                         font.pixelSize: units.gu(1.45)
                                         font.underline: true
 
@@ -354,12 +376,14 @@ Item {
                                     spacing: units.gu(0.5)
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         text: "Encrypted Astro storage"
                                         color: root.primaryText
                                         font.pixelSize: units.gu(1.8)
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Lock your local storage to secure your Astro data."
                                         color: root.secondaryText
@@ -386,13 +410,81 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 text: "MATRIX SECURITY"
                                 color: root.accentColor
                                 font.pixelSize: units.gu(1.4)
                                 font.bold: true
                             }
 
+                            Rectangle {
+                                width: parent.width
+                                height: keyTransferCard.implicitHeight + units.gu(4)
+                                radius: units.gu(1.5)
+                                color: root.panelColor
+                                Column {
+                                    id: keyTransferCard
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text {
+                                        width: parent.width
+                                        text: "ROOM ENCRYPTION DATA"
+                                        color: root.primaryText
+                                        font.pixelSize: units.gu(1.8)
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        text: "Import a password-protected copy of your Matrix room keys to decrypt historical messages, or export your current keys for safekeeping and transfer to another device."
+                                        color: root.secondaryText
+                                        font.pixelSize: units.gu(1.4)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    Button {
+                                        width: parent.width
+                                        text: "Import encryption data"
+                                        color: root.primaryButtonColor
+                                        enabled: !root.keyTransferBusy
+                                        onClicked: { root.keyTransferError = ""; root.keyTransferMessage = ""; root.keyImportPickerVisible = true }
+                                    }
+                                    Button {
+                                        width: parent.width
+                                        text: "Export encryption data"
+                                        color: root.secondaryButtonColor
+                                        enabled: !root.keyTransferBusy
+                                        onClicked: {
+                                            root.keyExportPath = root.backend ? root.backend.matrixRoomKeyExportPath() : ""
+                                            root.keyTransferError = ""
+                                            keyExportPassword.text = ""
+                                            keyExportPasswordConfirm.text = ""
+                                            root.keyExportDialogVisible = root.keyExportPath !== ""
+                                            if (root.keyExportPath === "") root.keyTransferError = "Could not prepare an export file location."
+                                        }
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        visible: root.keyTransferMessage !== ""
+                                        text: root.keyTransferMessage
+                                        color: root.accentColor
+                                        font.pixelSize: units.gu(1.35)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        visible: root.keyTransferError !== ""
+                                        text: root.keyTransferError
+                                        color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
+                                        font.pixelSize: units.gu(1.35)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                            }
+
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "CHAT ENCRYPTION TRUST"
                                 color: root.primaryText
@@ -401,6 +493,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "Astro shares encrypted-room keys only with devices signed by their owner's cross-signing identity. Incoming encrypted messages can be decrypted regardless of the sender device's cross-signing trust status. Your own Astro device must also be cross-signed before it can send encrypted-room messages."
                                 color: root.secondaryText
@@ -408,7 +501,85 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
 
+                            Rectangle {
+                                width: parent.width
+                                height: verifiedRecipientInfo.implicitHeight +
+                                        units.gu(4)
+                                radius: units.gu(1.5)
+                                color: root.panelColor
+
+                                Column {
+                                    id: verifiedRecipientInfo
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: units.gu(2)
+                                    spacing: units.gu(1)
+
+                                    Row {
+                                        width: parent.width
+                                        spacing: units.gu(1)
+
+                                        Column {
+                                            width: parent.width - verifiedRecipientSwitch.width - units.gu(1)
+                                            spacing: units.gu(0.4)
+
+                                            Text {
+                                                width: parent.width
+                                                text: "Only send to verified users"
+                                                color: root.primaryText
+                                                font.family: root.themeManager
+                                                            ? root.themeManager.values["text.font_family"]
+                                                            : "Ubuntu"
+                                                font.pixelSize: units.gu(1.7)
+                                                font.bold: true
+                                                wrapMode: Text.WordWrap
+                                            }
+
+                                            Text {
+                                                width: parent.width
+                                                text: "In encrypted rooms, share decryption keys only with devices trusted through verification. Unverified members and devices will not be able to read new messages."
+                                                color: root.secondaryText
+                                                font.family: root.themeManager
+                                                            ? root.themeManager.values["text.font_family"]
+                                                            : "Ubuntu"
+                                                font.pixelSize: units.gu(1.35)
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        Switch {
+                                            id: verifiedRecipientSwitch
+                                            checked: root.backend
+                                                     ? root.backend.onlySendToVerifiedUsers
+                                                     : false
+
+                                            onCheckedChanged: {
+                                                if (root.backend &&
+                                                        checked !== root.backend.onlySendToVerifiedUsers) {
+                                                    root.backend.setOnlySendToVerifiedUsers(checked)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Changes take effect after you reconnect to your Matrix account."
+                                        color: root.themeManager
+                                               ? root.themeManager.values["settings.status_info"]
+                                               : "#8ECBFF"
+                                        font.family: root.themeManager
+                                                    ? root.themeManager.values["text.font_family"]
+                                                    : "Ubuntu"
+                                        font.pixelSize: units.gu(1.3)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                            }
+
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "REGISTERED DEVICES"
                                 color: root.primaryText
@@ -417,6 +588,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "Sessions registered to your Matrix account. Last-seen information does not indicate whether a device is currently online."
                                 color: root.secondaryText
@@ -436,6 +608,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: root.matrixDevicesLoading
                                 text: "Retrieving registered devices…"
@@ -444,15 +617,17 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: root.matrixDevicesError !== ""
                                 text: root.matrixDevicesError
-                                color: "#ff8585"
+                                color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
                                 font.pixelSize: units.gu(1.4)
                                 wrapMode: Text.WordWrap
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: !root.matrixDevicesLoading &&
                                          root.matrixDevicesError === "" &&
@@ -482,6 +657,7 @@ Item {
                                         spacing: units.gu(0.7)
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: modelData.display_name ||
                                                   modelData.device_id
@@ -492,6 +668,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: modelData.device_id
                                             color: root.secondaryText
@@ -500,6 +677,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: modelData.is_current
                                                   ? "Current Astro session"
@@ -509,6 +687,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: root.deviceVerificationStatus(
                                                       modelData)
@@ -519,6 +698,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: root.formatDeviceLastSeen(
                                                       modelData.last_seen_ts)
@@ -567,6 +747,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: root.deviceActionMessage !== ""
                                 text: root.deviceActionMessage
@@ -600,12 +781,13 @@ Item {
                                 Button {
                                     width: parent.width
                                     text: "Delete Everything"
-                                    color: "#000000"
+                                    color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
 
                                     onClicked: resetOverlay.visible = true
                                 }
 
                                 Text {
+                                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                     width: parent.width
                                     text: "Permanently deletes encrypted Astro storage, your Matrix session and local Matrix data."
                                     color: root.secondaryText
@@ -621,7 +803,7 @@ Item {
         id: resetOverlay
 
         anchors.fill: parent
-        color: "#000000"
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
         opacity: 0.78
         visible: false
         z: 100
@@ -639,7 +821,7 @@ Item {
         anchors.centerIn: parent
         radius: units.gu(2)
         color: root.panelColor
-        border.color: "#596a78"
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
         border.width: 1
         visible: resetOverlay.visible
         z: 101
@@ -650,6 +832,7 @@ Item {
             spacing: units.gu(2)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Delete all Astro data?"
                 color: root.primaryText
@@ -660,9 +843,10 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "This will permanently delete your encrypted Astro storage, Matrix session and local Matrix data. You will need to sign in again.\n\nThis action cannot be undone."
-                color: "#c4ced6"
+                color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.7)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -701,7 +885,7 @@ Item {
         id: deviceRevocationOverlay
 
         anchors.fill: parent
-        color: "#000000"
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
         opacity: 0.78
         visible: false
         z: 110
@@ -719,7 +903,7 @@ Item {
         anchors.centerIn: parent
         radius: units.gu(2)
         color: root.panelColor
-        border.color: "#596a78"
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
         border.width: 1
         visible: deviceRevocationOverlay.visible
         z: 111
@@ -730,6 +914,7 @@ Item {
             spacing: units.gu(2)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Sign out this device?"
                 color: root.primaryText
@@ -740,17 +925,19 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "This will sign out " +
                       root.devicePendingRevocationName +
                       " from your Matrix account. The device will need to sign in again."
-                color: "#c4ced6"
+                color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.6)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "MATRIX ACCOUNT PASSWORD"
                 color: root.secondaryText
@@ -770,10 +957,11 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 visible: root.deviceRevocationError !== ""
                 text: root.deviceRevocationError
-                color: "#ff8585"
+                color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
                 font.pixelSize: units.gu(1.4)
                 wrapMode: Text.WordWrap
             }
@@ -813,7 +1001,7 @@ Item {
     Rectangle {
         id: deviceRenameOverlay
         anchors.fill: parent
-        color: "#000000"
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
         opacity: 0.78
         visible: false
         z: 120
@@ -829,7 +1017,7 @@ Item {
         anchors.centerIn: parent
         radius: units.gu(2)
         color: root.panelColor
-        border.color: "#596a78"
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
         border.width: 1
         visible: deviceRenameOverlay.visible
         z: 121
@@ -840,6 +1028,7 @@ Item {
             spacing: units.gu(2)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Rename Matrix device"
                 color: root.primaryText
@@ -850,9 +1039,10 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Choose a display name for this registered session."
-                color: "#c4ced6"
+                color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.6)
                 wrapMode: Text.WordWrap
             }
@@ -866,10 +1056,11 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 visible: root.deviceRenameError !== ""
                 text: root.deviceRenameError
-                color: "#ff8585"
+                color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
                 font.pixelSize: units.gu(1.4)
                 wrapMode: Text.WordWrap
             }
@@ -903,4 +1094,190 @@ Item {
         }
     }
 
+    ContentPeerPicker {
+        id: keyImportPeerPicker
+        anchors.fill: parent
+        visible: root.keyImportPickerVisible
+        z: 300
+        showTitle: true
+        headerText: "Import Matrix encryption data"
+        contentType: ContentType.Documents
+        handler: ContentHandler.Source
+        onPeerSelected: {
+            peer.selectionType = ContentTransfer.Single
+            root.keyTransfer = peer.request()
+            root.keyImportPickerVisible = false
+        }
+        onCancelPressed: root.keyImportPickerVisible = false
+    }
+
+    ContentPeerPicker {
+        id: keyExportPeerPicker
+        anchors.fill: parent
+        visible: root.keyExportPickerVisible
+        z: 300
+        showTitle: true
+        headerText: "Save Matrix encryption data"
+        contentType: ContentType.All
+        handler: ContentHandler.Destination
+        onPeerSelected: {
+            peer.selectionType = ContentTransfer.Single
+            root.keyTransfer = peer.request()
+            root.keyExportPickerVisible = false
+        }
+        onCancelPressed: {
+            root.keyExportPickerVisible = false
+            if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+        }
+    }
+
+    ContentTransferHint {
+        anchors.fill: parent
+        activeTransfer: root.keyTransfer
+        z: 310
+    }
+
+    Component { id: keyExportContentItem; ContentItem {} }
+
+    Connections {
+        target: root.keyTransfer
+        onStateChanged: {
+            if (!root.keyTransfer) return
+            if (root.keyTransfer.direction === ContentTransfer.Import && root.keyTransfer.state === ContentTransfer.Charged) {
+                var items = root.keyTransfer.items
+                if (!items || items.length === 0) {
+                    root.keyTransferError = "No encryption-data file was selected."
+                    root.keyTransfer.finalize()
+                    root.keyTransfer = null
+                    return
+                }
+                root.keyImportUrl = items[0].url.toString()
+                keyImportPassword.text = ""
+                root.keyImportDialogVisible = true
+            } else if (root.keyTransfer.direction === ContentTransfer.Export && root.keyTransfer.state === ContentTransfer.InProgress) {
+                root.keyTransfer.items = [keyExportContentItem.createObject(root, { "url": "file://" + root.keyExportPath })]
+                root.keyTransfer.state = ContentTransfer.Charged
+            } else if (root.keyTransfer.state === ContentTransfer.Collected) {
+                root.keyTransfer.finalize()
+                root.keyTransfer = null
+                root.keyTransferBusy = false
+                root.keyTransferMessage = "Encryption data exported successfully."
+                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+            } else if (root.keyTransfer.state === ContentTransfer.Aborted) {
+                root.keyTransfer = null
+                root.keyTransferBusy = false
+                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+            }
+        }
+    }
+
+    Connections {
+        target: root.backend
+        onMatrixRoomKeysExported: {
+            root.keyTransferBusy = false
+            if (error !== "") {
+                root.keyTransferError = error
+                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+                return
+            }
+            root.keyTransferError = ""
+            root.keyExportDialogVisible = false
+            root.keyExportPickerVisible = true
+            root.keyTransferMessage = "Choose where to save the encrypted key file."
+        }
+        onMatrixRoomKeysImported: {
+            root.keyTransferBusy = false
+            root.keyImportDialogVisible = false
+            if (root.keyTransfer) { root.keyTransfer.finalize(); root.keyTransfer = null }
+            if (error !== "") { root.keyTransferError = error; return }
+            root.keyTransferError = ""
+            root.keyTransferMessage = "Imported " + imported + " of " + total + " room keys. Previously known keys were left intact."
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.keyExportDialogVisible || root.keyImportDialogVisible
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
+        opacity: 0.94
+        z: 400
+        MouseArea { anchors.fill: parent }
+    }
+
+    Rectangle {
+        width: Math.min(parent.width - units.gu(6), units.gu(58))
+        height: keyPasswordDialog.implicitHeight + units.gu(6)
+        anchors.centerIn: parent
+        radius: units.gu(2)
+        color: root.panelColor
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
+        border.width: 1
+        visible: root.keyExportDialogVisible || root.keyImportDialogVisible
+        z: 401
+        Column {
+            id: keyPasswordDialog
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: units.gu(3)
+            spacing: units.gu(2)
+            Text {
+                width: parent.width
+                text: root.keyExportDialogVisible ? "Protect encryption-data export" : "Unlock encryption-data file"
+                color: root.primaryText
+                font.pixelSize: units.gu(2.2)
+                font.bold: true
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                text: root.keyExportDialogVisible ? "Choose a strong password. You will need it to import the file on another device." : "Enter the password used when this encryption-data file was exported."
+                color: root.secondaryText
+                font.pixelSize: units.gu(1.45)
+                wrapMode: Text.WordWrap
+            }
+            TextField { id: keyExportPassword; width: parent.width; visible: root.keyExportDialogVisible; placeholderText: "Export password"; echoMode: TextInput.Password; enabled: !root.keyTransferBusy }
+            TextField { id: keyExportPasswordConfirm; width: parent.width; visible: root.keyExportDialogVisible; placeholderText: "Confirm export password"; echoMode: TextInput.Password; enabled: !root.keyTransferBusy }
+            TextField { id: keyImportPassword; width: parent.width; visible: root.keyImportDialogVisible; placeholderText: "File password"; echoMode: TextInput.Password; enabled: !root.keyTransferBusy }
+            Text { width: parent.width; visible: root.keyTransferError !== ""; text: root.keyTransferError; color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
+            Button {
+                width: parent.width
+                text: root.keyTransferBusy ? (root.keyExportDialogVisible ? "Exporting…" : "Importing…") : (root.keyExportDialogVisible ? "Create encrypted export" : "Import room keys")
+                color: root.primaryButtonColor
+                enabled: !root.keyTransferBusy && (root.keyExportDialogVisible ? keyExportPassword.text.length >= 8 && keyExportPasswordConfirm.text.length >= 8 : keyImportPassword.text.length > 0)
+                onClicked: {
+                    if (root.keyExportDialogVisible) {
+                        if (keyExportPassword.text !== keyExportPasswordConfirm.text) { root.keyTransferError = "The passwords do not match."; return }
+                        root.keyTransferBusy = true
+                        var password = keyExportPassword.text
+                        keyExportPassword.text = ""
+                        keyExportPasswordConfirm.text = ""
+                        root.backend.exportMatrixRoomKeys(root.keyExportPath, password)
+                        password = ""
+                    } else {
+                        root.keyTransferBusy = true
+                        var importPassword = keyImportPassword.text
+                        keyImportPassword.text = ""
+                        root.backend.importMatrixRoomKeys(root.keyImportUrl, importPassword)
+                        importPassword = ""
+                    }
+                }
+            }
+            Button {
+                width: parent.width
+                text: "Cancel"
+                color: root.cancelButtonColor
+                enabled: !root.keyTransferBusy
+                onClicked: {
+                    root.keyExportDialogVisible = false
+                    root.keyImportDialogVisible = false
+                    keyExportPassword.text = ""
+                    keyExportPasswordConfirm.text = ""
+                    keyImportPassword.text = ""
+                    root.keyTransferError = ""
+                    if (root.keyTransfer) { root.keyTransfer.finalize(); root.keyTransfer = null }
+                }
+            }
+        }
+    }
 }

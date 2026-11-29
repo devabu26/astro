@@ -1,0 +1,244 @@
+use super::*;
+
+impl MatrixClientManager {
+    pub fn devices_json(&self) -> Result<String, String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            let user_id = client
+                .user_id()
+                .ok_or_else(|| "Matrix user ID is unavailable".to_string())?;
+
+            let current_device_id = client.device_id().map(ToString::to_string);
+
+            let response = client
+                .devices()
+                .await
+                .map_err(|error| format!("Could not retrieve Matrix devices: {error}"))?;
+
+            let mut devices = Vec::with_capacity(response.devices.len());
+
+            for session in response.devices {
+                let device_id = session.device_id.to_string();
+
+                let is_verified = client
+                    .encryption()
+                    .get_device(user_id, &session.device_id)
+                    .await
+                    .map_err(|error| {
+                        format!(
+                            "Could not retrieve encryption status for device {device_id}: {error}"
+                        )
+                    })?
+                    .map(|device| device.is_verified());
+
+                devices.push(serde_json::json!({
+                    "device_id": device_id,
+                    "display_name": session.display_name,
+                    "is_current": current_device_id.as_deref() == Some(device_id.as_str()),
+                    "is_verified": is_verified,
+                    "last_seen_ts": session.last_seen_ts
+                }));
+            }
+
+            Ok(serde_json::json!({
+                "devices": devices
+            })
+            .to_string())
+        })
+    }
+
+    /// Start the continuous Matrix sync task if it is not already running.
+
+    pub fn rename_device(&self, device_id: &str, display_name: &str) -> Result<(), String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        if device_id.trim().is_empty() {
+            return Err("Device ID is empty".to_string());
+        }
+
+        let display_name = display_name.trim().to_owned();
+
+        if display_name.is_empty() {
+            return Err("Device name cannot be empty".to_string());
+        }
+
+        let device_id: matrix_sdk::ruma::OwnedDeviceId = device_id.into();
+
+        self.runtime.block_on(async move {
+            client
+                .rename_device(&device_id, &display_name)
+                .await
+                .map(|_| ())
+                .map_err(|error| format!("Could not rename Matrix device: {error}"))
+        })
+    }
+
+
+    /// Discover whether the homeserver advertises OAuth account management
+    /// with support for deleting a specific device.
+    ///
+    /// Returns:
+    /// - Ok(Some(url)): open this URL to manage the selected device.
+    /// - Ok(None): use the legacy Matrix UIAA deletion flow.
+    /// - Err(message): discovery failed; do not guess a fallback route.
+
+    pub fn device_management_url(
+        &self,
+        device_id: &str,
+    ) -> Result<Option<String>, String> {
+        use matrix_sdk::ruma::api::client::discovery::get_authorization_server_metadata::v1::{
+            AccountManagementAction,
+            AccountManagementActionData,
+            DeviceDeleteData,
+            Request,
+        };
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        if device_id.trim().is_empty() {
+            return Err("Device ID is empty".to_string());
+        }
+
+        if client.device_id().map(|id| id.as_str()) == Some(device_id) {
+            return Err("Astro cannot sign out the current device".to_string());
+        }
+
+        let device_id: matrix_sdk::ruma::OwnedDeviceId = device_id.into();
+
+        self.runtime.block_on(async move {
+            let response = match client.send(Request::new()).await {
+                Ok(response) => response,
+                Err(error) => {
+                    // An unsupported endpoint means this is a legacy server.
+                    if error.as_client_api_error()
+                        .is_some_and(|api_error| api_error.is_endpoint_not_implemented())
+                    {
+                        return Ok(None);
+                    }
+
+                    return Err(format!(
+                        "Could not discover homeserver account-management support: {error}"
+                    ));
+                }
+            };
+
+            let metadata = response.metadata.deserialize()
+                .map_err(|error| format!(
+                    "Could not read homeserver authorization metadata: {error}"
+                ))?;
+
+            // Only use the web-management route when device deletion is
+            // explicitly advertised (stable or its recognised unstable alias).
+            if !metadata.is_account_management_action_supported(
+                &AccountManagementAction::DeviceDelete
+            ) {
+                return Ok(None);
+            }
+
+            let action = AccountManagementActionData::DeviceDelete(
+                DeviceDeleteData::new(&device_id)
+            );
+
+            let url = metadata.account_management_url_with_action(action)
+                .ok_or_else(|| {
+                    "Homeserver advertises device deletion but has no account-management URL."
+                        .to_string()
+                })?;
+
+            Ok(Some(url.to_string()))
+        })
+    }
+
+
+    /// Sign out another registered Matrix device using UIAA password authentication.
+
+    pub fn revoke_device(&self, device_id: &str, password: &str) -> Result<(), String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        if device_id.trim().is_empty() {
+            return Err("Device ID is empty".to_string());
+        }
+
+        if password.is_empty() {
+            return Err("Account password is required".to_string());
+        }
+
+        if client.device_id().map(|id| id.as_str()) == Some(device_id) {
+            return Err("Astro cannot sign out the current device".to_string());
+        }
+
+        let user_id = client
+            .user_id()
+            .ok_or_else(|| "Matrix user ID is unavailable".to_string())?
+            .to_string();
+
+        let device_id: matrix_sdk::ruma::OwnedDeviceId = device_id.into();
+        let password = password.to_owned();
+
+        self.runtime.block_on(async move {
+            // Use the single-device DELETE endpoint.
+            let request = delete_device::v3::Request::new(device_id.clone());
+
+            // First request obtains the homeserver's UIAA challenge.
+            match client.send(request).await {
+                Ok(_) => Ok(()),
+                Err(error) => {
+                    let info = error
+                        .as_uiaa_response()
+                        .ok_or_else(|| format!("Could not start device sign-out: {error}"))?;
+
+                    // Check whether a flow can be completed using the
+                    // password stage and any stages already completed.
+                    let password_flow_available = info.flows.iter().any(|flow| {
+                        flow.stages
+                            .iter()
+                            .any(|stage| stage == &uiaa::AuthType::Password)
+                            && flow.stages.iter().all(|stage| {
+                                stage == &uiaa::AuthType::Password
+                                    || info.completed.iter().any(|completed| completed == stage)
+                            })
+                    });
+
+                    if !password_flow_available {
+                        return Err("This homeserver requires an authentication method \
+                             that Astro does not currently support for device sign-out."
+                            .to_string());
+                    }
+
+                    let session = info.session.clone().ok_or_else(|| {
+                        "The homeserver did not provide a UIAA session.".to_string()
+                    })?;
+
+                    let mut auth = uiaa::Password::new(
+                        uiaa::UserIdentifier::Matrix(uiaa::MatrixUserIdentifier::new(user_id)),
+                        password,
+                    );
+
+                    auth.session = Some(session);
+
+                    let mut request = delete_device::v3::Request::new(device_id);
+
+                    request.auth = Some(uiaa::AuthData::Password(auth));
+
+                    client
+                        .send(request)
+                        .await
+                        .map(|_| ())
+                        .map_err(|error| format!("Could not sign out device: {error}"))
+                }
+            }
+        })
+    }
+
+}

@@ -1,0 +1,590 @@
+use super::*;
+
+use matrix_sdk::ruma::api::client::room::create_room::v3::{Request as CreateRoomRequest, RoomPreset};
+use matrix_sdk::ruma::events::{room::encryption::RoomEncryptionEventContent, InitialStateEvent};
+use matrix_sdk::ruma::UserId;
+
+impl MatrixClientManager {
+    pub fn create_direct_chat(
+        &self,
+        user_id: &str,
+        encrypted: bool,
+    ) -> Result<String, String> {
+        let parsed_user_id = UserId::parse(user_id.trim())
+            .map_err(|error| format!("Invalid Matrix username. Use a full ID such as @alice:example.org: {error}"))?;
+
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            let mut request = CreateRoomRequest::new();
+            request.invite = vec![parsed_user_id];
+            request.is_direct = true;
+            request.preset = Some(RoomPreset::TrustedPrivateChat);
+
+            if encrypted {
+                request.initial_state.push(
+                    InitialStateEvent::with_empty_state_key(
+                        RoomEncryptionEventContent::with_recommended_defaults(),
+                    )
+                    .to_raw_any(),
+                );
+            }
+
+            let room = client
+                .create_room(request)
+                .await
+                .map_err(|error| format!("Could not create direct chat: {error}"))?;
+
+            Ok(room.room_id().to_string())
+        })
+    }
+
+    /// Leave a Matrix room and remove the user's membership.
+    pub fn leave_room(&self, room_id: &str) -> Result<(), String> {
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            room.leave().await
+                .map_err(|error| format!("Could not leave Matrix room: {error}"))
+        })?;
+
+        Ok(())
+    }
+
+    pub fn send_room_message(&self, room_id: &str, message: &str) -> Result<String, String> {
+        if message.trim().is_empty() {
+            return Err("Message must not be empty".into());
+        }
+
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+
+        let room = client
+            .get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let content = RoomMessageEventContent::text_plain(message.to_owned());
+
+            let response = room
+                .send(content)
+                .await
+                .map_err(|error| format!("Could not send Matrix message: {error}"))?;
+
+            Ok(response.response.event_id.to_string())
+        })
+    }
+
+
+    /// Send a plain-text reply to an existing room timeline event.
+
+    pub fn send_room_reply(
+        &self,
+        room_id: &str,
+        event_id: &str,
+        message: &str,
+    ) -> Result<(), String> {
+        if message.trim().is_empty() {
+            return Err("Reply must not be empty".into());
+        }
+
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(event_id)
+            .map_err(|error| format!("Invalid Matrix event ID: {error}"))?;
+
+        let timeline = self
+            .timelines
+            .get(room_id)
+            .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let content =
+                RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
+
+            timeline
+                .send_reply(content, parsed_event_id)
+                .await
+                .map(|_| ())
+                .map_err(|error| format!("Could not send Matrix reply: {error}"))
+        })
+    }
+
+    /// Edit an existing plain-text room message.
+
+    pub fn edit_room_message(
+        &self,
+        room_id: &str,
+        event_id: &str,
+        message: &str,
+    ) -> Result<(), String> {
+        if message.trim().is_empty() {
+            return Err("Edited message must not be empty".into());
+        }
+
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(event_id)
+            .map_err(|error| format!("Invalid Matrix event ID: {error}"))?;
+
+        let timeline = self
+            .timelines
+            .get(room_id)
+            .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
+
+        let item_id = TimelineEventItemId::EventId(parsed_event_id);
+        let content =
+            RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
+
+        self.runtime.block_on(async {
+            timeline
+                .edit(&item_id, EditedContent::RoomMessage(content))
+                .await
+                .map_err(|error| format!("Could not edit Matrix message: {error}"))
+        })
+    }
+
+    /// Redact an existing room timeline event.
+
+    pub fn redact_room_event(
+        &self,
+        room_id: &str,
+        event_id: &str,
+    ) -> Result<(), String> {
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(event_id)
+            .map_err(|error| format!("Invalid Matrix event ID: {error}"))?;
+
+        let timeline = self
+            .timelines
+            .get(room_id)
+            .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
+
+        let item_id = TimelineEventItemId::EventId(parsed_event_id);
+
+        self.runtime.block_on(async {
+            timeline
+                .redact(&item_id, None)
+                .await
+                .map_err(|error| format!("Could not redact Matrix event: {error}"))
+        })
+    }
+
+    /// Upload and send an attachment to a Matrix room.
+    ///
+    /// The SDK selects the appropriate media event type and handles
+    /// encrypted media automatically for encrypted rooms.
+
+    pub fn send_room_attachment(
+        &self,
+        room_id: &str,
+        file_path: &str,
+        content_type: &str,
+        caption: &str,
+        progress_callback: Option<extern "C" fn(*mut c_void, usize, usize)>,
+        progress_context: *mut c_void,
+    ) -> Result<String, String> {
+        const MAX_ATTACHMENT_SIZE: u64 = 256 * 1024 * 1024;
+
+        if file_path.trim().is_empty() {
+            return Err("Attachment file path must not be empty".into());
+        }
+
+        if content_type.trim().is_empty() {
+            return Err("Attachment MIME type must not be empty".into());
+        }
+
+        let path = Path::new(file_path);
+
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .filter(|name| !name.is_empty())
+            .ok_or_else(|| "Could not determine attachment filename".to_string())?
+            .to_owned();
+
+        let metadata = fs::metadata(path)
+            .map_err(|error| format!("Could not inspect attachment: {error}"))?;
+
+        if !metadata.is_file() {
+            return Err("Attachment path is not a regular file".into());
+        }
+
+        if metadata.len() == 0 {
+            return Err("Attachment file is empty".into());
+        }
+
+        if metadata.len() > MAX_ATTACHMENT_SIZE {
+            return Err("Attachment exceeds the 256 MiB upload limit".into());
+        }
+
+        let content_type: mime::Mime = content_type
+            .parse()
+            .map_err(|error| format!("Invalid attachment MIME type: {error}"))?;
+
+        let data = fs::read(path)
+            .map_err(|error| format!("Could not read attachment: {error}"))?;
+
+        if data.is_empty() {
+            return Err("Attachment file is empty".into());
+        }
+
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+
+        let room = client
+            .get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        let caption = if caption.trim().is_empty() {
+            None
+        } else {
+            Some(TextMessageEventContent::plain(caption.to_owned()))
+        };
+
+        let config = matrix_sdk::attachment::AttachmentConfig::new()
+            .caption(caption);
+
+        let progress = SharedObservable::new(
+            TransmissionProgress::default()
+        );
+
+        let mut subscriber = progress.subscribe();
+        let send_progress = progress.clone();
+
+        let send_future = async move {
+            room.send_attachment(
+                file_name,
+                &content_type,
+                data,
+                config,
+            )
+            .with_send_progress_observable(send_progress)
+            .await
+        };
+
+        let result = self.runtime.block_on(async {
+            tokio::pin!(send_future);
+
+            loop {
+                tokio::select! {
+                    result = &mut send_future => {
+                        break result;
+                    }
+
+                    update = subscriber.next() => {
+                        if let Some(update) = update {
+                            if let Some(callback) = progress_callback {
+                                callback(
+                                    progress_context,
+                                    update.current,
+                                    update.total,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        result
+            .map(|response| response.event_id.to_string())
+            .map_err(|error| {
+                format!("Could not upload and send attachment: {error}")
+            })
+    }
+
+    /// Toggle a Matrix reaction on an existing room timeline event.
+    ///
+    /// Returns true when added and false when removed.
+
+    pub fn toggle_room_reaction(
+        &self,
+        room_id: &str,
+        event_id: &str,
+        reaction_key: &str,
+    ) -> Result<bool, String> {
+        if reaction_key.is_empty() {
+            return Err("Reaction key must not be empty".into());
+        }
+
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(event_id)
+            .map_err(|error| format!("Invalid Matrix event ID: {error}"))?;
+
+        let timeline = self
+            .timelines
+            .get(room_id)
+            .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
+
+        let item_id = TimelineEventItemId::EventId(parsed_event_id);
+
+        self.runtime.block_on(async {
+            timeline
+                .toggle_reaction(&item_id, reaction_key)
+                .await
+                .map_err(|error| format!("Could not toggle Matrix reaction: {error}"))
+        })
+    }
+
+    pub fn thumbnail(
+        &self,
+        source: matrix_sdk::ruma::events::room::MediaSource,
+        width: u32,
+        height: u32,
+    ) -> Result<Vec<u8>, String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            let media = MediaManager::new(client);
+
+            media.thumbnail(source, width, height).await
+        })
+    }
+
+    pub fn image(
+        &self,
+        source: matrix_sdk::ruma::events::room::MediaSource,
+    ) -> Result<Vec<u8>, String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            let media = MediaManager::new(client);
+            media.image(source).await
+        })
+    }
+
+    pub fn video(
+        &self,
+        source: matrix_sdk::ruma::events::room::MediaSource,
+    ) -> Result<Vec<u8>, String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            let media = MediaManager::new(client);
+            media.video(source).await
+        })
+    }
+
+    pub fn register_push_token(&self, push_token: &str, privacy_level: &str) -> Result<(), String> {
+        if push_token.is_empty() {
+            return Err("Ubuntu push token must not be empty".to_string());
+        }
+
+        let privacy_level = match privacy_level {
+            "sender_room" | "full_message" | "private" => privacy_level,
+            _ => "sender_room",
+        };
+
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        let pusher = PusherInit {
+            ids: PusherIds::new(push_token.to_owned(), "astro.madabu_astro".to_owned()),
+            app_display_name: "Astro".to_owned(),
+            kind: {
+                let mut http_data = HttpPusherData::new(
+                    "https://astro-push-gateway.devabu.workers.dev/_matrix/push/v1/notify".to_owned(),
+                );
+
+                http_data.data.insert(
+                    "privacy_level".to_owned(),
+                    serde_json::Value::String(privacy_level.to_owned()),
+                );
+
+                PusherKind::Http(http_data)
+            },
+            lang: "en".to_owned(),
+            device_display_name: "Astro on Ubuntu Touch".to_owned(),
+            profile_tag: None,
+        };
+
+        self.runtime.block_on(async {
+            // Remove the previous Astro pusher ID used before the Ubuntu
+            // PushClient app ID was aligned with the package hook ID.
+            let legacy_ids = PusherIds::new(
+                push_token.to_owned(),
+                "astro.madabu".to_owned(),
+            );
+            if let Err(error) = client.pusher().delete(legacy_ids).await {
+                eprintln!("ASTRO PUSH: legacy pusher cleanup was not needed or failed: {}", error);
+            }
+
+            client
+                .pusher()
+                .set(pusher.into(), false)
+                .await
+                .map_err(|error| format!("Could not register Matrix push pusher: {error}"))?;
+
+            // Matrix does not currently provide a default push rule for
+            // MSC4075 call notifications on every homeserver. Install
+            // recipient-specific rules so the homeserver forwards ring
+            // events to the registered Ubuntu Push gateway.
+            let own_user_id = client
+                .user_id()
+                .ok_or_else(|| "No authenticated Matrix user for call push rules".to_owned())?
+                .to_string();
+            let notification_settings = client.notification_settings().await;
+
+            for (rule_id, event_type, legacy_format, room_mention) in [
+                ("astro_rtc_ring_msc4075_v3", "org.matrix.msc4075.rtc.notification", false, false),
+                ("astro_rtc_ring_stable_v3", "m.rtc.notification", false, false),
+                ("astro_rtc_ring_legacy_v3", "m.call.notify", true, false),
+                ("astro_rtc_ring_legacy_unstable_v3", "org.matrix.msc4075.call.notify", true, false),
+                ("astro_rtc_ring_msc4075_room_v3", "org.matrix.msc4075.rtc.notification", false, true),
+                ("astro_rtc_ring_stable_room_v3", "m.rtc.notification", false, true),
+                ("astro_rtc_ring_legacy_room_v3", "m.call.notify", true, true),
+                ("astro_rtc_ring_legacy_unstable_room_v3", "org.matrix.msc4075.call.notify", true, true),
+            ] {
+                let mut conditions = vec![
+                    PushCondition::EventMatch(EventMatchConditionData::new(
+                        "type".to_owned(),
+                        event_type.to_owned(),
+                    )),
+                ];
+
+                if room_mention {
+                    conditions.push(PushCondition::EventPropertyIs(
+                        EventPropertyIsConditionData::new(
+                            r"content.m\.mentions.room".to_owned(),
+                            true.into(),
+                        ),
+                    ));
+                } else {
+                    conditions.push(PushCondition::EventPropertyContains(
+                        EventPropertyContainsConditionData::new(
+                            r"content.m\.mentions.user_ids".to_owned(),
+                            own_user_id.clone().into(),
+                        ),
+                    ));
+                }
+
+                if legacy_format {
+                    if event_type == "m.call.notify" {
+                        conditions.push(PushCondition::EventPropertyIs(
+                            EventPropertyIsConditionData::new(
+                                "content.application".to_owned(),
+                                "m.call".into(),
+                            ),
+                        ));
+                    }
+                    conditions.push(PushCondition::EventPropertyIs(
+                        EventPropertyIsConditionData::new(
+                            "content.notify_type".to_owned(),
+                            "ring".into(),
+                        ),
+                    ));
+                }
+
+                let actions = vec![
+                    PushAction::Notify,
+                    PushAction::SetTweak(Tweak::Sound("ring".to_owned().into())),
+                ];
+
+                match notification_settings
+                    .is_push_rule_enabled(RuleKind::Override, rule_id)
+                    .await
+                {
+                    Ok(true) => {
+                        eprintln!("ASTRO PUSH: {} push rule already enabled", rule_id);
+                        continue;
+                    }
+                    Ok(false) => {
+                        match notification_settings
+                            .set_push_rule_enabled(RuleKind::Override, rule_id, true)
+                            .await
+                        {
+                            Ok(()) => {
+                                eprintln!("ASTRO PUSH: re-enabled {} push rule", rule_id);
+                            }
+                            Err(error) => {
+                                eprintln!(
+                                    "ASTRO PUSH: could not re-enable {} push rule: {}",
+                                    rule_id, error
+                                );
+                            }
+                        }
+                        continue;
+                    }
+                    Err(_) => {}
+                }
+
+                if let Err(error) = notification_settings
+                    .create_custom_conditional_push_rule(
+                        rule_id.to_owned(),
+                        RuleKind::Override,
+                        actions,
+                        conditions,
+                    )
+                    .await
+                {
+                    eprintln!(
+                        "ASTRO PUSH: could not install {} push rule: {}",
+                        rule_id, error
+                    );
+                } else {
+                    eprintln!("ASTRO PUSH: installed {} push rule", rule_id);
+                }
+            }
+            Ok(())
+        })
+    }
+
+    pub fn unregister_push_token(&self, push_token: &str) -> Result<(), String> {
+        if push_token.is_empty() {
+            return Err("Ubuntu push token must not be empty".to_string());
+        }
+
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        let pusher_ids = PusherIds::new(
+            push_token.to_owned(),
+            "astro.madabu_astro".to_owned(),
+        );
+
+        self.runtime.block_on(async {
+            client
+                .pusher()
+                .delete(pusher_ids)
+                .await
+                .map_err(|error| format!("Could not unregister Matrix push pusher: {error}"))?;
+
+            let legacy_ids = PusherIds::new(
+                push_token.to_owned(),
+                "astro.madabu".to_owned(),
+            );
+            if let Err(error) = client.pusher().delete(legacy_ids).await {
+                eprintln!("ASTRO PUSH: legacy pusher cleanup failed: {}", error);
+            }
+
+            Ok(())
+        })
+    }
+}

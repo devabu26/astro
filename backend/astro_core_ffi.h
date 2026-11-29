@@ -32,6 +32,7 @@ AstroMatrixClient *astro_matrix_login(
     const char *homeserver,
     const char *username,
     const char *password,
+    int32_t only_send_to_verified_users,
     char **error_out
 );
 
@@ -44,6 +45,7 @@ AstroMatrixClient *astro_matrix_login(
 int32_t astro_matrix_restore(
     const char *path,
     const char *passphrase,
+    int32_t only_send_to_verified_users,
     AstroMatrixClient **client_out,
     char **error_out
 );
@@ -65,6 +67,13 @@ int32_t astro_matrix_register_push_token(
 int32_t astro_matrix_unregister_push_token(
     AstroMatrixClient *handle,
     const char *push_token,
+    char **error_out
+);
+
+char *astro_matrix_create_direct_chat(
+    AstroMatrixClient *handle,
+    const char *user_id,
+    int32_t encrypted,
     char **error_out
 );
 
@@ -176,6 +185,23 @@ char *astro_matrix_get_account_profile_json(
     char **error_out
 );
 
+/* Matrix account profile editing: 1 success, -1 error. */
+int32_t astro_matrix_set_account_display_name(
+    AstroMatrixClient *handle,
+    const char *display_name,
+    char **error_out
+);
+int32_t astro_matrix_upload_account_avatar(
+    AstroMatrixClient *handle,
+    const char *file_path,
+    const char *content_type,
+    char **error_out
+);
+int32_t astro_matrix_remove_account_avatar(
+    AstroMatrixClient *handle,
+    char **error_out
+);
+
 char *astro_matrix_get_devices_json(
     AstroMatrixClient *handle,
     char **error_out
@@ -191,6 +217,12 @@ int32_t astro_matrix_resume_sync(
     char **error_out
 );
 
+int32_t astro_matrix_pause_sync(
+    AstroMatrixClient *handle,
+    int32_t stop_rtc_sticky,
+    char **error_out
+);
+
 char *astro_matrix_get_room_timeline_json(
     AstroMatrixClient *handle,
     const char *room_id,
@@ -198,6 +230,12 @@ char *astro_matrix_get_room_timeline_json(
 );
 
 char *astro_matrix_refresh_room_timeline_json(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    char **error_out
+);
+
+int32_t astro_matrix_leave_room(
     AstroMatrixClient *handle,
     const char *room_id,
     char **error_out
@@ -349,6 +387,22 @@ char *astro_matrix_poll_rtc_memberships_json(
 
 char *astro_matrix_get_cached_rooms_json(
     AstroMatrixClient *handle,
+    char **error_out
+);
+
+/* Password-protected Matrix Megolm room-key export/import. */
+int32_t astro_matrix_export_room_keys(
+    AstroMatrixClient *handle,
+    const char *path,
+    const char *passphrase,
+    char **error_out
+);
+int32_t astro_matrix_import_room_keys(
+    AstroMatrixClient *handle,
+    const char *path,
+    const char *passphrase,
+    uint64_t *imported_out,
+    uint64_t *total_out,
     char **error_out
 );
 

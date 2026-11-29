@@ -12,6 +12,9 @@
 #include <QCameraViewfinderSettings>
 #include <QStringList>
 #include <QImage>
+#include <QFileInfo>
+#include <QMimeDatabase>
+#include <QUrl>
 #include <QVideoSurfaceFormat>
 #include <QOpenGLContext>
 #include <QOffscreenSurface>
@@ -445,6 +448,128 @@ void StorageWorker::fetchMatrixAccountProfile()
     emit matrixAccountProfileUpdated(result, QString());
 }
 
+void StorageWorker::setMatrixAccountDisplayName(const QString &displayName)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("display-name"), error);
+    };
+
+    if (!m_matrixClient) {
+        finish(QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    const QString cleaned = displayName.trimmed();
+    if (cleaned.isEmpty()) {
+        finish(QStringLiteral("Display name must not be empty"));
+        return;
+    }
+
+    const QByteArray nameBytes = cleaned.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_display_name(
+        m_matrixClient, nameBytes.constData(), &error
+    );
+
+    QString message;
+    if (result < 0) {
+        message = error ? QString::fromUtf8(error)
+                        : QStringLiteral("Could not update Matrix display name");
+    }
+    if (error)
+        astro_string_free(error);
+
+    finish(message);
+}
+
+void StorageWorker::uploadMatrixAccountAvatar(const QString &fileUrl)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("avatar"), error);
+    };
+
+    if (!m_matrixClient) {
+        finish(QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    const QUrl sourceUrl(fileUrl);
+    if (!sourceUrl.isValid() || !sourceUrl.isLocalFile()) {
+        finish(QStringLiteral("The selected profile picture is not a local file"));
+        return;
+    }
+
+    const QFileInfo fileInfo(sourceUrl.toLocalFile());
+    constexpr qint64 maximumAvatarSize = 10LL * 1024LL * 1024LL;
+    if (!fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable()) {
+        finish(QStringLiteral("Selected profile picture is not readable"));
+        return;
+    }
+    if (fileInfo.size() <= 0 || fileInfo.size() > maximumAvatarSize) {
+        finish(QStringLiteral("Profile picture must be between 1 byte and 10 MiB"));
+        return;
+    }
+
+    QImage image;
+    if (!image.load(fileInfo.absoluteFilePath())) {
+        finish(QStringLiteral("Selected file is not a supported image"));
+        return;
+    }
+
+    QMimeDatabase mimeDatabase;
+    const QMimeType mimeType = mimeDatabase.mimeTypeForFile(
+        fileInfo, QMimeDatabase::MatchContent
+    );
+    const QString contentType = mimeType.isValid()
+        ? mimeType.name() : QString();
+
+    if (!contentType.startsWith(QStringLiteral("image/"))) {
+        finish(QStringLiteral("Selected file is not an image"));
+        return;
+    }
+
+    const QByteArray pathBytes = fileInfo.absoluteFilePath().toUtf8();
+    const QByteArray mimeBytes = contentType.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_upload_account_avatar(
+        m_matrixClient, pathBytes.constData(), mimeBytes.constData(), &error
+    );
+
+    QString message;
+    if (result < 0) {
+        message = error ? QString::fromUtf8(error)
+                        : QStringLiteral("Could not upload Matrix profile picture");
+    }
+    if (error)
+        astro_string_free(error);
+
+    finish(message);
+}
+
+void StorageWorker::removeMatrixAccountAvatar()
+{
+    if (!m_matrixClient) {
+        emit matrixAccountProfileChangeFinished(
+            QStringLiteral("remove-avatar"),
+            QStringLiteral("No active Matrix session")
+        );
+        return;
+    }
+
+    char *error = nullptr;
+    const int result = astro_matrix_remove_account_avatar(m_matrixClient, &error);
+
+    QString message;
+    if (result < 0) {
+        message = error ? QString::fromUtf8(error)
+                        : QStringLiteral("Could not remove Matrix profile picture");
+    }
+    if (error)
+        astro_string_free(error);
+
+    emit matrixAccountProfileChangeFinished(QStringLiteral("remove-avatar"), message);
+}
+
 void StorageWorker::fetchMatrixDevices()
 {
     if (!m_matrixClient) {
@@ -552,6 +677,7 @@ void StorageWorker::resumeMatrixSync()
 
     emit matrixSyncResumeFinished(message);
 }
+
 
 // =============================================================
 // Room timeline retrieval
@@ -668,6 +794,43 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
     }
 
     emit matrixTimelineUpdated(roomId, result, QString());
+}
+
+void StorageWorker::leaveMatrixRoom(const QString &roomId)
+{
+    if (!m_matrixClient) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    if (roomId.isEmpty()) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Room ID is empty"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_leave_room(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        &error
+    );
+
+    QString message;
+    if (error) {
+        message = QString::fromUtf8(error);
+        astro_string_free(error);
+    }
+
+    if (result == 1) {
+        // The normal room-list sync will remove the departed room.
+        emit matrixRoomLeaveFinished(roomId, QString());
+    } else {
+        emit matrixRoomLeaveFinished(
+            roomId,
+            message.isEmpty() ? QStringLiteral("Could not leave Matrix room") : message
+        );
+    }
 }
 
 void StorageWorker::paginateRoomTimeline(const QString &roomId)
@@ -1178,6 +1341,50 @@ void StorageWorker::markRoomAsRead(const QString &roomId)
 // Matrix message sending and reactions
 // =============================================================
 
+void StorageWorker::createDirectChat(
+    const QString &userId,
+    bool encrypted
+)
+{
+    if (!m_matrixClient) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    const QString trimmedUserId = userId.trimmed();
+    if (trimmedUserId.isEmpty()) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("Enter a Matrix username"));
+        return;
+    }
+
+    const QByteArray userIdBytes = trimmedUserId.toUtf8();
+    char *error = nullptr;
+    char *roomId = astro_matrix_create_direct_chat(
+        m_matrixClient,
+        userIdBytes.constData(),
+        encrypted ? 1 : 0,
+        &error
+    );
+
+    if (!roomId) {
+        QString errorMessage = QStringLiteral("Could not create direct chat");
+        if (error) {
+            errorMessage = QString::fromUtf8(error);
+            astro_string_free(error);
+        }
+        emit matrixDirectChatCreated(QString(), errorMessage);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(roomId);
+    astro_string_free(roomId);
+    if (error)
+        astro_string_free(error);
+
+    emit matrixDirectChatCreated(result, QString());
+}
+
+
 void StorageWorker::sendRoomMessage(
     const QString &roomId,
     const QString &message
@@ -1334,6 +1541,9 @@ void StorageWorker::joinRtcRoom(const QString &roomId)
     if (result < 0 && errorMessage.isEmpty())
         errorMessage = QStringLiteral("Could not join call presence");
 
+    if (result >= 0 && errorMessage.isEmpty())
+        m_rtcJoinedRoomId = roomId;
+
     emit matrixRtcActionFinished(roomId, errorMessage);
 }
 
@@ -1362,6 +1572,10 @@ void StorageWorker::leaveRtcRoom(const QString &roomId)
     }
     if (result < 0 && errorMessage.isEmpty())
         errorMessage = QStringLiteral("Could not leave call presence");
+
+    if (result >= 0 && errorMessage.isEmpty() &&
+        m_rtcJoinedRoomId == roomId)
+        m_rtcJoinedRoomId.clear();
 
     emit matrixRtcActionFinished(roomId, errorMessage);
 }
@@ -1394,6 +1608,7 @@ void StorageWorker::startRtcAudio(const QString &roomId)
         errorMessage = QStringLiteral("Could not start LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
+        m_rtcAudioRoomId = roomId;
         // Remote audio and video queues belong to the LiveKit audio session.
         // Keep their polling asleep until that session is actually connected.
         if (m_rtcAudioPollTimer)
@@ -4309,6 +4524,8 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         errorMessage = QStringLiteral("Could not stop LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
+        if (m_rtcAudioRoomId == roomId)
+            m_rtcAudioRoomId.clear();
         // No remote media queues remain active after the LiveKit audio
         // session ends. Stop both pollers rather than waking the worker while
         // Astro is idle. Deferred camera teardown reaches this point only

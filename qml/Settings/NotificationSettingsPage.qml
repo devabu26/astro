@@ -2,20 +2,26 @@ import QtQuick 2.7
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 
-Item {
+Flickable {
     id: root
 
+    contentWidth: width
+    contentHeight: contentColumn.implicitHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+
+
+    property var themeManager
     property var backend
     property var notificationPreferences
 
-    readonly property color pageColor: "#101820"
-    readonly property color panelColor: "#1b2935"
-    readonly property color raisedColor: "#223342"
-    readonly property color accentColor: "#a78bfa"
-    readonly property color primaryText: "#f4f6f8"
-    readonly property color secondaryText: "#a8b7c5"
+    readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
-    implicitHeight: contentColumn.height
 
     property var privacyOptions: [
         {
@@ -37,10 +43,11 @@ Item {
 
     Column {
         id: contentColumn
-        width: parent.width
+        width: root.width
         spacing: units.gu(2)
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
             text: "Notification delivery"
             color: root.primaryText
@@ -55,7 +62,7 @@ Item {
             radius: units.gu(1)
             color: root.panelColor
             border.width: units.dp(1)
-            border.color: "#344653"
+            border.color: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
 
             Column {
                 id: pushContent
@@ -74,6 +81,7 @@ Item {
                         spacing: units.gu(0.3)
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: "Push notifications"
                             color: root.primaryText
@@ -83,6 +91,7 @@ Item {
                         }
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: "Allow the Matrix server to send notifications through the Ubuntu push service, including when Astro is in the background or closed."
                             color: root.secondaryText
@@ -115,7 +124,7 @@ Item {
             radius: units.gu(1)
             color: root.panelColor
             border.width: units.dp(1)
-            border.color: "#344653"
+            border.color: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
 
             Column {
                 id: bannerContent
@@ -134,6 +143,7 @@ Item {
                         spacing: units.gu(0.3)
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: "Banner notifications"
                             color: root.primaryText
@@ -143,6 +153,7 @@ Item {
                         }
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: "Show notification banners inside Astro while you are using the app."
                             color: root.secondaryText
@@ -167,6 +178,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
             text: "These controls are independent: Turning them off does not stop Astro from syncing or prevent messages from arriving."
             color: root.secondaryText
@@ -175,6 +187,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
             text: "Notification privacy"
             color: root.primaryText
@@ -184,6 +197,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
             text: "Choose how much information Astro includes in message notifications. This controls the information intended for push notifications as well as notification previews."
             color: root.secondaryText
@@ -204,7 +218,7 @@ Item {
                 border.width: root.notificationPreferences.privacyLevel === modelData.value
                               ? units.dp(2) : units.dp(1)
                 border.color: root.notificationPreferences.privacyLevel === modelData.value
-                              ? root.accentColor : "#344653"
+                              ? root.accentColor : root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
 
                 Column {
                     id: optionContent
@@ -219,6 +233,7 @@ Item {
                         spacing: units.gu(1)
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width - selectedIndicator.width - units.gu(1)
                             text: modelData.title
                             color: root.primaryText
@@ -228,6 +243,7 @@ Item {
                         }
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             id: selectedIndicator
                             text: root.notificationPreferences.privacyLevel === modelData.value
                                   ? "✓" : ""
@@ -238,6 +254,7 @@ Item {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         text: modelData.description
                         color: root.secondaryText
@@ -261,9 +278,10 @@ Item {
             width: parent.width
             height: privacyNote.height + units.gu(3)
             radius: units.gu(1)
-            color: "#192630"
+            color: root.themeManager ? root.themeManager.values["settings.card_background"] : "#192630"
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 id: privacyNote
                 anchors.left: parent.left
                 anchors.right: parent.right

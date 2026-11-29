@@ -5,6 +5,7 @@
 #include <QStringList>
 #include <QByteArray>
 #include <QPointer>
+#include <QString>
 
 
 class QThread;
@@ -28,6 +29,7 @@ class Backend : public QObject
         READ applicationState
         NOTIFY applicationStateChanged
     )
+    Q_PROPERTY(bool onlySendToVerifiedUsers READ onlySendToVerifiedUsers NOTIFY onlySendToVerifiedUsersChanged)
     Q_PROPERTY(QObject *rtcCamera READ rtcCamera NOTIFY rtcCameraChanged)
 
 public:
@@ -54,6 +56,8 @@ public:
     bool storageReady() const;
     int applicationState() const;
     QObject *rtcCamera() const;
+    bool onlySendToVerifiedUsers() const;
+    Q_INVOKABLE void setOnlySendToVerifiedUsers(bool enabled);
 
     // ---------------------------------------------------------
     // Encrypted storage operations
@@ -78,6 +82,9 @@ public:
 
     Q_INVOKABLE void logoutMatrix();
     Q_INVOKABLE void refreshMatrixAccountProfile();
+    Q_INVOKABLE void setMatrixAccountDisplayName(const QString &displayName);
+    Q_INVOKABLE void uploadMatrixAccountAvatar(const QString &fileUrl);
+    Q_INVOKABLE void removeMatrixAccountAvatar();
     Q_INVOKABLE void setPushToken(const QString &token);
     Q_INVOKABLE void setPushPrivacyLevel(const QString &privacyLevel);
     Q_INVOKABLE void setPushNotificationsEnabled(bool enabled);
@@ -130,9 +137,11 @@ public:
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
+    Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
     Q_INVOKABLE void requestOlderRoomTimeline(const QString &roomId);
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
     Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message);
+    Q_INVOKABLE void createDirectChat(const QString &userId, bool encrypted);
     Q_INVOKABLE void declineRtcCall(const QString &roomId, const QString &eventId);
     Q_INVOKABLE void acceptRtcCall(const QString &roomId);
     Q_INVOKABLE void joinRtcRoom(const QString &roomId);
@@ -197,6 +206,10 @@ public:
     Q_INVOKABLE void renameMatrixDevice(const QString &deviceId, const QString &displayName);
     Q_INVOKABLE void revokeMatrixDevice(const QString &deviceId, const QString &password);
     Q_INVOKABLE void mismatchVerification(const QString &userId, const QString &flowId);
+    Q_INVOKABLE QString matrixRoomKeyExportPath() const;
+    Q_INVOKABLE void cleanupMatrixRoomKeyExport(const QString &path);
+    Q_INVOKABLE void exportMatrixRoomKeys(const QString &path, const QString &password);
+    Q_INVOKABLE void importMatrixRoomKeys(const QString &fileUrl, const QString &password);
 
 signals:
 
@@ -236,6 +249,7 @@ signals:
     // ---------------------------------------------------------
 
     void matrixAccountProfileRetrieved(const QString &json, const QString &error);
+    void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesRetrieved(const QString &json, const QString &error);
     void matrixRoomsRetrieved(const QString &json, bool finished);
 
@@ -256,6 +270,8 @@ signals:
         const QString &eventId,
         const QString &error
     );
+    void matrixDirectChatCreated(const QString &roomId, const QString &error);
+    void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
@@ -308,6 +324,7 @@ signals:
     );
     void applicationActiveChanged(bool active);
     void applicationStateChanged(int state);
+    void onlySendToVerifiedUsersChanged();
     void matrixRtcScreenShareActionFinished(
         const QString &roomId,
         const QString &error
@@ -341,6 +358,8 @@ signals:
 
     void matrixDeviceRenameFinished(const QString &deviceId, const QString &error);
     void matrixDeviceRevocationFinished(const QString &deviceId, const QString &error);
+    void matrixRoomKeysExported(const QString &path, const QString &error);
+    void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
 
     void matrixVerificationActionFinished(
         const QString &userId,
@@ -419,14 +438,15 @@ signals:
     // ---------------------------------------------------------
 
     // Encrypted storage requests.
-    void requestOpenStorage(const QString &passphrase);
+    void requestOpenStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
     void requestCloseStorage();
 
     // Matrix account requests.
     void requestLoginMatrix(
         const QString &homeserver,
         const QString &username,
-        const QString &password
+        const QString &password,
+        bool onlySendToVerifiedUsers
     );
 
     void requestLogoutMatrix();
@@ -436,18 +456,25 @@ signals:
 
     // Matrix room requests.
     void requestFetchMatrixAccountProfile();
+    void requestSetMatrixAccountDisplayName(const QString &displayName);
+    void requestUploadMatrixAccountAvatar(const QString &fileUrl);
+    void requestRemoveMatrixAccountAvatar();
     void requestFetchMatrixDevices();
     void requestStartDeviceVerification(const QString &deviceId);
     void requestRenameMatrixDevice(const QString &deviceId, const QString &displayName);
     void requestRevokeMatrixDevice(const QString &deviceId, const QString &password);
+    void requestExportMatrixRoomKeys(const QString &path, const QString &password);
+    void requestImportMatrixRoomKeys(const QString &path, const QString &password);
     void requestFetchMatrixRooms();
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
     void requestFetchRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
+    void requestLeaveMatrixRoom(const QString &roomId);
     void requestPaginateRoomTimeline(const QString &roomId);
     void requestMarkRoomAsRead(const QString &roomId);
     void requestSendRoomMessage(const QString &roomId, const QString &message);
+    void requestCreateDirectChat(const QString &userId, bool encrypted);
     void requestDeclineRtcCall(const QString &roomId, const QString &eventId);
     void requestAcceptRtcCall(const QString &roomId);
     void requestJoinRtcRoom(const QString &roomId);
@@ -557,7 +584,8 @@ private:
     bool m_applicationActive = true;
     int m_applicationState = 4; // Qt::ApplicationActive
     bool m_storageOperationInProgress = false;
-    bool m_matrixResumeInProgress = false;
+    bool m_matrixSessionActive = false;
+    bool m_onlySendToVerifiedUsers = false;
 
     // ---------------------------------------------------------
     // Worker thread

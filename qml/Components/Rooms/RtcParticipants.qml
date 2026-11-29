@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property var memberships: []
     property var avatarCache: ({})
     property var backend
@@ -109,7 +111,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "#1b2935"
+        color: root.themeManager ? root.themeManager.values["call.participant_background"] : "#1B2935"
     }
 
     Row {
@@ -127,9 +129,9 @@ Item {
                 width: units.gu(3.2)
                 height: units.gu(3.2)
                 radius: width / 2
-                color: "#426b8a"
+                color: root.themeManager ? root.themeManager.values["call.action_background"] : "#426B8A"
                 border.width: units.gu(0.2)
-                border.color: "#1b2935"
+                border.color: root.themeManager ? root.themeManager.values["call.participant_background"] : "#1B2935"
                 clip: true
 
                 property var participant: root.participants[index]
@@ -137,11 +139,12 @@ Item {
                     participant.display_name || participant.sender || "?"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.centerIn: parent
                     text: parent.name.length
                           ? parent.name.charAt(0).toUpperCase()
                           : "?"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
                     font.bold: true
                     font.pixelSize: units.gu(1.4)
                 }
@@ -162,27 +165,29 @@ Item {
             width: units.gu(3.2)
             height: units.gu(3.2)
             radius: width / 2
-            color: "#354b5b"
+            color: root.themeManager ? root.themeManager.values["call.participant_border"] : "#354B5B"
             border.width: units.gu(0.2)
-            border.color: "#1b2935"
+            border.color: root.themeManager ? root.themeManager.values["call.participant_background"] : "#1B2935"
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: "+" + (root.participants.length - 7)
-                color: "white"
+                color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(1.2)
                 font.bold: true
             }
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             height: units.gu(3.2)
             verticalAlignment: Text.AlignVCenter
             leftPadding: units.gu(1)
             text: root.participants.length +
                   (root.participants.length === 1
                    ? " in call" : " in call")
-            color: "#c5d3dc"
+            color: root.themeManager ? root.themeManager.values["call.participant_secondary_text"] : "#C5D3DC"
             font.pixelSize: units.gu(1.4)
         }
     }
@@ -202,7 +207,7 @@ Item {
         height: parent.height - units.gu(4)
 
         radius: units.gu(1)
-        color: "#263b4a"
+        color: root.themeManager ? root.themeManager.values["call.banner_background"] : "#263B4A"
         visible: root.expanded
         z: 2
 
@@ -215,10 +220,11 @@ Item {
                 height: units.gu(3)
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: units.gu(1)
                     text: "People in this call"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
                     font.bold: true
                     font.pixelSize: units.gu(1.5)
                 }
@@ -230,9 +236,10 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.verticalCenter: parent.verticalCenter
                     text: "×"
-                    color: "#c5d3dc"
+                    color: root.themeManager ? root.themeManager.values["call.participant_secondary_text"] : "#C5D3DC"
                     font.pixelSize: units.gu(2.5)
                 }
             }
@@ -241,16 +248,17 @@ Item {
                 width: parent.width
                 height: units.gu(4)
                 radius: units.gu(0.5)
-                color: root.joinedByMe ? "#315d48" : "#31516a"
+                color: root.joinedByMe ? root.themeManager ? root.themeManager.values["call.action_success"] : "#315D48" : root.themeManager ? root.themeManager.values["call.action_active"] : "#31516A"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.centerIn: parent
                     text: root.actionPending
                           ? "Updating call presence..."
                           : root.joinedByMe
                             ? "Leave Call"
                             : "Join Call"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
                     font.pixelSize: units.gu(1.4)
                     font.bold: true
                 }
@@ -269,12 +277,13 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 height: root.actionError.length > 0
                        ? units.gu(3) : 0
                 visible: root.actionError.length > 0
                 text: root.actionError
-                color: "#ffaaa5"
+                color: root.themeManager ? root.themeManager.values["call.status_error"] : "#FF8585"
                 font.pixelSize: units.gu(1.15)
                 wrapMode: Text.WordWrap
                 verticalAlignment: Text.AlignVCenter
@@ -307,13 +316,14 @@ Item {
                         width: units.gu(3.5)
                         height: units.gu(3.5)
                         radius: width / 2
-                        color: "#426b8a"
+                        color: root.themeManager ? root.themeManager.values["call.action_background"] : "#426B8A"
                         clip: true
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: parent.parent.name.charAt(0).toUpperCase()
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
                             font.bold: true
                         }
 
@@ -332,21 +342,23 @@ Item {
                         spacing: units.gu(0.2)
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: parent.parent.name
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(1.5)
                             elide: Text.ElideRight
                         }
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: parent.parent.participant.origin &&
                                   parent.parent.participant.origin.claimed
                                   ? "Device: " +
                                     (parent.parent.participant.origin.claimed.device_id || "Unknown")
                                   : parent.parent.participant.sender || ""
-                            color: "#a9bac6"
+                            color: root.themeManager ? root.themeManager.values["call.participant_secondary_text"] : "#C5D3DC"
                             font.pixelSize: units.gu(1.1)
                             elide: Text.ElideRight
                         }

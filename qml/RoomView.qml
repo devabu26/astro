@@ -299,6 +299,22 @@ Item {
     }
 
     property var backend
+    onThemeManagerChanged: {
+        console.log("ASTRO_THEME_DIAG: RoomView themeManager:",
+            root.themeManager ? root.themeManager.themeId : "NULL",
+            "page:", root.themeManager ? root.themeManager.values["background.page"] : "<no manager>",
+            "header:", root.themeManager ? root.themeManager.values["header.background"] : "<no manager>")
+    }
+    property var themeManager
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+    function avatarRadius(size) {
+        if (root.avatarRadiusMode === "square") return 0
+        if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
+        return size / 2
+    }
 
     property string openMessageActionsId: ""
     property var activeMessageBubble: null
@@ -310,7 +326,7 @@ Item {
     property string roomName: "Welcome to Astro"
     property bool isEncrypted: false
     property string avatarUrl: ""
-    property string avatarFallbackColour: "#a16b9b"
+    property string avatarFallbackColour: root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"
 
     // Event requested by an in-app notification.
     property string targetEventId: ""
@@ -330,6 +346,9 @@ Item {
     property bool hasMoreHistory: true
     property bool pendingInitialScroll: false
     property bool roomMenuVisible: false
+    property bool leavingRoom: false
+    property bool leaveConfirmationVisible: false
+    property string roomLeaveError: ""
     property string timelineLoadError: ""
 
     // Scroll state.
@@ -337,6 +356,55 @@ Item {
     property real previousMessageContentHeight: 0
     property bool readReceiptSent: false
     property string selectedMessageEventId: ""
+
+    Connections {
+        target: root.backend
+        ignoreUnknownSignals: true
+
+        function onMatrixRoomLeaveFinished(roomId, error) {
+            if (roomId !== root.roomId)
+                return
+
+            root.leavingRoom = false
+            if (error !== "") {
+                root.roomLeaveError = error
+                root.leaveConfirmationVisible = true
+                console.warn("ASTRO: Could not leave room:", error)
+                return
+            }
+
+            root.roomMenuVisible = false
+            root.roomLeaveError = ""
+            root.selectedMessageEventId = ""
+            root.openMessageActionsId = ""
+            root.reactionPickerVisible = false
+            root.reactionPickerEventId = ""
+            root.stopSharedVideo()
+            root.roomLeft(roomId)
+            root.backRequested()
+        }
+    }
+
+    function leaveRoom() {
+        if (root.roomId === "" || root.leavingRoom)
+            return
+
+        root.roomMenuVisible = false
+        root.roomLeaveError = ""
+        root.leaveConfirmationVisible = true
+    }
+
+    function confirmLeaveRoom() {
+        if (!root.backend || root.roomId === "" || root.leavingRoom)
+            return
+
+        root.leaveConfirmationVisible = false
+        root.roomLeaveError = ""
+        root.leavingRoom = true
+        messageComposer.dismissKeyboard()
+        root.stopSharedVideo()
+        root.backend.leaveMatrixRoom(root.roomId)
+    }
 
     function refreshTimeline() {
         if (
@@ -481,6 +549,7 @@ Item {
     }
 
     signal backRequested()
+    signal roomLeft(string roomId)
     signal callRequested(string roomId, string roomName)
     signal joinCallRequested(string roomId, string roomName)
     signal sendMessageRequested(string roomId, string message)
@@ -988,6 +1057,27 @@ Item {
         }
     }
 
+    function prepareReceiptReaders(receipts) {
+        var readers = Array.isArray(receipts) ? receipts : []
+
+        for (var i = 0; i < readers.length; i++) {
+            var reader = readers[i]
+            if (reader.avatar_uri) {
+                if (root.cachedSenderAvatar(reader.avatar_uri) === "") {
+                    root.requestSenderAvatar(
+                        reader.user_id || "",
+                        reader.avatar_uri
+                    )
+                }
+                reader.avatar_url = root.cachedSenderAvatar(reader.avatar_uri)
+            } else {
+                reader.avatar_url = ""
+            }
+        }
+
+        return JSON.stringify(readers)
+    }
+
     function storeSenderAvatar(requestKey, dataUrl) {
         var request = root.senderAvatarRequests[requestKey]
 
@@ -1011,8 +1101,29 @@ Item {
             return
 
         for (var i = 0; i < messageModel.count; i++) {
-            if (messageModel.get(i).senderAvatarUri === request.uri) {
+            var item = messageModel.get(i)
+            if (item.senderAvatarUri === request.uri) {
                 messageModel.setProperty(i, "senderAvatarUrl", dataUrl)
+            }
+
+            try {
+                var readers = JSON.parse(item.readReceiptsJson || "[]")
+                var changed = false
+                for (var j = 0; j < readers.length; j++) {
+                    if (readers[j].avatar_uri === request.uri) {
+                        readers[j].avatar_url = dataUrl
+                        changed = true
+                    }
+                }
+                if (changed) {
+                    messageModel.setProperty(
+                        i,
+                        "readReceiptsJson",
+                        JSON.stringify(readers)
+                    )
+                }
+            } catch (error) {
+                // Ignore malformed cached receipt data.
             }
         }
     }
@@ -1194,7 +1305,8 @@ Item {
                         msgtype: message.msgtype || "m.text",
                         isOwn: message.is_own === true,
                         isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || [])
+                        reactionsJson: JSON.stringify(message.reactions || []),
+                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
                     })
                 }
 
@@ -1351,7 +1463,8 @@ Item {
                             msgtype: message.msgtype || "m.text",
                             isOwn: message.is_own === true,
                             isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || [])
+                        reactionsJson: JSON.stringify(message.reactions || []),
+                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
                         })
 
                         seenEventIds[eventId] = true
@@ -1521,7 +1634,8 @@ Item {
                         msgtype: message.msgtype || "m.text",
                         isOwn: message.is_own === true,
                         isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || [])
+                        reactionsJson: JSON.stringify(message.reactions || []),
+                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
                     }
 
                     if (existingIndex >= 0) {
@@ -1858,7 +1972,7 @@ Item {
         id: conversation
 
         anchors.fill: parent
-        color: "#101820"
+        color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
 
         Item {
             anchors.fill: parent
@@ -1886,7 +2000,7 @@ Item {
                     width: parent.width
                     height: units.gu(8)
 
-                    color: "#1b2935"
+                    color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
                     z: 10
 
                     // Back button on narrow layouts.
@@ -1901,17 +2015,19 @@ Item {
                         height: units.gu(5)
 
                         radius: units.gu(2.5)
-                        color: "#293c4c"
+                        color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
 
                         visible: !root.wideLayout
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "‹"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
-                            font.pixelSize: units.gu(3)
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -1948,18 +2064,20 @@ Item {
 
                         width: units.gu(5)
                         height: units.gu(5)
-                        radius: units.gu(1)
+                        radius: root.avatarRadius(width)
 
-                        color: root.avatarFallbackColour
+                        color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : root.avatarFallbackColour
                         clip: true
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: root.roomName.length > 0
                                 ? root.roomName.charAt(0).toUpperCase()
                                 : "#"
-                            color: "white"
-                            font.pixelSize: units.gu(2.5)
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             font.bold: true
                             visible: conversationAvatarImage.status !== Image.Ready
                         }
@@ -1986,9 +2104,10 @@ Item {
                         }
 
                         text: root.roomName
-                        color: "white"
+                        font.family: root.themeHeadingFontFamily
+                        color: root.themeManager ? root.themeManager.values["header.text"] : "white"
 
-                        font.pixelSize: units.gu(2)
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
 
                         elide: Text.ElideRight
@@ -1997,6 +2116,7 @@ Item {
                     // A persistent lock marks rooms whose Matrix state
                     // confirms end-to-end encryption.
                     Text {
+                        font.family: root.themeFontFamily
                         id: roomEncryptionLock
                         anchors {
                             right: callButton.left
@@ -2005,8 +2125,8 @@ Item {
                         }
                         visible: root.isEncrypted
                         text: "🔒"
-                        color: "#8cf0ad"
-                        font.pixelSize: units.gu(2.2)
+                        color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8CF0AD")
+                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -2020,7 +2140,7 @@ Item {
                         radius: 12
                         samples: 25
                         spread: 0.18
-                        color: "#55f28a"
+                        color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#55F28A")
                         opacity: root.rtcCallState.joinedByMe === true ? 0.78 : 0
                         visible: opacity > 0
                         z: 9
@@ -2038,22 +2158,24 @@ Item {
 
                         width: units.gu(5)
                         height: units.gu(5)
-                        radius: units.gu(1)
+                        radius: root.avatarRadius(width)
 
                         color: root.rtcCallState.joinedByMe === true
-                               ? (callButtonMouse.pressed ? "#258449" : "#2e9d58")
-                               : (callButtonMouse.pressed ? "#40596b" : "transparent")
+                               ? (callButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#258449") : (root.themeManager ? root.themeManager.values["call.success"] : "#2E9D58"))
+                               : (callButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent")
                         border.width: root.rtcCallState.joinedByMe === true
                                       ? units.dp(1) : 0
-                        border.color: "#8cf0ad"
+                        border.color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8CF0AD")
 
                         visible: root.roomId.length > 0
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "📞"
-                            color: "white"
-                            font.pixelSize: units.gu(2.5)
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(2.5 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -2081,13 +2203,15 @@ Item {
                         radius: units.gu(1)
 
                         color: roomMenuMouse.pressed
-                               ? "#40596b" : "transparent"
+                               ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "⋮"
-                            color: "white"
-                            font.pixelSize: units.gu(3)
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -2114,46 +2238,88 @@ Item {
                         }
 
                         width: units.gu(27)
-                        height: units.gu(6)
+                        height: units.gu(11)
 
                         radius: units.gu(1.5)
-                        color: "#354b5b"
-                        border.color: "#587184"
+                        color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
+                        border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
 
                         visible: root.roomMenuVisible
                         z: 100
 
                         Rectangle {
-                            anchors.fill: parent
-                            anchors.margins: units.gu(0.5)
-
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                top: parent.top
+                                leftMargin: units.gu(0.5)
+                                rightMargin: units.gu(0.5)
+                                topMargin: units.gu(0.5)
+                            }
+                            height: units.gu(5)
                             radius: units.gu(1)
                             color: refreshTimelineMouse.pressed
-                                   ? "#526e82" : "transparent"
-
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : "transparent"
                             opacity: root.isLoadingInitial ||
                                      root.isLoadingOlder ? 0.5 : 1
 
                             Text {
+                                font.family: root.themeFontFamily
                                 anchors {
                                     left: parent.left
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-
                                 text: "Refresh timeline"
-                                color: "white"
-                                font.pixelSize: units.gu(1.8)
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
                             MouseArea {
                                 id: refreshTimelineMouse
                                 anchors.fill: parent
-
                                 enabled: !root.isLoadingInitial &&
                                          !root.isLoadingOlder
-
                                 onClicked: root.refreshTimeline()
+                            }
+                        }
+
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                top: parent.top
+                                topMargin: units.gu(5.5)
+                                leftMargin: units.gu(0.5)
+                                rightMargin: units.gu(0.5)
+                            }
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: leaveRoomMouse.pressed
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : "transparent"
+                            opacity: root.leavingRoom ? 0.5 : 1
+
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    left: parent.left
+                                    leftMargin: units.gu(2)
+                                    verticalCenter: parent.verticalCenter
+                                }
+                                text: root.leavingRoom ? "Leaving chat…" : "Leave chat"
+                                color: root.themeManager && root.themeManager.values["status_error"]
+                                       ? root.themeManager.values["status_error"]
+                                       : "#FF8585"
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+
+                            MouseArea {
+                                id: leaveRoomMouse
+                                anchors.fill: parent
+                                enabled: !root.leavingRoom
+                                onClicked: root.leaveRoom()
                             }
                         }
                     }
@@ -2162,6 +2328,7 @@ Item {
                 // MatrixRTC participant strip and expandable list.
                 RtcParticipants {
                     id: rtcParticipants
+                    themeManager: root.themeManager
                     width: parent.width
                     memberships: root.rtcMemberships
                     avatarCache: root.senderAvatarCache
@@ -2297,6 +2464,7 @@ Item {
                                 visible: root.isLoadingOlder
 
                                 LoadingIndicator {
+                                    themeManager: root.themeManager
                                     anchors.fill: parent
 
                                     label: "Loading older messages…"
@@ -2321,13 +2489,15 @@ Item {
                                          !root.isLoadingOlder
 
                                 radius: units.gu(1)
-                                color: "#293c4c"
+                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
 
                                 Text {
+
+                                    font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: "Load older messages"
-                                    color: "#d5e1eb"
-                                    font.pixelSize: units.gu(1.6)
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
 
                                 MouseArea {
@@ -2345,6 +2515,8 @@ Item {
                             }
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 visible: messageModel.count === 0 &&
                                          !root.isLoadingInitial
 
@@ -2353,10 +2525,10 @@ Item {
                                 text: root.timelineLoadError !== ""
                                       ? "Couldn't load messages. Use the menu to retry."
                                       : "No messages to display"
-                                color: "#9aabba"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
                                 horizontalAlignment: Text.AlignHCenter
-                                font.pixelSize: units.gu(1.8)
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
                             // =====================================
@@ -2389,6 +2561,8 @@ Item {
                                         spacing: units.gu(0.5)
 
                                         Text {
+
+                                            font.family: root.themeFontFamily
                                             width: parent.width
 
                                             visible: index === 0 ||
@@ -2396,14 +2570,15 @@ Item {
 
                                             text: model.dateLabel
 
-                                            color: "#9aabba"
-                                            font.pixelSize: units.gu(1.6)
+                                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             font.bold: true
 
                                             horizontalAlignment: Text.AlignHCenter
                                         }
 
                                         RoomEventBubble {
+                                            themeManager: root.themeManager
                                             width: messageList.width
                                             visible: model.msgtype === "m.room.event"
                                             body: model.body
@@ -2411,6 +2586,7 @@ Item {
 
                                         MessageBubble {
                                             id: messageBubbleItem
+                                            themeManager: root.themeManager
 
                                             collapsed: model.msgtype === "m.room.event"
 
@@ -2578,6 +2754,7 @@ Item {
                                             body: model.body
                                             timestamp: model.timestamp
                                             reactionsJson: model.reactionsJson
+                                            readReceiptsJson: model.readReceiptsJson
 
                                             isOwn: model.isOwn
                                             isEncrypted: model.isEncrypted
@@ -2612,7 +2789,7 @@ Item {
 
                         radius: units.gu(3)
 
-                        color: "#245b78"
+                        color: (root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78")
 
                         visible: messageModel.count > 0 &&
                                  !root.isAtBottom &&
@@ -2629,12 +2806,14 @@ Item {
                         }
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
                             text: "↓"
-                            color: "white"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
-                            font.pixelSize: units.gu(3)
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                             font.bold: true
                         }
 
@@ -2658,9 +2837,13 @@ Item {
                         z: 10
 
                         visible: root.isLoadingInitial
-                        color: "#101820"
+                        // This is a conversation loading surface, not a media
+                        // viewer. Keep it aligned with the active app theme so
+                        // switching rooms does not flash the dark media canvas.
+                        color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
 
                         LoadingIndicator {
+                            themeManager: root.themeManager
                             anchors.fill: parent
 
                             label: "Loading messages…"
@@ -2678,6 +2861,7 @@ Item {
 
                 MessageComposer {
                     id: messageComposer
+                    themeManager: root.themeManager
 
                     width: parent.width
 
@@ -2769,8 +2953,8 @@ Item {
         width: units.gu(27)
         height: units.gu(18)
         radius: units.gu(1.5)
-        color: "#354b5b"
-        border.color: "#587184"
+        color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
+        border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
 
         //complex but works...
         // Keep the known-good position, adjusting for the open keyboard.
@@ -2798,7 +2982,7 @@ Item {
                 height: units.gu(5.5)
                 radius: units.gu(1)
                 color: fileOptionMouse.pressed
-                       ? "#526e82" : "transparent"
+                       ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                 Row {
                     anchors.fill: parent
@@ -2806,19 +2990,23 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "📎"
-                        color: "white"
-                        font.pixelSize: units.gu(2)
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         height: parent.height
                         text: "File"
-                        color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
@@ -2842,7 +3030,7 @@ Item {
                 height: units.gu(5.5)
                 radius: units.gu(1)
                 color: emojiOptionMouse.pressed
-                       ? "#526e82" : "transparent"
+                       ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                 Row {
                     anchors.fill: parent
@@ -2850,19 +3038,23 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "☺"
-                        color: "white"
-                        font.pixelSize: units.gu(2.2)
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         height: parent.height
                         text: "Emoji"
-                        color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
@@ -2893,19 +3085,23 @@ Item {
                     spacing: units.gu(1.5)
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
                         text: "▧"
-                        color: "white"
-                        font.pixelSize: units.gu(2.2)
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         height: parent.height
                         text: "GIF / Sticker"
-                        color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
                 }
@@ -2936,7 +3132,7 @@ Item {
         anchors.fill: parent
         z: 2000
         visible: false
-        color: "#080d12"
+        color: (root.themeManager ? root.themeManager.values["media.background"] : "#080D12")
 
         MouseArea {
             anchors.fill: parent
@@ -2976,7 +3172,7 @@ Item {
             height: units.gu(6)
             radius: width / 2
             z: 10
-            color: "#bb263744"
+            color: (root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744")
             opacity: root.fullscreenControlsVisible ? 1 : 0
 
             Behavior on opacity {
@@ -2984,10 +3180,12 @@ Item {
             }
 
             Text {
+
+                font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "×"
-                color: "white"
-                font.pixelSize: units.gu(4)
+                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                font.pixelSize: units.gu(4 * root.themeTextScale)
             }
 
             MouseArea {
@@ -3009,7 +3207,7 @@ Item {
 
             height: units.gu(15)
             radius: units.gu(1)
-            color: "#dd101820"
+            color: (root.themeManager ? root.themeManager.values["media.caption_background"] : "#DD101820")
             z: 5
             opacity: root.fullscreenControlsVisible ? 1 : 0
             visible: opacity > 0
@@ -3035,7 +3233,7 @@ Item {
                         width: parent.width
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: "#657580"
+                        color: (root.themeManager ? root.themeManager.values["media.progress_track"] : "#657580")
                     }
 
                     Rectangle {
@@ -3048,7 +3246,7 @@ Item {
                                : 0
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: "#55b8e8"
+                        color: (root.themeManager ? root.themeManager.values["media.accent"] : "#55B8E8")
                     }
 
                     Rectangle {
@@ -3065,7 +3263,7 @@ Item {
                         width: units.gu(2)
                         height: units.gu(2)
                         radius: width / 2
-                        color: "#ffffff"
+                        color: (root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF")
                     }
 
                     MouseArea {
@@ -3092,7 +3290,7 @@ Item {
                         width: units.gu(7)
                         height: units.gu(7)
                         radius: width / 2
-                        color: "#bb263744"
+                        color: (root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744")
 
                         Canvas {
                             anchors.centerIn: parent
@@ -3105,7 +3303,7 @@ Item {
                             onPaint: {
                                 var ctx = getContext("2d")
                                 ctx.clearRect(0, 0, width, height)
-                                ctx.fillStyle = "#ffffff"
+                                ctx.fillStyle = (root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF")
                                 ctx.beginPath()
                                 ctx.moveTo(0, 0)
                                 ctx.lineTo(width, height / 2)
@@ -3116,10 +3314,12 @@ Item {
                         }
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "Ⅱ"
-                            color: "#ffffff"
-                            font.pixelSize: units.gu(3)
+                            color: (root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF")
+                            font.pixelSize: units.gu(3 * root.themeTextScale)
                             visible: root.fullscreenVideoPlayer &&
                                      root.fullscreenVideoPlayer.playbackState ===
                                          MediaPlayer.PlayingState
@@ -3149,6 +3349,8 @@ Item {
                     }
 
                     Text {
+
+                        font.family: root.themeFontFamily
                         anchors.verticalCenter: parent.verticalCenter
                         text: root.fullscreenVideoPlayer
                               ? root.formatVideoTime(
@@ -3158,8 +3360,8 @@ Item {
                                     root.fullscreenVideoPlayer.duration
                                 )
                               : "0:00 / 0:00"
-                        color: "white"
-                        font.pixelSize: units.gu(1.8)
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                     }
 
                     Item {
@@ -3171,13 +3373,15 @@ Item {
                         width: units.gu(7)
                         height: units.gu(7)
                         radius: width / 2
-                        color: "#245b78"
+                        color: (root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78")
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "↓"
-                            color: "white"
-                            font.pixelSize: units.gu(3.5)
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(3.5 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -3232,6 +3436,7 @@ Item {
 
     RoomMedia {
         id: roomMedia
+        themeManager: root.themeManager
 
         anchors.fill: parent
         z: 1000
@@ -3254,6 +3459,7 @@ Item {
 
     EmojiReactionPicker {
         id: roomEmojiReactionPicker
+        themeManager: root.themeManager
 
         z: 3000
         visible: root.reactionPickerVisible
@@ -3397,6 +3603,154 @@ Item {
 
 
     // =====================================
+    // Leave room confirmation
+    // =====================================
+
+    Rectangle {
+        id: leaveConfirmationOverlay
+        anchors.fill: parent
+        color: root.themeManager
+               ? root.themeManager.values["overlay.scrim"]
+               : "#99000000"
+        visible: root.leaveConfirmationVisible
+        z: 11999
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                // Keep taps on the backdrop from reaching the room.
+            }
+        }
+
+        Rectangle {
+            width: Math.min(parent.width - units.gu(4), units.gu(38))
+            height: Math.min(parent.height - units.gu(4),
+                             leaveDialogContent.implicitHeight + units.gu(4))
+            anchors.centerIn: parent
+            radius: units.gu(1.5)
+            color: root.themeManager
+                   ? root.themeManager.values["background.surface_raised"]
+                   : "#263744"
+            border.color: root.themeManager
+                          ? root.themeManager.values["settings.dialog_border"]
+                          : "#7890A2"
+
+            Column {
+                id: leaveDialogContent
+                anchors.fill: parent
+                anchors.margins: units.gu(2)
+                spacing: units.gu(1.2)
+
+                Text {
+                    width: parent.width
+                    text: "Leave chat?"
+                    color: root.themeManager
+                           ? root.themeManager.values["text.primary"]
+                           : "white"
+                    font.family: root.themeFontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(2.2 * root.themeTextScale)
+                }
+
+                Text {
+                    width: parent.width
+                    text: "Are you sure you want to leave "
+                          + (root.roomName !== "" ? root.roomName : "this chat")
+                          + "? You will no longer receive messages from this room."
+                    color: root.themeManager
+                           ? root.themeManager.values["text.secondary"]
+                           : "#A8B7C5"
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.roomLeaveError !== ""
+                    text: root.roomLeaveError
+                    color: root.themeManager && root.themeManager.values["status_error"]
+                           ? root.themeManager.values["status_error"]
+                           : "#FF8585"
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                    wrapMode: Text.Wrap
+                }
+
+                Row {
+                    width: parent.width
+                    height: units.gu(4.5)
+                    spacing: units.gu(1)
+
+                    Rectangle {
+                        width: (parent.width - units.gu(1)) / 2
+                        height: parent.height
+                        radius: units.gu(0.8)
+                        color: cancelLeaveMouse.pressed
+                               ? (root.themeManager
+                                  ? root.themeManager.values["chat.control_pressed"]
+                                  : "#526E82")
+                               : (root.themeManager
+                                  ? root.themeManager.values["chat.control_background"]
+                                  : "#354957")
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Cancel"
+                            color: root.themeManager
+                                   ? root.themeManager.values["text.primary"]
+                                   : "white"
+                            font.family: root.themeFontFamily
+                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                        }
+
+                        MouseArea {
+                            id: cancelLeaveMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                root.leaveConfirmationVisible = false
+                                root.roomLeaveError = ""
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: (parent.width - units.gu(1)) / 2
+                        height: parent.height
+                        radius: units.gu(0.8)
+                        color: confirmLeaveMouse.pressed
+                               ? (root.themeManager
+                                  ? root.themeManager.values["chat.swipe_error"]
+                                  : "#A34F55")
+                               : (root.themeManager
+                                  ? root.themeManager.values["chat.swipe_error_background"]
+                                  : "#803D43")
+                        opacity: root.leavingRoom ? 0.5 : 1
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.leavingRoom ? "Leaving…" : "Leave chat"
+                            color: root.themeManager
+                                   ? root.themeManager.values["text.primary"]
+                                   : "white"
+                            font.family: root.themeFontFamily
+                            font.bold: true
+                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                        }
+
+                        MouseArea {
+                            id: confirmLeaveMouse
+                            anchors.fill: parent
+                            enabled: !root.leavingRoom
+                            onClicked: root.confirmLeaveRoom()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =====================================
     // Message deletion confirmation
     // =====================================
 
@@ -3404,7 +3758,7 @@ Item {
         id: deleteConfirmationOverlay
 
         anchors.fill: parent
-        color: "#99000000"
+        color: (root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000")
         visible: root.deleteConfirmationVisible
         z: 12000
 
@@ -3424,8 +3778,8 @@ Item {
             anchors.centerIn: parent
 
             radius: units.gu(1.5)
-            color: "#263744"
-            border.color: "#7890a2"
+            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
+            border.color: (root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#7890A2")
 
             Column {
                 id: deleteDialogContent
@@ -3434,19 +3788,23 @@ Item {
                 spacing: units.gu(1.2)
 
                 Text {
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: "Delete message?"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.bold: true
-                    font.pixelSize: units.gu(2.2)
+                    font.pixelSize: units.gu(2.2 * root.themeTextScale)
                 }
 
                 Text {
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     height: units.gu(5.5)
                     text: root.pendingDeleteBody
-                    color: "#d3dce3"
-                    font.pixelSize: units.gu(1.6)
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
                     wrapMode: Text.Wrap
                     elide: Text.ElideRight
                     maximumLineCount: 4
@@ -3454,10 +3812,12 @@ Item {
                 }
 
                 Text {
+
+                    font.family: root.themeFontFamily
                     width: parent.width
                     text: "This will remove the message for room participants."
-                    color: "#b8cbd8"
-                    font.pixelSize: units.gu(1.4)
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.Wrap
                 }
 
@@ -3476,13 +3836,15 @@ Item {
                             height: units.gu(4.5)
                             radius: units.gu(0.8)
                             color: cancelDeleteMouse.pressed
-                                   ? "#526e82" : "#354957"
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "#354957"
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "Cancel"
-                                color: "white"
-                                font.pixelSize: units.gu(1.6)
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
 
                             MouseArea {
@@ -3505,16 +3867,18 @@ Item {
                             height: units.gu(4.5)
                             radius: units.gu(0.8)
                             color: confirmDeleteMouse.pressed
-                                   ? "#a34f55" : "#803d43"
+                                   ? (root.themeManager ? root.themeManager.values["chat.swipe_error"] : "#A34F55") : (root.themeManager ? root.themeManager.values["chat.swipe_error_background"] : "#803D43")
                             opacity: root.deleteRequestInFlight ? 0.5 : 1
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: root.deleteRequestInFlight
                                       ? "Deleting…" : "Delete"
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.bold: true
-                                font.pixelSize: units.gu(1.6)
+                                font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
 
                             MouseArea {

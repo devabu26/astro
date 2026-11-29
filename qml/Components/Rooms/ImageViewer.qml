@@ -5,6 +5,8 @@ import Ubuntu.Content 1.1
 Item {
     id: root
 
+
+    property var themeManager
     property string imageUrl: ""
     property bool opened: false
 
@@ -78,7 +80,7 @@ Item {
         anchors.fill: parent
         z: 1000
         visible: root.opened
-        color: "#e6101720"
+        color: root.themeManager ? root.themeManager.values["overlay.media_scrim"] : "#E6101720"
 
         PinchArea {
             id: imagePinchArea
@@ -350,15 +352,16 @@ Item {
             width: units.gu(13)
             height: units.gu(6)
             radius: units.gu(1)
-            color: "#bb263744"
+            color: root.themeManager ? root.themeManager.values["overlay.control_surface"] : "#BB263744"
             z: 3
 
             opacity: 1
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: root.exporting ? "Preparing…" : "↓ Download"
-                color: "white"
+                color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(1.7)
             }
 
@@ -384,13 +387,14 @@ Item {
             width: units.gu(6)
             height: units.gu(6)
             radius: width / 2
-            color: "#bb263744"
+            color: root.themeManager ? root.themeManager.values["overlay.control_surface"] : "#BB263744"
             z: 3
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: "×"
-                color: "white"
+                color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(4)
             }
 
@@ -401,6 +405,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             anchors {
                 bottom: parent.bottom
                 horizontalCenter: parent.horizontalCenter
@@ -410,12 +415,13 @@ Item {
             z: 4
             visible: root.exportStatus !== ""
             text: root.exportStatus
-            color: "white"
+            color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
             font.pixelSize: units.gu(1.7)
             horizontalAlignment: Text.AlignHCenter
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             anchors {
                 bottom: parent.bottom
                 horizontalCenter: parent.horizontalCenter
@@ -424,7 +430,7 @@ Item {
 
             z: 3
             text: "Double-tap or pinch to zoom · Drag to move · Tap outside to close"
-            color: "#d0ffffff"
+            color: root.themeManager ? root.themeManager.values["overlay.control_icon"] : "#D0FFFFFF"
             font.pixelSize: units.gu(1.6)
         }
     }

@@ -19,6 +19,30 @@ MainView {
     // Application properties
     // =========================================================
 
+    ThemeManager {
+        id: astroThemeManager
+
+        Component.onCompleted: {
+            setThemeDirectory(Qt.resolvedUrl("../assets/themes/"))
+            root.logThemeDiagnostics("ThemeManager ready")
+            if (lastError())
+                console.warn("ASTRO_THEME: Could not initialise themes:", lastError())
+        }
+    }
+
+    function logThemeDiagnostics(source) {
+        if (!astroThemeManager) {
+            console.warn("ASTRO_THEME_DIAG:", source, "ThemeManager is NULL")
+            return
+        }
+        console.log("ASTRO_THEME_DIAG:", source,
+            "theme:", astroThemeManager.themeId,
+            "name:", astroThemeManager.themeName,
+            "page:", astroThemeManager.values["background.page"],
+            "surface:", astroThemeManager.values["background.surface"],
+            "navigation:", astroThemeManager.values["navigation.background"],
+            "header:", astroThemeManager.values["header.background"])
+    }
     property string storageResult:
         "Enter your storage passphrase to continue."
 
@@ -39,6 +63,18 @@ MainView {
     property string pendingIncomingCallSender: ""
     property string pendingIncomingCallIntent: "unknown"
     property double pendingIncomingCallExpiry: 0
+    property string sideBannerDisplay:
+        loginAnimationPreferences.sideBannerDisplay === "theme"
+            ? (astroThemeManager.values["side_banners.display"] || "none")
+            : loginAnimationPreferences.sideBannerDisplay
+    property string sideBannerStyle:
+        loginAnimationPreferences.sideBannerStyle === "theme"
+            ? (astroThemeManager.themeId === "gothic" ? "gothic"
+               : astroThemeManager.themeId === "romana" ? "botanical" : "minimal")
+            : loginAnimationPreferences.sideBannerStyle
+    property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
+    property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
+    property string sideBannerDensity: loginAnimationPreferences.sideBannerDensity
 
     function openCallPage(roomId, roomName, startImmediately) {
         if (!roomId)
@@ -80,6 +116,24 @@ MainView {
                     root.applicationWasBackgrounded = true
             }
         }
+    }
+
+    Settings {
+        id: loginAnimationPreferences
+        category: "Appearance"
+        property bool loginAnimationsEnabled: true
+        // "theme" follows the active theme; explicit selections persist.
+        property string sideBannerDisplay: "theme"
+        property string sideBannerStyle: "theme"
+        property string sideBannerDensity: "normal"
+        property real sideBannerOpacity: 0.82
+        property real sideBannerWidth: 2.4
+    }
+
+    Settings {
+        id: generalPreferences
+        category: "General"
+        property string language: "en"
     }
 
     Settings {
@@ -435,6 +489,22 @@ MainView {
             root.callRoomName = ""
             root.existingStorage = false
 
+            // Reset preferences held by live QML Settings objects too.
+            // Their backing files were deleted, but the objects remain alive.
+            loginAnimationPreferences.loginAnimationsEnabled = true
+            generalPreferences.language = "en"
+            notificationPreferences.privacyLevel = "sender_room"
+            notificationPreferences.pushNotificationsEnabled = true
+            notificationPreferences.bannerNotificationsEnabled = true
+
+            if (chatPage && chatPage.resetLocalPreferences)
+                chatPage.resetLocalPreferences()
+
+            // Re-read the now-cleared appearance.ini; this selects Astro Dark.
+            astroThemeManager.setThemeDirectory(
+                Qt.resolvedUrl("../assets/themes/")
+            )
+
             verificationDialog.closeDialog()
             chatPage.stopRoomLoading()
         }
@@ -605,6 +675,10 @@ MainView {
 
     Page {
         anchors.fill: parent
+        anchors.leftMargin: root.sideBannerDisplay === "all-rooms"
+            ? units.gu(root.sideBannerWidth) : 0
+        anchors.rightMargin: root.sideBannerDisplay === "all-rooms"
+            ? units.gu(root.sideBannerWidth) : 0
 
         header: Item {
             height: 0
@@ -619,8 +693,14 @@ MainView {
             id: loginPage
 
             anchors.fill: parent
+            anchors.leftMargin: root.sideBannerDisplay === "login-page"
+                ? units.gu(root.sideBannerWidth) : 0
+            anchors.rightMargin: root.sideBannerDisplay === "login-page"
+                ? units.gu(root.sideBannerWidth) : 0
 
             backend: astroBackend
+            themeManager: astroThemeManager
+            loginAnimationsEnabled: loginAnimationPreferences.loginAnimationsEnabled
             existingStorage: root.existingStorage
             storageResult: root.storageResult
 
@@ -637,7 +717,10 @@ MainView {
             anchors.fill: parent
 
             backend: astroBackend
+            themeManager: astroThemeManager
             notificationPreferences: notificationPreferences
+            loginAnimationPreferences: loginAnimationPreferences
+            generalPreferences: generalPreferences
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
@@ -659,6 +742,7 @@ MainView {
 
             mainRoot: root
             backend: astroBackend
+            themeManager: astroThemeManager
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
@@ -677,6 +761,7 @@ MainView {
             anchors.fill: parent
 
             backend: astroBackend
+            themeManager: astroThemeManager
             roomId: root.callRoomId
             roomName: root.callRoomName
             roomEncrypted: chatPage.roomIsEncrypted(root.callRoomId)
@@ -708,6 +793,29 @@ MainView {
         }
     }
 
+    // Theme decorations remain outside the page content. The Page
+    // reserves matching margins so banners never cover controls.
+    ThemeClickParticles {
+        anchors.fill: parent
+        effect: astroThemeManager.values["interaction.click_particles"] || "none"
+        primaryColour: astroThemeManager.values["login.accent"] || "#C34E78"
+        secondaryColour: astroThemeManager.values["loading.animation_glow"] || "#F4A7C4"
+    }
+
+    ThemeSideBanners {
+        anchors.fill: parent
+        active: root.sideBannerDisplay === "all-rooms" ||
+                (root.sideBannerDisplay === "login-page" &&
+                 !root.matrixAuthenticated)
+        bannerWidth: units.gu(root.sideBannerWidth)
+        primaryColour: astroThemeManager.values["side_banners.primary"] || "#38234F"
+        secondaryColour: astroThemeManager.values["side_banners.secondary"] || "#B58A32"
+        style: root.sideBannerStyle
+        density: root.sideBannerDensity
+        decorationOpacity: root.sideBannerOpacity
+        z: 50
+    }
+
     // =========================================================
     // Matrix device verification dialog
     // =========================================================
@@ -729,6 +837,7 @@ MainView {
 
     IncomingCallBanner {
         id: incomingCallBanner
+        themeManager: astroThemeManager
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: units.gu(2)
@@ -779,6 +888,7 @@ MainView {
 
     NotificationBanner {
         id: notificationBanner
+        themeManager: astroThemeManager
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: incomingCallBanner.visible
@@ -794,6 +904,7 @@ MainView {
 
     DeviceVerificationDialog {
         id: verificationDialog
+        themeManager: astroThemeManager
 
         anchors.fill: parent
         z: 1000

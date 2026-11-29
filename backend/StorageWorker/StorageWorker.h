@@ -71,7 +71,7 @@ public slots:
     // Encrypted storage operations
     // ---------------------------------------------------------
 
-    void openStorage(const QString &passphrase);
+    void openStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
     void closeStorage();
 
     // The implementation must validate the deletion target before
@@ -86,7 +86,8 @@ public slots:
     void loginMatrix(
         const QString &homeserver,
         const QString &username,
-        const QString &password
+        const QString &password,
+        bool onlySendToVerifiedUsers
     );
 
     void logoutMatrix();
@@ -101,6 +102,9 @@ public slots:
     // ---------------------------------------------------------
 
     void fetchMatrixAccountProfile();
+    void setMatrixAccountDisplayName(const QString &displayName);
+    void uploadMatrixAccountAvatar(const QString &fileUrl);
+    void removeMatrixAccountAvatar();
     void fetchMatrixDevices();
     void requestDeviceVerification(const QString &deviceId);
     void renameMatrixDevice(
@@ -112,16 +116,19 @@ public slots:
         const QString &deviceId,
         const QString &password
     );
+    void exportMatrixRoomKeys(const QString &path, const QString &password);
+    void importMatrixRoomKeys(const QString &path, const QString &password);
 
     void fetchMatrixRooms();
     void syncMatrixRooms();
     void resumeMatrixSync();
-
     void fetchRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
+    void leaveMatrixRoom(const QString &roomId);
     void paginateRoomTimeline(const QString &roomId);
     void markRoomAsRead(const QString &roomId);
     void sendRoomMessage(const QString &roomId, const QString &message);
+    void createDirectChat(const QString &userId, bool encrypted);
     void declineRtcCall(const QString &roomId, const QString &eventId);
     void acceptRtcCall(const QString &roomId);
     void joinRtcRoom(const QString &roomId);
@@ -290,6 +297,7 @@ signals:
     // ---------------------------------------------------------
 
     void matrixAccountProfileUpdated(const QString &json, const QString &error);
+    void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesUpdated(const QString &json, const QString &error);
 
     /*
@@ -300,6 +308,7 @@ signals:
     void matrixRoomsUpdated(const QString &json, bool finished);
     void matrixRoomsFailed(const QString &error);
     void matrixSyncResumeFinished(const QString &error);
+    void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
 
     void matrixTimelineUpdated(
         const QString &roomId,
@@ -318,6 +327,7 @@ signals:
         const QString &eventId,
         const QString &error
     );
+    void matrixDirectChatCreated(const QString &roomId, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
@@ -396,6 +406,8 @@ signals:
         const QString &deviceId,
         const QString &error
     );
+    void matrixRoomKeysExported(const QString &path, const QString &error);
+    void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
 
     void matrixDeviceManagementUrlReady(
         const QString &deviceId,
@@ -555,6 +567,8 @@ private:
     QString m_rtcSwitchCameraAfterBackgroundUnloadDeviceId;
     RtcCameraVideoSurface *m_rtcVideoSurface = nullptr;
     QString m_rtcVideoRoomId;
+    QString m_rtcAudioRoomId;
+    QString m_rtcJoinedRoomId;
     int m_rtcVideoWidth = 0;
     int m_rtcVideoHeight = 0;
     QString m_rtcScreenShareRoomId;

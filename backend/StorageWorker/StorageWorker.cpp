@@ -6,6 +6,8 @@
 #include <QStandardPaths>
 #include <QThread>
 #include <QDebug>
+#include <QStringList>
+#include <QSettings>
 
 // =============================================================
 // Construction and destruction
@@ -131,7 +133,7 @@ StorageWorker::~StorageWorker()
 // Encrypted storage operations
 // =============================================================
 
-void StorageWorker::openStorage(const QString &passphrase)
+void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifiedUsers)
 {
     if (m_matrixClient || !m_storagePassphrase.isEmpty()) {
         emit storageFailed(
@@ -213,6 +215,7 @@ void StorageWorker::openStorage(const QString &passphrase)
     const int result = astro_matrix_restore(
         pathBytes.constData(),
         passphraseBytes.constData(),
+        onlySendToVerifiedUsers ? 1 : 0,
         &client,
         &error
     );
@@ -303,28 +306,32 @@ void StorageWorker::deleteAllData(const QString &path)
 {
     const bool storageWasUnlocked = !m_storagePassphrase.isEmpty();
 
-    // Never allow this operation to recursively delete an arbitrary
-    // directory supplied by another part of the application.
+    // Resolve every Astro-owned persistent location. AppDataLocation contains
+    // encrypted storage and Matrix SDK stores; AppConfigLocation contains
+    // preferences (theme, privacy, network, camera and Qt Settings); and
+    // CacheLocation contains generated application cache files.
     const QString appDataPath =
-        QStandardPaths::writableLocation(
-            QStandardPaths::AppDataLocation
-        );
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString appConfigPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    const QString cachePath =
+        QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
 
-    const QString expectedPath =
-        appDataPath.isEmpty()
-            ? QString()
-            : QDir(appDataPath).canonicalPath();
+    // Qt.labs.settings uses the default QSettings file, which may be a
+    // per-application file directly inside GenericConfigLocation rather
+    // than a file inside AppConfigLocation.
+    QSettings defaultSettings;
+    const QString defaultSettingsFilePath = defaultSettings.fileName();
 
-    const QString requestedPath =
-        path.isEmpty()
-            ? QString()
-            : QFileInfo(path).canonicalFilePath();
+    const QString expectedDataPath =
+        appDataPath.isEmpty() ? QString() : QDir(appDataPath).canonicalPath();
+    const QString requestedDataPath =
+        path.isEmpty() ? QString() : QFileInfo(path).canonicalFilePath();
 
-    if (expectedPath.isEmpty() ||
-        requestedPath.isEmpty() ||
-        requestedPath != expectedPath ||
-        expectedPath == QDir::rootPath()) {
-
+    if (expectedDataPath.isEmpty() ||
+        requestedDataPath.isEmpty() ||
+        requestedDataPath != expectedDataPath ||
+        expectedDataPath == QDir::rootPath()) {
         emit dataDeletionFinished(
             false,
             storageWasUnlocked,
@@ -334,6 +341,144 @@ void StorageWorker::deleteAllData(const QString &path)
             QStringLiteral("Refused to delete an invalid application data path")
         );
         return;
+    }
+
+    // Only delete existing, app-specific directories below their respective
+    // standard XDG roots. This prevents a bad QStandardPaths result or a
+    // symlink from turning a local reset into deletion of a shared directory.
+    auto resolveSafeAppDirectory = [](
+        const QString &candidate,
+        QStandardPaths::StandardLocation genericLocation,
+        QString *resolved
+    ) -> bool {
+        if (candidate.isEmpty())
+            return false;
+
+        const QFileInfo candidateInfo(candidate);
+        if (!candidateInfo.exists()) {
+            resolved->clear();
+            return true;
+        }
+
+        if (!candidateInfo.isDir() || candidateInfo.isSymLink())
+            return false;
+
+        const QString canonicalCandidate = candidateInfo.canonicalFilePath();
+        const QString genericPath =
+            QStandardPaths::writableLocation(genericLocation);
+        const QString canonicalGeneric =
+            genericPath.isEmpty() ? QString() : QDir(genericPath).canonicalPath();
+
+        if (canonicalCandidate.isEmpty() || canonicalGeneric.isEmpty())
+            return false;
+
+        const QString requiredPrefix =
+            canonicalGeneric + QDir::separator();
+
+        if (canonicalCandidate == canonicalGeneric ||
+            !canonicalCandidate.startsWith(requiredPrefix) ||
+            canonicalCandidate == QDir::rootPath() ||
+            canonicalCandidate == QDir::homePath()) {
+            return false;
+        }
+
+        *resolved = canonicalCandidate;
+        return true;
+    };
+
+    QString safeDataPath;
+    QString safeConfigPath;
+    QString safeCachePath;
+
+    if (!resolveSafeAppDirectory(
+            appDataPath, QStandardPaths::GenericDataLocation, &safeDataPath) ||
+        !resolveSafeAppDirectory(
+            appConfigPath, QStandardPaths::GenericConfigLocation, &safeConfigPath) ||
+        !resolveSafeAppDirectory(
+            cachePath, QStandardPaths::GenericCacheLocation, &safeCachePath) ||
+        safeDataPath != expectedDataPath) {
+        emit dataDeletionFinished(
+            false,
+            storageWasUnlocked,
+            false,
+            false,
+            QString(),
+            QStringLiteral("Refused to delete an unsafe Astro data, config or cache path")
+        );
+        return;
+    }
+
+    QStringList directoriesToDelete;
+    directoriesToDelete.append(safeDataPath);
+    if (!safeConfigPath.isEmpty() && !directoriesToDelete.contains(safeConfigPath))
+        directoriesToDelete.append(safeConfigPath);
+    if (!safeCachePath.isEmpty() && !directoriesToDelete.contains(safeCachePath))
+        directoriesToDelete.append(safeCachePath);
+
+    // Refuse overlapping targets; each location must be its own app-specific
+    // directory so deleting one cannot unexpectedly remove another location.
+    for (int i = 0; i < directoriesToDelete.size(); ++i) {
+        for (int j = i + 1; j < directoriesToDelete.size(); ++j) {
+            const QString firstPrefix =
+                directoriesToDelete.at(i) + QDir::separator();
+            const QString secondPrefix =
+                directoriesToDelete.at(j) + QDir::separator();
+            if (directoriesToDelete.at(i) == directoriesToDelete.at(j) ||
+                directoriesToDelete.at(i).startsWith(secondPrefix) ||
+                directoriesToDelete.at(j).startsWith(firstPrefix)) {
+                emit dataDeletionFinished(
+                    false,
+                    storageWasUnlocked,
+                    false,
+                    false,
+                    QString(),
+                    QStringLiteral("Astro data, config and cache paths overlap")
+                );
+                return;
+            }
+        }
+    }
+
+    QString settingsFileToDelete;
+    if (!defaultSettingsFilePath.isEmpty()) {
+        const QFileInfo settingsInfo(defaultSettingsFilePath);
+        if (settingsInfo.exists()) {
+            const QString genericConfigPath =
+                QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+            const QString canonicalGenericConfig =
+                genericConfigPath.isEmpty()
+                    ? QString() : QDir(genericConfigPath).canonicalPath();
+            const QString canonicalSettingsFile =
+                settingsInfo.canonicalFilePath();
+
+            if (!settingsInfo.isFile() || settingsInfo.isSymLink() ||
+                canonicalGenericConfig.isEmpty() ||
+                canonicalSettingsFile.isEmpty() ||
+                !canonicalSettingsFile.startsWith(
+                    canonicalGenericConfig + QDir::separator())) {
+                emit dataDeletionFinished(
+                    false,
+                    storageWasUnlocked,
+                    false,
+                    false,
+                    QString(),
+                    QStringLiteral("Refused to delete an unsafe Qt settings file")
+                );
+                return;
+            }
+
+            // If Qt's settings file is already inside AppConfigLocation,
+            // removing that directory will remove it as part of the same wipe.
+            const QString configPrefix =
+                safeConfigPath.isEmpty()
+                    ? QString()
+                    : safeConfigPath + QDir::separator();
+            if (safeConfigPath.isEmpty() ||
+                (canonicalSettingsFile != safeConfigPath &&
+                 !canonicalSettingsFile.startsWith(configPrefix))) {
+                settingsFileToDelete = canonicalSettingsFile;
+            }
+        }
     }
 
     const bool logoutAttempted = m_matrixSessionActive;
@@ -362,27 +507,37 @@ void StorageWorker::deleteAllData(const QString &path)
                     "Matrix logout could not be confirmed"
                 );
 
-                if (error) {
+                if (error)
                     logoutError = QString::fromUtf8(error);
-                }
             }
 
-            if (error) {
+            if (error)
                 astro_string_free(error);
-            }
         }
     }
 
-    // Close Rust-side resources before deleting their storage files.
+    // Close Rust-side resources before deleting encrypted databases.
     closeStorage();
 
-    QDir directory(expectedPath);
-    const bool deleted = directory.removeRecursively();
+    QStringList deletionFailures;
+    for (const QString &directoryPath : directoriesToDelete) {
+        QDir directory(directoryPath);
+        if (!directory.removeRecursively())
+            deletionFailures.append(directoryPath);
+    }
 
+    if (!settingsFileToDelete.isEmpty() &&
+        QFileInfo::exists(settingsFileToDelete) &&
+        !QFile::remove(settingsFileToDelete)) {
+        deletionFailures.append(settingsFileToDelete);
+    }
+
+    const bool deleted = deletionFailures.isEmpty();
     const QString deletionError =
         deleted
             ? QString()
-            : QStringLiteral("Could not delete Astro local data");
+            : QStringLiteral("Could not completely delete Astro local data: %1")
+                  .arg(deletionFailures.join(QStringLiteral(", ")));
 
     emit dataDeletionFinished(
         deleted,
@@ -401,7 +556,8 @@ void StorageWorker::deleteAllData(const QString &path)
 void StorageWorker::loginMatrix(
     const QString &homeserver,
     const QString &username,
-    const QString &password
+    const QString &password,
+    bool onlySendToVerifiedUsers
 )
 {
     if (m_storagePassphrase.isEmpty()) {
@@ -461,6 +617,7 @@ void StorageWorker::loginMatrix(
         homeserverBytes.constData(),
         usernameBytes.constData(),
         passwordBytes.constData(),
+        onlySendToVerifiedUsers ? 1 : 0,
         &error
     );
 

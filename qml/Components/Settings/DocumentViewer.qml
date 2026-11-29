@@ -5,6 +5,8 @@ import "MarkdownRenderer.js" as MarkdownRenderer
 Column {
     id: root
 
+
+    property var themeManager
     property string documentTitle: ""
     property url documentUrl: ""
     property string documentText: ""
@@ -67,18 +69,20 @@ Column {
     }
 
     Text {
+        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
         width: parent.width
         text: root.documentTitle
-        color: "#f4f6f8"
+        color: root.themeManager ? root.themeManager.values["document.primary_text"] : "#F4F6F8"
         font.pixelSize: units.gu(2.4)
         font.bold: true
         visible: root.documentTitle !== ""
     }
 
     Text {
+        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
         width: parent.width
         text: root.loading ? "Loading document..." : root.errorMessage
-        color: root.errorMessage !== "" ? "#e58b91" : "#a8b7c5"
+        color: root.errorMessage !== "" ? root.themeManager ? root.themeManager.values["document.error_text"] : "#E58B91" : root.themeManager ? root.themeManager.values["document.secondary_text"] : "#A8B7C5"
         font.pixelSize: units.gu(1.5)
         wrapMode: Text.WordWrap
         visible: root.loading || root.errorMessage !== ""
@@ -89,12 +93,12 @@ Column {
 
         width: parent.width
         text: root.renderedDocument
-        color: "#dce4eb"
-        font.family: "Ubuntu"
+        color: root.themeManager ? root.themeManager.values["document.primary_text"] : "#F4F6F8"
+        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
         font.pixelSize: units.gu(1.55)
         wrapMode: Text.Wrap
         textFormat: root.isMarkdown ? Text.RichText : Text.PlainText
-        linkColor: "#b9a6ff"
+        linkColor: root.themeManager ? root.themeManager.values["document.link"] : "#B9A6FF"
         visible: !root.loading && root.errorMessage === ""
         onLinkActivated: {
             if (link.indexOf("https://") === 0

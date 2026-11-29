@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.0.0)
-project(astro VERSION 1.2.0 LANGUAGES C CXX)
+project(astro VERSION 1.2.4 LANGUAGES C CXX)
 
 # Automatically create moc files
 find_package(PkgConfig REQUIRED)
@@ -7,6 +7,7 @@ pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
 pkg_check_modules(GIO REQUIRED gio-2.0)
 link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${GIO_LIBRARY_DIRS})
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
 execute_process(
     COMMAND dpkg-architecture -qDEB_HOST_MULTIARCH
@@ -48,7 +49,7 @@ install(FILES backend/notifications/push-apparmor.json DESTINATION ${DATA_DIR})
 install(DIRECTORY assets DESTINATION ${DATA_DIR})
 
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
-install(FILES README.md LICENSE DESTINATION ${DATA_DIR})
+install(FILES README.md LICENSE content-hub.json DESTINATION ${DATA_DIR})
 
 # Translations
 file(GLOB_RECURSE I18N_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/po qml/*.qml qml/*.js)
@@ -92,6 +93,10 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia)
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
+    backend/QMLBackend/ThemeManager.cpp
+    backend/QMLBackend/GlobalClickMonitor.cpp
+    backend/QMLBackend/GlobalClickMonitor.h
+    backend/QMLBackend/ThemeManager.h
     backend/QMLBackend/BackendConnections.cpp
     backend/QMLBackend/BackendSecretService.cpp
     backend/QMLBackend/BackendStorage.cpp
@@ -111,10 +116,14 @@ add_library(AstroBackend MODULE
     backend/StorageWorker/StorageWorkerNotifications.cpp
     backend/StorageWorker/StorageWorkerMatrix.cpp
     backend/StorageWorker/StorageWorkerDevices.cpp
+    backend/StorageWorker/StorageWorkerKeys.cpp
     backend/StorageWorker/StorageWorkerMedia.cpp
     backend/astro_core_ffi.h
     backend/plugin.cpp
     backend/plugin.h
+    assets/fonts/tinos.qrc
+    assets/fonts/pixelify-sans.qrc
+    assets/fonts/grenze-gotisch.qrc
 )
 
 target_include_directories(AstroBackend PRIVATE
@@ -179,16 +188,39 @@ add_custom_command(
         --release
         --locked
     DEPENDS
-    DEPENDS
         backend/astro-core/Cargo.toml
         backend/astro-core/Cargo.lock
+        # Track every Rust library source file so changes to nested modules
+        # (especially the C FFI and Matrix session modules) rebuild the
+        # static library before the C++ backend links against it.
         backend/astro-core/src/lib.rs
         backend/astro-core/src/ffi.rs
-        backend/astro-core/src/storage.rs
+        backend/astro-core/src/ffi/account.rs
+        backend/astro-core/src/ffi/devices.rs
+        backend/astro-core/src/ffi/media.rs
+        backend/astro-core/src/ffi/messaging.rs
+        backend/astro-core/src/ffi/push.rs
+        backend/astro-core/src/ffi/rooms.rs
+        backend/astro-core/src/ffi/rtc.rs
+        backend/astro-core/src/ffi/session.rs
+        backend/astro-core/src/ffi/storage.rs
+        backend/astro-core/src/ffi/utility.rs
+        backend/astro-core/src/ffi/key_export.rs
+        backend/astro-core/src/ffi/verification.rs
         backend/astro-core/src/matrix_client.rs
-        backend/astro-core/src/notifications.rs
+        backend/astro-core/src/matrix_client/account.rs
+        backend/astro-core/src/matrix_client/devices.rs
+        backend/astro-core/src/matrix_client/messaging.rs
+        backend/astro-core/src/matrix_client/rtc.rs
+        backend/astro-core/src/matrix_client/session.rs
+        backend/astro-core/src/matrix_client/sync.rs
+        backend/astro-core/src/matrix_client/verification.rs
+        backend/astro-core/src/matrix_client/key_export.rs
         backend/astro-core/src/media.rs
+        backend/astro-core/src/notifications.rs
+        backend/astro-core/src/rtc_e2ee.rs
         backend/astro-core/src/session_storage.rs
+        backend/astro-core/src/storage.rs
 
 
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/backend/astro-core"

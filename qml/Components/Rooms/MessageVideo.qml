@@ -7,6 +7,8 @@ import Ubuntu.Content 1.1
 Item {
     id: root
 
+
+    property var themeManager
     property string requestKey: ""
     property string mediaSourceJson: ""
     property string mimeType: ""
@@ -300,7 +302,7 @@ function togglePlayback() {
     Rectangle {
         anchors.fill: parent
         radius: units.gu(1)
-        color: root.isActivePlayback ? "transparent" : "#080d12"
+        color: root.isActivePlayback ? "transparent" : root.themeManager ? root.themeManager.values["media.background"] : "#080D12"
         clip: true
 
         // RoomView reparents its single VideoOutput into this host when
@@ -390,7 +392,7 @@ function togglePlayback() {
             height: units.gu(9)
             radius: width / 2
 
-            color: "#bb263744"
+            color: root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744"
 
             visible: !root.downloading &&
                      root.controlsVisible &&
@@ -406,7 +408,7 @@ function togglePlayback() {
                 onPaint: {
                     var ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
-                    ctx.fillStyle = "#ffffff"
+                    ctx.fillStyle = root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                     ctx.beginPath()
                     ctx.moveTo(0, 0)
                     ctx.lineTo(width, height / 2)
@@ -417,9 +419,10 @@ function togglePlayback() {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: "↻"
-                color: "#111111"
+                color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(4)
                 visible: root.playbackFinished
             }
@@ -444,6 +447,7 @@ function togglePlayback() {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             anchors {
                 left: parent.left
                 right: parent.right
@@ -456,7 +460,7 @@ function togglePlayback() {
             visible: root.errorMessage !== ""
             text: root.errorMessage
 
-            color: "#d6aaff"
+            color: root.themeManager ? root.themeManager.values["media.accent_secondary"] : "#D6AAFF"
             font.pixelSize: units.gu(1.5)
             wrapMode: Text.Wrap
         }
@@ -476,7 +480,7 @@ function togglePlayback() {
             height: units.gu(9)
             radius: units.gu(1)
             z: 7
-            color: "#dd101820"
+            color: root.themeManager ? root.themeManager.values["media.caption_background"] : "#DD101820"
 
             visible: root.isActivePlayback &&
                      root.videoUrl !== "" &&
@@ -499,7 +503,7 @@ function togglePlayback() {
                         width: parent.width
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: "#657580"
+                        color: root.themeManager ? root.themeManager.values["media.progress_track"] : "#657580"
                     }
 
                     Rectangle {
@@ -510,7 +514,7 @@ function togglePlayback() {
                                : 0
                         height: units.gu(0.6)
                         radius: height / 2
-                        color: "#55b8e8"
+                        color: root.themeManager ? root.themeManager.values["media.accent"] : "#55B8E8"
                     }
 
                     MouseArea {
@@ -536,7 +540,7 @@ function togglePlayback() {
                         width: units.gu(5)
                         height: units.gu(5)
                         radius: width / 2
-                        color: "#bb263744"
+                        color: root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744"
 
                         Canvas {
                             anchors.centerIn: parent
@@ -547,7 +551,7 @@ function togglePlayback() {
                             onPaint: {
                                 var ctx = getContext("2d")
                                 ctx.clearRect(0, 0, width, height)
-                                ctx.fillStyle = "#ffffff"
+                                ctx.fillStyle = root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                                 ctx.beginPath()
                                 ctx.moveTo(0, 0)
                                 ctx.lineTo(width, height / 2)
@@ -558,9 +562,10 @@ function togglePlayback() {
                         }
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: "Ⅱ"
-                            color: "#ffffff"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(2.5)
                             visible: root.displayedPlaying
                         }
@@ -572,13 +577,14 @@ function togglePlayback() {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         anchors.verticalCenter: parent.verticalCenter
 
                         text: root.formatVideoTime(root.displayedPosition) +
                               " / " +
                               root.formatVideoTime(root.displayedDuration)
 
-                        color: "#ffffff"
+                        color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                         font.pixelSize: units.gu(1.5)
                     }
 
@@ -594,12 +600,13 @@ function togglePlayback() {
                         width: units.gu(5)
                         height: units.gu(5)
                         radius: width / 2
-                        color: "#245b78"
+                        color: root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78"
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: "↓"
-                            color: "#ffffff"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(3)
                         }
 
@@ -615,12 +622,13 @@ function togglePlayback() {
                         width: units.gu(5)
                         height: units.gu(5)
                         radius: width / 2
-                        color: "#245b78"
+                        color: root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78"
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: "⛶"
-                            color: "#ffffff"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(2.5)
                         }
 
@@ -729,6 +737,7 @@ function togglePlayback() {
     }
 
     Text {
+        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
         parent: root.fullscreenHost && root.fullscreenHost.visible
                 ? root.fullscreenHost
                 : (root.fullscreenHost ? root.fullscreenHost.parent : root)
@@ -738,7 +747,7 @@ function togglePlayback() {
         z: 31
         visible: root.exportStatus !== ""
         text: root.exportStatus
-        color: "white"
+        color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
         font.pixelSize: units.gu(1.7)
     }
 

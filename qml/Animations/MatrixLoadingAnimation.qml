@@ -12,6 +12,8 @@ import QtQuick 2.7
 Item {
     id: root
 
+
+    property var themeManager
     // The parent controls when the animation starts and stops.
     property bool active: false
     property bool exitPending: false
@@ -51,7 +53,7 @@ Item {
             height: units.gu(6)
 
             rotation: 45
-            color: "#397d88"
+            color: root.themeManager ? root.themeManager.values["loading.animation_glow"] : "#397D88"
             opacity: 0.35
             radius: units.gu(0.5)
         }
@@ -64,7 +66,7 @@ Item {
             height: units.gu(3.5)
 
             rotation: 45
-            color: "#8ccae6"
+            color: root.themeManager ? root.themeManager.values["loading.animation_core"] : "#8CCAE6"
             radius: units.gu(0.3)
         }
     }
@@ -193,13 +195,6 @@ Item {
 
        resetting = false
        pulseAnimation.start()
-    }
-
-    Timer {
-       interval: 750
-       repeat: true
-       running: root.active && root.parent !== null && root.parent.visible
-       onTriggered: root.resumeIfNeeded()
     }
 
     Connections {

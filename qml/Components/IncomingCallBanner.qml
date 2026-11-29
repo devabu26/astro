@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property string caller: ""
     property string roomId: ""
     property string eventId: ""
@@ -70,9 +72,9 @@ Item {
         anchors.right: parent.right
         height: contentColumn.implicitHeight + units.gu(3)
         radius: units.gu(1)
-        color: "#263b4a"
+        color: root.themeManager ? root.themeManager.values["call.banner_background"] : "#263B4A"
         border.width: units.dp(1)
-        border.color: "#4e819e"
+        border.color: root.themeManager ? root.themeManager.values["call.banner_border"] : "#4E819E"
 
         Column {
             id: contentColumn
@@ -83,10 +85,11 @@ Item {
             spacing: units.gu(1)
 
             Label {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: root.callIntent === "video" ? "Incoming video call" :
                     (root.callIntent === "audio" ? "Incoming voice call" : "Incoming call")
-                color: "white"
+                color: root.themeManager ? root.themeManager.values["call.banner_text"] : "#FFFFFF"
                 font.bold: true
                 fontSize: "large"
                 wrapMode: Text.NoWrap
@@ -94,9 +97,10 @@ Item {
             }
 
             Label {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: root.caller
-                color: "#d5e5ee"
+                color: root.themeManager ? root.themeManager.values["call.banner_secondary_text"] : "#D5E5EE"
                 wrapMode: Text.Wrap
                 maximumLineCount: 2
                 elide: Text.ElideRight
@@ -107,7 +111,7 @@ Item {
 
                 Button {
                     text: "Accept"
-                    color: UbuntuColors.green
+                    color: root.themeManager && root.themeManager.values["call.action_success"] ? root.themeManager.values["call.action_success"] : "#0E8420"
                     onClicked: {
                         root.acceptRequested(root.roomId, root.eventId)
                         root.clear()
@@ -116,7 +120,7 @@ Item {
 
                 Button {
                     text: "Decline"
-                    color: UbuntuColors.red
+                    color: root.themeManager && root.themeManager.values["call.action_danger"] ? root.themeManager.values["call.action_danger"] : "#D40000"
                     onClicked: {
                         root.declineRequested(root.roomId, root.eventId)
                         root.clear()

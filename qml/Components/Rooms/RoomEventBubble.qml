@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+    property var themeManager
+
     property string body: ""
 
     width: parent ? parent.width : 0
@@ -11,6 +13,7 @@ Item {
 
     Text {
         id: eventText
+        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
 
         anchors {
             left: parent.left
@@ -19,8 +22,8 @@ Item {
         }
 
         text: "[" + root.body + "]"
-        color: "#91a3af"
-        font.pixelSize: units.gu(1.5)
+        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a3af"
+        font.pixelSize: units.gu(1.5 * (root.themeManager ? root.themeManager.values["text.body_size"] / 1.8 : 1.0))
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         wrapMode: Text.Wrap

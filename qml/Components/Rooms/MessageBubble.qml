@@ -1,9 +1,21 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import Lomiri.Components.Popups 1.3
 import QtGraphicalEffects 1.0
 
 Item {
     id: root
+
+    property var themeManager
+    readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+    function avatarRadius(size) {
+        if (root.avatarRadiusMode === "square") return 0
+        if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
+        return size / 2
+    }
     z: root.isActiveVideoPlayback ? 2 : 0
 
     signal imageClicked(string imageUrl)
@@ -37,6 +49,16 @@ Item {
     property string body: ""
     property string timestamp: ""
     property string reactionsJson: "[]"
+    property string readReceiptsJson: "[]"
+    readonly property var readReceiptReaders: {
+        try {
+            var receipts = JSON.parse(root.readReceiptsJson || "[]")
+            return Array.isArray(receipts) ? receipts : []
+        } catch (error) {
+            return []
+        }
+    }
+    readonly property int readReceiptCount: root.readReceiptReaders.length
     property string imageUrl: ""
     property bool isImage: false
     property bool isSticker: false
@@ -69,6 +91,150 @@ Item {
     property real swipeProgress: 0
     property bool swipeClosingGesture: false
     property real mediaSwipeLastDx: 0
+    property var receiptPopoverInstance: null
+
+    function toggleReceiptPopover() {
+        if (receiptPopoverInstance && receiptPopoverInstance.visible) {
+            PopupUtils.close(receiptPopoverInstance)
+            receiptPopoverInstance = null
+            return
+        }
+
+        receiptPopoverInstance = PopupUtils.open(
+            receiptPopoverComponent,
+            seenByText
+        )
+    }
+
+    Component {
+        id: receiptPopoverComponent
+
+        Popover {
+            caller: seenByText
+            autoClose: true
+            contentWidth: units.gu(38)
+            contentHeight: Math.min(
+                units.gu(8) * root.readReceiptCount + units.gu(2),
+                units.gu(42)
+            )
+
+            Rectangle {
+                anchors.fill: parent
+                color: root.themeManager
+                       ? root.themeManager.values["background.surface"]
+                       : "#1B2935"
+                radius: units.gu(1)
+                z: -1
+            }
+
+            Column {
+                width: parent.width
+                spacing: units.gu(0.5)
+
+                Text {
+                    text: "Read by"
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                    font.family: root.themeFontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                    width: parent.width
+                    height: units.gu(4)
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Flickable {
+                    width: parent.width
+                    height: Math.min(
+                        units.gu(8) * root.readReceiptCount,
+                        units.gu(38)
+                    )
+                    contentWidth: width
+                    contentHeight: readerColumn.height
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    Column {
+                        id: readerColumn
+                        width: parent.width
+                        spacing: units.gu(0.5)
+
+                        Repeater {
+                            model: root.readReceiptReaders
+
+                            delegate: Row {
+                                width: readerColumn.width
+                                height: units.gu(7)
+                                spacing: units.gu(1)
+
+                                Rectangle {
+                                    width: units.gu(5.5)
+                                    height: width
+                                    radius: root.avatarRadius(width)
+                                    color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#40566a"
+
+                                    Image {
+                                        id: readerAvatar
+                                        anchors.fill: parent
+                                        source: modelData.avatar_url || ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        visible: status === Image.Ready
+                                        layer.enabled: true
+                                        layer.effect: OpacityMask {
+                                            maskSource: Rectangle {
+                                                width: readerAvatar.width
+                                                height: readerAvatar.height
+                                                radius: root.avatarRadius(width)
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        font.family: root.themeFontFamily
+                                        anchors.centerIn: parent
+                                        visible: readerAvatar.status !== Image.Ready
+                                        text: {
+                                            var name = modelData.display_name || modelData.user_id || "?"
+                                            return name.charAt(0).toUpperCase()
+                                        }
+                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                        font.bold: true
+                                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
+                                    }
+                                }
+
+                                Column {
+                                    width: parent.width - units.gu(6.5)
+                                    height: parent.height
+                                    spacing: 0
+
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.display_name || modelData.user_id || "Unknown user"
+                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.user_id || ""
+                                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     onActionTrayVisibleChanged: {
         if (!actionTrayVisible) {
@@ -200,7 +366,7 @@ Item {
     }
 
     function emojiMessageFontSize() {
-        var normalSize = units.gu(1.8);
+        var normalSize = units.gu((root.themeManager ? root.themeManager.values["text.message_size"] : 1.8) * root.themeTextScale);
 
         if (root.isEncrypted || root.isSticker)
             return normalSize;
@@ -399,11 +565,13 @@ Item {
                 id: avatarBackground
 
                 anchors.fill: parent
-                radius: width / 2
-                color: "#40566a"
+                radius: root.avatarRadius(width)
+                color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#40566a"
                 visible: root.showAvatar && senderAvatarImage.status !== Image.Ready
 
                 Text {
+
+                    font.family: root.themeFontFamily
                     anchors.centerIn: parent
 
                     text: {
@@ -418,9 +586,9 @@ Item {
 
                         return name.charAt(0).toUpperCase()
                     }
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.bold: true
-                    font.pixelSize: units.gu(2)
+                    font.pixelSize: units.gu(2 * root.themeTextScale)
                     visible: root.showAvatar && senderAvatarImage.status !== Image.Ready
                 }
             }
@@ -441,7 +609,7 @@ Item {
                     maskSource: Rectangle {
                         width: senderAvatarImage.width
                         height: senderAvatarImage.height
-                        radius: width / 2
+                        radius: root.avatarRadius(senderAvatarImage.width)
                     }
                 }
             }
@@ -455,19 +623,21 @@ Item {
             width: root.width - units.gu(7)
             height: messageContent.height + units.gu(2)
 
-            radius: units.gu(1.5)
+            radius: units.gu(root.themeManager ? root.themeManager.values["components.message_corner_radius"] : 1.5)
 
             color: root.isActiveVideoPlayback
                    ? "transparent"
                    : Qt.tint(
                        Qt.lighter(
-                           root.isOwn ? "#245b78" : "#263744",
+                           root.themeManager
+                               ? root.themeManager.values[root.isOwn ? "chat.message_sent" : "chat.message_received"]
+                               : (root.isOwn ? "#245b78" : "#263744"),
                            1.0 + root.swipeProgress * 0.32
                        ),
-                       Qt.rgba(0.10, 1.0, 0.28, root.swipeProgress * 0.55)
+                       Qt.rgba(root.replyAccentColor.r, root.replyAccentColor.g, root.replyAccentColor.b, root.swipeProgress * 0.55)
                    )
-            border.width: root.messageSelected ? units.gu(0.25) : 0
-            border.color: "#83d9a5"
+            border.width: root.messageSelected ? units.gu(0.25) : units.gu(root.themeManager ? root.themeManager.values["components.border_width"] : 0)
+            border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
             Column {
                 id: messageContent
 
@@ -481,15 +651,17 @@ Item {
                 spacing: units.gu(0.5)
 
                 Text {
+
+                    font.family: root.themeFontFamily
                     width: parent.width
 
                     text: root.isOwn
                           ? "You"
                           : (root.senderDisplayName || root.sender)
 
-                    color: "#80b9e8"
+                    color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
                     font.bold: true
-                    font.pixelSize: units.gu(1.5)
+                    font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.username_size"] : 1.5) * root.themeTextScale)
 
                     elide: Text.ElideRight
                 }
@@ -520,6 +692,7 @@ Item {
 
                     sourceComponent: Component {
                     MessageVideo {
+                        themeManager: root.themeManager
                         width: parent.width
                         height: units.gu(25)
 
@@ -574,6 +747,7 @@ Item {
                     height: bodyText.height
                     visible: !root.isSticker
                     Text {
+                        font.family: root.themeFontFamily
                         id: encryptionLock
 
                         visible: root.isEncrypted
@@ -584,8 +758,8 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
 
                         text: "🔒"
-                        color: "#a9d6ed"
-                        font.pixelSize: units.gu(1.8)
+                        color: (root.themeManager ? root.themeManager.values["chat.encryption_accent"] : "#A9D6ED")
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -603,13 +777,13 @@ Item {
                               : root.body
 
                         color: root.isEncrypted
-                               ? "#a9d6ed"
-                               : "white"
-                        selectionColor: "#477fa0"
+                               ? (root.themeManager ? root.themeManager.values["chat.encrypted_indicator"] : (root.themeManager ? root.themeManager.values["chat.encryption_accent"] : "#A9D6ED"))
+                               : root.themeManager ? root.themeManager.values[root.isOwn ? "chat.message_sent_text" : "chat.message_received_text"] : "white"
+                        selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
 
+                        font.family: root.themeFontFamily
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
-
                         wrapMode: TextEdit.Wrap
                         textFormat: TextEdit.PlainText
                         readOnly: true
@@ -799,56 +973,39 @@ Item {
 
 
 
-                Row {
+                Column {
                     width: parent.width
-                    height: units.gu(4)
-                    spacing: 0
+                    height: units.gu(5)
+                    spacing: units.gu(0.1)
+                    transform: Translate { x: root.swipeOffset }
 
                     Text {
                         width: parent.width
-                        height: parent.height
-
+                        height: units.gu(2.8)
                         text: root.timestamp
-                        color: "#a9bac6"
-
-                        font.pixelSize: units.gu(1.3)
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignRight
                     }
 
-                    Rectangle {
-                        width: 0
-                        height: units.gu(4)
-                        radius: width / 2
-                        visible: false
-                        color: emojiButtonMouse.pressed
-                               ? "#526e82" : "#354957"
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: "☺"
-                            color: "#ffffff"
-                            font.pixelSize: units.gu(2.5)
-                        }
+                    Text {
+                        id: seenByText
+                        visible: root.isOwn && root.readReceiptCount > 0
+                        width: parent.width
+                        height: visible ? units.gu(2) : 0
+                        text: "👁 " + root.readReceiptCount
+                        color: root.themeManager ? root.themeManager.values["components.accent"] : "#83D9A5"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale * 0.9)
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignRight
 
                         MouseArea {
-                            id: emojiButtonMouse
                             anchors.fill: parent
-
-                            onClicked: {
-                                if (root.selectionId === "")
-                                    return
-
-                                var anchor = emojiButtonMouse.mapToItem(
-                                    root, 0, 0
-                                )
-
-                                root.reactionPickerRequested(
-                                    root.selectionId,
-                                    anchor.x,
-                                    anchor.y
-                                )
-                            }
+                            enabled: parent.visible
+                            onClicked: root.toggleReceiptPopover()
                         }
                     }
                 }
@@ -893,13 +1050,15 @@ Item {
                         width: units.gu(4)
                         height: units.gu(4)
                         radius: units.gu(1)
-                        color: actionMouse.pressed ? "#66849a" : "#354957"
+                        color: actionMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#66849A") : (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354957")
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: modelData.glyph
-                            color: "white"
-                            font.pixelSize: units.gu(2.3)
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(2.3 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -953,17 +1112,19 @@ Item {
                         width: reactionLabel.implicitWidth + units.gu(1.6)
                         height: units.gu(4)
                         radius: units.gu(2)
-                        color: reaction.is_own ? "#315f78" : "#354957"
+                        color: root.themeManager ? root.themeManager.values[reaction.is_own ? "chat.reaction_selected" : "chat.reaction_background"] : (reaction.is_own ? "#315f78" : (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354957"))
                         border.width: reaction.is_own ? 1 : 0
-                        border.color: "#80b9e8"
+                        border.color: (root.themeManager ? root.themeManager.values["chat.encrypted_indicator"] : "#80B9E8")
 
                         Text {
+
+                            font.family: root.themeFontFamily
                             id: reactionLabel
                             anchors.centerIn: parent
                             text: (reaction.key || "") + " " +
                                   String(reaction.count || 0)
-                            color: "white"
-                            font.pixelSize: units.gu(1.6)
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         }
 
                         MouseArea {
@@ -1006,8 +1167,8 @@ Item {
                 width: units.gu(25)
                 height: units.gu(6)
                 radius: units.gu(1.5)
-                color: "#354b5b"
-                border.color: "#587184"
+                color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
+                border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
                 visible: root.selectionToolbarVisible
                 z: 20
 
@@ -1028,13 +1189,15 @@ Item {
                             height: parent.height
                             radius: units.gu(1)
                             color: selectionActionMouse.pressed
-                                   ? "#526e82" : "transparent"
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                             Text {
+
+                                font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: modelData.label
-                                color: "white"
-                                font.pixelSize: units.gu(1.5)
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             }
 
                             MouseArea {
