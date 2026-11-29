@@ -46,6 +46,7 @@ Column {
                    ? root.raisedColor : "transparent"
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: "‹"
                 color: root.primaryText
@@ -60,6 +61,7 @@ Column {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             anchors.verticalCenter: parent.verticalCenter
             text: root.aboutDocument
             color: root.primaryText
@@ -86,6 +88,7 @@ Column {
                                     spacing: units.gu(1)
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: "✦"
                                         color: root.accentColor
@@ -93,6 +96,7 @@ Column {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: "Astro"
                                         color: root.primaryText
@@ -101,6 +105,7 @@ Column {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: "Matrix client for Ubuntu Touch"
                                         color: root.secondaryText
@@ -108,6 +113,7 @@ Column {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.horizontalCenter: parent.horizontalCenter
                                         text: "Version " + BuildInfo.version
                                         color: root.secondaryText
@@ -117,6 +123,7 @@ Column {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 text: "PROJECT INFORMATION"
                                 color: root.accentColor
                                 font.pixelSize: units.gu(1.4)
@@ -137,6 +144,7 @@ Column {
                                     spacing: units.gu(2)
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "▤"
                                         color: root.accentColor
@@ -149,6 +157,7 @@ Column {
                                         spacing: units.gu(0.4)
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             text: "README"
                                             color: root.primaryText
                                             font.pixelSize: units.gu(1.8)
@@ -156,6 +165,7 @@ Column {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             text: "Project overview and documentation"
                                             color: root.secondaryText
                                             font.pixelSize: units.gu(1.35)
@@ -163,6 +173,7 @@ Column {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "›"
                                         color: root.secondaryText
@@ -191,6 +202,7 @@ Column {
                                     spacing: units.gu(2)
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "⚖"
                                         color: root.accentColor
@@ -203,6 +215,7 @@ Column {
                                         spacing: units.gu(0.4)
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             text: "License"
                                             color: root.primaryText
                                             font.pixelSize: units.gu(1.8)
@@ -210,6 +223,7 @@ Column {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             text: "GNU General Public License v3"
                                             color: root.secondaryText
                                             font.pixelSize: units.gu(1.35)
@@ -217,6 +231,7 @@ Column {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: "›"
                                         color: root.secondaryText
