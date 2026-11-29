@@ -13,7 +13,7 @@ Item {
 
     Text {
         id: eventText
-        font.family: root.themeManager ? root.themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
+        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
 
         anchors {
             left: parent.left
@@ -22,8 +22,8 @@ Item {
         }
 
         text: "[" + root.body + "]"
-        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a3af"
-        font.pixelSize: units.gu(1.5 * (root.themeManager ? root.themeManager.value("text.body_size", 1.8) / 1.8 : 1.0))
+        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a3af"
+        font.pixelSize: units.gu(1.5 * (root.themeManager ? root.themeManager.values["text.body_size"] / 1.8 : 1.0))
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         wrapMode: Text.Wrap
