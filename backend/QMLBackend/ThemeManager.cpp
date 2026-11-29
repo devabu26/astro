@@ -395,7 +395,7 @@ bool ThemeManager::loadTheme(const QUrl &url)
     QTextStream stream(&file);
     stream.setCodec("UTF-8");
 
-    static const QRegularExpression colourPattern(QStringLiteral("^#[0-9A-Fa-f]{6}$"));
+    static const QRegularExpression colourPattern(QStringLiteral("^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$"));
     static const QRegularExpression controlPattern(QStringLiteral("[\\x00-\\x1F]"));
 
     while (!stream.atEnd()) {
