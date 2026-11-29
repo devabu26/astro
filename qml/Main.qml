@@ -324,21 +324,6 @@ MainView {
         id: astroBackend
     }
 
-    // Optional loader keeps the app usable if the system-info plugin is
-    // absent on a particular Ubuntu Touch image. In that case the backend
-    // conservatively retains an unknown connection type.
-    Loader {
-        id: networkMonitorLoader
-        active: true
-        source: "Components/NetworkMonitor.qml"
-
-        onLoaded: item.backend = astroBackend
-        onStatusChanged: {
-            if (status === Loader.Error)
-                console.warn("ASTRO_NETWORK: QtSystemInfo monitor unavailable")
-        }
-    }
-
     Component.onCompleted: {
         astroBackend.setPushPrivacyLevel(
             notificationPreferences.privacyLevel
