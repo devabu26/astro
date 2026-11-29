@@ -31,7 +31,7 @@ Item {
     property bool fullscreenLandscapeVideo:
         roomView.fullscreenVideoActive && width > height
     property bool showConversation: false
-    property bool showingFriends: false
+    property bool showingCreate: false
 
     property string selectedRoomId: ""
     property string selectedRoom: "Welcome to Astro"
@@ -763,9 +763,9 @@ function loadRooms(json, finished) {
                         // Keep the heading and its dropdown above the search/navigation controls.
                         z: 20
 
-                        // Friends shortcut sits immediately beside the room sort selector.
+                        // Create shortcut sits immediately beside the room sort selector.
                         Rectangle {
-                            id: friendsButton
+                            id: createButton
 
                             anchors {
                                 right: roomSortButton.left
@@ -776,13 +776,13 @@ function loadRooms(json, finished) {
                             width: units.gu(5)
                             height: units.gu(5)
                             radius: units.gu(1)
-                            color: friendsMouse.pressed
+                            color: createMouse.pressed
                                    ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A")
                                    : "transparent"
 
                             Text {
                                 anchors.centerIn: parent
-                                text: "👤"
+                                text: "+"
                                 font.pixelSize: units.gu(2.5)
                             }
 
@@ -793,7 +793,7 @@ function loadRooms(json, finished) {
                                     root.sortMenuVisible = false
                                     root.moreMenuVisible = false
                                     root.dismissSearchKeyboard()
-                                    root.showingFriends = true
+                                    root.showingCreate = true
                                 }
                             }
                         }
@@ -1446,14 +1446,28 @@ function loadRooms(json, finished) {
         }
     }
 
-    FriendsPage {
-        id: friendsPage
+    CreatePage {
+        id: createPage
         anchors.fill: parent
         z: 1000
-        visible: root.showingFriends
+        visible: root.showingCreate
+        backend: root.backend
         themeManager: root.themeManager
 
-        onBackRequested: root.showingFriends = false
+        onBackRequested: root.showingCreate = false
+
+        onChatCreated: {
+            root.showingCreate = false
+            root.selectedRoomId = roomId
+            root.selectedRoom = userId
+            root.selectedPreview = ""
+            root.selectedRoomAvatarUrl = ""
+            root.selectedRoomKind = "direct"
+            root.selectedRoomEncrypted = createPage.encrypted
+            root.showConversation = true
+            if (root.backend)
+                root.backend.refreshMatrixRooms()
+        }
     }
 
     // =========================================================
