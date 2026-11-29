@@ -12,6 +12,7 @@ Item {
     property bool loginAnimationsEnabled: true
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
     property bool existingStorage: false
     property string storageResult: "Enter your storage passphrase to continue."
     property bool showDeleteConfirmation: false
@@ -245,7 +246,7 @@ Item {
 
                 Text {
 
-                    font.family: root.themeFontFamily
+                    font.family: root.themeHeadingFontFamily
                     width: parent.width
                     text: root.existingStorage
                           ? "Welcome back"
