@@ -18,6 +18,7 @@ Item {
         themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
     readonly property string themeFont:
         themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
     readonly property real textScale:
         themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
@@ -69,7 +70,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Create Space"
                     color: root.primaryText
-                    font.family: root.themeFont
+                    font.family: root.themeHeadingFontFamily
                     font.pixelSize: units.gu(2.3 * root.textScale)
                     font.bold: true
                 }
