@@ -67,8 +67,12 @@ Item {
 
     function savedRoomSortMode() {
         var savedMode = roomNavigationSettings.sortMode
-        if (savedMode === "recent" || savedMode === "latest")
-            return "latest"
+        // Older releases called newest-first sorting "Recent"/"Latest".
+        if (savedMode === "recent" || savedMode === "latest" ||
+            savedMode === "new")
+            return "new"
+        if (savedMode === "old")
+            return "old"
         if (savedMode === "members")
             return "members"
         return "name"
@@ -861,7 +865,8 @@ function loadRooms(json, finished) {
 
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
-                                text: roomNavigator.sortMode === "latest" ? "Latest ▾" :
+                                text: roomNavigator.sortMode === "new" ? "New ▾" :
+                                      roomNavigator.sortMode === "old" ? "Old ▾" :
                                       roomNavigator.sortMode === "members" ? "Members ▾" : "A–Z ▾"
                                 color: (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
@@ -885,7 +890,7 @@ function loadRooms(json, finished) {
                             }
 
                             width: units.gu(19)
-                            height: units.gu(14)
+                            height: units.gu(18)
                             radius: units.gu(1)
                             color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
                             border.color: (root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575")
@@ -901,7 +906,8 @@ function loadRooms(json, finished) {
                                 Repeater {
                                     model: [
                                         { label: "A–Z", value: "name" },
-                                        { label: "Latest", value: "latest" },
+                                        { label: "New", value: "new" },
+                                        { label: "Old", value: "old" },
                                         { label: "Most members", value: "members" }
                                     ]
 
