@@ -212,6 +212,9 @@ public:
     Q_INVOKABLE void renameMatrixDevice(const QString &deviceId, const QString &displayName);
     Q_INVOKABLE void revokeMatrixDevice(const QString &deviceId, const QString &password);
     Q_INVOKABLE void mismatchVerification(const QString &userId, const QString &flowId);
+    Q_INVOKABLE QString matrixRoomKeyExportPath() const;
+    Q_INVOKABLE void exportMatrixRoomKeys(const QString &path, const QString &password);
+    Q_INVOKABLE void importMatrixRoomKeys(const QString &fileUrl, const QString &password);
 
 signals:
 
@@ -362,6 +365,8 @@ signals:
 
     void matrixDeviceRenameFinished(const QString &deviceId, const QString &error);
     void matrixDeviceRevocationFinished(const QString &deviceId, const QString &error);
+    void matrixRoomKeysExported(const QString &path, const QString &error);
+    void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
 
     void matrixVerificationActionFinished(
         const QString &userId,
@@ -465,6 +470,8 @@ signals:
     void requestStartDeviceVerification(const QString &deviceId);
     void requestRenameMatrixDevice(const QString &deviceId, const QString &displayName);
     void requestRevokeMatrixDevice(const QString &deviceId, const QString &password);
+    void requestExportMatrixRoomKeys(const QString &path, const QString &password);
+    void requestImportMatrixRoomKeys(const QString &path, const QString &password);
     void requestFetchMatrixRooms();
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
