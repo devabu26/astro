@@ -6,6 +6,8 @@ import "../BuildInfo.js" as BuildInfo
 Column {
     id: root
 
+
+    property var themeManager
     property string aboutDocument: ""
     property bool wideLayout: false
 
