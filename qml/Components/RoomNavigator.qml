@@ -908,7 +908,7 @@ Item {
                         // Keep the badge visible outside the avatar.
                         clip: false
 
-                        color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : entryColour
+                        color: root.themeManager ? (entryKind === "space" ? root.themeManager.values["navigation.avatar_space_background"] : entryKind === "dm" ? root.themeManager.values["navigation.avatar_dm_background"] : root.themeManager.values["navigation.avatar_room_background"]) : entryColour
 
                         anchors.verticalCenter: parent.verticalCenter
 
