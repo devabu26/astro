@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     anchors.fill: parent
     visible: false
     z: 1000
@@ -82,7 +84,7 @@ Item {
     // Dark background overlay
     Rectangle {
         anchors.fill: parent
-        color: "#99000000"
+        color: root.themeManager ? root.themeManager.value("#99000000", "undefined") : "undefined"
 
         MouseArea {
             anchors.fill: parent
@@ -109,7 +111,7 @@ Item {
         )
 
         radius: units.gu(1)
-        color: "#1b2935"
+        color: root.themeManager ? root.themeManager.value("#1b2935", "undefined") : "undefined"
 
         Column {
             id: contentColumn
@@ -127,7 +129,7 @@ Item {
                 width: parent.width
 
                 text: "Verify device"
-                color: "white"
+                color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
 
                 font.pixelSize: units.gu(2.5)
                 font.bold: true
@@ -141,7 +143,7 @@ Item {
                 text: root.isOutgoing
                       ? "Verify another session belonging to:"
                       : "Verify that this device belongs to:"
-                color: "#b8c7d3"
+                color: root.themeManager ? root.themeManager.value("#B8C7D3", "undefined") : "undefined"
 
                 font.pixelSize: units.gu(1.6)
                 wrapMode: Text.Wrap
@@ -152,7 +154,7 @@ Item {
                 width: parent.width
 
                 text: root.userId
-                color: "#80b9e8"
+                color: root.themeManager ? root.themeManager.value("#80B9E8", "undefined") : "undefined"
 
                 font.pixelSize: units.gu(1.7)
                 font.bold: true
@@ -167,7 +169,7 @@ Item {
                 visible: root.roomId !== ""
 
                 text: "Room verification request"
-                color: "#9aabba"
+                color: root.themeManager ? root.themeManager.value("#9AABBA", "undefined") : "undefined"
 
                 font.pixelSize: units.gu(1.4)
                 horizontalAlignment: Text.AlignHCenter
@@ -176,7 +178,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: 1
-                color: "#405361"
+                color: root.themeManager ? root.themeManager.value("#405361", "undefined") : "undefined"
             }
 
             // Incoming request
@@ -192,7 +194,7 @@ Item {
 
                     text: "This device wants to verify your session."
 
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
                     font.pixelSize: units.gu(1.7)
 
                     wrapMode: Text.Wrap
@@ -204,7 +206,7 @@ Item {
 
                     text: "Accept only if you recognise this verification request."
 
-                    color: "#b8c7d3"
+                    color: root.themeManager ? root.themeManager.value("#B8C7D3", "undefined") : "undefined"
                     font.pixelSize: units.gu(1.4)
 
                     wrapMode: Text.Wrap
@@ -219,7 +221,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "Reject"
-                        color: "#703b43"
+                        color: root.themeManager ? root.themeManager.value("#703B43", "undefined") : "undefined"
                         enabled: !root.busy
 
                         onClicked: {
@@ -235,7 +237,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "Accept"
-                        color: "#287a55"
+                        color: root.themeManager ? root.themeManager.value("#287A55", "undefined") : "undefined"
                         enabled: !root.busy
 
                         onClicked: {
@@ -264,7 +266,7 @@ Item {
                     width: parent.width
 
                     text: "Waiting for the other device…"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
 
                     font.pixelSize: units.gu(1.7)
                     horizontalAlignment: Text.AlignHCenter
@@ -292,7 +294,7 @@ Item {
                     width: parent.width
 
                     text: "Compare these emoji"
-                    color: "white"
+                    color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
 
                     font.pixelSize: units.gu(2)
                     font.bold: true
@@ -305,7 +307,7 @@ Item {
 
                     text: "Check that the emoji appear in the same order on both devices."
 
-                    color: "#b8c7d3"
+                    color: root.themeManager ? root.themeManager.value("#B8C7D3", "undefined") : "undefined"
                     font.pixelSize: units.gu(1.4)
 
                     wrapMode: Text.Wrap
@@ -329,7 +331,7 @@ Item {
                                 width: parent.width
 
                                 text: modelData.symbol || ""
-                                color: "white"
+                                color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
 
                                 font.pixelSize: units.gu(4)
 
@@ -340,7 +342,7 @@ Item {
                                 width: parent.width
 
                                 text: modelData.description || ""
-                                color: "#b8c7d3"
+                                color: root.themeManager ? root.themeManager.value("#B8C7D3", "undefined") : "undefined"
 
                                 font.pixelSize: units.gu(1.1)
 
@@ -357,7 +359,7 @@ Item {
                     visible: root.verificationState === "confirmed"
 
                     text: "Waiting for verification to finish…"
-                    color: "#80b9e8"
+                    color: root.themeManager ? root.themeManager.value("#80B9E8", "undefined") : "undefined"
 
                     font.pixelSize: units.gu(1.5)
                     horizontalAlignment: Text.AlignHCenter
@@ -373,7 +375,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "Not a match"
-                        color: "#703b43"
+                        color: root.themeManager ? root.themeManager.value("#703B43", "undefined") : "undefined"
                         enabled: !root.busy
 
                         onClicked: {
@@ -389,7 +391,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
 
                         text: "They match"
-                        color: "#287a55"
+                        color: root.themeManager ? root.themeManager.value("#287A55", "undefined") : "undefined"
                         enabled: !root.busy
 
                         onClicked: {
@@ -410,7 +412,7 @@ Item {
                 visible: root.verificationState === "done"
 
                 text: "✓  Device successfully verified"
-                color: "#70d69b"
+                color: root.themeManager ? root.themeManager.value("#70D69B", "undefined") : "undefined"
 
                 font.pixelSize: units.gu(1.8)
                 font.bold: true
@@ -432,7 +434,7 @@ Item {
                     ? "Verification rejected: the emoji did not match."
                     : "Verification was cancelled."
 
-                color: "#e59a9a"
+                color: root.themeManager ? root.themeManager.value("#E59A9A", "undefined") : "undefined"
 
                 font.pixelSize: units.gu(1.7)
                 horizontalAlignment: Text.AlignHCenter
@@ -447,7 +449,7 @@ Item {
                 visible: root.errorMessage !== ""
 
                 text: root.errorMessage
-                color: "#ff8585"
+                color: root.themeManager ? root.themeManager.value("#FF8585", "undefined") : "undefined"
 
                 font.pixelSize: units.gu(1.4)
                 wrapMode: Text.Wrap
