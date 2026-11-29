@@ -1,6 +1,47 @@
 use super::*;
 
+use matrix_sdk::ruma::api::client::room::create_room::v3::{Request as CreateRoomRequest, RoomPreset};
+use matrix_sdk::ruma::events::{room::encryption::RoomEncryptionEventContent, InitialStateEvent};
+use matrix_sdk::ruma::UserId;
+
 impl MatrixClientManager {
+    pub fn create_direct_chat(
+        &self,
+        user_id: &str,
+        encrypted: bool,
+    ) -> Result<String, String> {
+        let parsed_user_id = UserId::parse(user_id.trim())
+            .map_err(|error| format!("Invalid Matrix username. Use a full ID such as @alice:example.org: {error}"))?;
+
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            let mut request = CreateRoomRequest::new();
+            request.invite = vec![parsed_user_id];
+            request.is_direct = true;
+            request.preset = Some(RoomPreset::TrustedPrivateChat);
+
+            if encrypted {
+                request.initial_state.push(
+                    InitialStateEvent::with_empty_state_key(
+                        RoomEncryptionEventContent::with_recommended_defaults(),
+                    )
+                    .to_raw_any(),
+                );
+            }
+
+            let room = client
+                .create_room(request)
+                .await
+                .map_err(|error| format!("Could not create direct chat: {error}"))?;
+
+            Ok(room.room_id().to_string())
+        })
+    }
+
     pub fn send_room_message(&self, room_id: &str, message: &str) -> Result<String, String> {
         if message.trim().is_empty() {
             return Err("Message must not be empty".into());
