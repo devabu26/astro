@@ -123,6 +123,7 @@ add_library(AstroBackend MODULE
     backend/plugin.h
     assets/fonts/tinos.qrc
     assets/fonts/pixelify-sans.qrc
+    assets/fonts/grenze-gotisch.qrc
 )
 
 target_include_directories(AstroBackend PRIVATE
