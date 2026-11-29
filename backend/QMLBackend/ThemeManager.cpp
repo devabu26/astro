@@ -219,7 +219,6 @@ QVariantMap defaultThemeValues()
         {"call.overlay", "#80000000"},
         {"call.action_joined", "#294C43"},
         {"call.action_idle", "#263B4A"},
-        {"call.action_danger", "#853F43"},
         {"call.action_disabled", "#58636D"},
 
         // Chat and room controls
