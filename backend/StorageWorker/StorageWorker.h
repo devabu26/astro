@@ -122,9 +122,7 @@ public slots:
     void fetchMatrixRooms();
     void syncMatrixRooms();
     void resumeMatrixSync();
-    void pauseMatrixSync(bool stopRtcSticky);
-    void enforceMobileDataBlock();
-
+worker mobile data slots
     void fetchRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
@@ -311,8 +309,7 @@ signals:
     void matrixRoomsUpdated(const QString &json, bool finished);
     void matrixRoomsFailed(const QString &error);
     void matrixSyncResumeFinished(const QString &error);
-    void matrixSyncPauseFinished(const QString &error);
-
+worker pause signal
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
 
     void matrixTimelineUpdated(
