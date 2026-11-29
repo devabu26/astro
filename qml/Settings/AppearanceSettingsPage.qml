@@ -77,7 +77,8 @@ Flickable {
                             width: parent.width - units.gu(3)
                             anchors.verticalCenter: parent.verticalCenter
                             text: root.themeManager
-                                  ? root.themeManager.themeName
+                                  ? (root.themeManager.randomThemeEnabled
+                                     ? "Random Theme" : root.themeManager.themeName)
                                   : "Choose theme"
                             color: root.mainText
                             font.family: root.fontFamily
