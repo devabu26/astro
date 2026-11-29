@@ -3,6 +3,8 @@
 #include <QByteArray>
 #include <QFileInfo>
 
+#include <stdint.h>
+
 void StorageWorker::exportMatrixRoomKeys(
     const QString &path,
     const QString &password
@@ -63,8 +65,8 @@ void StorageWorker::importMatrixRoomKeys(
 
     const QByteArray pathBytes = path.toUtf8();
     QByteArray passwordBytes = password.toUtf8();
-    quint64 imported = 0;
-    quint64 total = 0;
+    uint64_t imported = 0;
+    uint64_t total = 0;
     char *error = nullptr;
     const int32_t result = astro_matrix_import_room_keys(
         m_matrixClient, pathBytes.constData(), passwordBytes.constData(),
@@ -81,5 +83,9 @@ void StorageWorker::importMatrixRoomKeys(
     if (error)
         astro_string_free(error);
 
-    emit matrixRoomKeysImported(imported, total, message);
+    emit matrixRoomKeysImported(
+        static_cast<quint64>(imported),
+        static_cast<quint64>(total),
+        message
+    );
 }
