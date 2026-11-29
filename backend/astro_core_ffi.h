@@ -68,6 +68,13 @@ int32_t astro_matrix_unregister_push_token(
     char **error_out
 );
 
+char *astro_matrix_create_direct_chat(
+    AstroMatrixClient *handle,
+    const char *user_id,
+    int32_t encrypted,
+    char **error_out
+);
+
 char *astro_matrix_send_room_message(
     AstroMatrixClient *handle,
     const char *room_id,
