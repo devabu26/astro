@@ -5,6 +5,8 @@ import "MarkdownRenderer.js" as MarkdownRenderer
 Column {
     id: root
 
+
+    property var themeManager
     property string documentTitle: ""
     property url documentUrl: ""
     property string documentText: ""
@@ -69,7 +71,7 @@ Column {
     Text {
         width: parent.width
         text: root.documentTitle
-        color: "#f4f6f8"
+        color: root.themeManager ? root.themeManager.value("#F4F6F8", "undefined") : "undefined"
         font.pixelSize: units.gu(2.4)
         font.bold: true
         visible: root.documentTitle !== ""
@@ -78,7 +80,7 @@ Column {
     Text {
         width: parent.width
         text: root.loading ? "Loading document..." : root.errorMessage
-        color: root.errorMessage !== "" ? "#e58b91" : "#a8b7c5"
+        color: root.errorMessage !== "" ? root.themeManager ? root.themeManager.value("#E58B91", "undefined") : "undefined" : root.themeManager ? root.themeManager.value("#A8B7C5", "undefined") : "undefined"
         font.pixelSize: units.gu(1.5)
         wrapMode: Text.WordWrap
         visible: root.loading || root.errorMessage !== ""
@@ -89,12 +91,12 @@ Column {
 
         width: parent.width
         text: root.renderedDocument
-        color: "#dce4eb"
+        color: root.themeManager ? root.themeManager.value("#F4F6F8", "undefined") : "undefined"
         font.family: "Ubuntu"
         font.pixelSize: units.gu(1.55)
         wrapMode: Text.Wrap
         textFormat: root.isMarkdown ? Text.RichText : Text.PlainText
-        linkColor: "#b9a6ff"
+        linkColor: root.themeManager ? root.themeManager.value("#B9A6FF", "undefined") : "undefined"
         visible: !root.loading && root.errorMessage === ""
         onLinkActivated: {
             if (link.indexOf("https://") === 0
