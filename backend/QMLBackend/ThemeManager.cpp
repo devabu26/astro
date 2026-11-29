@@ -82,7 +82,112 @@ QVariantMap defaultThemeValues()
         {"navigation.separator", "#30414E"},
 
         // Avatar geometry: circle, rounded, or square
-        {"avatars.radius", "circle"}
+        {"avatars.radius", "circle"},
+
+        // Shared overlays and transient UI
+        {"overlay.scrim", "#99000000"},
+        {"overlay.media_scrim", "#E6101720"},
+        {"overlay.control_surface", "#BB263744"},
+        {"overlay.control_text", "#FFFFFF"},
+        {"overlay.control_icon", "#FFFFFF"},
+        {"overlay.control_disabled", "#657580"},
+        {"overlay.progress_track", "#657580"},
+        {"overlay.progress_fill", "#55B8E8"},
+
+        // Calls and MatrixRTC
+        {"call.banner_background", "#263B4A"},
+        {"call.banner_border", "#4E819E"},
+        {"call.banner_text", "#FFFFFF"},
+        {"call.banner_secondary_text", "#D5E5EE"},
+        {"call.participant_background", "#1B2935"},
+        {"call.participant_border", "#354B5B"},
+        {"call.participant_text", "#FFFFFF"},
+        {"call.participant_secondary_text", "#C5D3DC"},
+        {"call.action_background", "#426B8A"},
+        {"call.action_active", "#31516A"},
+        {"call.action_success", "#315D48"},
+        {"call.action_danger", "#854653"},
+        {"call.status_success", "#70D69B"},
+        {"call.status_warning", "#E5B96F"},
+        {"call.status_error", "#FF8585"},
+
+        // Device verification
+        {"verification.panel_background", "#1B2935"},
+        {"verification.panel_border", "#405361"},
+        {"verification.primary_text", "#FFFFFF"},
+        {"verification.secondary_text", "#B8C7D3"},
+        {"verification.identity", "#80B9E8"},
+        {"verification.muted", "#9AABBA"},
+        {"verification.danger_background", "#703B43"},
+        {"verification.success_background", "#287A55"},
+        {"verification.success_text", "#70D69B"},
+        {"verification.warning_text", "#E59A9A"},
+        {"verification.error_text", "#FF8585"},
+
+        // Notifications and loading
+        {"notification.background", "#303B46"},
+        {"notification.border", "#536574"},
+        {"notification.title", "#FFFFFF"},
+        {"notification.body", "#B9CBD8"},
+        {"notification.highlight", "#F0F3F5"},
+        {"notification.secondary", "#A9BAC7"},
+        {"loading.spinner", "#80B9E8"},
+        {"loading.label", "#9AABBA"},
+        {"loading.animation_glow", "#397D88"},
+        {"loading.animation_core", "#8CCAE6"},
+
+        // Account and settings actions
+        {"account.primary_action", "#A78BFA"},
+        {"account.primary_action_text", "#FFFFFF"},
+        {"account.secondary_action", "#385267"},
+        {"account.secondary_action_text", "#FFFFFF"},
+        {"account.danger_action", "#D96B75"},
+        {"account.danger_action_text", "#FFFFFF"},
+        {"account.muted_text", "#91A4B5"},
+        {"account.success_text", "#9BD6B0"},
+        {"account.error_text", "#FF8585"},
+        {"settings.card_border", "#344653"},
+        {"settings.card_background", "#192630"},
+        {"settings.button_primary", "#8069C4"},
+        {"settings.button_secondary", "#385267"},
+        {"settings.button_success", "#286B65"},
+        {"settings.button_danger", "#854653"},
+        {"settings.button_cancel", "#344451"},
+        {"settings.status_success", "#70D69B"},
+        {"settings.status_warning", "#E5B96F"},
+        {"settings.status_error", "#FF8585"},
+        {"settings.status_info", "#8ECBFF"},
+        {"settings.dialog_text", "#C4CED6"},
+        {"settings.dialog_border", "#596A78"},
+
+        // Document viewer
+        {"document.primary_text", "#F4F6F8"},
+        {"document.secondary_text", "#A8B7C5"},
+        {"document.error_text", "#E58B91"},
+        {"document.link", "#B9A6FF"},
+
+        // Video rendering and playback controls
+        {"media.background", "#080D12"},
+        {"media.control_background", "#BB263744"},
+        {"media.control_text", "#FFFFFF"},
+        {"media.caption_text", "#FFFFFF"},
+        {"media.caption_background", "#DD101820"},
+        {"media.accent", "#55B8E8"},
+        {"media.accent_secondary", "#D6AAFF"},
+        {"media.progress_track", "#657580"},
+        {"media.progress_fill", "#55B8E8"},
+        {"media.button_background", "#245B78"},
+        {"media.button_text", "#FFFFFF"},
+        {"media.annotation", "#245B78"},
+        {"media.annotation_text", "#FFFFFF"},
+
+        // Login and general status feedback
+        {"login.primary_text", "#F4F6F8"},
+        {"login.secondary_text", "#A8B7C5"},
+        {"login.accent", "#A78BFA"},
+        {"login.error", "#FF8585"},
+        {"login.success", "#9BD6B0"},
+        {"login.surface", "#1B2935"}
     };
 }
 
@@ -107,7 +212,17 @@ bool isColourKey(const QString &key)
            key.startsWith(QStringLiteral("chat.")) &&
                key != QStringLiteral("chat.message_spacing") &&
                key != QStringLiteral("chat.panel_spacing") ||
-           key.startsWith(QStringLiteral("navigation."));
+           key.startsWith(QStringLiteral("navigation.")) ||
+           key.startsWith(QStringLiteral("overlay.")) ||
+           key.startsWith(QStringLiteral("call.")) ||
+           key.startsWith(QStringLiteral("verification.")) ||
+           key.startsWith(QStringLiteral("notification.")) ||
+           key.startsWith(QStringLiteral("loading.")) ||
+           key.startsWith(QStringLiteral("account.")) ||
+           key.startsWith(QStringLiteral("settings.")) ||
+           key.startsWith(QStringLiteral("document.")) ||
+           key.startsWith(QStringLiteral("media.")) ||
+           key.startsWith(QStringLiteral("login."));
 }
 
 bool isNumericKey(const QString &key)
