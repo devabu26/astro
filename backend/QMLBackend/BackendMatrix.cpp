@@ -273,7 +273,7 @@ bool Backend::refreshMatrixRooms()
 
 void Backend::resumeMatrixSync()
 {
-    if (!backgroundNetworkAccessAllowed()) {
+    if (!continuousSyncAllowed()) {
         if (m_storageReady)
             emit requestPauseMatrixSync();
         m_matrixResumeInProgress = false;
