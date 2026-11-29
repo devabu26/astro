@@ -9,6 +9,7 @@ Item {
     property var backend
     property var themeManager
     property var notificationPreferences
+    property var loginAnimationPreferences
     signal backRequested()
 
     property string selectedCategory: ""
@@ -504,6 +505,7 @@ Item {
         AppearanceSettingsPage {
             width: parent.width
             themeManager: root.themeManager
+            loginAnimationPreferences: root.loginAnimationPreferences
         }
     }
 
