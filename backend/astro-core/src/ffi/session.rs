@@ -8,6 +8,7 @@ pub unsafe extern "C" fn astro_matrix_login(
     homeserver: *const c_char,
     username: *const c_char,
     password: *const c_char,
+    only_send_to_verified_users: i32,
     error_out: *mut *mut c_char,
 ) -> *mut MatrixClientManager {
     crate::init_tracing();
@@ -19,9 +20,11 @@ pub unsafe extern "C" fn astro_matrix_login(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let path = read_input(path, "Storage path")?;
         let passphrase = read_input(passphrase, "Passphrase")?;
+        let only_send_to_verified_users = only_send_to_verified_users != 0;
         let homeserver = read_input(homeserver, "Homeserver")?;
         let username = read_input(username, "Username")?;
         let password = read_input(password, "Password")?;
+        let only_send_to_verified_users = only_send_to_verified_users != 0;
 
         if path.is_empty()
             || passphrase.is_empty()
@@ -32,7 +35,7 @@ pub unsafe extern "C" fn astro_matrix_login(
             return Err("Login fields must not be empty".to_string());
         }
 
-        MatrixClientManager::login(Path::new(path), passphrase, homeserver, username, password)
+        MatrixClientManager::login(Path::new(path), passphrase, homeserver, username, password, only_send_to_verified_users)
     }));
 
     match result {
@@ -53,6 +56,7 @@ pub unsafe extern "C" fn astro_matrix_login(
 pub unsafe extern "C" fn astro_matrix_restore(
     path: *const c_char,
     passphrase: *const c_char,
+    only_send_to_verified_users: i32,
     client_out: *mut *mut MatrixClientManager,
     error_out: *mut *mut c_char,
 ) -> i32 {
@@ -77,7 +81,7 @@ pub unsafe extern "C" fn astro_matrix_restore(
             return Err("Storage path and passphrase must not be empty".to_string());
         }
 
-        MatrixClientManager::restore(Path::new(path), passphrase)
+        MatrixClientManager::restore(Path::new(path), passphrase, only_send_to_verified_users)
     }));
 
     match result {
