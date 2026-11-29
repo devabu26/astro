@@ -6,6 +6,7 @@ Item {
 
     property var themeManager
     property var loginAnimationPreferences
+    property var sideBannerPreferences
     property bool themeMenuOpen: false
     readonly property color pageBackground:
         themeManager ? themeManager.values["background.page"] : "#101820"
@@ -245,6 +246,172 @@ Item {
                             }
                         }
                     }
+                }
+            }
+        }
+
+
+        Text {
+            width: parent.width
+            text: "Side decorations"
+            color: root.mainText
+            font.family: root.fontFamily
+            font.bold: true
+            font.pixelSize: units.gu(2)
+        }
+
+        Rectangle {
+            width: parent.width
+            height: bannerControls.implicitHeight + units.gu(3)
+            radius: units.gu(1.5)
+            color: root.panelBackground
+
+            Column {
+                id: bannerControls
+                anchors.fill: parent
+                anchors.margins: units.gu(1.2)
+                spacing: units.gu(1)
+
+                Text {
+                    text: "Display"
+                    color: root.mainText
+                    font.family: root.fontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(1.5)
+                }
+                Flow {
+                    width: parent.width
+                    spacing: units.gu(0.5)
+                    Repeater {
+                        model: [{label:"Theme default",value:"theme"},{label:"All rooms",value:"all-rooms"},{label:"Login only",value:"login-page"},{label:"Off",value:"none"}]
+                        delegate: Rectangle {
+                            property bool selected: root.sideBannerPreferences && root.sideBannerPreferences.sideBannerDisplay === modelData.value
+                            width: displayLabel.implicitWidth + units.gu(1.8)
+                            height: units.gu(3.5)
+                            radius: units.gu(0.8)
+                            color: selected ? root.accentColor : root.pageBackground
+                            border.color: selected ? root.accentColor : root.mutedText
+                            Text {
+                                id: displayLabel
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: parent.selected ? root.pageBackground : root.mainText
+                                font.family: root.fontFamily
+                                font.pixelSize: units.gu(1.25)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerDisplay = modelData.value
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Design"
+                    color: root.mainText
+                    font.family: root.fontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(1.5)
+                }
+                Flow {
+                    width: parent.width
+                    spacing: units.gu(0.5)
+                    Repeater {
+                        model: [{label:"Theme",value:"theme"},{label:"Minimal",value:"minimal"},{label:"Art Deco",value:"deco"},{label:"Gothic",value:"gothic"},{label:"Stained glass",value:"glass"},{label:"Botanical",value:"botanical"},{label:"Circuit",value:"circuit"},{label:"Stripes",value:"stripes"}]
+                        delegate: Rectangle {
+                            property bool selected: root.sideBannerPreferences && root.sideBannerPreferences.sideBannerStyle === modelData.value
+                            width: designLabel.implicitWidth + units.gu(1.8)
+                            height: units.gu(3.5)
+                            radius: units.gu(0.8)
+                            color: selected ? root.accentColor : root.pageBackground
+                            border.color: selected ? root.accentColor : root.mutedText
+                            Text {
+                                id: designLabel
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: parent.selected ? root.pageBackground : root.mainText
+                                font.family: root.fontFamily
+                                font.pixelSize: units.gu(1.25)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerStyle = modelData.value
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Pattern density"
+                    color: root.mainText
+                    font.family: root.fontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(1.5)
+                }
+                Flow {
+                    width: parent.width
+                    spacing: units.gu(0.5)
+                    Repeater {
+                        model: [{label:"Sparse",value:"sparse"},{label:"Normal",value:"normal"},{label:"Dense",value:"dense"}]
+                        delegate: Rectangle {
+                            property bool selected: root.sideBannerPreferences && root.sideBannerPreferences.sideBannerDensity === modelData.value
+                            width: densityLabel.implicitWidth + units.gu(1.8)
+                            height: units.gu(3.5)
+                            radius: units.gu(0.8)
+                            color: selected ? root.accentColor : root.pageBackground
+                            border.color: selected ? root.accentColor : root.mutedText
+                            Text {
+                                id: densityLabel
+                                anchors.centerIn: parent
+                                text: modelData.label
+                                color: parent.selected ? root.pageBackground : root.mainText
+                                font.family: root.fontFamily
+                                font.pixelSize: units.gu(1.25)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerDensity = modelData.value
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    text: "Width: " + (root.sideBannerPreferences ? Number(root.sideBannerPreferences.sideBannerWidth).toFixed(1) : "2.4") + " gu"
+                    color: root.mainText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.4)
+                }
+                Slider {
+                    width: parent.width
+                    minimumValue: 1.2
+                    maximumValue: 5.0
+                    value: root.sideBannerPreferences ? root.sideBannerPreferences.sideBannerWidth : 2.4
+                    onValueChanged: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerWidth = value
+                }
+
+                Text {
+                    text: "Opacity: " + (root.sideBannerPreferences ? Math.round(root.sideBannerPreferences.sideBannerOpacity * 100) : 82) + "%"
+                    color: root.mainText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.4)
+                }
+                Slider {
+                    width: parent.width
+                    minimumValue: 0.15
+                    maximumValue: 1.0
+                    value: root.sideBannerPreferences ? root.sideBannerPreferences.sideBannerOpacity : 0.82
+                    onValueChanged: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerOpacity = value
+                }
+
+                Text {
+                    width: parent.width
+                    text: "Theme default uses botanical decoration for Romana and cathedral tracery for Gothic. Other themes use a restrained minimal frame."
+                    color: root.mutedText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.25)
+                    wrapMode: Text.WordWrap
                 }
             }
         }
