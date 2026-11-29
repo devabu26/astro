@@ -11,11 +11,11 @@ Column {
     property string aboutDocument: ""
     property bool wideLayout: false
 
-    readonly property color panelColor: root.themeManager ? root.themeManager.value("background.surface", "#1B2935") : "#1B2935"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342"
-    readonly property color accentColor: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : "#A78BFA"
-    readonly property color primaryText: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
-    readonly property color secondaryText: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+    readonly property color panelColor: root.themeManager ? root.themeManager.values["background.surface"] : "#1B2935"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
     width: parent ? parent.width : units.gu(40)
     spacing: units.gu(1)
