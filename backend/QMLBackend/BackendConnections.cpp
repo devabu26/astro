@@ -324,6 +324,27 @@ Backend::Backend(QObject *parent)
        Qt::QueuedConnection
    );
 
+   connect(
+       this,
+       &Backend::requestPauseMatrixSync,
+       m_storageWorker,
+       &StorageWorker::pauseMatrixSync,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixSyncPauseFinished,
+       this,
+       [this](const QString &error) {
+           if (!error.isEmpty())
+               emit storageStatusChanged(
+                   QStringLiteral("Could not pause Matrix syncing: ") + error
+               );
+       },
+       Qt::QueuedConnection
+   );
+
    // Matrix room timeline request connection.
    connect(
         m_storageWorker,
