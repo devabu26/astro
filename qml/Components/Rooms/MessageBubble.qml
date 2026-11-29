@@ -91,120 +91,139 @@ Item {
     property real swipeProgress: 0
     property bool swipeClosingGesture: false
     property real mediaSwipeLastDx: 0
+    property var receiptPopoverInstance: null
 
-    Popover {
-        id: receiptPopover
-        caller: seenByText
-        contentWidth: units.gu(38)
-        contentHeight: Math.min(
-            units.gu(8) * root.readReceiptCount + units.gu(2),
-            units.gu(42)
+    function toggleReceiptPopover() {
+        if (receiptPopoverInstance && receiptPopoverInstance.visible) {
+            PopupUtils.close(receiptPopoverInstance)
+            receiptPopoverInstance = null
+            return
+        }
+
+        receiptPopoverInstance = PopupUtils.open(
+            receiptPopoverComponent,
+            seenByText
         )
+    }
 
-        Column {
-            width: parent.width
-            spacing: units.gu(0.5)
+    Component {
+        id: receiptPopoverComponent
 
-            Text {
-                text: "Read by"
-                color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
-                font.family: root.themeFontFamily
-                font.bold: true
-                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+        Popover {
+                caller: seenByText
+                contentWidth: units.gu(38)
+                contentHeight: Math.min(
+            contentHeight: Math.min(
+                units.gu(8) * root.readReceiptCount + units.gu(2),
+                units.gu(42)
+            )
+    
+            Column {
                 width: parent.width
-                height: units.gu(4)
-                verticalAlignment: Text.AlignVCenter
-            }
-
-            Flickable {
-                width: parent.width
-                height: Math.min(
-                    units.gu(8) * root.readReceiptCount,
-                    units.gu(38)
-                )
-                contentWidth: width
-                contentHeight: readerColumn.height
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-
-                Column {
-                    id: readerColumn
+                spacing: units.gu(0.5)
+    
+                Text {
+                    text: "Read by"
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                    font.family: root.themeFontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
                     width: parent.width
-                    spacing: units.gu(0.5)
-
-                    Repeater {
-                        model: root.readReceiptReaders
-
-                        delegate: Row {
-                            width: readerColumn.width
-                            height: units.gu(7)
-                            spacing: units.gu(1)
-
-                            Rectangle {
-                                width: units.gu(5.5)
-                                height: width
-                                radius: root.avatarRadius(width)
-                                color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#40566a"
-
-                                Image {
-                                    id: readerAvatar
-                                    anchors.fill: parent
-                                    source: modelData.avatar_url || ""
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    visible: status === Image.Ready
-                                    layer.enabled: true
-                                    layer.effect: OpacityMask {
-                                        maskSource: Rectangle {
-                                            width: readerAvatar.width
-                                            height: readerAvatar.height
-                                            radius: root.avatarRadius(width)
+                    height: units.gu(4)
+                    verticalAlignment: Text.AlignVCenter
+                }
+    
+                Flickable {
+                    width: parent.width
+                    height: Math.min(
+                        units.gu(8) * root.readReceiptCount,
+                        units.gu(38)
+                    )
+                    contentWidth: width
+                    contentHeight: readerColumn.height
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+    
+                    Column {
+                        id: readerColumn
+                        width: parent.width
+                        spacing: units.gu(0.5)
+    
+                        Repeater {
+                            model: root.readReceiptReaders
+    
+                            delegate: Row {
+                                width: readerColumn.width
+                                height: units.gu(7)
+                                spacing: units.gu(1)
+    
+                                Rectangle {
+                                    width: units.gu(5.5)
+                                    height: width
+                                    radius: root.avatarRadius(width)
+                                    color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#40566a"
+    
+                                    Image {
+                                        id: readerAvatar
+                                        anchors.fill: parent
+                                        source: modelData.avatar_url || ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        visible: status === Image.Ready
+                                        layer.enabled: true
+                                        layer.effect: OpacityMask {
+                                            maskSource: Rectangle {
+                                                width: readerAvatar.width
+                                                height: readerAvatar.height
+                                                radius: root.avatarRadius(width)
+                                            }
                                         }
                                     }
-                                }
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    visible: readerAvatar.status !== Image.Ready
-                                    text: {
-                                        var name = modelData.display_name || modelData.user_id || "?"
-                                        return name.charAt(0).toUpperCase()
+    
+                                    Text {
+                                        anchors.centerIn: parent
+                                        visible: readerAvatar.status !== Image.Ready
+                                        text: {
+                                            var name = modelData.display_name || modelData.user_id || "?"
+                                            return name.charAt(0).toUpperCase()
+                                        }
+                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                        font.bold: true
+                                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
                                     }
-                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
-                                    font.bold: true
-                                    font.pixelSize: units.gu(2.2 * root.themeTextScale)
                                 }
-                            }
-
-                            Column {
-                                width: parent.width - units.gu(6.5)
-                                height: parent.height
-                                spacing: 0
-
-                                Text {
-                                    width: parent.width
-                                    text: modelData.display_name || modelData.user_id || "Unknown user"
-                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
-                                    font.family: root.themeFontFamily
-                                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
-                                    elide: Text.ElideRight
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-
-                                Text {
-                                    width: parent.width
-                                    text: modelData.user_id || ""
-                                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
-                                    font.family: root.themeFontFamily
-                                    font.pixelSize: units.gu(1.3 * root.themeTextScale)
-                                    elide: Text.ElideRight
-                                    verticalAlignment: Text.AlignVCenter
+    
+                                Column {
+                                    width: parent.width - units.gu(6.5)
+                                    height: parent.height
+                                    spacing: 0
+    
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.display_name || modelData.user_id || "Unknown user"
+                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+    
+                                    Text {
+                                        width: parent.width
+                                        text: modelData.user_id || ""
+                                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                        elide: Text.ElideRight
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+        }
         }
     }
 
@@ -944,20 +963,17 @@ Item {
 
 
 
-                Row {
+                Column {
                     width: parent.width
-                    height: units.gu(4)
-                    spacing: 0
+                    height: units.gu(5)
+                    spacing: units.gu(0.1)
 
                     Text {
-
-                        font.family: root.themeFontFamily
-                        width: parent.width - seenByText.width
-                        height: parent.height
-
+                        width: parent.width
+                        height: units.gu(2.8)
                         text: root.timestamp
-                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#a9bac6"
-
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                        font.family: root.themeFontFamily
                         font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignRight
@@ -966,56 +982,19 @@ Item {
                     Text {
                         id: seenByText
                         visible: root.isOwn && root.readReceiptCount > 0
-                        width: visible ? implicitWidth + units.gu(0.5) : 0
-                        height: parent.height
-                        text: "Seen by " + root.readReceiptCount
+                        width: parent.width
+                        height: visible ? units.gu(2) : 0
+                        text: "👁 " + root.readReceiptCount
                         color: root.themeManager ? root.themeManager.values["components.accent"] : "#83D9A5"
                         font.family: root.themeFontFamily
-                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale)
+                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale * 0.9)
                         verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignRight
 
                         MouseArea {
                             anchors.fill: parent
                             enabled: parent.visible
-                            onClicked: receiptPopover.show()
-                        }
-                    }
-
-                    Rectangle {
-                        width: 0
-                        height: units.gu(4)
-                        radius: width / 2
-                        visible: false
-                        color: emojiButtonMouse.pressed
-                               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354957")
-
-                        Text {
-
-                            font.family: root.themeFontFamily
-                            anchors.centerIn: parent
-                            text: "☺"
-                            color: (root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF")
-                            font.pixelSize: units.gu(2.5 * root.themeTextScale)
-                        }
-
-                        MouseArea {
-                            id: emojiButtonMouse
-                            anchors.fill: parent
-
-                            onClicked: {
-                                if (root.selectionId === "")
-                                    return
-
-                                var anchor = emojiButtonMouse.mapToItem(
-                                    root, 0, 0
-                                )
-
-                                root.reactionPickerRequested(
-                                    root.selectionId,
-                                    anchor.x,
-                                    anchor.y
-                                )
-                            }
+                            onClicked: root.toggleReceiptPopover()
                         }
                     }
                 }
