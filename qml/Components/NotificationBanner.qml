@@ -54,9 +54,9 @@ Item {
                 height: cardContent.implicitHeight + units.gu(3)
 
                 radius: units.gu(1)
-                color: root.themeManager ? root.themeManager.value("#303B46", "undefined") : "undefined"
+                color: root.themeManager ? root.themeManager.value("notification.background", "#303B46") : "undefined"
                 border.width: units.dp(1)
-                border.color: root.themeManager ? root.themeManager.value("#536574", "undefined") : "undefined"
+                border.color: root.themeManager ? root.themeManager.value("notification.border", "#536574") : "undefined"
                 clip: true
 
                 function dismiss(direction) {
@@ -113,7 +113,7 @@ Item {
                     Text {
                         width: parent.width
                         text: model.title
-                        color: root.themeManager ? root.themeManager.value("#FFFFFF", "undefined") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("notification.title", "#FFFFFF") : "undefined"
                         font.bold: true
                         font.pixelSize: units.gu(1.8)
                         wrapMode: Text.Wrap
@@ -125,7 +125,7 @@ Item {
                         width: parent.width
                         visible: model.roomName !== ""
                         text: model.roomName
-                        color: root.themeManager ? root.themeManager.value("#B9CBD8", "undefined") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("notification.body", "#B9CBD8") : "undefined"
                         font.pixelSize: units.gu(1.45)
                         wrapMode: Text.NoWrap
                         elide: Text.ElideRight
@@ -134,7 +134,7 @@ Item {
                     Text {
                         width: parent.width
                         text: model.body
-                        color: root.themeManager ? root.themeManager.value("#F0F3F5", "undefined") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("notification.highlight", "#F0F3F5") : "undefined"
                         font.pixelSize: units.gu(1.6)
                         wrapMode: Text.Wrap
                         maximumLineCount: 3
@@ -145,7 +145,7 @@ Item {
                         width: parent.width
                         visible: model.roomId !== "" && model.eventId !== ""
                         text: "Tap to open message  ·  Swipe to dismiss"
-                        color: root.themeManager ? root.themeManager.value("#A9BAC7", "undefined") : "undefined"
+                        color: root.themeManager ? root.themeManager.value("notification.secondary", "#A9BAC7") : "undefined"
                         font.pixelSize: units.gu(1.2)
                     }
                 }
