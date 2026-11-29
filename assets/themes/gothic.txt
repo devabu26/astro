@@ -188,6 +188,7 @@ annotation=#B8B8B8
 annotation_text=#101010
 
 [login]
+logo_fade=pulse
 primary_text=#E8E8E8
 secondary_text=#A5A5A5
 accent=#A0A0A0
