@@ -42,6 +42,24 @@ impl MatrixClientManager {
         })
     }
 
+    /// Leave a Matrix room and remove the user's membership.
+    pub fn leave_room(&self, room_id: &str) -> Result<(), String> {
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            room.leave().await
+                .map_err(|error| format!("Could not leave Matrix room: {error}"))
+        })?;
+
+        Ok(())
+    }
+
     pub fn send_room_message(&self, room_id: &str, message: &str) -> Result<String, String> {
         if message.trim().is_empty() {
             return Err("Message must not be empty".into());
