@@ -232,6 +232,7 @@ Column {
 
                         // README AND LICENCE DOCUMENT VIEWER
                         DocumentViewer {
+                            themeManager: root.themeManager
                             width: parent.width
                             visible: root.aboutDocument !== ""
                             height: visible ? implicitHeight : 0
