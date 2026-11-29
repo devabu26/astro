@@ -7,6 +7,7 @@
 #include <QThread>
 #include <QDebug>
 #include <QStringList>
+#include <QSettings>
 
 // =============================================================
 // Construction and destruction
@@ -316,6 +317,12 @@ void StorageWorker::deleteAllData(const QString &path)
     const QString cachePath =
         QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
 
+    // Qt.labs.settings uses the default QSettings file, which may be a
+    // per-application file directly inside GenericConfigLocation rather
+    // than a file inside AppConfigLocation.
+    QSettings defaultSettings;
+    const QString defaultSettingsFilePath = defaultSettings.fileName();
+
     const QString expectedDataPath =
         appDataPath.isEmpty() ? QString() : QDir(appDataPath).canonicalPath();
     const QString requestedDataPath =
@@ -432,6 +439,48 @@ void StorageWorker::deleteAllData(const QString &path)
         }
     }
 
+    QString settingsFileToDelete;
+    if (!defaultSettingsFilePath.isEmpty()) {
+        const QFileInfo settingsInfo(defaultSettingsFilePath);
+        if (settingsInfo.exists()) {
+            const QString genericConfigPath =
+                QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation);
+            const QString canonicalGenericConfig =
+                genericConfigPath.isEmpty()
+                    ? QString() : QDir(genericConfigPath).canonicalPath();
+            const QString canonicalSettingsFile =
+                settingsInfo.canonicalFilePath();
+
+            if (!settingsInfo.isFile() || settingsInfo.isSymLink() ||
+                canonicalGenericConfig.isEmpty() ||
+                canonicalSettingsFile.isEmpty() ||
+                !canonicalSettingsFile.startsWith(
+                    canonicalGenericConfig + QDir::separator())) {
+                emit dataDeletionFinished(
+                    false,
+                    storageWasUnlocked,
+                    false,
+                    false,
+                    QString(),
+                    QStringLiteral("Refused to delete an unsafe Qt settings file")
+                );
+                return;
+            }
+
+            // If Qt's settings file is already inside AppConfigLocation,
+            // removing that directory will remove it as part of the same wipe.
+            const QString configPrefix =
+                safeConfigPath.isEmpty()
+                    ? QString()
+                    : safeConfigPath + QDir::separator();
+            if (safeConfigPath.isEmpty() ||
+                (canonicalSettingsFile != safeConfigPath &&
+                 !canonicalSettingsFile.startsWith(configPrefix))) {
+                settingsFileToDelete = canonicalSettingsFile;
+            }
+        }
+    }
+
     const bool logoutAttempted = m_matrixSessionActive;
 
     bool logoutSucceeded = false;
@@ -473,9 +522,14 @@ void StorageWorker::deleteAllData(const QString &path)
     QStringList deletionFailures;
     for (const QString &directoryPath : directoriesToDelete) {
         QDir directory(directoryPath);
-        if (!directory.removeRecursively()) {
+        if (!directory.removeRecursively())
             deletionFailures.append(directoryPath);
-        }
+    }
+
+    if (!settingsFileToDelete.isEmpty() &&
+        QFileInfo::exists(settingsFileToDelete) &&
+        !QFile::remove(settingsFileToDelete)) {
+        deletionFailures.append(settingsFileToDelete);
     }
 
     const bool deleted = deletionFailures.isEmpty();
