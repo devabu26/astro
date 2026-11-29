@@ -2426,7 +2426,7 @@ Item {
 
                                             text: model.dateLabel
 
-                                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#9AABBA") : "#9AABBA")
+                                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             font.bold: true
 
