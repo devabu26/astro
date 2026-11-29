@@ -1343,6 +1343,50 @@ void StorageWorker::markRoomAsRead(const QString &roomId)
 // Matrix message sending and reactions
 // =============================================================
 
+void StorageWorker::createDirectChat(
+    const QString &userId,
+    bool encrypted
+)
+{
+    if (!m_matrixClient) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    const QString trimmedUserId = userId.trimmed();
+    if (trimmedUserId.isEmpty()) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("Enter a Matrix username"));
+        return;
+    }
+
+    const QByteArray userIdBytes = trimmedUserId.toUtf8();
+    char *error = nullptr;
+    char *roomId = astro_matrix_create_direct_chat(
+        m_matrixClient,
+        userIdBytes.constData(),
+        encrypted ? 1 : 0,
+        &error
+    );
+
+    if (!roomId) {
+        QString errorMessage = QStringLiteral("Could not create direct chat");
+        if (error) {
+            errorMessage = QString::fromUtf8(error);
+            astro_string_free(error);
+        }
+        emit matrixDirectChatCreated(QString(), errorMessage);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(roomId);
+    astro_string_free(roomId);
+    if (error)
+        astro_string_free(error);
+
+    emit matrixDirectChatCreated(result, QString());
+}
+
+
 void StorageWorker::sendRoomMessage(
     const QString &roomId,
     const QString &message
