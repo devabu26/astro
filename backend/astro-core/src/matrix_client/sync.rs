@@ -1528,5 +1528,4 @@ impl MatrixClientManager {
     }
 
 
-    /// Decline a specific incoming MatrixRTC ring using MSC4310.
 }
