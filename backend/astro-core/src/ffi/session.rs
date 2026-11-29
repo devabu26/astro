@@ -20,11 +20,9 @@ pub unsafe extern "C" fn astro_matrix_login(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let path = read_input(path, "Storage path")?;
         let passphrase = read_input(passphrase, "Passphrase")?;
-        let only_send_to_verified_users = only_send_to_verified_users != 0;
         let homeserver = read_input(homeserver, "Homeserver")?;
         let username = read_input(username, "Username")?;
         let password = read_input(password, "Password")?;
-        let only_send_to_verified_users = only_send_to_verified_users != 0;
 
         if path.is_empty()
             || passphrase.is_empty()
@@ -76,6 +74,7 @@ pub unsafe extern "C" fn astro_matrix_restore(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let path = read_input(path, "Storage path")?;
         let passphrase = read_input(passphrase, "Passphrase")?;
+        let only_send_to_verified_users = only_send_to_verified_users != 0;
 
         if path.is_empty() || passphrase.is_empty() {
             return Err("Storage path and passphrase must not be empty".to_string());
