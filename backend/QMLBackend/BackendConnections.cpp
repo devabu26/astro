@@ -1071,6 +1071,19 @@ Backend::Backend(QObject *parent)
 
             if (deleted) {
                 setStorageReady(false);
+
+                // Clear cached preferences as well as their files. The
+                // application remains alive after a reset, so these values
+                // must not survive in Backend's in-memory state.
+                if (m_mobileDataPolicy != QStringLiteral("allow_all")) {
+                    m_mobileDataPolicy = QStringLiteral("allow_all");
+                    emit mobileDataPolicyChanged();
+                }
+                if (m_onlySendToVerifiedUsers) {
+                    m_onlySendToVerifiedUsers = false;
+                    emit onlySendToVerifiedUsersChanged();
+                }
+
                 emit dataDeleted();
             }
 
