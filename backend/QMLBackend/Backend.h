@@ -29,8 +29,6 @@ class Backend : public QObject
         READ applicationState
         NOTIFY applicationStateChanged
     )
-    Q_PROPERTY(QString networkConnectionType READ networkConnectionType NOTIFY networkConnectionTypeChanged)
-    Q_PROPERTY(QString mobileDataPolicy READ mobileDataPolicy NOTIFY mobileDataPolicyChanged)
     Q_PROPERTY(bool onlySendToVerifiedUsers READ onlySendToVerifiedUsers NOTIFY onlySendToVerifiedUsersChanged)
     Q_PROPERTY(QObject *rtcCamera READ rtcCamera NOTIFY rtcCameraChanged)
 
@@ -58,10 +56,6 @@ public:
     bool storageReady() const;
     int applicationState() const;
     QObject *rtcCamera() const;
-    QString networkConnectionType() const;
-    QString mobileDataPolicy() const;
-    Q_INVOKABLE void setMobileDataPolicy(const QString &policy);
-    Q_INVOKABLE void setNetworkConnectionType(const QString &type);
     bool onlySendToVerifiedUsers() const;
     Q_INVOKABLE void setOnlySendToVerifiedUsers(bool enabled);
 
@@ -330,8 +324,6 @@ signals:
     );
     void applicationActiveChanged(bool active);
     void applicationStateChanged(int state);
-    void networkConnectionTypeChanged();
-    void mobileDataPolicyChanged();
     void onlySendToVerifiedUsersChanged();
     void matrixRtcScreenShareActionFinished(
         const QString &roomId,
@@ -476,8 +468,6 @@ signals:
     void requestFetchMatrixRooms();
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
-    void requestPauseMatrixSync(bool stopRtcSticky);
-    void requestEnforceMobileDataBlock();
     void requestFetchRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
@@ -594,10 +584,7 @@ private:
     bool m_applicationActive = true;
     int m_applicationState = 4; // Qt::ApplicationActive
     bool m_storageOperationInProgress = false;
-    bool m_matrixResumeInProgress = false;
     bool m_matrixSessionActive = false;
-    QString m_networkConnectionType = QStringLiteral("unknown");
-    QString m_mobileDataPolicy = QStringLiteral("allow_all");
     bool m_onlySendToVerifiedUsers = false;
 
     // ---------------------------------------------------------
@@ -621,8 +608,4 @@ private:
     // ---------------------------------------------------------
 
     void setStorageReady(bool ready);
-    void applyMobileDataPolicy();
-    bool networkAccessAllowed() const;
-    bool backgroundNetworkAccessAllowed() const;
-    bool continuousSyncAllowed() const;
 };
