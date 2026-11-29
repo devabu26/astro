@@ -162,9 +162,18 @@ Item {
     }
 
     function startRoomLoading() {
-        roomLoadingTimeout.stop()
+        // Ignore duplicate start signals for the same sync cycle. The
+        // safety deadline must be measured from the first start, not
+        // extended every time the backend repeats its notification.
+        if (roomsLoading) {
+            console.log(
+                "ASTRO: Matrix room synchronisation already active; keeping existing timeout"
+            )
+            return
+        }
+
         roomsLoading = true
-        roomLoadingTimeout.start()
+        roomLoadingTimeout.restart()
 
         console.log(
             "ASTRO: Matrix room synchronisation started (40-second maximum)"
