@@ -111,6 +111,7 @@ Item {
                     spacing: units.gu(0.5)
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         text: model.title
                         color: root.themeManager ? root.themeManager.values["notification.title"] : "#FFFFFF"
@@ -122,6 +123,7 @@ Item {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         visible: model.roomName !== ""
                         text: model.roomName
@@ -132,6 +134,7 @@ Item {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         text: model.body
                         color: root.themeManager ? root.themeManager.values["notification.highlight"] : "#F0F3F5"
@@ -142,6 +145,7 @@ Item {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         visible: model.roomId !== "" && model.eventId !== ""
                         text: "Tap to open message  ·  Swipe to dismiss"
