@@ -835,6 +835,46 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
     emit matrixTimelineUpdated(roomId, result, QString());
 }
 
+void StorageWorker::leaveMatrixRoom(const QString &roomId)
+{
+    if (!m_matrixClient) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    if (roomId.isEmpty()) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Room ID is empty"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_leave_room(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        &error
+    );
+
+    QString message;
+    if (error) {
+        message = QString::fromUtf8(error);
+        astro_string_free(error);
+    }
+
+    if (result == 1) {
+        // Drop the active timeline polling state; the room will disappear
+        // from the joined-room snapshot on the next Matrix room refresh.
+        if (m_timelinePollTimer)
+            m_timelinePollTimer->stop();
+        emit matrixRoomLeaveFinished(roomId, QString());
+    } else {
+        emit matrixRoomLeaveFinished(
+            roomId,
+            message.isEmpty() ? QStringLiteral("Could not leave Matrix room") : message
+        );
+    }
+}
+
 void StorageWorker::paginateRoomTimeline(const QString &roomId)
 {
     if (!m_matrixClient) {
