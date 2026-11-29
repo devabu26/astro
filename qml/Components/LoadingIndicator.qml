@@ -17,6 +17,7 @@ Item {
         spacing: units.gu(0.3)
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             id: spinner
 
             anchors.horizontalCenter: parent.horizontalCenter
@@ -36,6 +37,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             text: root.label
             color: root.themeManager ? root.themeManager.values["loading.label"] : "#9AABBA"
 
