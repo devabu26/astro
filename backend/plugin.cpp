@@ -48,6 +48,34 @@ void registerBundledTinosFonts()
     }
 }
 
+
+void registerBundledPixelifySansFont()
+{
+    const QString resourcePath =
+        QStringLiteral(":/fonts/pixelify-sans/PixelifySans-wght.ttf.b64");
+    QFile source(resourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_FONTS: bundled Pixelify Sans resource is missing"
+                   << resourcePath << source.errorString();
+        return;
+    }
+
+    const QByteArray fontData = QByteArray::fromBase64(source.readAll());
+    if (fontData.isEmpty()) {
+        qWarning() << "ASTRO_FONTS: bundled Pixelify Sans font is empty";
+        return;
+    }
+
+    const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
+    if (fontId < 0) {
+        qWarning() << "ASTRO_FONTS: Qt could not register Pixelify Sans";
+        return;
+    }
+
+    qInfo() << "ASTRO_FONTS: registered bundled Pixelify Sans"
+            << QFontDatabase::applicationFontFamilies(fontId);
+}
+
 } // namespace
 
 
@@ -56,6 +84,7 @@ void AstroBackendPlugin::registerTypes(const char *uri)
     Q_ASSERT(QLatin1String(uri) == QLatin1String("Astro.Backend"));
 
     registerBundledTinosFonts();
+    registerBundledPixelifySansFont();
 
     qmlRegisterType<ThemeManager>(
         uri,
