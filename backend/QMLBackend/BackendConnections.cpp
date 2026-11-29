@@ -1034,9 +1034,15 @@ Backend::Backend(QObject *parent)
            // QML can queue avatar requests while handling the cached list.
            emit matrixRoomsRetrieved(json, finished);
 
-           // Schedule network sync only after cached rooms reach QML.
+           // The first response is the cached room snapshot. Do not
+           // start a background catch-up sync when mobile-data policy pauses it.
            if (!finished) {
-               emit requestSyncMatrixRooms();
+               if (backgroundNetworkAccessAllowed())
+                   emit requestSyncMatrixRooms();
+               else
+                   emit storageStatusChanged(
+                       QStringLiteral("Background synchronisation is paused by network settings")
+                   );
                return;
            }
 
