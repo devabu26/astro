@@ -118,6 +118,15 @@ Item {
                 units.gu(42)
             )
 
+            Rectangle {
+                anchors.fill: parent
+                color: root.themeManager
+                       ? root.themeManager.values["background.surface"]
+                       : "#1B2935"
+                radius: units.gu(1)
+                z: -1
+            }
+
             Column {
                 width: parent.width
                 spacing: units.gu(0.5)
@@ -967,6 +976,7 @@ Item {
                     width: parent.width
                     height: units.gu(5)
                     spacing: units.gu(0.1)
+                    transform: Translate { x: root.swipeOffset }
 
                     Text {
                         width: parent.width
