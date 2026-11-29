@@ -49,14 +49,15 @@ Item {
     property string timestamp: ""
     property string reactionsJson: "[]"
     property string readReceiptsJson: "[]"
-    readonly property int readReceiptCount: {
+    readonly property var readReceiptReaders: {
         try {
             var receipts = JSON.parse(root.readReceiptsJson || "[]")
-            return Array.isArray(receipts) ? receipts.length : 0
+            return Array.isArray(receipts) ? receipts : []
         } catch (error) {
-            return 0
+            return []
         }
     }
+    readonly property int readReceiptCount: root.readReceiptReaders.length
     property string imageUrl: ""
     property bool isImage: false
     property bool isSticker: false
@@ -89,6 +90,122 @@ Item {
     property real swipeProgress: 0
     property bool swipeClosingGesture: false
     property real mediaSwipeLastDx: 0
+
+    Popover {
+        id: receiptPopover
+        caller: seenByText
+        contentWidth: units.gu(38)
+        contentHeight: Math.min(
+            units.gu(8) * root.readReceiptCount + units.gu(2),
+            units.gu(42)
+        )
+
+        Column {
+            width: parent.width
+            spacing: units.gu(0.5)
+
+            Text {
+                text: "Read by"
+                color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                font.family: root.themeFontFamily
+                font.bold: true
+                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                width: parent.width
+                height: units.gu(4)
+                verticalAlignment: Text.AlignVCenter
+            }
+
+            Flickable {
+                width: parent.width
+                height: Math.min(
+                    units.gu(8) * root.readReceiptCount,
+                    units.gu(38)
+                )
+                contentWidth: width
+                contentHeight: readerColumn.height
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: readerColumn
+                    width: parent.width
+                    spacing: units.gu(0.5)
+
+                    Repeater {
+                        model: root.readReceiptReaders
+
+                        delegate: Row {
+                            width: readerColumn.width
+                            height: units.gu(7)
+                            spacing: units.gu(1)
+
+                            Rectangle {
+                                width: units.gu(5.5)
+                                height: width
+                                radius: root.avatarRadius(width)
+                                color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#40566a"
+
+                                Image {
+                                    id: readerAvatar
+                                    anchors.fill: parent
+                                    source: modelData.avatar_url || ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    visible: status === Image.Ready
+                                    layer.enabled: true
+                                    layer.effect: OpacityMask {
+                                        maskSource: Rectangle {
+                                            width: readerAvatar.width
+                                            height: readerAvatar.height
+                                            radius: root.avatarRadius(width)
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: readerAvatar.status !== Image.Ready
+                                    text: {
+                                        var name = modelData.display_name || modelData.user_id || "?"
+                                        return name.charAt(0).toUpperCase()
+                                    }
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                    font.bold: true
+                                    font.pixelSize: units.gu(2.2 * root.themeTextScale)
+                                }
+                            }
+
+                            Column {
+                                width: parent.width - units.gu(6.5)
+                                height: parent.height
+                                spacing: 0
+
+                                Text {
+                                    width: parent.width
+                                    text: modelData.display_name || modelData.user_id || "Unknown user"
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                    elide: Text.ElideRight
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: modelData.user_id || ""
+                                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                    elide: Text.ElideRight
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     onActionTrayVisibleChanged: {
         if (!actionTrayVisible) {
@@ -837,15 +954,30 @@ Item {
                         width: parent.width
                         height: parent.height
 
-                        text: root.timestamp +
-                              (root.isOwn && root.readReceiptCount > 0
-                               ? " · Seen by " + root.readReceiptCount
-                               : "")
+                        text: root.timestamp
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : "#a9bac6"
 
                         font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                         horizontalAlignment: Text.AlignRight
+                    }
+
+                    Text {
+                        id: seenByText
+                        visible: root.isOwn && root.readReceiptCount > 0
+                        width: visible ? implicitWidth + units.gu(0.5) : 0
+                        height: parent.height
+                        text: "Seen by " + root.readReceiptCount
+                        color: root.themeManager ? root.themeManager.values["components.accent"] : "#83D9A5"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.timestamp_size"] : 1.3) * root.themeTextScale)
+                        verticalAlignment: Text.AlignVCenter
+
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: parent.visible
+                            onClicked: receiptPopover.show()
+                        }
                     }
 
                     Rectangle {
