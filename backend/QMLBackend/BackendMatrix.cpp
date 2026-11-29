@@ -20,6 +20,7 @@
 #include <QAbstractVideoSurface>
 #include <QCameraInfo>
 #include <QTimer>
+#include <QUrl>
 #include <QMetaObject>
 #include <functional>
 
