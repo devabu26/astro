@@ -187,7 +187,76 @@ QVariantMap defaultThemeValues()
         {"login.accent", "#A78BFA"},
         {"login.error", "#FF8585"},
         {"login.success", "#9BD6B0"},
-        {"login.surface", "#1B2935"}
+        {"login.surface", "#1B2935"},
+        {"login.accent_secondary", "#80B9E8"},
+        {"login.success_muted", "#75C995"},
+        {"login.error_muted", "#E57373"},
+        {"login.dialog_scrim", "#99000000"},
+        {"login.dialog_border", "#E57373"},
+        {"login.input_background", "#101820"},
+        {"login.muted", "#91A4B5"},
+        {"login.info", "#C4CED6"},
+
+        // Call controls and live status
+        {"call.surface", "#182630"},
+        {"call.surface_raised", "#172530"},
+        {"call.surface_alt", "#263B4A"},
+        {"call.border", "#8DA5B5"},
+        {"call.accent", "#B9D8F2"},
+        {"call.success", "#52C78A"},
+        {"call.success_bright", "#8DE0AD"},
+        {"call.muted", "#71808C"},
+        {"call.muted_text", "#A9BAC6"},
+        {"call.video_surface", "#101820"},
+        {"call.video_surface_alt", "#263F52"},
+        {"call.video_text", "#D8E7F1"},
+        {"call.video_border", "#65D69B"},
+        {"call.danger", "#FFAAA5"},
+        {"call.danger_muted", "#853F43"},
+        {"call.disabled_surface", "#58636D"},
+        {"call.control_active", "#52718A"},
+        {"call.control_idle", "#40596D"},
+        {"call.overlay", "#80000000"},
+        {"call.action_joined", "#294C43"},
+        {"call.action_idle", "#263B4A"},
+        {"call.action_danger", "#853F43"},
+        {"call.action_disabled", "#58636D"},
+
+        // Chat and room controls
+        {"chat.menu_background", "#263744"},
+        {"chat.menu_border", "#526575"},
+        {"chat.menu_hover", "#40566A"},
+        {"chat.menu_text", "#F4F6F8"},
+        {"chat.menu_muted", "#B4C4D1"},
+        {"chat.menu_separator", "#344B5C"},
+        {"chat.control_background", "#344B5C"},
+        {"chat.control_hover", "#40596B"},
+        {"chat.control_pressed", "#526E82"},
+        {"chat.control_border", "#587184"},
+        {"chat.control_muted", "#91A4B2"},
+        {"chat.control_active", "#245B78"},
+        {"chat.room_space", "#5265A4"},
+        {"chat.room_direct", "#398875"},
+        {"chat.room_group", "#A16B9B"},
+        {"chat.status_online", "#35C759"},
+        {"chat.status_offline", "#FF354F"},
+        {"chat.status_mention", "#C94F58"},
+        {"chat.status_unread", "#526D85"},
+        {"chat.swipe_success", "#28A047"},
+        {"chat.swipe_error", "#A34F55"},
+        {"chat.swipe_error_background", "#803D43"},
+        {"chat.reply_accent", "#83D9A5"},
+        {"chat.encryption_accent", "#A9D6ED"},
+
+        // Emoji and reaction picker
+        {"emoji.panel_background", "#1E303D"},
+        {"emoji.panel_border", "#587184"},
+        {"emoji.primary_text", "#FFFFFF"},
+        {"emoji.secondary_text", "#A9BAC6"},
+        {"emoji.surface", "#263744"},
+        {"emoji.muted_text", "#91A5B3"},
+        {"emoji.selected_background", "#315F78"},
+        {"emoji.hover_background", "#526E82"}
     };
 }
 
@@ -222,7 +291,8 @@ bool isColourKey(const QString &key)
            key.startsWith(QStringLiteral("settings.")) ||
            key.startsWith(QStringLiteral("document.")) ||
            key.startsWith(QStringLiteral("media.")) ||
-           key.startsWith(QStringLiteral("login."));
+           key.startsWith(QStringLiteral("login.")) ||
+           key.startsWith(QStringLiteral("emoji."));
 }
 
 bool isNumericKey(const QString &key)
