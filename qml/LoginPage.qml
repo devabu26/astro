@@ -203,6 +203,21 @@ Item {
             }
     }
 
+    // Theme-selected decorative login background effect.
+    LoginBackgroundAnimation {
+        anchors.fill: parent
+        z: 2
+        animationStyle: root.themeManager
+                       ? root.themeManager.values["login.animation"]
+                       : "none"
+        accentColour: root.themeManager
+                      ? root.themeManager.values["login.accent"]
+                      : "#C34E78"
+        secondaryColour: root.themeManager
+                         ? root.themeManager.values["login.accent_secondary"]
+                         : "#E58EAC"
+    }
+
     // Encrypted storage panel.
     Rectangle {
         anchors.fill: parent
