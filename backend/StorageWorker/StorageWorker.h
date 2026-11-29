@@ -308,7 +308,6 @@ signals:
     void matrixRoomsUpdated(const QString &json, bool finished);
     void matrixRoomsFailed(const QString &error);
     void matrixSyncResumeFinished(const QString &error);
-worker pause signal
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
 
     void matrixTimelineUpdated(
