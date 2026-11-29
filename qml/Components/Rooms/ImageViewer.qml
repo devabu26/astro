@@ -358,6 +358,7 @@ Item {
             opacity: 1
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: root.exporting ? "Preparing…" : "↓ Download"
                 color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
@@ -390,6 +391,7 @@ Item {
             z: 3
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: "×"
                 color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
@@ -403,6 +405,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             anchors {
                 bottom: parent.bottom
                 horizontalCenter: parent.horizontalCenter
@@ -418,6 +421,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             anchors {
                 bottom: parent.bottom
                 horizontalCenter: parent.horizontalCenter
