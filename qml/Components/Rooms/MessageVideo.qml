@@ -419,6 +419,7 @@ function togglePlayback() {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: "↻"
                 color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
@@ -446,6 +447,7 @@ function togglePlayback() {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             anchors {
                 left: parent.left
                 right: parent.right
@@ -560,6 +562,7 @@ function togglePlayback() {
                         }
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: "Ⅱ"
                             color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
@@ -574,6 +577,7 @@ function togglePlayback() {
                     }
 
                     Text {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         anchors.verticalCenter: parent.verticalCenter
 
                         text: root.formatVideoTime(root.displayedPosition) +
@@ -599,6 +603,7 @@ function togglePlayback() {
                         color: root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78"
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: "↓"
                             color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
@@ -620,6 +625,7 @@ function togglePlayback() {
                         color: root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78"
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: "⛶"
                             color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
@@ -731,6 +737,7 @@ function togglePlayback() {
     }
 
     Text {
+        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
         parent: root.fullscreenHost && root.fullscreenHost.visible
                 ? root.fullscreenHost
                 : (root.fullscreenHost ? root.fullscreenHost.parent : root)
