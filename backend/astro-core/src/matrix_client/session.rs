@@ -425,10 +425,6 @@ impl MatrixClientManager {
         Ok(())
     }
 
-    /// Retrieved Cached Rooms as a one time occurance
-    ///
-    /// This does not start a continuous sync loop.
-
     pub fn client(&self) -> &Client {
         self.client.as_ref().unwrap()
     }
