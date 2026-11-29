@@ -1,8 +1,13 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 
-Item {
+Flickable {
     id: root
+
+    contentWidth: width
+    contentHeight: contentColumn.implicitHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
 
     property var themeManager
     property var loginAnimationPreferences
@@ -28,10 +33,6 @@ Item {
     readonly property string avatarShape:
         themeManager ? themeManager.values["avatars.radius"] : "circle"
 
-    // The page is hosted by a Loader inside the settings Flickable. Expose
-    // the content height so the Loader reserves space for the whole page.
-    implicitHeight: contentColumn.implicitHeight
-    height: contentColumn.implicitHeight
 
     Column {
         id: contentColumn
