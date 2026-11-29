@@ -2698,7 +2698,10 @@ Item {
                         z: 10
 
                         visible: root.isLoadingInitial
-                        color: root.themeManager ? root.themeManager.values["media.background"] : "#080D12"
+                        // This is a conversation loading surface, not a media
+                        // viewer. Keep it aligned with the active app theme so
+                        // switching rooms does not flash the dark media canvas.
+                        color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
 
                         LoadingIndicator {
                             themeManager: root.themeManager
