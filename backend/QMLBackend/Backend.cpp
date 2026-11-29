@@ -134,7 +134,7 @@ bool Backend::networkAccessAllowed() const
         m_networkConnectionType == QStringLiteral("cdma");
 
     if (cellular)
-        return m_mobileDataPolicy == QStringLiteral("allow_all");
+        return m_mobileDataPolicy != QStringLiteral("block_all");
 
     if (m_networkConnectionType == QStringLiteral("802-11-wireless") ||
         m_networkConnectionType == QStringLiteral("802-3-ethernet"))
