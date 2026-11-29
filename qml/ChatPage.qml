@@ -724,7 +724,7 @@ function loadRooms(json, finished) {
 
         anchors.fill: parent
         color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
-        visible: backend.storageReady && !root.showingFriends
+        visible: backend.storageReady && !root.showingCreate
 
         Row {
             anchors.fill: parent
