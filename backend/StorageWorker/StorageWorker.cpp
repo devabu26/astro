@@ -6,6 +6,7 @@
 #include <QStandardPaths>
 #include <QThread>
 #include <QDebug>
+#include <QStringList>
 
 // =============================================================
 // Construction and destruction
