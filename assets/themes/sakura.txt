@@ -136,8 +136,8 @@ secondary=#9D7886
 [loading]
 spinner=#C34E78
 label=#806775
-animation_glow=#397D88
-animation_core=#438EAE
+animation_glow=#F4A7C4
+animation_core=#D9578B
 
 [account]
 primary_action=#C34E78
