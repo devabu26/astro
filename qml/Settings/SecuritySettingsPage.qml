@@ -11,17 +11,17 @@ Item {
 
     property bool dangerZoneExpanded: false
 
-    readonly property color pageColor: root.themeManager ? root.themeManager.value("background.page", "#101820") : "#101820"
-    readonly property color panelColor: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342"
-    readonly property color accentColor: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : "#A78BFA"
-    readonly property color primaryText: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
-    readonly property color secondaryText: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
-    readonly property color primaryButtonColor: root.themeManager ? root.themeManager.value("settings.button_primary", "#8069C4") : "#8069C4"
-    readonly property color secondaryButtonColor: root.themeManager ? root.themeManager.value("settings.button_secondary", "#385267") : "#385267"
-    readonly property color verificationButtonColor: root.themeManager ? root.themeManager.value("settings.button_success", "#286B65") : "#286B65"
-    readonly property color dangerButtonColor: root.themeManager ? root.themeManager.value("settings.button_danger", "#854653") : "#854653"
-    readonly property color cancelButtonColor: root.themeManager ? root.themeManager.value("settings.button_cancel", "#344451") : "#344451"
+    readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property color primaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+    readonly property color secondaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_secondary"] : "#385267"
+    readonly property color verificationButtonColor: root.themeManager ? root.themeManager.values["settings.button_success"] : "#286B65"
+    readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
+    readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
 
     implicitHeight: securityContent.height
 
@@ -96,10 +96,10 @@ Item {
 
     function deviceVerificationColour(device) {
         if (device.is_verified === true)
-            return root.themeManager ? root.themeManager.value("settings.status_success", "#70D69B") : "#70D69B"
+            return root.themeManager ? root.themeManager.values["settings.status_success"] : "#70D69B"
 
         if (device.is_verified === false)
-            return root.themeManager ? root.themeManager.value("settings.status_warning", "#E5B96F") : "#E5B96F"
+            return root.themeManager ? root.themeManager.values["settings.status_warning"] : "#E5B96F"
 
         return root.secondaryText
     }
@@ -327,7 +327,7 @@ Item {
                                     Text {
                                         id: utTweaksLink
                                         text: "Open UT Tweak Tool"
-                                        color: root.themeManager ? root.themeManager.value("settings.status_info", "#8ECBFF") : "#8ECBFF"
+                                        color: root.themeManager ? root.themeManager.values["settings.status_info"] : "#8ECBFF"
                                         font.pixelSize: units.gu(1.45)
                                         font.underline: true
 
@@ -449,7 +449,7 @@ Item {
                                 width: parent.width
                                 visible: root.matrixDevicesError !== ""
                                 text: root.matrixDevicesError
-                                color: root.themeManager ? root.themeManager.value("settings.status_error", "#FF8585") : "#FF8585"
+                                color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
                                 font.pixelSize: units.gu(1.4)
                                 wrapMode: Text.WordWrap
                             }
@@ -602,7 +602,7 @@ Item {
                                 Button {
                                     width: parent.width
                                     text: "Delete Everything"
-                                    color: root.themeManager ? root.themeManager.value("overlay.scrim", "#99000000") : "#99000000"
+                                    color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
 
                                     onClicked: resetOverlay.visible = true
                                 }
@@ -623,7 +623,7 @@ Item {
         id: resetOverlay
 
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("overlay.scrim", "#99000000") : "#99000000"
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
         opacity: 0.78
         visible: false
         z: 100
@@ -641,7 +641,7 @@ Item {
         anchors.centerIn: parent
         radius: units.gu(2)
         color: root.panelColor
-        border.color: root.themeManager ? root.themeManager.value("settings.dialog_border", "#596A78") : "#596A78"
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
         border.width: 1
         visible: resetOverlay.visible
         z: 101
@@ -664,7 +664,7 @@ Item {
             Text {
                 width: parent.width
                 text: "This will permanently delete your encrypted Astro storage, Matrix session and local Matrix data. You will need to sign in again.\n\nThis action cannot be undone."
-                color: root.themeManager ? root.themeManager.value("settings.dialog_text", "#C4CED6") : "#C4CED6"
+                color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.7)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -703,7 +703,7 @@ Item {
         id: deviceRevocationOverlay
 
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("overlay.scrim", "#99000000") : "#99000000"
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
         opacity: 0.78
         visible: false
         z: 110
@@ -721,7 +721,7 @@ Item {
         anchors.centerIn: parent
         radius: units.gu(2)
         color: root.panelColor
-        border.color: root.themeManager ? root.themeManager.value("settings.dialog_border", "#596A78") : "#596A78"
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
         border.width: 1
         visible: deviceRevocationOverlay.visible
         z: 111
@@ -746,7 +746,7 @@ Item {
                 text: "This will sign out " +
                       root.devicePendingRevocationName +
                       " from your Matrix account. The device will need to sign in again."
-                color: root.themeManager ? root.themeManager.value("settings.dialog_text", "#C4CED6") : "#C4CED6"
+                color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.6)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
@@ -775,7 +775,7 @@ Item {
                 width: parent.width
                 visible: root.deviceRevocationError !== ""
                 text: root.deviceRevocationError
-                color: root.themeManager ? root.themeManager.value("settings.status_error", "#FF8585") : "#FF8585"
+                color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
                 font.pixelSize: units.gu(1.4)
                 wrapMode: Text.WordWrap
             }
@@ -815,7 +815,7 @@ Item {
     Rectangle {
         id: deviceRenameOverlay
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("overlay.scrim", "#99000000") : "#99000000"
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
         opacity: 0.78
         visible: false
         z: 120
@@ -831,7 +831,7 @@ Item {
         anchors.centerIn: parent
         radius: units.gu(2)
         color: root.panelColor
-        border.color: root.themeManager ? root.themeManager.value("settings.dialog_border", "#596A78") : "#596A78"
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
         border.width: 1
         visible: deviceRenameOverlay.visible
         z: 121
@@ -854,7 +854,7 @@ Item {
             Text {
                 width: parent.width
                 text: "Choose a display name for this registered session."
-                color: root.themeManager ? root.themeManager.value("settings.dialog_text", "#C4CED6") : "#C4CED6"
+                color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.6)
                 wrapMode: Text.WordWrap
             }
@@ -871,7 +871,7 @@ Item {
                 width: parent.width
                 visible: root.deviceRenameError !== ""
                 text: root.deviceRenameError
-                color: root.themeManager ? root.themeManager.value("settings.status_error", "#FF8585") : "#FF8585"
+                color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
                 font.pixelSize: units.gu(1.4)
                 wrapMode: Text.WordWrap
             }
