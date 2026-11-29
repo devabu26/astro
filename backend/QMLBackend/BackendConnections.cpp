@@ -511,6 +511,23 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestCreateDirectChat,
+        m_storageWorker,
+        &StorageWorker::createDirectChat,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        m_storageWorker,
+        &StorageWorker::matrixDirectChatCreated,
+        this,
+        [this](const QString &roomId, const QString &error) {
+            emit matrixDirectChatCreated(roomId, error);
+        }
+    );
+
+    connect(
+        this,
         &Backend::requestSendRoomAttachment,
         m_storageWorker,
         &StorageWorker::sendRoomAttachment,
