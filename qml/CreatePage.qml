@@ -139,7 +139,8 @@ Item {
                 id: createContent
                 width: parent.width
                 spacing: units.gu(2)
-                padding: units.gu(2)
+                x: units.gu(2)
+                width: parent.width - units.gu(4)
 
                 Text {
                     width: parent.width
@@ -173,7 +174,6 @@ Item {
                         anchors.margins: units.gu(1.5)
                         verticalAlignment: TextInput.AlignVCenter
                         color: root.primaryText
-                        selectedTextColor: root.themeManager ? root.themeManager.values["text.selection"] : "#FFFFFF"
                         selectionColor: root.accentColour
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
