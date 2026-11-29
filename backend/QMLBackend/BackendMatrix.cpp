@@ -389,6 +389,70 @@ void Backend::revokeMatrixDevice(
 }
 
 
+
+QString Backend::matrixRoomKeyExportPath() const
+{
+    const QString dataPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dataPath.isEmpty())
+        return QString();
+
+    QDir directory(dataPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("matrix-room-keys.txt"));
+}
+
+void Backend::exportMatrixRoomKeys(
+    const QString &path,
+    const QString &password
+)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomKeysExported(
+            path, QStringLiteral("Unlock storage and sign in to Matrix first")
+        );
+        return;
+    }
+    if (path.trimmed().isEmpty() || password.isEmpty()) {
+        emit matrixRoomKeysExported(
+            path, QStringLiteral("Choose an export location and enter a password")
+        );
+        return;
+    }
+    emit requestExportMatrixRoomKeys(path, password);
+}
+
+void Backend::importMatrixRoomKeys(
+    const QString &fileUrl,
+    const QString &password
+)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomKeysImported(
+            0, 0, QStringLiteral("Unlock storage and sign in to Matrix first")
+        );
+        return;
+    }
+    if (password.isEmpty()) {
+        emit matrixRoomKeysImported(
+            0, 0, QStringLiteral("Enter the password for this encryption-data file")
+        );
+        return;
+    }
+
+    const QUrl url(fileUrl);
+    const QString path = url.isLocalFile() ? url.toLocalFile() : fileUrl;
+    if (path.trimmed().isEmpty()) {
+        emit matrixRoomKeysImported(
+            0, 0, QStringLiteral("The selected encryption-data file has no local path")
+        );
+        return;
+    }
+    emit requestImportMatrixRoomKeys(path, password);
+}
+
 void Backend::requestRoomTimeline(const QString &roomId)
 {
     if (!networkAccessAllowed()) {
