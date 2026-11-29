@@ -40,14 +40,6 @@ void Backend::requestRoomAvatar(
     const QString &mxcUri
 )
 {
-    if (!networkAccessAllowed() || !backgroundNetworkAccessAllowed()) {
-        emit roomAvatarFailed(
-            roomId,
-            QStringLiteral("Automatic media downloads are restricted by the mobile-data policy")
-        );
-        return;
-    }
-
     if (!m_storageReady) {
         emit roomAvatarFailed(
             roomId,
@@ -84,14 +76,6 @@ void Backend::requestSenderAvatar(
     const QString &mxcUri
 )
 {
-    if (!networkAccessAllowed() || !backgroundNetworkAccessAllowed()) {
-        emit senderAvatarFailed(
-            requestKey,
-            QStringLiteral("Automatic media downloads are restricted by the mobile-data policy")
-        );
-        return;
-    }
-
     if (!m_storageReady) {
         emit senderAvatarFailed(
             requestKey,
@@ -128,14 +112,6 @@ void Backend::requestMessageImage(
     const QString &mediaSourceJson
 )
 {
-    if (!networkAccessAllowed() || !backgroundNetworkAccessAllowed()) {
-        emit messageImageFailed(
-            requestKey,
-            QStringLiteral("Automatic media downloads are restricted by the mobile-data policy")
-        );
-        return;
-    }
-
     if (!m_storageReady) {
         emit messageImageFailed(
             requestKey,
@@ -165,14 +141,6 @@ void Backend::exportMessageImage(
     const QString &fileName
 )
 {
-    if (!networkAccessAllowed()) {
-        emit messageImageExportFailed(
-            requestKey,
-            QStringLiteral("Network access is blocked by the mobile-data policy")
-        );
-        return;
-    }
-
     if (!m_storageReady) {
         emit messageImageExportFailed(
             requestKey,
@@ -205,14 +173,6 @@ void Backend::requestMessageThumbnail(
     quint32 height
 )
 {
-    if (!networkAccessAllowed() || !backgroundNetworkAccessAllowed()) {
-        emit messageThumbnailFailed(
-            requestKey,
-            QStringLiteral("Automatic media downloads are restricted by the mobile-data policy")
-        );
-        return;
-    }
-
     if (!m_storageReady) {
         emit messageThumbnailFailed(
             requestKey,
@@ -252,14 +212,6 @@ void Backend::requestMessageVideo(
     const QString &mimeType
 )
 {
-    if (!networkAccessAllowed()) {
-        emit messageVideoFailed(
-            requestKey,
-            QStringLiteral("Network access is blocked by the mobile-data policy")
-        );
-        return;
-    }
-
     if (!m_storageReady) {
         emit messageVideoFailed(
             requestKey,
@@ -310,9 +262,6 @@ void Backend::processRtcCameraImage(
     const QImage &image
 )
 {
-    if (!networkAccessAllowed())
-        return;
-
     if (!m_storageWorker || roomId.isEmpty() || image.isNull() ||
         roomId != m_rtcCameraRoomId)
         return;
