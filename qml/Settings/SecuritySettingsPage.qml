@@ -420,6 +420,83 @@ Item {
                                 wrapMode: Text.WordWrap
                             }
 
+                            Rectangle {
+                                width: parent.width
+                                height: verifiedRecipientInfo.implicitHeight +
+                                        units.gu(3)
+                                radius: units.gu(1.5)
+                                color: root.panelColor
+
+                                Column {
+                                    id: verifiedRecipientInfo
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: units.gu(2)
+                                    spacing: units.gu(1)
+
+                                    Row {
+                                        width: parent.width
+                                        spacing: units.gu(1)
+
+                                        Column {
+                                            width: parent.width - verifiedRecipientSwitch.width - units.gu(1)
+                                            spacing: units.gu(0.4)
+
+                                            Text {
+                                                width: parent.width
+                                                text: "Only send to verified users"
+                                                color: root.primaryText
+                                                font.family: root.themeManager
+                                                            ? root.themeManager.values["text.font_family"]
+                                                            : "Ubuntu"
+                                                font.pixelSize: units.gu(1.7)
+                                                font.bold: true
+                                                wrapMode: Text.WordWrap
+                                            }
+
+                                            Text {
+                                                width: parent.width
+                                                text: "In encrypted rooms, share decryption keys only with devices trusted through verification. Unverified members and devices will not be able to read new messages."
+                                                color: root.secondaryText
+                                                font.family: root.themeManager
+                                                            ? root.themeManager.values["text.font_family"]
+                                                            : "Ubuntu"
+                                                font.pixelSize: units.gu(1.35)
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        Switch {
+                                            id: verifiedRecipientSwitch
+                                            checked: root.backend
+                                                     ? root.backend.onlySendToVerifiedUsers
+                                                     : false
+
+                                            onCheckedChanged: {
+                                                if (root.backend &&
+                                                        checked !== root.backend.onlySendToVerifiedUsers) {
+                                                    root.backend.setOnlySendToVerifiedUsers(checked)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Changes take effect after you reconnect to your Matrix account."
+                                        color: root.themeManager
+                                               ? root.themeManager.values["settings.status_info"]
+                                               : "#8ECBFF"
+                                        font.family: root.themeManager
+                                                    ? root.themeManager.values["text.font_family"]
+                                                    : "Ubuntu"
+                                        font.pixelSize: units.gu(1.3)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                            }
+
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
