@@ -1090,4 +1090,181 @@ Item {
         }
     }
 
+    ContentPeerPicker {
+        id: keyImportPeerPicker
+        anchors.fill: parent
+        visible: root.keyImportPickerVisible
+        z: 300
+        showTitle: true
+        headerText: "Import Matrix encryption data"
+        contentType: ContentType.Documents
+        handler: ContentHandler.Source
+        onPeerSelected: {
+            peer.selectionType = ContentTransfer.Single
+            root.keyTransfer = peer.request()
+            root.keyImportPickerVisible = false
+        }
+        onCancelPressed: root.keyImportPickerVisible = false
+    }
+
+    ContentPeerPicker {
+        id: keyExportPeerPicker
+        anchors.fill: parent
+        visible: root.keyExportPickerVisible
+        z: 300
+        showTitle: true
+        headerText: "Save Matrix encryption data"
+        contentType: ContentType.All
+        handler: ContentHandler.Destination
+        onPeerSelected: {
+            peer.selectionType = ContentTransfer.Single
+            root.keyTransfer = peer.request()
+            root.keyExportPickerVisible = false
+        }
+        onCancelPressed: root.keyExportPickerVisible = false
+    }
+
+    ContentTransferHint {
+        anchors.fill: parent
+        activeTransfer: root.keyTransfer
+        z: 310
+    }
+
+    Component { id: keyExportContentItem; ContentItem {} }
+
+    Connections {
+        target: root.keyTransfer
+        onStateChanged: {
+            if (!root.keyTransfer) return
+            if (root.keyTransfer.direction === ContentTransfer.Import && root.keyTransfer.state === ContentTransfer.Charged) {
+                var items = root.keyTransfer.items
+                if (!items || items.length === 0) {
+                    root.keyTransferError = "No encryption-data file was selected."
+                    root.keyTransfer.finalize()
+                    root.keyTransfer = null
+                    return
+                }
+                root.keyImportUrl = items[0].url.toString()
+                keyImportPassword.text = ""
+                root.keyImportDialogVisible = true
+            } else if (root.keyTransfer.direction === ContentTransfer.Export && root.keyTransfer.state === ContentTransfer.InProgress) {
+                root.keyTransfer.items = [keyExportContentItem.createObject(root, { "url": "file://" + root.keyExportPath })]
+                root.keyTransfer.state = ContentTransfer.Charged
+            } else if (root.keyTransfer.state === ContentTransfer.Collected) {
+                root.keyTransfer.finalize()
+                root.keyTransfer = null
+                root.keyTransferBusy = false
+                root.keyTransferMessage = "Encryption data exported successfully."
+            } else if (root.keyTransfer.state === ContentTransfer.Aborted) {
+                root.keyTransfer = null
+                root.keyTransferBusy = false
+            }
+        }
+    }
+
+    Connections {
+        target: root.backend
+        onMatrixRoomKeysExported: {
+            root.keyTransferBusy = false
+            if (error !== "") { root.keyTransferError = error; return }
+            root.keyTransferError = ""
+            root.keyExportDialogVisible = false
+            root.keyExportPickerVisible = true
+            root.keyTransferMessage = "Choose where to save the encrypted key file."
+        }
+        onMatrixRoomKeysImported: {
+            root.keyTransferBusy = false
+            root.keyImportDialogVisible = false
+            if (root.keyTransfer) { root.keyTransfer.finalize(); root.keyTransfer = null }
+            if (error !== "") { root.keyTransferError = error; return }
+            root.keyTransferError = ""
+            root.keyTransferMessage = "Imported " + imported + " of " + total + " room keys. Previously known keys were left intact."
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.keyExportDialogVisible || root.keyImportDialogVisible
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
+        opacity: 0.94
+        z: 400
+        MouseArea { anchors.fill: parent }
+    }
+
+    Rectangle {
+        width: Math.min(parent.width - units.gu(6), units.gu(58))
+        height: keyPasswordDialog.implicitHeight + units.gu(6)
+        anchors.centerIn: parent
+        radius: units.gu(2)
+        color: root.panelColor
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
+        border.width: 1
+        visible: root.keyExportDialogVisible || root.keyImportDialogVisible
+        z: 401
+        Column {
+            id: keyPasswordDialog
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.margins: units.gu(3)
+            spacing: units.gu(2)
+            Text {
+                width: parent.width
+                text: root.keyExportDialogVisible ? "Protect encryption-data export" : "Unlock encryption-data file"
+                color: root.primaryText
+                font.pixelSize: units.gu(2.2)
+                font.bold: true
+                wrapMode: Text.WordWrap
+            }
+            Text {
+                width: parent.width
+                text: root.keyExportDialogVisible ? "Choose a strong password. You will need it to import the file on another device." : "Enter the password used when this encryption-data file was exported."
+                color: root.secondaryText
+                font.pixelSize: units.gu(1.45)
+                wrapMode: Text.WordWrap
+            }
+            TextField { id: keyExportPassword; width: parent.width; visible: root.keyExportDialogVisible; placeholderText: "Export password"; echoMode: TextInput.Password; enabled: !root.keyTransferBusy }
+            TextField { id: keyExportPasswordConfirm; width: parent.width; visible: root.keyExportDialogVisible; placeholderText: "Confirm export password"; echoMode: TextInput.Password; enabled: !root.keyTransferBusy }
+            TextField { id: keyImportPassword; width: parent.width; visible: root.keyImportDialogVisible; placeholderText: "File password"; echoMode: TextInput.Password; enabled: !root.keyTransferBusy }
+            Text { width: parent.width; visible: root.keyTransferError !== ""; text: root.keyTransferError; color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
+            Button {
+                width: parent.width
+                text: root.keyTransferBusy ? (root.keyExportDialogVisible ? "Exporting…" : "Importing…") : (root.keyExportDialogVisible ? "Create encrypted export" : "Import room keys")
+                color: root.primaryButtonColor
+                enabled: !root.keyTransferBusy && (root.keyExportDialogVisible ? keyExportPassword.text.length > 0 && keyExportPasswordConfirm.text.length > 0 : keyImportPassword.text.length > 0)
+                onClicked: {
+                    if (root.keyExportDialogVisible) {
+                        if (keyExportPassword.text !== keyExportPasswordConfirm.text) { root.keyTransferError = "The passwords do not match."; return }
+                        root.keyTransferBusy = true
+                        var password = keyExportPassword.text
+                        keyExportPassword.text = ""
+                        keyExportPasswordConfirm.text = ""
+                        root.backend.exportMatrixRoomKeys(root.keyExportPath, password)
+                        password = ""
+                    } else {
+                        root.keyTransferBusy = true
+                        var importPassword = keyImportPassword.text
+                        keyImportPassword.text = ""
+                        root.backend.importMatrixRoomKeys(root.keyImportUrl, importPassword)
+                        importPassword = ""
+                    }
+                }
+            }
+            Button {
+                width: parent.width
+                text: "Cancel"
+                color: root.cancelButtonColor
+                enabled: !root.keyTransferBusy
+                onClicked: {
+                    root.keyExportDialogVisible = false
+                    root.keyImportDialogVisible = false
+                    keyExportPassword.text = ""
+                    keyExportPasswordConfirm.text = ""
+                    keyImportPassword.text = ""
+                    root.keyTransferError = ""
+                    if (root.keyTransfer) { root.keyTransfer.abort(); root.keyTransfer.finalize(); root.keyTransfer = null }
+                }
+            }
+        }
+    }
 }
