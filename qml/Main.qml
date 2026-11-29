@@ -743,6 +743,7 @@ MainView {
 
     IncomingCallBanner {
         id: incomingCallBanner
+        themeManager: astroThemeManager
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: units.gu(2)
@@ -793,6 +794,7 @@ MainView {
 
     NotificationBanner {
         id: notificationBanner
+        themeManager: astroThemeManager
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.topMargin: incomingCallBanner.visible
@@ -808,6 +810,7 @@ MainView {
 
     DeviceVerificationDialog {
         id: verificationDialog
+        themeManager: astroThemeManager
 
         anchors.fill: parent
         z: 1000
