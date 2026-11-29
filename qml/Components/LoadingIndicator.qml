@@ -22,7 +22,7 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
 
             text: "⟳"
-            color: root.themeManager ? root.themeManager.value("#80B9E8", "undefined") : "undefined"
+            color: root.themeManager ? root.themeManager.value("loading.spinner", "#80B9E8") : "undefined"
 
             font.pixelSize: root.spinnerSize
 
@@ -37,7 +37,7 @@ Item {
 
         Text {
             text: root.label
-            color: root.themeManager ? root.themeManager.value("#9AABBA", "undefined") : "undefined"
+            color: root.themeManager ? root.themeManager.value("loading.label", "#9AABBA") : "undefined"
 
             font.pixelSize: root.labelSize
             horizontalAlignment: Text.AlignHCenter
