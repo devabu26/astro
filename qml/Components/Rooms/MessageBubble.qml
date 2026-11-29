@@ -190,6 +190,7 @@ Item {
                                     }
 
                                     Text {
+                                        font.family: root.themeFontFamily
                                         anchors.centerIn: parent
                                         visible: readerAvatar.status !== Image.Ready
                                         text: {
