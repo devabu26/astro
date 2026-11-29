@@ -119,7 +119,8 @@ void Backend::loginMatrix(
     emit requestLoginMatrix(
         homeserver,
         username,
-        password
+        password,
+        m_onlySendToVerifiedUsers
     );
 }
 
