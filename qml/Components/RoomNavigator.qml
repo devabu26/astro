@@ -266,12 +266,19 @@ Item {
             var leftName = String(left.name || "").toLowerCase()
             var rightName = String(right.name || "").toLowerCase()
 
-            if (root.sortMode === "recent") {
+            if (root.sortMode === "latest" ||
+                root.sortMode === "recent") {
                 var leftTime = activityForRoom(left)
                 var rightTime = activityForRoom(right)
 
                 if (leftTime !== rightTime)
                     return rightTime - leftTime
+            } else if (root.sortMode === "members") {
+                var leftMembers = Number(left.memberCount || 0)
+                var rightMembers = Number(right.memberCount || 0)
+
+                if (leftMembers !== rightMembers)
+                    return rightMembers - leftMembers
             }
 
             if (leftName < rightName)
@@ -414,6 +421,7 @@ Item {
             unreadCount: Number(room.unreadCount || 0),
             mentionCount: Number(room.mentionCount || 0),
             lastActivity: Number(room.lastActivity || 0),
+            memberCount: Number(room.memberCount || 0),
             depth: depth,
             expanded: false
         })
