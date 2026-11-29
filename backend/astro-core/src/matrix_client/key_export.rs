@@ -32,7 +32,7 @@ impl MatrixClientManager {
         // networking if Astro had already paused sync for background or
         // mobile-data restrictions.
         let should_resume_sync = self.sync_task.is_some();
-        self.pause_sync(false)?;
+        self.pause_sync()?;
         let result = self.runtime.block_on(async {
             let import = client.encryption()
                 .import_room_keys(path, passphrase)
