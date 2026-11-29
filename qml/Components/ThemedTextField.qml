@@ -63,7 +63,7 @@ Item {
         color: root.placeholderColor
         font.family: root.fontFamily
         font.pixelSize: units.gu(1.8 * root.fontScale)
-        visible: input.text.length === 0
+        visible: input.text.length === 0 && input.preeditText.length === 0
         elide: Text.ElideRight
     }
 }
