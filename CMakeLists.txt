@@ -119,6 +119,7 @@ add_library(AstroBackend MODULE
     backend/plugin.cpp
     backend/plugin.h
     assets/fonts/tinos.qrc
+    assets/fonts/pixelify-sans.qrc
 )
 
 target_include_directories(AstroBackend PRIVATE
