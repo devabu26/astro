@@ -2345,14 +2345,14 @@ Item {
                                          !root.isLoadingOlder
 
                                 radius: units.gu(1)
-                                color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : (root.themeManager ? root.themeManager.value("navigation.selected_background", "#293C4C") : "#293C4C")
+                                color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#223342"
 
                                 Text {
 
                                     font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: "Load older messages"
-                                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : (root.themeManager ? root.themeManager.value("text.primary", "#D5E1EB") : "#D5E1EB")
+                                    color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
                                     font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
 
@@ -2381,7 +2381,7 @@ Item {
                                 text: root.timelineLoadError !== ""
                                       ? "Couldn't load messages. Use the menu to retry."
                                       : "No messages to display"
-                                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#9AABBA") : "#9AABBA")
+                                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
 
                                 horizontalAlignment: Text.AlignHCenter
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
