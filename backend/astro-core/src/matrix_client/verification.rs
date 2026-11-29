@@ -40,7 +40,11 @@ impl MatrixClientManager {
             let request = device
                 .request_verification_with_methods(vec![VerificationMethod::SasV1])
                 .await
-                .map_err(|error| format!("Could not start device verification: {error}"))?;
+                .map_err(|error| {
+                    format!(
+                        "Could not start device verification: {error} (diagnostic: {error:?})"
+                    )
+                })?;
 
             let flow_id = request.flow_id().to_owned();
             let key = format!("{}|{}", user_id, flow_id);
