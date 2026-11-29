@@ -255,7 +255,7 @@ muted=#796A86
 info=#574465
 
 [side_banners]
-enabled=true
+display=login-page
 primary=#38234F
 secondary=#B58A32
 width=3.2
