@@ -2,6 +2,48 @@ use super::*;
 
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_create_direct_chat(
+    handle: *mut MatrixClientManager,
+    user_id: *const c_char,
+    encrypted: i32,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let user_id = read_input(user_id, "Matrix username")?;
+        let manager = &*handle;
+        manager.create_direct_chat(user_id, encrypted != 0)
+    }));
+
+    match result {
+        Ok(Ok(room_id)) => match CString::new(room_id) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_error(error_out, "Invalid room ID returned by Matrix");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error(error_out, "Unexpected Rust panic while creating direct chat");
+            ptr::null_mut()
+        }
+    }
+}
+
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_send_room_message(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
