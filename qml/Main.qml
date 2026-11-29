@@ -38,10 +38,10 @@ MainView {
         console.log("ASTRO_THEME_DIAG:", source,
             "theme:", astroThemeManager.themeId,
             "name:", astroThemeManager.themeName,
-            "page:", (astroThemeManager.values["background.page"] !== undefined ? astroThemeManager.values["background.page"] : "<missing>")ed ? astroThemeManager.values["background.page"] : "<missing>",
-            "surface:", (astroThemeManager.values["background.surface"] !== undefined ? astroThemeManager.values["background.surface"] : "<missing>")ed ? astroThemeManager.values["background.surface"] : "<missing>",
-            "navigation:", (astroThemeManager.values["navigation.background"] !== undefined ? astroThemeManager.values["navigation.background"] : "<missing>")ed ? astroThemeManager.values["navigation.background"] : "<missing>",
-            "header:", (astroThemeManager.values["header.background"] !== undefined ? astroThemeManager.values["header.background"] : "<missing>")ed ? astroThemeManager.values["header.background"] : "<missing>")
+            "page:", astroThemeManager.value("background.page", "<missing>"),
+            "surface:", astroThemeManager.value("background.surface", "<missing>"),
+            "navigation:", astroThemeManager.value("navigation.background", "<missing>"),
+            "header:", astroThemeManager.value("header.background", "<missing>"))
     }
     property string storageResult:
         "Enter your storage passphrase to continue."
