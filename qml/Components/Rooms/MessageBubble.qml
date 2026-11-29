@@ -951,7 +951,7 @@ Item {
                     Text {
 
                         font.family: root.themeFontFamily
-                        width: parent.width
+                        width: parent.width - seenByText.width
                         height: parent.height
 
                         text: root.timestamp
