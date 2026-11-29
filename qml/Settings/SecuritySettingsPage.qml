@@ -278,6 +278,7 @@ Item {
                             spacing: units.gu(1)
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 text: "BACKGROUND ACTIVITY"
                                 color: root.accentColor
                                 font.pixelSize: units.gu(1.4)
@@ -300,6 +301,7 @@ Item {
                                     spacing: units.gu(1)
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Allow Astro to run in the background"
                                         color: root.primaryText
@@ -309,6 +311,7 @@ Item {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Prevent Ubuntu Touch from suspending Astro when you switch apps or turn off the screen. This may increase battery and data usage."
                                         color: root.secondaryText
@@ -317,6 +320,7 @@ Item {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Background permission is managed by Ubuntu Touch. Check its current state in UT Tweak Tool."
                                         color: root.secondaryText
@@ -325,6 +329,7 @@ Item {
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         id: utTweaksLink
                                         text: "Open UT Tweak Tool"
                                         color: root.themeManager ? root.themeManager.values["settings.status_info"] : "#8ECBFF"
@@ -356,12 +361,14 @@ Item {
                                     spacing: units.gu(0.5)
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         text: "Encrypted Astro storage"
                                         color: root.primaryText
                                         font.pixelSize: units.gu(1.8)
                                     }
 
                                     Text {
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
                                         text: "Lock your local storage to secure your Astro data."
                                         color: root.secondaryText
@@ -388,6 +395,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 text: "MATRIX SECURITY"
                                 color: root.accentColor
                                 font.pixelSize: units.gu(1.4)
@@ -395,6 +403,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "CHAT ENCRYPTION TRUST"
                                 color: root.primaryText
@@ -403,6 +412,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "Astro shares encrypted-room keys only with devices signed by their owner's cross-signing identity. Incoming encrypted messages can be decrypted regardless of the sender device's cross-signing trust status. Your own Astro device must also be cross-signed before it can send encrypted-room messages."
                                 color: root.secondaryText
@@ -411,6 +421,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "REGISTERED DEVICES"
                                 color: root.primaryText
@@ -419,6 +430,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 text: "Sessions registered to your Matrix account. Last-seen information does not indicate whether a device is currently online."
                                 color: root.secondaryText
@@ -438,6 +450,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: root.matrixDevicesLoading
                                 text: "Retrieving registered devices…"
@@ -446,6 +459,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: root.matrixDevicesError !== ""
                                 text: root.matrixDevicesError
@@ -455,6 +469,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: !root.matrixDevicesLoading &&
                                          root.matrixDevicesError === "" &&
@@ -484,6 +499,7 @@ Item {
                                         spacing: units.gu(0.7)
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: modelData.display_name ||
                                                   modelData.device_id
@@ -494,6 +510,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: modelData.device_id
                                             color: root.secondaryText
@@ -502,6 +519,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: modelData.is_current
                                                   ? "Current Astro session"
@@ -511,6 +529,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: root.deviceVerificationStatus(
                                                       modelData)
@@ -521,6 +540,7 @@ Item {
                                         }
 
                                         Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                             width: parent.width
                                             text: root.formatDeviceLastSeen(
                                                       modelData.last_seen_ts)
@@ -569,6 +589,7 @@ Item {
                             }
 
                             Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: root.deviceActionMessage !== ""
                                 text: root.deviceActionMessage
@@ -608,6 +629,7 @@ Item {
                                 }
 
                                 Text {
+                                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                     width: parent.width
                                     text: "Permanently deletes encrypted Astro storage, your Matrix session and local Matrix data."
                                     color: root.secondaryText
@@ -652,6 +674,7 @@ Item {
             spacing: units.gu(2)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Delete all Astro data?"
                 color: root.primaryText
@@ -662,6 +685,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "This will permanently delete your encrypted Astro storage, Matrix session and local Matrix data. You will need to sign in again.\n\nThis action cannot be undone."
                 color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
@@ -732,6 +756,7 @@ Item {
             spacing: units.gu(2)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Sign out this device?"
                 color: root.primaryText
@@ -742,6 +767,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "This will sign out " +
                       root.devicePendingRevocationName +
@@ -753,6 +779,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "MATRIX ACCOUNT PASSWORD"
                 color: root.secondaryText
@@ -772,6 +799,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 visible: root.deviceRevocationError !== ""
                 text: root.deviceRevocationError
@@ -842,6 +870,7 @@ Item {
             spacing: units.gu(2)
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Rename Matrix device"
                 color: root.primaryText
@@ -852,6 +881,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 text: "Choose a display name for this registered session."
                 color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
@@ -868,6 +898,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 visible: root.deviceRenameError !== ""
                 text: root.deviceRenameError
