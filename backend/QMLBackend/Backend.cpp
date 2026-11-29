@@ -188,6 +188,8 @@ void Backend::applyMobileDataPolicy()
     } else {
         m_matrixResumeInProgress = false;
         emit requestPauseMatrixSync();
+        if (!networkAccessAllowed())
+            emit requestEnforceMobileDataBlock();
     }
 }
 
