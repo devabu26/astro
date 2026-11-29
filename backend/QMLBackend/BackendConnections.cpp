@@ -110,6 +110,9 @@ Backend::Backend(QObject *parent)
                 if (m_applicationActive != active) {
                     m_applicationActive = active;
                     emit applicationActiveChanged(active);
+                }
+            }
+        );
     }
 
     // ---------------------------------------------------------
