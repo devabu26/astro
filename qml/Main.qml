@@ -64,9 +64,17 @@ MainView {
     property string pendingIncomingCallIntent: "unknown"
     property double pendingIncomingCallExpiry: 0
     property string sideBannerDisplay:
-        astroThemeManager.values["side_banners.display"] || "none"
-    property real sideBannerWidth:
-        Number(astroThemeManager.values["side_banners.width"] || 3.2)
+        loginAnimationPreferences.sideBannerDisplay === "theme"
+            ? (astroThemeManager.values["side_banners.display"] || "none")
+            : loginAnimationPreferences.sideBannerDisplay
+    property string sideBannerStyle:
+        loginAnimationPreferences.sideBannerStyle === "theme"
+            ? (astroThemeManager.themeId === "gothic" ? "gothic"
+               : astroThemeManager.themeId === "romana" ? "botanical" : "minimal")
+            : loginAnimationPreferences.sideBannerStyle
+    property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
+    property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
+    property string sideBannerDensity: loginAnimationPreferences.sideBannerDensity
 
     function openCallPage(roomId, roomName, startImmediately) {
         if (!roomId)
@@ -114,6 +122,12 @@ MainView {
         id: loginAnimationPreferences
         category: "Appearance"
         property bool loginAnimationsEnabled: true
+        // "theme" follows the active theme; explicit selections persist.
+        property string sideBannerDisplay: "theme"
+        property string sideBannerStyle: "theme"
+        property string sideBannerDensity: "normal"
+        property real sideBannerOpacity: 0.82
+        property real sideBannerWidth: 2.4
     }
 
     Settings {
@@ -794,11 +808,11 @@ MainView {
                 (root.sideBannerDisplay === "login-page" &&
                  !root.matrixAuthenticated)
         bannerWidth: units.gu(root.sideBannerWidth)
-        primaryColour: astroThemeManager.values["side_banners.primary"]
-        secondaryColour: astroThemeManager.values["side_banners.secondary"]
-        stripeHeight: units.gu(
-            Number(astroThemeManager.values["side_banners.stripe_height"] || 1.2)
-        )
+        primaryColour: astroThemeManager.values["side_banners.primary"] || "#38234F"
+        secondaryColour: astroThemeManager.values["side_banners.secondary"] || "#B58A32"
+        style: root.sideBannerStyle
+        density: root.sideBannerDensity
+        decorationOpacity: root.sideBannerOpacity
         z: 50
     }
 
