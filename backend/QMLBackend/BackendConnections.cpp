@@ -50,27 +50,6 @@ Backend::Backend(QObject *parent)
         QStringLiteral("astro.madabu")
     );
 
-    const QString configPath =
-        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    if (!configPath.isEmpty()) {
-        QDir configDirectory(configPath);
-        if (configDirectory.mkpath(QStringLiteral("."))) {
-            QSettings networkSettings(
-                configDirectory.filePath(QStringLiteral("network.ini")),
-                QSettings::IniFormat
-            );
-            const QString savedPolicy = networkSettings.value(
-                QStringLiteral("network/mobileDataPolicy"),
-                QStringLiteral("allow_all")
-            ).toString();
-            if (savedPolicy == QStringLiteral("allow_all") ||
-                savedPolicy == QStringLiteral("restrict_background") ||
-                savedPolicy == QStringLiteral("block_all")) {
-                m_mobileDataPolicy = savedPolicy;
-            }
-        }
-    }
-
     const QString privacyPath =
         QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
     if (!privacyPath.isEmpty()) {
@@ -131,10 +110,6 @@ Backend::Backend(QObject *parent)
                 if (m_applicationActive != active) {
                     m_applicationActive = active;
                     emit applicationActiveChanged(active);
-                    applyMobileDataPolicy();
-                }
-            }
-        );
     }
 
     // ---------------------------------------------------------
@@ -374,35 +349,6 @@ Backend::Backend(QObject *parent)
        &Backend::requestResumeMatrixSync,
        m_storageWorker,
        &StorageWorker::resumeMatrixSync,
-       Qt::QueuedConnection
-   );
-
-   connect(
-       this,
-       &Backend::requestPauseMatrixSync,
-       m_storageWorker,
-       &StorageWorker::pauseMatrixSync,
-       Qt::QueuedConnection
-   );
-
-   connect(
-       this,
-       &Backend::requestEnforceMobileDataBlock,
-       m_storageWorker,
-       &StorageWorker::enforceMobileDataBlock,
-       Qt::QueuedConnection
-   );
-
-   connect(
-       m_storageWorker,
-       &StorageWorker::matrixSyncPauseFinished,
-       this,
-       [this](const QString &error) {
-           if (!error.isEmpty())
-               emit storageStatusChanged(
-                   QStringLiteral("Could not pause Matrix syncing: ") + error
-               );
-       },
        Qt::QueuedConnection
    );
 
@@ -1008,8 +954,6 @@ Backend::Backend(QObject *parent)
         {
             m_matrixSessionActive = restored;
             emit matrixSessionRestored(restored);
-            if (restored)
-                applyMobileDataPolicy();
 
             emit storageStatusChanged(
                 restored
@@ -1039,11 +983,6 @@ Backend::Backend(QObject *parent)
             m_matrixSessionActive = true;
 
             emit matrixLoginSucceeded();
-            applyMobileDataPolicy();
-
-            emit storageStatusChanged(
-                QStringLiteral("Matrix login successful")
-            );
         }
     );
 
@@ -1087,13 +1026,6 @@ Backend::Backend(QObject *parent)
             if (deleted) {
                 setStorageReady(false);
 
-                // Clear cached preferences as well as their files. The
-                // application remains alive after a reset, so these values
-                // must not survive in Backend's in-memory state.
-                if (m_mobileDataPolicy != QStringLiteral("allow_all")) {
-                    m_mobileDataPolicy = QStringLiteral("allow_all");
-                    emit mobileDataPolicyChanged();
-                }
                 if (m_onlySendToVerifiedUsers) {
                     m_onlySendToVerifiedUsers = false;
                     emit onlySendToVerifiedUsersChanged();
@@ -1126,15 +1058,9 @@ Backend::Backend(QObject *parent)
            // QML can queue avatar requests while handling the cached list.
            emit matrixRoomsRetrieved(json, finished);
 
-           // The first response is the cached room snapshot. Do not
-           // start a background catch-up sync when mobile-data policy pauses it.
+           // Deliver cached rooms, then perform the network catch-up sync.
            if (!finished) {
-               if (continuousSyncAllowed())
-                   emit requestSyncMatrixRooms();
-               else
-                   emit storageStatusChanged(
-                       QStringLiteral("Background synchronisation is paused by network settings")
-                   );
+               emit requestSyncMatrixRooms();
                return;
            }
 
