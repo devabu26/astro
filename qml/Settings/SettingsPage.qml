@@ -25,6 +25,7 @@ Item {
     readonly property color headerIcon: themeManager ? themeManager.values["header.icon"] : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
     readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
     readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
     readonly property real headingTextSize: themeManager ? themeManager.values["text.heading_size"] : 2.8
@@ -156,7 +157,7 @@ Item {
 
                     Text {
 
-                        font.family: root.themeFont
+                        font.family: root.themeHeadingFontFamily
                         text: root.selectedCategory === ""
                               || root.wideLayout
                               ? "Settings" : root.selectedCategory
