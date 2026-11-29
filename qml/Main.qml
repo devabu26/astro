@@ -24,6 +24,7 @@ MainView {
 
         Component.onCompleted: {
             setThemeDirectory(Qt.resolvedUrl("../assets/themes/"))
+            root.logThemeDiagnostics("ThemeManager ready")
             if (lastError())
                 console.warn("ASTRO_THEME: Could not initialise themes:", lastError())
         }
