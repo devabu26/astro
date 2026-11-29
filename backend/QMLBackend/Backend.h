@@ -31,6 +31,7 @@ class Backend : public QObject
     )
     Q_PROPERTY(QString networkConnectionType READ networkConnectionType NOTIFY networkConnectionTypeChanged)
     Q_PROPERTY(QString mobileDataPolicy READ mobileDataPolicy NOTIFY mobileDataPolicyChanged)
+    Q_PROPERTY(bool onlySendToVerifiedUsers READ onlySendToVerifiedUsers NOTIFY onlySendToVerifiedUsersChanged)
     Q_PROPERTY(QObject *rtcCamera READ rtcCamera NOTIFY rtcCameraChanged)
 
 public:
@@ -61,6 +62,8 @@ public:
     QString mobileDataPolicy() const;
     Q_INVOKABLE void setMobileDataPolicy(const QString &policy);
     Q_INVOKABLE void setNetworkConnectionType(const QString &type);
+    bool onlySendToVerifiedUsers() const;
+    Q_INVOKABLE void setOnlySendToVerifiedUsers(bool enabled);
 
     // ---------------------------------------------------------
     // Encrypted storage operations
@@ -325,6 +328,7 @@ signals:
     void applicationStateChanged(int state);
     void networkConnectionTypeChanged();
     void mobileDataPolicyChanged();
+    void onlySendToVerifiedUsersChanged();
     void matrixRtcScreenShareActionFinished(
         const QString &roomId,
         const QString &error
@@ -436,14 +440,15 @@ signals:
     // ---------------------------------------------------------
 
     // Encrypted storage requests.
-    void requestOpenStorage(const QString &passphrase);
+    void requestOpenStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
     void requestCloseStorage();
 
     // Matrix account requests.
     void requestLoginMatrix(
         const QString &homeserver,
         const QString &username,
-        const QString &password
+        const QString &password,
+        bool onlySendToVerifiedUsers
     );
 
     void requestLogoutMatrix();
@@ -585,6 +590,7 @@ private:
     bool m_matrixSessionActive = false;
     QString m_networkConnectionType = QStringLiteral("unknown");
     QString m_mobileDataPolicy = QStringLiteral("allow_all");
+    bool m_onlySendToVerifiedUsers = false;
 
     // ---------------------------------------------------------
     // Worker thread
