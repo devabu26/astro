@@ -319,7 +319,7 @@ Item {
     property string roomName: "Welcome to Astro"
     property bool isEncrypted: false
     property string avatarUrl: ""
-    property string avatarFallbackColour: "#a16b9b"
+    property string avatarFallbackColour: root.themeManager ? root.themeManager.value("chat.room_group", "#A16B9B") : "#A16B9B"
 
     // Event requested by an in-app notification.
     property string targetEventId: ""
@@ -2692,7 +2692,7 @@ Item {
                         z: 10
 
                         visible: root.isLoadingInitial
-                        color: "#101820"
+                        color: root.themeManager ? root.themeManager.value("media.background", "#080D12") : "#080D12"
 
                         LoadingIndicator {
                             themeManager: root.themeManager
