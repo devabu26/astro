@@ -171,7 +171,7 @@ Item {
 
                 height: parent.height
                 color: root.wideLayout
-                       ? "#14212b" : root.pageColor
+                       ? (root.themeManager ? root.themeManager.value("settings.category_selected", "#14212B") : "#14212B") : root.pageColor
 
                 visible: root.wideLayout
                          || root.selectedCategory === ""
@@ -208,7 +208,7 @@ Item {
                                 radius: units.gu(1.5)
 
                                 color: root.selectedCategory === modelData.name
-                                       ? "#30304a"
+                                       ? (root.themeManager ? root.themeManager.value("settings.category_hover", "#30304A") : "#30304A")
                                        : (categoryMouse.pressed
                                           ? root.raisedColor
                                           : "transparent")
@@ -232,7 +232,7 @@ Item {
 
                                         color:
                                             root.selectedCategory === modelData.name
-                                            ? "#493d70" : root.raisedColor
+                                            ? (root.themeManager ? root.themeManager.value("settings.category_active", "#493D70") : "#493D70") : root.raisedColor
 
                                         anchors.verticalCenter: parent.verticalCenter
 
