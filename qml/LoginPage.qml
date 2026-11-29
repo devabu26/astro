@@ -236,12 +236,37 @@ Item {
                 }
 
                 Text {
+                    id: welcomeLogo
 
                     font.family: root.themeFontFamily
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "✦"
                     color: (root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#80B9E8")
                     font.pixelSize: units.gu(8 * root.themeTextScale)
+                    opacity: root.themeManager &&
+                             root.themeManager.values["login.logo_fade"] === "pulse"
+                             ? 0.42 : 1.0
+
+                    SequentialAnimation {
+                        running: root.visible &&
+                                 root.themeManager &&
+                                 root.themeManager.values["login.logo_fade"] === "pulse"
+                        loops: Animation.Infinite
+                        NumberAnimation {
+                            target: welcomeLogo
+                            property: "opacity"
+                            to: 1.0
+                            duration: 1800
+                            easing.type: Easing.InOutSine
+                        }
+                        NumberAnimation {
+                            target: welcomeLogo
+                            property: "opacity"
+                            to: 0.42
+                            duration: 1800
+                            easing.type: Easing.InOutSine
+                        }
+                    }
                 }
 
                 Text {
