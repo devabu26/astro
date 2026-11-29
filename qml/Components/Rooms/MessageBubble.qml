@@ -771,6 +771,7 @@ Item {
                                : root.themeManager ? root.themeManager.values[root.isOwn ? "chat.message_sent_text" : "chat.message_received_text"] : "white"
                         selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
 
+                        font.family: root.themeFontFamily
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
