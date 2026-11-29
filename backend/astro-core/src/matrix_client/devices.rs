@@ -241,5 +241,4 @@ impl MatrixClientManager {
         })
     }
 
-    /// Start an outgoing SAS-only verification with a registered device.
 }
