@@ -405,6 +405,15 @@ QString Backend::matrixRoomKeyExportPath() const
     return directory.filePath(QStringLiteral("matrix-room-keys.txt"));
 }
 
+void Backend::cleanupMatrixRoomKeyExport(const QString &path)
+{
+    if (path.isEmpty() || path != matrixRoomKeyExportPath())
+        return;
+
+    if (QFile::exists(path) && !QFile::remove(path))
+        qWarning() << "ASTRO: Could not remove temporary Matrix room-key export";
+}
+
 void Backend::exportMatrixRoomKeys(
     const QString &path,
     const QString &password
