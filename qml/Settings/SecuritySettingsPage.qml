@@ -23,7 +23,7 @@ Item {
     readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
     readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
 
-    implicitHeight: securityContent.height
+    implicitHeight: securityContent.implicitHeight
 
     property var matrixDevices: []
     property bool matrixDevicesLoading: false
