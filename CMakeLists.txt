@@ -7,6 +7,7 @@ pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
 pkg_check_modules(GIO REQUIRED gio-2.0)
 link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${GIO_LIBRARY_DIRS})
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
 execute_process(
     COMMAND dpkg-architecture -qDEB_HOST_MULTIARCH
