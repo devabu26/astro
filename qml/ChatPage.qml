@@ -268,8 +268,8 @@ function roomDataForModel(room) {
         preview: preview,
         avatar: roomName.length > 0
                 ? roomName.charAt(0).toUpperCase() : "#",
-        colour: kind === "space" ? "#5265a4" :
-                kind === "dm" ? "#398875" : "#a16b9b",
+        colour: kind === "space" ? (root.themeManager ? root.themeManager.value("chat.room_space", "#5265A4") : "#5265A4") :
+                kind === "dm" ? (root.themeManager ? root.themeManager.value("chat.room_direct", "#398875") : "#398875") : (root.themeManager ? root.themeManager.value("chat.room_group", "#A16B9B") : "#A16B9B"),
         roomId: room.room_id || "",
         kind: kind,
         memberCount: memberCount,
@@ -768,14 +768,14 @@ function loadRooms(json, finished) {
                             width: units.gu(8)
                             height: units.gu(5)
                             radius: units.gu(1)
-                            color: root.sortMenuVisible ? "#40566a" : "transparent"
+                            color: root.sortMenuVisible ? (root.themeManager ? root.themeManager.value("chat.menu_hover", "#40566A") : "#40566A") : "transparent"
 
                             Text {
 
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: roomNavigator.sortMode === "recent" ? "Recent ▾" : "A–Z ▾"
-                                color: "#b4c4d1"
+                                color: (root.themeManager ? root.themeManager.value("chat.menu_muted", "#B4C4D1") : "#B4C4D1")
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                             }
 
@@ -799,8 +799,8 @@ function loadRooms(json, finished) {
                             width: units.gu(19)
                             height: units.gu(10)
                             radius: units.gu(1)
-                            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
-                            border.color: "#526575"
+                            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : (root.themeManager ? root.themeManager.value("chat.menu_background", "#263744") : "#263744")
+                            border.color: (root.themeManager ? root.themeManager.value("chat.menu_border", "#526575") : "#526575")
                             border.width: units.dp(1)
                             visible: root.sortMenuVisible
                             z: 30
@@ -821,7 +821,7 @@ function loadRooms(json, finished) {
                                         height: units.gu(4)
                                         radius: units.gu(0.5)
                                         color: roomNavigator.sortMode === modelData.value
-                                               ? "#40566a" : "#344b5c"
+                                               ? (root.themeManager ? root.themeManager.value("chat.menu_hover", "#40566A") : "#40566A") : (root.themeManager ? root.themeManager.value("chat.menu_separator", "#344B5C") : "#344B5C")
 
                                         Text {
 
@@ -861,7 +861,7 @@ function loadRooms(json, finished) {
                             }
 
                             text: "CONVERSATIONS"
-                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
+                            color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#91A4B5") : "#91A4B5")
                             font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             font.bold: true
                         }
@@ -881,7 +881,7 @@ function loadRooms(json, finished) {
                             radius: units.gu(1)
 
                             color: root.moreMenuVisible
-                                   ? "#40566a"
+                                   ? (root.themeManager ? root.themeManager.value("chat.menu_hover", "#40566A") : "#40566A")
                                    : "transparent"
 
                             Text {
@@ -890,7 +890,7 @@ function loadRooms(json, finished) {
                                 anchors.centerIn: parent
 
                                 text: "⋯"
-                                color: "#b4c4d1"
+                                color: (root.themeManager ? root.themeManager.value("chat.menu_muted", "#B4C4D1") : "#B4C4D1")
 
                                 font.pixelSize: units.gu(3 * root.themeTextScale)
                             }
@@ -932,7 +932,7 @@ function loadRooms(json, finished) {
                             }
 
                             text: "Synchronising Matrix..."
-                            color: "#b4c4d1"
+                            color: (root.themeManager ? root.themeManager.value("chat.menu_muted", "#B4C4D1") : "#B4C4D1")
                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         }
                     }
@@ -975,7 +975,7 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
+                                    color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : (root.themeManager ? root.themeManager.value("chat.menu_background", "#263744") : "#263744")
 
                                     TextField {
                                         id: chatSearchField
@@ -1003,7 +1003,7 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
+                                    color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : (root.themeManager ? root.themeManager.value("chat.menu_background", "#263744") : "#263744")
 
                                     Text {
 
@@ -1011,7 +1011,7 @@ function loadRooms(json, finished) {
                                         anchors.centerIn: parent
 
                                         text: "×"
-                                        color: "#b4c4d1"
+                                        color: (root.themeManager ? root.themeManager.value("chat.menu_muted", "#B4C4D1") : "#B4C4D1")
 
                                         font.pixelSize: units.gu(3 * root.themeTextScale)
                                     }
@@ -1038,7 +1038,7 @@ function loadRooms(json, finished) {
                                 height: units.gu(8)
 
                                 radius: units.gu(1.5)
-                                color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
+                                color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : (root.themeManager ? root.themeManager.value("chat.menu_background", "#263744") : "#263744")
 
                                 Row {
                                     anchors {
@@ -1085,7 +1085,7 @@ function loadRooms(json, finished) {
                                             color:
                                                 roomNavigator.filterMode ===
                                                 modelData.value
-                                                ? "#40566a"
+                                                ? (root.themeManager ? root.themeManager.value("chat.menu_hover", "#40566A") : "#40566A")
                                                 : "transparent"
 
                                             Column {
@@ -1106,7 +1106,7 @@ function loadRooms(json, finished) {
                                                         roomNavigator.filterMode ===
                                                         modelData.value
                                                         ? "white"
-                                                        : "#aabac7"
+                                                        : (root.themeManager ? root.themeManager.value("text.secondary", "#AABAC7") : "#AABAC7")
                                                 }
 
                                                 Text {
@@ -1121,7 +1121,7 @@ function loadRooms(json, finished) {
                                                         roomNavigator.filterMode ===
                                                         modelData.value
                                                         ? "white"
-                                                        : "#aabac7"
+                                                        : (root.themeManager ? root.themeManager.value("text.secondary", "#AABAC7") : "#AABAC7")
 
                                                     font.pixelSize:
                                                         units.gu(1.25)
@@ -1165,9 +1165,9 @@ function loadRooms(json, finished) {
                             height: units.gu(11)
 
                             radius: units.gu(1)
-                            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : "#263744"
+                            color: root.themeManager ? root.themeManager.value("background.surface_raised", "#223342") : (root.themeManager ? root.themeManager.value("chat.menu_background", "#263744") : "#263744")
 
-                            border.color: "#526575"
+                            border.color: (root.themeManager ? root.themeManager.value("chat.menu_border", "#526575") : "#526575")
                             border.width: units.dp(1)
 
                             visible: root.moreMenuVisible
@@ -1184,7 +1184,7 @@ function loadRooms(json, finished) {
                                     height: units.gu(4.5)
 
                                     radius: units.gu(0.5)
-                                    color: "#344b5c"
+                                    color: (root.themeManager ? root.themeManager.value("chat.menu_separator", "#344B5C") : "#344B5C")
 
                                     Text {
 
@@ -1212,7 +1212,7 @@ function loadRooms(json, finished) {
                                     height: units.gu(4.5)
 
                                     radius: units.gu(0.5)
-                                    color: "#344b5c"
+                                    color: (root.themeManager ? root.themeManager.value("chat.menu_separator", "#344B5C") : "#344B5C")
 
                                     Text {
 
@@ -1355,9 +1355,9 @@ function loadRooms(json, finished) {
                        for (var i = 0; i < roomModel.count; i++) {
                             var room = roomModel.get(i)
                             if (room.roomId === root.selectedRoomId)
-                                return room.colour || "#a16b9b"
+                                return room.colour || (root.themeManager ? root.themeManager.value("chat.room_group", "#A16B9B") : "#A16B9B")
                             }
-                            return "#a16b9b"
+                            return (root.themeManager ? root.themeManager.value("chat.room_group", "#A16B9B") : "#A16B9B")
                     }
 
                 wideLayout: root.wideLayout
