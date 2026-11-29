@@ -446,6 +446,27 @@ void Backend::requestRefreshRoomTimeline(const QString &roomId)
     emit requestRefreshRoomTimelineWorker(roomId);
 }
 
+// Leave a joined Matrix room.
+void Backend::leaveMatrixRoom(const QString &roomId)
+{
+    if (!networkAccessAllowed()) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
+        return;
+    }
+
+    if (!m_storageReady) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Encrypted storage is not open"));
+        return;
+    }
+
+    if (roomId.isEmpty()) {
+        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Room ID is empty"));
+        return;
+    }
+
+    emit requestLeaveMatrixRoom(roomId);
+}
+
 // Request another batch of older messages for an existing room timeline.
 
 void Backend::requestOlderRoomTimeline(const QString &roomId)
