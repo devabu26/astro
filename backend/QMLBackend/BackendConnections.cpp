@@ -357,6 +357,14 @@ Backend::Backend(QObject *parent)
    );
 
    connect(
+       this,
+       &Backend::requestEnforceMobileDataBlock,
+       m_storageWorker,
+       &StorageWorker::enforceMobileDataBlock,
+       Qt::QueuedConnection
+   );
+
+   connect(
        m_storageWorker,
        &StorageWorker::matrixSyncPauseFinished,
        this,
