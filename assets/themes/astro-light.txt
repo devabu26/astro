@@ -1,5 +1,5 @@
 # Astro theme definition
-# UTF-8 key=value format. Colours use #RRGGBB; sizes and spacing use Lomiri grid units.
+# UTF-8 key=value format. Colours use #RRGGBB or #AARRGGBB; sizes and spacing use Lomiri grid units.
 
 [theme]
 id=astro-light
