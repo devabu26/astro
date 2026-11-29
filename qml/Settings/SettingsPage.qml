@@ -470,6 +470,7 @@ Item {
         id: aboutSettingsComponent
 
         AboutSettingsPage {
+            themeManager: root.themeManager
             width: parent.width
             wideLayout: root.wideLayout
         }
@@ -489,6 +490,7 @@ Component {
         id: notificationSettingsComponent
 
         NotificationSettingsPage {
+            themeManager: root.themeManager
             width: parent.width
             backend: root.backend
             notificationPreferences: root.notificationPreferences
@@ -499,6 +501,7 @@ Component {
         id: securitySettingsComponent
 
         SecuritySettingsPage {
+            themeManager: root.themeManager
             width: parent.width
             backend: root.backend
         }
