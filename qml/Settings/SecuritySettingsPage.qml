@@ -444,7 +444,7 @@ Item {
                                         text: "Import encryption data"
                                         color: root.primaryButtonColor
                                         enabled: !root.keyTransferBusy
-                                        onClicked: root.keyImportPickerVisible = true
+                                        onClicked: { root.keyTransferError = ""; root.keyTransferMessage = ""; root.keyImportPickerVisible = true }
                                     }
                                     Button {
                                         width: parent.width
@@ -1262,7 +1262,7 @@ Item {
                     keyExportPasswordConfirm.text = ""
                     keyImportPassword.text = ""
                     root.keyTransferError = ""
-                    if (root.keyTransfer) { root.keyTransfer.abort(); root.keyTransfer.finalize(); root.keyTransfer = null }
+                    if (root.keyTransfer) { root.keyTransfer.finalize(); root.keyTransfer = null }
                 }
             }
         }
