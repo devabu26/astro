@@ -421,7 +421,7 @@ function togglePlayback() {
             Text {
                 anchors.centerIn: parent
                 text: "↻"
-                color: root.themeManager ? root.themeManager.value("media.caption_background", "#DD101820") : "#DD101820"
+                color: root.themeManager ? root.themeManager.value("media.control_text", "#FFFFFF") : "#FFFFFF"
                 font.pixelSize: units.gu(4)
                 visible: root.playbackFinished
             }
