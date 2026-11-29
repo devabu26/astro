@@ -71,7 +71,7 @@ Column {
     Text {
         width: parent.width
         text: root.documentTitle
-        color: root.themeManager ? root.themeManager.value("#F4F6F8", "undefined") : "undefined"
+        color: root.themeManager ? root.themeManager.value("document.primary_text", "#F4F6F8") : "undefined"
         font.pixelSize: units.gu(2.4)
         font.bold: true
         visible: root.documentTitle !== ""
@@ -80,7 +80,7 @@ Column {
     Text {
         width: parent.width
         text: root.loading ? "Loading document..." : root.errorMessage
-        color: root.errorMessage !== "" ? root.themeManager ? root.themeManager.value("#E58B91", "undefined") : "undefined" : root.themeManager ? root.themeManager.value("#A8B7C5", "undefined") : "undefined"
+        color: root.errorMessage !== "" ? root.themeManager ? root.themeManager.value("document.error_text", "#E58B91") : "undefined" : root.themeManager ? root.themeManager.value("document.secondary_text", "#A8B7C5") : "undefined"
         font.pixelSize: units.gu(1.5)
         wrapMode: Text.WordWrap
         visible: root.loading || root.errorMessage !== ""
@@ -91,12 +91,12 @@ Column {
 
         width: parent.width
         text: root.renderedDocument
-        color: root.themeManager ? root.themeManager.value("#F4F6F8", "undefined") : "undefined"
+        color: root.themeManager ? root.themeManager.value("document.primary_text", "#F4F6F8") : "undefined"
         font.family: "Ubuntu"
         font.pixelSize: units.gu(1.55)
         wrapMode: Text.Wrap
         textFormat: root.isMarkdown ? Text.RichText : Text.PlainText
-        linkColor: root.themeManager ? root.themeManager.value("#B9A6FF", "undefined") : "undefined"
+        linkColor: root.themeManager ? root.themeManager.value("document.link", "#B9A6FF") : "undefined"
         visible: !root.loading && root.errorMessage === ""
         onLinkActivated: {
             if (link.indexOf("https://") === 0
