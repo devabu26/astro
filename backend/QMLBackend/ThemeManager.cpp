@@ -159,6 +159,9 @@ QVariantMap defaultThemeValues()
         {"settings.status_info", "#8ECBFF"},
         {"settings.dialog_text", "#C4CED6"},
         {"settings.dialog_border", "#596A78"},
+        {"settings.category_selected", "#14212B"},
+        {"settings.category_hover", "#30304A"},
+        {"settings.category_active", "#493D70"},
 
         // Document viewer
         {"document.primary_text", "#F4F6F8"},
