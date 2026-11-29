@@ -139,6 +139,7 @@ Item {
                     participant.display_name || participant.sender || "?"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.centerIn: parent
                     text: parent.name.length
                           ? parent.name.charAt(0).toUpperCase()
@@ -169,6 +170,7 @@ Item {
             border.color: root.themeManager ? root.themeManager.values["call.participant_background"] : "#1B2935"
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 anchors.centerIn: parent
                 text: "+" + (root.participants.length - 7)
                 color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
@@ -178,6 +180,7 @@ Item {
         }
 
         Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             height: units.gu(3.2)
             verticalAlignment: Text.AlignVCenter
             leftPadding: units.gu(1)
@@ -217,6 +220,7 @@ Item {
                 height: units.gu(3)
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: units.gu(1)
                     text: "People in this call"
@@ -232,6 +236,7 @@ Item {
                 }
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.verticalCenter: parent.verticalCenter
                     text: "×"
                     color: root.themeManager ? root.themeManager.values["call.participant_secondary_text"] : "#C5D3DC"
@@ -246,6 +251,7 @@ Item {
                 color: root.joinedByMe ? root.themeManager ? root.themeManager.values["call.action_success"] : "#315D48" : root.themeManager ? root.themeManager.values["call.action_active"] : "#31516A"
 
                 Text {
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.centerIn: parent
                     text: root.actionPending
                           ? "Updating call presence..."
@@ -271,6 +277,7 @@ Item {
             }
 
             Text {
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
                 height: root.actionError.length > 0
                        ? units.gu(3) : 0
@@ -313,6 +320,7 @@ Item {
                         clip: true
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             anchors.centerIn: parent
                             text: parent.parent.name.charAt(0).toUpperCase()
                             color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
@@ -334,6 +342,7 @@ Item {
                         spacing: units.gu(0.2)
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: parent.parent.name
                             color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
@@ -342,6 +351,7 @@ Item {
                         }
 
                         Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
                             text: parent.parent.participant.origin &&
                                   parent.parent.participant.origin.claimed
