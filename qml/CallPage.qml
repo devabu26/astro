@@ -1988,7 +1988,7 @@ Item {
         width: units.gu(29)
         height: Math.min(root.height * 0.7, units.gu(40))
         radius: units.gu(1)
-        color: "#172633"
+        color: root.themeManager ? root.themeManager.value("call.surface_raised", "#172530") : "#172530"
         border.color: (root.themeManager ? root.themeManager.value("call.border", "#60798C") : "#60798C")
         border.width: 1
         x: Math.max(0, Math.min(root.width - width,
@@ -2017,7 +2017,7 @@ Item {
                 width: parent.width
                 visible: root.cameraResolutions.length === 0
                 text: "No preview sizes reported by this camera."
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8c8d4"
+                color: root.themeManager ? root.themeManager.value("call.video_text", "#D8E7F1") : "#D8E7F1"
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.3 * root.themeTextScale)
             }
@@ -2130,7 +2130,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: "Would you also like to share audio playing on this device? Your microphone setting is unchanged."
-                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8c7d3"
+                    color: root.themeManager ? root.themeManager.value("call.video_text", "#D8E7F1") : "#D8E7F1"
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
