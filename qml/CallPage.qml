@@ -13,6 +13,7 @@ Item {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
     property string roomId: ""
     property string roomName: ""
     property bool directCall: false
@@ -1308,7 +1309,7 @@ Item {
 
                     Text {
 
-                        font.family: root.themeFontFamily
+                        font.family: root.themeHeadingFontFamily
                         width: parent.width
                         text: root.roomName || "Voice call"
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
