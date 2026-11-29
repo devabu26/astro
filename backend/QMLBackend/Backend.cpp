@@ -36,7 +36,6 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
-#include <QDBusInterface>
 
 // =============================================================
 
@@ -130,14 +129,13 @@ void Backend::setMobileDataPolicy(const QString &policy)
 bool Backend::networkAccessAllowed() const
 {
     const bool cellular =
-        m_networkConnectionType == QStringLiteral("gsm") ||
-        m_networkConnectionType == QStringLiteral("cdma");
+        m_networkConnectionType == QStringLiteral("cellular");
 
     if (cellular)
         return m_mobileDataPolicy != QStringLiteral("block_all");
 
-    if (m_networkConnectionType == QStringLiteral("802-11-wireless") ||
-        m_networkConnectionType == QStringLiteral("802-3-ethernet"))
+    if (m_networkConnectionType == QStringLiteral("wifi") ||
+        m_networkConnectionType == QStringLiteral("ethernet"))
         return true;
 
     // Do not silently assume an unknown connection is Wi-Fi.
@@ -165,8 +163,7 @@ bool Backend::continuousSyncAllowed() const
     if (knownNonCellular)
         return true;
 
-    if (m_networkConnectionType == QStringLiteral("gsm") ||
-        m_networkConnectionType == QStringLiteral("cdma")) {
+    if (m_networkConnectionType == QStringLiteral("cellular")) {
         return m_mobileDataPolicy == QStringLiteral("allow_all") ||
             (m_mobileDataPolicy == QStringLiteral("restrict_background") &&
              m_applicationActive);
@@ -193,44 +190,24 @@ void Backend::applyMobileDataPolicy()
     }
 }
 
-void Backend::refreshNetworkConnectionType()
+void Backend::setNetworkConnectionType(const QString &type)
 {
-    // The connection type itself is read through NetworkManager's system
-    // D-Bus property; an unavailable service is deliberately "unknown".
-    QDBusInterface networkManager(
-        QStringLiteral("org.freedesktop.NetworkManager"),
-        QStringLiteral("/org/freedesktop/NetworkManager"),
-        QStringLiteral("org.freedesktop.NetworkManager"),
-        QDBusConnection::system()
-    );
-
-    QString nextType = QStringLiteral("unknown");
-    if (networkManager.isValid()) {
-        const QVariant value = networkManager.property("PrimaryConnectionType");
-        if (value.isValid() && !value.toString().isEmpty())
-            nextType = value.toString();
+    QString nextType = type.trimmed().toLower();
+    if (nextType != QStringLiteral("cellular") &&
+        nextType != QStringLiteral("wifi") &&
+        nextType != QStringLiteral("ethernet")) {
+        nextType = QStringLiteral("unknown");
     }
 
     if (m_networkConnectionType == nextType)
         return;
 
     m_networkConnectionType = nextType;
-    qInfo() << "ASTRO_NETWORK: primary connection type is" << nextType;
+    qInfo() << "ASTRO_NETWORK: connection type updated to" << nextType;
     emit networkConnectionTypeChanged();
     applyMobileDataPolicy();
 }
 
-void Backend::handleNetworkManagerPropertiesChanged(
-    const QString &interfaceName,
-    const QVariantMap &changedProperties,
-    const QStringList &invalidatedProperties
-)
-{
-    Q_UNUSED(changedProperties);
-    Q_UNUSED(invalidatedProperties);
-    if (interfaceName == QStringLiteral("org.freedesktop.NetworkManager"))
-        refreshNetworkConnectionType();
-}
 
 Backend::~Backend()
 {
