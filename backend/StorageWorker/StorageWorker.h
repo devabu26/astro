@@ -119,7 +119,7 @@ public slots:
     void fetchMatrixRooms();
     void syncMatrixRooms();
     void resumeMatrixSync();
-    void pauseMatrixSync();
+    void pauseMatrixSync(bool stopRtcSticky);
     void enforceMobileDataBlock();
 
     void fetchRoomTimeline(const QString &roomId);
