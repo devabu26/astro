@@ -490,6 +490,27 @@ void Backend::markRoomAsRead(const QString &roomId)
 }
 
 
+void Backend::createDirectChat(const QString &userId, bool encrypted)
+{
+    if (!networkAccessAllowed()) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("Network access is blocked by the mobile-data policy"));
+        return;
+    }
+
+    if (!m_storageReady) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("Unlock encrypted storage first"));
+        return;
+    }
+
+    if (userId.trimmed().isEmpty()) {
+        emit matrixDirectChatCreated(QString(), QStringLiteral("Enter a Matrix username"));
+        return;
+    }
+
+    emit requestCreateDirectChat(userId.trimmed(), encrypted);
+}
+
+
 void Backend::sendRoomMessage(
     const QString &roomId,
     const QString &message
