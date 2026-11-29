@@ -177,7 +177,7 @@ bool Backend::continuousSyncAllowed() const
 
 void Backend::applyMobileDataPolicy()
 {
-    if (!m_storageReady)
+    if (!m_storageReady || !m_matrixSessionActive)
         return;
 
     if (continuousSyncAllowed()) {
