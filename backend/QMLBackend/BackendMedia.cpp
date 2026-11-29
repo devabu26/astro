@@ -252,10 +252,10 @@ void Backend::requestMessageVideo(
     const QString &mimeType
 )
 {
-    if (!networkAccessAllowed() || !backgroundNetworkAccessAllowed()) {
+    if (!networkAccessAllowed()) {
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Automatic media downloads are restricted by the mobile-data policy")
+            QStringLiteral("Network access is blocked by the mobile-data policy")
         );
         return;
     }
