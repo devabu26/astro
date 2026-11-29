@@ -6,10 +6,10 @@ Rectangle {
     id: root
 
     property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
-    readonly property color composerBackground: themeManager ? themeManager.value("chat.composer_background", themeManager.value("background.surface", "#1B2935")) : "#1B2935"
-    readonly property color composerText: themeManager ? themeManager.value("chat.composer_text", "#F4F6F8") : "#F4F6F8"
+    readonly property real themeTextScale: themeManager ? (themeManager.values["text.body_size"] !== undefined ? themeManager.values["text.body_size"] : 1.8) undefined ? themeManager.values["text.body_size"] : 1.8 / 1.8 : 1.0
+    readonly property string themeFontFamily: themeManager ? (themeManager.values["text.font_family"] !== undefined ? themeManager.values["text.font_family"] : "Ubuntu")fined ? themeManager.values["text.font_family"] : "Ubuntu" : "Ubuntu"
+    readonly property color composerBackground: themeManager ? (themeManager.values["chat.composer_background"] !== undefined ? themeManager.values["chat.composer_background"] : (themeManager.values["background.surface"] !== undefined ? themeManager.values["background.surface"] : "#1B2935")ined ? themeManager.values["background.surface"] : "#1B2935")2935")ined ? themeManager.values["background.surface"] : "#1B2935" : "#1B2935"
+    readonly property color composerText: themeManager ? (themeManager.values["chat.composer_text"] !== undefined ? themeManager.values["chat.composer_text"] : "#F4F6F8")ined ? themeManager.values["chat.composer_text"] : "#F4F6F8" : "#F4F6F8"
 
     height: inputFrame.height + units.gu(3) +
             (root.statusText !== "" ? units.gu(2.5) : 0) +
@@ -132,7 +132,7 @@ Rectangle {
         }
 
         clip: true
-        radius: units.gu(root.themeManager ? root.themeManager.value("components.corner_radius", 1.5) : 1.5)
+        radius: units.gu(root.themeManager ? (root.themeManager.values["components.corner_radius"] !== undefined ? root.themeManager.values["components.corner_radius"] : 1.5) undefined ? root.themeManager.values["components.corner_radius"] : 1.5 : 1.5)
         color: root.composerBackground
 
         Rectangle {
@@ -147,14 +147,14 @@ Rectangle {
             width: units.gu(4)
             height: units.gu(4)
             radius: units.gu(1)
-            color: attachMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_hover", "#40596B") : "#40596B") : "transparent"
+            color: attachMouse.pressed ? (root.themeManager ? (root.themeManager.values["chat.control_hover"] !== undefined ? root.themeManager.values["chat.control_hover"] : "#40596B")ined ? root.themeManager.values["chat.control_hover"] : "#40596B" : "#40596B") : "transparent"
 
             Text {
 
                 font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "+"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
+                color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : "#A8B7C5"
                 font.pixelSize: units.gu(3 * root.themeTextScale)
             }
 
@@ -186,8 +186,8 @@ Rectangle {
             }
 
             color: root.composerText
-            selectionColor: root.themeManager ? root.themeManager.value("components.selection", "#477FA0") : "#477fa0"
-            font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.message_size", 1.8) : 1.8) * root.themeTextScale)
+            selectionColor: root.themeManager ? (root.themeManager.values["components.selection"] !== undefined ? root.themeManager.values["components.selection"] : "#477FA0")ined ? root.themeManager.values["components.selection"] : "#477FA0" : "#477fa0"
+            font.pixelSize: units.gu((root.themeManager ? (root.themeManager.values["text.message_size"] !== undefined ? root.themeManager.values["text.message_size"] : 1.8) undefined ? root.themeManager.values["text.message_size"] : 1.8 : 1.8) * root.themeTextScale)
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
             readOnly: root.sending || root.attachmentBusy
@@ -214,7 +214,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(0.5)
                 text: "Also write a message…"
-                color: (root.themeManager ? root.themeManager.value("chat.control_muted", "#91A4B2") : "#91A4B2")
+                color: (root.themeManager ? (root.themeManager.values["chat.control_muted"] !== undefined ? root.themeManager.values["chat.control_muted"] : "#91A4B2")ined ? root.themeManager.values["chat.control_muted"] : "#91A4B2" : "#91A4B2")
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 verticalAlignment: Text.AlignVCenter
 
@@ -237,14 +237,14 @@ Rectangle {
             width: units.gu(4)
             height: units.gu(4)
             radius: units.gu(1)
-            color: clipboardMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_hover", "#40596B") : "#40596B") : "transparent"
+            color: clipboardMouse.pressed ? (root.themeManager ? (root.themeManager.values["chat.control_hover"] !== undefined ? root.themeManager.values["chat.control_hover"] : "#40596B")ined ? root.themeManager.values["chat.control_hover"] : "#40596B" : "#40596B") : "transparent"
 
             Text {
 
                 font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "▤"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#B8CBD8") : "#B8CBD8")
+                color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#B8CBD8")ined ? root.themeManager.values["text.secondary"] : "#B8CBD8" : "#B8CBD8")
                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
             }
 
@@ -274,7 +274,7 @@ Rectangle {
 
         height: units.gu(2.2)
         text: root.contextLabel
-        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+        color: root.themeManager ? (root.themeManager.values["text.primary"] !== undefined ? root.themeManager.values["text.primary"] : "#F4F6F8")ined ? root.themeManager.values["text.primary"] : "#F4F6F8" : "white"
         font.pixelSize: units.gu(1.5 * root.themeTextScale)
         font.bold: root.contextMode === "edit"
         elide: Text.ElideRight
@@ -294,7 +294,7 @@ Rectangle {
         width: units.gu(2.5)
         height: units.gu(2.2)
         radius: units.gu(0.5)
-        color: contextCancelMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
+        color: contextCancelMouse.pressed ? (root.themeManager ? (root.themeManager.values["chat.control_pressed"] !== undefined ? root.themeManager.values["chat.control_pressed"] : "#526E82")ined ? root.themeManager.values["chat.control_pressed"] : "#526E82" : "#526E82") : "transparent"
         visible: root.contextLabel !== ""
 
         Text {
@@ -302,7 +302,7 @@ Rectangle {
             font.family: root.themeFontFamily
             anchors.centerIn: parent
             text: "×"
-            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+            color: root.themeManager ? (root.themeManager.values["text.primary"] !== undefined ? root.themeManager.values["text.primary"] : "#F4F6F8")ined ? root.themeManager.values["text.primary"] : "#F4F6F8" : "white"
             font.pixelSize: units.gu(2 * root.themeTextScale)
         }
 
@@ -328,7 +328,7 @@ Rectangle {
 
         height: units.gu(2.2)
         text: root.statusText
-        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#B8CBD8") : "#B8CBD8")
+        color: root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#A8B7C5")ined ? root.themeManager.values["text.secondary"] : "#A8B7C5" : (root.themeManager ? (root.themeManager.values["text.secondary"] !== undefined ? root.themeManager.values["text.secondary"] : "#B8CBD8")ined ? root.themeManager.values["text.secondary"] : "#B8CBD8" : "#B8CBD8")
         font.pixelSize: units.gu(1.4 * root.themeTextScale)
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
@@ -348,8 +348,8 @@ Rectangle {
         width: units.gu(25)
         height: units.gu(6)
         radius: units.gu(1.5)
-        color: (root.themeManager ? root.themeManager.value("chat.control_background", "#354B5B") : "#354B5B")
-        border.color: (root.themeManager ? root.themeManager.value("chat.control_border", "#587184") : "#587184")
+        color: (root.themeManager ? (root.themeManager.values["chat.control_background"] !== undefined ? root.themeManager.values["chat.control_background"] : "#354B5B")ined ? root.themeManager.values["chat.control_background"] : "#354B5B" : "#354B5B")
+        border.color: (root.themeManager ? (root.themeManager.values["chat.control_border"] !== undefined ? root.themeManager.values["chat.control_border"] : "#587184")ined ? root.themeManager.values["chat.control_border"] : "#587184" : "#587184")
         visible: root.pasteVisible && !root.sending && !root.attachmentBusy
         z: 10
 
@@ -370,7 +370,7 @@ Rectangle {
                     height: parent.height
                     radius: units.gu(1)
                     color: toolbarMouse.pressed
-                           ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
+                           ? (root.themeManager ? (root.themeManager.values["chat.control_pressed"] !== undefined ? root.themeManager.values["chat.control_pressed"] : "#526E82")ined ? root.themeManager.values["chat.control_pressed"] : "#526E82" : "#526E82") : "transparent"
 
                     opacity: modelData.action === "copy" &&
                              messageInput.selectionStart ===
@@ -381,7 +381,7 @@ Rectangle {
                         font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: modelData.label
-                        color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+                        color: root.themeManager ? (root.themeManager.values["text.primary"] !== undefined ? root.themeManager.values["text.primary"] : "#F4F6F8")ined ? root.themeManager.values["text.primary"] : "#F4F6F8" : "white"
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
 
@@ -428,7 +428,7 @@ Rectangle {
 
        color: root.currentMessage().trim().length > 0 &&
               !root.sending && !root.attachmentBusy
-       ? (root.themeManager ? root.themeManager.value("chat.control_active", "#245B78") : "#245B78") : (root.themeManager ? root.themeManager.value("navigation.selected_background", "#293C4C") : "#293C4C")
+       ? (root.themeManager ? (root.themeManager.values["chat.control_active"] !== undefined ? root.themeManager.values["chat.control_active"] : "#245B78")ined ? root.themeManager.values["chat.control_active"] : "#245B78" : "#245B78") : (root.themeManager ? (root.themeManager.values["navigation.selected_background"] !== undefined ? root.themeManager.values["navigation.selected_background"] : "#293C4C")ined ? root.themeManager.values["navigation.selected_background"] : "#293C4C" : "#293C4C")
 
 opacity: root.currentMessage().trim().length > 0 &&
          !root.sending && !root.attachmentBusy
@@ -440,7 +440,7 @@ opacity: root.currentMessage().trim().length > 0 &&
             anchors.centerIn: parent
 
             text: "➤"
-            color: root.themeManager ? root.themeManager.value("text.primary", "#F4F6F8") : "white"
+            color: root.themeManager ? (root.themeManager.values["text.primary"] !== undefined ? root.themeManager.values["text.primary"] : "#F4F6F8")ined ? root.themeManager.values["text.primary"] : "#F4F6F8" : "white"
 
             font.pixelSize: units.gu(2.5 * root.themeTextScale)
         }
