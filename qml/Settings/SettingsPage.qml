@@ -465,10 +465,19 @@ Item {
 
 
                         // CHATS AND ROOMS
-                        Column {
+                        Flickable {
                             width: parent.width
-                            spacing: units.gu(1)
+                            height: detailViewport.height
+                            contentWidth: width
+                            contentHeight: chatRoomsContent.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
                             visible: root.selectedCategory === "Chats & Rooms"
+
+                            Column {
+                                id: chatRoomsContent
+                                width: parent.width
+                                spacing: units.gu(1)
 
                             Text {
 
@@ -479,13 +488,23 @@ Item {
                                 font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
                             }
+                            }
                         }
 
                         // CALLS
-                        Column {
+                        Flickable {
                             width: parent.width
-                            spacing: units.gu(1)
+                            height: detailViewport.height
+                            contentWidth: width
+                            contentHeight: callsContent.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
                             visible: root.selectedCategory === "Calls"
+
+                            Column {
+                                id: callsContent
+                                width: parent.width
+                                spacing: units.gu(1)
 
                             Text {
 
@@ -496,13 +515,23 @@ Item {
                                 font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
                             }
+                            }
                         }
 
                         // MEDIA AND STORAGE
-                        Column {
+                        Flickable {
                             width: parent.width
-                            spacing: units.gu(1)
+                            height: detailViewport.height
+                            contentWidth: width
+                            contentHeight: mediaContent.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
                             visible: root.selectedCategory === "Media & Storage"
+
+                            Column {
+                                id: mediaContent
+                                width: parent.width
+                                spacing: units.gu(1)
 
                             Text {
 
@@ -512,6 +541,7 @@ Item {
                                 color: root.secondaryText
                                 font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                 wrapMode: Text.WordWrap
+                            }
                             }
                         }
 
