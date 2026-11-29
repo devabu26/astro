@@ -41,6 +41,9 @@
 
 void Backend::setPushToken(const QString &token)
 {
+    if (!networkAccessAllowed())
+        return;
+
     if (token.isEmpty()) {
         return;
     }
@@ -51,12 +54,22 @@ void Backend::setPushToken(const QString &token)
 
 void Backend::setPushNotificationsEnabled(bool enabled)
 {
+    if (!networkAccessAllowed()) {
+        emit storageStatusChanged(QStringLiteral("Push settings cannot be changed while network access is blocked"));
+        return;
+    }
+
     emit requestSetPushNotificationsEnabled(enabled);
 }
 
 
 void Backend::setPushPrivacyLevel(const QString &privacyLevel)
 {
+    if (!networkAccessAllowed()) {
+        emit storageStatusChanged(QStringLiteral("Push settings cannot be changed while network access is blocked"));
+        return;
+    }
+
     if (privacyLevel != "sender_room"
         && privacyLevel != "full_message"
         && privacyLevel != "private") {
@@ -1193,6 +1206,11 @@ void Backend::mismatchVerification(
 
 void Backend::logoutMatrix()
 {
+    if (!networkAccessAllowed()) {
+        emit storageStatusChanged(QStringLiteral("Logout requires network access and is blocked by the mobile-data policy"));
+        return;
+    }
+
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral(
