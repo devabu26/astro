@@ -12,6 +12,7 @@ class ThemeManager : public QObject
     Q_PROPERTY(QVariantMap values READ values NOTIFY themeChanged)
     Q_PROPERTY(QString themeName READ themeName NOTIFY themeChanged)
     Q_PROPERTY(QString themeId READ themeId NOTIFY themeChanged)
+    Q_PROPERTY(bool randomThemeEnabled READ randomThemeEnabled NOTIFY themeChanged)
     Q_PROPERTY(QStringList availableThemeNames READ availableThemeNames NOTIFY themesChanged)
     Q_PROPERTY(QStringList availableThemeIds READ availableThemeIds NOTIFY themesChanged)
     Q_PROPERTY(int selectedThemeIndex READ selectedThemeIndex NOTIFY themeChanged)
@@ -22,6 +23,7 @@ public:
     QVariantMap values() const;
     QString themeName() const;
     QString themeId() const;
+    bool randomThemeEnabled() const;
     QStringList availableThemeNames() const;
     QStringList availableThemeIds() const;
     int selectedThemeIndex() const;
