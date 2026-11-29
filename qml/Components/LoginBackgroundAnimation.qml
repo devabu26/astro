@@ -1,0 +1,133 @@
+import QtQuick 2.7
+
+// Decorative background effects for the login and storage screens.
+// Effects are selected by the active theme through login.animation.
+Item {
+    id: root
+
+    property string animationStyle: "none"
+    property color accentColour: "#C34E78"
+    property color secondaryColour: "#E58EAC"
+
+    anchors.fill: parent
+    visible: animationStyle !== "none"
+    clip: true
+
+    // Cherry blossom particles. Each delegate has a stable, staggered
+    // starting position and a gentle falling/sideways drift.
+    Repeater {
+        model: root.animationStyle === "particles" ? 22 : 0
+
+        delegate: Item {
+            id: particle
+
+            property real phase: (index * 0.61803398875) % 1
+            property real drift: ((index % 5) - 2) * units.gu(1.2)
+            property real size: units.gu(0.65 + (index % 4) * 0.18)
+
+            width: size * 2.4
+            height: size * 2.4
+            x: phase * (root.width - width)
+            y: -height - (index * root.height / 22)
+
+            Item {
+                anchors.centerIn: parent
+                width: particle.size * 2
+                height: particle.size * 2
+                rotation: 45
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: particle.size * 0.8
+                    height: particle.size * 0.8
+                    radius: width / 2
+                    color: index % 3 === 0 ? root.secondaryColour : root.accentColour
+                    opacity: 0.55
+                }
+
+                Repeater {
+                    model: 4
+                    delegate: Rectangle {
+                        width: particle.size * 0.72
+                        height: particle.size * 1.05
+                        radius: width / 2
+                        color: index % 3 === 0 ? root.secondaryColour : root.accentColour
+                        opacity: 0.42
+                        x: parent.width / 2 - width / 2
+                        y: index === 0 ? 0
+                           : index === 1 ? parent.height - height
+                           : parent.height / 2 - height / 2
+                        rotation: index * 90
+                    }
+                }
+            }
+
+            SequentialAnimation {
+                running: root.visible
+                loops: Animation.Infinite
+
+                PauseAnimation {
+                    duration: particle.phase * 4200
+                }
+
+                ParallelAnimation {
+                    NumberAnimation {
+                        target: particle
+                        property: "y"
+                        from: -particle.height
+                        to: root.height + particle.height
+                        duration: 9500 + (index % 6) * 1100
+                        easing.type: Easing.Linear
+                    }
+                    NumberAnimation {
+                        target: particle
+                        property: "x"
+                        from: particle.phase * (root.width - particle.width)
+                        to: particle.phase * (root.width - particle.width) + particle.drift
+                        duration: 9500 + (index % 6) * 1100
+                        easing.type: Easing.InOutSine
+                    }
+                    NumberAnimation {
+                        target: particle
+                        property: "rotation"
+                        from: 0
+                        to: (index % 2 === 0 ? 1 : -1) * (100 + index * 13)
+                        duration: 9500 + (index % 6) * 1100
+                        easing.type: Easing.Linear
+                    }
+                }
+
+                ScriptAction {
+                    script: {
+                        particle.x = particle.phase * (root.width - particle.width)
+                        particle.y = -particle.height
+                    }
+                }
+            }
+        }
+    }
+
+    // Reserved theme styles. These are intentionally subtle and can be
+    // populated independently without changing LoginPage.qml.
+    Repeater {
+        model: root.animationStyle === "stripes" ? 8 : 0
+
+        delegate: Rectangle {
+            width: root.width * 1.5
+            height: units.gu(0.35)
+            x: -width
+            y: index * (root.height / 8)
+            rotation: -18
+            color: index % 2 === 0 ? root.accentColour : root.secondaryColour
+            opacity: 0.12
+
+            NumberAnimation on x {
+                from: -parent.width
+                to: root.width
+                duration: 14000 + index * 900
+                loops: Animation.Infinite
+                running: root.visible
+            }
+        }
+    }
+}
