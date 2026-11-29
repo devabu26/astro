@@ -70,6 +70,21 @@ Backend::Backend(QObject *parent)
         }
     }
 
+    const QString privacyPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (!privacyPath.isEmpty()) {
+        QDir privacyDirectory(privacyPath);
+        if (privacyDirectory.mkpath(QStringLiteral("."))) {
+            QSettings privacySettings(
+                privacyDirectory.filePath(QStringLiteral("privacy.ini")),
+                QSettings::IniFormat
+            );
+            m_onlySendToVerifiedUsers = privacySettings.value(
+                QStringLiteral("encryption/onlySendToVerifiedUsers"), false
+            ).toBool();
+        }
+    }
+
     m_notificationManager = new NotificationManager(this);
 
     m_nativeRtcCamera = new NativeAalCamera(this);
