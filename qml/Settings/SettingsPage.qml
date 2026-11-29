@@ -14,18 +14,18 @@ Item {
     property string selectedCategory: ""
     property bool wideLayout: width >= units.gu(90)
 
-    readonly property color pageColor: themeManager ? themeManager.value("background.page", "#101820") : "#101820"
-    readonly property color panelColor: themeManager ? themeManager.value("header.background", "#1B2935") : "#1B2935"
-    readonly property color raisedColor: themeManager ? themeManager.value("background.surface_raised", "#223342") : "#223342"
-    readonly property color accentColor: themeManager ? themeManager.value("components.accent", "#A78BFA") : "#a78bfa"
-    readonly property color primaryText: themeManager ? themeManager.value("text.primary", "#F4F6F8") : "#F4F6F8"
-    readonly property color headerText: themeManager ? themeManager.value("header.text", "#F4F6F8") : "#F4F6F8"
-    readonly property color headerIcon: themeManager ? themeManager.value("header.icon", "#F4F6F8") : "#F4F6F8"
-    readonly property color secondaryText: themeManager ? themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
-    readonly property string themeFont: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
-    readonly property real bodyTextSize: themeManager ? themeManager.value("text.body_size", 1.8) : 1.8
-    readonly property real smallTextSize: themeManager ? themeManager.value("text.small_size", 1.3) : 1.3
-    readonly property real headingTextSize: themeManager ? themeManager.value("text.heading_size", 2.8) : 2.8
+    readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
+    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color headerText: themeManager ? themeManager.values["header.text"] : "#F4F6F8"
+    readonly property color headerIcon: themeManager ? themeManager.values["header.icon"] : "#F4F6F8"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
+    readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
+    readonly property real headingTextSize: themeManager ? themeManager.values["text.heading_size"] : 2.8
 
     property var categories: [
         { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
@@ -171,7 +171,7 @@ Item {
 
                 height: parent.height
                 color: root.wideLayout
-                       ? (root.themeManager ? root.themeManager.value("settings.category_selected", "#14212B") : "#14212B") : root.pageColor
+                       ? (root.themeManager ? root.themeManager.values["settings.category_selected"] : "#14212B") : root.pageColor
 
                 visible: root.wideLayout
                          || root.selectedCategory === ""
@@ -208,7 +208,7 @@ Item {
                                 radius: units.gu(1.5)
 
                                 color: root.selectedCategory === modelData.name
-                                       ? (root.themeManager ? root.themeManager.value("settings.category_hover", "#30304A") : "#30304A")
+                                       ? (root.themeManager ? root.themeManager.values["settings.category_hover"] : "#30304A")
                                        : (categoryMouse.pressed
                                           ? root.raisedColor
                                           : "transparent")
@@ -232,7 +232,7 @@ Item {
 
                                         color:
                                             root.selectedCategory === modelData.name
-                                            ? (root.themeManager ? root.themeManager.value("settings.category_active", "#493D70") : "#493D70") : root.raisedColor
+                                            ? (root.themeManager ? root.themeManager.values["settings.category_active"] : "#493D70") : root.raisedColor
 
                                         anchors.verticalCenter: parent.verticalCenter
 
