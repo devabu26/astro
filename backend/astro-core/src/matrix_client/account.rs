@@ -255,5 +255,4 @@ impl MatrixClientManager {
         })
     }
 
-    /// Retrieve all registered Matrix sessions and their encryption trust status.
 }
