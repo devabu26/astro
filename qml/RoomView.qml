@@ -2184,6 +2184,7 @@ Item {
                 // MatrixRTC participant strip and expandable list.
                 RtcParticipants {
                     id: rtcParticipants
+                    themeManager: root.themeManager
                     width: parent.width
                     memberships: root.rtcMemberships
                     avatarCache: root.senderAvatarCache
@@ -2319,6 +2320,7 @@ Item {
                                 visible: root.isLoadingOlder
 
                                 LoadingIndicator {
+                                    themeManager: root.themeManager
                                     anchors.fill: parent
 
                                     label: "Loading older messages…"
@@ -2693,6 +2695,7 @@ Item {
                         color: "#101820"
 
                         LoadingIndicator {
+                            themeManager: root.themeManager
                             anchors.fill: parent
 
                             label: "Loading messages…"
