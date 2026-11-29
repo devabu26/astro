@@ -127,6 +127,7 @@ public slots:
     void paginateRoomTimeline(const QString &roomId);
     void markRoomAsRead(const QString &roomId);
     void sendRoomMessage(const QString &roomId, const QString &message);
+    void createDirectChat(const QString &userId, bool encrypted);
     void declineRtcCall(const QString &roomId, const QString &eventId);
     void acceptRtcCall(const QString &roomId);
     void joinRtcRoom(const QString &roomId);
@@ -325,6 +326,7 @@ signals:
         const QString &eventId,
         const QString &error
     );
+    void matrixDirectChatCreated(const QString &roomId, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
