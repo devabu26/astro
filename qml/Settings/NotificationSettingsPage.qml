@@ -2,8 +2,13 @@ import QtQuick 2.7
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 
-Item {
+Flickable {
     id: root
+
+    contentWidth: width
+    contentHeight: contentColumn.implicitHeight
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
 
 
     property var themeManager
@@ -17,7 +22,6 @@ Item {
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
-    implicitHeight: contentColumn.height
 
     property var privacyOptions: [
         {
@@ -39,6 +43,7 @@ Item {
 
     Column {
         id: contentColumn
+        width: root.width
         width: parent.width
         spacing: units.gu(2)
 
