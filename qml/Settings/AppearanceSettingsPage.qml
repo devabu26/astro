@@ -5,6 +5,7 @@ Item {
     id: root
 
     property var themeManager
+    property var loginAnimationPreferences
     property bool themeMenuOpen: false
     readonly property color pageBackground:
         themeManager ? themeManager.values["background.page"] : "#101820"
@@ -174,6 +175,76 @@ Item {
                     font.family: root.fontFamily
                     font.bold: true
                     font.pixelSize: units.gu(2)
+                }
+            }
+        }
+
+        Rectangle {
+            width: parent.width
+            height: units.gu(9)
+            radius: units.gu(root.themeManager ? root.themeManager.values["components.corner_radius"] : 1.5)
+            color: root.panelBackground
+
+            Row {
+                anchors.fill: parent
+                anchors.margins: units.gu(1.5)
+                spacing: units.gu(1)
+
+                Column {
+                    width: parent.width - units.gu(9)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: units.gu(0.4)
+
+                    Text {
+                        width: parent.width
+                        text: "Login-page animations"
+                        color: root.mainText
+                        font.family: root.fontFamily
+                        font.bold: true
+                        font.pixelSize: units.gu(1.7)
+                        wrapMode: Text.WordWrap
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: "Show decorative theme animations on the storage and Matrix login screens."
+                        color: root.mutedText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.3)
+                        wrapMode: Text.WordWrap
+                    }
+                }
+
+                Rectangle {
+                    width: units.gu(5.5)
+                    height: units.gu(3)
+                    radius: height / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: root.loginAnimationPreferences
+                           && root.loginAnimationPreferences.loginAnimationsEnabled
+                           ? root.accentColor : root.mutedText
+
+                    Rectangle {
+                        width: units.gu(2.4)
+                        height: width
+                        radius: width / 2
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: root.loginAnimationPreferences
+                           && root.loginAnimationPreferences.loginAnimationsEnabled
+                           ? parent.width - width - units.gu(0.3)
+                           : units.gu(0.3)
+                        color: root.panelBackground
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.loginAnimationPreferences) {
+                                root.loginAnimationPreferences.loginAnimationsEnabled =
+                                    !root.loginAnimationPreferences.loginAnimationsEnabled
+                            }
+                        }
+                    }
                 }
             }
         }
