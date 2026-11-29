@@ -63,8 +63,152 @@ bool validRtcCameraResolution(int width, int height)
         qint64(width) * height <= 1920LL * 1920LL;
 }
 
+QString networkSettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("network.ini"));
+}
+
 } // namespace
 
+
+QString Backend::networkConnectionType() const
+{
+    return m_networkConnectionType;
+}
+
+QString Backend::mobileDataPolicy() const
+{
+    return m_mobileDataPolicy;
+}
+
+void Backend::setMobileDataPolicy(const QString &policy)
+{
+    if (policy != QStringLiteral("allow_all") &&
+        policy != QStringLiteral("restrict_background") &&
+        policy != QStringLiteral("block_all")) {
+        qWarning() << "ASTRO_NETWORK: rejected invalid mobile-data policy" << policy;
+        return;
+    }
+
+    if (m_mobileDataPolicy == policy)
+        return;
+
+    const QString path = networkSettingsFilePath();
+    if (path.isEmpty()) {
+        emit storageStatusChanged(
+            QStringLiteral("Could not locate Astro's network settings file")
+        );
+        return;
+    }
+
+    QSettings settings(path, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("network/mobileDataPolicy"), policy);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        emit storageStatusChanged(
+            QStringLiteral("Could not save mobile-data preferences")
+        );
+        return;
+    }
+
+    m_mobileDataPolicy = policy;
+    emit mobileDataPolicyChanged();
+    qInfo() << "ASTRO_NETWORK: mobile-data policy changed to" << policy;
+    applyMobileDataPolicy();
+}
+
+bool Backend::networkAccessAllowed() const
+{
+    const bool cellular =
+        m_networkConnectionType == QStringLiteral("gsm") ||
+        m_networkConnectionType == QStringLiteral("cdma");
+
+    if (cellular)
+        return m_mobileDataPolicy == QStringLiteral("allow_all");
+
+    if (m_networkConnectionType == QStringLiteral("802-11-wireless") ||
+        m_networkConnectionType == QStringLiteral("802-3-ethernet"))
+        return true;
+
+    // Do not silently assume an unknown connection is Wi-Fi.
+    return m_mobileDataPolicy == QStringLiteral("allow_all");
+}
+
+bool Backend::backgroundNetworkAccessAllowed() const
+{
+    const bool knownNonCellular =
+        m_networkConnectionType == QStringLiteral("802-11-wireless") ||
+        m_networkConnectionType == QStringLiteral("802-3-ethernet");
+
+    if (knownNonCellular)
+        return true;
+
+    return m_mobileDataPolicy == QStringLiteral("allow_all");
+}
+
+void Backend::applyMobileDataPolicy()
+{
+    if (!m_storageReady)
+        return;
+
+    if (backgroundNetworkAccessAllowed()) {
+        if (!m_matrixResumeInProgress) {
+            m_matrixResumeInProgress = true;
+            emit requestResumeMatrixSync();
+        }
+    } else {
+        m_matrixResumeInProgress = false;
+        emit requestPauseMatrixSync();
+    }
+}
+
+void Backend::refreshNetworkConnectionType()
+{
+    // The connection type itself is read through NetworkManager's system
+    // D-Bus property; an unavailable service is deliberately "unknown".
+    QDBusInterface networkManager(
+        QStringLiteral("org.freedesktop.NetworkManager"),
+        QStringLiteral("/org/freedesktop/NetworkManager"),
+        QStringLiteral("org.freedesktop.NetworkManager"),
+        QDBusConnection::system()
+    );
+
+    QString nextType = QStringLiteral("unknown");
+    if (networkManager.isValid()) {
+        const QVariant value = networkManager.property("PrimaryConnectionType");
+        if (value.isValid() && !value.toString().isEmpty())
+            nextType = value.toString();
+    }
+
+    if (m_networkConnectionType == nextType)
+        return;
+
+    m_networkConnectionType = nextType;
+    qInfo() << "ASTRO_NETWORK: primary connection type is" << nextType;
+    emit networkConnectionTypeChanged();
+    applyMobileDataPolicy();
+}
+
+void Backend::handleNetworkManagerPropertiesChanged(
+    const QString &interfaceName,
+    const QVariantMap &changedProperties,
+    const QStringList &invalidatedProperties
+)
+{
+    Q_UNUSED(changedProperties);
+    Q_UNUSED(invalidatedProperties);
+    if (interfaceName == QStringLiteral("org.freedesktop.NetworkManager"))
+        refreshNetworkConnectionType();
+}
 
 Backend::~Backend()
 {
