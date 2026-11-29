@@ -35,97 +35,7 @@
 #include <QDBusArgument>
 #include <QDBusMetaType>
 #include <QSettings>
-#include <QTimer>
-#include <QStringList>
-#include <limits>
 
-namespace {
-
-QString defaultRouteInterface()
-{
-    QString bestInterface;
-    quint32 bestMetric = std::numeric_limits<quint32>::max();
-
-    // IPv4 routes: interface, destination, gateway, flags, ..., metric.
-    QFile ipv4Routes(QStringLiteral("/proc/net/route"));
-    if (ipv4Routes.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        while (!ipv4Routes.atEnd()) {
-            const QStringList fields =
-                QString::fromLatin1(ipv4Routes.readLine()).simplified()
-                    .split(QLatin1Char(' '));
-            if (fields.size() < 8 ||
-                fields.at(1) != QStringLiteral("00000000"))
-                continue;
-
-            bool flagsOk = false;
-            bool metricOk = false;
-            const quint32 flags = fields.at(3).toUInt(&flagsOk, 16);
-            const quint32 metric = fields.at(6).toUInt(&metricOk);
-            if (!flagsOk || !metricOk || !(flags & 0x1))
-                continue;
-
-            if (metric < bestMetric) {
-                bestMetric = metric;
-                bestInterface = fields.at(0);
-            }
-        }
-    }
-
-    // IPv6 routes: destination, prefix, source, prefix, next hop,
-    // metric, refcount, use, flags, interface. Consider these as well
-    // when the device has no IPv4 default route.
-    QFile ipv6Routes(QStringLiteral("/proc/net/ipv6_route"));
-    if (ipv6Routes.open(QIODevice::ReadOnly | QIODevice::Text)) {
-        while (!ipv6Routes.atEnd()) {
-            const QStringList fields =
-                QString::fromLatin1(ipv6Routes.readLine()).simplified()
-                    .split(QLatin1Char(' '));
-            if (fields.size() < 10 ||
-                fields.at(0) != QString(32, QLatin1Char('0')) ||
-                fields.at(1) != QStringLiteral("00"))
-                continue;
-
-            bool flagsOk = false;
-            bool metricOk = false;
-            const quint32 metric = fields.at(5).toUInt(&metricOk, 16);
-            const quint32 flags = fields.at(8).toUInt(&flagsOk, 16);
-            if (!flagsOk || !metricOk || !(flags & 0x1))
-                continue;
-
-            if (metric < bestMetric) {
-                bestMetric = metric;
-                bestInterface = fields.at(9);
-            }
-        }
-    }
-
-    return bestInterface;
-}
-
-QString connectionTypeForInterface(const QString &interfaceName)
-{
-    const QString name = interfaceName.toLower();
-
-    if (name.startsWith(QStringLiteral("wlan")) ||
-        name.startsWith(QStringLiteral("wlp")) ||
-        name.startsWith(QStringLiteral("wl")))
-        return QStringLiteral("wifi");
-
-    if (name.startsWith(QStringLiteral("rmnet")) ||
-        name.startsWith(QStringLiteral("ccmni")) ||
-        name.startsWith(QStringLiteral("wwan")) ||
-        name.startsWith(QStringLiteral("pdp")))
-        return QStringLiteral("cellular");
-
-    if (name.startsWith(QStringLiteral("eth")) ||
-        name.startsWith(QStringLiteral("en")) ||
-        name.startsWith(QStringLiteral("usb")))
-        return QStringLiteral("ethernet");
-
-    return QStringLiteral("unknown");
-}
-
-} // namespace
 
 // =============================================================
 // Backend construction and worker-thread setup
@@ -1498,27 +1408,8 @@ Backend::Backend(QObject *parent)
 
     m_storageThread->start();
 
-    // QtSystemInfo's NetworkInfo reports UnknownMode on some Ubuntu Touch
-    // images even while Wi-Fi is carrying the default route. Determine the
-    // active connection from the kernel routing tables instead. Polling also
-    // catches Wi-Fi/cellular handovers without relying on a QML plugin signal.
-    auto updateNetworkConnection = [this]() {
-        const QString interfaceName = defaultRouteInterface();
-        const QString type = connectionTypeForInterface(interfaceName);
-
-        qInfo() << "ASTRO_NETWORK: default route interface"
-                << (interfaceName.isEmpty()
-                        ? QStringLiteral("<none>") : interfaceName)
-                << "classified as" << type;
-        setNetworkConnectionType(type);
-    };
-
-    QTimer *networkRouteMonitor = new QTimer(this);
-    networkRouteMonitor->setInterval(3000);
-    connect(networkRouteMonitor, &QTimer::timeout,
-            this, updateNetworkConnection);
-    updateNetworkConnection();
-    networkRouteMonitor->start();
+    // QtSystemInfo's NetworkInfo QML component supplies the current
+    // connection type under Ubuntu Touch's connectivity AppArmor policy.
 
     // ---------------------------------------------------------
     // Report the application data directory.
