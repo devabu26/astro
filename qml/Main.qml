@@ -328,20 +328,6 @@ MainView {
         id: astroBackend
     }
 
-    // QtSystemInfo supplies the active connection type on Ubuntu Touch.
-    // Keep this optional so unsupported system images can still start Astro.
-    Loader {
-        id: networkMonitorLoader
-        active: true
-        source: "Components/NetworkMonitor.qml"
-
-        onLoaded: item.backend = astroBackend
-        onStatusChanged: {
-            if (status === Loader.Error)
-                console.warn("ASTRO_NETWORK: QtSystemInfo monitor unavailable")
-        }
-    }
-
     Component.onCompleted: {
         astroBackend.setPushPrivacyLevel(
             notificationPreferences.privacyLevel
