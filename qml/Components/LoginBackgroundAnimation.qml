@@ -120,7 +120,15 @@ Item {
         property real stripeSpacing: units.gu(5.5)
         property real stripeThickness: units.gu(0.8)
         property real offset: 0
-        property int stripeCount: Math.ceil(root.height / stripeSpacing) + 10
+        // Rotated stripes extend beyond the top and bottom of their
+        // unrotated rectangles. Keep enough extra rows outside the viewport
+        // so the pattern never exposes an empty edge while moving.
+        property int stripeMargin: Math.ceil(
+            (root.width * 1.8 * 0.31 + stripeThickness) /
+            (2 * stripeSpacing)
+        ) + 2
+        property int stripeCount:
+            Math.ceil(root.height / stripeSpacing) + stripeMargin * 2 + 1
 
         NumberAnimation on offset {
             from: 0
@@ -139,7 +147,7 @@ Item {
                 height: stripeField.stripeThickness
                 x: (root.width - width) / 2
                 y: index * stripeField.stripeSpacing
-                   - stripeField.stripeSpacing * 5
+                   - stripeField.stripeSpacing * stripeField.stripeMargin
                    - stripeField.offset
                 rotation: -18
                 transformOrigin: Item.Center
