@@ -3,6 +3,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QStandardPaths>
+#include <QDebug>
 #include <QRegularExpression>
 #include <QSettings>
 #include <QTextStream>
@@ -265,6 +267,20 @@ QVariantMap defaultThemeValues()
 const QString kDefaultThemeId = QStringLiteral("astro-dark");
 const QString kSettingsKey = QStringLiteral("appearance/selectedTheme");
 
+QString themeSettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("appearance.ini"));
+}
+
 bool isColourKey(const QString &key)
 {
     return key.startsWith(QStringLiteral("text.")) &&
@@ -356,8 +372,20 @@ void ThemeManager::setThemeDirectory(const QUrl &url)
     m_themeDirectory = QDir::cleanPath(path);
     discoverThemes();
 
-    QSettings settings(QStringLiteral("Astro"), QStringLiteral("Astro"));
-    const QString savedId = settings.value(kSettingsKey, kDefaultThemeId).toString();
+    const QString settingsPath = themeSettingsFilePath();
+    QString savedId = kDefaultThemeId;
+    if (settingsPath.isEmpty()) {
+        qWarning() << "ASTRO_THEME: cannot resolve writable app config path";
+    } else {
+        QSettings settings(settingsPath, QSettings::IniFormat);
+        savedId = settings.value(kSettingsKey, kDefaultThemeId).toString();
+        if (settings.status() != QSettings::NoError) {
+            qWarning() << "ASTRO_THEME: could not read saved theme"
+                       << "path:" << settingsPath
+                       << "status:" << static_cast<int>(settings.status());
+            savedId = kDefaultThemeId;
+        }
+    }
     const QString desiredId = m_themeIds.contains(savedId)
         ? savedId
         : (m_themeIds.contains(kDefaultThemeId) ? kDefaultThemeId
@@ -433,15 +461,30 @@ bool ThemeManager::selectTheme(const QString &id)
         return false;
 
     m_themeId = id;
-    QSettings settings(QStringLiteral("Astro"), QStringLiteral("Astro"));
+    const QString settingsPath = themeSettingsFilePath();
+    if (settingsPath.isEmpty()) {
+        m_lastError = QStringLiteral("The theme was applied, but the app config directory is unavailable.");
+        qWarning() << "ASTRO_THEME: cannot resolve writable app config path";
+        emit themeChanged();
+        return false;
+    }
+
+    QSettings settings(settingsPath, QSettings::IniFormat);
     settings.setValue(kSettingsKey, m_themeId);
     settings.sync();
 
     if (settings.status() != QSettings::NoError) {
         m_lastError = QStringLiteral("The theme was applied, but its selection could not be saved.");
+        qWarning() << "ASTRO_THEME: failed to persist selected theme"
+                   << m_themeId
+                   << "path:" << settingsPath
+                   << "status:" << static_cast<int>(settings.status());
         emit themeChanged();
         return false;
     }
+
+    qInfo() << "ASTRO_THEME: persisted selected theme"
+            << m_themeId << "path:" << settingsPath;
 
     emit themeChanged();
     return true;
