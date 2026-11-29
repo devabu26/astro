@@ -1,6 +1,7 @@
 
 import QtQuick 2.7
 import QtMultimedia 5.12
+import QtSystemInfo 5.0
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 import Astro.Backend 1.0
@@ -310,6 +311,40 @@ MainView {
 
     Backend {
         id: astroBackend
+    }
+
+    // Use the Ubuntu Touch system-information API. It is permitted by the
+    // connectivity AppArmor policy, unlike direct NetworkManager D-Bus access.
+    NetworkInfo {
+        id: systemNetworkInfo
+        monitorCurrentNetworkMode: true
+
+        function reportConnectionType() {
+            var type = "unknown"
+            switch (currentNetworkMode) {
+            case NetworkInfo.GsmMode:
+            case NetworkInfo.CdmaMode:
+            case NetworkInfo.WcdmaMode:
+            case NetworkInfo.LteMode:
+            case NetworkInfo.TdscdmaMode:
+            case NetworkInfo.WimaxMode:
+                type = "cellular"
+                break
+            case NetworkInfo.WlanMode:
+                type = "wifi"
+                break
+            case NetworkInfo.EthernetMode:
+                type = "ethernet"
+                break
+            default:
+                type = "unknown"
+                break
+            }
+            astroBackend.setNetworkConnectionType(type)
+        }
+
+        Component.onCompleted: reportConnectionType()
+        onCurrentNetworkModeChanged: reportConnectionType()
     }
 
     Component.onCompleted: {
