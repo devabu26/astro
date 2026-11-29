@@ -131,7 +131,7 @@ StorageWorker::~StorageWorker()
 // Encrypted storage operations
 // =============================================================
 
-void StorageWorker::openStorage(const QString &passphrase)
+void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifiedUsers)
 {
     if (m_matrixClient || !m_storagePassphrase.isEmpty()) {
         emit storageFailed(
@@ -213,6 +213,7 @@ void StorageWorker::openStorage(const QString &passphrase)
     const int result = astro_matrix_restore(
         pathBytes.constData(),
         passphraseBytes.constData(),
+        onlySendToVerifiedUsers ? 1 : 0,
         &client,
         &error
     );
@@ -401,7 +402,8 @@ void StorageWorker::deleteAllData(const QString &path)
 void StorageWorker::loginMatrix(
     const QString &homeserver,
     const QString &username,
-    const QString &password
+    const QString &password,
+    bool onlySendToVerifiedUsers
 )
 {
     if (m_storagePassphrase.isEmpty()) {
@@ -461,6 +463,7 @@ void StorageWorker::loginMatrix(
         homeserverBytes.constData(),
         usernameBytes.constData(),
         passwordBytes.constData(),
+        onlySendToVerifiedUsers ? 1 : 0,
         &error
     );
 
