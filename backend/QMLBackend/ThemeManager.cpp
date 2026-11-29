@@ -244,6 +244,8 @@ QVariantMap defaultThemeValues()
         {"chat.room_group", "#A16B9B"},
         {"chat.status_online", "#35C759"},
         {"chat.status_offline", "#FF354F"},
+        {"chat.call_joined_indicator", "#FF354F"},
+        {"chat.call_ongoing_indicator", "#35C759"},
         {"chat.status_mention", "#C94F58"},
         {"chat.status_unread", "#526D85"},
         {"chat.swipe_success", "#28A047"},
