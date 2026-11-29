@@ -9,11 +9,11 @@ Column {
     property string aboutDocument: ""
     property bool wideLayout: false
 
-    readonly property color panelColor: "#1b2935"
-    readonly property color raisedColor: "#223342"
-    readonly property color accentColor: "#a78bfa"
-    readonly property color primaryText: "#f4f6f8"
-    readonly property color secondaryText: "#a8b7c5"
+    readonly property color panelColor: root.themeManager ? root.themeManager.value("#1B2935", "undefined") : "undefined"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.value("#223342", "undefined") : "undefined"
+    readonly property color accentColor: root.themeManager ? root.themeManager.value("#A78BFA", "undefined") : "undefined"
+    readonly property color primaryText: root.themeManager ? root.themeManager.value("#F4F6F8", "undefined") : "undefined"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.value("#A8B7C5", "undefined") : "undefined"
 
     width: parent ? parent.width : units.gu(40)
     spacing: units.gu(1)
