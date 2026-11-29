@@ -22,7 +22,7 @@ impl MatrixClientManager {
             let mut request = CreateRoomRequest::new();
             request.invite = vec![parsed_user_id];
             request.is_direct = true;
-            request.preset = Some(RoomPreset::TrustedPrivateChat);
+            request.preset = Some(RoomPreset::PrivateChat);
 
             if encrypted {
                 request.initial_state.push(
