@@ -233,6 +233,12 @@ char *astro_matrix_refresh_room_timeline_json(
     char **error_out
 );
 
+int32_t astro_matrix_leave_room(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    char **error_out
+);
+
 int32_t astro_matrix_mark_room_as_read(
     AstroMatrixClient *handle,
     const char *room_id,
