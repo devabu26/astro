@@ -781,6 +781,13 @@ MainView {
 
     // Theme decorations remain outside the page content. The Page
     // reserves matching margins so banners never cover controls.
+    ThemeClickParticles {
+        anchors.fill: parent
+        effect: astroThemeManager.values["interaction.click_particles"] || "none"
+        primaryColour: astroThemeManager.values["login.accent"] || "#C34E78"
+        secondaryColour: astroThemeManager.values["login.accent_secondary"] || "#E58EAC"
+    }
+
     ThemeSideBanners {
         anchors.fill: parent
         active: root.sideBannerDisplay === "all-rooms" ||
