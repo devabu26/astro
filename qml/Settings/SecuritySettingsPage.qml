@@ -413,6 +413,72 @@ Item {
                                 font.bold: true
                             }
 
+                            Rectangle {
+                                width: parent.width
+                                height: keyTransferCard.implicitHeight + units.gu(4)
+                                radius: units.gu(1.5)
+                                color: root.panelColor
+                                Column {
+                                    id: keyTransferCard
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text {
+                                        width: parent.width
+                                        text: "ROOM ENCRYPTION DATA"
+                                        color: root.primaryText
+                                        font.pixelSize: units.gu(1.8)
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        text: "Import a password-protected copy of your Matrix room keys to decrypt historical messages, or export your current keys for safekeeping and transfer to another device."
+                                        color: root.secondaryText
+                                        font.pixelSize: units.gu(1.4)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    Button {
+                                        width: parent.width
+                                        text: "Import encryption data"
+                                        color: root.primaryButtonColor
+                                        enabled: !root.keyTransferBusy
+                                        onClicked: root.keyImportPickerVisible = true
+                                    }
+                                    Button {
+                                        width: parent.width
+                                        text: "Export encryption data"
+                                        color: root.secondaryButtonColor
+                                        enabled: !root.keyTransferBusy
+                                        onClicked: {
+                                            root.keyExportPath = root.backend ? root.backend.matrixRoomKeyExportPath() : ""
+                                            root.keyTransferError = ""
+                                            keyExportPassword.text = ""
+                                            keyExportPasswordConfirm.text = ""
+                                            root.keyExportDialogVisible = root.keyExportPath !== ""
+                                            if (root.keyExportPath === "") root.keyTransferError = "Could not prepare an export file location."
+                                        }
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        visible: root.keyTransferMessage !== ""
+                                        text: root.keyTransferMessage
+                                        color: root.accentColor
+                                        font.pixelSize: units.gu(1.35)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        visible: root.keyTransferError !== ""
+                                        text: root.keyTransferError
+                                        color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"
+                                        font.pixelSize: units.gu(1.35)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                            }
+
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
