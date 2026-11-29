@@ -10,6 +10,7 @@ Item {
     property var themeManager
     property var notificationPreferences
     property var loginAnimationPreferences
+    property var generalPreferences
     signal backRequested()
 
     property string selectedCategory: ""
@@ -368,6 +369,81 @@ Item {
                             font.pixelSize: units.gu(root.bodyTextSize)
                             visible: root.selectedCategory !== ""
                                      && root.selectedCategory !== "About Astro"
+                        }
+
+                        // GENERAL
+                        Column {
+                            width: parent.width
+                            spacing: units.gu(1)
+                            visible: root.selectedCategory === "General"
+
+                            Rectangle {
+                                width: parent.width
+                                height: units.gu(8)
+                                radius: units.gu(root.themeManager
+                                    ? root.themeManager.values["components.corner_radius"] : 1.5)
+                                color: root.themeManager
+                                    ? root.themeManager.values["background.surface"] : "#1B2935"
+                                border.color: root.themeManager
+                                    ? root.themeManager.values["components.border"] : "#30414E"
+                                border.width: units.gu(0.1)
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.margins: units.gu(1.5)
+                                    spacing: units.gu(1)
+
+                                    Column {
+                                        width: parent.width - units.gu(13)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: units.gu(0.3)
+
+                                        Text {
+                                            text: "Language"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+
+                                        Text {
+                                            text: "Choose the language used by Astro."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+
+                                    Rectangle {
+                                        width: units.gu(11)
+                                        height: units.gu(4)
+                                        radius: units.gu(1)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        color: root.themeManager
+                                            ? root.themeManager.values["settings.category_selected"] : "#263B4D"
+                                        border.color: root.accentColor
+                                        border.width: units.gu(0.2)
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "English"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: {
+                                                if (root.generalPreferences)
+                                                    root.generalPreferences.language = "en"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // ACCOUNT
