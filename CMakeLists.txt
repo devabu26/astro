@@ -184,18 +184,37 @@ add_custom_command(
         --release
         --locked
     DEPENDS
-    DEPENDS
         backend/astro-core/Cargo.toml
         backend/astro-core/Cargo.lock
+        # Track every Rust library source file so changes to nested modules
+        # (especially the C FFI and Matrix session modules) rebuild the
+        # static library before the C++ backend links against it.
         backend/astro-core/src/lib.rs
         backend/astro-core/src/ffi.rs
-        backend/astro-core/src/storage.rs
-        backend/astro-core/src/matrix_client.rs
-        backend/astro-core/src/matrix_client/messaging.rs
+        backend/astro-core/src/ffi/account.rs
+        backend/astro-core/src/ffi/devices.rs
+        backend/astro-core/src/ffi/media.rs
         backend/astro-core/src/ffi/messaging.rs
-        backend/astro-core/src/notifications.rs
+        backend/astro-core/src/ffi/push.rs
+        backend/astro-core/src/ffi/rooms.rs
+        backend/astro-core/src/ffi/rtc.rs
+        backend/astro-core/src/ffi/session.rs
+        backend/astro-core/src/ffi/storage.rs
+        backend/astro-core/src/ffi/utility.rs
+        backend/astro-core/src/ffi/verification.rs
+        backend/astro-core/src/matrix_client.rs
+        backend/astro-core/src/matrix_client/account.rs
+        backend/astro-core/src/matrix_client/devices.rs
+        backend/astro-core/src/matrix_client/messaging.rs
+        backend/astro-core/src/matrix_client/rtc.rs
+        backend/astro-core/src/matrix_client/session.rs
+        backend/astro-core/src/matrix_client/sync.rs
+        backend/astro-core/src/matrix_client/verification.rs
         backend/astro-core/src/media.rs
+        backend/astro-core/src/notifications.rs
+        backend/astro-core/src/rtc_e2ee.rs
         backend/astro-core/src/session_storage.rs
+        backend/astro-core/src/storage.rs
 
 
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/backend/astro-core"
