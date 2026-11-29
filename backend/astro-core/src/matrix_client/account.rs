@@ -731,7 +731,4 @@ impl MatrixClientManager {
         })
     }
 
-    /// Send a plain-text message to a Matrix room.
-    ///
-    /// The Matrix SDK handles encryption automatically for encrypted rooms.
 }
