@@ -102,7 +102,7 @@ Item {
 
         Text {
             width: parent.width
-            text: "Restrict background usage: continuous synchronisation pauses when Astro is in the background. While Astro is open, syncing and deliberate actions remain available; automatic media downloads are still restricted over mobile data."
+            text: "Restrict background usage: continuous synchronisation pauses when Astro is in the background and resumes while it is open. Deliberate actions such as opening rooms, sending messages and starting calls remain available. Automatic media downloads stay restricted over mobile data."
             color: root.mutedText
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.4)
