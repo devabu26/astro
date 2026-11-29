@@ -50,6 +50,33 @@ void registerBundledTinosFonts()
 }
 
 
+void registerBundledGrenzeGotischFont()
+{
+    const QString resourcePath =
+        QStringLiteral(":/fonts/grenze-gotisch/GrenzeGotisch-Regular.ttf.b64");
+    QFile source(resourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_FONTS: bundled Grenze Gotisch resource is missing"
+                   << resourcePath << source.errorString();
+        return;
+    }
+
+    const QByteArray fontData = QByteArray::fromBase64(source.readAll());
+    if (fontData.isEmpty()) {
+        qWarning() << "ASTRO_FONTS: bundled Grenze Gotisch font is empty";
+        return;
+    }
+
+    const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
+    if (fontId < 0) {
+        qWarning() << "ASTRO_FONTS: Qt could not register Grenze Gotisch";
+        return;
+    }
+
+    qInfo() << "ASTRO_FONTS: registered bundled Grenze Gotisch"
+            << QFontDatabase::applicationFontFamilies(fontId);
+}
+
 void registerBundledPixelifySansFont()
 {
     const QString resourcePath =
@@ -86,6 +113,7 @@ void AstroBackendPlugin::registerTypes(const char *uri)
 
     registerBundledTinosFonts();
     registerBundledPixelifySansFont();
+    registerBundledGrenzeGotischFont();
 
     qmlRegisterType<GlobalClickMonitor>(
         uri,
