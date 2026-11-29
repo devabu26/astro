@@ -793,6 +793,11 @@ QObject *Backend::rtcCamera() const
 
 void Backend::switchRtcCamera(const QString &roomId)
 {
+    if (!networkAccessAllowed()) {
+        emit matrixRtcVideoActionFinished(roomId, QStringLiteral("Network access is blocked by the mobile-data policy"));
+        return;
+    }
+
     if (!m_storageReady || roomId.isEmpty() ||
         !m_nativeRtcCamera || !m_nativeRtcCamera->isRunning() ||
         m_rtcCameraRoomId != roomId) {
@@ -837,6 +842,14 @@ void Backend::startRtcBackgroundCamera(
     const QString &deviceId
 )
 {
+    if (!networkAccessAllowed()) {
+        emit matrixRtcBackgroundCameraActionFinished(
+            roomId, false, QString(),
+            QStringLiteral("Network access is blocked by the mobile-data policy")
+        );
+        return;
+    }
+
     if (!m_storageReady || roomId.isEmpty() || !m_nativeRtcCamera) {
         emit matrixRtcBackgroundCameraActionFinished(
             roomId, false, QString(),
