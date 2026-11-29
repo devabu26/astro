@@ -76,6 +76,9 @@ selected_text=#17232E
 unread_indicator=#7052B8
 mention_indicator=#B83F50
 avatar_background=#71899B
+avatar_room_background=#71899B
+avatar_space_background=#8A75B8
+avatar_dm_background=#3B8F91
 separator=#D5DEE5
 
 [avatars]
