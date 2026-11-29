@@ -582,6 +582,7 @@ private:
     int m_applicationState = 4; // Qt::ApplicationActive
     bool m_storageOperationInProgress = false;
     bool m_matrixResumeInProgress = false;
+    bool m_matrixSessionActive = false;
     QString m_networkConnectionType = QStringLiteral("unknown");
 
     // ---------------------------------------------------------
