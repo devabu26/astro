@@ -305,7 +305,11 @@ Item {
     function toggleSpace(spaceId) {
         // Remember the first visible row and its offset before
         // rebuilding the model.
-        var probeY = roomList.contentY + 2
+        // ListView.indexAt() and itemAt() take viewport coordinates,
+        // not content coordinates. Using contentY here makes the probe
+        // fall outside the viewport once the list is scrolled, so no anchor
+        // is found and the fallback can reposition the list at its bottom.
+        var probeY = 2
         var visibleIndex = roomList.indexAt(2, probeY)
         var anchorRoomId = ""
         var anchorRowType = ""
