@@ -725,7 +725,7 @@ impl MatrixClientManager {
         Ok(rooms_json)
     }
 
-    /// Stop continuous Matrix and MatrixRTC background network activity.
+    /// Stop continuous Matrix syncing, optionally stopping MatrixRTC renewals as well.
     pub fn pause_sync(&mut self, stop_rtc_sticky: bool) -> Result<(), String> {
         // Keep MatrixRTC membership renewal alive during background-restricted
         // mode so an active call is not torn down merely because the app is
