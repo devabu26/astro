@@ -299,6 +299,12 @@ Item {
     }
 
     property var backend
+    Component.onCompleted: {
+        console.log("ASTRO_THEME_DIAG: RoomView themeManager:",
+            root.themeManager ? root.themeManager.themeId : "NULL",
+            "page:", root.themeManager ? root.themeManager.value("background.page", "<missing>") : "<no manager>",
+            "header:", root.themeManager ? root.themeManager.value("header.background", "<missing>") : "<no manager>")
+    }
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.value("text.body_size", 1.8) / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.value("text.font_family", "Ubuntu") : "Ubuntu"
