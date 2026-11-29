@@ -66,8 +66,12 @@ Item {
     }
 
     function savedRoomSortMode() {
-        return roomNavigationSettings.sortMode === "recent"
-                ? "recent" : "name"
+        var savedMode = roomNavigationSettings.sortMode
+        if (savedMode === "recent" || savedMode === "latest")
+            return "latest"
+        if (savedMode === "members")
+            return "members"
+        return "name"
     }
 
     // Reset QML-persisted preferences when the user clears all local data.
@@ -857,7 +861,8 @@ function loadRooms(json, finished) {
 
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
-                                text: roomNavigator.sortMode === "recent" ? "Recent ▾" : "A–Z ▾"
+                                text: roomNavigator.sortMode === "latest" ? "Latest ▾" :
+                                      roomNavigator.sortMode === "members" ? "Members ▾" : "A–Z ▾"
                                 color: (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                             }
@@ -880,7 +885,7 @@ function loadRooms(json, finished) {
                             }
 
                             width: units.gu(19)
-                            height: units.gu(10)
+                            height: units.gu(14)
                             radius: units.gu(1)
                             color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
                             border.color: (root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575")
@@ -896,7 +901,8 @@ function loadRooms(json, finished) {
                                 Repeater {
                                     model: [
                                         { label: "A–Z", value: "name" },
-                                        { label: "Recent", value: "recent" }
+                                        { label: "Latest", value: "latest" },
+                                        { label: "Most members", value: "members" }
                                     ]
 
                                     delegate: Rectangle {
