@@ -143,6 +143,7 @@ public:
     Q_INVOKABLE void requestOlderRoomTimeline(const QString &roomId);
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
     Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message);
+    Q_INVOKABLE void createDirectChat(const QString &userId, bool encrypted);
     Q_INVOKABLE void declineRtcCall(const QString &roomId, const QString &eventId);
     Q_INVOKABLE void acceptRtcCall(const QString &roomId);
     Q_INVOKABLE void joinRtcRoom(const QString &roomId);
@@ -267,6 +268,7 @@ signals:
         const QString &eventId,
         const QString &error
     );
+    void matrixDirectChatCreated(const QString &roomId, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
@@ -466,6 +468,7 @@ signals:
     void requestPaginateRoomTimeline(const QString &roomId);
     void requestMarkRoomAsRead(const QString &roomId);
     void requestSendRoomMessage(const QString &roomId, const QString &message);
+    void requestCreateDirectChat(const QString &userId, bool encrypted);
     void requestDeclineRtcCall(const QString &roomId, const QString &eventId);
     void requestAcceptRtcCall(const QString &roomId);
     void requestJoinRtcRoom(const QString &roomId);
