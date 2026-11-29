@@ -34,7 +34,6 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
-#include <QDBusInterface>
 #include <QSettings>
 
 // =============================================================
@@ -1318,17 +1317,8 @@ Backend::Backend(QObject *parent)
 
     m_storageThread->start();
 
-    // Track NetworkManager connection changes. The app deliberately treats
-    // a missing service or unrecognised connection type as unknown.
-    QDBusConnection::system().connect(
-        QStringLiteral("org.freedesktop.NetworkManager"),
-        QStringLiteral("/org/freedesktop/NetworkManager"),
-        QStringLiteral("org.freedesktop.DBus.Properties"),
-        QStringLiteral("PropertiesChanged"),
-        this,
-        SLOT(handleNetworkManagerPropertiesChanged(QString,QVariantMap,QStringList))
-    );
-    refreshNetworkConnectionType();
+    // QtSystemInfo's NetworkInfo QML component supplies the current
+    // connection type under Ubuntu Touch's connectivity AppArmor policy.
 
     // ---------------------------------------------------------
     // Report the application data directory.
