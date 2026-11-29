@@ -679,45 +679,6 @@ void StorageWorker::resumeMatrixSync()
 }
 
 
-void StorageWorker::pauseMatrixSync(bool stopRtcSticky)
-{
-    if (!m_matrixClient) {
-        emit matrixSyncPauseFinished(QString());
-        return;
-    }
-
-    char *error = nullptr;
-    const int32_t result = astro_matrix_pause_sync(m_matrixClient, stopRtcSticky ? 1 : 0, &error);
-
-    QString message;
-    if (error) {
-        message = QString::fromUtf8(error);
-        astro_string_free(error);
-    }
-    if (result == 0 && message.isEmpty())
-        message = QStringLiteral("Could not pause Matrix background syncing");
-
-    emit matrixSyncPauseFinished(message);
-}
-
-void StorageWorker::enforceMobileDataBlock()
-{
-    qInfo() << "ASTRO_NETWORK: stopping active RTC media for full mobile-data block";
-
-    const QString joinedRoom = m_rtcJoinedRoomId;
-    if (!joinedRoom.isEmpty())
-        leaveRtcRoom(joinedRoom);
-
-    if (!m_rtcScreenShareRoomId.isEmpty())
-        stopRtcScreenShare(m_rtcScreenShareRoomId);
-
-    if (!m_rtcAudioRoomId.isEmpty()) {
-        stopRtcAudio(m_rtcAudioRoomId);
-    } else if (!m_rtcVideoRoomId.isEmpty()) {
-        stopRtcVideo(m_rtcVideoRoomId);
-    }
-}
-
 // =============================================================
 // Room timeline retrieval
 // =============================================================
