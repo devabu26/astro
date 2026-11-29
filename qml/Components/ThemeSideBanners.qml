@@ -49,6 +49,16 @@ Item {
             Canvas {
                 anchors.fill: parent
                 visible: root.style !== "none"
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                Connections {
+                    target: root
+                    onStyleChanged: canvas.requestPaint()
+                    onDensityChanged: canvas.requestPaint()
+                    onPrimaryColourChanged: canvas.requestPaint()
+                    onSecondaryColourChanged: canvas.requestPaint()
+                }
+                id: canvas
                 onPaint: {
                     var ctx = getContext("2d")
                     ctx.clearRect(0, 0, width, height)
@@ -112,8 +122,12 @@ Item {
                             ctx.quadraticCurveTo(width * 0.12, by + step * 0.5, mid, by + step)
                             ctx.stroke()
                             ctx.beginPath()
-                            ctx.ellipse(width * 0.34, by + step * 0.34, width * 0.2, step * 0.18, -0.5, 0, Math.PI * 2)
-                            ctx.ellipse(width * 0.66, by + step * 0.72, width * 0.2, step * 0.18, 0.5, 0, Math.PI * 2)
+                            ctx.moveTo(mid, by + step * 0.34)
+                            ctx.quadraticCurveTo(width * 0.08, by + step * 0.08, width * 0.34, by + step * 0.34)
+                            ctx.quadraticCurveTo(width * 0.08, by + step * 0.58, mid, by + step * 0.34)
+                            ctx.moveTo(mid, by + step * 0.72)
+                            ctx.quadraticCurveTo(width * 0.92, by + step * 0.46, width * 0.66, by + step * 0.72)
+                            ctx.quadraticCurveTo(width * 0.92, by + step * 0.98, mid, by + step * 0.72)
                             ctx.stroke()
                         }
                     } else if (root.style === "circuit") {
