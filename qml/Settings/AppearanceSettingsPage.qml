@@ -18,6 +18,7 @@ Item {
         themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
     readonly property string fontFamily:
         themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
     readonly property real bodySize:
         themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real headingSize:
@@ -41,7 +42,7 @@ Item {
             width: parent.width
             text: "Theme"
             color: root.mainText
-            font.family: root.fontFamily
+            font.family: root.themeHeadingFontFamily
             font.bold: true
             font.pixelSize: units.gu(2)
         }
@@ -255,7 +256,7 @@ Item {
             width: parent.width
             text: "Side decorations"
             color: root.mainText
-            font.family: root.fontFamily
+            font.family: root.themeHeadingFontFamily
             font.bold: true
             font.pixelSize: units.gu(2)
         }
@@ -420,7 +421,7 @@ Item {
             width: parent.width
             text: "Typography preview"
             color: root.mainText
-            font.family: root.fontFamily
+            font.family: root.themeHeadingFontFamily
             font.bold: true
             font.pixelSize: units.gu(root.headingSize)
         }
