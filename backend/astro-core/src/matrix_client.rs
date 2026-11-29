@@ -249,6 +249,26 @@ fn pack_remote_video_frame(buffer: &dyn VideoBuffer) -> Option<Vec<u8>> {
 type TimelineUpdateStream = Pin<Box<dyn Stream<Item = Vec<VectorDiff<Arc<TimelineItem>>>>>>;
 type ReceiptMemberProfiles = HashMap<String, (Option<String>, Option<String>)>;
 
+async fn room_receipt_member_profiles(room: &Room) -> ReceiptMemberProfiles {
+    let members = room
+        .members_no_sync(RoomMemberships::JOIN)
+        .await
+        .unwrap_or_default();
+
+    members
+        .into_iter()
+        .map(|member| {
+            (
+                member.user_id().to_string(),
+                (
+                    member.display_name().map(str::to_owned),
+                    member.avatar_url().map(ToString::to_string),
+                ),
+            )
+        })
+        .collect()
+}
+
 fn timeline_item_to_json(
     item: &TimelineItem,
     own_user_id: Option<&str>,
