@@ -51,6 +51,8 @@ bool GlobalClickMonitor::eventFilter(QObject *watched, QEvent *event)
             }
         }
         m_primaryPressed = false;
+    } else if (event->type() == QEvent::TouchCancel) {
+        m_primaryPressed = false;
     } else if (event->type() == QEvent::MouseButtonPress) {
         const auto *mouseEvent = static_cast<QMouseEvent *>(event);
         if (mouseEvent->button() == Qt::LeftButton) {
