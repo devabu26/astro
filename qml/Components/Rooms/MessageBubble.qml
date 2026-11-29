@@ -503,7 +503,7 @@ Item {
                           ? "You"
                           : (root.senderDisplayName || root.sender)
 
-                    color: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : "#80b9e8"
+                    color: root.themeManager ? root.themeManager.value("components.accent", "#A78BFA") : (root.themeManager ? root.themeManager.value("chat.encrypted_indicator", "#80B9E8") : "#80B9E8")
                     font.bold: true
                     font.pixelSize: units.gu((root.themeManager ? root.themeManager.value("text.username_size", 1.5) : 1.5) * root.themeTextScale)
 
@@ -602,7 +602,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
 
                         text: "🔒"
-                        color: "#a9d6ed"
+                        color: (root.themeManager ? root.themeManager.value("chat.encryption_accent", "#A9D6ED") : "#A9D6ED")
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
@@ -621,7 +621,7 @@ Item {
                               : root.body
 
                         color: root.isEncrypted
-                               ? (root.themeManager ? root.themeManager.value("chat.encrypted_indicator", "#A9D6ED") : "#a9d6ed")
+                               ? (root.themeManager ? root.themeManager.value("chat.encrypted_indicator", "#A9D6ED") : (root.themeManager ? root.themeManager.value("chat.encryption_accent", "#A9D6ED") : "#A9D6ED"))
                                : root.themeManager ? root.themeManager.value(root.isOwn ? "chat.message_sent_text" : "chat.message_received_text", "#F4F6F8") : "white"
                         selectionColor: root.themeManager ? root.themeManager.value("components.selection", "#477FA0") : "#477fa0"
 
@@ -842,14 +842,14 @@ Item {
                         radius: width / 2
                         visible: false
                         color: emojiButtonMouse.pressed
-                               ? "#526e82" : "#354957"
+                               ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : (root.themeManager ? root.themeManager.value("chat.control_background", "#354957") : "#354957")
 
                         Text {
 
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "☺"
-                            color: "#ffffff"
+                            color: (root.themeManager ? root.themeManager.value("text.primary", "#FFFFFF") : "#FFFFFF")
                             font.pixelSize: units.gu(2.5 * root.themeTextScale)
                         }
 
@@ -915,7 +915,7 @@ Item {
                         width: units.gu(4)
                         height: units.gu(4)
                         radius: units.gu(1)
-                        color: actionMouse.pressed ? "#66849a" : "#354957"
+                        color: actionMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_hover", "#66849A") : "#66849A") : (root.themeManager ? root.themeManager.value("chat.control_background", "#354957") : "#354957")
 
                         Text {
 
@@ -977,9 +977,9 @@ Item {
                         width: reactionLabel.implicitWidth + units.gu(1.6)
                         height: units.gu(4)
                         radius: units.gu(2)
-                        color: root.themeManager ? root.themeManager.value(reaction.is_own ? "chat.reaction_selected" : "chat.reaction_background", reaction.is_own ? "#315F78" : "#354957") : (reaction.is_own ? "#315f78" : "#354957")
+                        color: root.themeManager ? root.themeManager.value(reaction.is_own ? "chat.reaction_selected" : "chat.reaction_background", reaction.is_own ? "#315F78" : (root.themeManager ? root.themeManager.value("chat.control_background", "#354957") : "#354957")) : (reaction.is_own ? "#315f78" : (root.themeManager ? root.themeManager.value("chat.control_background", "#354957") : "#354957"))
                         border.width: reaction.is_own ? 1 : 0
-                        border.color: "#80b9e8"
+                        border.color: (root.themeManager ? root.themeManager.value("chat.encrypted_indicator", "#80B9E8") : "#80B9E8")
 
                         Text {
 
@@ -1032,8 +1032,8 @@ Item {
                 width: units.gu(25)
                 height: units.gu(6)
                 radius: units.gu(1.5)
-                color: "#354b5b"
-                border.color: "#587184"
+                color: (root.themeManager ? root.themeManager.value("chat.control_background", "#354B5B") : "#354B5B")
+                border.color: (root.themeManager ? root.themeManager.value("chat.control_border", "#587184") : "#587184")
                 visible: root.selectionToolbarVisible
                 z: 20
 
@@ -1054,7 +1054,7 @@ Item {
                             height: parent.height
                             radius: units.gu(1)
                             color: selectionActionMouse.pressed
-                                   ? "#526e82" : "transparent"
+                                   ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
 
                             Text {
 
