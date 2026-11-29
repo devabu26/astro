@@ -423,7 +423,7 @@ Item {
                             Rectangle {
                                 width: parent.width
                                 height: verifiedRecipientInfo.implicitHeight +
-                                        units.gu(3)
+                                        units.gu(4)
                                 radius: units.gu(1.5)
                                 color: root.panelColor
 
