@@ -122,7 +122,6 @@ public slots:
     void fetchMatrixRooms();
     void syncMatrixRooms();
     void resumeMatrixSync();
-worker mobile data slots
     void fetchRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
