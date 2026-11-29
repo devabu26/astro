@@ -5,6 +5,7 @@ Item {
     id: root
 
     property var themeManager
+    property bool themeMenuOpen: false
     readonly property color pageBackground:
         themeManager ? themeManager.values["background.page"] : "#101820"
     readonly property color panelBackground:
@@ -43,23 +44,98 @@ Item {
             font.pixelSize: units.gu(2)
         }
 
-        OptionSelector {
+        Item {
             id: themeSelector
             width: parent.width
-            text: "Choose theme"
-            model: root.themeManager ? root.themeManager.availableThemeNames : []
-            selectedIndex: root.themeManager ? root.themeManager.selectedThemeIndex : -1
-            containerHeight: itemHeight * 5
+            height: themeSelectorColumn.implicitHeight
 
-            onDelegateClicked: {
-                if (!root.themeManager || index < 0
-                    || index >= root.themeManager.availableThemeIds.length)
-                    return
+            Column {
+                id: themeSelectorColumn
+                width: parent.width
+                spacing: units.gu(0.5)
 
-                var themeId = root.themeManager.availableThemeIds[index]
-                if (!root.themeManager.selectTheme(themeId))
-                    console.warn("ASTRO_THEME: Could not select theme:",
-                                 root.themeManager.lastError())
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(6)
+                    radius: units.gu(1)
+                    color: root.panelBackground
+                    border.color: root.themeManager
+                                  ? root.themeManager.values["components.border"]
+                                  : "#D5DEE5"
+                    border.width: units.gu(0.1)
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(1.5)
+                        anchors.rightMargin: units.gu(1.5)
+                        Text {
+                            width: parent.width - units.gu(3)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.themeManager
+                                  ? root.themeManager.themeName
+                                  : "Choose theme"
+                            color: root.mainText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(1.7)
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.themeMenuOpen ? "▴" : "▾"
+                            color: root.mainText
+                            font.pixelSize: units.gu(2)
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.themeMenuOpen = !root.themeMenuOpen
+                    }
+                }
+
+                ListView {
+                    id: themeOptions
+                    width: parent.width
+                    height: root.themeMenuOpen
+                            ? Math.min(contentHeight, units.gu(30)) : 0
+                    visible: root.themeMenuOpen
+                    clip: true
+                    model: root.themeManager
+                           ? root.themeManager.availableThemeNames : []
+                    delegate: Rectangle {
+                        width: themeOptions.width
+                        height: units.gu(5)
+                        color: index === (root.themeManager
+                               ? root.themeManager.selectedThemeIndex : -1)
+                               ? (root.themeManager
+                                  ? root.themeManager.values["settings.category_selected"]
+                                  : "#E7EFF4")
+                               : root.panelBackground
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: units.gu(1.5)
+                            verticalAlignment: Text.AlignVCenter
+                            text: modelData
+                            color: root.mainText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(1.6)
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (!root.themeManager ||
+                                    index < 0 ||
+                                    index >= root.themeManager.availableThemeIds.length)
+                                    return
+                                var themeId = root.themeManager.availableThemeIds[index]
+                                if (root.themeManager.selectTheme(themeId))
+                                    root.themeMenuOpen = false
+                                else
+                                    console.warn("ASTRO_THEME: Could not select theme:",
+                                                 root.themeManager.lastError())
+                            }
+                        }
+                    }
+                }
             }
         }
 
