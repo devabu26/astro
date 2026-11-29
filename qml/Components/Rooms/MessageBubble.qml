@@ -536,6 +536,7 @@ Item {
 
                     sourceComponent: Component {
                     MessageVideo {
+                        themeManager: root.themeManager
                         width: parent.width
                         height: units.gu(25)
 
