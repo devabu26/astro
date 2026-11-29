@@ -311,7 +311,7 @@ Item {
                     anchors.fill: parent
                     anchors.margins: units.gu(2)
                     contentWidth: width
-                    contentHeight: detailColumn.height
+                    contentHeight: detailColumn.implicitHeight
                     clip: true
 
                     Column {
