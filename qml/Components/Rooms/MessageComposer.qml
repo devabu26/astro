@@ -154,7 +154,7 @@ Rectangle {
                 font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "+"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#B8CBD8") : "#B8CBD8")
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#A8B7C5"
                 font.pixelSize: units.gu(3 * root.themeTextScale)
             }
 
