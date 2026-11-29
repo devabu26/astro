@@ -205,7 +205,7 @@ Item {
     // Encrypted storage panel.
     Rectangle {
         anchors.fill: parent
-        color: root.themeManager ? root.themeManager.value("background.page", "#101820") : "#101820"
+        color: root.themeManager ? root.themeManager.value("background.page", (root.themeManager ? root.themeManager.value("login.input_background", "#101820") : "#101820")) : (root.themeManager ? root.themeManager.value("login.input_background", "#101820") : "#101820")
         visible: !backend.storageReady
 
         Flickable {
@@ -230,7 +230,7 @@ Item {
                     font.family: root.themeFontFamily
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: "✦"
-                    color: "#80b9e8"
+                    color: (root.themeManager ? root.themeManager.value("login.accent_secondary", "#80B9E8") : "#80B9E8")
                     font.pixelSize: units.gu(8 * root.themeTextScale)
                 }
 
@@ -282,7 +282,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         text: "STORAGE PASSPHRASE"
-                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
+                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
@@ -309,7 +309,7 @@ Item {
                         visible: !root.existingStorage
 
                         text: "CONFIRM PASSPHRASE"
-                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
+                        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     }
@@ -347,8 +347,8 @@ Item {
 
                         text: root.storageResult
                         color: root.storageResult.indexOf("successfully") !== -1
-                               ? "#75c995"
-                               : "#91a4b5"
+                               ? (root.themeManager ? root.themeManager.value("login.success_muted", "#75C995") : "#75C995")
+                               : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
 
                         font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         horizontalAlignment: Text.AlignHCenter
@@ -367,7 +367,7 @@ Item {
                             anchors.centerIn: parent
 
                             text: "Clear local data"
-                            color: "#e57373"
+                            color: (root.themeManager ? root.themeManager.value("login.error_muted", "#E57373") : "#E57373")
                             font.pixelSize: units.gu(1.7 * root.themeTextScale)
                         }
 
@@ -388,7 +388,7 @@ Item {
     // Matrix sign-in panel.
     Rectangle {
         anchors.fill: parent
-        color: "#101820"
+        color: (root.themeManager ? root.themeManager.value("login.input_background", "#101820") : "#101820")
         visible: backend.storageReady
 
         Column {
@@ -425,7 +425,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "HOMESERVER"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -444,7 +444,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "USERNAME"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -462,7 +462,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 text: "PASSWORD"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#91a4b5"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
             }
@@ -495,8 +495,8 @@ Item {
                 width: parent.width
                 text: root.storageResult
                 color: root.storageResult.indexOf("successful") !== -1
-                       ? "#75c995"
-                       : "#91a4b5"
+                       ? (root.themeManager ? root.themeManager.value("login.success_muted", "#75C995") : "#75C995")
+                       : (root.themeManager ? root.themeManager.value("login.muted", "#91A4B5") : "#91A4B5")
 
                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
@@ -515,7 +515,7 @@ Item {
                     anchors.centerIn: parent
 
                     text: "Clear local data"
-                    color: "#e57373"
+                    color: (root.themeManager ? root.themeManager.value("login.error_muted", "#E57373") : "#E57373")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
                 }
 
@@ -536,7 +536,7 @@ Item {
         anchors.fill: parent
 
         visible: root.showDeleteConfirmation
-        color: "#99000000"
+        color: (root.themeManager ? root.themeManager.value("login.dialog_scrim", "#99000000") : "#99000000")
         z: 100
 
         MouseArea {
@@ -555,7 +555,7 @@ Item {
 
             radius: units.gu(2)
             color: root.themeManager ? root.themeManager.value("header.background", "#1B2935") : "#1B2935"
-            border.color: "#e57373"
+            border.color: (root.themeManager ? root.themeManager.value("login.error_muted", "#E57373") : "#E57373")
             border.width: 1
 
             Column {
@@ -587,7 +587,7 @@ Item {
 
                     text: "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone."
 
-                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#c4ced6"
+                    color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("login.info", "#C4CED6") : "#C4CED6")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
 
                     horizontalAlignment: Text.AlignHCenter
