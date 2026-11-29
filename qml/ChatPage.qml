@@ -984,7 +984,7 @@ function loadRooms(json, finished) {
                                     radius: units.gu(1)
                                     color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
 
-                                    TextField {
+                                    TextInput {
                                         id: chatSearchField
 
                                         anchors {
@@ -993,14 +993,27 @@ function loadRooms(json, finished) {
                                             rightMargin: units.gu(1)
                                         }
 
-                                        placeholderText:
-                                            "Search rooms, people or Spaces"
-
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                        selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                                        selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                        font.family: root.themeFontFamily
                                         font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        clip: true
 
                                         onTextChanged: {
                                             roomNavigator.searchText = text
+                                        }
+
+                                        Text {
+                                            anchors.fill: parent
+                                            text: "Search rooms, people or Spaces"
+                                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                                            font.family: root.themeFontFamily
+                                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                                            verticalAlignment: Text.AlignVCenter
+                                            visible: chatSearchField.text.length === 0
+                                            enabled: false
                                         }
                                     }
                                 }
@@ -1112,7 +1125,7 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? (root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF")
+                                                        ? (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E")
                                                         : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7")
                                                 }
 
@@ -1127,7 +1140,7 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? (root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF")
+                                                        ? (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E")
                                                         : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7")
 
                                                     font.pixelSize:
