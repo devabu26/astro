@@ -173,6 +173,7 @@ Rectangle {
 
         TextEdit {
             id: messageInput
+            font.family: root.themeFontFamily
 
             anchors {
                 left: parent.left
