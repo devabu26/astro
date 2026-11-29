@@ -28,7 +28,10 @@ impl MatrixClientManager {
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
 
-        // Stop continuous sync while mutating the crypto store.
+        // Preserve the caller's sync policy. An import must not resume
+        // networking if Astro had already paused sync for background or
+        // mobile-data restrictions.
+        let should_resume_sync = self.sync_task.is_some();
         self.pause_sync(false)?;
         let result = self.runtime.block_on(async {
             let import = client.encryption()
@@ -51,7 +54,11 @@ impl MatrixClientManager {
             Ok((import.imported_count as u64, import.total_count as u64))
         });
 
-        let resume = self.start_sync_task();
+        let resume = if should_resume_sync {
+            self.start_sync_task()
+        } else {
+            Ok(())
+        };
         match (result, resume) {
             (Ok(counts), Ok(())) => Ok(counts),
             (Err(error), Ok(())) => Err(error),
