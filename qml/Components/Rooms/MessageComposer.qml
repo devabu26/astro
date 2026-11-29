@@ -147,14 +147,14 @@ Rectangle {
             width: units.gu(4)
             height: units.gu(4)
             radius: units.gu(1)
-            color: attachMouse.pressed ? "#40596b" : "transparent"
+            color: attachMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_hover", "#40596B") : "#40596B") : "transparent"
 
             Text {
 
                 font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "+"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8cbd8"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#B8CBD8") : "#B8CBD8")
                 font.pixelSize: units.gu(3 * root.themeTextScale)
             }
 
@@ -214,7 +214,7 @@ Rectangle {
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(0.5)
                 text: "Also write a message…"
-                color: "#91a4b2"
+                color: (root.themeManager ? root.themeManager.value("chat.control_muted", "#91A4B2") : "#91A4B2")
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 verticalAlignment: Text.AlignVCenter
 
@@ -237,14 +237,14 @@ Rectangle {
             width: units.gu(4)
             height: units.gu(4)
             radius: units.gu(1)
-            color: clipboardMouse.pressed ? "#40596b" : "transparent"
+            color: clipboardMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_hover", "#40596B") : "#40596B") : "transparent"
 
             Text {
 
                 font.family: root.themeFontFamily
                 anchors.centerIn: parent
                 text: "▤"
-                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8cbd8"
+                color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#B8CBD8") : "#B8CBD8")
                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
             }
 
@@ -294,7 +294,7 @@ Rectangle {
         width: units.gu(2.5)
         height: units.gu(2.2)
         radius: units.gu(0.5)
-        color: contextCancelMouse.pressed ? "#526e82" : "transparent"
+        color: contextCancelMouse.pressed ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
         visible: root.contextLabel !== ""
 
         Text {
@@ -328,7 +328,7 @@ Rectangle {
 
         height: units.gu(2.2)
         text: root.statusText
-        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : "#b8cbd8"
+        color: root.themeManager ? root.themeManager.value("text.secondary", "#A8B7C5") : (root.themeManager ? root.themeManager.value("text.secondary", "#B8CBD8") : "#B8CBD8")
         font.pixelSize: units.gu(1.4 * root.themeTextScale)
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
@@ -348,8 +348,8 @@ Rectangle {
         width: units.gu(25)
         height: units.gu(6)
         radius: units.gu(1.5)
-        color: "#354b5b"
-        border.color: "#587184"
+        color: (root.themeManager ? root.themeManager.value("chat.control_background", "#354B5B") : "#354B5B")
+        border.color: (root.themeManager ? root.themeManager.value("chat.control_border", "#587184") : "#587184")
         visible: root.pasteVisible && !root.sending && !root.attachmentBusy
         z: 10
 
@@ -370,7 +370,7 @@ Rectangle {
                     height: parent.height
                     radius: units.gu(1)
                     color: toolbarMouse.pressed
-                           ? "#526e82" : "transparent"
+                           ? (root.themeManager ? root.themeManager.value("chat.control_pressed", "#526E82") : "#526E82") : "transparent"
 
                     opacity: modelData.action === "copy" &&
                              messageInput.selectionStart ===
@@ -428,7 +428,7 @@ Rectangle {
 
        color: root.currentMessage().trim().length > 0 &&
               !root.sending && !root.attachmentBusy
-       ? "#245b78" : "#293c4c"
+       ? (root.themeManager ? root.themeManager.value("chat.control_active", "#245B78") : "#245B78") : (root.themeManager ? root.themeManager.value("navigation.selected_background", "#293C4C") : "#293C4C")
 
 opacity: root.currentMessage().trim().length > 0 &&
          !root.sending && !root.attachmentBusy
