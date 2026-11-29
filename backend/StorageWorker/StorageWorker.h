@@ -71,7 +71,7 @@ public slots:
     // Encrypted storage operations
     // ---------------------------------------------------------
 
-    void openStorage(const QString &passphrase);
+    void openStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
     void closeStorage();
 
     // The implementation must validate the deletion target before
@@ -86,7 +86,8 @@ public slots:
     void loginMatrix(
         const QString &homeserver,
         const QString &username,
-        const QString &password
+        const QString &password,
+        bool onlySendToVerifiedUsers
     );
 
     void logoutMatrix();
