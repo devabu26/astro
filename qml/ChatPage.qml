@@ -32,6 +32,7 @@ Item {
         roomView.fullscreenVideoActive && width > height
     property bool showConversation: false
     property bool showingCreate: false
+    property bool showingCreateSpace: false
 
     property string selectedRoomId: ""
     property string selectedRoom: "Welcome to Astro"
@@ -1468,6 +1469,10 @@ function loadRooms(json, finished) {
         themeManager: root.themeManager
 
         onBackRequested: root.showingCreate = false
+        onCreateSpaceRequested: {
+            root.showingCreate = false
+            root.showingCreateSpace = true
+        }
 
         onChatCreated: {
             root.showingCreate = false
@@ -1481,6 +1486,16 @@ function loadRooms(json, finished) {
             if (root.backend)
                 root.backend.refreshMatrixRooms()
         }
+    }
+
+    CreateSpacePage {
+        id: createSpacePage
+        anchors.fill: parent
+        z: 1001
+        visible: root.showingCreateSpace
+        themeManager: root.themeManager
+
+        onBackRequested: root.showingCreateSpace = false
     }
 
     // =========================================================
