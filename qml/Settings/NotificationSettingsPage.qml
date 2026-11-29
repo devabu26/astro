@@ -5,6 +5,8 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+
+    property var themeManager
     property var backend
     property var notificationPreferences
 
