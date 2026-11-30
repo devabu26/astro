@@ -37,7 +37,7 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
 else()
     include(GNUInstallDirs)
     set(QT_IMPORTS_DIR "${CMAKE_INSTALL_LIBDIR}/qt5/qml")
-    set(DATA_DIR "${CMAKE_INSTALL_DATADIR}/astro")
+    set(DATA_DIR "${CMAKE_INSTALL_DATADIR}/astro/")
 endif()
 
 # Generate QML-readable application version information.
@@ -67,8 +67,11 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     file(GLOB_RECURSE I18N_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/po qml/*.qml qml/*.js)
     list(APPEND I18N_SRC_FILES ${DESKTOP_FILE_NAME}.in.h)
 
-    find_program(INTLTOOL_MERGE intltool-merge REQUIRED)
-    find_program(INTLTOOL_EXTRACT intltool-extract REQUIRED)
+    find_program(INTLTOOL_MERGE intltool-merge)
+    find_program(INTLTOOL_EXTRACT intltool-extract)
+    if(NOT INTLTOOL_MERGE OR NOT INTLTOOL_EXTRACT)
+        message(FATAL_ERROR "The Ubuntu Touch build requires intltool")
+    endif()
 
     add_custom_target(${DESKTOP_FILE_NAME} ALL
         COMMENT "Merging translations into ${DESKTOP_FILE_NAME}..."
