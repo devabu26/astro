@@ -19,6 +19,7 @@
 #include <QAudioFormat>
 #include <QIODevice>
 #include <cstdint>
+#include <thread>
 
 class RtcCameraVideoSurface;
 class QVideoFrame;
@@ -272,6 +273,7 @@ signals:
     // ---------------------------------------------------------
 
     void storageOpened();
+    void roomCacheLoaded(const QString &json);
     void storageClosed();
     void storageFailed(const QString &error);
     void sessionRestored(bool restored);
@@ -632,6 +634,10 @@ private:
 
     // Retained only while encrypted storage is unlocked.
     QByteArray m_storagePassphrase;
+    QString m_storagePath;
+    std::thread m_matrixRestoreThread;
+    quint64 m_matrixRestoreGeneration = 0;
+    bool m_matrixRestoreInProgress = false;
 
     // Storage may be unlocked without an authenticated Matrix session.
     bool m_matrixSessionActive = false;
