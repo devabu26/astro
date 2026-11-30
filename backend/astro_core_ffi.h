@@ -55,8 +55,10 @@ AstroMatrixClient *astro_matrix_login(
 );
 
 /*
+ * Starts restoring the saved Matrix session.
  * Returns:
- *   1  Session restored; client_out receives the client.
+ *   1  Restore started; client_out receives the manager. Poll it using
+ *      astro_matrix_restore_poll() until it returns 1 or -1.
  *   0  No saved session.
  *  -1  Error; error_out receives the message.
  */
