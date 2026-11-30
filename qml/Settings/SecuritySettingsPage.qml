@@ -1144,7 +1144,7 @@ Flickable {
         selectExisting: false
         defaultSuffix: "txt"
         onAccepted: {
-            root.keyExportPath = fileUrl.toLocalFile()
+            root.keyExportPath = fileUrl.toString()
             if (root.keyExportPath === "") {
                 root.keyTransferError = "The selected export location is not a local file."
                 return
