@@ -134,6 +134,7 @@ public:
         const QString &mediaSourceJson,
         const QString &mimeType
     );
+    Q_INVOKABLE bool copyFileTo(const QString &sourceUrl, const QString &destinationUrl);
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
