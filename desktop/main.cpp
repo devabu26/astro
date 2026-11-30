@@ -5,6 +5,9 @@
 #include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QUrl>
+#include <QQmlContext>
+
+#include "DesktopUnits.h"
 
 int main(int argc, char *argv[])
 {
@@ -22,6 +25,12 @@ int main(int argc, char *argv[])
 
     QQmlApplicationEngine engine;
     engine.addImportPath(qtImportDir);
+    engine.addImportPath(QDir::cleanPath(
+        appDir + QStringLiteral("/../@CMAKE_INSTALL_DATADIR@/astro/qml/desktop-compat")
+    ));
+
+    DesktopUnits desktopUnits;
+    engine.rootContext()->setContextProperty(QStringLiteral("units"), &desktopUnits);
 
     const QString mainQml = qmlDir + QStringLiteral("/Main.qml");
     if (!QFileInfo::exists(mainQml)) {
