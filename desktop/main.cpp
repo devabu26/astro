@@ -6,6 +6,7 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QUrl>
+#include <QWindow>
 #include <QQmlContext>
 
 #include "DesktopUnits.h"
@@ -13,7 +14,9 @@
 int main(int argc, char *argv[])
 {
     QGuiApplication app(argc, argv);
-    QCoreApplication::setApplicationName(QStringLiteral("Astro"));
+    QCoreApplication::setApplicationName(QStringLiteral("astro"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("Astro"));
+    QGuiApplication::setDesktopFileName(QStringLiteral("astro"));
     QCoreApplication::setOrganizationName(QStringLiteral("Astro"));
 
     // Set the native desktop window icon as well as the .desktop launcher
@@ -22,7 +25,13 @@ int main(int argc, char *argv[])
         QCoreApplication::applicationDirPath()
         + QStringLiteral("/../@CMAKE_INSTALL_DATADIR@/icons/hicolor/scalable/apps/astro.svg")
     );
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("astro"), QIcon(iconPath)));
+    const QIcon astroIcon = QFileInfo::exists(iconPath)
+        ? QIcon(iconPath)
+        : QIcon::fromTheme(QStringLiteral("astro"));
+    app.setWindowIcon(astroIcon);
+    qInfo() << "Astro: desktop icon path:" << iconPath
+            << "exists:" << QFileInfo::exists(iconPath)
+            << "isNull:" << astroIcon.isNull();
 
     const QString appDir = QCoreApplication::applicationDirPath();
     const QString qmlDir = QDir::cleanPath(
@@ -52,6 +61,14 @@ int main(int argc, char *argv[])
     if (engine.rootObjects().isEmpty()) {
         qCritical() << "Astro: could not load the application interface";
         return 1;
+    }
+
+    // Explicitly apply the icon to the actual Qt Quick window. Some desktop
+    // shells do not pick up the application default icon for QQuickWindow.
+    for (QObject *object : engine.rootObjects()) {
+        if (QWindow *window = qobject_cast<QWindow *>(object)) {
+            window->setIcon(astroIcon);
+        }
     }
 
     return app.exec();
