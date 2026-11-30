@@ -675,7 +675,6 @@ void StorageWorker::syncMatrixRooms()
     // store. This encrypted snapshot is only used to paint the next startup.
     if (!m_storagePath.isEmpty() && !m_storagePassphrase.isEmpty()) {
         const QByteArray pathBytes = m_storagePath.toUtf8();
-        const QByteArray passphraseBytes = m_storagePassphrase;
         const QByteArray jsonBytes = result.toUtf8();
         char *cacheError = nullptr;
         const int cacheSaved = astro_room_cache_save(
