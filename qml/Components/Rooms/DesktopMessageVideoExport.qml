@@ -24,6 +24,11 @@ Item {
         onRejected: root.completed(false, "Video export cancelled")
     }
 
+    Component.onCompleted: {
+        if (openRequested)
+            saveDialog.open()
+    }
+
     onOpenRequestedChanged: {
         if (openRequested)
             saveDialog.open()
