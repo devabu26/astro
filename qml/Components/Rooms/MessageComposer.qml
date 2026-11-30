@@ -1,4 +1,5 @@
 
+import "../../BuildInfo.js" as BuildInfo
 import QtQuick 2.7
 import Lomiri.Components 1.3
 
@@ -26,7 +27,7 @@ Rectangle {
     property bool attachmentBusy: false
     property bool attachmentMenuVisible: false
     readonly property bool desktopBuild:
-        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+        BuildInfo.isDesktop
     readonly property bool inlineActionsAvailable:
         root.desktopBuild && inputFrame.width >= units.gu(44)
     property string statusText: ""
