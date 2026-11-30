@@ -28,6 +28,10 @@ Item {
     property var mainRoot
 
     property bool wideLayout: width >= units.gu(75)
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+    readonly property real minimumSidebarWidthGu: 22
+    readonly property real maximumSidebarWidthGu: 48
     property bool fullscreenLandscapeVideo:
         roomView.fullscreenVideoActive && width > height
     property bool showConversation: false
@@ -63,6 +67,14 @@ Item {
         id: roomNavigationSettings
         category: "RoomNavigation"
         property string sortMode: "name"
+        property real sidebarWidthGu: 32
+    }
+
+    function setSidebarWidthFromDrag(pixelX) {
+        var widthGu = pixelX / units.gu(1)
+        roomNavigationSettings.sidebarWidthGu = Math.max(
+            minimumSidebarWidthGu,
+            Math.min(maximumSidebarWidthGu, widthGu))
     }
 
     function savedRoomSortMode() {
@@ -784,7 +796,11 @@ function loadRooms(json, finished) {
                 width: root.fullscreenLandscapeVideo
                        ? 0
                        : root.wideLayout
-                         ? units.gu(32)
+                         ? units.gu(root.desktopBuild
+                                    ? Math.max(root.minimumSidebarWidthGu,
+                                        Math.min(root.maximumSidebarWidthGu,
+                                            roomNavigationSettings.sidebarWidthGu))
+                                    : 32)
                          : parent.width
 
                 height: parent.height
@@ -1432,6 +1448,44 @@ function loadRooms(json, finished) {
                 }
             }
 
+            // Resizable divider is desktop-only so Ubuntu Touch keeps
+            // its established fixed-width wide layout.
+            Item {
+                id: sidebarResizeHandle
+                width: root.desktopBuild && root.wideLayout &&
+                       !root.fullscreenLandscapeVideo ? units.gu(1.2) : 0
+                height: parent.height
+                visible: width > 0
+                z: 5
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: units.gu(0.25)
+                    height: parent.height
+                    color: resizeMouseArea.containsMouse || resizeMouseArea.pressed
+                           ? (root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA")
+                           : (root.themeManager ? root.themeManager.values["navigation.border"] : "#405363")
+                    opacity: resizeMouseArea.containsMouse || resizeMouseArea.pressed ? 0.95 : 0.55
+                    radius: width / 2
+                }
+
+                MouseArea {
+                    id: resizeMouseArea
+                    anchors.fill: parent
+                    anchors.leftMargin: -units.gu(1)
+                    anchors.rightMargin: -units.gu(1)
+                    hoverEnabled: true
+                    cursorShape: Qt.SplitHCursor
+
+                    onPositionChanged: {
+                        if (pressed) {
+                            var point = mapToItem(root, mouse.x, mouse.y)
+                            root.setSidebarWidthFromDrag(point.x)
+                        }
+                    }
+                }
+            }
+
             // =================================================
             // Conversation view
             // =================================================
@@ -1442,7 +1496,7 @@ function loadRooms(json, finished) {
                 width: root.fullscreenLandscapeVideo
                        ? parent.width
                        : root.wideLayout
-                         ? parent.width - sidebar.width
+                         ? parent.width - sidebar.width - sidebarResizeHandle.width
                          : parent.width
 
                 height: parent.height
