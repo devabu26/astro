@@ -8,8 +8,6 @@
 #include <QDebug>
 #include <QStringList>
 #include <QSettings>
-#include <QMetaObject>
-#include <thread>
 
 // =============================================================
 // Construction and destruction
@@ -99,13 +97,22 @@ StorageWorker::StorageWorker(QObject *parent)
         this,
         &StorageWorker::pollRtcScreenShareStop
     );
+
+    // Poll Matrix SDK restoration without blocking this worker's event loop.
+    m_matrixRestorePollTimer = new QTimer(this);
+    m_matrixRestorePollTimer->setInterval(100);
+    connect(
+        m_matrixRestorePollTimer,
+        &QTimer::timeout,
+        this,
+        &StorageWorker::pollMatrixSessionRestore
+    );
 }
 
 StorageWorker::~StorageWorker()
 {
-    ++m_matrixRestoreGeneration;
-    if (m_matrixRestoreThread.joinable())
-        m_matrixRestoreThread.join();
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->stop();
     if (m_rtcScreenShareStopPollTimer)
         m_rtcScreenShareStopPollTimer->stop();
     stopRtcScreenShareCapture();
@@ -181,8 +188,8 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     }
     astro_storage_close(storage);
 
-    // Load Astro's encrypted display-only room snapshot before touching the
-    // Matrix SDK store. This is intentionally independent of SDK restoration.
+    // Load Astro's encrypted display-only room snapshot before Matrix SDK
+    // restoration. The snapshot is independent of the SDK's SQLite store.
     char *cachedJson = nullptr;
     error = nullptr;
     const int cacheResult = astro_room_cache_load(
@@ -215,87 +222,99 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         astro_string_free(cachedJson);
     }
 
-    // Matrix SDK restoration can load a large number of rooms from SQLite.
-    // Keep it off this worker's event loop so the cached list can be painted.
-    if (m_matrixRestoreThread.joinable())
-        m_matrixRestoreThread.join();
-
-    const quint64 generation = ++m_matrixRestoreGeneration;
+    // MatrixClientManager remains owned and used by this worker thread.
+    // Its restore_session future runs on its own Tokio runtime and is polled
+    // below, avoiding an unsafe cross-thread transfer of the Rust manager.
     m_matrixRestoreInProgress = true;
     emit sessionRestoreStarted();
-    const QByteArray restorePath = pathBytes;
-    const QByteArray restorePassphrase = m_storagePassphrase;
 
-    m_matrixRestoreThread = std::thread(
-        [this, generation, restorePath, restorePassphrase,
-         onlySendToVerifiedUsers]() mutable {
-            AstroMatrixClient *client = nullptr;
-            char *restoreError = nullptr;
-            const int result = astro_matrix_restore(
-                restorePath.constData(),
-                restorePassphrase.constData(),
-                onlySendToVerifiedUsers ? 1 : 0,
-                &client,
-                &restoreError
-            );
-            const QString errorMessage = restoreError
-                ? QString::fromUtf8(restoreError) : QString();
-            if (restoreError)
-                astro_string_free(restoreError);
-            restorePassphrase.fill('\0');
-
-            QMetaObject::invokeMethod(
-                this,
-                [this, generation, client, result, errorMessage]() {
-                    if (generation != m_matrixRestoreGeneration) {
-                        if (client)
-                            astro_matrix_close(client);
-                        return;
-                    }
-
-                    if (m_matrixRestoreThread.joinable())
-                        m_matrixRestoreThread.join();
-
-                    m_matrixRestoreInProgress = false;
-                    if (result < 0) {
-                        if (client)
-                            astro_matrix_close(client);
-                        m_matrixSessionActive = false;
-                        emit sessionRestored(false);
-                        emit storageFailed(
-                            errorMessage.isEmpty()
-                                ? QStringLiteral("Could not restore Matrix session")
-                                : QStringLiteral("Could not restore Matrix session: ") + errorMessage
-                        );
-                        return;
-                    }
-
-                    m_matrixClient = client;
-                    m_matrixSessionActive = (result == 1);
-                    registerPushTokenIfReady();
-
-                    if (m_timelinePollTimer) {
-                        if (m_matrixSessionActive)
-                            m_timelinePollTimer->start();
-                        else
-                            m_timelinePollTimer->stop();
-                    }
-
-                    qInfo() << "ASTRO_STARTUP_CACHE: Matrix restore completed"
-                            << "sessionActive:" << m_matrixSessionActive;
-                    emit sessionRestored(m_matrixSessionActive);
-                },
-                Qt::QueuedConnection
-            );
-        }
+    AstroMatrixClient *client = nullptr;
+    error = nullptr;
+    const int result = astro_matrix_restore(
+        pathBytes.constData(),
+        m_storagePassphrase.constData(),
+        onlySendToVerifiedUsers ? 1 : 0,
+        &client,
+        &error
     );
+
+    if (result < 0 || (result == 1 && !client)) {
+        QString message = error
+            ? QString::fromUtf8(error)
+            : QStringLiteral("Could not initialise Matrix session restoration");
+        if (error)
+            astro_string_free(error);
+        m_matrixRestoreInProgress = false;
+        emit sessionRestored(false);
+        emit storageFailed(message);
+        return;
+    }
+
+    if (error)
+        astro_string_free(error);
+
+    if (result == 0) {
+        m_matrixRestoreInProgress = false;
+        m_matrixSessionActive = false;
+        emit sessionRestored(false);
+        return;
+    }
+
+    m_matrixClient = client;
+    m_matrixSessionActive = false;
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->start();
+}
+
+void StorageWorker::pollMatrixSessionRestore()
+{
+    if (!m_matrixRestoreInProgress || !m_matrixClient)
+        return;
+
+    char *error = nullptr;
+    const int result = astro_matrix_restore_poll(m_matrixClient, &error);
+    if (result == 0) {
+        if (error)
+            astro_string_free(error);
+        return;
+    }
+
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->stop();
+    m_matrixRestoreInProgress = false;
+
+    if (result < 0) {
+        QString message = error
+            ? QString::fromUtf8(error)
+            : QStringLiteral("Could not restore Matrix session");
+        if (error)
+            astro_string_free(error);
+
+        astro_matrix_close(m_matrixClient);
+        m_matrixClient = nullptr;
+        m_matrixSessionActive = false;
+        emit sessionRestored(false);
+        emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        return;
+    }
+
+    if (error)
+        astro_string_free(error);
+
+    m_matrixSessionActive = true;
+    registerPushTokenIfReady();
+
+    if (m_timelinePollTimer)
+        m_timelinePollTimer->start();
+
+    qInfo() << "ASTRO_STARTUP_CACHE: Matrix session restore completed";
+    emit sessionRestored(true);
 }
 
 void StorageWorker::closeStorage()
 {
-    ++m_matrixRestoreGeneration;
-    if (m_matrixRestoreThread.joinable())
-        m_matrixRestoreThread.join();
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->stop();
     m_matrixRestoreInProgress = false;
 
     stopRtcScreenShareCapture();
