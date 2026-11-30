@@ -41,10 +41,14 @@ Rectangle {
 
     property var emojiList: EmojiData.emojiList
 
-    function filteredEmojis() {
-        var result = []
-        var query = searchText.toLowerCase()
+    // Use a real Qt ListModel for the GridView. Qt 5.12's handling of
+    // JavaScript object arrays as visual models is inconsistent across
+    // platforms; explicit roles make the desktop and Ubuntu Touch paths
+    // behave identically.
+    function refreshEmojiModel() {
+        emojiModel.clear()
 
+        var query = searchText.toLowerCase()
         for (var i = 0; i < emojiList.length; i++) {
             var item = emojiList[i]
 
@@ -57,10 +61,21 @@ Rectangle {
                     item.emoji.indexOf(query) < 0)
                 continue
 
-            result.push(item)
+            emojiModel.append({
+                "emoji": item.emoji,
+                "name": item.name,
+                "category": item.category
+            })
         }
+    }
 
-        return result
+    onSearchTextChanged: refreshEmojiModel()
+    onSelectedCategoryChanged: refreshEmojiModel()
+
+    Component.onCompleted: refreshEmojiModel()
+
+    ListModel {
+        id: emojiModel
     }
 
     Column {
@@ -178,7 +193,7 @@ Rectangle {
             cellHeight: units.gu(4.5)
 
             clip: true
-            model: picker.filteredEmojis()
+            model: emojiModel
 
             delegate: Rectangle {
                 width: emojiScroll.cellWidth
@@ -191,7 +206,7 @@ Rectangle {
                 Text {
                     font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.centerIn: parent
-                    text: modelData.emoji
+                    text: emoji
                     font.pixelSize: units.gu(2.7)
                 }
 
@@ -199,7 +214,7 @@ Rectangle {
                     id: emojiMouse
                     anchors.fill: parent
 
-                    onClicked: picker.reactionSelected(modelData.emoji)
+                    onClicked: picker.reactionSelected(emoji)
                 }
             }
         }
