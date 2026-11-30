@@ -406,6 +406,11 @@ MainView {
             }
         }
 
+        onMatrixSessionRestoreStarted: {
+            root.matrixRestoring = true
+            root.storageResult = "Restoring your Matrix session…"
+        }
+
         // -----------------------------------------------------
         // Cached room list (shown while Matrix SDK restores its store)
         // -----------------------------------------------------
@@ -721,6 +726,7 @@ MainView {
             existingStorage: root.existingStorage
             storageResult: root.storageResult
 
+            enabled: !root.matrixRestoring
             visible: !root.matrixAuthenticated
         }
 
