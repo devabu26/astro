@@ -29,9 +29,11 @@ class QSurface;
 
 #include "../astro_core_ffi.h"
 
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <mir_toolkit/mir_client_library.h>
 #include <mir_toolkit/mir_screencast.h>
 #include <mir_toolkit/mir_buffer_stream.h>
+#endif
 
 /*
  * Background worker responsible for encrypted storage, Matrix operations,
@@ -572,9 +574,11 @@ private:
     int m_rtcVideoWidth = 0;
     int m_rtcVideoHeight = 0;
     QString m_rtcScreenShareRoomId;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     MirConnection *m_rtcScreenShareConnection = nullptr;
     MirScreencast *m_rtcScreenCast = nullptr;
     MirBufferStream *m_rtcScreenShareStream = nullptr;
+#endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
     // Covers the complete stop operation, including both LiveKit
