@@ -627,7 +627,7 @@ impl MatrixClientManager {
 
             // Build room metadata in parallel, with a small concurrency limit
             // to avoid overwhelming the local SQLite store on large accounts.
-            let current_user_id = client.user_id().cloned();
+            let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
             let mut room_entries = futures_util::stream::iter(
                 joined_rooms.into_iter().enumerate().map(|(index, room)| {
                     let current_user_id = current_user_id.clone();
