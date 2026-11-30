@@ -23,6 +23,8 @@ Item {
     }
 
     property var roomsModel
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
     property string selectedRoom: ""
     // Active MatrixRTC memberships indexed by room ID.
     property var rtcMembershipsByRoom: ({})
@@ -788,6 +790,10 @@ Item {
         anchors.fill: parent
         model: navigationModel
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        maximumFlickVelocity: root.desktopBuild ? 1100 : 2500
+        flickDeceleration: root.desktopBuild ? 5000 : 1500
 
         delegate: Item {
             id: entry
@@ -1202,6 +1208,28 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // Desktop mouse wheels and touchpads can deliver large accelerated
+    // deltas. Normalise them to a smaller, predictable scroll distance.
+    // No mouse buttons are accepted, so room clicks still reach delegates.
+    MouseArea {
+        anchors.fill: roomList
+        z: 100
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: true
+        visible: root.desktopBuild
+
+        onWheel: {
+            var delta = wheel.pixelDelta.y !== 0
+                        ? wheel.pixelDelta.y * 0.75
+                        : wheel.angleDelta.y * 0.35
+            roomList.contentY = Math.max(
+                0,
+                Math.min(roomList.contentY - delta,
+                         Math.max(0, roomList.contentHeight - roomList.height)))
+            wheel.accepted = true
         }
     }
 }
