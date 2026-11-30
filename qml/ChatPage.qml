@@ -405,7 +405,15 @@ function applyRoomData(room) {
 }
 
 function populateRoomBatch() {
-    var batchSize = 3
+    // A provisional snapshot is already local and encrypted by Astro. Apply
+    // it in one pass so the complete conversation list can be painted as soon
+    // as the cache-loaded signal arrives; do not make users wait through a
+    // 65 ms timer for every three cached rooms. Keep paced batches for the
+    // authoritative network response so large sync updates do not monopolise
+    // the UI thread.
+    var batchSize = pendingRoomResponseFinished
+            ? 3
+            : Math.max(1, pendingRoomQueue.length)
     var processed = 0
 
     while (pendingRoomIndex < pendingRoomQueue.length &&
