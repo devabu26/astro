@@ -3530,6 +3530,7 @@ Item {
 
     EmojiReactionPicker {
         id: composerEmojiPicker
+        themeManager: root.themeManager
 
         pickerTitle: "Insert emoji"
         z: 3101
