@@ -167,6 +167,7 @@ impl MatrixClientManager {
             rtc_modern_renewals: Arc::new(Mutex::new(HashMap::new())),
             rtc_renewals: Arc::new(Mutex::new(HashMap::new())),
             runtime: std::sync::Arc::new(runtime),
+            restore_task: None,
             session_path,
             sync_task: None,
             rtc_sticky_task: None,
@@ -346,7 +347,7 @@ impl MatrixClientManager {
         let saved_store_id = saved.store_id.clone();
         let saved_homeserver = saved.homeserver.clone();
 
-        let manager = Self::create(
+        let mut manager = Self::create(
             &store_path,
             passphrase,
             &saved.homeserver,
@@ -360,21 +361,38 @@ impl MatrixClientManager {
             saved_store_id.clone(),
         )?;
 
-        eprintln!("ASTRO DEBUG: Restoring Matrix session");
+        eprintln!("ASTRO DEBUG: Scheduling asynchronous Matrix session restore");
 
-        let client = manager.client.as_ref().unwrap();
-
-        manager.runtime.block_on(async {
+        let client = manager.client.as_ref().unwrap().clone();
+        manager.restore_task = Some(manager.runtime.spawn(async move {
             client
                 .matrix_auth()
                 .restore_session(saved.session, RoomLoadSettings::default())
                 .await
-                .map_err(|e| format!("Could not restore Matrix session: {e}"))
-        })?;
-
-        eprintln!("ASTRO DEBUG: Matrix session restored");
+                .map_err(|error| format!("Could not restore Matrix session: {error}"))
+        }));
 
         Ok(Some(manager))
+    }
+
+    pub fn poll_restore(&mut self) -> Result<bool, String> {
+        let Some(task) = self.restore_task.as_ref() else {
+            return Ok(true);
+        };
+
+        if !task.is_finished() {
+            return Ok(false);
+        }
+
+        let task = self.restore_task.take().unwrap();
+        match self.runtime.block_on(task) {
+            Ok(Ok(())) => {
+                eprintln!("ASTRO DEBUG: Matrix session restore completed");
+                Ok(true)
+            }
+            Ok(Err(error)) => Err(error),
+            Err(error) => Err(format!("Matrix session restore task failed: {error}")),
+        }
     }
 
     pub fn logout(&mut self) -> Result<(), String> {
