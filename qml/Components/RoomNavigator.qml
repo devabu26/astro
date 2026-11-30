@@ -1,5 +1,6 @@
 
 import QtQuick 2.7
+import QtQuick.Controls 2.3 as QQC2
 import Lomiri.Components 1.3
 import QtGraphicalEffects 1.0
 
@@ -794,6 +795,14 @@ Item {
         flickableDirection: Flickable.VerticalFlick
         maximumFlickVelocity: root.desktopBuild ? 1100 : 2500
         flickDeceleration: root.desktopBuild ? 5000 : 1500
+
+        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+            policy: root.desktopBuild
+                    ? QQC2.ScrollBar.AsNeeded
+                    : QQC2.ScrollBar.AlwaysOff
+            width: units.dp(8)
+            z: 10
+        }
 
         delegate: Item {
             id: entry
