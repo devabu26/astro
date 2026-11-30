@@ -766,6 +766,7 @@ MainView {
             mainRoot: root
             backend: astroBackend
             themeManager: astroThemeManager
+            roomAvatarRequestsEnabled: !root.matrixRestoring
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
