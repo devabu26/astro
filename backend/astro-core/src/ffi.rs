@@ -29,6 +29,7 @@ unsafe fn set_error(error_out: *mut *mut c_char, message: &str) {
 }
 
 mod storage;
+mod room_cache;
 mod session;
 mod push;
 mod messaging;
@@ -42,6 +43,7 @@ mod utility;
 mod key_export;
 
 pub use storage::*;
+pub use room_cache::*;
 pub use session::*;
 pub use push::*;
 pub use messaging::*;
