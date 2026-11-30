@@ -48,6 +48,7 @@ MainView {
 
     property bool existingStorage: astroBackend.hasExistingStorage()
     property bool matrixAuthenticated: false
+    property bool matrixRestoring: false
     property bool applicationWasBackgrounded: false
     property bool matrixRoomsReady: false
     property bool showingSettings: false
