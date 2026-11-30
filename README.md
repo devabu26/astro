@@ -153,6 +153,38 @@ Filter for Astro messages:
 adb shell "journalctl -b --no-pager | grep -i astro"
 ```
 
+## Native Linux desktop build and packages
+
+The native Linux desktop build can produce installable Debian packages and RPMs.
+These packages install Astro's executable, desktop launcher, QML resources and
+application icon into standard system locations. KDE Plasma and other desktop
+environments can then discover Astro from the application menu without a
+per-user first-launch setup step.
+
+Configure and build (from the repository root):
+
+```bash
+cmake -S . -B build-desktop \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_INSTALL_PREFIX=/usr
+cmake --build build-desktop --parallel
+```
+
+Create the package for the distribution you are building on:
+
+- Debian/Ubuntu: install the packaging tools (including `dpkg-dev`), then run
+  `cd build-desktop && cpack -G DEB`.
+- Fedora/openSUSE: install the RPM build tools (including `rpm-build`), then
+  run `cd build-desktop && cpack -G RPM`.
+
+The package is written into `build-desktop`. Install it with the distribution's
+package manager (for example, `sudo apt install ./astro-*.deb` or
+`sudo dnf install ./astro-*.rpm`). Building each package format on its target
+distribution is recommended so its package manager can resolve the correct
+runtime dependencies. The DEB package uses `dpkg-shlibdeps` to discover linked
+shared-library dependencies; the RPM package uses RPM's automatic dependency
+generation.
+
 ## Contributing
 
 Contributions, bug reports and testing feedback are welcome. Please fork! I am now super experienced, I would be happy for a fork to occur!! Astro is under active development, so please include useful diagnostic information when reporting a problem:
