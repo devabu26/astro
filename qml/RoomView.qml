@@ -2,7 +2,7 @@ import QtQuick 2.7
 import QtGraphicalEffects 1.0
 import QtMultimedia 5.8
 import Lomiri.Components 1.3
-import Lomiri.Content 1.1
+import QtQuick.Dialogs 1.2
 import "Components"
 import "Components/Rooms"
 
@@ -67,6 +67,8 @@ Item {
         root.attachmentCaption = caption
         root.attachmentPickerOpen = true
         messageComposer.dismissKeyboard()
+        if (typeof astroDesktopBuild !== "undefined" && astroDesktopBuild)
+            desktopAttachmentFileDialog.open()
     }
 
     function finishAttachmentTransfer() {
@@ -74,10 +76,8 @@ Item {
         root.activeAttachmentTransfer = null
         root.attachmentPickerOpen = false
 
-        if (transfer &&
-            transfer.state !== ContentTransfer.Finalized) {
+        if (transfer && typeof transfer.finalize === "function")
             transfer.finalize()
-        }
     }
 
     function startAttachmentUploads(items) {
@@ -3540,67 +3540,37 @@ Item {
     }
 
 
-    // =====================================
-    // Content Hub attachment import
-    // =====================================
-
-    ContentPeerPicker {
-        id: attachmentPeerPicker
-
+    // Ubuntu Touch uses Content Hub; desktop uses a native multi-file dialog.
+    Loader {
+        id: ubuntuContentTransferLoader
         anchors.fill: parent
+        active: !(typeof astroDesktopBuild !== "undefined" && astroDesktopBuild)
+        source: "Components/Rooms/UbuntuRoomContentTransfer.qml"
         z: 10000
-        visible: root.attachmentPickerOpen
+        onLoaded: item.page = root
+    }
 
-        contentType: ContentType.All
-        handler: ContentHandler.Source
-        showTitle: true
-        headerText: "Choose files to attach"
-
-        onPeerSelected: {
-            peer.selectionType = ContentTransfer.Multiple
-            root.activeAttachmentTransfer = peer.request()
+    FileDialog {
+        id: desktopAttachmentFileDialog
+        title: "Choose files to attach"
+        selectExisting: true
+        selectMultiple: true
+        nameFilters: ["All files (*)"]
+        onAccepted: {
+            var selected = []
+            for (var i = 0; i < fileUrls.length; ++i) {
+                var url = fileUrls[i]
+                var path = url.toString().split("/")
+                selected.push({
+                    "url": url,
+                    "text": decodeURIComponent(path[path.length - 1] || "Attachment " + (i + 1))
+                })
+            }
             root.attachmentPickerOpen = false
-
-            if (!root.activeAttachmentTransfer) {
-                messageComposer.statusText =
-                    "Could not start file selection"
-            }
+            root.startAttachmentUploads(selected)
         }
-
-        onCancelPressed: {
-            root.attachmentPickerOpen = false
-        }
+        onRejected: root.attachmentPickerOpen = false
     }
-
-    Connections {
-        target: root.activeAttachmentTransfer
-
-        onStateChanged: {
-            var transfer = root.activeAttachmentTransfer
-
-            if (!transfer)
-                return
-
-            if (transfer.state === ContentTransfer.Charged) {
-                root.startAttachmentUploads(transfer.items)
-            }
-            else if (transfer.state === ContentTransfer.Aborted) {
-                if (!root.attachmentBatchActive) {
-                    messageComposer.statusText =
-                        "File selection cancelled"
-                    root.finishAttachmentTransfer()
-                }
-            }
-        }
-    }
-
-    ContentTransferHint {
-        anchors.fill: parent
-        z: 10001
-        activeTransfer: root.activeAttachmentTransfer
-    }
-
-
 
     // =====================================
     // Leave room confirmation
