@@ -419,6 +419,8 @@ MainView {
             console.log("ASTRO_STARTUP_CACHE: showing cached rooms while restoring Matrix")
             root.showingSettings = false
             root.showingCallPage = false
+            chatPage.showConversation = false
+            chatPage.selectedRoomId = ""
             root.matrixAuthenticated = true
             root.matrixRestoring = true
             root.matrixRoomsReady = false
@@ -430,7 +432,11 @@ MainView {
         // -----------------------------------------------------
 
         onMatrixSessionRestored: {
-            root.matrixRestoring = false;
+            root.matrixRestoring = false
+            root.showingSettings = false
+            root.showingCallPage = false
+            chatPage.showConversation = false
+            chatPage.selectedRoomId = ""
             root.matrixAuthenticated = restored
             root.matrixRoomsReady = false
 
