@@ -1,3 +1,4 @@
 .pragma library
 
 var version = "@PROJECT_VERSION@"
+var isDesktop = @ASTRO_DESKTOP_BUILD@
