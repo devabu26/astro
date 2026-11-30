@@ -304,3 +304,37 @@ target_link_libraries(AstroBackend
     PRIVATE
         "${RUST_STATIC_LIBRARY}"
 )
+
+
+# Native Linux packages. Build a DEB on Debian/Ubuntu with:
+#   cpack -G DEB
+# Build an RPM on Fedora/openSUSE with:
+#   cpack -G RPM
+# CPack installs the executable, desktop entry, QML resources and hicolor
+# application icon using the standard system paths, so desktop environments
+# can discover Astro immediately after package installation.
+if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(CPACK_PACKAGE_NAME "astro")
+    set(CPACK_PACKAGE_VENDOR "Astro")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A native Matrix client")
+    set(CPACK_PACKAGE_DESCRIPTION
+        "Astro is a native Matrix client with messaging, media and real-time calls.")
+    set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/devabu26/astro")
+    set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+    set(CPACK_PACKAGE_CONTACT "Astro Project")
+    set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_PROCESSOR}")
+    set(CPACK_GENERATOR "DEB")
+
+    # Discover linked shared-library dependencies for Debian-family packages.
+    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Astro Project")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "net")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+
+    # Let RPM's dependency generator record linked shared-library requirements.
+    set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
+    set(CPACK_RPM_PACKAGE_AUTOREQ ON)
+    set(CPACK_RPM_PACKAGE_AUTOPROV ON)
+
+    include(CPack)
+endif()
