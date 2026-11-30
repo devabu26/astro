@@ -275,3 +275,31 @@ void Backend::processRtcCameraImage(
         Qt::QueuedConnection
     );
 }
+
+
+bool Backend::copyFileTo(const QString &sourceUrl, const QString &destinationUrl)
+{
+    const QUrl source = QUrl(sourceUrl);
+    const QUrl destination = QUrl(destinationUrl);
+    if (!source.isLocalFile() || !destination.isLocalFile()) {
+        qWarning() << "Astro: refusing non-local media export path";
+        return false;
+    }
+
+    const QString sourcePath = source.toLocalFile();
+    const QString destinationPath = destination.toLocalFile();
+    if (sourcePath.isEmpty() || destinationPath.isEmpty() ||
+        QFileInfo(sourcePath).canonicalFilePath() ==
+            QFileInfo(destinationPath).canonicalFilePath()) {
+        qWarning() << "Astro: invalid media export source or destination";
+        return false;
+    }
+
+    QFile::remove(destinationPath);
+    if (!QFile::copy(sourcePath, destinationPath)) {
+        qWarning() << "Astro: failed to copy exported media"
+                   << sourcePath << "to" << destinationPath;
+        return false;
+    }
+    return true;
+}
