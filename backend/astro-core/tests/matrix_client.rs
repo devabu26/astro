@@ -16,7 +16,7 @@ fn restore_without_saved_session_returns_none() {
         fs::remove_dir_all(&path).unwrap();
     }
 
-    let result = MatrixClientManager::restore(&path, TEST_PASSPHRASE)
+    let result = MatrixClientManager::restore(&path, TEST_PASSPHRASE, false)
         .expect("Checking for a saved session should succeed");
 
     assert!(
@@ -52,6 +52,7 @@ fn ffi_restore_reports_missing_session() {
         astro_matrix_restore(
             path_c.as_ptr(),
             passphrase_c.as_ptr(),
+            0,
             &mut client,
             &mut error,
         )
@@ -65,6 +66,7 @@ fn ffi_restore_reports_missing_session() {
         astro_matrix_restore(
             path_c.as_ptr(),
             passphrase_c.as_ptr(),
+            0,
             ptr::null_mut(),
             &mut error,
         )
