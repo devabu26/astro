@@ -710,15 +710,13 @@ impl MatrixClientManager {
                                 .collect();
                             other_member_names.sort_by_key(|name| name.to_lowercase());
 
-                            // Preserve the complete human-member count. This may
-                            // fetch missing members, but the request is now part of
-                            // the bounded concurrent room work instead of blocking
-                            // every room behind it.
-                            let human_member_count = room
-                                .human_member_ids(RoomMemberships::JOIN)
-                                .await
-                                .map(|members| members.len())
-                                .unwrap_or(members.len());
+                            // Reuse the member list already loaded above.
+                            // Exclude Matrix service members without issuing a
+                            // second member-list request for the same DM.
+                            let human_member_count = members
+                                .iter()
+                                .filter(|member| !member.is_service_member())
+                                .count();
 
                             let name = if other_member_names.len() > 1 {
                                 format!(
