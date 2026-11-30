@@ -649,6 +649,29 @@ void StorageWorker::syncMatrixRooms()
         astro_string_free(error);
     }
 
+    // Persist the latest enriched room list separately from the Matrix SDK
+    // store. This encrypted snapshot is only used to paint the next startup.
+    if (!m_storagePath.isEmpty() && !m_storagePassphrase.isEmpty()) {
+        const QByteArray pathBytes = m_storagePath.toUtf8();
+        const QByteArray passphraseBytes = m_storagePassphrase;
+        const QByteArray jsonBytes = result.toUtf8();
+        char *cacheError = nullptr;
+        const int cacheSaved = astro_room_cache_save(
+            pathBytes.constData(),
+            passphraseBytes.constData(),
+            jsonBytes.constData(),
+            &cacheError
+        );
+        if (cacheSaved < 0) {
+            qWarning() << "ASTRO_STARTUP_CACHE: could not save room snapshot:"
+                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+        } else {
+            qInfo() << "ASTRO_STARTUP_CACHE: saved encrypted room snapshot";
+        }
+        if (cacheError)
+            astro_string_free(cacheError);
+    }
+
     emit matrixRoomsUpdated(result, true);
 }
 
