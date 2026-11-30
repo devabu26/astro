@@ -335,7 +335,8 @@ bool isColourKey(const QString &key)
             key != QStringLiteral("login.logo_fade")) ||
            key == QStringLiteral("side_banners.primary") ||
            key == QStringLiteral("side_banners.secondary") ||
-           key.startsWith(QStringLiteral("emoji."));
+           (key.startsWith(QStringLiteral("emoji.")) &&
+            key != QStringLiteral("emoji.font_family"));
 }
 
 bool isNumericKey(const QString &key)
