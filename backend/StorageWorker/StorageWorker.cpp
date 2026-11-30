@@ -292,6 +292,11 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
 
 void StorageWorker::closeStorage()
 {
+    ++m_matrixRestoreGeneration;
+    if (m_matrixRestoreThread.joinable())
+        m_matrixRestoreThread.join();
+    m_matrixRestoreInProgress = false;
+
     stopRtcScreenShareCapture();
     stopRtcCamera();
     if (m_timelinePollTimer) {
@@ -315,6 +320,7 @@ void StorageWorker::closeStorage()
     // Clear the retained passphrase before closing the session.
     m_storagePassphrase.fill('\0');
     m_storagePassphrase.clear();
+    m_storagePath.clear();
     m_matrixSessionActive = false;
 
     if (m_matrixClient) {
