@@ -364,7 +364,8 @@ impl MatrixClientManager {
         eprintln!("ASTRO DEBUG: Scheduling asynchronous Matrix session restore");
 
         let client = manager.client.as_ref().unwrap().clone();
-        manager.restore_task = Some(manager.runtime.spawn(async move {
+        let runtime = std::sync::Arc::clone(&manager.runtime);
+        manager.restore_task = Some(runtime.spawn(async move {
             client
                 .matrix_auth()
                 .restore_session(saved.session, RoomLoadSettings::default())
