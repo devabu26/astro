@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import QtQuick 2.12 as QtQuick12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import QtGraphicalEffects 1.0
@@ -620,6 +621,33 @@ Item {
         Rectangle {
             id: messageBubble
             transform: Translate { x: root.swipeOffset }
+
+            // The existing MultiPointTouchArea intentionally ignores mouse
+            // input. Use a passive pointer handler for desktop dragging so
+            // ordinary clicks and text selection continue to work.
+            QtQuick12.DragHandler {
+                id: desktopMessageSwipe
+                enabled: root.desktopBuild && !root.touchSelectionMode
+                target: null
+                acceptedButtons: Qt.LeftButton
+                acceptedDevices: QtQuick12.PointerDevice.Mouse |
+                                 QtQuick12.PointerDevice.TouchPad
+
+                onActiveChanged: {
+                    if (active) {
+                        root.beginMediaSwipe()
+                    } else {
+                        root.finishMediaSwipe(false)
+                    }
+                }
+
+                onTranslationChanged: {
+                    if (active)
+                        root.updateMediaSwipe(translation.x, translation.y)
+                }
+
+                onCanceled: root.finishMediaSwipe(true)
+            }
             width: root.width - units.gu(7)
             height: messageContent.height + units.gu(2)
 
