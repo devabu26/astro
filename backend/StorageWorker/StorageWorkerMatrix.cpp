@@ -416,12 +416,11 @@ void StorageWorker::fetchMatrixRooms()
     if (!m_storagePath.isEmpty() &&
         !QFileInfo::exists(QDir(m_storagePath).filePath(QStringLiteral("astro-room-cache.bin")))) {
         const QByteArray pathBytes = m_storagePath.toUtf8();
-        const QByteArray passphraseBytes = m_storagePassphrase;
         const QByteArray jsonBytes = result.toUtf8();
         char *cacheError = nullptr;
         if (astro_room_cache_save(
                 pathBytes.constData(),
-                passphraseBytes.constData(),
+                m_storagePassphrase.constData(),
                 jsonBytes.constData(),
                 &cacheError) < 0) {
             qWarning() << "ASTRO_STARTUP_CACHE: could not seed room snapshot:"
@@ -681,7 +680,7 @@ void StorageWorker::syncMatrixRooms()
         char *cacheError = nullptr;
         const int cacheSaved = astro_room_cache_save(
             pathBytes.constData(),
-            passphraseBytes.constData(),
+            m_storagePassphrase.constData(),
             jsonBytes.constData(),
             &cacheError
         );
