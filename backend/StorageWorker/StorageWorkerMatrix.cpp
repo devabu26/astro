@@ -375,6 +375,11 @@ bool mirRgbaFrameToI420AndCopy(
 
 void StorageWorker::fetchMatrixRooms()
 {
+    if (m_matrixRestoreInProgress) {
+        emit matrixRoomsFailed(QStringLiteral("Matrix session is still restoring"));
+        return;
+    }
+
     if (!m_matrixClient) {
         emit matrixRoomsFailed(
             QStringLiteral("No active Matrix session")
@@ -636,6 +641,11 @@ void StorageWorker::fetchMatrixDevices()
 
 void StorageWorker::syncMatrixRooms()
 {
+    if (m_matrixRestoreInProgress) {
+        emit matrixRoomsFailed(QStringLiteral("Matrix session is still restoring"));
+        return;
+    }
+
     if (!m_matrixClient) {
         emit matrixRoomsFailed(
             QStringLiteral("No active Matrix session")
