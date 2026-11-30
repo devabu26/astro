@@ -1,11 +1,17 @@
 import QtQuick 2.15
 import QtQuick.Controls 2.15
+import QtQuick.Window 2.15
 
 Popup {
     id: root
 
     property Item caller: null
     property bool autoClose: true
+    property real contentWidth: 320
+    property real contentHeight: 240
+
+    width: contentWidth
+    height: contentHeight
 
     parent: caller && caller.Window.window
         ? caller.Window.window.contentItem
