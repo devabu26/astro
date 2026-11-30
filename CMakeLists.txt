@@ -21,21 +21,24 @@ link_directories(${GIO_LIBRARY_DIRS})
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-execute_process(
-    COMMAND dpkg-architecture -qDEB_HOST_MULTIARCH
-    OUTPUT_VARIABLE ARCH_TRIPLET
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-set(QT_IMPORTS_DIR "lib/${ARCH_TRIPLET}")
-
 set(PROJECT_NAME "astro")
 set(FULL_PROJECT_NAME "astro.madabu")
-set(DATA_DIR /)
 set(DESKTOP_FILE_NAME ${PROJECT_NAME}.desktop)
 
-
-
-configure_file(manifest.json.in ${CMAKE_CURRENT_BINARY_DIR}/manifest.json)
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    execute_process(
+        COMMAND dpkg-architecture -qDEB_HOST_MULTIARCH
+        OUTPUT_VARIABLE ARCH_TRIPLET
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    set(QT_IMPORTS_DIR "lib/${ARCH_TRIPLET}")
+    set(DATA_DIR "/")
+    configure_file(manifest.json.in ${CMAKE_CURRENT_BINARY_DIR}/manifest.json)
+else()
+    include(GNUInstallDirs)
+    set(QT_IMPORTS_DIR "${CMAKE_INSTALL_LIBDIR}/qt5/qml")
+    set(DATA_DIR "${CMAKE_INSTALL_DATADIR}/astro")
+endif()
 
 # Generate QML-readable application version information.
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated-qml")
@@ -50,41 +53,43 @@ install(
     FILES "${CMAKE_CURRENT_BINARY_DIR}/generated-qml/BuildInfo.js"
     DESTINATION "${DATA_DIR}qml"
 )
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/manifest.json DESTINATION ${CMAKE_INSTALL_PREFIX})
-install(FILES ${PROJECT_NAME}.apparmor DESTINATION ${DATA_DIR})
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/manifest.json DESTINATION ${CMAKE_INSTALL_PREFIX})
+    install(FILES ${PROJECT_NAME}.apparmor DESTINATION ${DATA_DIR})
 
-# Ubuntu Touch push notification helper
-install(PROGRAMS backend/notifications/pushexec DESTINATION ${DATA_DIR})
-install(FILES backend/notifications/push.json DESTINATION ${DATA_DIR})
-install(FILES backend/notifications/push-apparmor.json DESTINATION ${DATA_DIR})
+    # Ubuntu Touch push notification helper
+    install(PROGRAMS backend/notifications/pushexec DESTINATION ${DATA_DIR})
+    install(FILES backend/notifications/push.json DESTINATION ${DATA_DIR})
+    install(FILES backend/notifications/push-apparmor.json DESTINATION ${DATA_DIR})
+    install(FILES content-hub.json DESTINATION ${DATA_DIR})
+
+    # Translations and the Lomiri desktop launcher are part of the Clickable package.
+    file(GLOB_RECURSE I18N_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/po qml/*.qml qml/*.js)
+    list(APPEND I18N_SRC_FILES ${DESKTOP_FILE_NAME}.in.h)
+
+    find_program(INTLTOOL_MERGE intltool-merge REQUIRED)
+    find_program(INTLTOOL_EXTRACT intltool-extract REQUIRED)
+
+    add_custom_target(${DESKTOP_FILE_NAME} ALL
+        COMMENT "Merging translations into ${DESKTOP_FILE_NAME}..."
+        COMMAND LC_ALL=C ${INTLTOOL_MERGE} -d -u ${CMAKE_SOURCE_DIR}/po ${CMAKE_SOURCE_DIR}/${DESKTOP_FILE_NAME}.in ${DESKTOP_FILE_NAME}
+        COMMAND sed -i 's/${PROJECT_NAME}-//g' ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}
+    )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME} DESTINATION ${DATA_DIR})
+    add_subdirectory(po)
+else()
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/astro-linux.desktop.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}"
+        @ONLY
+    )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+endif()
 
 install(DIRECTORY assets DESTINATION ${DATA_DIR})
-
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
-install(FILES README.md LICENSE content-hub.json DESTINATION ${DATA_DIR})
-
-# Translations
-file(GLOB_RECURSE I18N_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/po qml/*.qml qml/*.js)
-list(APPEND I18N_SRC_FILES ${DESKTOP_FILE_NAME}.in.h)
-
-find_program(INTLTOOL_MERGE intltool-merge)
-if(NOT INTLTOOL_MERGE)
-    message(FATAL_ERROR "Could not find intltool-merge, please install the intltool package")
-endif()
-find_program(INTLTOOL_EXTRACT intltool-extract)
-if(NOT INTLTOOL_EXTRACT)
-    message(FATAL_ERROR "Could not find intltool-extract, please install the intltool package")
-endif()
-
-add_custom_target(${DESKTOP_FILE_NAME} ALL
-    COMMENT "Merging translations into ${DESKTOP_FILE_NAME}..."
-    COMMAND LC_ALL=C ${INTLTOOL_MERGE} -d -u ${CMAKE_SOURCE_DIR}/po ${CMAKE_SOURCE_DIR}/${DESKTOP_FILE_NAME}.in ${DESKTOP_FILE_NAME}
-    COMMAND sed -i 's/${PROJECT_NAME}-//g' ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}
-)
-
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME} DESTINATION ${DATA_DIR})
-
-add_subdirectory(po)
+install(FILES README.md LICENSE DESTINATION ${DATA_DIR})
 
 # Make source files visible in qtcreator
 file(GLOB_RECURSE PROJECT_SRC_FILES
