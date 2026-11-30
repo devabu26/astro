@@ -201,6 +201,12 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (cacheResult < 0) {
         qWarning() << "ASTRO_STARTUP_CACHE: could not load room snapshot:"
                    << (error ? QString::fromUtf8(error) : QStringLiteral("unknown error"));
+        // Discard a damaged cache so the restored SDK snapshot can seed a
+        // clean replacement even if the next homeserver sync is unavailable.
+        char *deleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &deleteError);
+        if (deleteError)
+            astro_string_free(deleteError);
     }
     if (error) {
         astro_string_free(error);
