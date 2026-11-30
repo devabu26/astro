@@ -96,6 +96,26 @@ Item {
         roomNavigationSettings.sortMode = "name"
     }
 
+    // Remove provisional room data when no Matrix session can be restored.
+    // This prevents an old account's cached list appearing after a new login.
+    function clearRooms() {
+        roomPopulationTimer.stop()
+        roomLoadingTimeout.stop()
+        pendingRoomQueue = []
+        pendingRoomIndex = 0
+        pendingRoomResponseFinished = false
+        pendingRoomIds = []
+        roomModel.clear()
+        selectedRoomId = ""
+        selectedRoom = "Welcome to Astro"
+        selectedPreview = "Your Matrix client starts here."
+        selectedRoomAvatarUrl = ""
+        selectedRoomKind = ""
+        selectedRoomEncrypted = false
+        showConversation = false
+        stopRoomLoading()
+    }
+
     function rtcParticipantDisplayName(name, identity) {
         var displayName = String(name || "").trim()
         var matrixIdentity = String(identity || "").trim()
