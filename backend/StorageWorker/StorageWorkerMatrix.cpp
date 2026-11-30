@@ -13,6 +13,7 @@
 #include <QStringList>
 #include <QImage>
 #include <QFileInfo>
+#include <QDir>
 #include <QMimeDatabase>
 #include <QUrl>
 #include <QVideoSurfaceFormat>
