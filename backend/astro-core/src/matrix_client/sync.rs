@@ -588,7 +588,6 @@ impl MatrixClientManager {
         let rooms_json = self.runtime.block_on(async {
             // Build the Matrix Space graph from the locally available room state.
             let space_service = SpaceService::new(client.clone()).await;
-            let _top_level_spaces = space_service.top_level_joined_spaces().await;
 
             let joined_rooms = client.joined_rooms();
             let mut room_entries = Vec::with_capacity(joined_rooms.len());
