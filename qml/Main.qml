@@ -399,9 +399,22 @@ MainView {
 
             if (!astroBackend.storageReady) {
                 root.matrixAuthenticated = false
+                root.matrixRestoring = false
                 root.matrixRoomsReady = false
                 chatPage.stopRoomLoading()
             }
+        }
+
+        // -----------------------------------------------------
+        // Cached room list (shown while Matrix SDK restores its store)
+        // -----------------------------------------------------
+
+        onMatrixRoomCacheLoaded: {
+            console.log("ASTRO_STARTUP_CACHE: showing cached rooms while restoring Matrix")
+            root.matrixAuthenticated = true
+            root.matrixRestoring = true
+            root.matrixRoomsReady = false
+            chatPage.loadRooms(json, false)
         }
 
         // -----------------------------------------------------
@@ -409,6 +422,7 @@ MainView {
         // -----------------------------------------------------
 
         onMatrixSessionRestored: {
+            root.matrixRestoring = false;
             root.matrixAuthenticated = restored
             root.matrixRoomsReady = false
 
@@ -461,6 +475,7 @@ MainView {
         onMatrixLogoutSucceeded: {
             root.applicationWasBackgrounded = false
             root.matrixAuthenticated = false
+            root.matrixRestoring = false
             root.matrixRoomsReady = false
             root.showingSettings = false
             root.showingCallPage = false
@@ -482,6 +497,7 @@ MainView {
 
             root.applicationWasBackgrounded = false
             root.matrixAuthenticated = false
+            root.matrixRestoring = false
             root.matrixRoomsReady = false
             root.showingSettings = false
             root.showingCallPage = false
@@ -748,6 +764,7 @@ MainView {
                      root.matrixAuthenticated &&
                      !root.showingSettings &&
                      !root.showingCallPage
+            enabled: !root.matrixRestoring
             z: root.showingCallPage ? 0 : 1
         }
 
