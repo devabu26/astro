@@ -177,6 +177,25 @@ install(
     FILES backend/qmldir
     DESTINATION ${QT_IMPORTS_DIR}/Astro/Backend
 )
+
+if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/desktop/main.cpp"
+        "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp"
+        @ONLY
+    )
+    add_executable(astro "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp")
+    target_link_libraries(astro PRIVATE
+        Qt5::Core
+        Qt5::Gui
+        Qt5::Qml
+        Qt5::Quick
+    )
+    install(TARGETS astro RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(FILES assets/logo.svg
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+        RENAME astro.svg)
+endif()
 # Build the Astro Rust core as a static library. Clickable supplies the
 # cross-compilation target; native desktop builds use the host architecture.
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
