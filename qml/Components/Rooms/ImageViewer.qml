@@ -1,12 +1,14 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
-import Ubuntu.Content 1.1
 
 Item {
     id: root
 
 
     property var themeManager
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+
     property string imageUrl: ""
     property bool opened: false
 
@@ -226,115 +228,30 @@ Item {
         // Content Hub media export
         // =====================================
 
-        ContentPeerPicker {
-            id: exportPeerPicker
-
+        Loader {
+            id: ubuntuImageTransfer
             anchors.fill: parent
-            z: 20
-            visible: root.destinationPickerOpen
-
-            contentType: ContentType.All
-            handler: ContentHandler.Destination
-
-            onPeerSelected: {
-                peer.selectionType = ContentTransfer.Single
-
-                root.activeTransfer = peer.request()
-
-                if (!root.activeTransfer) {
-                    root.exportStatus = "Could not start file transfer"
-                    root.exporting = false
-                    root.destinationPickerOpen = false
-                    return
-                }
-
-                root.exportStatus = "Preparing transfer…"
-                console.log("Astro: Waiting for Content Hub transfer to become InProgress")
-            }
-
-            onCancelPressed: {
-                root.destinationPickerOpen = false
-                root.exportStatus = ""
-            }
+            active: !root.desktopBuild
+            source: active ? "UbuntuImageViewerTransfer.qml" : ""
+            onLoaded: item.owner = root
         }
 
-        Component {
-            id: exportContentItemComponent
-            ContentItem {}
-        }
-
-        Connections {
-            target: root.activeTransfer
-
-            onStateChanged: {
-                var transfer = root.activeTransfer
-
-                if (!transfer)
-                    return
-
-                console.log("Astro: Content Hub state:", transfer.state)
-
-                if (transfer.state === ContentTransfer.InProgress) {
-                    console.log("Astro: Transfer direction:", transfer.direction)
-                    console.log("Astro: Transfer source:", transfer.source)
-                    console.log("Astro: Transfer destination:", transfer.destination)
-                    console.log("Astro: Transfer store:", transfer.store)
-                    console.log("Astro: Pending export URL:", root.pendingExportUrl)
-
-                    var item = exportContentItemComponent.createObject(root, {
-                        "url": root.pendingExportUrl
-                    })
-
-                    if (item) {
-                        console.log("Astro: ContentItem URL:", item.url)
-                        console.log("Astro: ContentItem name:", item.name)
+        Loader {
+            id: desktopImageExport
+            active: root.desktopBuild
+            sourceComponent: Component {
+                DesktopImageViewerExport {
+                    sourceUrl: root.pendingExportUrl
+                    openRequested: root.destinationPickerOpen
+                    backend: root.backend
+                    onCompleted: {
+                        root.destinationPickerOpen = false
+                        root.exporting = false
+                        root.pendingExportUrl = ""
+                        root.exportStatus = message
                     }
-
-                    if (!item) {
-                        root.exportStatus = "Could not prepare the file"
-                        transfer.state = ContentTransfer.Aborted
-                        return
-                    }
-
-                    transfer.items = [item]
-
-                    console.log("Astro: Transfer item count:", transfer.items.length)
-                    if (transfer.items.length > 0) {
-                        console.log("Astro: Transfer item URL:", transfer.items[0].url)
-                        console.log("Astro: Transfer item name:", transfer.items[0].name)
-                    }
-
-                    console.log("Astro: Charging transfer")
-                    transfer.state = ContentTransfer.Charged
-
-                    root.exportStatus = "Sending file to Files…"
-                    console.log("Astro: Content Hub transfer charged")
-                }
-                else if (transfer.state === ContentTransfer.Collected) {
-                    console.log("Astro: Content Hub transfer collected")
-                    console.log("Astro: Waiting for Files to finish handling the file")
-
-                    root.exportStatus = "Waiting for Files to finish saving…"
-                }
-                else if (transfer.state === ContentTransfer.Aborted) {
-                    console.warn("Astro: Content Hub transfer aborted")
-
-                    transfer.finalize()
-
-                    root.activeTransfer = null
-                    root.exporting = false
-                    root.pendingExportUrl = ""
-                    root.exportStatus = "File transfer failed or was cancelled"
-                    root.destinationPickerOpen = false
                 }
             }
-        }
-
-
-        ContentTransferHint {
-            anchors.fill: parent
-            z: 30
-            activeTransfer: root.activeTransfer
         }
 
 
