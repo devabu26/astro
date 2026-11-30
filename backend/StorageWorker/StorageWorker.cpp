@@ -251,6 +251,10 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         if (error)
             astro_string_free(error);
         m_matrixRestoreInProgress = false;
+        char *cacheDeleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
+        if (cacheDeleteError)
+            astro_string_free(cacheDeleteError);
         emit sessionRestored(false);
         emit storageFailed(message);
         return;
@@ -262,6 +266,10 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (result == 0) {
         m_matrixRestoreInProgress = false;
         m_matrixSessionActive = false;
+        char *cacheDeleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
+        if (cacheDeleteError)
+            astro_string_free(cacheDeleteError);
         emit sessionRestored(false);
         return;
     }
@@ -299,6 +307,11 @@ void StorageWorker::pollMatrixSessionRestore()
         astro_matrix_close(m_matrixClient);
         m_matrixClient = nullptr;
         m_matrixSessionActive = false;
+        const QByteArray pathBytes = m_storagePath.toUtf8();
+        char *cacheDeleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
+        if (cacheDeleteError)
+            astro_string_free(cacheDeleteError);
         emit sessionRestored(false);
         emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
         return;
