@@ -8,6 +8,8 @@ Item {
     id: root
 
     property var themeManager
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
     readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
