@@ -1,6 +1,6 @@
 
 import QtQuick 2.7
-import Astro.Platform 1.0
+import Lomiri.Components 1.3
 import QtQuick.Layouts 1.3
 import "Components"
 
