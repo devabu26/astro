@@ -5,7 +5,6 @@
 #include <QStringList>
 #include <QByteArray>
 #include <QPointer>
-#include <QString>
 #include <QVariantMap>
 
 class QThread;
