@@ -274,6 +274,7 @@ signals:
 
     void storageOpened();
     void roomCacheLoaded(const QString &json);
+    void sessionRestoreStarted();
     void storageClosed();
     void storageFailed(const QString &error);
     void sessionRestored(bool restored);
