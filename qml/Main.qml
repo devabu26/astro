@@ -417,6 +417,8 @@ MainView {
 
         onMatrixRoomCacheLoaded: {
             console.log("ASTRO_STARTUP_CACHE: showing cached rooms while restoring Matrix")
+            root.showingSettings = false
+            root.showingCallPage = false
             root.matrixAuthenticated = true
             root.matrixRestoring = true
             root.matrixRoomsReady = false
