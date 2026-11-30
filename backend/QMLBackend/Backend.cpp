@@ -72,7 +72,7 @@ void Backend::openDesktopFileDialog(
         return;
     }
 
-    if (!m_desktopFileDialogRequestPath.isEmpty()) {
+    if (!m_desktopFileDialogRequestId.isEmpty()) {
         emit desktopFileDialogFinished(
             requestId, false, QStringList(),
             QStringLiteral("Another file chooser is already open")
@@ -150,7 +150,7 @@ void Backend::saveDesktopFileDialog(
         QStringLiteral("Desktop file selection is unavailable on Ubuntu Touch")
     );
 #else
-    if (requestId.isEmpty() || !m_desktopFileDialogRequestPath.isEmpty()) {
+    if (requestId.isEmpty() || !m_desktopFileDialogRequestId.isEmpty()) {
         emit desktopFileDialogFinished(
             requestId, false, QStringList(),
             QStringLiteral("Another file chooser is already open or the request is invalid")
