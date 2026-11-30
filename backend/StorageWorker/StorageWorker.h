@@ -19,7 +19,6 @@
 #include <QAudioFormat>
 #include <QIODevice>
 #include <cstdint>
-#include <thread>
 
 class RtcCameraVideoSurface;
 class QVideoFrame;
@@ -75,6 +74,7 @@ public slots:
     // ---------------------------------------------------------
 
     void openStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
+    void pollMatrixSessionRestore();
     void closeStorage();
 
     // The implementation must validate the deletion target before
@@ -636,8 +636,7 @@ private:
     // Retained only while encrypted storage is unlocked.
     QByteArray m_storagePassphrase;
     QString m_storagePath;
-    std::thread m_matrixRestoreThread;
-    quint64 m_matrixRestoreGeneration = 0;
+    QTimer *m_matrixRestorePollTimer = nullptr;
     bool m_matrixRestoreInProgress = false;
 
     // Storage may be unlocked without an authenticated Matrix session.
