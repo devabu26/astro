@@ -14,7 +14,7 @@ int main(int argc, char *argv[])
 
     const QString appDir = QCoreApplication::applicationDirPath();
     const QString qmlDir = QDir::cleanPath(
-        appDir + QStringLiteral("/../share/astro/qml")
+        appDir + QStringLiteral("/../@CMAKE_INSTALL_DATADIR@/astro/qml")
     );
     const QString qtImportDir = QDir::cleanPath(
         appDir + QStringLiteral("/../@CMAKE_INSTALL_LIBDIR@/qt5/qml")
