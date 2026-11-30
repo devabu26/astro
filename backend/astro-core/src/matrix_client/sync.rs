@@ -627,8 +627,11 @@ impl MatrixClientManager {
             // Resolve direct Space parents in a separate bounded pass. This
             // keeps SpaceService out of the room-building closure and avoids
             // moving the service into every async task.
+            let space_service_ref = &space_service;
             let parent_updates = futures_util::stream::iter(
-                joined_rooms.iter().enumerate().map(|(index, room)| async {
+                joined_rooms.iter().enumerate().map(|(index, room)| {
+                    let space_service = space_service_ref;
+                    async move {
                     let parents = space_service
                         .joined_parent_ids_of_child(room.room_id())
                         .await
@@ -636,6 +639,7 @@ impl MatrixClientManager {
                         .map(|parent_id| parent_id.to_string())
                         .collect::<Vec<_>>();
                     (index, parents)
+                    }
                 })
             )
             .buffer_unordered(8)
