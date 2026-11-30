@@ -10,7 +10,7 @@ Item {
     
             parent: owner.fullscreenHost && owner.fullscreenHost.visible
                     ? owner.fullscreenHost
-                    : (owner.fullscreenHost ? owner.fullscreenHost.parent : root)
+                    : (owner.fullscreenHost ? owner.fullscreenHost.parent : transferHost)
             anchors.fill: parent
             z: 20
             visible: owner.destinationPickerOpen
@@ -57,7 +57,7 @@ Item {
     
                 if (transfer.state === ContentTransfer.InProgress) {
                     var item = videoExportContentItemComponent.createObject(
-                        root, { "url": owner.pendingExportUrl }
+                        owner, { "url": owner.pendingExportUrl }
                     )
     
                     if (!item) {
@@ -89,7 +89,7 @@ Item {
         ContentTransferHint {
             parent: owner.fullscreenHost && owner.fullscreenHost.visible
                     ? owner.fullscreenHost
-                    : (owner.fullscreenHost ? owner.fullscreenHost.parent : root)
+                    : (owner.fullscreenHost ? owner.fullscreenHost.parent : transferHost)
             anchors.fill: parent
             z: 30
             activeTransfer: owner.activeTransfer
