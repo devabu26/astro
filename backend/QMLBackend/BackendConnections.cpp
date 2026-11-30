@@ -957,6 +957,14 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    connect(
+        m_storageWorker,
+        &StorageWorker::sessionRestoreStarted,
+        this,
+        &Backend::matrixSessionRestoreStarted,
+        Qt::QueuedConnection
+    );
+
     // Matrix session restoration
     // ---------------------------------------------------------
 
