@@ -21,6 +21,7 @@ QVariantMap defaultThemeValues()
         {"text.primary", "#F4F6F8"},
         {"text.secondary", "#A8B7C5"},
         {"text.font_family", "Ubuntu"},
+        {"emoji.font_family", "Noto Color Emoji"},
         {"text.heading_font_family", "Ubuntu"},
         {"text.body_size", 1.8},
         {"text.small_size", 1.3},
