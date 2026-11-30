@@ -13,11 +13,9 @@ else()
     set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
 endif()
 
-pkg_check_modules(GIO REQUIRED gio-2.0)
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     link_directories(${MIR1CLIENT_LIBRARY_DIRS})
 endif()
-link_directories(${GIO_LIBRARY_DIRS})
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
@@ -147,7 +145,6 @@ add_library(AstroBackend MODULE
 )
 
 target_include_directories(AstroBackend PRIVATE
-    ${GIO_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR}/backend
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend
 )
@@ -165,7 +162,6 @@ target_link_libraries(AstroBackend
         Qt5::DBus
         Qt5::Gui
         Qt5::Multimedia
-        ${GIO_LIBRARIES}
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
@@ -196,7 +192,21 @@ endif()
 find_program(CARGO_EXECUTABLE cargo)
 
 if(NOT CARGO_EXECUTABLE)
-    message(FATAL_ERROR "Cargo was not found in the Clickable build environment")
+    message(FATAL_ERROR "Cargo was not found; install the Rust toolchain and Cargo")
+endif()
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(RUST_BUILD_ENV
+        "HOST_CC=x86_64-linux-gnu-gcc"
+        "CXX=/usr/bin/clang++-23"
+        "CXX_x86_64_unknown_linux_gnu=/usr/bin/clang++-23"
+        "CXX_aarch64_unknown_linux_gnu=/usr/local/bin/astro-clang++-arm64"
+    )
+else()
+    set(RUST_BUILD_ENV
+        "CC=${CMAKE_C_COMPILER}"
+        "CXX=${CMAKE_CXX_COMPILER}"
+    )
 endif()
 
 set(RUST_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo-target")
@@ -210,10 +220,7 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E env
         "CARGO_TARGET_DIR=${RUST_TARGET_DIR}"
         "CARGO_HOME=${CMAKE_CURRENT_BINARY_DIR}/cargo-home"
-        "HOST_CC=x86_64-linux-gnu-gcc"
-        "CXX=/usr/bin/clang++-23"
-        "CXX_x86_64_unknown_linux_gnu=/usr/bin/clang++-23"
-        "CXX_aarch64_unknown_linux_gnu=/usr/local/bin/astro-clang++-arm64"
+        ${RUST_BUILD_ENV}
         "${CARGO_EXECUTABLE}" build
         --manifest-path "${CMAKE_SOURCE_DIR}/backend/astro-core/Cargo.toml"
         --target "${RUST_TARGET}"
