@@ -18,12 +18,17 @@ Rectangle {
 
     signal sendRequested(string message)
     signal attachRequested(string caption)
+    signal emojiRequested()
     signal contextCancelRequested()
 
     property bool sending: false
     property bool pasteVisible: false
     property bool attachmentBusy: false
     property bool attachmentMenuVisible: false
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+    readonly property bool inlineActionsAvailable:
+        root.desktopBuild && inputFrame.width >= units.gu(44)
     property string statusText: ""
     property string contextMode: ""
     property string contextLabel: ""
@@ -139,7 +144,7 @@ Rectangle {
             id: attachButton
 
             anchors {
-                right: clipboardButton.left
+                right: emojiButton.left
                 rightMargin: units.gu(0.25)
                 verticalCenter: parent.verticalCenter
             }
@@ -147,6 +152,7 @@ Rectangle {
             width: units.gu(4)
             height: units.gu(4)
             radius: units.gu(1)
+            visible: !root.inlineActionsAvailable
             color: attachMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
 
             Text {
@@ -177,7 +183,7 @@ Rectangle {
 
             anchors {
                 left: parent.left
-                right: attachButton.left
+                right: root.inlineActionsAvailable ? fileButton.left : attachButton.left
                 top: parent.top
                 bottom: parent.bottom
                 leftMargin: units.gu(1)
@@ -256,6 +262,76 @@ Rectangle {
                 onClicked: {
                     root.attachmentMenuVisible = false
                     root.pasteVisible = !root.pasteVisible
+                }
+            }
+        }
+
+        Rectangle {
+            id: emojiButton
+            anchors {
+                right: clipboardButton.left
+                rightMargin: units.gu(0.25)
+                verticalCenter: parent.verticalCenter
+            }
+            width: units.gu(4)
+            height: units.gu(4)
+            radius: units.gu(1)
+            visible: root.inlineActionsAvailable
+            color: emojiButtonMouse.pressed
+                   ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B")
+                   : "transparent"
+
+            Text {
+                anchors.centerIn: parent
+                text: "😀"
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(2.4 * root.themeTextScale)
+                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
+            }
+
+            MouseArea {
+                id: emojiButtonMouse
+                anchors.fill: parent
+                enabled: !root.sending && !root.attachmentBusy
+                onClicked: {
+                    root.pasteVisible = false
+                    root.attachmentMenuVisible = false
+                    root.emojiRequested()
+                }
+            }
+        }
+
+        Rectangle {
+            id: fileButton
+            anchors {
+                right: emojiButton.left
+                rightMargin: units.gu(0.25)
+                verticalCenter: parent.verticalCenter
+            }
+            width: units.gu(4)
+            height: units.gu(4)
+            radius: units.gu(1)
+            visible: root.inlineActionsAvailable
+            color: fileButtonMouse.pressed
+                   ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B")
+                   : "transparent"
+
+            Text {
+                anchors.centerIn: parent
+                text: "📎"
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(2.4 * root.themeTextScale)
+                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
+            }
+
+            MouseArea {
+                id: fileButtonMouse
+                anchors.fill: parent
+                enabled: !root.sending && !root.attachmentBusy
+                onClicked: {
+                    root.pasteVisible = false
+                    root.attachmentMenuVisible = false
+                    root.attachRequested("")
                 }
             }
         }
