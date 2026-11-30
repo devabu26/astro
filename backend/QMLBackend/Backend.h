@@ -237,6 +237,7 @@ signals:
     // ---------------------------------------------------------
 
     void matrixSessionRestored(bool restored);
+    void matrixRoomCacheLoaded(const QString &json);
     void matrixLoginSucceeded();
     void matrixLogoutSucceeded();
     void requestMatrixDeviceManagementUrl(const QString &deviceId);
