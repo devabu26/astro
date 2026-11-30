@@ -793,15 +793,16 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
-        maximumFlickVelocity: root.desktopBuild ? 1100 : 2500
-        flickDeceleration: root.desktopBuild ? 5000 : 1500
+        maximumFlickVelocity: 2500
+        flickDeceleration: 1500
 
         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
             policy: root.desktopBuild
-                    ? QQC2.ScrollBar.AsNeeded
+                    ? QQC2.ScrollBar.AlwaysOn
                     : QQC2.ScrollBar.AlwaysOff
-            width: units.dp(8)
-            z: 10
+            interactive: true
+            width: units.dp(10)
+            z: 20
         }
 
         delegate: Item {
