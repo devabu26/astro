@@ -15,6 +15,7 @@ Item {
     // =========================================================
 
     property var backend
+    property bool roomAvatarRequestsEnabled: true
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: ChatPage themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
@@ -370,8 +371,10 @@ function applyRoomData(room) {
     }
 
     var mxcUri = room.avatar_url || ""
-    if (root.backend && mxcUri !== "")
+    if (root.roomAvatarRequestsEnabled &&
+        root.backend && mxcUri !== "") {
         root.backend.requestRoomAvatar(roomId, mxcUri)
+    }
 
     if (root.selectedRoomId === roomId) {
         root.selectedRoom = values.name
