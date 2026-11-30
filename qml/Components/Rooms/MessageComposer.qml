@@ -144,7 +144,7 @@ Rectangle {
             id: attachButton
 
             anchors {
-                right: emojiButton.left
+                right: clipboardButton.left
                 rightMargin: units.gu(0.25)
                 verticalCenter: parent.verticalCenter
             }
