@@ -624,12 +624,41 @@ impl MatrixClientManager {
                 }
             }
 
+            // Resolve direct Space parents in a separate bounded pass. This
+            // keeps SpaceService out of the room-building closure and avoids
+            // moving the service into every async task.
+            let parent_updates = futures_util::stream::iter(
+                joined_rooms.iter().enumerate().map(|(index, room)| async {
+                    let parents = space_service
+                        .joined_parent_ids_of_child(room.room_id())
+                        .await
+                        .into_iter()
+                        .map(|parent_id| parent_id.to_string())
+                        .collect::<Vec<_>>();
+                    (index, parents)
+                })
+            )
+            .buffer_unordered(8)
+            .collect::<Vec<_>>()
+            .await;
+
+            let mut parents_by_index = vec![Vec::new(); joined_rooms.len()];
+            for (index, parents) in parent_updates {
+                parents_by_index[index] = parents;
+            }
+
+            // Share the computed activity map between room tasks without moving
+            // the map into the first closure invocation.
+            let top_level_space_activity = std::sync::Arc::new(top_level_space_activity);
+
             // Build room metadata in parallel, with a small concurrency limit
             // to avoid overwhelming the local SQLite store on large accounts.
             let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
             let mut room_entries = futures_util::stream::iter(
                 joined_rooms.into_iter().enumerate().map(|(index, room)| {
                     let current_user_id = current_user_id.clone();
+                    let top_level_space_activity = top_level_space_activity.clone();
+                    let parents = std::mem::take(&mut parents_by_index[index]);
                     async move {
                         let info = room.clone_info();
                         let room_id = room.room_id().to_string();
@@ -716,12 +745,6 @@ impl MatrixClientManager {
                             (name, avatar_url, info.joined_members_count() as usize)
                         };
 
-                        let parent_ids = space_service
-                            .joined_parent_ids_of_child(room.room_id())
-                            .await;
-
-                        let parents: Vec<String> =
-                            parent_ids.iter().map(ToString::to_string).collect();
                         let unread = room.unread_notification_counts();
                         let last_activity = room.latest_event_timestamp().map(|timestamp| timestamp.get());
 
