@@ -1,7 +1,6 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.3
-import QtQuick.Dialogs 1.2
 
 Flickable {
     id: root
@@ -457,10 +456,16 @@ Flickable {
                                         onClicked: {
                                             root.keyTransferError = ""
                                             root.keyTransferMessage = ""
-                                            if (typeof astroDesktopBuild !== "undefined" && astroDesktopBuild)
-                                                keyImportFileDialog.open()
-                                            else
+                                            if (typeof astroDesktopBuild !== "undefined" && astroDesktopBuild) {
+                                                if (root.backend)
+                                                    root.backend.openDesktopFileDialog(
+                                                        "matrix-key-import",
+                                                        "Import Matrix encryption data",
+                                                        false
+                                                    )
+                                            } else {
                                                 root.keyImportPickerVisible = true
+                                            }
                                         }
                                     }
                                     Button {
@@ -476,7 +481,12 @@ Flickable {
                                             root.keyExportUsingDesktopDialog =
                                                 typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
                                             if (root.keyExportUsingDesktopDialog) {
-                                                keyExportFileDialog.open()
+                                                if (root.backend)
+                                                    root.backend.saveDesktopFileDialog(
+                                                        "matrix-key-export",
+                                                        "Save Matrix encryption data",
+                                                        "Astro-encryption-keys.txt"
+                                                    )
                                             } else {
                                                 root.keyExportPath = root.backend ? root.backend.matrixRoomKeyExportPath() : ""
                                                 root.keyExportDialogVisible = root.keyExportPath !== ""
@@ -1126,32 +1136,36 @@ Flickable {
         onLoaded: item.page = root
     }
 
-    FileDialog {
-        id: keyImportFileDialog
-        title: "Import Matrix encryption data"
-        nameFilters: ["Matrix encryption data (*.txt)", "All files (*)"]
-        selectExisting: true
-        onAccepted: {
-            root.keyImportUrl = fileUrl.toString()
-            root.prepareKeyImportDialog()
-        }
-    }
+    Connections {
+        target: root.backend
 
-    FileDialog {
-        id: keyExportFileDialog
-        title: "Save Matrix encryption data"
-        nameFilters: ["Matrix encryption data (*.txt)", "All files (*)"]
-        selectExisting: false
-        defaultSuffix: "txt"
-        onAccepted: {
-            root.keyExportPath = fileUrl.toString()
-            if (root.keyExportPath === "") {
-                root.keyTransferError = "The selected export location is not a local file."
+        onDesktopFileDialogFinished: {
+            if (requestId !== "matrix-key-import" &&
+                    requestId !== "matrix-key-export")
+                return
+
+            if (!accepted) {
+                if (error !== "")
+                    root.keyTransferError = "Could not open file chooser: " + error
                 return
             }
-            keyExportPassword.text = ""
-            keyExportPasswordConfirm.text = ""
-            root.keyExportDialogVisible = true
+
+            if (!fileUrls || fileUrls.length === 0)
+                return
+
+            if (requestId === "matrix-key-import") {
+                root.keyImportUrl = String(fileUrls[0])
+                root.prepareKeyImportDialog()
+            } else {
+                root.keyExportPath = String(fileUrls[0])
+                if (root.keyExportPath === "") {
+                    root.keyTransferError = "The selected export location is not a local file."
+                    return
+                }
+                keyExportPassword.text = ""
+                keyExportPasswordConfirm.text = ""
+                root.keyExportDialogVisible = true
+            }
         }
     }
 
