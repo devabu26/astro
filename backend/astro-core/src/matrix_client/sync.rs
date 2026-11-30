@@ -590,7 +590,6 @@ impl MatrixClientManager {
             let space_service = SpaceService::new(client.clone()).await;
 
             let joined_rooms = client.joined_rooms();
-            let mut room_entries = Vec::with_capacity(joined_rooms.len());
 
             // Resolve Space ancestry concurrently. These lookups only read the
             // local Space graph, so a slow room no longer delays every room after it.
