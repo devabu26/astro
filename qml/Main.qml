@@ -440,6 +440,9 @@ MainView {
             root.matrixAuthenticated = restored
             root.matrixRoomsReady = false
 
+            if (!restored)
+                chatPage.clearRooms()
+
             if (restored) {
                 console.log(
                     "ASTRO: Session restored; fetching Matrix rooms"
