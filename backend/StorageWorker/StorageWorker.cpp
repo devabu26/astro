@@ -182,7 +182,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     // Load Astro's encrypted display-only room snapshot before Matrix SDK
     // restoration. The snapshot is independent of the SDK's SQLite store.
     char *cachedJson = nullptr;
-    error = nullptr;
+    char *error = nullptr;
     const int cacheResult = astro_room_cache_load(
         pathBytes.constData(),
         passphraseBytes.constData(),
