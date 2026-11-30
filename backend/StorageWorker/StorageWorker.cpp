@@ -737,5 +737,17 @@ void StorageWorker::logoutMatrix()
     m_matrixClient = nullptr;
     m_matrixSessionActive = false;
 
+    // Do not show a previous account's room list after logout.
+    if (!m_storagePath.isEmpty()) {
+        const QByteArray pathBytes = m_storagePath.toUtf8();
+        char *cacheError = nullptr;
+        if (astro_room_cache_delete(pathBytes.constData(), &cacheError) < 0) {
+            qWarning() << "ASTRO_STARTUP_CACHE: could not remove room snapshot:"
+                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+        }
+        if (cacheError)
+            astro_string_free(cacheError);
+    }
+
     emit matrixLogoutSucceeded();
 }
