@@ -2926,6 +2926,11 @@ Item {
                     onAttachRequested: {
                         root.openAttachmentPicker(caption)
                     }
+                    onEmojiRequested: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        root.composerEmojiPickerVisible = true
+                    }
                 }
             }
         }
