@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QUrl>
 #include <QDebug>
 #include <QVideoFrame>
 #include <QImage>
