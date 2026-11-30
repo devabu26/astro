@@ -410,6 +410,29 @@ void StorageWorker::fetchMatrixRooms()
         astro_string_free(error);
     }
 
+    // On the first upgraded launch there may not be an Astro snapshot yet.
+    // Seed it from the SDK's local cache so the next launch can display rooms
+    // even if the following network sync fails.
+    if (!m_storagePath.isEmpty() &&
+        !QFileInfo::exists(QDir(m_storagePath).filePath(QStringLiteral("astro-room-cache.bin")))) {
+        const QByteArray pathBytes = m_storagePath.toUtf8();
+        const QByteArray passphraseBytes = m_storagePassphrase;
+        const QByteArray jsonBytes = result.toUtf8();
+        char *cacheError = nullptr;
+        if (astro_room_cache_save(
+                pathBytes.constData(),
+                passphraseBytes.constData(),
+                jsonBytes.constData(),
+                &cacheError) < 0) {
+            qWarning() << "ASTRO_STARTUP_CACHE: could not seed room snapshot:"
+                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+        } else {
+            qInfo() << "ASTRO_STARTUP_CACHE: seeded encrypted room snapshot from SDK cache";
+        }
+        if (cacheError)
+            astro_string_free(cacheError);
+    }
+
     emit matrixRoomsUpdated(result, false);
 }
 
