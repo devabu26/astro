@@ -834,11 +834,14 @@ function loadRooms(json, finished) {
                             )
                         )
 
-                        // Move the actions below the heading before their
-                        // combined width can overlap the Conversations label.
+                        // Use the actual laid-out positions, rather than
+                        // estimating the button group width. Move the actions
+                        // down as soon as the first button comes within 1gu of
+                        // the Conversations title (including a touching edge).
                         readonly property bool actionsOnSecondLine:
-                            units.gu(2) + conversationsTitle.implicitWidth + units.gu(1.5) >
-                            width - units.gu(19)
+                            conversationsTitle.x +
+                            conversationsTitle.implicitWidth +
+                            units.gu(1) >= createButton.x
 
                         // Keep the heading and its dropdown above the search/navigation controls.
                         z: 20
