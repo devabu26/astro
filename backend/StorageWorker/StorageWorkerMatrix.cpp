@@ -36,7 +36,9 @@
 #include <QVector>
 #include <QSharedPointer>
 #include <limits>
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <unistd.h>
+#endif
 
 #include <QDebug>
 
@@ -3560,6 +3562,7 @@ void StorageWorker::pushRtcVideoFrame(
     }
 }
 
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 void StorageWorker::startRtcScreenShare(
     const QString &roomId,
     int width,
@@ -3806,6 +3809,25 @@ void StorageWorker::startRtcScreenShare(
     qInfo() << "In-process Mir screen capture started:" << width << "x" << height;
 }
 
+#else
+void StorageWorker::startRtcScreenShare(
+    const QString &roomId,
+    int width,
+    int height,
+    bool includeDeviceAudio
+)
+{
+    Q_UNUSED(width);
+    Q_UNUSED(height);
+    Q_UNUSED(includeDeviceAudio);
+    emit matrixRtcScreenShareActionFinished(
+        roomId,
+        QStringLiteral("Screen sharing is not available in this desktop build")
+    );
+}
+#endif
+
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 void StorageWorker::captureRtcScreenShareFrame()
 {
     if (!m_rtcScreenShareConnection || !m_rtcScreenCast ||
@@ -3959,6 +3981,9 @@ void StorageWorker::captureRtcScreenShareFrame()
     }
 }
 
+#endif
+
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 void StorageWorker::stopRtcScreenShare(const QString &roomId)
 {
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: worker received request"
@@ -4044,6 +4069,16 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     // this diagnostic test disconnects the whole session instead.
     beginRtcScreenShareUnpublish(roomId, QString());
 }
+
+#else
+void StorageWorker::stopRtcScreenShare(const QString &roomId)
+{
+    emit matrixRtcScreenShareActionFinished(
+        roomId,
+        QStringLiteral("Screen sharing is not available in this desktop build")
+    );
+}
+#endif
 
 void StorageWorker::beginRtcScreenShareUnpublish(
     const QString &roomId,
@@ -4416,25 +4451,16 @@ void StorageWorker::captureRtcScreenShareAudio()
 
 void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
 {
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     Q_UNUSED(roomId);
-
-    // DIAGNOSTIC ONLY: retain the entire Mir session (connection, screencast,
-    // and buffer stream) until Astro exits. Do not call either
-    // mir_screencast_release_sync() or mir_connection_release() here.
-    //
-    // The earlier successful stop experiment skipped screencast destruction,
-    // but the current implementation subsequently began closing the dedicated
-    // connection asynchronously. This test removes both teardown operations
-    // to determine whether Mir session destruction is what stalls presentation.
-    //
-    // This intentionally leaks the Mir session. Test one screen-share
-    // start/stop per app launch, then restart Astro before testing again.
+    // The current Ubuntu Touch diagnostic build intentionally retains the
+    // Mir session until process exit while investigating compositor teardown.
     if (m_rtcScreenShareConnection || m_rtcScreenCast) {
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: DIAGNOSTIC - retaining Mir session"
-                   << "connection:" << static_cast<const void *>(m_rtcScreenShareConnection)
-                   << "screencast:" << static_cast<const void *>(m_rtcScreenCast)
-                   << "until process exit; do not repeat screen-share in this run";
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir session until process exit";
     }
+#else
+    Q_UNUSED(roomId);
+#endif
 }
 
 void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId)
