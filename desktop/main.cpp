@@ -31,6 +31,7 @@ int main(int argc, char *argv[])
 
     DesktopUnits desktopUnits;
     engine.rootContext()->setContextProperty(QStringLiteral("units"), &desktopUnits);
+    engine.rootContext()->setContextProperty(QStringLiteral("astroDesktopBuild"), true);
 
     const QString mainQml = qmlDir + QStringLiteral("/Main.qml");
     if (!QFileInfo::exists(mainQml)) {
