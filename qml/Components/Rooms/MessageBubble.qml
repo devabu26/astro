@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import "../../BuildInfo.js" as BuildInfo
 import QtQuick 2.12 as QtQuick12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
@@ -9,7 +10,7 @@ Item {
 
     property var themeManager
     readonly property bool desktopBuild:
-        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+        BuildInfo.isDesktop
     readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
