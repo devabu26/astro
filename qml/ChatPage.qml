@@ -818,8 +818,9 @@ function loadRooms(json, finished) {
                     // =========================================
 
                     Item {
+                        id: sidebarHeader
                         width: parent.width
-                        height: units.gu(8)
+                        height: actionsOnSecondLine ? units.gu(13) : units.gu(8)
 
                         // Distribute the free horizontal space between the
                         // create, sort and overflow controls. On narrow
@@ -833,6 +834,12 @@ function loadRooms(json, finished) {
                             )
                         )
 
+                        // Move the actions below the heading before their
+                        // combined width can overlap the Conversations label.
+                        readonly property bool actionsOnSecondLine:
+                            units.gu(2) + conversationsTitle.implicitWidth + units.gu(1.5) >
+                            width - units.gu(19)
+
                         // Keep the heading and its dropdown above the search/navigation controls.
                         z: 20
 
@@ -844,6 +851,7 @@ function loadRooms(json, finished) {
                                 right: roomSortButton.left
                                 rightMargin: parent.actionButtonGap
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? units.gu(2.5) : 0
                             }
 
                             width: units.gu(5)
@@ -883,6 +891,7 @@ function loadRooms(json, finished) {
                                 right: moreButton.left
                                 rightMargin: parent.actionButtonGap
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? units.gu(2.5) : 0
                             }
 
                             width: units.gu(8)
@@ -976,12 +985,14 @@ function loadRooms(json, finished) {
                         }
 
                         Text {
+                            id: conversationsTitle
 
                             font.family: root.themeFontFamily
                             anchors {
                                 left: parent.left
                                 leftMargin: units.gu(2)
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? -units.gu(2.5) : 0
                             }
 
                             text: "CONVERSATIONS"
@@ -997,6 +1008,7 @@ function loadRooms(json, finished) {
                                 right: parent.right
                                 rightMargin: units.gu(1)
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? units.gu(2.5) : 0
                             }
 
                             width: units.gu(5)
@@ -1391,6 +1403,7 @@ function loadRooms(json, finished) {
 
                         height: parent.height -
                                 units.gu(31) -
+                                (sidebarHeader.height - units.gu(8)) -
                                 (root.roomsLoading
                                  ? units.gu(8)
                                  : 0)
