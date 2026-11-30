@@ -471,6 +471,19 @@ Item {
         return units.gu(Math.max(2.1, 3 - (count - 6) * 0.12));
     }
 
+    function emojiMessageFontFamily() {
+        var normalSize = units.gu(
+            (root.themeManager ? root.themeManager.values["text.message_size"] : 1.8) *
+            root.themeTextScale
+        )
+
+        return root.emojiMessageFontSize() > normalSize
+               ? (root.themeManager
+                  ? root.themeManager.values["emoji.font_family"]
+                  : "Noto Color Emoji")
+               : root.themeFontFamily
+    }
+
     function parsedReactions() {
         try {
             var value = JSON.parse(root.reactionsJson || "[]")
@@ -812,7 +825,7 @@ Item {
                                : root.themeManager ? root.themeManager.values[root.isOwn ? "chat.message_sent_text" : "chat.message_received_text"] : "white"
                         selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
 
-                        font.family: root.themeFontFamily
+                        font.family: root.emojiMessageFontFamily()
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
@@ -1149,7 +1162,9 @@ Item {
 
                         Text {
 
-                            font.family: root.themeFontFamily
+                            font.family: root.themeManager
+                                          ? root.themeManager.values["emoji.font_family"]
+                                          : "Noto Color Emoji"
                             id: reactionLabel
                             anchors.centerIn: parent
                             text: (reaction.key || "") + " " +
