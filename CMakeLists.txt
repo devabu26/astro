@@ -3,9 +3,21 @@ project(astro VERSION 1.2.4 LANGUAGES C CXX)
 
 # Automatically create moc files
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
+
+# Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
+# builds deliberately avoid the Mir client development dependency.
+if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
+    set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
+    pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
+else()
+    set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
+endif()
+
 pkg_check_modules(GIO REQUIRED gio-2.0)
-link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${GIO_LIBRARY_DIRS})
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    link_directories(${MIR1CLIENT_LIBRARY_DIRS})
+endif()
+link_directories(${GIO_LIBRARY_DIRS})
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
@@ -127,11 +139,15 @@ add_library(AstroBackend MODULE
 )
 
 target_include_directories(AstroBackend PRIVATE
-    ${MIR1CLIENT_INCLUDE_DIRS}
     ${GIO_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR}/backend
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend
 )
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
+    target_compile_definitions(AstroBackend PRIVATE ASTRO_PLATFORM_UBUNTU_TOUCH)
+endif()
 
 target_link_libraries(AstroBackend
     PRIVATE
@@ -141,9 +157,12 @@ target_link_libraries(AstroBackend
         Qt5::DBus
         Qt5::Gui
         Qt5::Multimedia
-        ${MIR1CLIENT_LIBRARIES}
         ${GIO_LIBRARIES}
 )
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_link_libraries(AstroBackend PRIVATE ${MIR1CLIENT_LIBRARIES})
+endif()
 
 install(
     TARGETS AstroBackend
@@ -154,11 +173,16 @@ install(
     FILES backend/qmldir
     DESTINATION ${QT_IMPORTS_DIR}/Astro/Backend
 )
-# Build the Astro Rust core as an ARM64 static library
-set(RUST_TARGET "$ENV{ARCH_RUST}")
+# Build the Astro Rust core as a static library. Clickable supplies the
+# cross-compilation target; native desktop builds use the host architecture.
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(RUST_TARGET "$ENV{ARCH_RUST}")
+else()
+    set(RUST_TARGET "${CMAKE_SYSTEM_PROCESSOR}-unknown-linux-gnu")
+endif()
 
 if(NOT RUST_TARGET)
-    message(FATAL_ERROR "ARCH_RUST is not set by the Clickable build environment")
+    message(FATAL_ERROR "Could not determine the Rust compilation target")
 endif()
 
 find_program(CARGO_EXECUTABLE cargo)
