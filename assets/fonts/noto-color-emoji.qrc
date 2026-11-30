@@ -1,5 +1,5 @@
 <RCC>
     <qresource prefix="/fonts/noto-color-emoji">
-        <file alias="NotoColorEmoji.ttf">noto-color-emoji/NotoColorEmoji.ttf</file>
+        <file alias="NotoColorEmoji.ttf">../noto-color-emoji/NotoColorEmoji.ttf</file>
     </qresource>
 </RCC>
