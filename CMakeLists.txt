@@ -149,6 +149,7 @@ add_library(AstroBackend MODULE
     assets/fonts/tinos.qrc
     assets/fonts/pixelify-sans.qrc
     assets/fonts/grenze-gotisch.qrc
+    assets/fonts/noto-color-emoji.qrc
 )
 
 target_include_directories(AstroBackend PRIVATE
