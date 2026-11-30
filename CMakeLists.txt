@@ -108,7 +108,7 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 
 
 # Astro C++ QML backend
-find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Multimedia)
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
     backend/QMLBackend/ThemeManager.cpp
@@ -193,6 +193,7 @@ if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
         Qt5::Gui
         Qt5::Qml
         Qt5::Quick
+        Qt5::QuickControls2
     )
     install(TARGETS astro RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     install(DIRECTORY qml/desktop-compat/Lomiri DESTINATION "${CMAKE_INSTALL_DATADIR}/astro/qml/desktop-compat")
