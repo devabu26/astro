@@ -7,8 +7,6 @@ Popup {
 
     property Item caller: null
     property bool autoClose: true
-    property real contentWidth: 320
-    property real contentHeight: 240
 
     width: contentWidth
     height: contentHeight
