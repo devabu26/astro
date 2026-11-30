@@ -23,6 +23,13 @@ set(PROJECT_NAME "astro")
 set(FULL_PROJECT_NAME "astro.madabu")
 set(DESKTOP_FILE_NAME ${PROJECT_NAME}.desktop)
 
+# Expose the selected platform to QML components.
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(ASTRO_DESKTOP_BUILD false)
+else()
+    set(ASTRO_DESKTOP_BUILD true)
+endif()
+
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     execute_process(
         COMMAND dpkg-architecture -qDEB_HOST_MULTIARCH
