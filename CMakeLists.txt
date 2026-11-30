@@ -188,6 +188,9 @@ if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
         "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp"
         desktop/DesktopUnits.h
     )
+    target_include_directories(astro PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/desktop"
+    )
     target_link_libraries(astro PRIVATE
         Qt5::Core
         Qt5::Gui
