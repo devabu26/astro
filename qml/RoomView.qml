@@ -3,7 +3,6 @@ import QtQuick.Controls 2.3 as QQC2
 import QtGraphicalEffects 1.0
 import QtMultimedia 5.8
 import Lomiri.Components 1.3
-import QtQuick.Dialogs 1.2
 import "Components"
 import "Components/Rooms"
 import "BuildInfo.js" as BuildInfo
@@ -69,8 +68,14 @@ Item {
         root.attachmentCaption = caption
         root.attachmentPickerOpen = true
         messageComposer.dismissKeyboard()
-        if (BuildInfo.isDesktop)
-            desktopAttachmentFileDialog.open()
+        if (BuildInfo.isDesktop) {
+            if (root.backend)
+                root.backend.openDesktopFileDialog(
+                    "room-attachments",
+                    "Choose files to attach",
+                    true
+                )
+        }
     }
 
     function finishAttachmentTransfer() {
@@ -3574,26 +3579,41 @@ Item {
         onLoaded: item.page = root
     }
 
-    FileDialog {
-        id: desktopAttachmentFileDialog
-        title: "Choose files to attach"
-        selectExisting: true
-        selectMultiple: true
-        nameFilters: ["All files (*)"]
-        onAccepted: {
+    Connections {
+        target: root.backend
+
+        onDesktopFileDialogFinished: {
+            if (requestId !== "room-attachments")
+                return
+
+            root.attachmentPickerOpen = false
+
+            if (!accepted) {
+                if (error !== "")
+                    messageComposer.statusText = "Could not open file chooser: " + error
+                return
+            }
+
             var selected = []
             for (var i = 0; i < fileUrls.length; ++i) {
-                var url = fileUrls[i]
-                var path = url.toString().split("/")
+                var url = String(fileUrls[i] || "")
+                var path = url.split("/")
+                var encodedName = path[path.length - 1] || ("Attachment " + (i + 1))
+                var name = encodedName
+                try {
+                    name = decodeURIComponent(encodedName)
+                } catch (decodeError) {
+                    name = encodedName
+                }
                 selected.push({
                     "url": url,
-                    "text": decodeURIComponent(path[path.length - 1] || "Attachment " + (i + 1))
+                    "text": name
                 })
             }
-            root.attachmentPickerOpen = false
-            root.startAttachmentUploads(selected)
+
+            if (selected.length > 0)
+                root.startAttachmentUploads(selected)
         }
-        onRejected: root.attachmentPickerOpen = false
     }
 
     // =====================================
