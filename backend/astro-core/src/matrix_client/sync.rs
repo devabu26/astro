@@ -638,10 +638,11 @@ impl MatrixClientManager {
                         let is_space = info.room_type() == Some(&RoomType::Space);
                         let is_dm = !is_space && room.is_dm();
 
-                        // Use the cached state here. latest_encryption_state()
-                        // may perform a homeserver request for an unknown state,
-                        // which must not hold up the initial room snapshot.
-                        let is_encrypted = room.encryption_state().is_encrypted();
+                        // Resolve encryption state as before, but do it within
+                        // the bounded concurrent room task rather than serially.
+                        let is_encrypted = room.latest_encryption_state().await
+                            .map(|state| state.is_encrypted())
+                            .unwrap_or(false);
 
                         let kind = if is_space {
                             "space"
@@ -677,10 +678,12 @@ impl MatrixClientManager {
                                 .collect();
                             other_member_names.sort_by_key(|name| name.to_lowercase());
 
-                            // Unlike human_member_ids(), this variant never fetches
-                            // missing members from the homeserver during snapshot creation.
+                            // Preserve the complete human-member count. This may
+                            // fetch missing members, but the request is now part of
+                            // the bounded concurrent room work instead of blocking
+                            // every room behind it.
                             let human_member_count = room
-                                .human_member_ids_no_sync(RoomMemberships::JOIN)
+                                .human_member_ids(RoomMemberships::JOIN)
                                 .await
                                 .map(|members| members.len())
                                 .unwrap_or(members.len());
