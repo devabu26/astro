@@ -30,11 +30,12 @@ impl MatrixClientManager {
 
                 let unread = room.unread_notification_counts();
                 let member_count = info.joined_members_count() as usize;
+                let is_encrypted = room.encryption_state().is_encrypted();
 
                 serde_json::json!({
                     "room_id": room_id,
                     "kind": kind,
-                    "is_encrypted": room.encryption_state().is_encrypted(),
+                    "is_encrypted": is_encrypted,
                     "name": info.name().unwrap_or(room.room_id().as_str()),
                     "topic": info.topic(),
                     "avatar_url": info.avatar_url().map(ToString::to_string),
