@@ -184,7 +184,10 @@ if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
         "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp"
         @ONLY
     )
-    add_executable(astro "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp")
+    add_executable(astro
+        "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp"
+        desktop/DesktopUnits.h
+    )
     target_link_libraries(astro PRIVATE
         Qt5::Core
         Qt5::Gui
@@ -192,6 +195,7 @@ if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
         Qt5::Quick
     )
     install(TARGETS astro RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(DIRECTORY qml/desktop-compat/Lomiri DESTINATION "${CMAKE_INSTALL_DATADIR}/astro/qml/desktop-compat")
     install(FILES assets/logo.svg
         DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
         RENAME astro.svg)
