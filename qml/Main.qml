@@ -726,7 +726,6 @@ MainView {
             existingStorage: root.existingStorage
             storageResult: root.storageResult
 
-            enabled: !root.matrixRestoring
             visible: !root.matrixAuthenticated
         }
 
