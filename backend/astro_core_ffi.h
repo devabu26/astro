@@ -68,6 +68,12 @@ int32_t astro_matrix_restore(
     char **error_out
 );
 
+/* Returns 0 while the asynchronous SDK room restore is pending, 1 on success, -1 on error. */
+int32_t astro_matrix_restore_poll(
+    AstroMatrixClient *handle,
+    char **error_out
+);
+
 int32_t astro_matrix_device_management_url(
     AstroMatrixClient *handle,
     const char *device_id,
