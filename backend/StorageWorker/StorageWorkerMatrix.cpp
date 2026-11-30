@@ -677,6 +677,11 @@ void StorageWorker::syncMatrixRooms()
 
 void StorageWorker::resumeMatrixSync()
 {
+    // The cached list may already be visible, but the SDK session is not
+    // ready for operations until restore_session has completed.
+    if (m_matrixRestoreInProgress)
+        return;
+
     if (!m_matrixClient) {
         emit matrixSyncResumeFinished(
             QStringLiteral("No active Matrix session")
