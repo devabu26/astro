@@ -570,14 +570,21 @@ impl MatrixClientManager {
     /// and start continuous syncing if it is not already running.
 
     pub fn rooms_json(&mut self) -> Result<String, String> {
+        if self.client.is_none() {
+            return Err("No active Matrix session".to_string());
+        }
+
+        // Start network syncing before preparing the cached room snapshot.
+        // The sync thread configures its filter and talks to the homeserver
+        // independently, while this thread reads the locally persisted rooms.
+        self.start_sync_task()?;
+
         let client = self
             .client
             .as_ref()
+            .cloned()
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
-        // Build the room snapshot from the persisted local store first.
-        // Network sync runs independently in the continuous sync task below;
-        // startup must not wait for a homeserver round trip before returning rooms.
         let rooms_json = self.runtime.block_on(async {
             // Build the Matrix Space graph from the locally available room state.
             let space_service = SpaceService::new(client.clone()).await;
@@ -723,8 +730,6 @@ impl MatrixClientManager {
                 .to_string(),
             )
         })?;
-
-        self.start_sync_task()?;
 
         // MatrixRTC sticky events are optional; never block normal chat syncing.
         if let Err(error) = self.start_rtc_sticky_task() {
