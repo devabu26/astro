@@ -6,6 +6,7 @@ import Lomiri.Components 1.3
 import QtQuick.Dialogs 1.2
 import "Components"
 import "Components/Rooms"
+import "BuildInfo.js" as BuildInfo
 
 Item {
     id: root
@@ -68,7 +69,7 @@ Item {
         root.attachmentCaption = caption
         root.attachmentPickerOpen = true
         messageComposer.dismissKeyboard()
-        if (typeof astroDesktopBuild !== "undefined" && astroDesktopBuild)
+        if (BuildInfo.isDesktop)
             desktopAttachmentFileDialog.open()
     }
 
@@ -341,7 +342,7 @@ Item {
     property var senderAvatarRequests: ({})
     property bool wideLayout: false
     readonly property bool desktopBuild:
-        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+        BuildInfo.isDesktop
 
     // Timeline loading state.
     property bool isLoadingInitial: roomId !== ""
@@ -3566,7 +3567,7 @@ Item {
     Loader {
         id: ubuntuContentTransferLoader
         anchors.fill: parent
-        active: !(typeof astroDesktopBuild !== "undefined" && astroDesktopBuild)
+        active: !(BuildInfo.isDesktop)
         source: "Components/Rooms/UbuntuRoomContentTransfer.qml"
         z: 10000
         onLoaded: item.page = root
