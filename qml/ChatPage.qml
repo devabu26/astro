@@ -820,6 +820,19 @@ function loadRooms(json, finished) {
                     Item {
                         width: parent.width
                         height: units.gu(8)
+
+                        // Distribute the free horizontal space between the
+                        // create, sort and overflow controls. On narrow
+                        // sidebars the gaps collapse instead of pushing the
+                        // controls into the heading.
+                        readonly property real actionButtonGap: Math.max(
+                            0,
+                            Math.min(
+                                units.gu(2),
+                                (width - units.gu(35)) / 2
+                            )
+                        )
+
                         // Keep the heading and its dropdown above the search/navigation controls.
                         z: 20
 
@@ -829,7 +842,7 @@ function loadRooms(json, finished) {
 
                             anchors {
                                 right: roomSortButton.left
-                                rightMargin: units.gu(0.5)
+                                rightMargin: parent.actionButtonGap
                                 verticalCenter: parent.verticalCenter
                             }
 
@@ -868,7 +881,7 @@ function loadRooms(json, finished) {
 
                             anchors {
                                 right: moreButton.left
-                                rightMargin: units.gu(0.5)
+                                rightMargin: parent.actionButtonGap
                                 verticalCenter: parent.verticalCenter
                             }
 
