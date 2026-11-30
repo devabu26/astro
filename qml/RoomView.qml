@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import QtQuick.Controls 2.3 as QQC2
 import QtGraphicalEffects 1.0
 import QtMultimedia 5.8
 import Lomiri.Components 1.3
@@ -339,6 +340,8 @@ Item {
     property var senderAvatarCache: ({})
     property var senderAvatarRequests: ({})
     property bool wideLayout: false
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
 
     // Timeline loading state.
     property bool isLoadingInitial: roomId !== ""
@@ -2363,6 +2366,19 @@ Item {
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
 
+                        // Reduce momentum on desktop so the message history
+                        // is easier to position precisely with a mouse or trackpad.
+                        maximumFlickVelocity: root.desktopBuild ? 850 : 2500
+                        flickDeceleration: root.desktopBuild ? 6500 : 1500
+
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                            policy: (root.desktopBuild || root.wideLayout)
+                                    ? QQC2.ScrollBar.AsNeeded
+                                    : QQC2.ScrollBar.AlwaysOff
+                            width: units.dp(8)
+                            z: 10
+                        }
+
                         onContentYChanged: {
                             root.updateBottomState()
                             root.maybeLoadOlderMessages()
@@ -2430,6 +2446,27 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             z: 0
+
+                            onWheel: {
+                                // Pixel deltas come from touchpads; angle deltas
+                                // generally come from mouse wheels. Keep both
+                                // deliberately finer-grained than Flickable's
+                                // default wheel movement.
+                                var delta = wheel.pixelDelta.y !== 0
+                                        ? wheel.pixelDelta.y * 0.65
+                                        : (wheel.angleDelta.y / 120) * 24
+
+                                var maximumY = Math.max(
+                                    0,
+                                    messageList.contentHeight - messageList.height
+                                )
+
+                                messageList.contentY = Math.max(
+                                    0,
+                                    Math.min(maximumY, messageList.contentY - delta)
+                                )
+                                wheel.accepted = true
+                            }
 
                             onClicked: {
                                 for (var i = 0; i < messageRepeater.count; i++) {
