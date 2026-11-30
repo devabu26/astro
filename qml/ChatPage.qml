@@ -880,6 +880,7 @@ function loadRooms(json, finished) {
                             MouseArea {
                                 id: createMouse
                                 anchors.fill: parent
+                                enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
                                 onClicked: {
                                     root.sortMenuVisible = false
                                     root.moreMenuVisible = false
@@ -1421,6 +1422,9 @@ function loadRooms(json, finished) {
                         rtcCallStatesByRoom: root.rtcCallStatesByRoom
 
                         onRoomSelected: {
+                            if (root.mainRoot && root.mainRoot.matrixRestoring)
+                                return
+
                             root.dismissSearchKeyboard()
 
                             root.selectedRoomId = roomId
@@ -1472,6 +1476,7 @@ function loadRooms(json, finished) {
 
                             text: "Settings"
 
+                            enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
                             onClicked: {
                                 root.mainRoot.showingSettings = true
                             }
@@ -1580,14 +1585,14 @@ function loadRooms(json, finished) {
                 }
 
                 onCallRequested: {
-                    if (!root.mainRoot)
+                    if (!root.mainRoot || root.mainRoot.matrixRestoring)
                         return
 
                     root.mainRoot.openCallPage(roomId, roomName, false)
                 }
 
                 onJoinCallRequested: {
-                    if (!root.mainRoot)
+                    if (!root.mainRoot || root.mainRoot.matrixRestoring)
                         return
 
                     root.mainRoot.openCallPage(roomId, roomName, true)
@@ -1601,6 +1606,7 @@ function loadRooms(json, finished) {
         anchors.fill: parent
         z: 1000
         visible: root.showingCreate
+        enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
         backend: root.backend
         themeManager: root.themeManager
 
