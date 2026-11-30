@@ -222,6 +222,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
 
     const quint64 generation = ++m_matrixRestoreGeneration;
     m_matrixRestoreInProgress = true;
+    emit sessionRestoreStarted();
     const QByteArray restorePath = pathBytes;
     const QByteArray restorePassphrase = m_storagePassphrase;
 
