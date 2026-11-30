@@ -3569,7 +3569,7 @@ Item {
     }
 
 
-    // Ubuntu Touch uses Content Hub; desktop uses a native multi-file dialog.
+    // Ubuntu Touch uses Content Hub; Linux desktop uses the XDG portal chooser.
     Loader {
         id: ubuntuContentTransferLoader
         anchors.fill: parent
