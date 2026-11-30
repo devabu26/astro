@@ -172,21 +172,12 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         return;
     }
 
-    char *error = nullptr;
-    AstroStorageManager *storage = astro_storage_open(
-        pathBytes.constData(), passphraseBytes.constData(), &error
-    );
-    if (!storage) {
-        QString message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not open encrypted storage");
-        if (error)
-            astro_string_free(error);
-        passphraseBytes.fill('\0');
-        emit storageFailed(message);
-        return;
-    }
-    astro_storage_close(storage);
+    // Do not open and immediately close a second set of encrypted SQLite
+    // stores here. MatrixClientManager opens the correct persistent store
+    // during session restoration (or login). This preflight used to open four
+    // SQLite databases in the application data root even for version-3
+    // sessions whose actual store lives under matrix-stores/<store_id>, adding
+    // avoidable work before the cached room list could be displayed.
 
     // Load Astro's encrypted display-only room snapshot before Matrix SDK
     // restoration. The snapshot is independent of the SDK's SQLite store.
@@ -226,6 +217,8 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         emit roomCacheLoaded(snapshot);
     } else if (cachedJson) {
         astro_string_free(cachedJson);
+    } else {
+        qInfo() << "ASTRO_STARTUP_CACHE: no saved room snapshot is available";
     }
 
     // MatrixClientManager remains owned and used by this worker thread.
