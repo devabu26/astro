@@ -1,7 +1,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.3
-import Ubuntu.Content 1.1
+import QtQuick.Dialogs 1.2
 
 Flickable {
     id: root
@@ -37,6 +37,7 @@ Flickable {
     property var keyTransfer: null
     property string keyExportPath: ""
     property string keyImportUrl: ""
+    property bool keyExportUsingDesktopDialog: false
     property bool keyExportDialogVisible: false
     property bool keyImportDialogVisible: false
     property bool keyImportPickerVisible: false
@@ -49,6 +50,11 @@ Flickable {
     property string devicePendingRevocationName: ""
     property bool deviceRevocationInProgress: false
     property string deviceRevocationError: ""
+
+    function prepareKeyImportDialog() {
+        keyImportPassword.text = ""
+        keyImportDialogVisible = true
+    }
 
     function refreshDevices() {
         if (!backend)
@@ -448,7 +454,14 @@ Flickable {
                                         text: "Import encryption data"
                                         color: root.primaryButtonColor
                                         enabled: !root.keyTransferBusy
-                                        onClicked: { root.keyTransferError = ""; root.keyTransferMessage = ""; root.keyImportPickerVisible = true }
+                                        onClicked: {
+                                            root.keyTransferError = ""
+                                            root.keyTransferMessage = ""
+                                            if (typeof astroDesktopBuild !== "undefined" && astroDesktopBuild)
+                                                keyImportFileDialog.open()
+                                            else
+                                                root.keyImportPickerVisible = true
+                                        }
                                     }
                                     Button {
                                         width: parent.width
@@ -456,12 +469,20 @@ Flickable {
                                         color: root.secondaryButtonColor
                                         enabled: !root.keyTransferBusy
                                         onClicked: {
-                                            root.keyExportPath = root.backend ? root.backend.matrixRoomKeyExportPath() : ""
                                             root.keyTransferError = ""
+                                            root.keyTransferMessage = ""
                                             keyExportPassword.text = ""
                                             keyExportPasswordConfirm.text = ""
-                                            root.keyExportDialogVisible = root.keyExportPath !== ""
-                                            if (root.keyExportPath === "") root.keyTransferError = "Could not prepare an export file location."
+                                            root.keyExportUsingDesktopDialog =
+                                                typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+                                            if (root.keyExportUsingDesktopDialog) {
+                                                keyExportFileDialog.open()
+                                            } else {
+                                                root.keyExportPath = root.backend ? root.backend.matrixRoomKeyExportPath() : ""
+                                                root.keyExportDialogVisible = root.keyExportPath !== ""
+                                                if (root.keyExportPath === "")
+                                                    root.keyTransferError = "Could not prepare an export file location."
+                                            }
                                         }
                                     }
                                     Text {
@@ -1094,80 +1115,43 @@ Flickable {
         }
     }
 
-    ContentPeerPicker {
-        id: keyImportPeerPicker
+    // Ubuntu Touch's Content Hub is loaded only on that platform. The
+    // desktop build uses native file dialogs below instead.
+    Loader {
+        id: ubuntuContentTransferLoader
         anchors.fill: parent
-        visible: root.keyImportPickerVisible
+        active: !(typeof astroDesktopBuild !== "undefined" && astroDesktopBuild)
+        source: "UbuntuContentTransfer.qml"
         z: 300
-        showTitle: true
-        headerText: "Import Matrix encryption data"
-        contentType: ContentType.Documents
-        handler: ContentHandler.Source
-        onPeerSelected: {
-            peer.selectionType = ContentTransfer.Single
-            root.keyTransfer = peer.request()
-            root.keyImportPickerVisible = false
-        }
-        onCancelPressed: root.keyImportPickerVisible = false
+        onLoaded: item.page = root
     }
 
-    ContentPeerPicker {
-        id: keyExportPeerPicker
-        anchors.fill: parent
-        visible: root.keyExportPickerVisible
-        z: 300
-        showTitle: true
-        headerText: "Save Matrix encryption data"
-        contentType: ContentType.All
-        handler: ContentHandler.Destination
-        onPeerSelected: {
-            peer.selectionType = ContentTransfer.Single
-            root.keyTransfer = peer.request()
-            root.keyExportPickerVisible = false
-        }
-        onCancelPressed: {
-            root.keyExportPickerVisible = false
-            if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+    FileDialog {
+        id: keyImportFileDialog
+        title: "Import Matrix encryption data"
+        nameFilters: ["Matrix encryption data (*.txt)", "All files (*)"]
+        selectExisting: true
+        onAccepted: {
+            root.keyImportUrl = fileUrl.toString()
+            root.prepareKeyImportDialog()
         }
     }
 
-    ContentTransferHint {
-        anchors.fill: parent
-        activeTransfer: root.keyTransfer
-        z: 310
-    }
-
-    Component { id: keyExportContentItem; ContentItem {} }
-
-    Connections {
-        target: root.keyTransfer
-        onStateChanged: {
-            if (!root.keyTransfer) return
-            if (root.keyTransfer.direction === ContentTransfer.Import && root.keyTransfer.state === ContentTransfer.Charged) {
-                var items = root.keyTransfer.items
-                if (!items || items.length === 0) {
-                    root.keyTransferError = "No encryption-data file was selected."
-                    root.keyTransfer.finalize()
-                    root.keyTransfer = null
-                    return
-                }
-                root.keyImportUrl = items[0].url.toString()
-                keyImportPassword.text = ""
-                root.keyImportDialogVisible = true
-            } else if (root.keyTransfer.direction === ContentTransfer.Export && root.keyTransfer.state === ContentTransfer.InProgress) {
-                root.keyTransfer.items = [keyExportContentItem.createObject(root, { "url": "file://" + root.keyExportPath })]
-                root.keyTransfer.state = ContentTransfer.Charged
-            } else if (root.keyTransfer.state === ContentTransfer.Collected) {
-                root.keyTransfer.finalize()
-                root.keyTransfer = null
-                root.keyTransferBusy = false
-                root.keyTransferMessage = "Encryption data exported successfully."
-                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
-            } else if (root.keyTransfer.state === ContentTransfer.Aborted) {
-                root.keyTransfer = null
-                root.keyTransferBusy = false
-                if (root.backend) root.backend.cleanupMatrixRoomKeyExport(root.keyExportPath)
+    FileDialog {
+        id: keyExportFileDialog
+        title: "Save Matrix encryption data"
+        nameFilters: ["Matrix encryption data (*.txt)", "All files (*)"]
+        selectExisting: false
+        defaultSuffix: "txt"
+        onAccepted: {
+            root.keyExportPath = fileUrl.toLocalFile()
+            if (root.keyExportPath === "") {
+                root.keyTransferError = "The selected export location is not a local file."
+                return
             }
+            keyExportPassword.text = ""
+            keyExportPasswordConfirm.text = ""
+            root.keyExportDialogVisible = true
         }
     }
 
@@ -1182,8 +1166,12 @@ Flickable {
             }
             root.keyTransferError = ""
             root.keyExportDialogVisible = false
-            root.keyExportPickerVisible = true
-            root.keyTransferMessage = "Choose where to save the encrypted key file."
+            if (root.keyExportUsingDesktopDialog) {
+                root.keyTransferMessage = "Encrypted room-key data exported successfully."
+            } else {
+                root.keyExportPickerVisible = true
+                root.keyTransferMessage = "Choose where to save the encrypted key file."
+            }
         }
         onMatrixRoomKeysImported: {
             root.keyTransferBusy = false
