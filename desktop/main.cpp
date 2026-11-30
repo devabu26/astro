@@ -1,0 +1,39 @@
+#include <QCoreApplication>
+#include <QDebug>
+#include <QDir>
+#include <QFileInfo>
+#include <QGuiApplication>
+#include <QQmlApplicationEngine>
+#include <QUrl>
+
+int main(int argc, char *argv[])
+{
+    QGuiApplication app(argc, argv);
+    QCoreApplication::setApplicationName(QStringLiteral("Astro"));
+    QCoreApplication::setOrganizationName(QStringLiteral("Astro"));
+
+    const QString appDir = QCoreApplication::applicationDirPath();
+    const QString qmlDir = QDir::cleanPath(
+        appDir + QStringLiteral("/../share/astro/qml")
+    );
+    const QString qtImportDir = QDir::cleanPath(
+        appDir + QStringLiteral("/../@CMAKE_INSTALL_LIBDIR@/qt5/qml")
+    );
+
+    QQmlApplicationEngine engine;
+    engine.addImportPath(qtImportDir);
+
+    const QString mainQml = qmlDir + QStringLiteral("/Main.qml");
+    if (!QFileInfo::exists(mainQml)) {
+        qCritical() << "Astro: QML entry point not found:" << mainQml;
+        return 1;
+    }
+
+    engine.load(QUrl::fromLocalFile(mainQml));
+    if (engine.rootObjects().isEmpty()) {
+        qCritical() << "Astro: could not load the application interface";
+        return 1;
+    }
+
+    return app.exec();
+}
