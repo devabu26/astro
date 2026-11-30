@@ -8,36 +8,36 @@ Item {
         ContentPeerPicker {
             id: videoExportPeerPicker
     
-            parent: root.fullscreenHost && root.fullscreenHost.visible
-                    ? root.fullscreenHost
-                    : (root.fullscreenHost ? root.fullscreenHost.parent : root)
+            parent: owner.fullscreenHost && owner.fullscreenHost.visible
+                    ? owner.fullscreenHost
+                    : (owner.fullscreenHost ? owner.fullscreenHost.parent : root)
             anchors.fill: parent
             z: 20
-            visible: root.destinationPickerOpen
+            visible: owner.destinationPickerOpen
     
             contentType: ContentType.All
             handler: ContentHandler.Destination
     
             onPeerSelected: {
                 peer.selectionType = ContentTransfer.Single
-                root.activeTransfer = peer.request()
+                owner.activeTransfer = peer.request()
     
-                if (!root.activeTransfer) {
-                    root.exportStatus = "Could not start file transfer"
-                    root.exporting = false
-                    root.destinationPickerOpen = false
-                    root.pendingExportUrl = ""
+                if (!owner.activeTransfer) {
+                    owner.exportStatus = "Could not start file transfer"
+                    owner.exporting = false
+                    owner.destinationPickerOpen = false
+                    owner.pendingExportUrl = ""
                     return
                 }
     
-                root.exportStatus = "Preparing video transfer…"
+                owner.exportStatus = "Preparing video transfer…"
             }
     
             onCancelPressed: {
-                root.destinationPickerOpen = false
-                root.exporting = false
-                root.pendingExportUrl = ""
-                root.exportStatus = ""
+                owner.destinationPickerOpen = false
+                owner.exporting = false
+                owner.pendingExportUrl = ""
+                owner.exportStatus = ""
             }
         }
     
@@ -47,52 +47,52 @@ Item {
         }
     
         Connections {
-            target: root.activeTransfer
+            target: owner.activeTransfer
     
             onStateChanged: {
-                var transfer = root.activeTransfer
+                var transfer = owner.activeTransfer
     
                 if (!transfer)
                     return
     
                 if (transfer.state === ContentTransfer.InProgress) {
                     var item = videoExportContentItemComponent.createObject(
-                        root, { "url": root.pendingExportUrl }
+                        root, { "url": owner.pendingExportUrl }
                     )
     
                     if (!item) {
-                        root.exportStatus = "Could not prepare the video"
+                        owner.exportStatus = "Could not prepare the video"
                         transfer.state = ContentTransfer.Aborted
                         return
                     }
     
                     transfer.items = [item]
                     transfer.state = ContentTransfer.Charged
-                    root.exportStatus = "Sending video to Files…"
+                    owner.exportStatus = "Sending video to Files…"
                 }
                 else if (transfer.state === ContentTransfer.Collected) {
                     console.log("Astro: Video Content Hub transfer collected")
                     console.log("Astro: Waiting for Files to finish handling the video")
-                    root.exportStatus = "Waiting for Files to finish saving the video…"
+                    owner.exportStatus = "Waiting for Files to finish saving the video…"
                 }
                 else if (transfer.state === ContentTransfer.Aborted) {
                     transfer.finalize()
-                    root.activeTransfer = null
-                    root.exporting = false
-                    root.pendingExportUrl = ""
-                    root.destinationPickerOpen = false
-                    root.exportStatus = "Video transfer failed or was cancelled"
+                    owner.activeTransfer = null
+                    owner.exporting = false
+                    owner.pendingExportUrl = ""
+                    owner.destinationPickerOpen = false
+                    owner.exportStatus = "Video transfer failed or was cancelled"
                 }
             }
         }
     
         ContentTransferHint {
-            parent: root.fullscreenHost && root.fullscreenHost.visible
-                    ? root.fullscreenHost
-                    : (root.fullscreenHost ? root.fullscreenHost.parent : root)
+            parent: owner.fullscreenHost && owner.fullscreenHost.visible
+                    ? owner.fullscreenHost
+                    : (owner.fullscreenHost ? owner.fullscreenHost.parent : root)
             anchors.fill: parent
             z: 30
-            activeTransfer: root.activeTransfer
+            activeTransfer: owner.activeTransfer
         }
     
     
