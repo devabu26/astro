@@ -23,13 +23,13 @@ Item {
         clip: true
 
         Repeater {
-            model: 36
+            model: 30
 
             delegate: Item {
                 id: snowflake
 
                 property real phase: (index * 0.61803398875) % 1
-                property real startX: ((index * 37 + 11) % 100) / 100
+                property real startX: Math.random()
                                       * Math.max(0, root.width - width)
                 property real drift: ((index % 5) - 2) * units.gu(1.1)
                 property real flakeSize: units.gu(0.8 + (index % 4) * 0.22)
@@ -38,9 +38,10 @@ Item {
                 width: flakeSize * 1.8
                 height: flakeSize * 1.8
                 x: startX
-                // Every flake begins fully above the viewport. Staggering is
-                // handled by the animation delay, never by placing flakes onscreen.
-                y: -height
+                // Distribute the initial field randomly over the full screen
+                // height, from just above the top edge to the top boundary.
+                // Each flake then falls continuously to below the bottom edge.
+                y: -Math.random() * Math.max(0, root.height)
 
                 Text {
                     anchors.centerIn: parent
@@ -64,9 +65,9 @@ Item {
                         NumberAnimation {
                             target: snowflake
                             property: "y"
-                            // Always animate downward from the flake's current
-                            // position; this prevents a reverse/upward first segment.
-                            from: -snowflake.height
+                            // Continue downward from the random startup position
+                            // and travel fully beyond the bottom before recycling.
+                            from: snowflake.y
                             to: root.height + snowflake.height
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
