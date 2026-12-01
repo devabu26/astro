@@ -1,6 +1,7 @@
 
 
 #include "Backend.h"
+#include "NetworkDiagnostics.h"
 #include "NativeAalCamera.h"
 #include "StorageWorker/StorageWorker.h"
 #include "notifications/NotificationManager.h"
@@ -66,6 +67,7 @@ Backend::Backend(QObject *parent)
     }
 
     m_notificationManager = new NotificationManager(this);
+    m_networkDiagnostics = new NetworkDiagnostics(this);
 
     m_nativeRtcCamera = new NativeAalCamera(this);
     connect(
