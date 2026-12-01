@@ -1722,23 +1722,27 @@ Item {
                         color: root.muted ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#8A5555") : (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43")
                         opacity: root.callActive ? 1 : 0.4
 
-                        // Voice-reactive halo. Its size follows LiveKit's local
-                        // microphone level; it is subtle while silent and hidden when muted.
+                        // Voice-reactive halo. Active-speaker transitions are
+                        // delivered by LiveKit and the sampled level controls its size.
+                        // Keep a clearly visible idle outline while connected, then
+                        // expand and brighten it when this participant is speaking.
                         Rectangle {
-                            width: units.gu(3.2) +
-                                   units.gu(1.8) * root.localAudioLevel
+                            width: units.gu(3.8) +
+                                   units.gu(2.0) * Math.max(
+                                       root.localAudioLevel,
+                                       root.localSpeaking ? 0.35 : 0
+                                   )
                             height: width
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: units.gu(0.2)
+                            anchors.centerIn: parent
                             radius: width / 2
                             color: "transparent"
-                            border.width: units.gu(0.18)
+                            border.width: units.gu(0.24)
                             border.color: root.themeManager
                                 ? root.themeManager.values["call.success_bright"]
                                 : "#8DE0AD"
                             opacity: root.muted || !root.callActive
                                 ? 0
-                                : root.localSpeaking ? 0.9 : 0.2
+                                : root.localSpeaking ? 1.0 : 0.32
 
                             Behavior on width {
                                 NumberAnimation {
@@ -1769,8 +1773,16 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.muted ? "Muted" : "Mic"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                text: root.muted
+                                    ? "Muted"
+                                    : root.localSpeaking ? "Speaking" : "Mic"
+                                color: root.localSpeaking && !root.muted
+                                    ? (root.themeManager
+                                       ? root.themeManager.values["call.success_bright"]
+                                       : "#8DE0AD")
+                                    : (root.themeManager
+                                       ? root.themeManager.values["text.primary"]
+                                       : "white")
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
