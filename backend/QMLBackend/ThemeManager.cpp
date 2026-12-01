@@ -7,6 +7,7 @@
 #include <QDebug>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSaveFile>
 #include <QTextStream>
 #include <QRandomGenerator>
 #include <QUrl>
@@ -382,6 +383,47 @@ ThemeManager::ThemeManager(QObject *parent)
     setDefaults();
 }
 
+void ThemeManager::updateLauncherIcon()
+{
+    const QString dataPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dataPath.isEmpty()) {
+        qWarning() << "ASTRO_THEME: cannot resolve writable launcher icon directory";
+        return;
+    }
+
+    QDir directory(dataPath);
+    if (!directory.mkpath(QStringLiteral("."))) {
+        qWarning() << "ASTRO_THEME: cannot create launcher icon directory:" << dataPath;
+        return;
+    }
+
+    const QString artworkName = m_themeId == QStringLiteral("christmas")
+        ? QStringLiteral("../xmas.svg")
+        : QStringLiteral("../logo.svg");
+    const QString sourcePath = QDir(m_themeDirectory).filePath(artworkName);
+    QFile source(sourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_THEME: cannot read launcher artwork:" << sourcePath
+                   << source.errorString();
+        return;
+    }
+
+    const QByteArray artwork = source.readAll();
+    QSaveFile destination(directory.filePath(QStringLiteral("launcher-icon.svg")));
+    if (!destination.open(QIODevice::WriteOnly) ||
+        destination.write(artwork) != artwork.size() ||
+        !destination.commit()) {
+        qWarning() << "ASTRO_THEME: cannot update launcher icon:"
+                   << destination.fileName() << destination.errorString();
+        destination.cancelWriting();
+        return;
+    }
+
+    qInfo() << "ASTRO_THEME: updated launcher icon for theme" << m_themeId
+            << "at" << destination.fileName();
+}
+
 void ThemeManager::setDefaults()
 {
     m_values = defaultThemeValues();
@@ -462,6 +504,7 @@ void ThemeManager::setThemeDirectory(const QUrl &url)
 
     if (desiredId.isEmpty() || !selectTheme(desiredId)) {
         setDefaults();
+        updateLauncherIcon();
         emit themeChanged();
     }
 }
@@ -555,6 +598,7 @@ bool ThemeManager::selectTheme(const QString &id)
 
     m_themeId = actualThemeId;
     m_randomThemeEnabled = randomSelection;
+    updateLauncherIcon();
 
     const QString settingsPath = themeSettingsFilePath();
     if (settingsPath.isEmpty()) {
