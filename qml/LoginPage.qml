@@ -244,29 +244,30 @@ Item {
                     text: "✦"
                     color: (root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#80B9E8")
                     font.pixelSize: units.gu(8 * root.themeTextScale)
+                    // Sakura's star gently recedes into the page background.
+                    // This is deliberately a one-way fade: it never brightens
+                    // again and settles at a visible, low-opacity level.
                     opacity: root.themeManager &&
                              root.themeManager.values["login.logo_fade"] === "pulse"
                              ? 0.42 : 1.0
 
-                    SequentialAnimation {
-                        running: root.visible &&
-                                 root.themeManager &&
-                                 root.themeManager.values["login.logo_fade"] === "pulse"
-                        loops: Animation.Infinite
-                        NumberAnimation {
-                            target: welcomeLogo
-                            property: "opacity"
-                            to: 1.0
-                            duration: 1800
-                            easing.type: Easing.InOutSine
+                    Component.onCompleted: {
+                        if (root.themeManager &&
+                            root.themeManager.values["login.logo_fade"] === "pulse") {
+                            Qt.callLater(function() {
+                                welcomeLogoFade.start()
+                            })
                         }
-                        NumberAnimation {
-                            target: welcomeLogo
-                            property: "opacity"
-                            to: 0.42
-                            duration: 1800
-                            easing.type: Easing.InOutSine
-                        }
+                    }
+
+                    NumberAnimation {
+                        id: welcomeLogoFade
+                        target: welcomeLogo
+                        property: "opacity"
+                        from: 0.42
+                        to: 0.18
+                        duration: 7000
+                        easing.type: Easing.InQuad
                     }
                 }
 
