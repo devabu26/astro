@@ -297,7 +297,7 @@ Rectangle {
                     continue
                 var fileName = String(file.name)
                 var format = String(file.format || "").toLowerCase()
-                if (!/\\.gif$/i.test(fileName) && format.indexOf("gif") < 0)
+                if (!/\.gif$/i.test(fileName) && format.indexOf("gif") < 0)
                     continue
                 if (fileName.indexOf("__") === 0)
                     continue
@@ -371,8 +371,8 @@ Rectangle {
     function requestInternetArchive(query, serial) {
         // Search is deliberately capped at 12 items to keep the prototype's
         // metadata fan-out modest on mobile connections.
-        var lucenePhrase = String(query).replace(/\\\\/g, "\\\\\\\\").replace(/"/g, '\\"')
-        var searchQuery = '"' + lucenePhrase + '" AND format:GIF'
+        var searchTerms = String(query).replace(/"/g, " ").trim()
+        var searchQuery = searchTerms + " AND format:GIF"
         var url = "https://archive.org/advancedsearch.php?q=" +
                   encodeURIComponent(searchQuery) +
                   "&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=rights&fl[]=licenseurl" +
