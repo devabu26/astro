@@ -63,7 +63,8 @@ Item {
                         NumberAnimation {
                             target: snowflake
                             property: "y"
-                            from: -snowflake.height
+                            // Continue from the staggered initial Y position;
+                            // forcing -height here makes every flake jump to the top.
                             to: root.height + snowflake.height
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
