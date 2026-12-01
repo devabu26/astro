@@ -56,14 +56,14 @@ Rectangle {
         // The SDK keeps a typing notice alive for four seconds and throttles
         // repeated true calls. Calling this on input changes lets the SDK
         // refresh during long typing sessions without flooding the server.
-        root.typingIdleTimer.restart()
+        typingIdleTimer.restart()
         if (!root.typingNoticeActive)
             root.typingNoticeActive = true
         root.typingChanged(true)
     }
 
     function stopTypingNotice() {
-        root.typingIdleTimer.stop()
+        typingIdleTimer.stop()
         if (!root.typingNoticeActive)
             return
         root.typingNoticeActive = false
