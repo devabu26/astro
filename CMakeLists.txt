@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.2.5 LANGUAGES C CXX)
+project(astro VERSION 1.2.6 LANGUAGES C CXX)
 
 # Automatically create moc files
 find_package(PkgConfig REQUIRED)
