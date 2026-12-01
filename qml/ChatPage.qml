@@ -15,6 +15,7 @@ Item {
     // =========================================================
 
     property var backend
+    property var mediaPreferences
     property bool roomAvatarRequestsEnabled: true
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: ChatPage themeManager:",
@@ -1717,6 +1718,7 @@ function loadRooms(json, finished) {
 
                 backend: root.backend
                 themeManager: root.themeManager
+                mediaPreferences: root.mediaPreferences
                 roomId: root.selectedRoomId
                 roomName: root.selectedRoom
                 avatarUrl: root.selectedRoomAvatarUrl
