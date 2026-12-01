@@ -276,14 +276,14 @@ Rectangle {
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
-                    Image {
+                    AnimatedImage {
                         width: parent.width
                         height: units.gu(9)
                         source: preview
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        animated: true
                         cache: false
+                        playing: true
                     }
                     Text {
                         width: parent.width - units.gu(1)
