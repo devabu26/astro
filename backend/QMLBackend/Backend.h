@@ -14,6 +14,7 @@ class QImage;
 class StorageWorker;
 class NotificationManager;
 class NetworkDiagnostics;
+class QNetworkAccessManager;
 
 class Backend : public QObject
 {
@@ -194,6 +195,11 @@ public:
     void processRtcCameraFrame(const QString &roomId, const QVideoFrame &frame);
     Q_INVOKABLE void processRtcCameraImage(const QString &roomId, const QImage &image);
 
+    Q_INVOKABLE void downloadGif(
+        const QString &requestKey,
+        const QString &url,
+        const QString &fileName
+    );
     Q_INVOKABLE void sendRoomAttachment(
         const QString &requestKey,
         const QString &roomId,
@@ -467,6 +473,12 @@ signals:
         const QString &error
     );
 
+    void gifDownloadFinished(
+        const QString &requestKey,
+        const QString &fileUrl,
+        const QString &error
+    );
+
     // ---------------------------------------------------------
     // Requests sent to StorageWorker
     // ---------------------------------------------------------
@@ -640,6 +652,7 @@ private:
     StorageWorker *m_storageWorker = nullptr;
     NotificationManager *m_notificationManager = nullptr;
     NetworkDiagnostics *m_networkDiagnostics = nullptr;
+    QNetworkAccessManager *m_gifNetworkAccessManager = nullptr;
 
     // Direct libhybris preview callbacks remain independent of Qt Quick.
     NativeAalCamera *m_nativeRtcCamera = nullptr;
