@@ -14,13 +14,15 @@ Rectangle {
 
     height: inputFrame.height + units.gu(3) +
             (root.statusText !== "" ? units.gu(2.5) : 0) +
-            (root.contextLabel !== "" ? units.gu(2.5) : 0)
+            (root.contextLabel !== "" ? units.gu(2.5) : 0) +
+            (root.typingText !== "" ? units.gu(2.5) : 0)
     color: root.composerBackground
 
     signal sendRequested(string message)
     signal attachRequested(string caption)
     signal emojiRequested()
     signal contextCancelRequested()
+    signal typingChanged(bool typing)
 
     property bool sending: false
     property bool pasteVisible: false
@@ -33,10 +35,40 @@ Rectangle {
     property string statusText: ""
     property string contextMode: ""
     property string contextLabel: ""
+    property string typingText: ""
+    property bool typingNoticeActive: false
 
     // Expose the plus button so RoomView can position its
     // unclipped attachment-menu overlay relative to it.
     property alias attachmentButtonItem: attachButton
+
+    function updateTypingActivity() {
+        var hasMessage = root.currentMessage().trim().length > 0 &&
+                         root.contextMode !== "edit" &&
+                         !root.sending &&
+                         !root.attachmentBusy
+
+        if (!hasMessage) {
+            root.stopTypingNotice()
+            return
+        }
+
+        // The SDK keeps a typing notice alive for four seconds and throttles
+        // repeated true calls. Calling this on input changes lets the SDK
+        // refresh during long typing sessions without flooding the server.
+        root.typingIdleTimer.restart()
+        if (!root.typingNoticeActive)
+            root.typingNoticeActive = true
+        root.typingChanged(true)
+    }
+
+    function stopTypingNotice() {
+        root.typingIdleTimer.stop()
+        if (!root.typingNoticeActive)
+            return
+        root.typingNoticeActive = false
+        root.typingChanged(false)
+    }
 
     function submitMessage() {
         var message = root.currentMessage().trim()
@@ -44,6 +76,7 @@ Rectangle {
         if (message === "" || root.sending || root.attachmentBusy)
             return
 
+        root.stopTypingNotice()
         root.sendRequested(message)
     }
 
@@ -92,6 +125,8 @@ Rectangle {
     }
 
     function clearInput() {
+        root.stopTypingNotice()
+
         // Cancel any active keyboard composition.
         Qt.inputMethod.reset()
 
@@ -110,6 +145,17 @@ Rectangle {
             messageInput.deselect()
         })
     }
+
+    Timer {
+        id: typingIdleTimer
+        interval: 4000
+        repeat: false
+        onTriggered: root.stopTypingNotice()
+    }
+
+    onContextModeChanged: root.updateTypingActivity()
+    onSendingChanged: root.updateTypingActivity()
+    onAttachmentBusyChanged: root.updateTypingActivity()
 
     Rectangle {
         id: inputFrame
@@ -202,6 +248,9 @@ Rectangle {
             verticalAlignment: TextEdit.AlignVCenter
             selectByMouse: true
             clip: true
+
+            onTextChanged: root.updateTypingActivity()
+            onPreeditTextChanged: root.updateTypingActivity()
 
             Keys.onReturnPressed: {
                 if (event.modifiers & Qt.ShiftModifier) {
@@ -415,6 +464,59 @@ Rectangle {
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
         visible: root.statusText !== ""
+    }
+
+    Item {
+        id: typingIndicator
+        anchors {
+            left: inputFrame.left
+            right: inputFrame.right
+            bottom: root.statusText !== ""
+                    ? attachmentStatusLabel.top
+                    : (root.contextLabel !== ""
+                       ? contextLabelText.top : inputFrame.top)
+            bottomMargin: units.gu(0.2)
+        }
+        height: units.gu(2.2)
+        visible: root.typingText !== ""
+
+        Row {
+            anchors.fill: parent
+            spacing: units.gu(0.35)
+
+            Text {
+                width: Math.max(0, parent.width - units.gu(3))
+                height: parent.height
+                text: root.typingText
+                color: root.themeManager
+                       ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                elide: Text.ElideRight
+                verticalAlignment: Text.AlignVCenter
+            }
+
+            Repeater {
+                model: 3
+                delegate: Rectangle {
+                    width: units.gu(0.55)
+                    height: width
+                    radius: width / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: root.themeManager
+                           ? root.themeManager.values["components.accent"] : "#A78BFA"
+                    opacity: 0.3
+
+                    SequentialAnimation on opacity {
+                        loops: Animation.Infinite
+                        PauseAnimation { duration: index * 160 }
+                        NumberAnimation { from: 0.3; to: 1; duration: 260 }
+                        NumberAnimation { from: 1; to: 0.3; duration: 360 }
+                        PauseAnimation { duration: (2 - index) * 160 }
+                    }
+                }
+            }
+        }
     }
 
     // Floating text-editing toolbar.

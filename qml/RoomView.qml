@@ -15,7 +15,61 @@ Item {
     property var rtcCallState: ({})
     property var rtcAudioState: ({})
 
+    // Room-scoped Matrix typing state.
+    property string typingRoomId: ""
+    property var typingUserIds: []
+
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
+    Component.onCompleted: root.updateRoomTypingSubscription()
+
+    function updateRoomTypingSubscription() {
+        if (!root.backend)
+            return
+
+        var targetRoomId = root.visible && root.roomId !== ""
+                ? root.roomId : ""
+        if (targetRoomId === root.typingRoomId)
+            return
+
+        // The worker stops the previous room's notice and drops its
+        // subscription before it starts watching the new room.
+        root.backend.watchRoomTyping(targetRoomId)
+        root.typingRoomId = targetRoomId
+        root.typingUserIds = []
+    }
+
+    function typingDisplayName(userId) {
+        var id = String(userId || "")
+        for (var i = 0; i < messageModel.count; ++i) {
+            var message = messageModel.get(i)
+            if (message.sender === id &&
+                message.senderDisplayName &&
+                message.senderDisplayName.length > 0) {
+                return message.senderDisplayName
+            }
+        }
+
+        if (id.charAt(0) === "@")
+            id = id.substring(1)
+        var colon = id.indexOf(":")
+        if (colon >= 0)
+            id = id.substring(0, colon)
+        if (id.length > 0)
+            return id.charAt(0).toUpperCase() + id.substring(1)
+        return "Someone"
+    }
+
+    function typingIndicatorText() {
+        var count = root.typingUserIds ? root.typingUserIds.length : 0
+        if (count === 0)
+            return ""
+        if (count === 1)
+            return root.typingDisplayName(root.typingUserIds[0]) + " is typing…"
+        if (count === 2)
+            return root.typingDisplayName(root.typingUserIds[0]) + " and " +
+                   root.typingDisplayName(root.typingUserIds[1]) + " are typing…"
+        return "Several people are typing…"
+    }
 
     // The participant/presence panel is transient UI. Never carry an
     // expanded panel into another room or leave it open after navigating
@@ -1150,6 +1204,10 @@ Item {
     // =====================================
 
     onVisibleChanged: {
+        if (!visible)
+            messageComposer.stopTypingNotice()
+        root.updateRoomTypingSubscription()
+
         console.log(
             "[AstroVideoDiag] RoomView visible changed:",
             visible,
@@ -1178,6 +1236,7 @@ Item {
         root.stopSharedVideo()
       messageModel.clear()
         messageComposer.clearInput()
+        root.updateRoomTypingSubscription()
         messageComposer.sending = false
         messageComposer.statusText = ""
         messageComposer.contextMode = ""
@@ -1213,6 +1272,12 @@ Item {
         // =====================================
         // Initial timeline response
         // =====================================
+
+        onMatrixTypingUsersChanged: {
+            if (roomId !== root.roomId)
+                return
+            root.typingUserIds = userIds || []
+        }
 
         onMatrixTimelineRetrieved: {
             if (roomId !== root.roomId)
@@ -2907,8 +2972,14 @@ Item {
                 MessageComposer {
                     id: messageComposer
                     themeManager: root.themeManager
+                    typingText: root.typingIndicatorText()
 
                     width: parent.width
+
+                    onTypingChanged: {
+                        if (root.backend && root.typingRoomId !== "")
+                            root.backend.setRoomTyping(root.typingRoomId, typing)
+                    }
 
                     onContextCancelRequested: {
                         contextMode = ""
