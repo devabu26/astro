@@ -1406,14 +1406,36 @@ function loadRooms(json, finished) {
                                             }
                                         }
 
+                                        // Give the glow its own larger bounds so the
+                                        // light can bloom beyond the bauble's silhouette.
                                         Glow {
-                                            anchors.fill: bauble
+                                            id: baubleGlow
+                                            x: bauble.x - units.gu(1.5)
+                                            y: bauble.y - units.gu(1.5)
+                                            width: bauble.width + units.gu(3)
+                                            height: bauble.height + units.gu(3)
+                                            z: -1
                                             source: bauble
-                                            radius: 7
-                                            samples: 17
-                                            spread: 0.28
+                                            radius: 18
+                                            samples: 33
+                                            spread: 0.38
                                             color: modelData.colour
-                                            opacity: 0.72
+                                            opacity: 0.78
+
+                                            SequentialAnimation on opacity {
+                                                running: christmasBaubles.visible
+                                                loops: Animation.Infinite
+                                                NumberAnimation {
+                                                    to: 0.98
+                                                    duration: 1900 + index * 170
+                                                    easing.type: Easing.InOutSine
+                                                }
+                                                NumberAnimation {
+                                                    to: 0.62
+                                                    duration: 1900 + index * 170
+                                                    easing.type: Easing.InOutSine
+                                                }
+                                            }
                                         }
                                     }
                                 }
