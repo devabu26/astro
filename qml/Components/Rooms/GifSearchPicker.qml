@@ -1,5 +1,6 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import Qt.labs.settings 1.0
 
 Rectangle {
     id: picker
@@ -15,6 +16,71 @@ Rectangle {
     property var failedSources: []
     signal gifSelected(string url, string title, string attribution)
     signal dismissed()
+    property bool showingRecent: false
+
+    Settings {
+        id: gifHistorySettings
+        property string recentGifsJson: "[]"
+    }
+
+    function loadRecentGifs() {
+        recentModel.clear()
+        try {
+            var saved = JSON.parse(gifHistorySettings.recentGifsJson || "[]")
+            if (!saved || !saved.length)
+                return
+            for (var i = 0; i < Math.min(saved.length, 30); ++i)
+                recentModel.append(saved[i])
+        } catch (e) {
+            console.warn("[AstroGIF] Could not read recent GIF history:", String(e))
+            gifHistorySettings.recentGifsJson = "[]"
+        }
+    }
+
+    function saveRecentGif(item) {
+        var entry = {
+            "url": String(item.url || ""),
+            "preview": String(item.preview || item.url || ""),
+            "title": String(item.title || "Animated GIF"),
+            "attribution": String(item.attribution || ""),
+            "license": String(item.license || "Licence details"),
+            "licenseUrl": String(item.licenseUrl || ""),
+            "pageUrl": String(item.pageUrl || ""),
+            "provider": String(item.provider || "GIF"),
+            "frameCount": Number(item.frameCount || 0)
+        }
+        if (entry.url === "")
+            return
+
+        var history = [entry]
+        for (var i = 0; i < recentModel.count; ++i) {
+            var existing = recentModel.get(i)
+            if (existing.url !== entry.url)
+                history.push({
+                    "url": existing.url,
+                    "preview": existing.preview,
+                    "title": existing.title,
+                    "attribution": existing.attribution,
+                    "license": existing.license,
+                    "licenseUrl": existing.licenseUrl,
+                    "pageUrl": existing.pageUrl,
+                    "provider": existing.provider,
+                    "frameCount": existing.frameCount
+                })
+            if (history.length >= 30)
+                break
+        }
+
+        recentModel.clear()
+        for (var j = 0; j < history.length; ++j)
+            recentModel.append(history[j])
+        gifHistorySettings.recentGifsJson = JSON.stringify(history)
+    }
+
+    function selectGif(item) {
+        saveRecentGif(item)
+        gifSelected(item.url, item.title, item.attribution)
+    }
 
     width: Math.min(units.gu(42), parent ? parent.width - units.gu(2) : units.gu(42))
     height: Math.min(units.gu(43), parent ? parent.height - units.gu(2) : units.gu(43))
@@ -594,6 +660,9 @@ Rectangle {
     }
 
     ListModel { id: resultsModel }
+    ListModel { id: recentModel }
+
+    Component.onCompleted: loadRecentGifs()
 
     // A short debounce avoids firing a network request for every keystroke,
     // while still making GIF search feel live as the user types.
@@ -613,16 +682,34 @@ Rectangle {
             width: parent.width
             height: units.gu(4)
             Text {
-                width: parent.width - units.gu(5)
+                width: parent.width - recentButton.width - units.gu(1)
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Find a GIF"
+                text: picker.showingRecent ? "Recently used GIFs" : "Find a GIF"
                 color: picker.themeManager ? picker.themeManager.values["emoji.primary_text"] : "white"
                 font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 font.bold: true
                 font.pixelSize: units.gu(1.8)
             }
             Text {
-                width: units.gu(5)
+                id: recentButton
+                width: units.gu(9)
+                height: parent.height
+                text: picker.showingRecent ? "Search" : "Recent (" + recentModel.count + ")"
+                color: picker.themeManager ? picker.themeManager.values["emoji.selected_text"] : "#FFFFFF"
+                font.pixelSize: units.gu(1.2)
+                horizontalAlignment: Text.AlignRight
+                verticalAlignment: Text.AlignVCenter
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        picker.showingRecent = !picker.showingRecent
+                        if (picker.showingRecent)
+                            picker.loadRecentGifs()
+                    }
+                }
+            }
+            Text {
+                width: units.gu(3)
                 height: parent.height
                 text: "×"
                 color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
@@ -636,6 +723,7 @@ Rectangle {
         Rectangle {
             width: parent.width
             height: units.gu(4)
+            visible: !picker.showingRecent
             radius: units.gu(1)
             color: picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744"
             Row {
@@ -696,10 +784,13 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2.5)
-            text: picker.loading ? "Searching " + picker.requestedSourceCount +
-                      (picker.requestedSourceCount === 1 ? " GIF source…" : " GIF sources…") :
-                  (picker.errorText !== "" ? picker.errorText :
-                   "Results from your enabled GIF sources appear together.")
+            text: picker.showingRecent
+                  ? (recentModel.count > 0 ? "Your 30 most recently selected GIFs." :
+                     "GIFs you select will appear here.")
+                  : (picker.loading ? "Searching " + picker.requestedSourceCount +
+                     (picker.requestedSourceCount === 1 ? " GIF source…" : " GIF sources…") :
+                     (picker.errorText !== "" ? picker.errorText :
+                      "Results from your enabled GIF sources appear together."))
             color: picker.errorText !== ""
                    ? (picker.themeManager ? picker.themeManager.values["components.warning"] : "#E7B45A")
                    : (picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
@@ -719,7 +810,7 @@ Rectangle {
             cacheBuffer: 0
             cellWidth: width / 2
             cellHeight: units.gu(13)
-            model: resultsModel
+            model: picker.showingRecent ? recentModel : resultsModel
             delegate: Rectangle {
                 id: gifResult
                 // Only animate the first visible row. Scrolling naturally moves
@@ -817,7 +908,17 @@ Rectangle {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: picker.gifSelected(url, title, attribution)
+                    onClicked: picker.selectGif({
+                        "url": url,
+                        "preview": preview,
+                        "title": title,
+                        "attribution": attribution,
+                        "license": license,
+                        "licenseUrl": licenseUrl,
+                        "pageUrl": pageUrl,
+                        "provider": provider,
+                        "frameCount": frameCount
+                    })
                 }
             }
         }
@@ -825,6 +926,7 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2)
+            visible: !picker.showingRecent
             text: "Sources: " + picker.enabledSourceNames()
             color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
             font.pixelSize: units.gu(1.05)
