@@ -26,6 +26,7 @@ Rectangle {
     signal typingChanged(bool typing)
 
     property bool sending: false
+    property bool gifSupportEnabled: true
     property bool pasteVisible: false
     property bool attachmentBusy: false
     property bool attachmentMenuVisible: false
@@ -364,7 +365,7 @@ Rectangle {
             width: units.gu(4)
             height: units.gu(4)
             radius: units.gu(1)
-            visible: root.inlineActionsAvailable
+            visible: root.inlineActionsAvailable && root.gifSupportEnabled
             color: gifButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
             Text {
                 anchors.centerIn: parent
