@@ -222,7 +222,7 @@ Rectangle {
             loading = false
             if (resultsModel.count === 0) {
                 errorText = failedSources.length === requestedSourceCount
-                        ? "All selected GIF sources are temporarily unavailable. Please try again."
+                        ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
                 errorText = "Some results could not be loaded; showing the available GIFs."
@@ -279,7 +279,7 @@ Rectangle {
             loading = false
             if (resultsModel.count === 0) {
                 errorText = failedSources.length === requestedSourceCount
-                        ? "All selected GIF sources are temporarily unavailable. Please try again."
+                        ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
                 errorText = "Some results could not be loaded; showing the available GIFs."
@@ -327,6 +327,15 @@ Rectangle {
 
     function requestGifs(query) {
         var q = String(query || "").trim()
+
+        // The search action also dismisses the on-screen keyboard, including
+        // when the user invokes it with an empty search field.
+        Qt.inputMethod.hide()
+
+        if (q.length === 0) {
+            errorText = ""
+            return
+        }
         if (q.length < 2) {
             errorText = "Enter at least two characters to search."
             return
@@ -367,6 +376,15 @@ Rectangle {
     }
 
     ListModel { id: resultsModel }
+
+    // A short debounce avoids firing a network request for every keystroke,
+    // while still making GIF search feel live as the user types.
+    Timer {
+        id: gifSearchTimer
+        interval: 350
+        repeat: false
+        onTriggered: picker.requestGifs(searchInput.text)
+    }
 
     Column {
         anchors.fill: parent
@@ -414,8 +432,23 @@ Rectangle {
                     font.pixelSize: units.gu(1.6)
                     verticalAlignment: TextInput.AlignVCenter
                     clip: true
-                    onTextChanged: picker.searchText = text
+                    onTextChanged: {
+                        picker.searchText = text
+                        picker.errorText = ""
+                        if (text.trim().length >= 2) {
+                            gifSearchTimer.restart()
+                        } else {
+                            gifSearchTimer.stop()
+                            // Invalidate older requests and clear stale results
+                            // when the query is shortened or erased.
+                            picker.requestSerial++
+                            picker.loading = false
+                            picker.pendingSourceRequests = 0
+                            resultsModel.clear()
+                        }
+                    }
                     Keys.onReturnPressed: picker.requestGifs(text)
+                    Keys.onEnterPressed: picker.requestGifs(text)
                     Text {
                         anchors.fill: parent
                         text: "Search GIFs"
