@@ -570,6 +570,8 @@ impl MatrixClientManager {
     /// and start continuous syncing if it is not already running.
 
     pub fn rooms_json(&mut self) -> Result<String, String> {
+        // Keep metadata enrichment gentle on mobile CPUs and the shared SQLite store.
+        const ROOM_SNAPSHOT_CONCURRENCY: usize = 2;
         if self.client.is_none() {
             return Err("No active Matrix session".to_string());
         }
@@ -609,7 +611,7 @@ impl MatrixClientManager {
 
                 Some((timestamp, ancestors))
             }))
-            .buffer_unordered(8)
+            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
             .collect::<Vec<_>>()
             .await;
 
@@ -642,7 +644,7 @@ impl MatrixClientManager {
                     }
                 })
             )
-            .buffer_unordered(8)
+            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
             .collect::<Vec<_>>()
             .await;
 
@@ -773,7 +775,7 @@ impl MatrixClientManager {
                     }
                 })
             )
-            .buffer_unordered(8)
+            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
             .collect::<Vec<_>>()
             .await;
 
