@@ -1,7 +1,7 @@
 [Desktop Entry]
 _Name=Astro
 Exec=qmlscene %U qml/Main.qml
-Icon=assets/logo.svg
+Icon=/home/phablet/.local/share/astro.madabu/launcher-icon.svg
 Terminal=false
 Type=Application
 X-Lomiri-Touch=true
