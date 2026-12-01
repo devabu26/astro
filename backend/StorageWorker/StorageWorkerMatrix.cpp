@@ -895,6 +895,35 @@ void StorageWorker::leaveMatrixRoom(const QString &roomId)
     }
 }
 
+void StorageWorker::inviteUserToRoom(const QString &roomId, const QString &userId)
+{
+    if (!m_matrixClient) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("No active Matrix session"));
+        return;
+    }
+    const QString trimmedUserId = userId.trimmed();
+    if (roomId.trimmed().isEmpty() || trimmedUserId.isEmpty()) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("Room ID and Matrix username are required"));
+        return;
+    }
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray userIdBytes = trimmedUserId.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_invite_user_to_room(
+        m_matrixClient, roomIdBytes.constData(), userIdBytes.constData(), &error
+    );
+    QString message;
+    if (error) {
+        message = QString::fromUtf8(error);
+        astro_string_free(error);
+    }
+    if (result == 1)
+        emit matrixRoomInviteFinished(roomId, trimmedUserId, QString());
+    else
+        emit matrixRoomInviteFinished(roomId, trimmedUserId,
+            message.isEmpty() ? QStringLiteral("Could not invite Matrix user") : message);
+}
+
 void StorageWorker::paginateRoomTimeline(const QString &roomId)
 {
     if (!m_matrixClient) {
