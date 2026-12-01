@@ -529,6 +529,17 @@ void Backend::createDirectChat(const QString &userId, bool encrypted)
 }
 
 
+void Backend::watchRoomTyping(const QString &roomId)
+{
+    if (m_storageReady) emit requestWatchRoomTyping(roomId);
+}
+
+void Backend::setRoomTyping(const QString &roomId, bool typing)
+{
+    if (m_storageReady && !roomId.isEmpty()) emit requestSetRoomTyping(roomId, typing);
+}
+
+
 void Backend::sendRoomMessage(
     const QString &roomId,
     const QString &message

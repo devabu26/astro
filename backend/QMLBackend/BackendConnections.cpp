@@ -499,6 +499,10 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    connect(this, &Backend::requestWatchRoomTyping, m_storageWorker, &StorageWorker::watchRoomTyping, Qt::QueuedConnection);
+    connect(this, &Backend::requestSetRoomTyping, m_storageWorker, &StorageWorker::setRoomTyping, Qt::QueuedConnection);
+    connect(m_storageWorker, &StorageWorker::matrixTypingUsersChanged, this, &Backend::matrixTypingUsersChanged);
+
     connect(
         this,
         &Backend::requestSendRoomMessage,

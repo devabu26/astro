@@ -5,6 +5,7 @@
 #include <memory>
 #include <atomic>
 #include <QString>
+#include <QStringList>
 #include <QByteArray>
 #include <QTimer>
 #include <QAtomicInt>
@@ -131,6 +132,9 @@ public slots:
     void paginateRoomTimeline(const QString &roomId);
     void markRoomAsRead(const QString &roomId);
     void sendRoomMessage(const QString &roomId, const QString &message);
+    void watchRoomTyping(const QString &roomId);
+    void setRoomTyping(const QString &roomId, bool typing);
+    void pollRoomTyping();
     void createDirectChat(const QString &userId, bool encrypted);
     void declineRtcCall(const QString &roomId, const QString &eventId);
     void acceptRtcCall(const QString &roomId);
@@ -326,6 +330,8 @@ signals:
         const QString &json,
         const QString &error
     );
+
+    void matrixTypingUsersChanged(const QString &roomId, const QStringList &userIds);
 
     void matrixMessageSent(
         const QString &roomId,
@@ -629,6 +635,9 @@ private:
 
     // Polls retained timeline subscriptions on this worker's thread.
     QTimer *m_timelinePollTimer = nullptr;
+    QTimer *m_typingPollTimer = nullptr;
+    QString m_typingRoomId;
+    QStringList m_lastTypingUsers;
     QTimer *m_rtcVideoPollTimer = nullptr;
     QTimer *m_rtcAudioPollTimer = nullptr;
     bool m_loggedFirstRemoteRtcFrame = false;

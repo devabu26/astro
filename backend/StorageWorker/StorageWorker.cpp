@@ -28,6 +28,11 @@ StorageWorker::StorageWorker(QObject *parent)
         &StorageWorker::pollRoomTimelineUpdates
     );
 
+    // Poll the retained ephemeral receiver on this worker thread.
+    m_typingPollTimer = new QTimer(this);
+    m_typingPollTimer->setInterval(500);
+    connect(m_typingPollTimer, &QTimer::timeout, this, &StorageWorker::pollRoomTyping);
+
     // Remote video is polled independently so timeline polling does not
     // cap incoming video refresh to its slower interval.
     m_rtcVideoPollTimer = new QTimer(this);
@@ -325,6 +330,8 @@ void StorageWorker::pollMatrixSessionRestore()
 
 void StorageWorker::closeStorage()
 {
+    if (!m_typingRoomId.isEmpty()) { setRoomTyping(m_typingRoomId, false); watchRoomTyping(QString()); }
+    if (m_typingPollTimer) m_typingPollTimer->stop();
     if (m_matrixRestorePollTimer)
         m_matrixRestorePollTimer->stop();
     m_matrixRestoreInProgress = false;
@@ -723,6 +730,7 @@ void StorageWorker::loginMatrix(
 
 void StorageWorker::logoutMatrix()
 {
+    if (!m_typingRoomId.isEmpty()) { setRoomTyping(m_typingRoomId, false); watchRoomTyping(QString()); }
     if (!m_matrixClient) {
         emit storageFailed(
             QStringLiteral("No Matrix session is active")

@@ -1447,6 +1447,78 @@ void StorageWorker::createDirectChat(
 }
 
 
+void StorageWorker::watchRoomTyping(const QString &roomId)
+{
+    if (roomId == m_typingRoomId) return;
+    if (m_matrixClient && !m_typingRoomId.isEmpty()) {
+        setRoomTyping(m_typingRoomId, false);
+        const QByteArray oldRoomBytes = m_typingRoomId.toUtf8();
+        char *error = nullptr;
+        astro_matrix_unsubscribe_room_typing(m_matrixClient, oldRoomBytes.constData(), &error);
+        if (error) astro_string_free(error);
+    }
+    m_typingRoomId.clear();
+    m_lastTypingUsers.clear();
+    if (m_typingPollTimer) m_typingPollTimer->stop();
+    if (roomId.isEmpty() || !m_matrixClient) {
+        emit matrixTypingUsersChanged(QString(), QStringList());
+        return;
+    }
+    const QByteArray roomBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_subscribe_room_typing(m_matrixClient, roomBytes.constData(), &error);
+    if (result < 0) {
+        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not subscribe to typing updates");
+        if (error) astro_string_free(error);
+        qWarning() << "ASTRO_TYPING:" << message;
+        emit matrixTypingUsersChanged(roomId, QStringList());
+        return;
+    }
+    if (error) astro_string_free(error);
+    m_typingRoomId = roomId;
+    if (m_typingPollTimer) m_typingPollTimer->start();
+    pollRoomTyping();
+}
+
+void StorageWorker::setRoomTyping(const QString &roomId, bool typing)
+{
+    if (!m_matrixClient || roomId.isEmpty() || roomId != m_typingRoomId) return;
+    const QByteArray roomBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_room_typing(m_matrixClient, roomBytes.constData(), typing ? 1 : 0, &error);
+    if (result < 0) {
+        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not update typing notice");
+        if (error) astro_string_free(error);
+        qWarning() << "ASTRO_TYPING:" << message;
+        return;
+    }
+    if (error) astro_string_free(error);
+}
+
+void StorageWorker::pollRoomTyping()
+{
+    if (!m_matrixClient || m_typingRoomId.isEmpty()) return;
+    const QByteArray roomBytes = m_typingRoomId.toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_poll_room_typing(m_matrixClient, roomBytes.constData(), &error);
+    if (!json) {
+        if (error) { qWarning() << "ASTRO_TYPING: poll failed:" << QString::fromUtf8(error); astro_string_free(error); }
+        return;
+    }
+    if (error) astro_string_free(error);
+    const QJsonDocument document = QJsonDocument::fromJson(QByteArray(json));
+    astro_string_free(json);
+    if (!document.isArray()) { qWarning() << "ASTRO_TYPING: invalid JSON from Rust"; return; }
+    QStringList users;
+    const QJsonArray array = document.array();
+    users.reserve(array.size());
+    for (const QJsonValue &value : array) if (value.isString()) users.append(value.toString());
+    if (users != m_lastTypingUsers) {
+        m_lastTypingUsers = users;
+        emit matrixTypingUsersChanged(m_typingRoomId, users);
+    }
+}
+
 void StorageWorker::sendRoomMessage(
     const QString &roomId,
     const QString &message

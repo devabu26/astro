@@ -884,6 +884,8 @@ pub struct MatrixClientManager {
     verification_sas_queue: Arc<Mutex<Vec<(String, SasVerification)>>>,
     active_verifications: HashMap<String, SasVerification>,
     last_verification_states: HashMap<String, String>,
+    typing_tasks: HashMap<String, tokio::task::JoinHandle<()>>,
+    typing_users: Arc<Mutex<HashMap<String, Vec<String>>>>,
 }
 
 struct LiveKitAudioSession {

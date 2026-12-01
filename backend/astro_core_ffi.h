@@ -110,6 +110,11 @@ char *astro_matrix_send_room_message(
     char **error_out
 );
 
+int32_t astro_matrix_subscribe_room_typing(AstroMatrixClient *handle, const char *room_id, char **error_out);
+int32_t astro_matrix_unsubscribe_room_typing(AstroMatrixClient *handle, const char *room_id, char **error_out);
+int32_t astro_matrix_set_room_typing(AstroMatrixClient *handle, const char *room_id, int32_t typing, char **error_out);
+char *astro_matrix_poll_room_typing(AstroMatrixClient *handle, const char *room_id, char **error_out);
+
 char *astro_matrix_send_room_attachment(
     AstroMatrixClient *handle,
     const char *room_id,

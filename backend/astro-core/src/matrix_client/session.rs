@@ -149,6 +149,8 @@ impl MatrixClientManager {
             verification_sas_queue: Arc::new(Mutex::new(Vec::new())),
             active_verifications: HashMap::new(),
             last_verification_states: HashMap::new(),
+            typing_tasks: HashMap::new(),
+            typing_users: Arc::new(Mutex::new(HashMap::new())),
             client: Some(client),
             utd_hook,
             rtc_livekit_audio_sessions: HashMap::new(),
@@ -398,6 +400,8 @@ impl MatrixClientManager {
 
     pub fn logout(&mut self) -> Result<(), String> {
         eprintln!("ASTRO DEBUG: Starting Matrix logout");
+        for (_, task) in self.typing_tasks.drain() { task.abort(); }
+        if let Ok(mut users) = self.typing_users.lock() { users.clear(); }
 
         // Stop MatrixRTC sticky-event syncing before logging out.
         if let Some(task) = self.rtc_sticky_task.take() {
