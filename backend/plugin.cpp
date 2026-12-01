@@ -112,7 +112,8 @@ void registerBundledMountainsOfChristmasFonts()
         const QString path = QStringLiteral(":/fonts/mountains-of-christmas/") + style + QStringLiteral(".ttf.b64");
         QFile source(path);
         if (!source.open(QIODevice::ReadOnly)) { qWarning() << "ASTRO_FONTS: missing" << path; continue; }
-        const QByteArray data = QByteArray::fromBase64(source.readAll());
+        // These bundled .b64-named resources contain raw TTF bytes, not Base64 text.
+        const QByteArray data = source.readAll();
         const int fontId = data.isEmpty() ? -1 : QFontDatabase::addApplicationFontFromData(data);
         if (fontId < 0) qWarning() << "ASTRO_FONTS: could not register" << style;
         else qInfo() << "ASTRO_FONTS: registered Mountains of Christmas" << style << QFontDatabase::applicationFontFamilies(fontId);
