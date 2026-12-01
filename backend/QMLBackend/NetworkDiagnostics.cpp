@@ -3,6 +3,13 @@
 #include <QDebug>
 #include <QSet>
 
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusServiceWatcher>
+#include <QDBusVariant>
+#endif
+
 NetworkDiagnostics::NetworkDiagnostics(QObject *parent)
     : QObject(parent)
 {
@@ -16,6 +23,29 @@ NetworkDiagnostics::NetworkDiagnostics(QObject *parent)
             this, &NetworkDiagnostics::refresh);
     connect(&m_manager, &QNetworkConfigurationManager::updateCompleted,
             this, &NetworkDiagnostics::refresh);
+
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    // Lomiri exposes authoritative system connectivity on the session bus.
+    // Qt's bearer backend is retained for transport details and as a fallback.
+    m_serviceWatcher = new QDBusServiceWatcher(
+        QStringLiteral("com.lomiri.connectivity1"),
+        QDBusConnection::sessionBus(),
+        QDBusServiceWatcher::WatchForOwnerChange,
+        this
+    );
+    connect(m_serviceWatcher, &QDBusServiceWatcher::serviceOwnerChanged,
+            this, &NetworkDiagnostics::refreshPlatformStatus);
+
+    QDBusConnection::sessionBus().connect(
+        QStringLiteral("com.lomiri.connectivity1"),
+        QStringLiteral("/com/lomiri/connectivity1/NetworkingStatus"),
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("PropertiesChanged"),
+        this,
+        SLOT(handlePlatformPropertiesChanged(QString,QVariantMap,QStringList))
+    );
+    refreshPlatformStatus();
+#endif
 
     refresh();
     // Ask the platform bearer backend for a fresh configuration snapshot.
@@ -42,6 +72,63 @@ QString NetworkDiagnostics::activeBearers() const
 {
     return m_activeBearers;
 }
+
+QString NetworkDiagnostics::platformStatus() const
+{
+    return m_platformStatus;
+}
+
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+void NetworkDiagnostics::refreshPlatformStatus()
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("com.lomiri.connectivity1"),
+        QStringLiteral("/com/lomiri/connectivity1/NetworkingStatus"),
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("Get")
+    );
+    message << QStringLiteral("com.lomiri.connectivity1.NetworkingStatus")
+            << QStringLiteral("Status");
+
+    const QDBusMessage reply =
+        QDBusConnection::sessionBus().call(message, QDBus::Block, 1000);
+
+    QString status = QStringLiteral("unavailable");
+    if (reply.type() == QDBusMessage::ReplyMessage
+        && !reply.arguments().isEmpty()) {
+        status = qvariant_cast<QDBusVariant>(
+            reply.arguments().constFirst()
+        ).variant().toString().toLower();
+    } else {
+        qWarning().noquote()
+            << "ASTRO_NETWORK_DIAGNOSTICS: Could not read Lomiri connectivity status:"
+            << reply.errorMessage();
+    }
+
+    if (status != QStringLiteral("online")
+        && status != QStringLiteral("connecting")
+        && status != QStringLiteral("offline")) {
+        status = QStringLiteral("unavailable");
+    }
+
+    if (m_platformStatus != status) {
+        m_platformStatus = status;
+        refresh();
+    }
+}
+
+void NetworkDiagnostics::handlePlatformPropertiesChanged(
+    const QString &interface,
+    const QVariantMap &changedProperties,
+    const QStringList &invalidatedProperties)
+{
+    Q_UNUSED(changedProperties)
+    Q_UNUSED(invalidatedProperties)
+
+    if (interface == QStringLiteral("com.lomiri.connectivity1.NetworkingStatus"))
+        refreshPlatformStatus();
+}
+#endif
 
 bool NetworkDiagnostics::isCellular(QNetworkConfiguration::BearerType type)
 {
@@ -87,7 +174,17 @@ QString NetworkDiagnostics::bearerName(QNetworkConfiguration::BearerType type)
 
 void NetworkDiagnostics::refresh()
 {
-    const bool online = m_manager.isOnline();
+    const bool bearerOnline = m_manager.isOnline();
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    const bool online = m_platformStatus == QStringLiteral("online")
+        ? true
+        : (m_platformStatus == QStringLiteral("offline")
+            || m_platformStatus == QStringLiteral("connecting")
+            ? false
+            : bearerOnline);
+#else
+    const bool online = bearerOnline;
+#endif
     const QNetworkConfiguration defaultConfig = m_manager.defaultConfiguration();
     const QList<QNetworkConfiguration> active =
         m_manager.allConfigurations(QNetworkConfiguration::Active);
@@ -169,10 +266,18 @@ void NetworkDiagnostics::refresh()
     const QString bearers = bearerList.isEmpty()
         ? QStringLiteral("none")
         : bearerList.join(QStringLiteral(", "));
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    const QString summary = QStringLiteral(
+        "Lomiri connectivity: status=%1; Qt bearer manager: bearerOnline=%2, default=%3, active=%4, configurations=%5"
+    ).arg(m_platformStatus,
+          bearerOnline ? QStringLiteral("yes") : QStringLiteral("no"),
+          defaultBearer, bearers, QString::number(active.size()));
+#else
     const QString summary = QStringLiteral(
         "Qt bearer manager: bearerOnline=%1, default=%2, active=%3, configurations=%4"
-    ).arg(online ? QStringLiteral("yes") : QStringLiteral("no"),
+    ).arg(bearerOnline ? QStringLiteral("yes") : QStringLiteral("no"),
           defaultBearer, bearers, QString::number(active.size()));
+#endif
 
     const bool changedState =
         m_networkAvailable != online ||

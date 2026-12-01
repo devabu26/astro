@@ -84,7 +84,13 @@ Flickable {
                 }
                 Text {
                     width: parent.width
-                    text: root.diagnostics ? "Detected connection: " + root.connectionLabel(root.diagnostics.connectionType) : "The network diagnostics service is not available."
+                    text: root.diagnostics
+                        ? "Detected connection: " + root.connectionLabel(root.diagnostics.connectionType)
+                          + (root.diagnostics.platformStatus
+                             && root.diagnostics.platformStatus !== "not-applicable"
+                             ? "\\nLomiri connectivity: " + root.diagnostics.platformStatus
+                             : "")
+                        : "The network diagnostics service is not available."
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
@@ -193,7 +199,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "This information is provided by Qt's network bearer manager. It reports the connection state visible to the application; it does not run a connectivity test or guarantee that a remote server is reachable."
+            text: "On Ubuntu Touch, overall Internet connectivity comes from Lomiri's system connectivity service. Qt bearer details are shown separately and may be unavailable on this platform. On desktop Linux, the Qt bearer manager remains the connectivity source."
             color: root.secondaryText
             font.family: root.fontFamily
             font.pixelSize: units.gu(root.smallSize)
