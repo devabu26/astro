@@ -165,7 +165,11 @@ Rectangle {
             right: sendButton.left
             leftMargin: units.gu(1.5)
             rightMargin: units.gu(1)
-            verticalCenter: parent.verticalCenter
+            // Keep the actual input bar pinned to the bottom edge. The
+            // composer grows upwards to make room for typing/context labels,
+            // so incoming typing notices never nudge the input controls.
+            bottom: parent.bottom
+            bottomMargin: units.gu(1.5)
         }
 
         height: messageInput.lineCount <= 1
@@ -602,7 +606,8 @@ Rectangle {
         anchors {
             right: parent.right
             rightMargin: units.gu(1.5)
-            verticalCenter: parent.verticalCenter
+            bottom: parent.bottom
+            bottomMargin: units.gu(1.5)
         }
 
         width: units.gu(6)
