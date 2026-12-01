@@ -1344,7 +1344,11 @@ function loadRooms(json, finished) {
                             id: chatMoreMenu
 
                             anchors {
-                                top: parent.bottom
+                                // chatNavigationControls starts immediately below
+                                // sidebarHeader. Anchor to its top so this menu
+                                // opens directly beneath the header actions,
+                                // beside the room sort dropdown.
+                                top: parent.top
                                 right: parent.right
                                 rightMargin: units.gu(1)
                             }
