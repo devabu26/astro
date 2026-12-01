@@ -1394,6 +1394,23 @@ impl MatrixClientManager {
                 .collect();
 
         for (room_id, session) in self.rtc_livekit_audio_sessions.iter_mut() {
+            // Report the local microphone's LiveKit audio level alongside the
+            // normal room events. This reuses the existing 100 ms RTC poll and
+            // keeps the QML speaking indicator tied to actual microphone input.
+            let local_participant = session.room.local_participant();
+            let local_audio_level = if session.muted {
+                0.0
+            } else {
+                local_participant.audio_level().clamp(0.0, 1.0)
+            };
+            updates.push(serde_json::json!({
+                "room_id": room_id,
+                "type": "local_audio_level",
+                "audio_level": local_audio_level,
+                "speaking": !session.muted && local_participant.is_speaking(),
+                "muted": session.muted
+            }));
+
             if let (Some(provider), Some(keys)) =
                 (session.e2ee_key_provider.as_ref(), e2ee_snapshots.get(room_id))
             {
