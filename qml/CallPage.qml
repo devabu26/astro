@@ -1764,9 +1764,21 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.muted ? "×" : "●"
+                                // Keep the microphone symbol visible at all times.
+                                // Mute state is shown with a slash overlay and the
+                                // label below, rather than replacing the mic glyph.
+                                text: "🎙"
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
+                            }
+
+                            Text {
+                                visible: root.muted
+                                anchors.centerIn: parent
+                                text: "╱"
+                                color: root.themeManager ? root.themeManager.values["call.danger_bright"] : "#FF8585"
+                                font.pixelSize: units.gu(3.2 * root.themeTextScale)
+                                font.bold: true
                             }
 
                             Text {
