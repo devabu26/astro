@@ -65,10 +65,11 @@ Item {
                         NumberAnimation {
                             target: snowflake
                             property: "y"
-                            // Continue downward from the random startup position
-                            // and travel fully beyond the bottom before recycling.
+                            // Use the clipped snowfall viewport itself as the
+                            // reference, and carry each flake well past its bottom
+                            // edge before the loop resets it above the screen.
                             from: snowflake.y
-                            to: root.height + snowflake.height
+                            to: snowfall.height + snowflake.height + units.gu(4)
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
                         }
