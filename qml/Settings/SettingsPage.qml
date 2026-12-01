@@ -11,6 +11,7 @@ Item {
     property var notificationPreferences
     property var loginAnimationPreferences
     property var generalPreferences
+    property var mediaPreferences
     signal backRequested()
 
     property string selectedCategory: ""
@@ -664,17 +665,192 @@ Item {
                             Column {
                                 id: mediaContent
                                 width: parent.width
-                                spacing: units.gu(1)
+                                spacing: units.gu(1.2)
 
-                            Text {
+                                Text {
+                                    width: parent.width
+                                    text: "GIF SUPPORT"
+                                    color: root.accentColor
+                                    font.family: root.themeFont
+                                    font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                                    font.bold: true
+                                }
 
-                                font.family: root.themeFont
-                                width: parent.width
-                                text: "Media, downloads and storage preferences will be added here when the functionality is implemented."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
-                                wrapMode: Text.WordWrap
-                            }
+                                Rectangle {
+                                    width: parent.width
+                                    height: units.gu(8)
+                                    radius: units.gu(1.2)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: units.gu(1.5)
+                                        spacing: units.gu(1)
+
+                                        Column {
+                                            width: parent.width - units.gu(9)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: units.gu(0.3)
+
+                                            Text {
+                                                width: parent.width
+                                                text: "Enable GIF support"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.bodyTextSize)
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                width: parent.width
+                                                text: "Show the GIF finder in chats and allow searching and sending animated GIFs."
+                                                color: root.secondaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.smallTextSize)
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: units.gu(5)
+                                            height: units.gu(3)
+                                            radius: units.gu(1.5)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            color: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
+                                                ? root.accentColor : root.raisedColor
+
+                                            Rectangle {
+                                                width: units.gu(2.2)
+                                                height: units.gu(2.2)
+                                                radius: width / 2
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                x: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
+                                                    ? parent.width - width - units.gu(0.4) : units.gu(0.4)
+                                                color: "#FFFFFF"
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                onClicked: {
+                                                    if (root.mediaPreferences)
+                                                        root.mediaPreferences.gifSupportEnabled =
+                                                            !root.mediaPreferences.gifSupportEnabled
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
+                                    text: "GIF SOURCES"
+                                    color: root.accentColor
+                                    font.family: root.themeFont
+                                    font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
+                                    text: "Choose which services appear in combined GIF searches. All are enabled by default."
+                                    color: root.secondaryText
+                                    font.family: root.themeFont
+                                    font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                Repeater {
+                                    model: [
+                                        { key: "gifWikimediaEnabled", name: "Wikimedia Commons", detail: "Openly licensed media from Wikimedia Commons." },
+                                        { key: "gifOpenverseEnabled", name: "Openverse", detail: "Searches openly licensed images and GIFs." },
+                                        { key: "gifCitiesEnabled", name: "GifCities", detail: "Archived GeoCities GIFs; reuse rights may vary." }
+                                    ]
+                                    delegate: Rectangle {
+                                        width: mediaContent.width
+                                        height: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled ? units.gu(7) : 0
+                                        visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
+                                        radius: units.gu(1)
+                                        color: root.themeManager
+                                            ? root.themeManager.values["background.surface"] : "#1B2935"
+                                        border.color: root.themeManager
+                                            ? root.themeManager.values["components.border"] : "#30414E"
+                                        border.width: units.gu(0.1)
+
+                                        Row {
+                                            anchors.fill: parent
+                                            anchors.margins: units.gu(1.2)
+                                            spacing: units.gu(1)
+
+                                            Column {
+                                                width: parent.width - units.gu(8)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                spacing: units.gu(0.2)
+                                                Text {
+                                                    width: parent.width
+                                                    text: modelData.name
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    font.bold: true
+                                                }
+                                                Text {
+                                                    width: parent.width
+                                                    text: modelData.detail
+                                                    color: root.secondaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.smallTextSize)
+                                                    wrapMode: Text.WordWrap
+                                                }
+                                            }
+
+                                            Rectangle {
+                                                width: units.gu(4)
+                                                height: units.gu(4)
+                                                radius: units.gu(0.7)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: root.mediaPreferences && root.mediaPreferences[modelData.key]
+                                                    ? root.accentColor : "transparent"
+                                                border.width: units.gu(0.2)
+                                                border.color: root.mediaPreferences && root.mediaPreferences[modelData.key]
+                                                    ? root.accentColor : root.secondaryText
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "✓"
+                                                    color: "#FFFFFF"
+                                                    font.pixelSize: units.gu(2.5)
+                                                    visible: root.mediaPreferences && root.mediaPreferences[modelData.key]
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    onClicked: {
+                                                        if (root.mediaPreferences)
+                                                            root.mediaPreferences[modelData.key] =
+                                                                !root.mediaPreferences[modelData.key]
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled &&
+                                        !root.mediaPreferences.gifWikimediaEnabled &&
+                                        !root.mediaPreferences.gifOpenverseEnabled &&
+                                        !root.mediaPreferences.gifCitiesEnabled
+                                    text: "Enable at least one GIF source to search for GIFs."
+                                    color: root.themeManager
+                                        ? root.themeManager.values["components.warning"] : "#E7B45A"
+                                    font.family: root.themeFont
+                                    font.pixelSize: units.gu(root.smallTextSize)
+                                    wrapMode: Text.WordWrap
+                                }
                             }
                         }
 
