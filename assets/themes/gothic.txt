@@ -293,3 +293,9 @@ accent_secondary=#A0A0A0
 
 [interaction]
 click_particles=none
+
+
+[scrollbar]
+track=#303030
+thumb=#E8E8E8
+thumb_hover=#FFFFFF
