@@ -28,9 +28,9 @@ QString NetworkDiagnostics::connectionType() const
     return m_connectionType;
 }
 
-bool NetworkDiagnostics::online() const
+bool NetworkDiagnostics::networkAvailable() const
 {
-    return m_online;
+    return m_networkAvailable;
 }
 
 QString NetworkDiagnostics::summary() const
@@ -170,17 +170,17 @@ void NetworkDiagnostics::refresh()
         ? QStringLiteral("none")
         : bearerList.join(QStringLiteral(", "));
     const QString summary = QStringLiteral(
-        "Qt bearer manager: online=%1, default=%2, active=%3, configurations=%4"
+        "Qt bearer manager: bearerOnline=%1, default=%2, active=%3, configurations=%4"
     ).arg(online ? QStringLiteral("yes") : QStringLiteral("no"),
           defaultBearer, bearers, QString::number(active.size()));
 
     const bool changedState =
-        m_online != online ||
+        m_networkAvailable != online ||
         m_connectionType != connection ||
         m_activeBearers != bearers ||
         m_summary != summary;
 
-    m_online = online;
+    m_networkAvailable = online;
     m_connectionType = connection;
     m_activeBearers = bearers;
     m_summary = summary;
