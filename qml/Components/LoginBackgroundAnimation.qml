@@ -14,6 +14,87 @@ Item {
     visible: animationStyle !== "none"
     clip: true
 
+    // Christmas snowfall. Small, individually timed flakes drift down at
+    // different speeds and gently sway so the effect stays atmospheric.
+    Item {
+        id: snowfall
+        anchors.fill: parent
+        visible: root.animationStyle === "snow"
+        clip: true
+
+        Repeater {
+            model: 30
+
+            delegate: Item {
+                id: snowflake
+
+                property real phase: (index * 0.61803398875) % 1
+                property real startX: ((index * 37 + 11) % 100) / 100
+                                      * Math.max(0, root.width - width)
+                property real drift: ((index % 5) - 2) * units.gu(1.1)
+                property real flakeSize: units.gu(0.8 + (index % 4) * 0.22)
+                property int fallDuration: 10500 + (index % 7) * 1150
+
+                width: flakeSize * 1.8
+                height: flakeSize * 1.8
+                x: startX
+                // Distribute the first wave vertically so snowfall is visible
+                // immediately rather than waiting for the first full cycle.
+                y: phase * (root.height + height) - height
+
+                Text {
+                    anchors.centerIn: parent
+                    text: index % 3 === 0 ? "❄" : "✧"
+                    color: "#FFF9EC"
+                    font.family: "Ubuntu"
+                    font.pixelSize: snowflake.flakeSize
+                    opacity: 0.48 + (index % 4) * 0.11
+                }
+
+                SequentialAnimation {
+                    running: root.visible && snowfall.visible
+                    loops: Animation.Infinite
+
+                    PauseAnimation {
+                        duration: snowflake.phase * 1800
+                    }
+
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: snowflake
+                            property: "y"
+                            to: root.height + snowflake.height
+                            duration: snowflake.fallDuration
+                            easing.type: Easing.Linear
+                        }
+                        NumberAnimation {
+                            target: snowflake
+                            property: "x"
+                            to: snowflake.startX + snowflake.drift
+                            duration: snowflake.fallDuration
+                            easing.type: Easing.InOutSine
+                        }
+                        NumberAnimation {
+                            target: snowflake
+                            property: "rotation"
+                            to: index % 2 === 0 ? 35 : -35
+                            duration: snowflake.fallDuration
+                            easing.type: Easing.Linear
+                        }
+                    }
+
+                    ScriptAction {
+                        script: {
+                            snowflake.x = snowflake.startX
+                            snowflake.y = -snowflake.height
+                            snowflake.rotation = 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Cherry blossom particles. Each delegate has a stable, staggered
     // starting position and a gentle falling/sideways drift.
     Repeater {

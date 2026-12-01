@@ -236,38 +236,69 @@ Item {
                     height: units.gu(7)
                 }
 
-                Text {
-                    id: welcomeLogo
+                Item {
+                    width: parent.width
+                    height: units.gu(9 * root.themeTextScale)
 
-                    font.family: root.themeFontFamily
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: "✦"
-                    color: (root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#80B9E8")
-                    font.pixelSize: units.gu(8 * root.themeTextScale)
-                    // Sakura's star gently recedes into the page background.
-                    // This is deliberately a one-way fade: it never brightens
-                    // again and settles at a visible, low-opacity level.
-                    opacity: root.themeManager &&
-                             root.themeManager.values["login.logo_fade"] === "pulse"
-                             ? 0.42 : 1.0
+                    // A soft radial amber halo behind the Christmas star.
+                    // Canvas keeps this self-contained without extra modules.
+                    Canvas {
+                        anchors.centerIn: parent
+                        width: units.gu(16)
+                        height: units.gu(12)
+                        visible: root.themeManager &&
+                                 root.themeManager.themeId === "christmas"
 
-                    Component.onCompleted: {
-                        if (root.themeManager &&
-                            root.themeManager.values["login.logo_fade"] === "pulse") {
-                            Qt.callLater(function() {
-                                welcomeLogoFade.start()
-                            })
+                        onPaint: {
+                            var ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            var glow = ctx.createRadialGradient(
+                                width / 2, height / 2, 0,
+                                width / 2, height / 2, width * 0.48
+                            )
+                            glow.addColorStop(0, "#66F6A64A")
+                            glow.addColorStop(0.48, "#26F6A64A")
+                            glow.addColorStop(1, "#00F6A64A")
+                            ctx.fillStyle = glow
+                            ctx.fillRect(0, 0, width, height)
                         }
+
+                        onVisibleChanged: requestPaint()
                     }
 
-                    NumberAnimation {
-                        id: welcomeLogoFade
-                        target: welcomeLogo
-                        property: "opacity"
-                        from: 0.42
-                        to: 0.18
-                        duration: 7000
-                        easing.type: Easing.InQuad
+                    Text {
+                        id: welcomeLogo
+
+                        font.family: root.themeFontFamily
+                        anchors.centerIn: parent
+                        text: "✦"
+                        color: (root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#80B9E8")
+                        font.pixelSize: units.gu(8 * root.themeTextScale)
+                        // Sakura's star gently recedes into the page background.
+                        // This is deliberately a one-way fade: it never brightens
+                        // again and settles at a visible, low-opacity level.
+                        opacity: root.themeManager &&
+                                 root.themeManager.values["login.logo_fade"] === "pulse"
+                                 ? 0.42 : 1.0
+
+                        Component.onCompleted: {
+                            if (root.themeManager &&
+                                root.themeManager.values["login.logo_fade"] === "pulse") {
+                                Qt.callLater(function() {
+                                    welcomeLogoFade.start()
+                                })
+                            }
+                        }
+
+                        NumberAnimation {
+                            id: welcomeLogoFade
+                            target: welcomeLogo
+                            property: "opacity"
+                            from: 0.42
+                            to: 0.18
+                            duration: 7000
+                            easing.type: Easing.InQuad
+                        }
                     }
                 }
 
