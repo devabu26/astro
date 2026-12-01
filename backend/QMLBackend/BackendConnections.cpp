@@ -484,6 +484,23 @@ Backend::Backend(QObject *parent)
    );
 
    connect(
+       this,
+       &Backend::requestInviteUserToRoom,
+       m_storageWorker,
+       &StorageWorker::inviteUserToRoom,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomInviteFinished,
+       this,
+       [this](const QString &roomId, const QString &userId, const QString &error) {
+           emit matrixRoomInviteFinished(roomId, userId, error);
+       }
+   );
+
+   connect(
         this,
         &Backend::requestPaginateRoomTimeline,
         m_storageWorker,
