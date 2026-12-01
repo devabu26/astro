@@ -46,8 +46,8 @@ private:
     QNetworkConfigurationManager m_manager;
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     QDBusServiceWatcher *m_serviceWatcher = nullptr;
-    QString m_platformStatus = QStringLiteral("unavailable");
 #endif
+    QString m_platformStatus = QStringLiteral("not-applicable");
     QString m_connectionType = QStringLiteral("unknown");
     QString m_summary = QStringLiteral("Checking network configuration");
     QString m_activeBearers;

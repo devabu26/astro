@@ -86,9 +86,8 @@ Flickable {
                     width: parent.width
                     text: root.diagnostics
                         ? "Detected connection: " + root.connectionLabel(root.diagnostics.connectionType)
-                          + (root.diagnostics.platformStatus
-                             && root.diagnostics.platformStatus !== "not-applicable"
-                             ? "\\nLomiri connectivity: " + root.diagnostics.platformStatus
+                          + (root.diagnostics.platformStatus !== "not-applicable"
+                             ? "\nLomiri connectivity: " + root.diagnostics.platformStatus
                              : "")
                         : "The network diagnostics service is not available."
                     color: root.secondaryText
