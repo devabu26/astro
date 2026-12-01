@@ -1358,6 +1358,8 @@ function loadRooms(json, finished) {
                                     delegate: Item {
                                         width: christmasBaubles.width / 4
                                         height: christmasBaubles.height
+                                        x: index * width
+                                        y: -units.dp(2)
 
                                         Rectangle {
                                             anchors.horizontalCenter: parent.horizontalCenter
