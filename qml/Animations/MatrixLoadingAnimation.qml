@@ -238,6 +238,28 @@ Item {
         })
     }
 
+    // Page-stack transitions can briefly report zero dimensions. Width/height
+    // change signals are not guaranteed to fire again after that transient
+    // state, so keep checking while this animation is active and its page is
+    // visible. This prevents the diamond being stranded at (0, 0).
+    Timer {
+        id: geometryRecoveryTimer
+        interval: 250
+        repeat: true
+        running: root.active && root.parent && root.parent.visible &&
+                 (root.width <= 0 || root.height <= 0 ||
+                  (!travelAnimation.running && !pulseAnimation.running &&
+                   !exitAnimation.running))
+        onTriggered: {
+            if (root.active && root.parent && root.parent.visible &&
+                root.width > 0 && root.height > 0 &&
+                !travelAnimation.running && !pulseAnimation.running &&
+                !exitAnimation.running) {
+                root.scheduleTravelStart()
+            }
+        }
+    }
+
     onWidthChanged: {
         if (active && width > 0 && height > 0)
             scheduleTravelStart()
@@ -256,8 +278,14 @@ Item {
     Connections {
        target: root.parent
        onVisibleChanged: {
-           if (root.parent && root.parent.visible && root.active)
+           if (!root.parent)
+               return
+
+           if (root.parent.visible && root.active) {
+               // Let the page stack finish its layout pass first. The
+               // recovery timer will retry if geometry is not ready yet.
                Qt.callLater(root.resumeIfNeeded)
+           }
        }
     }
 
