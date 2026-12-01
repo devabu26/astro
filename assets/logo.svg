@@ -45,15 +45,15 @@
        y2="1">
       <stop
          offset="0"
-         stop-color="#B8F0B8"
+         stop-color="#A0D8A5"
          id="stop4" />
       <stop
          offset="0.55"
-         stop-color="#75C982"
+         stop-color="#397A4B"
          id="stop5" />
       <stop
          offset="1"
-         stop-color="#3F9D62"
+         stop-color="#174A32"
          id="stop6" />
     </linearGradient>
     <linearGradient
@@ -153,6 +153,65 @@
      x="0"
      y="0"
      style="fill:url(#background)" />
+  <!-- Corner mistletoe sprigs framing the icon -->
+  <g id="corner-mistletoe" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(24 24) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+    <g transform="translate(488 24) scale(-1 1) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+    <g transform="translate(24 488) scale(1 -1) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+    <g transform="translate(488 488) scale(-1 -1) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+  </g>
   <path
      d="M 34,340 C 77.662345,210.51856 183.66239,119.00643 324.2701,88.07433 337.35277,85.196291 349.745,62.756556 361.91756,61.088106 372.60736,59.622892 383.20123,78.806473 392.94051,78.073082 418.78481,76.126944 445.51784,76.064637 473,78"
      fill="none"
@@ -219,18 +278,18 @@
     <path
        d="M 190,302 C 220,278 286,234 322,208"
        fill="none"
-       stroke="#286B43"
+       stroke="#123D2A"
        stroke-width="11"
        stroke-linecap="round"
        id="mistletoe-vine-shadow" />
     <path
        d="M 190,302 C 220,278 286,234 322,208"
        fill="none"
-       stroke="#73C77D"
+       stroke="#397A4B"
        stroke-width="5"
        stroke-linecap="round"
        id="mistletoe-vine" />
-    <g fill="#4FAE68" stroke="#B5E8A8" stroke-width="2.5" stroke-linejoin="round" id="mistletoe-leaves">
+    <g fill="#286341" stroke="#78A982" stroke-width="2.5" stroke-linejoin="round" id="mistletoe-leaves">
       <path d="M 210,286 C 190,279 183,261 186,249 C 204,251 216,265 210,286 Z" />
       <path d="M 211,285 C 211,265 224,252 239,252 C 240,270 229,283 211,285 Z" />
       <path d="M 270,247 C 251,243 244,227 248,214 C 265,216 277,230 270,247 Z" />
