@@ -737,23 +737,26 @@ Rectangle {
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
-                    // Openverse previewUrl is commonly a static JPEG/PNG/WebP
-                    // thumbnail. Use Image for it, then fall back to the
-                    // original GIF URL if the thumbnail host rejects the request.
+                    // Keep a lightweight still preview for every result so
+                    // tiles never appear empty while waiting for their turn to
+                    // animate. Openverse normally supplies a static thumbnail;
+                    // other providers can use the first frame of their GIF.
                     Image {
-                        id: openversePreview
+                        id: stillPreview
                         property bool previewFailed: false
                         width: parent.width
                         height: units.gu(9)
-                        source: provider === "Openverse" && gifResult.previewActive
-                                ? (previewFailed ? url : preview) : ""
+                        source: provider === "Openverse"
+                                ? (previewFailed ? url : preview)
+                                : (!gifResult.previewActive ? preview : "")
                         sourceSize.width: width
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
-                        visible: provider === "Openverse"
+                        visible: provider === "Openverse" || !gifResult.previewActive
                         onStatusChanged: {
-                            if (status === Image.Error && !previewFailed && preview !== url) {
+                            if (provider === "Openverse" && status === Image.Error &&
+                                    !previewFailed && preview !== url) {
                                 console.warn("[AstroGIF] Openverse thumbnail failed; trying original GIF:", preview)
                                 previewFailed = true
                             }
@@ -763,9 +766,9 @@ Rectangle {
                         id: gifPreview
                         width: parent.width
                         height: units.gu(9)
-                        // Do not even load off-screen GIFs: animated image
-                        // decoding can monopolise the Qt UI/rendering threads on
-                        // mobile devices. At most two visible GIFs animate.
+                        // Animate only the first visible row to keep decoder
+                        // pressure bounded; the remaining tiles retain their
+                        // first-frame Image preview instead of a grey tile.
                         source: provider === "Openverse" || !gifResult.previewActive
                                 ? "" : preview
                         fillMode: Image.PreserveAspectFit
@@ -773,7 +776,7 @@ Rectangle {
                         cache: false
                         playing: gifResult.previewActive &&
                                  provider !== "Openverse"
-                        visible: provider !== "Openverse"
+                        visible: provider !== "Openverse" && gifResult.previewActive
                     }
                     Text {
                         width: parent.width - units.gu(1)
