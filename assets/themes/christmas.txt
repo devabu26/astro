@@ -257,7 +257,7 @@ call_joined_indicator=#D8B66D
 call_ongoing_indicator=#83B58A
 
 [side_banners]
-display=both
+display=all-rooms
 primary=#7B343A
 secondary=#D8B66D
 width=2.2
