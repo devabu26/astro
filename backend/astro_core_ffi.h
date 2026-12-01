@@ -103,6 +103,8 @@ char *astro_matrix_create_direct_chat(
     char **error_out
 );
 
+int32_t astro_matrix_invite_user_to_room(AstroMatrixClient *handle, const char *room_id, const char *user_id, char **error_out);
+
 char *astro_matrix_send_room_message(
     AstroMatrixClient *handle,
     const char *room_id,
