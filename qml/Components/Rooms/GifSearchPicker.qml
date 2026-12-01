@@ -713,10 +713,22 @@ Rectangle {
             width: parent.width
             height: parent.height - units.gu(12)
             clip: true
+            // Avoid keeping a large off-screen buffer of animated GIFs alive.
+            // Qt 5.12 GridView supports cacheBuffer; zero keeps decoding close
+            // to the items the user can actually see.
+            cacheBuffer: 0
             cellWidth: width / 2
             cellHeight: units.gu(13)
             model: resultsModel
             delegate: Rectangle {
+                id: gifResult
+                // Only animate the first visible row. Scrolling naturally moves
+                // the animation window, limiting simultaneous GIF decoders to 2.
+                // Also stop all preview work as soon as the picker is hidden.
+                property bool previewActive: picker.visible &&
+                                              y + height > gifGrid.contentY &&
+                                              y < gifGrid.contentY + gifGrid.height &&
+                                              y < gifGrid.contentY + gifGrid.cellHeight
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
                 radius: units.gu(1)
@@ -733,7 +745,7 @@ Rectangle {
                         property bool previewFailed: false
                         width: parent.width
                         height: units.gu(9)
-                        source: provider === "Openverse"
+                        source: provider === "Openverse" && gifResult.previewActive
                                 ? (previewFailed ? url : preview) : ""
                         sourceSize.width: width
                         fillMode: Image.PreserveAspectFit
@@ -751,11 +763,16 @@ Rectangle {
                         id: gifPreview
                         width: parent.width
                         height: units.gu(9)
-                        source: provider === "Openverse" ? "" : preview
+                        // Do not even load off-screen GIFs: animated image
+                        // decoding can monopolise the Qt UI/rendering threads on
+                        // mobile devices. At most two visible GIFs animate.
+                        source: provider === "Openverse" || !gifResult.previewActive
+                                ? "" : preview
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
-                        playing: true
+                        playing: gifResult.previewActive &&
+                                 provider !== "Openverse"
                         visible: provider !== "Openverse"
                     }
                     Text {
