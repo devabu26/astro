@@ -11,6 +11,7 @@ Rectangle {
     property bool loading: false
     property int requestSerial: 0
     property int pendingSourceRequests: 0
+    property int iaPendingMetadata: 0
     property var failedSources: []
     signal gifSelected(string url, string title, string attribution)
     signal dismissed()
@@ -251,6 +252,162 @@ Rectangle {
         }
     }
 
+    // Internet Archive prototype: search item metadata, then inspect each
+    // item's file list for actual GIF files. The Archive search index returns
+    // items rather than individual files, so metadata requests are required.
+    function finishInternetArchive(serial, failed, message) {
+        if (serial !== requestSerial)
+            return
+        if (failed) {
+            console.warn("[AstroGIF] Internet Archive search failed:", message)
+            failedSources.push("Internet Archive")
+        }
+        pendingSourceRequests--
+        if (pendingSourceRequests <= 0) {
+            loading = false
+            if (resultsModel.count === 0) {
+                errorText = failedSources.length === requestedSourceCount
+                        ? "All enabled GIF sources are unavailable right now. Please try again."
+                        : "No GIFs found. Try different keywords."
+            } else if (failedSources.length > 0) {
+                errorText = "Some results could not be loaded; showing the available GIFs."
+            }
+        }
+    }
+
+    function finishInternetArchiveMetadata(serial, doc, xhr) {
+        if (serial !== requestSerial)
+            return
+        try {
+            if (xhr.status < 200 || xhr.status >= 300)
+                throw new Error("HTTP " + xhr.status)
+            var metadata = JSON.parse(xhr.responseText)
+            var files = metadata && metadata.files ? metadata.files : []
+            var itemMeta = metadata && metadata.metadata ? metadata.metadata : {}
+            var itemTitle = String(doc.title || itemMeta.title || "Internet Archive GIF")
+            var creator = String(doc.creator || itemMeta.creator || "")
+            var rights = String(doc.rights || itemMeta.rights || "")
+            var licenseUrl = String(doc.licenseurl || itemMeta.licenseurl || "")
+            var itemPage = "https://archive.org/details/" + encodeURIComponent(doc.identifier)
+            var added = 0
+
+            for (var i = 0; i < files.length; ++i) {
+                var file = files[i]
+                if (!file || !file.name)
+                    continue
+                var fileName = String(file.name)
+                var format = String(file.format || "").toLowerCase()
+                if (!/\\.gif$/i.test(fileName) && format.indexOf("gif") < 0)
+                    continue
+                if (fileName.indexOf("__") === 0)
+                    continue
+                var size = Number(file.size || 0)
+                if (size > 10 * 1024 * 1024)
+                    continue
+
+                var encodedName = encodeURIComponent(fileName)
+                var gifUrl = "https://archive.org/download/" +
+                             encodeURIComponent(doc.identifier) + "/" + encodedName
+                var exists = false
+                for (var j = 0; j < resultsModel.count; ++j) {
+                    if (resultsModel.get(j).url === gifUrl) {
+                        exists = true
+                        break
+                    }
+                }
+                if (exists)
+                    continue
+
+                var attribution = itemTitle
+                if (creator !== "")
+                    attribution += " by " + creator
+                attribution += ". Internet Archive item: " + itemPage
+                if (rights !== "")
+                    attribution += ". Rights statement: " + rights
+                else if (licenseUrl !== "")
+                    attribution += ". Licence information: " + licenseUrl
+                else
+                    attribution += ". Rights/licence not specified in item metadata."
+
+                resultsModel.append({
+                    "url": gifUrl,
+                    "preview": gifUrl,
+                    "title": itemTitle + (files.length > 1 ? " · " + fileName : ""),
+                    "attribution": attribution,
+                    "license": rights !== "" ? rights : "Rights unspecified",
+                    "licenseUrl": licenseUrl,
+                    "pageUrl": itemPage,
+                    "provider": "Internet Archive",
+                    "frameCount": 0
+                })
+                added++
+            }
+            if (added > 0)
+                console.log("[AstroGIF] Internet Archive item", doc.identifier,
+                            "added", added, "GIF file(s)")
+        } catch (e) {
+            console.warn("[AstroGIF] Internet Archive metadata skipped:",
+                         doc.identifier, String(e))
+        }
+
+        iaPendingMetadata--
+        if (iaPendingMetadata <= 0)
+            finishInternetArchive(serial, false, "")
+    }
+
+    function requestInternetArchiveMetadata(doc, serial) {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "https://archive.org/metadata/" +
+                       encodeURIComponent(doc.identifier))
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            picker.finishInternetArchiveMetadata(serial, doc, xhr)
+        }
+        xhr.send()
+    }
+
+    function requestInternetArchive(query, serial) {
+        // Search is deliberately capped at 12 items to keep the prototype's
+        // metadata fan-out modest on mobile connections.
+        var lucenePhrase = String(query).replace(/\\\\/g, "\\\\\\\\").replace(/"/g, '\\"')
+        var searchQuery = '"' + lucenePhrase + '" AND format:GIF'
+        var url = "https://archive.org/advancedsearch.php?q=" +
+                  encodeURIComponent(searchQuery) +
+                  "&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=rights&fl[]=licenseurl" +
+                  "&rows=12&output=json"
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", url)
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            if (serial !== picker.requestSerial)
+                return
+            try {
+                if (xhr.status < 200 || xhr.status >= 300)
+                    throw new Error("HTTP " + xhr.status)
+                var payload = JSON.parse(xhr.responseText)
+                var docs = payload && payload.response && payload.response.docs
+                           ? payload.response.docs : []
+                console.log("[AstroGIF] Internet Archive found",
+                            payload.response ? payload.response.numFound : 0,
+                            "items; inspecting", docs.length)
+                if (docs.length === 0) {
+                    picker.finishInternetArchive(serial, false, "")
+                    return
+                }
+                picker.iaPendingMetadata = docs.length
+                for (var i = 0; i < docs.length; ++i)
+                    picker.requestInternetArchiveMetadata(docs[i], serial)
+            } catch (e) {
+                picker.finishInternetArchive(serial, true, String(e))
+            }
+        }
+        xhr.send()
+    }
+
     function finishGifCitiesRequest(serial, xhr) {
         if (serial !== requestSerial)
             return
@@ -379,6 +536,7 @@ Rectangle {
             names.push("Openverse")
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             names.push("GifCities")
+        names.push("Internet Archive (prototype)")
         return names.join(" · ")
     }
 
@@ -405,6 +563,7 @@ Rectangle {
             sources.push("Openverse")
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             sources.push("GifCities")
+        sources.push("Internet Archive")
 
         if (sources.length === 0) {
             loading = false
@@ -421,12 +580,14 @@ Rectangle {
         errorText = ""
         resultsModel.clear()
 
-        // Ask only the sources enabled in Media & Storage. The MCP server is
-        // called with explicit Wikimedia/Openverse source names so KLIPY is
-        // never included implicitly.
+        // Ask only the sources enabled in Media & Storage, plus the
+        // Internet Archive prototype. The MCP server is called with explicit
+        // Wikimedia/Openverse source names so KLIPY is never included implicitly.
         for (var i = 0; i < sources.length; ++i) {
             if (sources[i] === "GifCities")
                 requestGifCities(q, serial)
+            else if (sources[i] === "Internet Archive")
+                requestInternetArchive(q, serial)
             else
                 requestSource(q, sources[i], serial)
         }
