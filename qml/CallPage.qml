@@ -39,6 +39,9 @@ Item {
     property bool membershipJoined: false
     property bool muted: false
     property bool pendingMuted: false
+    // LiveKit's local participant audio level, refreshed by the existing RTC poll.
+    property real localAudioLevel: 0
+    property bool localSpeaking: false
     property bool videoStarted: false
     property bool cameraResolutionMenuVisible: false
     property int cameraResolutionWidth: 480
@@ -182,7 +185,16 @@ Item {
     onMembershipsChanged: requestVisibleParticipantAvatars()
     onParticipantsChanged: requestVisibleParticipantAvatars()
 
+    onMutedChanged: {
+        if (muted) {
+            localAudioLevel = 0
+            localSpeaking = false
+        }
+    }
+
     onRoomIdChanged: {
+        localAudioLevel = 0
+        localSpeaking = false
         participantAvatarCache = ({})
         participantAvatarRequests = ({})
         noAnswerTimer.stop()
@@ -798,6 +810,8 @@ Item {
             if (backend && screenShareRoomId.length > 0)
                 backend.stopRtcScreenShare(screenShareRoomId)
             audioStarted = false
+            localAudioLevel = 0
+            localSpeaking = false
             membershipJoined = membershipState.joinedByMe === true
             videoStarted = false
             screenShareStarted = false
@@ -1079,6 +1093,16 @@ Item {
                     var event = events[i]
                     if (event.room_id !== root.roomId)
                         continue
+
+                    if (event.type === "local_audio_level") {
+                        var level = Number(event.audio_level || 0)
+                        root.localAudioLevel = root.muted || !root.callActive ||
+                                !isFinite(level)
+                                ? 0 : Math.max(0, Math.min(1, level))
+                        root.localSpeaking = !root.muted && root.callActive &&
+                                event.speaking === true
+                        continue
+                    }
 
                     if (event.type === "participant_connected" ||
                             event.type === "participant_active") {
@@ -1697,6 +1721,36 @@ Item {
                         radius: units.gu(1)
                         color: root.muted ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#8A5555") : (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43")
                         opacity: root.callActive ? 1 : 0.4
+
+                        // Voice-reactive halo. Its size follows LiveKit's local
+                        // microphone level; it is hidden while muted or idle.
+                        Rectangle {
+                            width: units.gu(3.2) +
+                                   units.gu(1.8) * root.localAudioLevel
+                            height: width
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: units.gu(0.55)
+                            radius: width / 2
+                            color: "transparent"
+                            border.width: units.gu(0.18)
+                            border.color: root.themeManager
+                                ? root.themeManager.values["call.success_bright"]
+                                : "#8DE0AD"
+                            opacity: root.muted || !root.callActive
+                                ? 0
+                                : root.localSpeaking ? 0.9 : 0.2
+
+                            Behavior on width {
+                                NumberAnimation {
+                                    duration: 110
+                                    easing.type: Easing.OutQuad
+                                }
+                            }
+
+                            Behavior on opacity {
+                                NumberAnimation { duration: 140 }
+                            }
+                        }
 
                         Column {
                             anchors.centerIn: parent
