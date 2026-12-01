@@ -1894,7 +1894,7 @@ function loadRooms(json, finished) {
                     height: units.gu(4.5)
                     radius: units.gu(1)
                     color: root.themeManager ? root.themeManager.values["chat.menu_separator"] : "#344B5C"
-                    Text { anchors.centerIn: parent; text: "Copy room link"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
+                    Text { anchors.centerIn: parent; text: "Copy invite link"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
