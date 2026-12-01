@@ -38,13 +38,9 @@ Item {
                 width: flakeSize * 1.8
                 height: flakeSize * 1.8
                 x: startX
-                // Start flakes at staggered vertical positions. Set y once
-                // imperatively so the animation owns it without a competing binding.
-                property real initialY: phase * (root.height + height) - height
-
-                Component.onCompleted: {
-                    snowflake.y = snowflake.initialY
-                }
+                // Every flake begins fully above the viewport. Staggering is
+                // handled by the animation delay, never by placing flakes onscreen.
+                y: -height
 
                 Text {
                     anchors.centerIn: parent
@@ -60,6 +56,7 @@ Item {
                     loops: Animation.Infinite
 
                     PauseAnimation {
+                        // Keep flakes offscreen until their individual entry time.
                         duration: snowflake.phase * 1800
                     }
 
@@ -69,7 +66,7 @@ Item {
                             property: "y"
                             // Always animate downward from the flake's current
                             // position; this prevents a reverse/upward first segment.
-                            from: snowflake.y
+                            from: -snowflake.height
                             to: root.height + snowflake.height
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
@@ -92,6 +89,16 @@ Item {
 
                     ScriptAction {
                         script: {
+                            snowflake.x = snowflake.startX
+                            snowflake.y = -snowflake.height
+                            snowflake.rotation = 0
+                        }
+                    }
+
+                    // If snowfall is hidden mid-cycle, reset the flake too.
+                    // It must not reappear at its previous onscreen position.
+                    onRunningChanged: {
+                        if (!running) {
                             snowflake.x = snowflake.startX
                             snowflake.y = -snowflake.height
                             snowflake.rotation = 0
