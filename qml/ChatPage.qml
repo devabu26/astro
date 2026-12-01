@@ -66,6 +66,12 @@ Item {
     property bool roomsLoading: false
     property bool moreMenuVisible: false
     property bool sortMenuVisible: false
+    property bool inviteDialogVisible: false
+    property string inviteRoomId: ""
+    property string inviteRoomName: ""
+    property string inviteUserId: ""
+    property string inviteStatus: ""
+    property bool inviteInProgress: false
 
     // Keep the room ordering choice across app restarts. Qt.labs.settings
     // stores this in the application's private settings location.
@@ -1580,6 +1586,15 @@ function loadRooms(json, finished) {
                         rtcMembershipsByRoom: root.rtcMembershipsByRoom
                         rtcCallStatesByRoom: root.rtcCallStatesByRoom
 
+                        onRoomInviteRequested: {
+                            root.inviteRoomId = roomId
+                            root.inviteRoomName = name
+                            root.inviteUserId = ""
+                            root.inviteStatus = ""
+                            root.inviteInProgress = false
+                            root.inviteDialogVisible = true
+                        }
+
                         onRoomSelected: {
                             if (root.mainRoot && root.mainRoot.matrixRestoring)
                                 return
@@ -1797,6 +1812,130 @@ function loadRooms(json, finished) {
         themeManager: root.themeManager
 
         onBackRequested: root.showingCreateSpace = false
+    }
+
+    Rectangle {
+        id: inviteDialogBackdrop
+        anchors.fill: parent
+        z: 2000
+        visible: root.inviteDialogVisible
+        color: "#99000000"
+        MouseArea { anchors.fill: parent; onClicked: {} }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - units.gu(4), units.gu(42))
+            height: inviteDialogColumn.implicitHeight + units.gu(4)
+            radius: units.gu(2)
+            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
+            border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
+            border.width: units.dp(1)
+
+            Column {
+                id: inviteDialogColumn
+                anchors.fill: parent
+                anchors.margins: units.gu(2)
+                spacing: units.gu(1.4)
+
+                Text {
+                    text: "Invite to " + root.inviteRoomName
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                    font.family: root.themeManager ? root.themeManager.values["text.heading_font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(2.1)
+                    font.bold: true
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    text: "Enter a Matrix username (for example, @alice:matrix.org)."
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"
+                    font.pixelSize: units.gu(1.5)
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(5)
+                    radius: units.gu(0.8)
+                    color: root.themeManager ? root.themeManager.values["background.surface"] : "#1B2935"
+                    border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
+                    TextInput {
+                        id: inviteUserField
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                        font.pixelSize: units.gu(1.7)
+                        text: root.inviteUserId
+                        onTextChanged: root.inviteUserId = text
+                    }
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(5)
+                    radius: units.gu(1)
+                    color: root.themeManager ? root.themeManager.values["components.button_primary"] : "#477FA0"
+                    opacity: root.inviteUserId.trim().length > 0 && !root.inviteInProgress ? 1 : 0.55
+                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? "Inviting…" : "Invite"; color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: root.inviteUserId.trim().length > 0 && !root.inviteInProgress
+                        onClicked: {
+                            if (!root.backend) { root.inviteStatus = "Matrix is not available."; return }
+                            root.inviteInProgress = true
+                            root.inviteStatus = ""
+                            root.backend.inviteUserToRoom(root.inviteRoomId, root.inviteUserId.trim())
+                        }
+                    }
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(4.5)
+                    radius: units.gu(1)
+                    color: root.themeManager ? root.themeManager.values["chat.menu_separator"] : "#344B5C"
+                    Text { anchors.centerIn: parent; text: "Copy room link"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            var link = "https://matrix.to/#/" + encodeURIComponent(root.inviteRoomId)
+                            if (root.backend && root.backend.copyTextToClipboard(link))
+                                root.inviteStatus = "Room link copied. People may still need an invitation or permission to join."
+                            else
+                                root.inviteStatus = "Could not copy the room link."
+                        }
+                    }
+                }
+                Text {
+                    width: parent.width
+                    visible: root.inviteStatus !== ""
+                    text: root.inviteStatus
+                    color: root.inviteStatus.indexOf("Could not") === 0 ? "#E58B8B" : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1")
+                    font.pixelSize: units.gu(1.35)
+                    wrapMode: Text.Wrap
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(4)
+                    radius: units.gu(1)
+                    color: "transparent"
+                    Text { anchors.centerIn: parent; text: "Close"; color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
+                    MouseArea { anchors.fill: parent; onClicked: root.inviteDialogVisible = false }
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: root.backend
+        onMatrixRoomInviteFinished: {
+            if (roomId !== root.inviteRoomId)
+                return
+            root.inviteInProgress = false
+            root.inviteStatus = error === "" ? "Invitation sent to " + userId : error
+            if (error === "" && root.backend)
+                root.backend.refreshMatrixRooms()
+        }
     }
 
     // =========================================================
