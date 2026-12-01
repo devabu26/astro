@@ -1392,6 +1392,10 @@ function loadRooms(json, finished) {
                                             width: units.gu(2.15)
                                             height: units.gu(2.15)
                                             radius: width / 2
+                                            // The Glow effect renders this item as its source.
+                                            // Hide the standalone copy to avoid a second,
+                                            // slightly offset bauble being drawn.
+                                            visible: false
                                             border.color: modelData.highlight
                                             border.width: units.dp(0.7)
                                             gradient: Gradient {
@@ -1414,15 +1418,13 @@ function loadRooms(json, finished) {
                                         // light can bloom beyond the bauble's silhouette.
                                         Glow {
                                             id: baubleGlow
-                                            x: bauble.x - units.gu(1.5)
-                                            y: bauble.y - units.gu(1.5)
-                                            width: bauble.width + units.gu(3)
-                                            height: bauble.height + units.gu(3)
+                                            anchors.fill: bauble
                                             z: -1
                                             source: bauble
                                             radius: 18
                                             samples: 33
                                             spread: 0.38
+                                            transparentBorder: true
                                             // Every bauble, including both repeats of
                                             // each colour, gets its own matching glow.
                                             color: modelData.colour
