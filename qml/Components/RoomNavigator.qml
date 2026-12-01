@@ -39,6 +39,7 @@ Item {
     property var expandedSpaceIds: []
 
     signal roomSelected(string roomId, string name, string preview)
+    signal roomInviteRequested(string roomId, string name)
 
     ListModel {
         id: navigationModel
@@ -851,6 +852,7 @@ Item {
             property int entryMentionCount: Number(model.mentionCount || 0)
             property int entryDepth: model.depth === undefined ? 0 : model.depth
             property bool entryExpanded: model.expanded === true
+            property bool entryMenuOpen: false
 
             width: roomList.width
 
@@ -1220,6 +1222,45 @@ Item {
                 }
 
                 // ---------------------------------------------
+            Rectangle {
+                id: roomOptionsButton
+                anchors.right: parent.right
+                anchors.rightMargin: units.gu(1)
+                anchors.verticalCenter: parent.verticalCenter
+                width: units.gu(4)
+                height: units.gu(4)
+                radius: units.gu(1)
+                visible: entryRowType === "room"
+                z: 5
+                color: entryMenuOpen ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
+                Text { anchors.centerIn: parent; text: "⋯"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(2.6) }
+                MouseArea { anchors.fill: parent; onClicked: entry.entryMenuOpen = !entry.entryMenuOpen }
+            }
+
+            Rectangle {
+                id: roomOptionsMenu
+                anchors.right: parent.right
+                anchors.rightMargin: units.gu(1)
+                anchors.top: parent.top
+                anchors.topMargin: units.gu(5.5)
+                width: units.gu(17)
+                height: units.gu(5)
+                radius: units.gu(1)
+                visible: entryMenuOpen
+                z: 10
+                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
+                border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
+                border.width: units.dp(1)
+                Text { anchors.centerIn: parent; text: "Invite…"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.family: root.themeFontFamily; font.pixelSize: units.gu(1.5 * root.themeTextScale) }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        entry.entryMenuOpen = false
+                        root.roomInviteRequested(entryRoomId, entryName)
+                    }
+                }
+            }
+
                 // Entry interaction
                 // ---------------------------------------------
 
