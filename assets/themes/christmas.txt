@@ -12,7 +12,7 @@ style=dark
 [text]
 primary=#F7F1E5
 secondary=#C4C9B9
-font_family=Ubuntu
+font_family=Mountains of Christmas
 heading_font_family=Mountains of Christmas
 body_size=1.8
 small_size=1.3

@@ -11,6 +11,8 @@
 #include <QRandomGenerator>
 #include <QUrl>
 #include <QDate>
+#include <QFont>
+#include <QGuiApplication>
 
 namespace {
 
@@ -750,6 +752,16 @@ bool ThemeManager::loadTheme(const QUrl &url)
     }
 
     m_values = candidate;
+
+    // Apply the theme's body font as the application default as well as
+    // through QML theme bindings. This reaches Qt Quick Controls and any
+    // text elements that inherit the application font.
+    QFont applicationFont = QGuiApplication::font();
+    applicationFont.setFamily(
+        candidate.value(QStringLiteral("text.font_family")).toString()
+    );
+    QGuiApplication::setFont(applicationFont);
+
     m_themeName = candidateName;
     m_lastError.clear();
     emit themeChanged();
