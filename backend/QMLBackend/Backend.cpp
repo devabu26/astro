@@ -40,7 +40,7 @@
 #include <QDBusArgument>
 #include <QDBusMetaType>
 
-bool Backend::copyTextToClipboard(const QString &text) const
+bool Backend::copyTextToClipboard(const QString &text)
 {
     if (text.isEmpty() || !QGuiApplication::clipboard())
         return false;
