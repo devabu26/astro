@@ -65,11 +65,12 @@ Item {
                         NumberAnimation {
                             target: snowflake
                             property: "y"
-                            // Use the clipped snowfall viewport itself as the
-                            // reference, and carry each flake well past its bottom
-                            // edge before the loop resets it above the screen.
+                            // Continue well beyond the clipped viewport so
+                            // flakes visibly traverse the entire page and do not
+                            // recycle near its lower edge.
                             from: snowflake.y
-                            to: snowfall.height + snowflake.height + units.gu(4)
+                            to: snowfall.height + snowflake.height +
+                                Math.max(units.gu(20), snowfall.height * 0.15)
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
                         }
