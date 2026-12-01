@@ -152,6 +152,15 @@ MainView {
     }
 
     Settings {
+        id: mediaPreferences
+        category: "Media"
+        property bool gifSupportEnabled: true
+        property bool gifWikimediaEnabled: true
+        property bool gifOpenverseEnabled: true
+        property bool gifCitiesEnabled: true
+    }
+
+    Settings {
         id: notificationPreferences
         category: "Notifications"
         property string privacyLevel: "sender_room"
@@ -544,6 +553,10 @@ MainView {
             notificationPreferences.privacyLevel = "sender_room"
             notificationPreferences.pushNotificationsEnabled = true
             notificationPreferences.bannerNotificationsEnabled = true
+            mediaPreferences.gifSupportEnabled = true
+            mediaPreferences.gifWikimediaEnabled = true
+            mediaPreferences.gifOpenverseEnabled = true
+            mediaPreferences.gifCitiesEnabled = true
 
             if (chatPage && chatPage.resetLocalPreferences)
                 chatPage.resetLocalPreferences()
@@ -769,6 +782,7 @@ MainView {
             notificationPreferences: notificationPreferences
             loginAnimationPreferences: loginAnimationPreferences
             generalPreferences: generalPreferences
+            mediaPreferences: mediaPreferences
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
@@ -791,6 +805,7 @@ MainView {
             mainRoot: root
             backend: astroBackend
             themeManager: astroThemeManager
+            mediaPreferences: mediaPreferences
             roomAvatarRequestsEnabled: !root.matrixRestoring
 
             visible: astroBackend.storageReady &&
