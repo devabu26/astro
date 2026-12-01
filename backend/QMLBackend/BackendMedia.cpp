@@ -10,6 +10,12 @@
 #include <QFileInfo>
 #include <QFile>
 #include <QUrl>
+#include <QNetworkAccessManager>
+#include <QNetworkRequest>
+#include <QNetworkReply>
+#include <QSharedPointer>
+#include <QCryptographicHash>
+#include <QRegularExpression>
 #include <QDebug>
 #include <QVideoFrame>
 #include <QImage>
@@ -303,4 +309,143 @@ bool Backend::copyFileTo(const QString &sourceUrl, const QString &destinationUrl
         return false;
     }
     return true;
+}
+
+
+// =============================================================
+// Open-licence GIF downloads
+// =============================================================
+
+void Backend::downloadGif(
+    const QString &requestKey,
+    const QString &rawUrl,
+    const QString &fileName
+)
+{
+    auto fail = [this, &requestKey](const QString &message) {
+        emit gifDownloadFinished(requestKey, QString(), message);
+    };
+
+    if (requestKey.isEmpty() || rawUrl.isEmpty()) {
+        fail(QStringLiteral("GIF download request is incomplete"));
+        return;
+    }
+
+    const QUrl url(rawUrl);
+    if (!url.isValid() || url.scheme() != QStringLiteral("https") ||
+        url.host().isEmpty() || !url.userInfo().isEmpty()) {
+        fail(QStringLiteral("Refusing an invalid or insecure GIF URL"));
+        return;
+    }
+
+    if (!m_gifNetworkAccessManager)
+        m_gifNetworkAccessManager = new QNetworkAccessManager(this);
+
+    QNetworkRequest request(url);
+    request.setRawHeader(
+        "User-Agent",
+        "Astro Matrix Client (open-licence GIF download)"
+    );
+    request.setAttribute(
+        QNetworkRequest::RedirectPolicyAttribute,
+        QNetworkRequest::NoLessSafeRedirectPolicy
+    );
+
+    QNetworkReply *reply = m_gifNetworkAccessManager->get(request);
+    QSharedPointer<QByteArray> downloaded(new QByteArray());
+    const qint64 maximumBytes = 10LL * 1024LL * 1024LL;
+
+    connect(
+        reply,
+        &QIODevice::readyRead,
+        this,
+        [reply, downloaded, maximumBytes]() {
+            downloaded->append(reply->readAll());
+            if (downloaded->size() > maximumBytes)
+                reply->abort();
+        }
+    );
+
+    connect(
+        reply,
+        &QNetworkReply::finished,
+        this,
+        [this, reply, downloaded, maximumBytes, requestKey, fileName]() {
+            downloaded->append(reply->readAll());
+
+            auto finish = [this, &requestKey, reply](const QString &fileUrl,
+                                                     const QString &error) {
+                emit gifDownloadFinished(requestKey, fileUrl, error);
+                reply->deleteLater();
+            };
+
+            if (downloaded->size() > maximumBytes) {
+                finish(QString(), QStringLiteral("GIF exceeds the 10 MiB download limit"));
+                return;
+            }
+
+            if (reply->error() != QNetworkReply::NoError) {
+                finish(QString(), QStringLiteral("GIF download failed: ") + reply->errorString());
+                return;
+            }
+
+            const int status = reply->attribute(
+                QNetworkRequest::HttpStatusCodeAttribute
+            ).toInt();
+            const QString mimeType = reply->header(
+                QNetworkRequest::ContentTypeHeader
+            ).toString().section(QLatin1Char(';'), 0, 0).trimmed().toLower();
+
+            if (status < 200 || status >= 300 || mimeType != QStringLiteral("image/gif")) {
+                finish(QString(), QStringLiteral("The selected source did not return an animated GIF"));
+                return;
+            }
+
+            const QString cacheRoot = QStandardPaths::writableLocation(
+                QStandardPaths::CacheLocation
+            );
+            if (cacheRoot.isEmpty()) {
+                finish(QString(), QStringLiteral("Could not locate Astro's cache directory"));
+                return;
+            }
+
+            const QString directory = QDir(cacheRoot).filePath(
+                QStringLiteral("gif-downloads")
+            );
+            if (!QDir().mkpath(directory)) {
+                finish(QString(), QStringLiteral("Could not create the GIF cache directory"));
+                return;
+            }
+
+            QString safeName = fileName.trimmed();
+            safeName.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
+            if (safeName.isEmpty())
+                safeName = QStringLiteral("animated.gif");
+            if (!safeName.endsWith(QStringLiteral(".gif"), Qt::CaseInsensitive))
+                safeName += QStringLiteral(".gif");
+
+            const QByteArray keyHash = QCryptographicHash::hash(
+                requestKey.toUtf8(), QCryptographicHash::Sha256
+            ).toHex();
+            const QString path = QDir(directory).filePath(
+                QString::fromLatin1(keyHash) + QLatin1Char('-') + safeName
+            );
+
+            QFile output(path);
+            if (!output.open(QIODevice::WriteOnly)) {
+                finish(QString(), QStringLiteral("Could not save the downloaded GIF: ") + output.errorString());
+                return;
+            }
+
+            if (output.write(*downloaded) != downloaded->size()) {
+                output.close();
+                QFile::remove(path);
+                finish(QString(), QStringLiteral("Could not write the complete GIF file"));
+                return;
+            }
+            output.close();
+
+            finish(QUrl::fromLocalFile(path).toString(), QString());
+        }
+    );
 }
