@@ -1732,6 +1732,22 @@ void StorageWorker::startRtcAudio(const QString &roomId)
         return;
     }
     QAudioDeviceInfo inputDevice = QAudioDeviceInfo::defaultInputDevice();
+    if (!m_rtcMicrophoneDeviceName.isEmpty()) {
+        const QList<QAudioDeviceInfo> availableInputs = QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
+        bool foundSelectedDevice = false;
+        for (const QAudioDeviceInfo &candidate : availableInputs) {
+            if (candidate.deviceName() == m_rtcMicrophoneDeviceName) {
+                inputDevice = candidate;
+                foundSelectedDevice = true;
+                break;
+            }
+        }
+        if (!foundSelectedDevice) {
+            qWarning() << "ASTRO_MICROPHONE_DEVICE: saved input disappeared; falling back to system default"
+                       << m_rtcMicrophoneDeviceName;
+            m_rtcMicrophoneDeviceName.clear();
+        }
+    }
     if (inputDevice.isNull()) {
         emit matrixRtcAudioActionFinished(roomId, QStringLiteral("No default microphone input device is available"));
         return;
@@ -4788,6 +4804,13 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
     }
 
     emit matrixRtcAudioActionFinished(roomId, errorMessage);
+}
+
+void StorageWorker::setRtcMicrophoneDevice(const QString &deviceName)
+{
+    m_rtcMicrophoneDeviceName = deviceName.trimmed();
+    qInfo() << "ASTRO_MICROPHONE_DEVICE: selected input"
+            << (m_rtcMicrophoneDeviceName.isEmpty() ? QStringLiteral("system default") : m_rtcMicrophoneDeviceName);
 }
 
 void StorageWorker::setRtcMicrophoneGain(qreal gain)

@@ -552,6 +552,36 @@ Item {
                                         anchors.top: parent.top
                                         anchors.margins: units.gu(1.5)
                                         spacing: units.gu(1)
+                                        Text {
+                                            width: parent.width
+                                            text: "Microphone source"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
+                                        }
+                                        OptionSelector {
+                                            id: microphoneSourceSelector
+                                            width: parent.width
+                                            model: root.backend ? root.backend.rtcMicrophoneDevices() : ["Default (system microphone)"]
+                                            selectedIndex: {
+                                                if (!root.backend) return 0
+                                                var selectedDevice = root.backend.rtcMicrophoneDevice()
+                                                var index = model.indexOf(selectedDevice)
+                                                return index > 0 ? index : 0
+                                            }
+                                            onSelectedIndexChanged: {
+                                                if (root.backend && selectedIndex >= 0)
+                                                    root.backend.setRtcMicrophoneDevice(selectedIndex === 0 ? "" : model[selectedIndex])
+                                            }
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "Default uses the microphone selected by Ubuntu Touch. A changed source is used the next time you join a call."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.25 * root.bodyTextSize / 1.8)
+                                            wrapMode: Text.WordWrap
+                                        }
                                         Row {
                                             width: parent.width
                                             Text {

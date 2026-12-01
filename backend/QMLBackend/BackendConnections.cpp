@@ -659,6 +659,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestSetRtcMicrophoneDevice,
+       m_storageWorker,
+       &StorageWorker::setRtcMicrophoneDevice,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestToggleRoomReaction,
         m_storageWorker,
         &StorageWorker::toggleRoomReaction,

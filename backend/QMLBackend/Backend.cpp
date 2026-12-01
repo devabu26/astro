@@ -24,6 +24,7 @@
 #include <QMetaObject>
 #include <functional>
 #include <QStringList>
+#include <QAudioDeviceInfo>
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -451,6 +452,49 @@ void Backend::setRtcMicrophoneGain(qreal gain)
     emit requestSetRtcMicrophoneGain(gain);
     qInfo() << "ASTRO_MICROPHONE_GAIN: saved outgoing gain" << gain;
 }
+
+QStringList Backend::rtcMicrophoneDevices() const
+{
+    QStringList devices;
+    devices.append(QStringLiteral("Default (system microphone)"));
+    const QList<QAudioDeviceInfo> inputs = QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
+    for (const QAudioDeviceInfo &device : inputs) {
+        const QString name = device.deviceName().trimmed();
+        if (!name.isEmpty() && !devices.contains(name))
+            devices.append(name);
+    }
+    return devices;
+}
+
+QString Backend::rtcMicrophoneDevice() const
+{
+    QSettings settings(rtcAudioSettingsFilePath(), QSettings::IniFormat);
+    const QString savedName = settings.value(QStringLiteral("microphone/deviceName")).toString();
+    if (savedName.isEmpty() || !rtcMicrophoneDevices().contains(savedName))
+        return QString();
+    return savedName;
+}
+
+void Backend::setRtcMicrophoneDevice(const QString &deviceName)
+{
+    const QString name = deviceName.trimmed();
+    if (!name.isEmpty() && !rtcMicrophoneDevices().contains(name)) {
+        qWarning() << "ASTRO_MICROPHONE_DEVICE: refusing unavailable input device" << name;
+        return;
+    }
+    const QString settingsPath = rtcAudioSettingsFilePath();
+    if (settingsPath.isEmpty()) return;
+    QSettings settings(settingsPath, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("microphone/deviceName"), name);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_MICROPHONE_DEVICE: failed to persist input device" << name;
+        return;
+    }
+    emit requestSetRtcMicrophoneDevice(name);
+    qInfo() << "ASTRO_MICROPHONE_DEVICE: saved input device" << (name.isEmpty() ? QStringLiteral("system default") : name);
+}
+
 
 
 QString Backend::rtcRingbackToneUrl() const
