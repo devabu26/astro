@@ -122,12 +122,42 @@ Rectangle {
         var items = data && data.results ? data.results : []
         for (var i = 0; i < items.length; ++i) {
             var item = items[i]
-            if (!item || !item.contentUrl || !item.thumbnailUrl ||
-                !item.license || !item.provider ||
-                item.encodingFormat !== "image/gif")
+            if (!item)
                 continue
 
-            var gifUrl = String(item.contentUrl)
+            // The public MCP server's result schema uses url/previewUrl,
+            // title/source and plain-string licence fields. Older responses
+            // used Schema.org contentUrl/thumbnailUrl and nested objects.
+            // Accept both so a server-side schema update cannot silently
+            // remove every result from the picker.
+            var gifUrl = String(item.url || item.contentUrl || "").trim()
+            var previewUrl = String(item.previewUrl || item.thumbnailUrl || gifUrl).trim()
+            if (gifUrl === "" || previewUrl === "")
+                continue
+
+            var rawSource = item.source || item.provider || sourceName
+            if (rawSource && typeof rawSource === "object")
+                rawSource = rawSource.name || sourceName
+            var sourceKey = String(rawSource || sourceName).toLowerCase()
+            var provider = sourceKey.indexOf("openverse") >= 0
+                           ? "Openverse"
+                           : (sourceKey.indexOf("wikimedia") >= 0 ||
+                              sourceKey.indexOf("commons") >= 0
+                              ? "Wikimedia Commons" : sourceName)
+
+            var rawLicense = item.license
+            var licenseName = rawLicense && typeof rawLicense === "object"
+                              ? String(rawLicense.name || "Licence details")
+                              : String(rawLicense || "Licence details")
+            var licenseUrl = rawLicense && typeof rawLicense === "object"
+                             ? String(rawLicense.url || "")
+                             : String(item.licenseUrl || "")
+            var pageUrl = String(item.pageUrl || item.acquireLicensePage ||
+                                 item.url || item.contentUrl || "")
+            var attribution = String(item.attribution || "")
+            if (attribution === "")
+                attribution = buildAttribution(item)
+
             var exists = false
             for (var j = 0; j < resultsModel.count; ++j) {
                 if (resultsModel.get(j).url === gifUrl) {
@@ -140,13 +170,13 @@ Rectangle {
 
             resultsModel.append({
                 "url": gifUrl,
-                "preview": String(item.thumbnailUrl || gifUrl),
-                "title": String(item.name || "Animated GIF"),
-                "attribution": buildAttribution(item),
-                "license": String(item.license.name || "Licence details"),
-                "licenseUrl": String(item.license.url || ""),
-                "pageUrl": String(item.acquireLicensePage || item.url || ""),
-                "provider": String(item.provider.name || sourceName),
+                "preview": previewUrl,
+                "title": String(item.title || item.name || "Animated GIF"),
+                "attribution": attribution,
+                "license": licenseName,
+                "licenseUrl": licenseUrl,
+                "pageUrl": pageUrl,
+                "provider": provider,
                 "frameCount": item.frameCount === null || item.frameCount === undefined
                               ? 0 : Number(item.frameCount)
             })
@@ -482,7 +512,7 @@ Rectangle {
                         color: picker.themeManager ? picker.themeManager.values["emoji.muted_text"] : "#91A5B3"
                         font.pixelSize: units.gu(1.5)
                         verticalAlignment: Text.AlignVCenter
-                        visible: searchInput.text.length === 0
+                        visible: searchInput.text.length === 0 && !searchInput.inputMethodComposing
                     }
                 }
                 Rectangle {
