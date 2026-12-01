@@ -168,7 +168,7 @@ Rectangle {
                                ? (picker.themeManager ? picker.themeManager.values["emoji.selected_background"] : "#315F78") : (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
 
                         Text {
-                            font.family: picker.themeManager ? picker.themeManager.values["emoji.font_family"] : "Noto Color Emoji"
+                            font.family: picker.themeManager ? picker.themeManager.values["emoji.font_family"] : "Noto Color Emoji [GOOG]"
                             anchors.centerIn: parent
                             text: modelData.icon
                             font.pixelSize: units.gu(2.3)
@@ -204,7 +204,7 @@ Rectangle {
                        ? (picker.themeManager ? picker.themeManager.values["emoji.hover_background"] : "#526E82") : "transparent"
 
                 Text {
-                    font.family: picker.themeManager ? picker.themeManager.values["emoji.font_family"] : "Noto Color Emoji"
+                    font.family: picker.themeManager ? picker.themeManager.values["emoji.font_family"] : "Noto Color Emoji [GOOG]"
                     anchors.centerIn: parent
                     text: emoji
                     font.pixelSize: units.gu(2.7)

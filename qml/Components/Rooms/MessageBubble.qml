@@ -480,7 +480,7 @@ Item {
         return root.emojiMessageFontSize() > normalSize
                ? (root.themeManager
                   ? root.themeManager.values["emoji.font_family"]
-                  : "Noto Color Emoji")
+                  : "Noto Color Emoji [GOOG]")
                : root.themeFontFamily
     }
 
@@ -1164,7 +1164,7 @@ Item {
 
                             font.family: root.themeManager
                                           ? root.themeManager.values["emoji.font_family"]
-                                          : "Noto Color Emoji"
+                                          : "Noto Color Emoji [GOOG]"
                             id: reactionLabel
                             anchors.centerIn: parent
                             text: (reaction.key || "") + " " +

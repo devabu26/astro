@@ -21,7 +21,7 @@ QVariantMap defaultThemeValues()
         {"text.primary", "#F4F6F8"},
         {"text.secondary", "#A8B7C5"},
         {"text.font_family", "Ubuntu"},
-        {"emoji.font_family", "Noto Color Emoji"},
+        {"emoji.font_family", "Noto Color Emoji [GOOG]"},
         {"text.heading_font_family", "Ubuntu"},
         {"text.body_size", 1.8},
         {"text.small_size", 1.3},
@@ -672,6 +672,18 @@ bool ThemeManager::loadTheme(const QUrl &url)
                 raw == QStringLiteral("light") ||
                 raw == QStringLiteral("custom"))
                 candidate.insert(fullKey, raw);
+            continue;
+        }
+
+        if (fullKey == QStringLiteral("emoji.font_family")) {
+            // Resolve the legacy unqualified bundled font name to avoid
+            // collisions with system fonts sharing the same family name.
+            candidate.insert(
+                fullKey,
+                raw == QStringLiteral("Noto Color Emoji")
+                    ? QStringLiteral("Noto Color Emoji [GOOG]")
+                    : raw
+            );
             continue;
         }
 

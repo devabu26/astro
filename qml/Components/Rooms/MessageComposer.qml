@@ -287,7 +287,7 @@ Rectangle {
                 text: "😀"
                 font.family: root.themeManager
                               ? root.themeManager.values["emoji.font_family"]
-                              : "Noto Color Emoji"
+                              : "Noto Color Emoji [GOOG]"
                 font.pixelSize: units.gu(2.4 * root.themeTextScale)
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
             }
@@ -324,7 +324,7 @@ Rectangle {
                 text: "📎"
                 font.family: root.themeManager
                               ? root.themeManager.values["emoji.font_family"]
-                              : "Noto Color Emoji"
+                              : "Noto Color Emoji [GOOG]"
                 font.pixelSize: units.gu(2.4 * root.themeTextScale)
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
             }
