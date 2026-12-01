@@ -111,6 +111,87 @@ Rectangle {
         }
     }
 
+    // GifCities is the Internet Archive's public GeoCities GIF search.
+    // Its API returns archive-relative GIF paths rather than schema.org objects.
+    // Copyright/licence status varies by original GeoCities contributor, so
+    // these results are labelled as archived material, not CC-licensed.
+    function appendGifCitiesResults(items) {
+        if (!items || !items.length)
+            return
+
+        for (var i = 0; i < items.length; ++i) {
+            var item = items[i]
+            if (!item || !item.gif)
+                continue
+
+            var gifUrl = "https://web.archive.org/web/" + String(item.gif)
+            var exists = false
+            for (var j = 0; j < resultsModel.count; ++j) {
+                if (resultsModel.get(j).url === gifUrl) {
+                    exists = true
+                    break
+                }
+            }
+            if (exists)
+                continue
+
+            var sourcePage = String(item.page || "")
+            resultsModel.append({
+                "url": gifUrl,
+                "preview": gifUrl,
+                "title": String(item.url_text || "GeoCities GIF"),
+                "attribution": "GifCities / Internet Archive. Archived from GeoCities. Original page: " +
+                               (sourcePage !== "" ? sourcePage : "not supplied") +
+                               ". Copyright and reuse licence may vary.",
+                "license": "Archived · licence varies",
+                "licenseUrl": "",
+                "pageUrl": sourcePage,
+                "provider": "GifCities",
+                "frameCount": 0
+            })
+        }
+    }
+
+    function finishGifCitiesRequest(serial, xhr) {
+        if (serial !== requestSerial)
+            return
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                appendGifCitiesResults(JSON.parse(xhr.responseText))
+            } catch (e) {
+                failedSources.push("GifCities")
+            }
+        } else {
+            failedSources.push("GifCities")
+        }
+
+        pendingSourceRequests--
+        if (pendingSourceRequests <= 0) {
+            loading = false
+            if (resultsModel.count === 0) {
+                errorText = failedSources.length === 3
+                        ? "All GIF sources are temporarily unavailable. Please try again."
+                        : "No GIFs found. Try different keywords."
+            } else if (failedSources.length > 0) {
+                errorText = "Some results could not be loaded; showing the available GIFs."
+            }
+        }
+    }
+
+    function requestGifCities(query, serial) {
+        var xhr = new XMLHttpRequest()
+        xhr.open("GET", "https://gifcities.archive.org/api/v1/gifsearch?q=" +
+                       encodeURIComponent(query))
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            picker.finishGifCitiesRequest(serial, xhr)
+        }
+        xhr.send()
+    }
+
     function finishSourceRequest(serial, sourceName, xhr) {
         if (serial !== requestSerial)
             return
@@ -179,7 +260,7 @@ Rectangle {
         requestSerial++
         var serial = requestSerial
         loading = true
-        pendingSourceRequests = 2
+        pendingSourceRequests = 3
         failedSources = []
         errorText = ""
         resultsModel.clear()
@@ -188,6 +269,7 @@ Rectangle {
         // public server's optional KLIPY configuration from entering results.
         requestSource(q, "Wikimedia Commons", serial)
         requestSource(q, "Openverse", serial)
+        requestGifCities(q, serial)
     }
 
     ListModel { id: resultsModel }
@@ -203,7 +285,7 @@ Rectangle {
             Text {
                 width: parent.width - units.gu(5)
                 anchors.verticalCenter: parent.verticalCenter
-                text: "Find an open-licence GIF"
+                text: "Find a GIF"
                 color: picker.themeManager ? picker.themeManager.values["emoji.primary_text"] : "white"
                 font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 font.bold: true
@@ -242,7 +324,7 @@ Rectangle {
                     Keys.onReturnPressed: picker.requestGifs(text)
                     Text {
                         anchors.fill: parent
-                        text: "Search openly licensed GIFs"
+                        text: "Search GIFs"
                         color: picker.themeManager ? picker.themeManager.values["emoji.muted_text"] : "#91A5B3"
                         font.pixelSize: units.gu(1.5)
                         verticalAlignment: Text.AlignVCenter
@@ -269,9 +351,9 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2.5)
-            text: picker.loading ? "Searching Wikimedia Commons and Openverse…" :
+            text: picker.loading ? "Searching Wikimedia Commons, Openverse and GifCities…" :
                   (picker.errorText !== "" ? picker.errorText :
-                   "Results from both open-licence sources appear together.")
+                   "Open-licence results and archived GeoCities GIFs appear together.")
             color: picker.errorText !== ""
                    ? (picker.themeManager ? picker.themeManager.values["components.warning"] : "#E7B45A")
                    : (picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
@@ -343,7 +425,7 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2)
-            text: "Search powered by Wikimedia Commons and Openverse"
+            text: "Sources: Wikimedia Commons · Openverse · GifCities"
             color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
             font.pixelSize: units.gu(1.05)
             horizontalAlignment: Text.AlignHCenter
