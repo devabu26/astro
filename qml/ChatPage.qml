@@ -1348,15 +1348,19 @@ function loadRooms(json, finished) {
                                 clip: false
 
                                 Repeater {
+                                    // Two baubles in each colour, alternating
+                                    // red, gold and green across the garland.
                                     model: [
                                         { colour: "#B94A50", highlight: "#F2A0A0" },
                                         { colour: "#D8B66D", highlight: "#FFF0B8" },
                                         { colour: "#4F9165", highlight: "#A8D9A8" },
-                                        { colour: "#B94A50", highlight: "#F2A0A0" }
+                                        { colour: "#B94A50", highlight: "#F2A0A0" },
+                                        { colour: "#D8B66D", highlight: "#FFF0B8" },
+                                        { colour: "#4F9165", highlight: "#A8D9A8" }
                                     ]
 
                                     delegate: Item {
-                                        width: christmasBaubles.width / 4
+                                        width: christmasBaubles.width / 6
                                         height: christmasBaubles.height
                                         x: index * width
                                         y: -units.dp(2)
@@ -1419,6 +1423,8 @@ function loadRooms(json, finished) {
                                             radius: 18
                                             samples: 33
                                             spread: 0.38
+                                            // Every bauble, including both repeats of
+                                            // each colour, gets its own matching glow.
                                             color: modelData.colour
                                             opacity: 0.78
 
