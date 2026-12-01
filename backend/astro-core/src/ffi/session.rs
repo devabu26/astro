@@ -106,6 +106,39 @@ pub unsafe extern "C" fn astro_matrix_restore(
 
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_restore_poll(
+    handle: *mut MatrixClientManager,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let manager = unsafe { &mut *handle };
+        manager.poll_restore()
+    }));
+
+    match result {
+        Ok(Ok(true)) => 1,
+        Ok(Ok(false)) => 0,
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            -1
+        }
+        Err(_) => {
+            set_error(error_out, "Unexpected Rust panic while polling Matrix session restore");
+            -1
+        }
+    }
+}
+
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_logout(
     handle: *mut MatrixClientManager,
     error_out: *mut *mut c_char,

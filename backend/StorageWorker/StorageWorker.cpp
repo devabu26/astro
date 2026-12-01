@@ -97,10 +97,22 @@ StorageWorker::StorageWorker(QObject *parent)
         this,
         &StorageWorker::pollRtcScreenShareStop
     );
+
+    // Poll Matrix SDK restoration without blocking this worker's event loop.
+    m_matrixRestorePollTimer = new QTimer(this);
+    m_matrixRestorePollTimer->setInterval(100);
+    connect(
+        m_matrixRestorePollTimer,
+        &QTimer::timeout,
+        this,
+        &StorageWorker::pollMatrixSessionRestore
+    );
 }
 
 StorageWorker::~StorageWorker()
 {
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->stop();
     if (m_rtcScreenShareStopPollTimer)
         m_rtcScreenShareStopPollTimer->stop();
     stopRtcScreenShareCapture();
@@ -135,136 +147,188 @@ StorageWorker::~StorageWorker()
 
 void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifiedUsers)
 {
-    if (m_matrixClient || !m_storagePassphrase.isEmpty()) {
-        emit storageFailed(
-            QStringLiteral("Encrypted storage is already open")
-        );
+    if (m_matrixClient || m_matrixRestoreInProgress || !m_storagePassphrase.isEmpty()) {
+        emit storageFailed(QStringLiteral("Encrypted storage is already open"));
         return;
     }
 
     const QString dataPath =
-        QStandardPaths::writableLocation(
-            QStandardPaths::AppDataLocation
-        );
-
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (dataPath.isEmpty()) {
-        emit storageFailed(
-            QStringLiteral(
-                "Could not determine the application data directory"
-            )
-        );
+        emit storageFailed(QStringLiteral("Could not determine the application data directory"));
         return;
     }
 
     QDir directory;
-
     if (!directory.mkpath(dataPath)) {
-        emit storageFailed(
-            QStringLiteral(
-                "Could not create the application data directory"
-            )
-        );
+        emit storageFailed(QStringLiteral("Could not create the application data directory"));
         return;
     }
 
     const QByteArray pathBytes = dataPath.toUtf8();
     QByteArray passphraseBytes = passphrase.toUtf8();
-
     if (passphraseBytes.isEmpty()) {
-        passphraseBytes.fill('\0');
-
-        emit storageFailed(
-            QStringLiteral("The storage passphrase must not be empty")
-        );
+        emit storageFailed(QStringLiteral("The storage passphrase must not be empty"));
         return;
     }
 
-    // Open the encrypted storage database.
-    char *error = nullptr;
+    // Do not open and immediately close a second set of encrypted SQLite
+    // stores here. MatrixClientManager opens the correct persistent store
+    // during session restoration (or login). This preflight used to open four
+    // SQLite databases in the application data root even for version-3
+    // sessions whose actual store lives under matrix-stores/<store_id>, adding
+    // avoidable work before the cached room list could be displayed.
 
-    AstroStorageManager *storage = astro_storage_open(
+    // Load Astro's encrypted display-only room snapshot before Matrix SDK
+    // restoration. The snapshot is independent of the SDK's SQLite store.
+    char *cachedJson = nullptr;
+    char *error = nullptr;
+    const int cacheResult = astro_room_cache_load(
         pathBytes.constData(),
         passphraseBytes.constData(),
+        &cachedJson,
         &error
     );
-
-    if (!storage) {
-        QString message =
-            QStringLiteral("Could not open encrypted storage");
-
-        if (error) {
-            message = QString::fromUtf8(error);
-        }
-
-        if (error) {
-            astro_string_free(error);
-        }
-
-        passphraseBytes.fill('\0');
-        emit storageFailed(message);
-        return;
+    if (cacheResult < 0) {
+        qWarning() << "ASTRO_STARTUP_CACHE: could not load room snapshot:"
+                   << (error ? QString::fromUtf8(error) : QStringLiteral("unknown error"));
+        // Discard a damaged cache so the restored SDK snapshot can seed a
+        // clean replacement even if the next homeserver sync is unavailable.
+        char *deleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &deleteError);
+        if (deleteError)
+            astro_string_free(deleteError);
+    }
+    if (error) {
+        astro_string_free(error);
+        error = nullptr;
     }
 
-    // The storage handle is only needed to verify the passphrase.
-    astro_storage_close(storage);
+    m_storagePassphrase = passphraseBytes;
+    m_storagePath = dataPath;
+    passphraseBytes.fill('\0');
 
-    // Restore the previously saved Matrix session, if one exists.
+    emit storageOpened();
+
+    if (cacheResult == 1 && cachedJson) {
+        const QString snapshot = QString::fromUtf8(cachedJson);
+        astro_string_free(cachedJson);
+        qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot";
+        emit roomCacheLoaded(snapshot);
+    } else if (cachedJson) {
+        astro_string_free(cachedJson);
+    } else {
+        qInfo() << "ASTRO_STARTUP_CACHE: no saved room snapshot is available";
+    }
+
+    // MatrixClientManager remains owned and used by this worker thread.
+    // Its restore_session future runs on its own Tokio runtime and is polled
+    // below, avoiding an unsafe cross-thread transfer of the Rust manager.
+    m_matrixRestoreInProgress = true;
+    emit sessionRestoreStarted();
+
     AstroMatrixClient *client = nullptr;
     error = nullptr;
-
     const int result = astro_matrix_restore(
         pathBytes.constData(),
-        passphraseBytes.constData(),
+        m_storagePassphrase.constData(),
         onlySendToVerifiedUsers ? 1 : 0,
         &client,
         &error
     );
 
-    if (result < 0) {
-        QString message =
-            QStringLiteral("Could not restore Matrix session");
-
-        if (error) {
-            message = QString::fromUtf8(error);
-        }
-
-        if (error) {
+    if (result < 0 || (result == 1 && !client)) {
+        QString message = error
+            ? QString::fromUtf8(error)
+            : QStringLiteral("Could not initialise Matrix session restoration");
+        if (error)
             astro_string_free(error);
-        }
-
-        passphraseBytes.fill('\0');
+        m_matrixRestoreInProgress = false;
+        char *cacheDeleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
+        if (cacheDeleteError)
+            astro_string_free(cacheDeleteError);
+        emit sessionRestored(false);
         emit storageFailed(message);
         return;
     }
 
-    // Release any unexpected error string returned on success.
-    if (error) {
+    if (error)
         astro_string_free(error);
-    }
 
-    // Retain the passphrase only while encrypted storage is unlocked.
-    m_storagePassphrase = passphraseBytes;
-    passphraseBytes.fill('\0');
+    if (result == 0) {
+        m_matrixRestoreInProgress = false;
+        m_matrixSessionActive = false;
+        char *cacheDeleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
+        if (cacheDeleteError)
+            astro_string_free(cacheDeleteError);
+        emit sessionRestored(false);
+        return;
+    }
 
     m_matrixClient = client;
-    m_matrixSessionActive = (result == 1);
+    m_matrixSessionActive = false;
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->start();
+}
 
-    registerPushTokenIfReady();
+void StorageWorker::pollMatrixSessionRestore()
+{
+    if (!m_matrixRestoreInProgress || !m_matrixClient)
+        return;
 
-    if (m_timelinePollTimer) {
-        if (m_matrixSessionActive) {
-            m_timelinePollTimer->start();
-        } else {
-            m_timelinePollTimer->stop();
-        }
+    char *error = nullptr;
+    const int result = astro_matrix_restore_poll(m_matrixClient, &error);
+    if (result == 0) {
+        if (error)
+            astro_string_free(error);
+        return;
     }
 
-    emit storageOpened();
-    emit sessionRestored(result == 1);
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->stop();
+    m_matrixRestoreInProgress = false;
+
+    if (result < 0) {
+        QString message = error
+            ? QString::fromUtf8(error)
+            : QStringLiteral("Could not restore Matrix session");
+        if (error)
+            astro_string_free(error);
+
+        astro_matrix_close(m_matrixClient);
+        m_matrixClient = nullptr;
+        m_matrixSessionActive = false;
+        const QByteArray pathBytes = m_storagePath.toUtf8();
+        char *cacheDeleteError = nullptr;
+        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
+        if (cacheDeleteError)
+            astro_string_free(cacheDeleteError);
+        emit sessionRestored(false);
+        emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        return;
+    }
+
+    if (error)
+        astro_string_free(error);
+
+    m_matrixSessionActive = true;
+    registerPushTokenIfReady();
+
+    if (m_timelinePollTimer)
+        m_timelinePollTimer->start();
+
+    qInfo() << "ASTRO_STARTUP_CACHE: Matrix session restore completed";
+    emit sessionRestored(true);
 }
 
 void StorageWorker::closeStorage()
 {
+    if (m_matrixRestorePollTimer)
+        m_matrixRestorePollTimer->stop();
+    m_matrixRestoreInProgress = false;
+
     stopRtcScreenShareCapture();
     stopRtcCamera();
     if (m_timelinePollTimer) {
@@ -288,6 +352,7 @@ void StorageWorker::closeStorage()
     // Clear the retained passphrase before closing the session.
     m_storagePassphrase.fill('\0');
     m_storagePassphrase.clear();
+    m_storagePath.clear();
     m_matrixSessionActive = false;
 
     if (m_matrixClient) {
@@ -703,6 +768,18 @@ void StorageWorker::logoutMatrix()
     astro_matrix_close(m_matrixClient);
     m_matrixClient = nullptr;
     m_matrixSessionActive = false;
+
+    // Do not show a previous account's room list after logout.
+    if (!m_storagePath.isEmpty()) {
+        const QByteArray pathBytes = m_storagePath.toUtf8();
+        char *cacheError = nullptr;
+        if (astro_room_cache_delete(pathBytes.constData(), &cacheError) < 0) {
+            qWarning() << "ASTRO_STARTUP_CACHE: could not remove room snapshot:"
+                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+        }
+        if (cacheError)
+            astro_string_free(cacheError);
+    }
 
     emit matrixLogoutSucceeded();
 }

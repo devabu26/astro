@@ -7,52 +7,18 @@ impl MatrixClientManager {
             .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
-        self.runtime.block_on(async {
-            // Build the Matrix Space graph from the synchronised room state.
-            let space_service = SpaceService::new(client.clone()).await;
-            let _top_level_spaces = space_service.top_level_joined_spaces().await;
-
-            let joined_rooms = client.joined_rooms();
-            let mut room_entries = Vec::with_capacity(joined_rooms.len());
-
-            // Compute authoritative top-level Space activity from every
-            // joined descendant room. A Space room itself often has no
-            // message timestamp, so sorting its own latest-event value is
-            // insufficient.
-            let mut top_level_space_activity: HashMap<String, u64> = HashMap::new();
-            for joined_room in &joined_rooms {
-                let timestamp: u64 = joined_room
-                    .latest_event_timestamp()
-                    .map(|value| value.get().into())
-                    .unwrap_or(0);
-
-                if timestamp == 0 {
-                    continue;
-                }
-
-                let ancestors = space_service
-                    .top_level_ancestors_of(joined_room.room_id())
-                    .await;
-
-                for space_id in ancestors {
-                    let entry = top_level_space_activity
-                        .entry(space_id.to_string())
-                        .or_insert(0);
-                    *entry = (*entry).max(timestamp);
-                }
-            }
-
-            for room in joined_rooms {
+        // This is the first room snapshot shown at launch. Keep it strictly
+        // local and cheap: do not build the Space graph, request encryption
+        // state, or load room members here. rooms_json() supplies the enriched
+        // snapshot after continuous syncing has started.
+        let joined_rooms = client.joined_rooms();
+        let room_entries: Vec<serde_json::Value> = joined_rooms
+            .into_iter()
+            .map(|room| {
                 let info = room.clone_info();
                 let room_id = room.room_id().to_string();
-
                 let is_space = info.room_type() == Some(&RoomType::Space);
                 let is_dm = !is_space && room.is_dm();
-                // Use the room's current Matrix encryption state for the chat
-                // header indicator. If state cannot be read, fail closed.
-                let is_encrypted = room.latest_encryption_state().await
-                    .map(|state| state.is_encrypted())
-                    .unwrap_or(false);
 
                 let kind = if is_space {
                     "space"
@@ -62,98 +28,31 @@ impl MatrixClientManager {
                     "room"
                 };
 
-                let (name, avatar_url, human_member_count) = if is_dm {
-                    let members = room
-                        .members_no_sync(RoomMemberships::JOIN)
-                        .await
-                        .unwrap_or_default();
+                let unread = room.unread_notification_counts();
+                let member_count = info.joined_members_count() as usize;
+                let is_encrypted = room.encryption_state().is_encrypted();
 
-                    let other_member = members
-                        .iter()
-                        .find(|member| Some(member.user_id()) != client.user_id());
-
-                    let mut other_member_names: Vec<String> = members
-                        .iter()
-                        .filter(|member| Some(member.user_id()) != client.user_id())
-                        .map(|member| {
-                            let display_name = member
-                                .display_name()
-                                .map(str::trim)
-                                .filter(|name| !name.is_empty())
-                                .map(str::to_owned)
-                                .unwrap_or_else(|| member.user_id().to_string());
-
-                            display_name.chars().take(3).collect::<String>()
-                        })
-                        .collect();
-                    other_member_names.sort_by_key(|name| name.to_lowercase());
-
-                    let human_member_count = room
-                        .human_member_ids(RoomMemberships::JOIN)
-                        .await
-                        .map(|members| members.len())
-                        .unwrap_or(members.len());
-
-                    let name = if other_member_names.len() > 1 {
-                        format!(
-                            "{} ({})",
-                            other_member_names.iter().take(2).cloned().collect::<Vec<_>>().join("+"),
-                            human_member_count
-                        )
-                    } else {
-                        other_member
-                            .and_then(|member| member.display_name().map(str::to_owned))
-                            .or_else(|| info.name().map(str::to_owned))
-                            .unwrap_or_else(|| room_id.clone())
-                    };
-
-                    let avatar_url = other_member
-                        .and_then(|member| member.avatar_url().map(ToString::to_string))
-                        .or_else(|| info.avatar_url().map(ToString::to_string));
-
-                    (name, avatar_url, human_member_count)
-                } else {
-                    let name = info
-                        .name()
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| room_id.clone());
-
-                    let avatar_url = info.avatar_url().map(ToString::to_string);
-
-                    (name, avatar_url, info.joined_members_count() as usize)
-                };
-
-                let parent_ids = space_service
-                    .joined_parent_ids_of_child(room.room_id())
-                    .await;
-
-                let parents: Vec<String> = parent_ids.iter().map(ToString::to_string).collect();
-
-                room_entries.push(serde_json::json!({
+                serde_json::json!({
                     "room_id": room_id,
                     "kind": kind,
                     "is_encrypted": is_encrypted,
-                    "name": name,
+                    "name": info.name().unwrap_or(room.room_id().as_str()),
                     "topic": info.topic(),
-                    "avatar_url": avatar_url,
-                    "member_count": info.joined_members_count(),
-                    "human_member_count": human_member_count,
-                    "unread_count": room.unread_notification_counts().notification_count,
-                    "mention_count": room.unread_notification_counts().highlight_count,
+                    "avatar_url": info.avatar_url().map(ToString::to_string),
+                    "member_count": member_count,
+                    "human_member_count": member_count,
+                    "unread_count": unread.notification_count,
+                    "mention_count": unread.highlight_count,
                     "last_activity": room.latest_event_timestamp().map(|timestamp| timestamp.get()),
-                    "space_last_activity": top_level_space_activity
-                        .get(&room_id)
-                        .copied()
-                        .unwrap_or(0),
-                    "parent_space_ids": parents
-                }));
-            }
-
-            Ok(serde_json::json!({
-                "rooms": room_entries
+                    "space_last_activity": 0,
+                    "parent_space_ids": Vec::<String>::new()
+                })
             })
-            .to_string())
-        })
+            .collect();
+
+        Ok(serde_json::json!({
+            "rooms": room_entries
+        }).to_string())
     }
 
     /// Retrieve the current Matrix account's user ID, display name and avatar URI.

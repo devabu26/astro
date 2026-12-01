@@ -363,13 +363,18 @@ void Backend::exportMatrixRoomKeys(
         );
         return;
     }
-    if (path.trimmed().isEmpty() || password.isEmpty()) {
+    const QUrl exportUrl(path);
+    const QString exportPath = exportUrl.isLocalFile()
+        ? exportUrl.toLocalFile()
+        : path;
+
+    if (exportPath.trimmed().isEmpty() || password.isEmpty()) {
         emit matrixRoomKeysExported(
-            path, QStringLiteral("Choose an export location and enter a password")
+            exportPath, QStringLiteral("Choose an export location and enter a password")
         );
         return;
     }
-    emit requestExportMatrixRoomKeys(path, password);
+    emit requestExportMatrixRoomKeys(exportPath, password);
 }
 
 void Backend::importMatrixRoomKeys(

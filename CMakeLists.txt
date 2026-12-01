@@ -1,29 +1,49 @@
 cmake_minimum_required(VERSION 3.0.0)
-project(astro VERSION 1.2.4 LANGUAGES C CXX)
+project(astro VERSION 1.2.5 LANGUAGES C CXX)
 
 # Automatically create moc files
 find_package(PkgConfig REQUIRED)
-pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
-pkg_check_modules(GIO REQUIRED gio-2.0)
-link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${GIO_LIBRARY_DIRS})
+
+# Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
+# builds deliberately avoid the Mir client development dependency.
+if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
+    set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
+    pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
+else()
+    set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
+endif()
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    link_directories(${MIR1CLIENT_LIBRARY_DIRS})
+endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-execute_process(
-    COMMAND dpkg-architecture -qDEB_HOST_MULTIARCH
-    OUTPUT_VARIABLE ARCH_TRIPLET
-    OUTPUT_STRIP_TRAILING_WHITESPACE
-)
-set(QT_IMPORTS_DIR "lib/${ARCH_TRIPLET}")
-
 set(PROJECT_NAME "astro")
 set(FULL_PROJECT_NAME "astro.madabu")
-set(DATA_DIR /)
 set(DESKTOP_FILE_NAME ${PROJECT_NAME}.desktop)
 
+# Expose the selected platform to QML components.
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(ASTRO_DESKTOP_BUILD false)
+else()
+    set(ASTRO_DESKTOP_BUILD true)
+endif()
 
-
-configure_file(manifest.json.in ${CMAKE_CURRENT_BINARY_DIR}/manifest.json)
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    execute_process(
+        COMMAND dpkg-architecture -qDEB_HOST_MULTIARCH
+        OUTPUT_VARIABLE ARCH_TRIPLET
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+    )
+    set(QT_IMPORTS_DIR "lib/${ARCH_TRIPLET}")
+    set(DATA_DIR "/")
+    configure_file(manifest.json.in ${CMAKE_CURRENT_BINARY_DIR}/manifest.json)
+else()
+    include(GNUInstallDirs)
+    set(QT_IMPORTS_DIR "${CMAKE_INSTALL_LIBDIR}/qt5/qml")
+    set(DATA_DIR "${CMAKE_INSTALL_DATADIR}/astro/")
+endif()
 
 # Generate QML-readable application version information.
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated-qml")
@@ -38,41 +58,46 @@ install(
     FILES "${CMAKE_CURRENT_BINARY_DIR}/generated-qml/BuildInfo.js"
     DESTINATION "${DATA_DIR}qml"
 )
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/manifest.json DESTINATION ${CMAKE_INSTALL_PREFIX})
-install(FILES ${PROJECT_NAME}.apparmor DESTINATION ${DATA_DIR})
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/manifest.json DESTINATION ${CMAKE_INSTALL_PREFIX})
+    install(FILES ${PROJECT_NAME}.apparmor DESTINATION ${DATA_DIR})
 
-# Ubuntu Touch push notification helper
-install(PROGRAMS backend/notifications/pushexec DESTINATION ${DATA_DIR})
-install(FILES backend/notifications/push.json DESTINATION ${DATA_DIR})
-install(FILES backend/notifications/push-apparmor.json DESTINATION ${DATA_DIR})
+    # Ubuntu Touch push notification helper
+    install(PROGRAMS backend/notifications/pushexec DESTINATION ${DATA_DIR})
+    install(FILES backend/notifications/push.json DESTINATION ${DATA_DIR})
+    install(FILES backend/notifications/push-apparmor.json DESTINATION ${DATA_DIR})
+    install(FILES content-hub.json DESTINATION ${DATA_DIR})
+
+    # Translations and the Lomiri desktop launcher are part of the Clickable package.
+    file(GLOB_RECURSE I18N_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/po qml/*.qml qml/*.js)
+    list(APPEND I18N_SRC_FILES ${DESKTOP_FILE_NAME}.in.h)
+
+    find_program(INTLTOOL_MERGE intltool-merge)
+    find_program(INTLTOOL_EXTRACT intltool-extract)
+    if(NOT INTLTOOL_MERGE OR NOT INTLTOOL_EXTRACT)
+        message(FATAL_ERROR "The Ubuntu Touch build requires intltool")
+    endif()
+
+    add_custom_target(${DESKTOP_FILE_NAME} ALL
+        COMMENT "Merging translations into ${DESKTOP_FILE_NAME}..."
+        COMMAND LC_ALL=C ${INTLTOOL_MERGE} -d -u ${CMAKE_SOURCE_DIR}/po ${CMAKE_SOURCE_DIR}/${DESKTOP_FILE_NAME}.in ${DESKTOP_FILE_NAME}
+        COMMAND sed -i 's/${PROJECT_NAME}-//g' ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}
+    )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME} DESTINATION ${DATA_DIR})
+    add_subdirectory(po)
+else()
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/astro-linux.desktop.in"
+        "${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}"
+        @ONLY
+    )
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
+endif()
 
 install(DIRECTORY assets DESTINATION ${DATA_DIR})
-
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
-install(FILES README.md LICENSE content-hub.json DESTINATION ${DATA_DIR})
-
-# Translations
-file(GLOB_RECURSE I18N_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}/po qml/*.qml qml/*.js)
-list(APPEND I18N_SRC_FILES ${DESKTOP_FILE_NAME}.in.h)
-
-find_program(INTLTOOL_MERGE intltool-merge)
-if(NOT INTLTOOL_MERGE)
-    message(FATAL_ERROR "Could not find intltool-merge, please install the intltool package")
-endif()
-find_program(INTLTOOL_EXTRACT intltool-extract)
-if(NOT INTLTOOL_EXTRACT)
-    message(FATAL_ERROR "Could not find intltool-extract, please install the intltool package")
-endif()
-
-add_custom_target(${DESKTOP_FILE_NAME} ALL
-    COMMENT "Merging translations into ${DESKTOP_FILE_NAME}..."
-    COMMAND LC_ALL=C ${INTLTOOL_MERGE} -d -u ${CMAKE_SOURCE_DIR}/po ${CMAKE_SOURCE_DIR}/${DESKTOP_FILE_NAME}.in ${DESKTOP_FILE_NAME}
-    COMMAND sed -i 's/${PROJECT_NAME}-//g' ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME}
-)
-
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/${DESKTOP_FILE_NAME} DESTINATION ${DATA_DIR})
-
-add_subdirectory(po)
+install(FILES README.md LICENSE DESTINATION ${DATA_DIR})
 
 # Make source files visible in qtcreator
 file(GLOB_RECURSE PROJECT_SRC_FILES
@@ -90,7 +115,7 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 
 
 # Astro C++ QML backend
-find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Multimedia)
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
     backend/QMLBackend/ThemeManager.cpp
@@ -124,14 +149,18 @@ add_library(AstroBackend MODULE
     assets/fonts/tinos.qrc
     assets/fonts/pixelify-sans.qrc
     assets/fonts/grenze-gotisch.qrc
+    assets/fonts/noto-color-emoji.qrc
 )
 
 target_include_directories(AstroBackend PRIVATE
-    ${MIR1CLIENT_INCLUDE_DIRS}
-    ${GIO_INCLUDE_DIRS}
     ${CMAKE_CURRENT_SOURCE_DIR}/backend
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend
 )
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
+    target_compile_definitions(AstroBackend PRIVATE ASTRO_PLATFORM_UBUNTU_TOUCH)
+endif()
 
 target_link_libraries(AstroBackend
     PRIVATE
@@ -141,9 +170,11 @@ target_link_libraries(AstroBackend
         Qt5::DBus
         Qt5::Gui
         Qt5::Multimedia
-        ${MIR1CLIENT_LIBRARIES}
-        ${GIO_LIBRARIES}
 )
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_link_libraries(AstroBackend PRIVATE ${MIR1CLIENT_LIBRARIES})
+endif()
 
 install(
     TARGETS AstroBackend
@@ -154,17 +185,63 @@ install(
     FILES backend/qmldir
     DESTINATION ${QT_IMPORTS_DIR}/Astro/Backend
 )
-# Build the Astro Rust core as an ARM64 static library
-set(RUST_TARGET "$ENV{ARCH_RUST}")
+
+if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
+    configure_file(
+        "${CMAKE_CURRENT_SOURCE_DIR}/desktop/main.cpp"
+        "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp"
+        @ONLY
+    )
+    add_executable(astro
+        "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp"
+        desktop/DesktopUnits.h
+    )
+    target_include_directories(astro PRIVATE
+        "${CMAKE_CURRENT_SOURCE_DIR}/desktop"
+    )
+    target_link_libraries(astro PRIVATE
+        Qt5::Core
+        Qt5::Gui
+        Qt5::Qml
+        Qt5::Quick
+        Qt5::QuickControls2
+    )
+    install(TARGETS astro RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+    install(DIRECTORY qml/desktop-compat/Lomiri DESTINATION "${CMAKE_INSTALL_DATADIR}/astro/qml/desktop-compat")
+    install(FILES assets/logo.svg
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps"
+        RENAME astro.svg)
+endif()
+# Build the Astro Rust core as a static library. Clickable supplies the
+# cross-compilation target; native desktop builds use the host architecture.
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(RUST_TARGET "$ENV{ARCH_RUST}")
+else()
+    set(RUST_TARGET "${CMAKE_SYSTEM_PROCESSOR}-unknown-linux-gnu")
+endif()
 
 if(NOT RUST_TARGET)
-    message(FATAL_ERROR "ARCH_RUST is not set by the Clickable build environment")
+    message(FATAL_ERROR "Could not determine the Rust compilation target")
 endif()
 
 find_program(CARGO_EXECUTABLE cargo)
 
 if(NOT CARGO_EXECUTABLE)
-    message(FATAL_ERROR "Cargo was not found in the Clickable build environment")
+    message(FATAL_ERROR "Cargo was not found; install the Rust toolchain and Cargo")
+endif()
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(RUST_BUILD_ENV
+        "HOST_CC=x86_64-linux-gnu-gcc"
+        "CXX=/usr/bin/clang++-23"
+        "CXX_x86_64_unknown_linux_gnu=/usr/bin/clang++-23"
+        "CXX_aarch64_unknown_linux_gnu=/usr/local/bin/astro-clang++-arm64"
+    )
+else()
+    set(RUST_BUILD_ENV
+        "CC=${CMAKE_C_COMPILER}"
+        "CXX=${CMAKE_CXX_COMPILER}"
+    )
 endif()
 
 set(RUST_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/cargo-target")
@@ -178,10 +255,7 @@ add_custom_command(
     COMMAND ${CMAKE_COMMAND} -E env
         "CARGO_TARGET_DIR=${RUST_TARGET_DIR}"
         "CARGO_HOME=${CMAKE_CURRENT_BINARY_DIR}/cargo-home"
-        "HOST_CC=x86_64-linux-gnu-gcc"
-        "CXX=/usr/bin/clang++-23"
-        "CXX_x86_64_unknown_linux_gnu=/usr/bin/clang++-23"
-        "CXX_aarch64_unknown_linux_gnu=/usr/local/bin/astro-clang++-arm64"
+        ${RUST_BUILD_ENV}
         "${CARGO_EXECUTABLE}" build
         --manifest-path "${CMAKE_SOURCE_DIR}/backend/astro-core/Cargo.toml"
         --target "${RUST_TARGET}"
@@ -238,3 +312,37 @@ target_link_libraries(AstroBackend
     PRIVATE
         "${RUST_STATIC_LIBRARY}"
 )
+
+
+# Native Linux packages. Build a DEB on Debian/Ubuntu with:
+#   cpack -G DEB
+# Build an RPM on Fedora/openSUSE with:
+#   cpack -G RPM
+# CPack installs the executable, desktop entry, QML resources and hicolor
+# application icon using the standard system paths, so desktop environments
+# can discover Astro immediately after package installation.
+if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(CPACK_PACKAGE_NAME "astro")
+    set(CPACK_PACKAGE_VENDOR "Astro")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "A native Matrix client")
+    set(CPACK_PACKAGE_DESCRIPTION
+        "Astro is a native Matrix client with messaging, media and real-time calls.")
+    set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/devabu26/astro")
+    set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+    set(CPACK_PACKAGE_CONTACT "Astro Project")
+    set(CPACK_PACKAGE_FILE_NAME "${CPACK_PACKAGE_NAME}-${PROJECT_VERSION}-${CMAKE_SYSTEM_PROCESSOR}")
+    set(CPACK_GENERATOR "DEB")
+
+    # Discover linked shared-library dependencies for Debian-family packages.
+    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "Astro Project")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "net")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+
+    # Let RPM's dependency generator record linked shared-library requirements.
+    set(CPACK_RPM_PACKAGE_LICENSE "GPL-3.0-or-later")
+    set(CPACK_RPM_PACKAGE_AUTOREQ ON)
+    set(CPACK_RPM_PACKAGE_AUTOPROV ON)
+
+    include(CPack)
+endif()

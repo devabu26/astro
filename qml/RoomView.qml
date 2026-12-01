@@ -1,10 +1,11 @@
 import QtQuick 2.7
+import QtQuick.Controls 2.3 as QQC2
 import QtGraphicalEffects 1.0
 import QtMultimedia 5.8
 import Lomiri.Components 1.3
-import Lomiri.Content 1.1
 import "Components"
 import "Components/Rooms"
+import "BuildInfo.js" as BuildInfo
 
 Item {
     id: root
@@ -67,6 +68,14 @@ Item {
         root.attachmentCaption = caption
         root.attachmentPickerOpen = true
         messageComposer.dismissKeyboard()
+        if (BuildInfo.isDesktop) {
+            if (root.backend)
+                root.backend.openDesktopFileDialog(
+                    "room-attachments",
+                    "Choose files to attach",
+                    true
+                )
+        }
     }
 
     function finishAttachmentTransfer() {
@@ -74,10 +83,8 @@ Item {
         root.activeAttachmentTransfer = null
         root.attachmentPickerOpen = false
 
-        if (transfer &&
-            transfer.state !== ContentTransfer.Finalized) {
+        if (transfer && typeof transfer.finalize === "function")
             transfer.finalize()
-        }
     }
 
     function startAttachmentUploads(items) {
@@ -339,6 +346,8 @@ Item {
     property var senderAvatarCache: ({})
     property var senderAvatarRequests: ({})
     property bool wideLayout: false
+    readonly property bool desktopBuild:
+        BuildInfo.isDesktop
 
     // Timeline loading state.
     property bool isLoadingInitial: roomId !== ""
@@ -2363,6 +2372,42 @@ Item {
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
 
+                        // Keep normal Flickable momentum; the scrollbar provides
+                        // precise positioning without making wheel movement sluggish.
+                        maximumFlickVelocity: 2500
+                        flickDeceleration: 1500
+
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                            id: messageListScrollBar
+                            policy: (root.desktopBuild || root.wideLayout)
+                                    ? QQC2.ScrollBar.AlwaysOn
+                                    : QQC2.ScrollBar.AlwaysOff
+                            interactive: true
+                            width: units.dp(10)
+                            z: 20
+
+                            background: Rectangle {
+                                implicitWidth: units.dp(10)
+                                radius: width / 2
+                                color: root.themeManager
+                                       ? root.themeManager.values["scrollbar.track"]
+                                       : "#26FFFFFF"
+                            }
+
+                            contentItem: Rectangle {
+                                implicitWidth: units.dp(6)
+                                radius: width / 2
+                                color: (messageListScrollBar.hovered ||
+                                        messageListScrollBar.pressed)
+                                       ? (root.themeManager
+                                          ? root.themeManager.values["scrollbar.thumb_hover"]
+                                          : "#FFFFFF")
+                                       : (root.themeManager
+                                          ? root.themeManager.values["scrollbar.thumb"]
+                                          : "#D0D0D0")
+                            }
+                        }
+
                         onContentYChanged: {
                             root.updateBottomState()
                             root.maybeLoadOlderMessages()
@@ -2908,6 +2953,11 @@ Item {
 
                     onAttachRequested: {
                         root.openAttachmentPicker(caption)
+                    }
+                    onEmojiRequested: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        root.composerEmojiPickerVisible = true
                     }
                 }
             }
@@ -3507,6 +3557,7 @@ Item {
 
     EmojiReactionPicker {
         id: composerEmojiPicker
+        themeManager: root.themeManager
 
         pickerTitle: "Insert emoji"
         z: 3101
@@ -3540,67 +3591,52 @@ Item {
     }
 
 
-    // =====================================
-    // Content Hub attachment import
-    // =====================================
-
-    ContentPeerPicker {
-        id: attachmentPeerPicker
-
+    // Ubuntu Touch uses Content Hub; Linux desktop uses the XDG portal chooser.
+    Loader {
+        id: ubuntuContentTransferLoader
         anchors.fill: parent
+        active: !(BuildInfo.isDesktop)
+        source: "Components/Rooms/UbuntuRoomContentTransfer.qml"
         z: 10000
-        visible: root.attachmentPickerOpen
-
-        contentType: ContentType.All
-        handler: ContentHandler.Source
-        showTitle: true
-        headerText: "Choose files to attach"
-
-        onPeerSelected: {
-            peer.selectionType = ContentTransfer.Multiple
-            root.activeAttachmentTransfer = peer.request()
-            root.attachmentPickerOpen = false
-
-            if (!root.activeAttachmentTransfer) {
-                messageComposer.statusText =
-                    "Could not start file selection"
-            }
-        }
-
-        onCancelPressed: {
-            root.attachmentPickerOpen = false
-        }
+        onLoaded: item.page = root
     }
 
     Connections {
-        target: root.activeAttachmentTransfer
+        target: root.backend
 
-        onStateChanged: {
-            var transfer = root.activeAttachmentTransfer
-
-            if (!transfer)
+        onDesktopFileDialogFinished: {
+            if (requestId !== "room-attachments")
                 return
 
-            if (transfer.state === ContentTransfer.Charged) {
-                root.startAttachmentUploads(transfer.items)
+            root.attachmentPickerOpen = false
+
+            if (!accepted) {
+                if (error !== "")
+                    messageComposer.statusText = "Could not open file chooser: " + error
+                return
             }
-            else if (transfer.state === ContentTransfer.Aborted) {
-                if (!root.attachmentBatchActive) {
-                    messageComposer.statusText =
-                        "File selection cancelled"
-                    root.finishAttachmentTransfer()
+
+            var selected = []
+            for (var i = 0; i < fileUrls.length; ++i) {
+                var url = String(fileUrls[i] || "")
+                var path = url.split("/")
+                var encodedName = path[path.length - 1] || ("Attachment " + (i + 1))
+                var name = encodedName
+                try {
+                    name = decodeURIComponent(encodedName)
+                } catch (decodeError) {
+                    name = encodedName
                 }
+                selected.push({
+                    "url": url,
+                    "text": name
+                })
             }
+
+            if (selected.length > 0)
+                root.startAttachmentUploads(selected)
         }
     }
-
-    ContentTransferHint {
-        anchors.fill: parent
-        z: 10001
-        activeTransfer: root.activeAttachmentTransfer
-    }
-
-
 
     // =====================================
     // Leave room confirmation

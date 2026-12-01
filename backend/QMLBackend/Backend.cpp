@@ -39,6 +39,224 @@
 
 // =============================================================
 
+#ifndef ASTRO_PLATFORM_UBUNTU_TOUCH
+namespace {
+const QString kDesktopPortalService =
+    QStringLiteral("org.freedesktop.portal.Desktop");
+const QString kDesktopPortalPath =
+    QStringLiteral("/org/freedesktop/portal/desktop");
+const QString kDesktopFileChooserInterface =
+    QStringLiteral("org.freedesktop.portal.FileChooser");
+const QString kDesktopRequestInterface =
+    QStringLiteral("org.freedesktop.portal.Request");
+}
+#endif
+
+void Backend::openDesktopFileDialog(
+    const QString &requestId,
+    const QString &title,
+    bool multiple
+)
+{
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    emit desktopFileDialogFinished(
+        requestId, false, QStringList(),
+        QStringLiteral("Desktop file selection is unavailable on Ubuntu Touch")
+    );
+#else
+    if (requestId.isEmpty()) {
+        emit desktopFileDialogFinished(
+            requestId, false, QStringList(),
+            QStringLiteral("Invalid file chooser request")
+        );
+        return;
+    }
+
+    if (!m_desktopFileDialogRequestId.isEmpty()) {
+        emit desktopFileDialogFinished(
+            requestId, false, QStringList(),
+            QStringLiteral("Another file chooser is already open")
+        );
+        return;
+    }
+
+    QVariantMap options;
+    options.insert(QStringLiteral("multiple"), multiple);
+    options.insert(QStringLiteral("modal"), true);
+    options.insert(QStringLiteral("handle_token"),
+                   QStringLiteral("astro_%1").arg(QUuid::createUuid().toString(QUuid::Id128)));
+
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        kDesktopPortalService,
+        kDesktopPortalPath,
+        kDesktopFileChooserInterface,
+        QStringLiteral("OpenFile")
+    );
+    message << QString() << title << options;
+
+    m_desktopFileDialogRequestId = requestId;
+    auto *watcher = new QDBusPendingCallWatcher(
+        QDBusConnection::sessionBus().asyncCall(message), this
+    );
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, watcher, requestId]() {
+        QDBusPendingReply<QDBusObjectPath> reply = *watcher;
+        watcher->deleteLater();
+        if (reply.isError()) {
+            m_desktopFileDialogRequestId.clear();
+            emit desktopFileDialogFinished(
+                requestId, false, QStringList(), reply.error().message()
+            );
+            return;
+        }
+
+        const QString path = reply.value().path();
+        if (path.isEmpty()) {
+            m_desktopFileDialogRequestId.clear();
+            emit desktopFileDialogFinished(
+                requestId, false, QStringList(),
+                QStringLiteral("The desktop portal returned an empty request path")
+            );
+            return;
+        }
+
+        m_desktopFileDialogRequestPath = path;
+        const bool connected = QDBusConnection::sessionBus().connect(
+            kDesktopPortalService, path, kDesktopRequestInterface,
+            QStringLiteral("Response"), this,
+            SLOT(onDesktopFileDialogResponse(uint,QVariantMap))
+        );
+        if (!connected) {
+            m_desktopFileDialogRequestId.clear();
+            m_desktopFileDialogRequestPath.clear();
+            emit desktopFileDialogFinished(
+                requestId, false, QStringList(),
+                QStringLiteral("Could not listen for the desktop file chooser response")
+            );
+        }
+    });
+#endif
+}
+
+void Backend::saveDesktopFileDialog(
+    const QString &requestId,
+    const QString &title,
+    const QString &suggestedName
+)
+{
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    emit desktopFileDialogFinished(
+        requestId, false, QStringList(),
+        QStringLiteral("Desktop file selection is unavailable on Ubuntu Touch")
+    );
+#else
+    if (requestId.isEmpty() || !m_desktopFileDialogRequestId.isEmpty()) {
+        emit desktopFileDialogFinished(
+            requestId, false, QStringList(),
+            QStringLiteral("Another file chooser is already open or the request is invalid")
+        );
+        return;
+    }
+
+    QVariantMap options;
+    options.insert(QStringLiteral("modal"), true);
+    options.insert(QStringLiteral("current_name"),
+                   suggestedName.isEmpty()
+                       ? QStringLiteral("Astro-encryption-keys.txt")
+                       : suggestedName);
+    options.insert(QStringLiteral("handle_token"),
+                   QStringLiteral("astro_%1").arg(QUuid::createUuid().toString(QUuid::Id128)));
+
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        kDesktopPortalService,
+        kDesktopPortalPath,
+        kDesktopFileChooserInterface,
+        QStringLiteral("SaveFile")
+    );
+    message << QString() << title << options;
+
+    m_desktopFileDialogRequestId = requestId;
+    auto *watcher = new QDBusPendingCallWatcher(
+        QDBusConnection::sessionBus().asyncCall(message), this
+    );
+    connect(watcher, &QDBusPendingCallWatcher::finished, this,
+            [this, watcher, requestId]() {
+        QDBusPendingReply<QDBusObjectPath> reply = *watcher;
+        watcher->deleteLater();
+        if (reply.isError()) {
+            m_desktopFileDialogRequestId.clear();
+            emit desktopFileDialogFinished(
+                requestId, false, QStringList(), reply.error().message()
+            );
+            return;
+        }
+
+        const QString path = reply.value().path();
+        if (path.isEmpty()) {
+            m_desktopFileDialogRequestId.clear();
+            emit desktopFileDialogFinished(
+                requestId, false, QStringList(),
+                QStringLiteral("The desktop portal returned an empty request path")
+            );
+            return;
+        }
+
+        m_desktopFileDialogRequestPath = path;
+        const bool connected = QDBusConnection::sessionBus().connect(
+            kDesktopPortalService, path, kDesktopRequestInterface,
+            QStringLiteral("Response"), this,
+            SLOT(onDesktopFileDialogResponse(uint,QVariantMap))
+        );
+        if (!connected) {
+            m_desktopFileDialogRequestId.clear();
+            m_desktopFileDialogRequestPath.clear();
+            emit desktopFileDialogFinished(
+                requestId, false, QStringList(),
+                QStringLiteral("Could not listen for the desktop file chooser response")
+            );
+        }
+    });
+#endif
+}
+
+void Backend::onDesktopFileDialogResponse(
+    uint response,
+    const QVariantMap &results
+)
+{
+#ifndef ASTRO_PLATFORM_UBUNTU_TOUCH
+    QDBusConnection::sessionBus().disconnect(
+        kDesktopPortalService, m_desktopFileDialogRequestPath,
+        kDesktopRequestInterface, QStringLiteral("Response"), this,
+        SLOT(onDesktopFileDialogResponse(uint,QVariantMap))
+    );
+
+    const QString requestId = m_desktopFileDialogRequestId;
+    m_desktopFileDialogRequestId.clear();
+    m_desktopFileDialogRequestPath.clear();
+
+    QStringList urls;
+    if (response == 0) {
+        const QVariant uriList = results.value(QStringLiteral("uris"));
+        if (uriList.isValid())
+            urls = uriList.toStringList();
+
+        if (urls.isEmpty()) {
+            const QString uri = results.value(QStringLiteral("uri")).toString();
+            if (!uri.isEmpty())
+                urls.append(uri);
+        }
+    }
+
+    emit desktopFileDialogFinished(
+        requestId, response == 0, urls, QString()
+    );
+#else
+    Q_UNUSED(response)
+    Q_UNUSED(results)
+#endif
+}
+
 namespace {
 
 QString rtcCameraSettingsFilePath()

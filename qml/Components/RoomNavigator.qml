@@ -1,5 +1,6 @@
 
 import QtQuick 2.7
+import QtQuick.Controls 2.3 as QQC2
 import Lomiri.Components 1.3
 import QtGraphicalEffects 1.0
 
@@ -23,6 +24,8 @@ Item {
     }
 
     property var roomsModel
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
     property string selectedRoom: ""
     // Active MatrixRTC memberships indexed by room ID.
     property var rtcMembershipsByRoom: ({})
@@ -788,6 +791,40 @@ Item {
         anchors.fill: parent
         model: navigationModel
         clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        maximumFlickVelocity: 2500
+        flickDeceleration: 1500
+
+        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+            id: roomListScrollBar
+            policy: root.desktopBuild
+                    ? QQC2.ScrollBar.AlwaysOn
+                    : QQC2.ScrollBar.AlwaysOff
+            interactive: true
+            width: units.dp(10)
+            z: 20
+
+            background: Rectangle {
+                implicitWidth: units.dp(10)
+                radius: width / 2
+                color: root.themeManager
+                       ? root.themeManager.values["scrollbar.track"]
+                       : "#26FFFFFF"
+            }
+
+            contentItem: Rectangle {
+                implicitWidth: units.dp(6)
+                radius: width / 2
+                color: (roomListScrollBar.hovered || roomListScrollBar.pressed)
+                       ? (root.themeManager
+                          ? root.themeManager.values["scrollbar.thumb_hover"]
+                          : "#FFFFFF")
+                       : (root.themeManager
+                          ? root.themeManager.values["scrollbar.thumb"]
+                          : "#D0D0D0")
+            }
+        }
 
         delegate: Item {
             id: entry
@@ -1202,6 +1239,28 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    // Desktop mouse wheels and touchpads can deliver large accelerated
+    // deltas. Normalise them to a smaller, predictable scroll distance.
+    // No mouse buttons are accepted, so room clicks still reach delegates.
+    MouseArea {
+        anchors.fill: roomList
+        z: 100
+        acceptedButtons: Qt.NoButton
+        hoverEnabled: true
+        visible: root.desktopBuild
+
+        onWheel: {
+            var delta = wheel.pixelDelta.y !== 0
+                        ? wheel.pixelDelta.y * 0.75
+                        : wheel.angleDelta.y * 0.35
+            roomList.contentY = Math.max(
+                0,
+                Math.min(roomList.contentY - delta,
+                         Math.max(0, roomList.contentHeight - roomList.height)))
+            wheel.accepted = true
         }
     }
 }

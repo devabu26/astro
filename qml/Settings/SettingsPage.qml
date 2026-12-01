@@ -96,8 +96,9 @@ Item {
                     color: backMouse.pressed
                            ? root.raisedColor : "transparent"
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: !root.wideLayout
-                             || root.selectedCategory === ""
+                    // Keep the settings exit affordance available in wide
+                    // layouts as well as the compact category-detail view.
+                    visible: true
 
                     Text {
 

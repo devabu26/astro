@@ -867,6 +867,7 @@ pub struct MatrixClientManager {
     rtc_modern_renewals: Arc<Mutex<HashMap<String, serde_json::Value>>>,
     rtc_renewals: Arc<Mutex<HashMap<String, String>>>,
     runtime: std::sync::Arc<Runtime>,
+    restore_task: Option<tokio::task::JoinHandle<Result<(), String>>>,
     session_path: PathBuf,
     sync_task: Option<SyncTask>,
     rtc_sticky_task: Option<RtcStickyTask>,
@@ -954,6 +955,12 @@ impl Drop for MatrixClientManager {
         // Stop MatrixRTC sticky-event syncing before destroying the Matrix client.
         if let Some(task) = self.rtc_sticky_task.take() {
             task.stop();
+        }
+
+        // Cancel any pending asynchronous session restore before destroying the client.
+        if let Some(task) = self.restore_task.take() {
+            task.abort();
+            let _ = self.runtime.block_on(task);
         }
 
         // Stop continuous syncing before destroying the Matrix client.

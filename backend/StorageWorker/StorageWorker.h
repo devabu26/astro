@@ -29,9 +29,11 @@ class QSurface;
 
 #include "../astro_core_ffi.h"
 
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <mir_toolkit/mir_client_library.h>
 #include <mir_toolkit/mir_screencast.h>
 #include <mir_toolkit/mir_buffer_stream.h>
+#endif
 
 /*
  * Background worker responsible for encrypted storage, Matrix operations,
@@ -72,6 +74,7 @@ public slots:
     // ---------------------------------------------------------
 
     void openStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
+    void pollMatrixSessionRestore();
     void closeStorage();
 
     // The implementation must validate the deletion target before
@@ -270,6 +273,8 @@ signals:
     // ---------------------------------------------------------
 
     void storageOpened();
+    void roomCacheLoaded(const QString &json);
+    void sessionRestoreStarted();
     void storageClosed();
     void storageFailed(const QString &error);
     void sessionRestored(bool restored);
@@ -572,9 +577,11 @@ private:
     int m_rtcVideoWidth = 0;
     int m_rtcVideoHeight = 0;
     QString m_rtcScreenShareRoomId;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     MirConnection *m_rtcScreenShareConnection = nullptr;
     MirScreencast *m_rtcScreenCast = nullptr;
     MirBufferStream *m_rtcScreenShareStream = nullptr;
+#endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
     // Covers the complete stop operation, including both LiveKit
@@ -628,6 +635,9 @@ private:
 
     // Retained only while encrypted storage is unlocked.
     QByteArray m_storagePassphrase;
+    QString m_storagePath;
+    QTimer *m_matrixRestorePollTimer = nullptr;
+    bool m_matrixRestoreInProgress = false;
 
     // Storage may be unlocked without an authenticated Matrix session.
     bool m_matrixSessionActive = false;

@@ -48,6 +48,7 @@ MainView {
 
     property bool existingStorage: astroBackend.hasExistingStorage()
     property bool matrixAuthenticated: false
+    property bool matrixRestoring: false
     property bool applicationWasBackgrounded: false
     property bool matrixRoomsReady: false
     property bool showingSettings: false
@@ -399,9 +400,31 @@ MainView {
 
             if (!astroBackend.storageReady) {
                 root.matrixAuthenticated = false
+                root.matrixRestoring = false
                 root.matrixRoomsReady = false
                 chatPage.stopRoomLoading()
             }
+        }
+
+        onMatrixSessionRestoreStarted: {
+            root.matrixRestoring = true
+            root.storageResult = "Restoring your Matrix session…"
+        }
+
+        // -----------------------------------------------------
+        // Cached room list (shown while Matrix SDK restores its store)
+        // -----------------------------------------------------
+
+        onMatrixRoomCacheLoaded: {
+            console.log("ASTRO_STARTUP_CACHE: showing cached rooms while restoring Matrix")
+            root.showingSettings = false
+            root.showingCallPage = false
+            chatPage.showConversation = false
+            chatPage.selectedRoomId = ""
+            root.matrixAuthenticated = true
+            root.matrixRestoring = true
+            root.matrixRoomsReady = false
+            chatPage.loadRooms(json, false)
         }
 
         // -----------------------------------------------------
@@ -409,8 +432,16 @@ MainView {
         // -----------------------------------------------------
 
         onMatrixSessionRestored: {
+            root.matrixRestoring = false
+            root.showingSettings = false
+            root.showingCallPage = false
+            chatPage.showConversation = false
+            chatPage.selectedRoomId = ""
             root.matrixAuthenticated = restored
             root.matrixRoomsReady = false
+
+            if (!restored)
+                chatPage.clearRooms()
 
             if (restored) {
                 console.log(
@@ -461,6 +492,7 @@ MainView {
         onMatrixLogoutSucceeded: {
             root.applicationWasBackgrounded = false
             root.matrixAuthenticated = false
+            root.matrixRestoring = false
             root.matrixRoomsReady = false
             root.showingSettings = false
             root.showingCallPage = false
@@ -482,6 +514,7 @@ MainView {
 
             root.applicationWasBackgrounded = false
             root.matrixAuthenticated = false
+            root.matrixRestoring = false
             root.matrixRoomsReady = false
             root.showingSettings = false
             root.showingCallPage = false
@@ -743,11 +776,13 @@ MainView {
             mainRoot: root
             backend: astroBackend
             themeManager: astroThemeManager
+            roomAvatarRequestsEnabled: !root.matrixRestoring
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
                      !root.showingSettings &&
                      !root.showingCallPage
+            enabled: !root.matrixRestoring
             z: root.showingCallPage ? 0 : 1
         }
 

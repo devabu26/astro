@@ -15,6 +15,7 @@ Item {
     // =========================================================
 
     property var backend
+    property bool roomAvatarRequestsEnabled: true
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: ChatPage themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
@@ -28,6 +29,10 @@ Item {
     property var mainRoot
 
     property bool wideLayout: width >= units.gu(75)
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+    readonly property real minimumSidebarWidthGu: 22
+    readonly property real maximumSidebarWidthGu: 48
     property bool fullscreenLandscapeVideo:
         roomView.fullscreenVideoActive && width > height
     property bool showConversation: false
@@ -63,6 +68,14 @@ Item {
         id: roomNavigationSettings
         category: "RoomNavigation"
         property string sortMode: "name"
+        property real sidebarWidthGu: 32
+    }
+
+    function setSidebarWidthFromDrag(pixelX) {
+        var widthGu = pixelX / units.gu(1)
+        roomNavigationSettings.sidebarWidthGu = Math.max(
+            minimumSidebarWidthGu,
+            Math.min(maximumSidebarWidthGu, widthGu))
     }
 
     function savedRoomSortMode() {
@@ -81,6 +94,26 @@ Item {
     // Reset QML-persisted preferences when the user clears all local data.
     function resetLocalPreferences() {
         roomNavigationSettings.sortMode = "name"
+    }
+
+    // Remove provisional room data when no Matrix session can be restored.
+    // This prevents an old account's cached list appearing after a new login.
+    function clearRooms() {
+        roomPopulationTimer.stop()
+        roomLoadingTimeout.stop()
+        pendingRoomQueue = []
+        pendingRoomIndex = 0
+        pendingRoomResponseFinished = false
+        pendingRoomIds = []
+        roomModel.clear()
+        selectedRoomId = ""
+        selectedRoom = "Welcome to Astro"
+        selectedPreview = "Your Matrix client starts here."
+        selectedRoomAvatarUrl = ""
+        selectedRoomKind = ""
+        selectedRoomEncrypted = false
+        showConversation = false
+        stopRoomLoading()
     }
 
     function rtcParticipantDisplayName(name, identity) {
@@ -358,8 +391,10 @@ function applyRoomData(room) {
     }
 
     var mxcUri = room.avatar_url || ""
-    if (root.backend && mxcUri !== "")
+    if (root.roomAvatarRequestsEnabled &&
+        root.backend && mxcUri !== "") {
         root.backend.requestRoomAvatar(roomId, mxcUri)
+    }
 
     if (root.selectedRoomId === roomId) {
         root.selectedRoom = values.name
@@ -370,7 +405,15 @@ function applyRoomData(room) {
 }
 
 function populateRoomBatch() {
-    var batchSize = 3
+    // A provisional snapshot is already local and encrypted by Astro. Apply
+    // it in one pass so the complete conversation list can be painted as soon
+    // as the cache-loaded signal arrives; do not make users wait through a
+    // 65 ms timer for every three cached rooms. Keep paced batches for the
+    // authoritative network response so large sync updates do not monopolise
+    // the UI thread.
+    var batchSize = pendingRoomResponseFinished
+            ? 3
+            : Math.max(1, pendingRoomQueue.length)
     var processed = 0
 
     while (pendingRoomIndex < pendingRoomQueue.length &&
@@ -784,7 +827,11 @@ function loadRooms(json, finished) {
                 width: root.fullscreenLandscapeVideo
                        ? 0
                        : root.wideLayout
-                         ? units.gu(32)
+                         ? units.gu(root.desktopBuild
+                                    ? Math.max(root.minimumSidebarWidthGu,
+                                        Math.min(root.maximumSidebarWidthGu,
+                                            roomNavigationSettings.sidebarWidthGu))
+                                    : 32)
                          : parent.width
 
                 height: parent.height
@@ -802,8 +849,31 @@ function loadRooms(json, finished) {
                     // =========================================
 
                     Item {
+                        id: sidebarHeader
                         width: parent.width
-                        height: units.gu(8)
+                        height: actionsOnSecondLine ? units.gu(13) : units.gu(8)
+
+                        // Distribute the free horizontal space between the
+                        // create, sort and overflow controls. On narrow
+                        // sidebars the gaps collapse instead of pushing the
+                        // controls into the heading.
+                        readonly property real actionButtonGap: Math.max(
+                            0,
+                            Math.min(
+                                units.gu(2),
+                                (width - units.gu(35)) / 2
+                            )
+                        )
+
+                        // Use the actual laid-out positions, rather than
+                        // estimating the button group width. Move the actions
+                        // down as soon as the first button comes within 1gu of
+                        // the Conversations title (including a touching edge).
+                        readonly property bool actionsOnSecondLine:
+                            conversationsTitle.x +
+                            conversationsTitle.implicitWidth +
+                            units.gu(1) >= createButton.x
+
                         // Keep the heading and its dropdown above the search/navigation controls.
                         z: 20
 
@@ -813,8 +883,9 @@ function loadRooms(json, finished) {
 
                             anchors {
                                 right: roomSortButton.left
-                                rightMargin: units.gu(0.5)
+                                rightMargin: parent.actionButtonGap
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? units.gu(2.5) : 0
                             }
 
                             width: units.gu(5)
@@ -837,6 +908,7 @@ function loadRooms(json, finished) {
                             MouseArea {
                                 id: createMouse
                                 anchors.fill: parent
+                                enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
                                 onClicked: {
                                     root.sortMenuVisible = false
                                     root.moreMenuVisible = false
@@ -852,8 +924,9 @@ function loadRooms(json, finished) {
 
                             anchors {
                                 right: moreButton.left
-                                rightMargin: units.gu(0.5)
+                                rightMargin: parent.actionButtonGap
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? units.gu(2.5) : 0
                             }
 
                             width: units.gu(8)
@@ -947,12 +1020,14 @@ function loadRooms(json, finished) {
                         }
 
                         Text {
+                            id: conversationsTitle
 
                             font.family: root.themeFontFamily
                             anchors {
                                 left: parent.left
                                 leftMargin: units.gu(2)
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? -units.gu(2.5) : 0
                             }
 
                             text: "CONVERSATIONS"
@@ -968,6 +1043,7 @@ function loadRooms(json, finished) {
                                 right: parent.right
                                 rightMargin: units.gu(1)
                                 verticalCenter: parent.verticalCenter
+                                verticalCenterOffset: parent.actionsOnSecondLine ? units.gu(2.5) : 0
                             }
 
                             width: units.gu(5)
@@ -1362,6 +1438,7 @@ function loadRooms(json, finished) {
 
                         height: parent.height -
                                 units.gu(31) -
+                                (sidebarHeader.height - units.gu(8)) -
                                 (root.roomsLoading
                                  ? units.gu(8)
                                  : 0)
@@ -1373,6 +1450,9 @@ function loadRooms(json, finished) {
                         rtcCallStatesByRoom: root.rtcCallStatesByRoom
 
                         onRoomSelected: {
+                            if (root.mainRoot && root.mainRoot.matrixRestoring)
+                                return
+
                             root.dismissSearchKeyboard()
 
                             root.selectedRoomId = roomId
@@ -1424,9 +1504,48 @@ function loadRooms(json, finished) {
 
                             text: "Settings"
 
+                            enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
                             onClicked: {
                                 root.mainRoot.showingSettings = true
                             }
+                        }
+                    }
+                }
+            }
+
+            // Resizable divider is desktop-only so Ubuntu Touch keeps
+            // its established fixed-width wide layout.
+            Item {
+                id: sidebarResizeHandle
+                width: root.desktopBuild && root.wideLayout &&
+                       !root.fullscreenLandscapeVideo ? units.gu(1.2) : 0
+                height: parent.height
+                visible: width > 0
+                z: 5
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: units.gu(0.25)
+                    height: parent.height
+                    color: resizeMouseArea.containsMouse || resizeMouseArea.pressed
+                           ? (root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA")
+                           : (root.themeManager ? root.themeManager.values["navigation.border"] : "#405363")
+                    opacity: resizeMouseArea.containsMouse || resizeMouseArea.pressed ? 0.95 : 0.55
+                    radius: width / 2
+                }
+
+                MouseArea {
+                    id: resizeMouseArea
+                    anchors.fill: parent
+                    anchors.leftMargin: -units.gu(1)
+                    anchors.rightMargin: -units.gu(1)
+                    hoverEnabled: true
+                    cursorShape: Qt.SplitHCursor
+
+                    onPositionChanged: {
+                        if (pressed) {
+                            var point = mapToItem(root, mouse.x, mouse.y)
+                            root.setSidebarWidthFromDrag(point.x)
                         }
                     }
                 }
@@ -1442,7 +1561,7 @@ function loadRooms(json, finished) {
                 width: root.fullscreenLandscapeVideo
                        ? parent.width
                        : root.wideLayout
-                         ? parent.width - sidebar.width
+                         ? parent.width - sidebar.width - sidebarResizeHandle.width
                          : parent.width
 
                 height: parent.height
@@ -1494,14 +1613,14 @@ function loadRooms(json, finished) {
                 }
 
                 onCallRequested: {
-                    if (!root.mainRoot)
+                    if (!root.mainRoot || root.mainRoot.matrixRestoring)
                         return
 
                     root.mainRoot.openCallPage(roomId, roomName, false)
                 }
 
                 onJoinCallRequested: {
-                    if (!root.mainRoot)
+                    if (!root.mainRoot || root.mainRoot.matrixRestoring)
                         return
 
                     root.mainRoot.openCallPage(roomId, roomName, true)
@@ -1515,6 +1634,7 @@ function loadRooms(json, finished) {
         anchors.fill: parent
         z: 1000
         visible: root.showingCreate
+        enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
         backend: root.backend
         themeManager: root.themeManager
 

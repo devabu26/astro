@@ -570,39 +570,52 @@ impl MatrixClientManager {
     /// and start continuous syncing if it is not already running.
 
     pub fn rooms_json(&mut self) -> Result<String, String> {
+        if self.client.is_none() {
+            return Err("No active Matrix session".to_string());
+        }
+
+        // Start network syncing before preparing the cached room snapshot.
+        // The sync thread configures its filter and talks to the homeserver
+        // independently, while this thread reads the locally persisted rooms.
+        self.start_sync_task()?;
+
         let client = self
             .client
             .as_ref()
+            .cloned()
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
-        // Build the room snapshot from the persisted local store first.
-        // Network sync runs independently in the continuous sync task below;
-        // startup must not wait for a homeserver round trip before returning rooms.
         let rooms_json = self.runtime.block_on(async {
             // Build the Matrix Space graph from the locally available room state.
             let space_service = SpaceService::new(client.clone()).await;
-            let _top_level_spaces = space_service.top_level_joined_spaces().await;
 
             let joined_rooms = client.joined_rooms();
-            let mut room_entries = Vec::with_capacity(joined_rooms.len());
 
-            // Aggregate each top-level Space's activity from every joined
-            // descendant room, including rooms nested under child Spaces.
-            let mut top_level_space_activity: HashMap<String, u64> = HashMap::new();
-            for joined_room in &joined_rooms {
+            // Resolve Space ancestry concurrently. These lookups only read the
+            // local Space graph, so a slow room no longer delays every room after it.
+            let activity_updates = futures_util::stream::iter(joined_rooms.iter().map(|joined_room| async {
                 let timestamp: u64 = joined_room
                     .latest_event_timestamp()
                     .map(|value| value.get().into())
                     .unwrap_or(0);
 
                 if timestamp == 0 {
-                    continue;
+                    return None;
                 }
 
                 let ancestors = space_service
                     .top_level_ancestors_of(joined_room.room_id())
                     .await;
 
+                Some((timestamp, ancestors))
+            }))
+            .buffer_unordered(8)
+            .collect::<Vec<_>>()
+            .await;
+
+            let mut top_level_space_activity: HashMap<String, u64> = HashMap::new();
+            for update in activity_updates.into_iter().flatten() {
+                let (timestamp, ancestors) = update;
                 for space_id in ancestors {
                     let entry = top_level_space_activity
                         .entry(space_id.to_string())
@@ -611,110 +624,164 @@ impl MatrixClientManager {
                 }
             }
 
-            for room in joined_rooms {
-                let info = room.clone_info();
-                let room_id = room.room_id().to_string();
-
-                let is_space = info.room_type() == Some(&RoomType::Space);
-                let is_dm = !is_space && room.is_dm();
-                let is_encrypted = room.latest_encryption_state().await
-                    .map(|state| state.is_encrypted())
-                    .unwrap_or(false);
-
-                let kind = if is_space {
-                    "space"
-                } else if is_dm {
-                    "dm"
-                } else {
-                    "room"
-                };
-
-                let (name, avatar_url, human_member_count) = if is_dm {
-                    let members = room
-                        .members_no_sync(RoomMemberships::JOIN)
+            // Resolve direct Space parents in a separate bounded pass. This
+            // keeps SpaceService out of the room-building closure and avoids
+            // moving the service into every async task.
+            let space_service_ref = &space_service;
+            let parent_updates = futures_util::stream::iter(
+                joined_rooms.iter().enumerate().map(|(index, room)| {
+                    let space_service = space_service_ref;
+                    async move {
+                    let parents = space_service
+                        .joined_parent_ids_of_child(room.room_id())
                         .await
-                        .unwrap_or_default();
+                        .into_iter()
+                        .map(|parent_id| parent_id.to_string())
+                        .collect::<Vec<_>>();
+                    (index, parents)
+                    }
+                })
+            )
+            .buffer_unordered(8)
+            .collect::<Vec<_>>()
+            .await;
 
-                    let other_member = members
-                        .iter()
-                        .find(|member| Some(member.user_id()) != client.user_id());
-
-                    let mut other_member_names: Vec<String> = members
-                        .iter()
-                        .filter(|member| Some(member.user_id()) != client.user_id())
-                        .map(|member| {
-                            let display_name = member
-                                .display_name()
-                                .map(str::trim)
-                                .filter(|name| !name.is_empty())
-                                .map(str::to_owned)
-                                .unwrap_or_else(|| member.user_id().to_string());
-
-                            display_name.chars().take(3).collect::<String>()
-                        })
-                        .collect();
-                    other_member_names.sort_by_key(|name| name.to_lowercase());
-
-                    let human_member_count = room
-                        .human_member_ids(RoomMemberships::JOIN)
-                        .await
-                        .map(|members| members.len())
-                        .unwrap_or(members.len());
-
-                    let name = if other_member_names.len() > 1 {
-                        format!(
-                            "{} ({})",
-                            other_member_names.iter().take(2).cloned().collect::<Vec<_>>().join("+"),
-                            human_member_count
-                        )
-                    } else {
-                        other_member
-                            .and_then(|member| member.display_name().map(str::to_owned))
-                            .or_else(|| info.name().map(str::to_owned))
-                            .unwrap_or_else(|| room_id.clone())
-                    };
-
-                    let avatar_url = other_member
-                        .and_then(|member| member.avatar_url().map(ToString::to_string))
-                        .or_else(|| info.avatar_url().map(ToString::to_string));
-
-                    (name, avatar_url, human_member_count)
-                } else {
-                    let name = info
-                        .name()
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| room_id.clone());
-
-                    let avatar_url = info.avatar_url().map(ToString::to_string);
-
-                    (name, avatar_url, info.joined_members_count() as usize)
-                };
-
-                let parent_ids = space_service
-                    .joined_parent_ids_of_child(room.room_id())
-                    .await;
-
-                let parents: Vec<String> = parent_ids.iter().map(ToString::to_string).collect();
-
-                room_entries.push(serde_json::json!({
-                    "room_id": room_id,
-                    "kind": kind,
-                    "is_encrypted": is_encrypted,
-                    "name": name,
-                    "topic": info.topic(),
-                    "avatar_url": avatar_url,
-                    "member_count": info.joined_members_count(),
-                    "human_member_count": human_member_count,
-                    "unread_count": room.unread_notification_counts().notification_count,
-                    "mention_count": room.unread_notification_counts().highlight_count,
-                    "last_activity": room.latest_event_timestamp().map(|timestamp| timestamp.get()),
-                    "space_last_activity": top_level_space_activity
-                        .get(&room_id)
-                        .copied()
-                        .unwrap_or(0),
-                    "parent_space_ids": parents
-                }));
+            let mut parents_by_index = vec![Vec::new(); joined_rooms.len()];
+            for (index, parents) in parent_updates {
+                parents_by_index[index] = parents;
             }
+
+            // Share the computed activity map between room tasks without moving
+            // the map into the first closure invocation.
+            let top_level_space_activity = std::sync::Arc::new(top_level_space_activity);
+
+            // Build room metadata in parallel, with a small concurrency limit
+            // to avoid overwhelming the local SQLite store on large accounts.
+            let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
+            let mut room_entries = futures_util::stream::iter(
+                joined_rooms.into_iter().enumerate().map(|(index, room)| {
+                    let current_user_id = current_user_id.clone();
+                    let top_level_space_activity = top_level_space_activity.clone();
+                    let parents = std::mem::take(&mut parents_by_index[index]);
+                    async move {
+                        let info = room.clone_info();
+                        let room_id = room.room_id().to_string();
+
+                        let is_space = info.room_type() == Some(&RoomType::Space);
+                        let is_dm = !is_space && room.is_dm();
+
+                        // Resolve encryption state as before, but do it within
+                        // the bounded concurrent room task rather than serially.
+                        let is_encrypted = room.latest_encryption_state().await
+                            .map(|state| state.is_encrypted())
+                            .unwrap_or(false);
+
+                        let kind = if is_space {
+                            "space"
+                        } else if is_dm {
+                            "dm"
+                        } else {
+                            "room"
+                        };
+
+                        let (name, avatar_url, human_member_count) = if is_dm {
+                            let members = room
+                                .members_no_sync(RoomMemberships::JOIN)
+                                .await
+                                .unwrap_or_default();
+
+                            let other_member = members
+                                .iter()
+                                .find(|member| Some(member.user_id()) != current_user_id.as_deref());
+
+                            let mut other_member_names: Vec<String> = members
+                                .iter()
+                                .filter(|member| Some(member.user_id()) != current_user_id.as_deref())
+                                .map(|member| {
+                                    let display_name = member
+                                        .display_name()
+                                        .map(str::trim)
+                                        .filter(|name| !name.is_empty())
+                                        .map(str::to_owned)
+                                        .unwrap_or_else(|| member.user_id().to_string());
+
+                                    display_name.chars().take(3).collect::<String>()
+                                })
+                                .collect();
+                            other_member_names.sort_by_key(|name| name.to_lowercase());
+
+                            // Reuse the member list already loaded above.
+                            // Exclude Matrix service members without issuing a
+                            // second member-list request for the same DM.
+                            let human_member_count = members
+                                .iter()
+                                .filter(|member| !member.is_service_member())
+                                .count();
+
+                            let name = if other_member_names.len() > 1 {
+                                format!(
+                                    "{} ({})",
+                                    other_member_names.iter().take(2).cloned().collect::<Vec<_>>().join("+"),
+                                    human_member_count
+                                )
+                            } else {
+                                other_member
+                                    .and_then(|member| member.display_name().map(str::to_owned))
+                                    .or_else(|| info.name().map(str::to_owned))
+                                    .unwrap_or_else(|| room_id.clone())
+                            };
+
+                            let avatar_url = other_member
+                                .and_then(|member| member.avatar_url().map(ToString::to_string))
+                                .or_else(|| info.avatar_url().map(ToString::to_string));
+
+                            (name, avatar_url, human_member_count)
+                        } else {
+                            let name = info
+                                .name()
+                                .map(str::to_owned)
+                                .unwrap_or_else(|| room_id.clone());
+
+                            let avatar_url = info.avatar_url().map(ToString::to_string);
+
+                            (name, avatar_url, info.joined_members_count() as usize)
+                        };
+
+                        let unread = room.unread_notification_counts();
+                        let last_activity = room.latest_event_timestamp().map(|timestamp| timestamp.get());
+
+                        let entry = serde_json::json!({
+                            "room_id": room_id,
+                            "kind": kind,
+                            "is_encrypted": is_encrypted,
+                            "name": name,
+                            "topic": info.topic(),
+                            "avatar_url": avatar_url,
+                            "member_count": info.joined_members_count(),
+                            "human_member_count": human_member_count,
+                            "unread_count": unread.notification_count,
+                            "mention_count": unread.highlight_count,
+                            "last_activity": last_activity,
+                            "space_last_activity": top_level_space_activity
+                                .get(&room_id)
+                                .copied()
+                                .unwrap_or(0),
+                            "parent_space_ids": parents
+                        });
+
+                        (index, entry)
+                    }
+                })
+            )
+            .buffer_unordered(8)
+            .collect::<Vec<_>>()
+            .await;
+
+            // buffer_unordered improves throughput; restore the original room
+            // ordering so the UI sees a stable snapshot.
+            room_entries.sort_by_key(|(index, _)| *index);
+            let room_entries: Vec<serde_json::Value> =
+                room_entries.into_iter().map(|(_, entry)| entry).collect();
 
             Ok::<String, String>(
                 serde_json::json!({
@@ -723,8 +790,6 @@ impl MatrixClientManager {
                 .to_string(),
             )
         })?;
-
-        self.start_sync_task()?;
 
         // MatrixRTC sticky events are optional; never block normal chat syncing.
         if let Err(error) = self.start_rtc_sticky_task() {

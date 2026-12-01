@@ -5,8 +5,7 @@
 #include <QStringList>
 #include <QByteArray>
 #include <QPointer>
-#include <QString>
-
+#include <QVariantMap>
 
 class QThread;
 class NativeAalCamera;
@@ -134,6 +133,17 @@ public:
         const QString &mediaSourceJson,
         const QString &mimeType
     );
+    Q_INVOKABLE bool copyFileTo(const QString &sourceUrl, const QString &destinationUrl);
+    Q_INVOKABLE void openDesktopFileDialog(
+        const QString &requestId,
+        const QString &title,
+        bool multiple
+    );
+    Q_INVOKABLE void saveDesktopFileDialog(
+        const QString &requestId,
+        const QString &title,
+        const QString &suggestedName
+    );
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
@@ -236,6 +246,8 @@ signals:
     // ---------------------------------------------------------
 
     void matrixSessionRestored(bool restored);
+    void matrixRoomCacheLoaded(const QString &json);
+    void matrixSessionRestoreStarted();
     void matrixLoginSucceeded();
     void matrixLogoutSucceeded();
     void requestMatrixDeviceManagementUrl(const QString &deviceId);
@@ -360,6 +372,12 @@ signals:
     void matrixDeviceRevocationFinished(const QString &deviceId, const QString &error);
     void matrixRoomKeysExported(const QString &path, const QString &error);
     void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
+    void desktopFileDialogFinished(
+        const QString &requestId,
+        bool accepted,
+        const QStringList &fileUrls,
+        const QString &error
+    );
 
     void matrixVerificationActionFinished(
         const QString &userId,
@@ -575,7 +593,13 @@ signals:
         const QString &mimeType
     );
 
+private slots:
+    void onDesktopFileDialogResponse(uint response, const QVariantMap &results);
+
 private:
+    QString m_desktopFileDialogRequestId;
+    QString m_desktopFileDialogRequestPath;
+
     // ---------------------------------------------------------
     // Internal storage state
     // ---------------------------------------------------------

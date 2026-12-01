@@ -21,6 +21,7 @@ QVariantMap defaultThemeValues()
         {"text.primary", "#F4F6F8"},
         {"text.secondary", "#A8B7C5"},
         {"text.font_family", "Ubuntu"},
+        {"emoji.font_family", "Noto Color Emoji [GOOG]"},
         {"text.heading_font_family", "Ubuntu"},
         {"text.body_size", 1.8},
         {"text.small_size", 1.3},
@@ -29,6 +30,11 @@ QVariantMap defaultThemeValues()
         {"text.username_size", 1.5},
         {"text.timestamp_size", 1.3},
         {"text.line_spacing", 1.0},
+
+        // Desktop and wide-layout scrollbars
+        {"scrollbar.track", "#26FFFFFF"},
+        {"scrollbar.thumb", "#D0D0D0"},
+        {"scrollbar.thumb_hover", "#FFFFFF"},
 
         // Surfaces and headers
         {"background.page", "#101820"},
@@ -319,6 +325,7 @@ bool isColourKey(const QString &key)
                key != QStringLiteral("chat.message_spacing") &&
                key != QStringLiteral("chat.panel_spacing") ||
            key.startsWith(QStringLiteral("navigation.")) ||
+           key.startsWith(QStringLiteral("scrollbar.")) ||
            key.startsWith(QStringLiteral("overlay.")) ||
            key.startsWith(QStringLiteral("call.")) ||
            key.startsWith(QStringLiteral("verification.")) ||
@@ -334,7 +341,8 @@ bool isColourKey(const QString &key)
             key != QStringLiteral("login.logo_fade")) ||
            key == QStringLiteral("side_banners.primary") ||
            key == QStringLiteral("side_banners.secondary") ||
-           key.startsWith(QStringLiteral("emoji."));
+           (key.startsWith(QStringLiteral("emoji.")) &&
+            key != QStringLiteral("emoji.font_family"));
 }
 
 bool isNumericKey(const QString &key)
@@ -566,6 +574,9 @@ bool ThemeManager::loadTheme(const QUrl &url)
     }
 
     QVariantMap candidate = defaultThemeValues();
+    bool hasScrollbarTrack = false;
+    bool hasScrollbarThumb = false;
+    bool hasScrollbarThumbHover = false;
     QString section;
     QString candidateName;
     QTextStream stream(&file);
@@ -604,8 +615,15 @@ bool ThemeManager::loadTheme(const QUrl &url)
             continue;
 
         if (isColourKey(fullKey)) {
-            if (colourPattern.match(raw).hasMatch())
+            if (colourPattern.match(raw).hasMatch()) {
                 candidate.insert(fullKey, raw.toUpper());
+                if (fullKey == QStringLiteral("scrollbar.track"))
+                    hasScrollbarTrack = true;
+                else if (fullKey == QStringLiteral("scrollbar.thumb"))
+                    hasScrollbarThumb = true;
+                else if (fullKey == QStringLiteral("scrollbar.thumb_hover"))
+                    hasScrollbarThumbHover = true;
+            }
             continue;
         }
 
@@ -673,12 +691,36 @@ bool ThemeManager::loadTheme(const QUrl &url)
             continue;
         }
 
+        if (fullKey == QStringLiteral("emoji.font_family")) {
+            // Resolve the legacy unqualified bundled font name to avoid
+            // collisions with system fonts sharing the same family name.
+            candidate.insert(
+                fullKey,
+                raw == QStringLiteral("Noto Color Emoji")
+                    ? QStringLiteral("Noto Color Emoji [GOOG]")
+                    : raw
+            );
+            continue;
+        }
+
         if (!raw.isEmpty() && raw.length() <= 64 && !controlPattern.match(raw).hasMatch())
             candidate.insert(fullKey, raw);
     }
 
     if (candidateName.isEmpty())
         candidateName = QFileInfo(path).completeBaseName();
+
+    // Existing light themes predate scrollbar colours. Give them a dark
+    // thumb by default while allowing explicit theme values to take priority.
+    if (candidate.value(QStringLiteral("theme.style")).toString() ==
+        QStringLiteral("light")) {
+        if (!hasScrollbarTrack)
+            candidate.insert(QStringLiteral("scrollbar.track"), QStringLiteral("#16000000"));
+        if (!hasScrollbarThumb)
+            candidate.insert(QStringLiteral("scrollbar.thumb"), QStringLiteral("#667785"));
+        if (!hasScrollbarThumbHover)
+            candidate.insert(QStringLiteral("scrollbar.thumb_hover"), QStringLiteral("#263746"));
+    }
 
     m_values = candidate;
     m_themeName = candidateName;

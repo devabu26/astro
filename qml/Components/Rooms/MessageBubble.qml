@@ -1,4 +1,6 @@
 import QtQuick 2.7
+import "../../BuildInfo.js" as BuildInfo
+import QtQuick 2.12 as QtQuick12
 import Lomiri.Components 1.3
 import Lomiri.Components.Popups 1.3
 import QtGraphicalEffects 1.0
@@ -7,6 +9,8 @@ Item {
     id: root
 
     property var themeManager
+    readonly property bool desktopBuild:
+        BuildInfo.isDesktop
     readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
@@ -467,6 +471,19 @@ Item {
         return units.gu(Math.max(2.1, 3 - (count - 6) * 0.12));
     }
 
+    function emojiMessageFontFamily() {
+        var normalSize = units.gu(
+            (root.themeManager ? root.themeManager.values["text.message_size"] : 1.8) *
+            root.themeTextScale
+        )
+
+        return root.emojiMessageFontSize() > normalSize
+               ? (root.themeManager
+                  ? root.themeManager.values["emoji.font_family"]
+                  : "Noto Color Emoji [GOOG]")
+               : root.themeFontFamily
+    }
+
     function parsedReactions() {
         try {
             var value = JSON.parse(root.reactionsJson || "[]")
@@ -620,6 +637,33 @@ Item {
         Rectangle {
             id: messageBubble
             transform: Translate { x: root.swipeOffset }
+
+            // The existing MultiPointTouchArea intentionally ignores mouse
+            // input. Use a passive pointer handler for desktop dragging so
+            // ordinary clicks and text selection continue to work.
+            QtQuick12.DragHandler {
+                id: desktopMessageSwipe
+                enabled: root.desktopBuild && !root.touchSelectionMode
+                target: null
+                acceptedButtons: Qt.LeftButton
+                acceptedDevices: QtQuick12.PointerDevice.Mouse |
+                                 QtQuick12.PointerDevice.TouchPad
+
+                onActiveChanged: {
+                    if (active) {
+                        root.beginMediaSwipe()
+                    } else {
+                        root.finishMediaSwipe(false)
+                    }
+                }
+
+                onTranslationChanged: {
+                    if (active)
+                        root.updateMediaSwipe(translation.x, translation.y)
+                }
+
+                onCanceled: root.finishMediaSwipe(true)
+            }
             width: root.width - units.gu(7)
             height: messageContent.height + units.gu(2)
 
@@ -781,7 +825,7 @@ Item {
                                : root.themeManager ? root.themeManager.values[root.isOwn ? "chat.message_sent_text" : "chat.message_received_text"] : "white"
                         selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
 
-                        font.family: root.themeFontFamily
+                        font.family: root.emojiMessageFontFamily()
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
@@ -1118,7 +1162,9 @@ Item {
 
                         Text {
 
-                            font.family: root.themeFontFamily
+                            font.family: root.themeManager
+                                          ? root.themeManager.values["emoji.font_family"]
+                                          : "Noto Color Emoji [GOOG]"
                             id: reactionLabel
                             anchors.centerIn: parent
                             text: (reaction.key || "") + " " +

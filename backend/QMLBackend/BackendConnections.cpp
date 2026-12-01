@@ -946,6 +946,25 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    // Deliver the encrypted Astro room snapshot as soon as storage is unlocked.
+    connect(
+        m_storageWorker,
+        &StorageWorker::roomCacheLoaded,
+        this,
+        [this](const QString &json) {
+            emit matrixRoomCacheLoaded(json);
+        },
+        Qt::QueuedConnection
+    );
+
+    connect(
+        m_storageWorker,
+        &StorageWorker::sessionRestoreStarted,
+        this,
+        &Backend::matrixSessionRestoreStarted,
+        Qt::QueuedConnection
+    );
+
     // Matrix session restoration
     // ---------------------------------------------------------
 

@@ -26,6 +26,24 @@ AstroStorageManager *astro_storage_open(
 
 void astro_storage_close(AstroStorageManager *handle);
 
+/* Encrypted, display-only room-list snapshot. */
+int32_t astro_room_cache_load(
+    const char *path,
+    const char *passphrase,
+    char **json_out,
+    char **error_out
+);
+int32_t astro_room_cache_save(
+    const char *path,
+    const char *passphrase,
+    const char *json,
+    char **error_out
+);
+int32_t astro_room_cache_delete(
+    const char *path,
+    char **error_out
+);
+
 AstroMatrixClient *astro_matrix_login(
     const char *path,
     const char *passphrase,
@@ -37,8 +55,10 @@ AstroMatrixClient *astro_matrix_login(
 );
 
 /*
+ * Starts restoring the saved Matrix session.
  * Returns:
- *   1  Session restored; client_out receives the client.
+ *   1  Restore started; client_out receives the manager. Poll it using
+ *      astro_matrix_restore_poll() until it returns 1 or -1.
  *   0  No saved session.
  *  -1  Error; error_out receives the message.
  */
@@ -47,6 +67,12 @@ int32_t astro_matrix_restore(
     const char *passphrase,
     int32_t only_send_to_verified_users,
     AstroMatrixClient **client_out,
+    char **error_out
+);
+
+/* Returns 0 while the asynchronous SDK room restore is pending, 1 on success, -1 on error. */
+int32_t astro_matrix_restore_poll(
+    AstroMatrixClient *handle,
     char **error_out
 );
 
