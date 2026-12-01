@@ -26,6 +26,11 @@ Item {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
+    readonly property color christmasMenuRed: "#8F2028"
+    readonly property color christmasMenuRedSelected: "#B52B32"
+    readonly property color christmasMenuGold: "#D8B66D"
+    readonly property color christmasMenuText: "#FFF1D0"
     property var mainRoot
 
     property bool wideLayout: width >= units.gu(75)
@@ -1146,7 +1151,9 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
+                                    color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
+                                    border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                    border.width: root.christmasThemeActive ? units.dp(1.2) : 0
 
                                     TextInput {
                                         id: chatSearchField
@@ -1157,7 +1164,7 @@ function loadRooms(json, finished) {
                                             rightMargin: units.gu(1)
                                         }
 
-                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                        color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "white")
                                         selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
                                         selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                         font.family: root.themeFontFamily
@@ -1176,7 +1183,7 @@ function loadRooms(json, finished) {
                                         Text {
                                             anchors.fill: parent
                                             text: "Search rooms, people or Spaces"
-                                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                                            color: root.christmasThemeActive ? "#E9C9A0" : (root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5")
                                             font.family: root.themeFontFamily
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             verticalAlignment: Text.AlignVCenter
@@ -1191,7 +1198,9 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
+                                    color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
+                                    border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                    border.width: root.christmasThemeActive ? units.dp(1.2) : 0
 
                                     Text {
 
@@ -1199,7 +1208,7 @@ function loadRooms(json, finished) {
                                         anchors.centerIn: parent
 
                                         text: "×"
-                                        color: (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
+                                        color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
 
                                         font.pixelSize: units.gu(3 * root.themeTextScale)
                                     }
@@ -1226,7 +1235,9 @@ function loadRooms(json, finished) {
                                 height: units.gu(8)
 
                                 radius: units.gu(1.5)
-                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
+                                color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
+                                border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                border.width: root.christmasThemeActive ? units.dp(1.2) : 0
 
                                 Row {
                                     anchors {
@@ -1270,11 +1281,13 @@ function loadRooms(json, finished) {
 
                                             radius: units.gu(1.1)
 
-                                            color:
-                                                roomNavigator.filterMode ===
-                                                modelData.value
-                                                ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A")
-                                                : "transparent"
+                                            color: root.christmasThemeActive
+                                                   ? (roomNavigator.filterMode === modelData.value ? root.christmasMenuRedSelected : root.christmasMenuRed)
+                                                   : (roomNavigator.filterMode === modelData.value
+                                                      ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A")
+                                                      : "transparent")
+                                            border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                            border.width: root.christmasThemeActive ? units.dp(0.8) : 0
 
                                             Column {
                                                 anchors.centerIn: parent
@@ -1293,8 +1306,8 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E")
-                                                        : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7")
+                                                        ? (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E"))
+                                                        : (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7"))
                                                 }
 
                                                 Text {
@@ -1308,8 +1321,8 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E")
-                                                        : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7")
+                                                        ? (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E"))
+                                                        : (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7"))
 
                                                     font.pixelSize:
                                                         units.gu(1.25)
