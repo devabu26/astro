@@ -96,7 +96,7 @@ Rectangle {
                 throw jsonError
         }
 
-        var lines = body.split(/\\r?\\n/)
+        var lines = body.split(/\r?\n/)
         var data = []
         for (var i = 0; i < lines.length; ++i) {
             var line = lines[i].trim()
