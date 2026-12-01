@@ -132,6 +132,8 @@ Rectangle {
                 clip: true
 
                 onTextChanged: picker.searchText = text
+                Keys.onReturnPressed: Qt.inputMethod.hide()
+                Keys.onEnterPressed: Qt.inputMethod.hide()
 
                 Text {
                     font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
