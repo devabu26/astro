@@ -385,6 +385,14 @@ ThemeManager::ThemeManager(QObject *parent)
 void ThemeManager::setDefaults()
 {
     m_values = defaultThemeValues();
+
+    // Keep the Qt application default in sync when falling back to defaults.
+    QFont applicationFont = QGuiApplication::font();
+    applicationFont.setFamily(
+        m_values.value(QStringLiteral("text.font_family")).toString()
+    );
+    QGuiApplication::setFont(applicationFont);
+
     m_themeName = QStringLiteral("Astro Dark");
     m_themeId = kDefaultThemeId;
     m_randomThemeEnabled = false;
