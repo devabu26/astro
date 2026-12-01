@@ -707,22 +707,22 @@ Item {
                 return
             }
 
-            // A connected local LiveKit session is not a failed call. Stop
-            // ringback at the timeout, but never hang up an established room.
-            if (root.audioStarted || root.audioState.active === true) {
-                console.info(
-                    "ASTRO_CALL_RINGBACK: timeout reached after local connection; stopping tone without hanging up"
-                )
-                root.stopRingback()
-                return
-            }
-
-            root.stopRingback()
+            // In a one-to-one call, local LiveKit audio may already be
+            // connected while we are still waiting for the other person.
+            // If nobody has answered by the end of ringback, tear down the
+            // whole call rather than leaving an empty, connected session.
             if (root.pendingOperation.length > 0) {
                 root.startRingback(true)
                 restart()
                 return
             }
+
+            console.info(
+                "ASTRO_CALL_RINGBACK: no answer timeout; ending one-to-one call",
+                "audioStarted:", root.audioStarted,
+                "audioActive:", root.audioState.active === true
+            )
+            root.stopRingback()
             root.actionError = "No answer"
             root.hangUp()
         }
