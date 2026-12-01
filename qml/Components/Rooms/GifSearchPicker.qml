@@ -214,9 +214,9 @@ Rectangle {
         if (pendingSourceRequests <= 0) {
             loading = false
             if (resultsModel.count === 0) {
-                errorText = failedSources.length === 2
-                        ? "Both GIF sources are temporarily unavailable. Please try again."
-                        : "No animated GIFs found. Try different keywords."
+                errorText = failedSources.length === 3
+                        ? "All GIF sources are temporarily unavailable. Please try again."
+                        : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
                 errorText = "Some results could not be loaded; showing the available GIFs."
             }
