@@ -1743,6 +1743,14 @@ void StorageWorker::startRtcAudio(const QString &roomId)
 
     if (result >= 0 && errorMessage.isEmpty()) {
         m_rtcAudioRoomId = roomId;
+
+        // Local microphone-level and ActiveSpeakersChanged events are drained
+        // by pollRoomTimelineUpdates(). Start that poller here as well as from
+        // timeline loading: a call must not depend on the room timeline having
+        // been opened first for its microphone indicator to update.
+        if (m_timelinePollTimer && !m_timelinePollTimer->isActive())
+            m_timelinePollTimer->start();
+
         // Remote audio and video queues belong to the LiveKit audio session.
         // Keep their polling asleep until that session is actually connected.
         if (m_rtcAudioPollTimer)
