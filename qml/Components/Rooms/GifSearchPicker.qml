@@ -20,6 +20,29 @@ Rectangle {
     border.color: themeManager ? themeManager.values["emoji.panel_border"] : "#587184"
     clip: true
 
+    function buildAttribution(item) {
+        var title = String(item.name || "Animated GIF")
+        var author = item.creator && item.creator.name
+                     ? String(item.creator.name) : ""
+        var license = item.license ? String(item.license.name || "") : ""
+        var licenseUrl = item.license && item.license.url
+                         ? String(item.license.url) : ""
+        var page = String(item.acquireLicensePage || item.url || "")
+        var provider = item.provider ? String(item.provider.name || "") : ""
+        var line = title
+        if (author !== "")
+            line += " by " + author
+        if (license !== "")
+            line += ", " + license
+        if (licenseUrl !== "")
+            line += " (" + licenseUrl + ")"
+        if (provider !== "")
+            line += ", via " + provider
+        if (page !== "")
+            line += ": " + page
+        return line
+    }
+
     function requestGifs(query) {
         var q = String(query || "").trim()
         if (q.length < 2) {
@@ -81,10 +104,10 @@ Rectangle {
                     "url": String(item.contentUrl),
                     "preview": String(item.thumbnailUrl),
                     "title": String(item.name || "Animated GIF"),
-                    "attribution": String(item.creditText || item.attribution || ""),
+                    "attribution": buildAttribution(item),
                     "license": String(item.license.name || ""),
                     "licenseUrl": String(item.license.url || ""),
-                    "pageUrl": String(item.url || ""),
+                    "pageUrl": String(item.acquireLicensePage || item.url || ""),
                     "provider": String(item.provider.name || "")
                 })
             }
