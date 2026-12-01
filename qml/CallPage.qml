@@ -1716,7 +1716,7 @@ Item {
 
                     // Microphone
                     Rectangle {
-                        width: (parent.width - units.gu(5)) / 6
+                        width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
                         color: root.muted ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#8A5555") : (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43")
@@ -1818,7 +1818,7 @@ Item {
                     // Camera
                     Rectangle {
                         id: cameraControl
-                        width: (parent.width - units.gu(5)) / 6
+                        width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
                         color: root.videoStarted ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43") : (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
@@ -1884,7 +1884,7 @@ Item {
 
                     // Share the Ubuntu Touch display
                     Rectangle {
-                        width: (parent.width - units.gu(5)) / 6
+                        width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
                         color: root.screenShareStarted ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43") : (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
@@ -1923,7 +1923,7 @@ Item {
 
                     // Switch between available camera devices
                     Rectangle {
-                        width: (parent.width - units.gu(5)) / 6
+                        width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
                         color: (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
@@ -1960,32 +1960,46 @@ Item {
                         }
                     }
 
-                    // Start audio when not connected
+                    // One state-aware action replaces separate Join and Leave buttons.
                     Rectangle {
-                        width: (parent.width - units.gu(5)) / 6
+                        width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: (root.themeManager ? root.themeManager.values["call.action_success"] : "#315D48")
-                        opacity: root.callActive ? 0.35 : 1
+                        color: (root.callActive || root.membershipJoined)
+                               ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#853F43")
+                               : (root.themeManager ? root.themeManager.values["call.action_success"] : "#315D48")
+                        opacity: root.pendingOperation.length > 0 ? 0.65 : 1
 
                         Column {
                             anchors.centerIn: parent
                             spacing: units.gu(0.4)
 
                             Text {
-
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: "📞"
+                                text: root.pendingOperation === "join" ||
+                                      root.pendingOperation === "start"
+                                      ? "…"
+                                      : (root.callActive || root.membershipJoined)
+                                        ? "×" : "📞"
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
                             Text {
-
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Join Call"
+                                text: root.pendingOperation === "join" ||
+                                      root.pendingOperation === "start"
+                                      ? "Joining…"
+                                      : (root.pendingOperation === "stop" ||
+                                         root.pendingOperation === "leave" ||
+                                         root.pendingOperation === "stopAfterExternalLeave" ||
+                                         root.pendingOperation === "stopVideoForHangup" ||
+                                         root.pendingOperation === "stopScreenShareForHangup")
+                                        ? "Leaving…"
+                                        : (root.callActive || root.membershipJoined)
+                                          ? "Leave Call" : "Join Call"
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
@@ -1993,50 +2007,13 @@ Item {
 
                         MouseArea {
                             anchors.fill: parent
-                            enabled: !root.callActive &&
-                                     root.pendingOperation.length === 0
-                            onClicked: root.startCall()
-                        }
-                    }
-
-                    // Hang up
-                    Rectangle {
-                        width: (parent.width - units.gu(5)) / 6
-                        height: units.gu(7)
-                        radius: units.gu(1)
-                        color: (root.callActive || root.membershipJoined)
-                               ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#853F43") : (root.themeManager ? root.themeManager.values["call.disabled_surface"] : "#58636D")
-                        opacity: (root.callActive || root.membershipJoined) ? 1 : 0.5
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: units.gu(0.4)
-
-                            Text {
-
-                                font.family: root.themeFontFamily
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "×"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                                font.pixelSize: units.gu(3 * root.themeTextScale)
+                            enabled: root.pendingOperation.length === 0
+                            onClicked: {
+                                if (root.callActive || root.membershipJoined)
+                                    root.hangUp()
+                                else
+                                    root.startCall()
                             }
-
-                            Text {
-
-                                font.family: root.themeFontFamily
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Leave Call"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: root.pendingOperation.length === 0 &&
-                                     (root.callActive ||
-                                      root.membershipJoined)
-                            onClicked: root.hangUp()
                         }
                     }
                 }
