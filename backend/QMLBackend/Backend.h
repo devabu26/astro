@@ -13,6 +13,7 @@ class QVideoFrame;
 class QImage;
 class StorageWorker;
 class NotificationManager;
+class NetworkDiagnostics;
 
 class Backend : public QObject
 {
@@ -30,6 +31,7 @@ class Backend : public QObject
     )
     Q_PROPERTY(bool onlySendToVerifiedUsers READ onlySendToVerifiedUsers NOTIFY onlySendToVerifiedUsersChanged)
     Q_PROPERTY(QObject *rtcCamera READ rtcCamera NOTIFY rtcCameraChanged)
+    Q_PROPERTY(QObject *networkDiagnostics READ networkDiagnostics CONSTANT)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -55,6 +57,7 @@ public:
     bool storageReady() const;
     int applicationState() const;
     QObject *rtcCamera() const;
+    QObject *networkDiagnostics() const;
     bool onlySendToVerifiedUsers() const;
     Q_INVOKABLE void setOnlySendToVerifiedUsers(bool enabled);
 
@@ -618,6 +621,7 @@ private:
     QThread *m_storageThread = nullptr;
     StorageWorker *m_storageWorker = nullptr;
     NotificationManager *m_notificationManager = nullptr;
+    NetworkDiagnostics *m_networkDiagnostics = nullptr;
 
     // Direct libhybris preview callbacks remain independent of Qt Quick.
     NativeAalCamera *m_nativeRtcCamera = nullptr;

@@ -793,6 +793,11 @@ QObject *Backend::rtcCamera() const
         ? static_cast<QObject *>(m_nativeRtcCamera) : nullptr;
 }
 
+QObject *Backend::networkDiagnostics() const
+{
+    return m_networkDiagnostics;
+}
+
 void Backend::switchRtcCamera(const QString &roomId)
 {
     

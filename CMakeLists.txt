@@ -115,9 +115,11 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 
 
 # Astro C++ QML backend
-find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Multimedia)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Multimedia Network)
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
+    backend/QMLBackend/NetworkDiagnostics.cpp
+    backend/QMLBackend/NetworkDiagnostics.h
     backend/QMLBackend/ThemeManager.cpp
     backend/QMLBackend/GlobalClickMonitor.cpp
     backend/QMLBackend/GlobalClickMonitor.h
@@ -170,6 +172,7 @@ target_link_libraries(AstroBackend
         Qt5::DBus
         Qt5::Gui
         Qt5::Multimedia
+        Qt5::Network
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
