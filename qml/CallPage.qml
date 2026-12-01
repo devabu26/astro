@@ -1722,67 +1722,75 @@ Item {
                         color: root.muted ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#8A5555") : (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43")
                         opacity: root.callActive ? 1 : 0.4
 
-                        // Voice-reactive halo. Active-speaker transitions are
-                        // delivered by LiveKit and the sampled level controls its size.
-                        // Keep a clearly visible idle outline while connected, then
-                        // expand and brighten it when this participant is speaking.
-                        Rectangle {
-                            width: units.gu(3.8) +
-                                   units.gu(2.0) * Math.max(
-                                       root.localAudioLevel,
-                                       root.localSpeaking ? 0.35 : 0
-                                   )
-                            height: width
+                        // Keep the halo and microphone glyph in one fixed-size
+                        // frame. The mute slash is an overlay, not a Column child,
+                        // so changing mute state cannot move the microphone.
+                        Column {
                             anchors.centerIn: parent
-                            radius: width / 2
-                            color: "transparent"
-                            border.width: units.gu(0.24)
-                            border.color: root.themeManager
-                                ? root.themeManager.values["call.success_bright"]
-                                : "#8DE0AD"
-                            opacity: root.muted || !root.callActive
-                                ? 0
-                                : root.localSpeaking ? 1.0 : 0.32
+                            spacing: units.gu(0.1)
 
-                            Behavior on width {
-                                NumberAnimation {
-                                    duration: 110
-                                    easing.type: Easing.OutQuad
+                            Item {
+                                id: microphoneIconFrame
+                                width: units.gu(4.8)
+                                height: units.gu(4.8)
+                                anchors.horizontalCenter: parent.horizontalCenter
+
+                                // The halo is centred on the emoji itself, not on
+                                // the taller microphone control tile.
+                                Rectangle {
+                                    width: units.gu(3.4) +
+                                           units.gu(1.4) * Math.max(
+                                               root.localAudioLevel,
+                                               root.localSpeaking ? 0.35 : 0
+                                           )
+                                    height: width
+                                    anchors.centerIn: parent
+                                    radius: width / 2
+                                    color: "transparent"
+                                    border.width: units.gu(0.24)
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["call.success_bright"]
+                                        : "#8DE0AD"
+                                    opacity: root.muted || !root.callActive
+                                        ? 0
+                                        : root.localSpeaking ? 1.0 : 0.32
+
+                                    Behavior on width {
+                                        NumberAnimation {
+                                            duration: 110
+                                            easing.type: Easing.OutQuad
+                                        }
+                                    }
+
+                                    Behavior on opacity {
+                                        NumberAnimation { duration: 140 }
+                                    }
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    font.family: root.themeFontFamily
+                                    // Keep the same glyph and fixed position when muted.
+                                    text: "🎙"
+                                    color: root.themeManager
+                                        ? root.themeManager.values["text.primary"]
+                                        : "white"
+                                    font.pixelSize: units.gu(2.5 * root.themeTextScale)
+                                }
+
+                                Text {
+                                    visible: root.muted
+                                    anchors.centerIn: parent
+                                    text: "╱"
+                                    color: root.themeManager
+                                        ? root.themeManager.values["call.danger_bright"]
+                                        : "#FF8585"
+                                    font.pixelSize: units.gu(3.2 * root.themeTextScale)
+                                    font.bold: true
                                 }
                             }
 
-                            Behavior on opacity {
-                                NumberAnimation { duration: 140 }
-                            }
-                        }
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: units.gu(0.4)
-
                             Text {
-
-                                font.family: root.themeFontFamily
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                // Keep the microphone symbol visible at all times.
-                                // Mute state is shown with a slash overlay and the
-                                // label below, rather than replacing the mic glyph.
-                                text: "🎙"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                                font.pixelSize: units.gu(2.5 * root.themeTextScale)
-                            }
-
-                            Text {
-                                visible: root.muted
-                                anchors.centerIn: parent
-                                text: "╱"
-                                color: root.themeManager ? root.themeManager.values["call.danger_bright"] : "#FF8585"
-                                font.pixelSize: units.gu(3.2 * root.themeTextScale)
-                                font.bold: true
-                            }
-
-                            Text {
-
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted
