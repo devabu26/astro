@@ -608,6 +608,14 @@ Item {
                                             maximumValue: 1.5
                                             stepSize: 0.05
                                             value: root.backend ? root.backend.rtcMicrophoneGain() : 1.0
+                                            // Apply each drag update immediately instead of waiting
+                                            // for the user to release the slider thumb.
+                                            live: true
+                                            // Lomiri's default value bubble rounds to an integer.
+                                            // Keep the displayed gain precise and show its multiplier.
+                                            function formatValue(v) {
+                                                return Number(v).toFixed(2) + "×"
+                                            }
                                             onValueChanged: if (root.backend) root.backend.setRtcMicrophoneGain(value)
                                         }
                                         Row {
