@@ -213,7 +213,7 @@ Item {
 
         LoginBackgroundAnimation {
             anchors.fill: parent
-            animationStyle: root.loginAnimationsEnabled && root.themeManager && root.themeManager.values["login.animation"] ? root.themeManager.values["login.animation"] : "none"
+            animationStyle: root.themeManager && root.themeManager.themeId === "christmas" ? "none" : (root.loginAnimationsEnabled && root.themeManager && root.themeManager.values["login.animation"] ? root.themeManager.values["login.animation"] : "none")
             accentColour: root.themeManager && root.themeManager.values["login.accent"] ? root.themeManager.values["login.accent"] : "#C34E78"
             secondaryColour: root.themeManager && root.themeManager.values["login.accent_secondary"] ? root.themeManager.values["login.accent_secondary"] : "#E58EAC"
             fallingLeavesEnabled: root.themeManager && root.themeManager.values["loading.leaves"] === "black"
@@ -463,7 +463,7 @@ Item {
 
         LoginBackgroundAnimation {
             anchors.fill: parent
-            animationStyle: root.loginAnimationsEnabled && root.themeManager && root.themeManager.values["login.animation"] ? root.themeManager.values["login.animation"] : "none"
+            animationStyle: root.themeManager && root.themeManager.themeId === "christmas" ? "none" : (root.loginAnimationsEnabled && root.themeManager && root.themeManager.values["login.animation"] ? root.themeManager.values["login.animation"] : "none")
             accentColour: root.themeManager && root.themeManager.values["login.accent"] ? root.themeManager.values["login.accent"] : "#C34E78"
             secondaryColour: root.themeManager && root.themeManager.values["login.accent_secondary"] ? root.themeManager.values["login.accent_secondary"] : "#E58EAC"
             fallingLeavesEnabled: root.themeManager && root.themeManager.values["loading.leaves"] === "black"
