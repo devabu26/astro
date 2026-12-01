@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Rectangle {
     id: picker
     property var themeManager
+    property var mediaPreferences
+    property int requestedSourceCount: 0
     property string searchText: ""
     property string errorText: ""
     property bool loading: false
@@ -170,8 +172,8 @@ Rectangle {
         if (pendingSourceRequests <= 0) {
             loading = false
             if (resultsModel.count === 0) {
-                errorText = failedSources.length === totalSourceCount
-                        ? "All GIF sources are temporarily unavailable. Please try again."
+                errorText = failedSources.length === requestedSourceCount
+                        ? "All selected GIF sources are temporarily unavailable. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
                 errorText = "Some results could not be loaded; showing the available GIFs."
@@ -214,8 +216,8 @@ Rectangle {
         if (pendingSourceRequests <= 0) {
             loading = false
             if (resultsModel.count === 0) {
-                errorText = failedSources.length === 3
-                        ? "All GIF sources are temporarily unavailable. Please try again."
+                errorText = failedSources.length === requestedSourceCount
+                        ? "All selected GIF sources are temporarily unavailable. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
                 errorText = "Some results could not be loaded; showing the available GIFs."
@@ -257,19 +259,38 @@ Rectangle {
             return
         }
 
+        var sources = []
+        if (!mediaPreferences || mediaPreferences.gifWikimediaEnabled !== false)
+            sources.push("Wikimedia Commons")
+        if (!mediaPreferences || mediaPreferences.gifOpenverseEnabled !== false)
+            sources.push("Openverse")
+        if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
+            sources.push("GifCities")
+
+        if (sources.length === 0) {
+            loading = false
+            errorText = "No GIF sources are enabled. Choose at least one in Settings → Media & Storage."
+            return
+        }
+
         requestSerial++
         var serial = requestSerial
         loading = true
-        pendingSourceRequests = 3
+        pendingSourceRequests = sources.length
+        requestedSourceCount = sources.length
         failedSources = []
         errorText = ""
         resultsModel.clear()
 
-        // Query each open-licence source explicitly. This prevents the
-        // public server's optional KLIPY configuration from entering results.
-        requestSource(q, "Wikimedia Commons", serial)
-        requestSource(q, "Openverse", serial)
-        requestGifCities(q, serial)
+        // Ask only the sources enabled in Media & Storage. The MCP server is
+        // called with explicit Wikimedia/Openverse source names so KLIPY is
+        // never included implicitly.
+        for (var i = 0; i < sources.length; ++i) {
+            if (sources[i] === "GifCities")
+                requestGifCities(q, serial)
+            else
+                requestSource(q, sources[i], serial)
+        }
     }
 
     ListModel { id: resultsModel }
@@ -351,9 +372,10 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2.5)
-            text: picker.loading ? "Searching all GIF sources…" :
+            text: picker.loading ? "Searching " + picker.requestedSourceCount +
+                      (picker.requestedSourceCount === 1 ? " GIF source…" : " GIF sources…") :
                   (picker.errorText !== "" ? picker.errorText :
-                   "Open-licence results and archived GeoCities GIFs appear together.")
+                   "Results from your enabled GIF sources appear together.")
             color: picker.errorText !== ""
                    ? (picker.themeManager ? picker.themeManager.values["components.warning"] : "#E7B45A")
                    : (picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
@@ -425,7 +447,10 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2)
-            text: "Sources: Wikimedia Commons · Openverse · GifCities"
+            text: "Sources: " +
+                  (picker.mediaPreferences && picker.mediaPreferences.gifWikimediaEnabled === false ? "" : "Wikimedia Commons · ") +
+                  (picker.mediaPreferences && picker.mediaPreferences.gifOpenverseEnabled === false ? "" : "Openverse · ") +
+                  (picker.mediaPreferences && picker.mediaPreferences.gifCitiesEnabled === false ? "" : "GifCities")
             color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
             font.pixelSize: units.gu(1.05)
             horizontalAlignment: Text.AlignHCenter
