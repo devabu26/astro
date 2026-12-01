@@ -170,7 +170,7 @@ Rectangle {
         if (pendingSourceRequests <= 0) {
             loading = false
             if (resultsModel.count === 0) {
-                errorText = failedSources.length === 3
+                errorText = failedSources.length === totalSourceCount
                         ? "All GIF sources are temporarily unavailable. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
@@ -351,7 +351,7 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2.5)
-            text: picker.loading ? "Searching Wikimedia Commons, Openverse and GifCities…" :
+            text: picker.loading ? "Searching all GIF sources…" :
                   (picker.errorText !== "" ? picker.errorText :
                    "Open-licence results and archived GeoCities GIFs appear together.")
             color: picker.errorText !== ""
