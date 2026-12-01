@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.0.0)
+cmake_minimum_required(VERSION 3.5.0)
 project(astro VERSION 1.2.5 LANGUAGES C CXX)
 
 # Automatically create moc files
