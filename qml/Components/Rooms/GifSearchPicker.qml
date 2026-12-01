@@ -4,11 +4,12 @@ import Lomiri.Components 1.3
 Rectangle {
     id: picker
     property var themeManager
-    property string source: "wikimedia"
     property string searchText: ""
     property string errorText: ""
     property bool loading: false
     property int requestSerial: 0
+    property int pendingSourceRequests: 0
+    property var failedSources: []
     signal gifSelected(string url, string title, string attribution)
     signal dismissed()
 
@@ -24,11 +25,15 @@ Rectangle {
         var title = String(item.name || "Animated GIF")
         var author = item.creator && item.creator.name
                      ? String(item.creator.name) : ""
-        var license = item.license ? String(item.license.name || "") : ""
+        var license = item.license && item.license.name
+                      ? String(item.license.name) : ""
         var licenseUrl = item.license && item.license.url
                          ? String(item.license.url) : ""
         var page = String(item.acquireLicensePage || item.url || "")
-        var provider = item.provider ? String(item.provider.name || "") : ""
+        var provider = item.provider && item.provider.name
+                       ? String(item.provider.name) : ""
+        var credit = String(item.creditText || "")
+
         var line = title
         if (author !== "")
             line += " by " + author
@@ -36,11 +41,132 @@ Rectangle {
             line += ", " + license
         if (licenseUrl !== "")
             line += " (" + licenseUrl + ")"
+        if (credit !== "" && credit !== author && credit !== license)
+            line += ". " + credit
         if (provider !== "")
             line += ", via " + provider
         if (page !== "")
             line += ": " + page
         return line
+    }
+
+    function parseSearchResponse(raw) {
+        var payload = JSON.parse(raw)
+        if (payload && payload.result)
+            payload = payload.result
+        if (payload && payload.structuredContent)
+            return payload.structuredContent
+        if (payload && payload.results)
+            return payload
+        if (payload && payload.content) {
+            for (var i = 0; i < payload.content.length; ++i) {
+                var part = payload.content[i]
+                if (part.type === "text" && part.text) {
+                    var text = String(part.text)
+                    var start = text.indexOf("{")
+                    var end = text.lastIndexOf("}")
+                    if (start >= 0 && end > start) {
+                        var parsed = JSON.parse(text.substring(start, end + 1))
+                        if (parsed.results)
+                            return parsed
+                    }
+                }
+            }
+        }
+        return null
+    }
+
+    function appendResults(data, sourceName) {
+        var items = data && data.results ? data.results : []
+        for (var i = 0; i < items.length; ++i) {
+            var item = items[i]
+            if (!item || !item.contentUrl || !item.thumbnailUrl ||
+                !item.license || !item.provider ||
+                item.encodingFormat !== "image/gif")
+                continue
+
+            var gifUrl = String(item.contentUrl)
+            var exists = false
+            for (var j = 0; j < resultsModel.count; ++j) {
+                if (resultsModel.get(j).url === gifUrl) {
+                    exists = true
+                    break
+                }
+            }
+            if (exists)
+                continue
+
+            resultsModel.append({
+                "url": gifUrl,
+                "preview": String(item.thumbnailUrl || gifUrl),
+                "title": String(item.name || "Animated GIF"),
+                "attribution": buildAttribution(item),
+                "license": String(item.license.name || "Licence details"),
+                "licenseUrl": String(item.license.url || ""),
+                "pageUrl": String(item.acquireLicensePage || item.url || ""),
+                "provider": String(item.provider.name || sourceName),
+                "frameCount": item.frameCount === null || item.frameCount === undefined
+                              ? 0 : Number(item.frameCount)
+            })
+        }
+    }
+
+    function finishSourceRequest(serial, sourceName, xhr) {
+        if (serial !== requestSerial)
+            return
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                var data = parseSearchResponse(xhr.responseText)
+                if (data)
+                    appendResults(data, sourceName)
+                else
+                    failedSources.push(sourceName)
+            } catch (e) {
+                failedSources.push(sourceName)
+            }
+        } else {
+            failedSources.push(sourceName)
+        }
+
+        pendingSourceRequests--
+        if (pendingSourceRequests <= 0) {
+            loading = false
+            if (resultsModel.count === 0) {
+                errorText = failedSources.length === 2
+                        ? "Both GIF sources are temporarily unavailable. Please try again."
+                        : "No animated GIFs found. Try different keywords."
+            } else if (failedSources.length > 0) {
+                errorText = "Some results could not be loaded; showing the available GIFs."
+            }
+        }
+    }
+
+    function requestSource(query, sourceName, serial) {
+        var xhr = new XMLHttpRequest()
+        xhr.open("POST", "https://gifs.vikram-gorla.com/mcp")
+        xhr.setRequestHeader("Content-Type", "application/json")
+        xhr.setRequestHeader("Accept", "application/json, text/event-stream")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            picker.finishSourceRequest(serial, sourceName, xhr)
+        }
+        xhr.send(JSON.stringify({
+            jsonrpc: "2.0",
+            id: serial,
+            method: "tools/call",
+            params: {
+                name: "search_gifs",
+                arguments: {
+                    query: query,
+                    limit: 20,
+                    safety: "safe",
+                    source: sourceName === "Wikimedia Commons" ? "wikimedia" : "openverse",
+                    max_size_mb: 10
+                }
+            }
+        }))
     }
 
     function requestGifs(query) {
@@ -53,84 +179,15 @@ Rectangle {
         requestSerial++
         var serial = requestSerial
         loading = true
+        pendingSourceRequests = 2
+        failedSources = []
         errorText = ""
         resultsModel.clear()
 
-        var xhr = new XMLHttpRequest()
-        xhr.open("POST", "https://gifs.vikram-gorla.com/mcp")
-        xhr.setRequestHeader("Content-Type", "application/json")
-        xhr.setRequestHeader("Accept", "application/json, text/event-stream")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE || serial !== requestSerial)
-                return
-            loading = false
-            if (xhr.status < 200 || xhr.status >= 300) {
-                errorText = "GIF search is temporarily unavailable (" + xhr.status + ")."
-                return
-            }
-
-            var payload = null
-            try {
-                var raw = xhr.responseText
-                if (raw.indexOf("data:") >= 0) {
-                    var chunks = raw.split("\n")
-                    for (var i = 0; i < chunks.length; i++) {
-                        if (chunks[i].indexOf("data:") === 0) {
-                            payload = JSON.parse(chunks[i].substring(5).trim())
-                            break
-                        }
-                    }
-                } else {
-                    payload = JSON.parse(raw)
-                }
-            } catch (e) {
-                errorText = "Could not read the GIF search response."
-                return
-            }
-
-            var result = payload && payload.result ? payload.result : payload
-            var data = result && result.structuredContent
-                         ? result.structuredContent
-                         : null
-            var items = data && data.results ? data.results : []
-            for (var j = 0; j < items.length; j++) {
-                var item = items[j]
-                if (!item || !item.contentUrl || !item.thumbnailUrl ||
-                    !item.license || !item.provider)
-                    continue
-                if (item.encodingFormat !== "image/gif")
-                    continue
-                resultsModel.append({
-                    "url": String(item.contentUrl),
-                    "preview": String(item.thumbnailUrl),
-                    "title": String(item.name || "Animated GIF"),
-                    "attribution": buildAttribution(item),
-                    "license": String(item.license.name || ""),
-                    "licenseUrl": String(item.license.url || ""),
-                    "pageUrl": String(item.acquireLicensePage || item.url || ""),
-                    "provider": String(item.provider.name || "")
-                })
-            }
-            if (resultsModel.count === 0) {
-                var notes = data && data.notes ? data.notes.join(" ") : ""
-                errorText = notes || "No animated GIFs found. Try different keywords."
-            }
-        }
-        xhr.send(JSON.stringify({
-            jsonrpc: "2.0",
-            id: serial,
-            method: "tools/call",
-            params: {
-                name: "search_gifs",
-                arguments: {
-                    query: q,
-                    limit: 20,
-                    safety: "safe",
-                    source: picker.source,
-                    max_size_mb: 10
-                }
-            }
-        }))
+        // Query each open-licence source explicitly. This prevents the
+        // public server's optional KLIPY configuration from entering results.
+        requestSource(q, "Wikimedia Commons", serial)
+        requestSource(q, "Openverse", serial)
     }
 
     ListModel { id: resultsModel }
@@ -161,42 +218,6 @@ Rectangle {
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
                 MouseArea { anchors.fill: parent; onClicked: picker.dismissed() }
-            }
-        }
-
-        Row {
-            width: parent.width
-            height: units.gu(4)
-            spacing: units.gu(0.5)
-            Repeater {
-                model: [
-                    { key: "wikimedia", label: "Wikimedia" },
-                    { key: "openverse", label: "Openverse" }
-                ]
-                delegate: Rectangle {
-                    width: (parent.width - units.gu(0.5)) / 2
-                    height: parent.height
-                    radius: units.gu(1)
-                    color: picker.source === modelData.key
-                           ? (picker.themeManager ? picker.themeManager.values["emoji.selected_background"] : "#315F78")
-                           : (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData.label
-                        color: picker.themeManager ? picker.themeManager.values["emoji.primary_text"] : "white"
-                        font.pixelSize: units.gu(1.5)
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            if (picker.source !== modelData.key) {
-                                picker.source = modelData.key
-                                if (picker.searchText.trim().length >= 2)
-                                    picker.requestGifs(picker.searchText)
-                            }
-                        }
-                    }
-                }
             }
         }
 
@@ -248,9 +269,9 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2.5)
-            text: picker.loading ? "Searching…" :
+            text: picker.loading ? "Searching Wikimedia Commons and Openverse…" :
                   (picker.errorText !== "" ? picker.errorText :
-                   "Results are openly licensed. Check the credit before sharing.")
+                   "Results from both open-licence sources appear together.")
             color: picker.errorText !== ""
                    ? (picker.themeManager ? picker.themeManager.values["components.warning"] : "#E7B45A")
                    : (picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
@@ -262,7 +283,7 @@ Rectangle {
         GridView {
             id: gifGrid
             width: parent.width
-            height: parent.height - units.gu(15)
+            height: parent.height - units.gu(12)
             clip: true
             cellWidth: width / 2
             cellHeight: units.gu(13)
@@ -277,13 +298,23 @@ Rectangle {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
                     AnimatedImage {
+                        id: gifPreview
                         width: parent.width
                         height: units.gu(9)
-                        source: preview
+                        source: provider === "Openverse" ? url : preview
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
                         playing: true
+                        onStatusChanged: {
+                            if (status === Image.Error && source !== url)
+                                source = url
+                            else if (status === Image.Ready &&
+                                     currentFrame === 0 &&
+                                     frameCount <= 1 &&
+                                     source !== url)
+                                source = url
+                        }
                     }
                     Text {
                         width: parent.width - units.gu(1)
@@ -296,7 +327,7 @@ Rectangle {
                     Text {
                         width: parent.width - units.gu(1)
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: license
+                        text: provider + " · " + license
                         color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
                         font.pixelSize: units.gu(1)
                         elide: Text.ElideRight
@@ -312,7 +343,7 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2)
-            text: "Search powered by Wikimedia Commons / Openverse"
+            text: "Search powered by Wikimedia Commons and Openverse"
             color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
             font.pixelSize: units.gu(1.05)
             horizontalAlignment: Text.AlignHCenter
