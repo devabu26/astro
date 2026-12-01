@@ -20,8 +20,10 @@ Item {
     property var typingUserIds: []
 
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
+    onBackendChanged: root.refreshReadReceiptPreference()
 
     Component.onCompleted: {
+        root.refreshReadReceiptPreference()
         root.updateRoomTypingSubscription()
         root.requestRtcParticipantAvatars()
         if (!root.replaceSharedVideoPlayer())
@@ -418,6 +420,7 @@ Item {
     property bool isAtBottom: true
     property real previousMessageContentHeight: 0
     property bool readReceiptSent: false
+    property bool sendReadReceiptsEnabled: true
     property string selectedMessageEventId: ""
 
     Connections {
@@ -906,6 +909,20 @@ Item {
         root.markRoomReadIfAtBottom()
     }
 
+    function refreshReadReceiptPreference() {
+        if (!root.backend || root.roomId === "") { root.sendReadReceiptsEnabled = true; return; }
+        root.sendReadReceiptsEnabled = root.backend.roomSendsReadReceipts(root.roomId)
+    }
+
+    function toggleReadReceiptPreference() {
+        if (!root.backend || root.roomId === "") return;
+        var enabled = !root.sendReadReceiptsEnabled;
+        if (!root.backend.setRoomSendReadReceipts(root.roomId, enabled)) return;
+        root.sendReadReceiptsEnabled = enabled;
+        root.readReceiptSent = false;
+        if (enabled) Qt.callLater(root.markRoomReadIfAtBottom);
+    }
+
     function markRoomReadIfAtBottom() {
         if (!root.isAtBottom) {
             root.readReceiptSent = false
@@ -1225,6 +1242,7 @@ Item {
     }
 
     onRoomIdChanged: {
+        root.refreshReadReceiptPreference()
         root.collapseRtcParticipants()
         root.requestRtcParticipantAvatars()
 
@@ -2312,7 +2330,7 @@ Item {
                         }
 
                         width: units.gu(27)
-                        height: units.gu(11)
+                        height: units.gu(16)
 
                         radius: units.gu(1.5)
                         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
@@ -2329,6 +2347,24 @@ Item {
                                 leftMargin: units.gu(0.5)
                                 rightMargin: units.gu(0.5)
                                 topMargin: units.gu(0.5)
+                            }
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: readReceiptsMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
+                            Text { font.family: root.themeFontFamily; anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter; verticalCenterOffset: -units.gu(0.7) }; text: "Send read receipts"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.8 * root.themeTextScale) }
+                            Text { font.family: root.themeFontFamily; anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter; verticalCenterOffset: units.gu(1.0) }; text: "Off uses private receipts"; color: root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"; font.pixelSize: units.gu(1.25 * root.themeTextScale) }
+                            Text { font.family: root.themeFontFamily; anchors { right: parent.right; rightMargin: units.gu(2); verticalCenter: parent.verticalCenter }; text: root.sendReadReceiptsEnabled ? "On" : "Off"; color: root.sendReadReceiptsEnabled ? (root.themeManager ? root.themeManager.values["status_success"] : "#75C995") : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"); font.pixelSize: units.gu(1.7 * root.themeTextScale) }
+                            MouseArea { id: readReceiptsMouse; anchors.fill: parent; onClicked: root.toggleReadReceiptPreference() }
+                        }
+
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                top: parent.top
+                                leftMargin: units.gu(0.5)
+                                rightMargin: units.gu(0.5)
+                                topMargin: units.gu(5.5)
                             }
                             height: units.gu(5)
                             radius: units.gu(1)
@@ -2364,7 +2400,7 @@ Item {
                                 left: parent.left
                                 right: parent.right
                                 top: parent.top
-                                topMargin: units.gu(5.5)
+                                topMargin: units.gu(10.5)
                                 leftMargin: units.gu(0.5)
                                 rightMargin: units.gu(0.5)
                             }

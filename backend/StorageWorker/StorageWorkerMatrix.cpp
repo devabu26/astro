@@ -1362,7 +1362,7 @@ void StorageWorker::pollRtcRemoteVideoFrames()
 // Read receipts
 // =============================================================
 
-void StorageWorker::markRoomAsRead(const QString &roomId)
+void StorageWorker::markRoomAsRead(const QString &roomId, bool sendPublicReceipt)
 {
     if (!m_matrixClient || roomId.isEmpty()) {
         return;
@@ -1374,6 +1374,7 @@ void StorageWorker::markRoomAsRead(const QString &roomId)
     const int result = astro_matrix_mark_room_as_read(
         m_matrixClient,
         roomIdBytes.constData(),
+        sendPublicReceipt ? 1 : 0,
         &error
     );
 

@@ -171,6 +171,7 @@ pub unsafe extern "C" fn astro_matrix_leave_room(
 pub unsafe extern "C" fn astro_matrix_mark_room_as_read(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
+    send_public_receipt: i32,
     error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() {
@@ -185,7 +186,7 @@ pub unsafe extern "C" fn astro_matrix_mark_room_as_read(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = unsafe { read_input(room_id, "Room ID")? };
         let manager = unsafe { &*handle };
-        manager.mark_room_as_read(room_id)
+        manager.mark_room_as_read(room_id, send_public_receipt != 0)
     }));
 
     match result {

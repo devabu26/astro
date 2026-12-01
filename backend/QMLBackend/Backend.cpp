@@ -349,6 +349,33 @@ void Backend::setOnlySendToVerifiedUsers(bool enabled)
     qInfo() << "ASTRO_E2EE: only send to verified users set to" << enabled;
 }
 
+bool Backend::roomSendsReadReceipts(const QString &roomId) const
+{
+    const QString id = roomId.trimmed();
+    if (id.isEmpty()) return true;
+    const QString path = privacySettingsFilePath();
+    if (path.isEmpty()) return true;
+    QSettings settings(path, QSettings::IniFormat);
+    return settings.value(QStringLiteral("readReceipts/") + id, true).toBool();
+}
+
+bool Backend::setRoomSendReadReceipts(const QString &roomId, bool enabled)
+{
+    const QString id = roomId.trimmed();
+    if (id.isEmpty()) return false;
+    const QString path = privacySettingsFilePath();
+    if (path.isEmpty()) return false;
+    QSettings settings(path, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("readReceipts/") + id, enabled);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_READ_RECEIPTS: failed to save preference for" << id;
+        return false;
+    }
+    qInfo() << "ASTRO_READ_RECEIPTS: public receipts" << (enabled ? "enabled" : "disabled") << "for" << id;
+    return true;
+}
+
 Backend::~Backend()
 {
     // Stop native libhybris capture before the Matrix worker is shut down.

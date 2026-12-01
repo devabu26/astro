@@ -275,6 +275,7 @@ int32_t astro_matrix_leave_room(
 int32_t astro_matrix_mark_room_as_read(
     AstroMatrixClient *handle,
     const char *room_id,
+    int32_t send_public_receipt,
     char **error_out
 );
 

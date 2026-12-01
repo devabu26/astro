@@ -503,12 +503,8 @@ void Backend::requestOlderRoomTimeline(const QString &roomId)
 
 void Backend::markRoomAsRead(const QString &roomId)
 {
-    
-    if (!m_storageReady || roomId.isEmpty()) {
-        return;
-    }
-
-    emit requestMarkRoomAsRead(roomId);
+    if (!m_storageReady || roomId.isEmpty()) return;
+    emit requestMarkRoomAsRead(roomId, roomSendsReadReceipts(roomId));
 }
 
 
