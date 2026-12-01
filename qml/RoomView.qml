@@ -10,6 +10,11 @@ import "BuildInfo.js" as BuildInfo
 Item {
     id: root
 
+    // Persisted media preferences shared by the settings page and room UI.
+    property var mediaPreferences
+    readonly property bool gifSupportEnabled:
+        !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
+
     // Current MatrixRTC memberships and LiveKit state for this room.
     property var rtcMemberships: []
     property var rtcCallState: ({})
@@ -97,7 +102,7 @@ Item {
     property string pendingGifAttribution: ""
 
     function openGifPicker() {
-        if (!root.backend || root.roomId === "" || messageComposer.sending ||
+        if (!root.gifSupportEnabled || !root.backend || root.roomId === "" || messageComposer.sending ||
             messageComposer.attachmentBusy || root.attachmentBatchActive)
             return
         root.composerEmojiPickerVisible = false
@@ -3070,6 +3075,7 @@ Item {
                 MessageComposer {
                     id: messageComposer
                     themeManager: root.themeManager
+                    gifSupportEnabled: root.gifSupportEnabled
                     typingText: root.typingIndicatorText()
 
                     width: parent.width
@@ -3294,6 +3300,7 @@ Item {
             }
 
             Rectangle {
+                visible: root.gifSupportEnabled
                 width: parent.width
                 height: units.gu(5.5)
                 radius: units.gu(1)
@@ -3784,6 +3791,7 @@ Item {
     GifSearchPicker {
         id: composerGifPicker
         themeManager: root.themeManager
+        mediaPreferences: root.mediaPreferences
         z: 3201
         visible: root.composerGifPickerVisible
         x: Math.max(units.gu(1), (root.width - width) / 2)
