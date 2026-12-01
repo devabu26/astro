@@ -21,6 +21,7 @@ Rectangle {
     signal sendRequested(string message)
     signal attachRequested(string caption)
     signal emojiRequested()
+    signal gifRequested()
     signal contextCancelRequested()
     signal typingChanged(bool typing)
 
@@ -358,9 +359,32 @@ Rectangle {
         }
 
         Rectangle {
+            id: gifButton
+            anchors { right: emojiButton.left; rightMargin: units.gu(0.25); verticalCenter: parent.verticalCenter }
+            width: units.gu(4)
+            height: units.gu(4)
+            radius: units.gu(1)
+            visible: root.inlineActionsAvailable
+            color: gifButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
+            Text {
+                anchors.centerIn: parent
+                text: "GIF"
+                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
+                font.bold: true
+                font.pixelSize: units.gu(1.35 * root.themeTextScale)
+            }
+            MouseArea {
+                id: gifButtonMouse
+                anchors.fill: parent
+                enabled: !root.sending && !root.attachmentBusy
+                onClicked: { root.pasteVisible = false; root.attachmentMenuVisible = false; root.gifRequested() }
+            }
+        }
+
+        Rectangle {
             id: fileButton
             anchors {
-                right: emojiButton.left
+                right: gifButton.left
                 rightMargin: units.gu(0.25)
                 verticalCenter: parent.verticalCenter
             }
