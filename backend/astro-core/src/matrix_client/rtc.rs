@@ -703,6 +703,8 @@ impl MatrixClientManager {
                 _platform_audio: platform_audio,
                 microphone,
                 muted: false,
+                local_audio_level: 0.0,
+                local_speaking: false,
                 video_source: None,
                 video_track: None,
                 screen_share_source: None,
@@ -1369,6 +1371,10 @@ impl MatrixClientManager {
         }
 
         session.muted = muted;
+        if muted {
+            session.local_audio_level = 0.0;
+            session.local_speaking = false;
+        }
         Ok(())
     }
 
@@ -1397,17 +1403,11 @@ impl MatrixClientManager {
             // Report the local microphone's LiveKit audio level alongside the
             // normal room events. This reuses the existing 100 ms RTC poll and
             // keeps the QML speaking indicator tied to actual microphone input.
-            let local_participant = session.room.local_participant();
-            let local_audio_level = if session.muted {
-                0.0
-            } else {
-                local_participant.audio_level().clamp(0.0, 1.0)
-            };
             updates.push(serde_json::json!({
                 "room_id": room_id,
                 "type": "local_audio_level",
-                "audio_level": local_audio_level,
-                "speaking": !session.muted && local_participant.is_speaking(),
+                "audio_level": if session.muted { 0.0 } else { session.local_audio_level },
+                "speaking": !session.muted && session.local_speaking,
                 "muted": session.muted
             }));
 
@@ -1629,9 +1629,13 @@ impl MatrixClientManager {
                         let audio_level = local_speaker
                             .map(|speaker| speaker.audio_level().clamp(0.0, 1.0))
                             .unwrap_or(0.0);
-                        let speaking = local_speaker
-                            .map(|speaker| speaker.is_speaking())
-                            .unwrap_or(false);
+                        let speaking = !session.muted && local_speaker.is_some();
+
+                        // This event is the authoritative speaking transition.
+                        // Retain it until LiveKit reports the next transition;
+                        // the 100 ms poll must not replace it with stale state.
+                        session.local_audio_level = if session.muted { 0.0 } else { audio_level };
+                        session.local_speaking = speaking;
 
                         Some(serde_json::json!({
                             "room_id": room_id,

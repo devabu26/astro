@@ -894,6 +894,11 @@ struct LiveKitAudioSession {
     _platform_audio: PlatformAudio,
     microphone: LocalAudioTrack,
     muted: bool,
+    // Active-speaker updates are event-driven. Keep their latest values so
+    // the periodic UI poll does not overwrite a real speaking transition
+    // with a stale local-participant snapshot.
+    local_audio_level: f32,
+    local_speaking: bool,
     video_source: Option<NativeVideoSource>,
     video_track: Option<LocalVideoTrack>,
     screen_share_source: Option<NativeVideoSource>,
