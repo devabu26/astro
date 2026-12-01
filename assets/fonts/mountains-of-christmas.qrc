@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/fonts/mountains-of-christmas">
+        <file alias="MountainsofChristmas-Regular.ttf.b64">mountains-of-christmas/MountainsofChristmas-Regular.ttf.b64</file>
+        <file alias="MountainsofChristmas-Bold.ttf.b64">mountains-of-christmas/MountainsofChristmas-Bold.ttf.b64</file>
+    </qresource>
+</RCC>
