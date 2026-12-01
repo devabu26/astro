@@ -746,37 +746,57 @@ Rectangle {
                         property bool previewFailed: false
                         width: parent.width
                         height: units.gu(9)
-                        source: provider === "Openverse"
-                                ? (previewFailed ? url : preview)
-                                : (!gifResult.previewActive ? preview : "")
+                        // Providers may return a JPEG/PNG thumbnail separately
+                        // from the actual GIF. Keep that thumbnail visible
+                        // until the animated image has genuinely loaded.
+                        source: previewFailed ? url : preview
                         sourceSize.width: width
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
-                        visible: provider === "Openverse" || !gifResult.previewActive
+                        visible: provider === "Openverse" ||
+                                 !gifResult.previewActive ||
+                                 !gifPreview.previewReady
                         onStatusChanged: {
-                            if (provider === "Openverse" && status === Image.Error &&
-                                    !previewFailed && preview !== url) {
-                                console.warn("[AstroGIF] Openverse thumbnail failed; trying original GIF:", preview)
+                            if (status === Image.Error && !previewFailed &&
+                                    preview !== url) {
+                                console.warn("[AstroGIF] Thumbnail failed; trying original GIF:",
+                                             provider, preview)
                                 previewFailed = true
+                            } else if (status === Image.Error) {
+                                console.warn("[AstroGIF] Preview image unavailable:",
+                                             provider, url)
                             }
                         }
                     }
                     AnimatedImage {
                         id: gifPreview
+                        property bool previewReady: false
                         width: parent.width
                         height: units.gu(9)
-                        // Animate only the first visible row to keep decoder
-                        // pressure bounded; the remaining tiles retain their
-                        // first-frame Image preview instead of a grey tile.
+                        // Animate the actual media URL, never the thumbnail URL.
+                        // Wikimedia/Openverse commonly provide a static preview
+                        // image that cannot be played as an animation.
                         source: provider === "Openverse" || !gifResult.previewActive
-                                ? "" : preview
+                                ? "" : url
+                        sourceSize.width: width
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
                         playing: gifResult.previewActive &&
-                                 provider !== "Openverse"
-                        visible: provider !== "Openverse" && gifResult.previewActive
+                                 provider !== "Openverse" &&
+                                 status === AnimatedImage.Ready
+                        visible: provider !== "Openverse" && gifResult.previewActive &&
+                                 previewReady
+                        onStatusChanged: {
+                            if (status === AnimatedImage.Ready) {
+                                previewReady = true
+                            } else if (status === AnimatedImage.Error) {
+                                previewReady = false
+                                console.warn("[AstroGIF] Animated preview failed; retaining still fallback:",
+                                             provider, url)
+                            }
+                        }
                     }
                     Text {
                         width: parent.width - units.gu(1)
