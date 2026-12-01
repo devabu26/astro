@@ -1380,10 +1380,41 @@ function loadRooms(json, finished) {
                                     ]
 
                                     delegate: Item {
+                                        id: baubleSwing
                                         width: christmasBaubles.width / 6
                                         height: christmasBaubles.height
                                         x: index * width
                                         y: -units.dp(2)
+
+                                        // Pivot at the hanging point so the
+                                        // bauble gently sways like a real ornament.
+                                        transform: Rotation {
+                                            id: baubleSwingRotation
+                                            origin.x: baubleSwing.width / 2
+                                            origin.y: 0
+                                            angle: 0
+                                        }
+
+                                        SequentialAnimation {
+                                            running: christmasBaubles.visible
+                                            loops: Animation.Infinite
+                                            NumberAnimation {
+                                                target: baubleSwingRotation
+                                                property: "angle"
+                                                from: -5
+                                                to: 5
+                                                duration: 1750 + index * 145
+                                                easing.type: Easing.InOutSine
+                                            }
+                                            NumberAnimation {
+                                                target: baubleSwingRotation
+                                                property: "angle"
+                                                from: 5
+                                                to: -5
+                                                duration: 1750 + index * 145
+                                                easing.type: Easing.InOutSine
+                                            }
+                                        }
 
                                         Rectangle {
                                             anchors.horizontalCenter: parent.horizontalCenter
