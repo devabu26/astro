@@ -42,6 +42,22 @@ impl MatrixClientManager {
         })
     }
 
+    /// Invite a Matrix user to an existing room.
+    pub fn invite_user_to_room(&self, room_id: &str, user_id: &str) -> Result<(), String> {
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id.trim())
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_user_id = UserId::parse(user_id.trim())
+            .map_err(|error| format!("Invalid Matrix user ID. Use @user:server.org: {error}"))?;
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+        self.runtime.block_on(async {
+            room.invite_user_by_id(&parsed_user_id).await
+                .map_err(|error| format!("Could not invite {user_id}: {error}"))
+        })
+    }
+
     /// Leave a Matrix room and remove the user's membership.
     pub fn leave_room(&self, room_id: &str) -> Result<(), String> {
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
