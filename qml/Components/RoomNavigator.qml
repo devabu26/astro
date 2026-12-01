@@ -1126,7 +1126,7 @@ Item {
                                units.gu(2) -
                                (entryRowType === "space"
                                 ? units.gu(2)
-                                : 0)
+                                : entryRowType === "room" ? units.gu(5) : 0)
 
                         spacing: units.gu(0.5)
 
