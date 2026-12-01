@@ -38,6 +38,7 @@ Item {
         { name: "Privacy & Security", subtitle: "Encryption and account security", symbol: "◆" },
         { name: "Chats & Rooms", subtitle: "Messages and room behaviour", symbol: "▤" },
         { name: "Calls", subtitle: "Audio, video and screen sharing", symbol: "🕽" },
+        { name: "Network Diagnostics", subtitle: "Connection status and bearer information", symbol: "⌁" },
         { name: "Media & Storage", subtitle: "Images, stickers, downloads and cache", symbol: "▧" },
         { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
     ]
@@ -504,6 +505,14 @@ Item {
                             }
                         }
 
+                        // NETWORK DIAGNOSTICS
+                        Loader {
+                            width: parent.width
+                            height: active ? Math.max(units.gu(10), detailViewport.height - units.gu(9)) : 0
+                            active: root.selectedCategory === "Network Diagnostics"
+                            sourceComponent: networkDiagnosticsComponent
+                        }
+
                         // CALLS
                         Flickable {
                             width: parent.width
@@ -628,5 +637,14 @@ Component {
         }
     }
 
+    Component {
+        id: networkDiagnosticsComponent
+
+        NetworkDiagnosticsPage {
+            themeManager: root.themeManager
+            width: parent.width
+            backend: root.backend
+        }
+    }
 
 }
