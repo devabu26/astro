@@ -444,10 +444,11 @@ void ThemeManager::setThemeDirectory(const QUrl &url)
             savedId = kDefaultThemeId;
         }
     }
-    const QString desiredId = m_themeIds.contains(savedId)
+    const QStringList selectableIds = availableThemeIds();
+    const QString desiredId = selectableIds.contains(savedId)
         ? savedId
-        : (m_themeIds.contains(kDefaultThemeId) ? kDefaultThemeId
-                                                : (m_themeIds.isEmpty() ? QString() : m_themeIds.first()));
+        : (selectableIds.contains(kDefaultThemeId) ? kDefaultThemeId
+                                                    : (selectableIds.isEmpty() ? QString() : selectableIds.first()));
 
     if (desiredId.isEmpty() || !selectTheme(desiredId)) {
         setDefaults();
