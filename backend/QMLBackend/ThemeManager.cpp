@@ -385,8 +385,17 @@ ThemeManager::ThemeManager(QObject *parent)
 
 void ThemeManager::updateLauncherIcon()
 {
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    // The Click desktop entry resolves its icon from this app-specific data
+    // directory. Do not rely on QCoreApplication::applicationName here:
+    // qmlscene is the executable used by the Ubuntu Touch launcher.
+    const QString dataPath = QDir::home().filePath(
+        QStringLiteral(".local/share/astro.madabu")
+    );
+#else
     const QString dataPath =
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+#endif
     if (dataPath.isEmpty()) {
         qWarning() << "ASTRO_THEME: cannot resolve writable launcher icon directory";
         return;
