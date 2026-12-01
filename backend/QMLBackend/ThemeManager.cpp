@@ -31,6 +31,11 @@ QVariantMap defaultThemeValues()
         {"text.timestamp_size", 1.3},
         {"text.line_spacing", 1.0},
 
+        // Desktop and wide-layout scrollbars
+        {"scrollbar.track", "#26FFFFFF"},
+        {"scrollbar.thumb", "#D0D0D0"},
+        {"scrollbar.thumb_hover", "#FFFFFF"},
+
         // Surfaces and headers
         {"background.page", "#101820"},
         {"background.surface", "#1B2935"},
@@ -320,6 +325,7 @@ bool isColourKey(const QString &key)
                key != QStringLiteral("chat.message_spacing") &&
                key != QStringLiteral("chat.panel_spacing") ||
            key.startsWith(QStringLiteral("navigation.")) ||
+           key.startsWith(QStringLiteral("scrollbar.")) ||
            key.startsWith(QStringLiteral("overlay.")) ||
            key.startsWith(QStringLiteral("call.")) ||
            key.startsWith(QStringLiteral("verification.")) ||
@@ -568,6 +574,9 @@ bool ThemeManager::loadTheme(const QUrl &url)
     }
 
     QVariantMap candidate = defaultThemeValues();
+    bool hasScrollbarTrack = false;
+    bool hasScrollbarThumb = false;
+    bool hasScrollbarThumbHover = false;
     QString section;
     QString candidateName;
     QTextStream stream(&file);
@@ -606,8 +615,15 @@ bool ThemeManager::loadTheme(const QUrl &url)
             continue;
 
         if (isColourKey(fullKey)) {
-            if (colourPattern.match(raw).hasMatch())
+            if (colourPattern.match(raw).hasMatch()) {
                 candidate.insert(fullKey, raw.toUpper());
+                if (fullKey == QStringLiteral("scrollbar.track"))
+                    hasScrollbarTrack = true;
+                else if (fullKey == QStringLiteral("scrollbar.thumb"))
+                    hasScrollbarThumb = true;
+                else if (fullKey == QStringLiteral("scrollbar.thumb_hover"))
+                    hasScrollbarThumbHover = true;
+            }
             continue;
         }
 
@@ -693,6 +709,18 @@ bool ThemeManager::loadTheme(const QUrl &url)
 
     if (candidateName.isEmpty())
         candidateName = QFileInfo(path).completeBaseName();
+
+    // Existing light themes predate scrollbar colours. Give them a dark
+    // thumb by default while allowing explicit theme values to take priority.
+    if (candidate.value(QStringLiteral("theme.style")).toString() ==
+        QStringLiteral("light")) {
+        if (!hasScrollbarTrack)
+            candidate.insert(QStringLiteral("scrollbar.track"), QStringLiteral("#16000000"));
+        if (!hasScrollbarThumb)
+            candidate.insert(QStringLiteral("scrollbar.thumb"), QStringLiteral("#667785"));
+        if (!hasScrollbarThumbHover)
+            candidate.insert(QStringLiteral("scrollbar.thumb_hover"), QStringLiteral("#263746"));
+    }
 
     m_values = candidate;
     m_themeName = candidateName;
