@@ -396,16 +396,21 @@ void Backend::downloadGif(
                 QNetworkRequest::ContentTypeHeader
             ).toString().section(QLatin1Char(';'), 0, 0).trimmed().toLower();
 
-            if (status < 200 || status >= 300 || mimeType != QStringLiteral("image/gif")) {
-                finish(QString(), QStringLiteral("The selected source did not return an animated GIF"));
+            if (status < 200 || status >= 300) {
+                finish(QString(), QStringLiteral("The selected source could not provide the archived GIF"));
                 return;
             }
 
+            // Some archive/CDN endpoints label raw image responses as
+            // application/octet-stream. The GIF magic bytes are the reliable
+            // format check; do not reject a valid GIF solely due to its MIME.
             const bool gifSignature =
                 downloaded->startsWith("GIF87a") ||
                 downloaded->startsWith("GIF89a");
             if (!gifSignature) {
-                finish(QString(), QStringLiteral("The downloaded file is not a valid GIF"));
+                finish(QString(), QStringLiteral("The source did not return raw GIF data (content type: ") +
+                       (mimeType.isEmpty() ? QStringLiteral("unknown") : mimeType) +
+                       QStringLiteral(")"));
                 return;
             }
 
