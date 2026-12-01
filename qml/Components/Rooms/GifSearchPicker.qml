@@ -564,17 +564,27 @@ Rectangle {
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
-                    // Openverse thumbnailUrl is often a static preview
-                    // (JPEG/PNG/WebP), not an animated GIF. AnimatedImage
-                    // cannot decode those formats, so use Image for that source.
+                    // Openverse previewUrl is commonly a static JPEG/PNG/WebP
+                    // thumbnail. Use Image for it, then fall back to the
+                    // original GIF URL if the thumbnail host rejects the request.
                     Image {
+                        id: openversePreview
+                        property bool previewFailed: false
                         width: parent.width
                         height: units.gu(9)
-                        source: provider === "Openverse" ? preview : ""
+                        source: provider === "Openverse"
+                                ? (previewFailed ? url : preview) : ""
+                        sourceSize.width: width
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
                         visible: provider === "Openverse"
+                        onStatusChanged: {
+                            if (status === Image.Error && !previewFailed && preview !== url) {
+                                console.warn("[AstroGIF] Openverse thumbnail failed; trying original GIF:", preview)
+                                previewFailed = true
+                            }
+                        }
                     }
                     AnimatedImage {
                         id: gifPreview
