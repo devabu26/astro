@@ -474,6 +474,20 @@ void Backend::leaveMatrixRoom(const QString &roomId)
     emit requestLeaveMatrixRoom(roomId);
 }
 
+// Invite a Matrix user to a joined room.
+void Backend::inviteUserToRoom(const QString &roomId, const QString &userId)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("Unlock storage and sign in to Matrix first"));
+        return;
+    }
+    if (roomId.trimmed().isEmpty() || userId.trimmed().isEmpty()) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("Enter a Matrix username"));
+        return;
+    }
+    emit requestInviteUserToRoom(roomId.trimmed(), userId.trimmed());
+}
+
 // Request another batch of older messages for an existing room timeline.
 
 void Backend::requestOlderRoomTimeline(const QString &roomId)
