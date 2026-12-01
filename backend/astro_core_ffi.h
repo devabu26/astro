@@ -301,6 +301,15 @@ int32_t astro_matrix_leave_rtc_room(AstroMatrixClient *handle, const char *room_
 int32_t astro_matrix_start_rtc_audio(
     AstroMatrixClient *handle,
     const char *room_id,
+    uint32_t sample_rate,
+    uint32_t channels,
+    char **error_out
+);
+int32_t astro_matrix_push_rtc_microphone_audio_frame(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const int16_t *pcm_data,
+    uint64_t pcm_samples,
     char **error_out
 );
 /* ASTRO_RTC_VIDEO_STAGE1 */

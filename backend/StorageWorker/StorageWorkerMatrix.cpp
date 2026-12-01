@@ -1727,10 +1727,39 @@ void StorageWorker::startRtcAudio(const QString &roomId)
         return;
     }
 
+    if (m_rtcMicrophoneInput) {
+        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("Another microphone capture is already active"));
+        return;
+    }
+    QAudioDeviceInfo inputDevice = QAudioDeviceInfo::defaultInputDevice();
+    if (inputDevice.isNull()) {
+        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("No default microphone input device is available"));
+        return;
+    }
+    QAudioFormat format;
+    format.setSampleRate(48000);
+    format.setChannelCount(2);
+    format.setSampleSize(16);
+    format.setCodec(QStringLiteral("audio/pcm"));
+    format.setByteOrder(QAudioFormat::LittleEndian);
+    format.setSampleType(QAudioFormat::SignedInt);
+    if (!inputDevice.isFormatSupported(format)) format = inputDevice.nearestFormat(format);
+    if (format.codec() != QStringLiteral("audio/pcm") || format.sampleType() != QAudioFormat::SignedInt ||
+        format.sampleSize() != 16 || format.byteOrder() != QAudioFormat::LittleEndian ||
+        (format.channelCount() != 1 && format.channelCount() != 2) ||
+        format.sampleRate() < 8000 || format.sampleRate() > 96000 || format.sampleRate() % 100 != 0) {
+        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("The microphone does not support a compatible 10 ms PCM capture format"));
+        return;
+    }
+    qInfo() << "ASTRO_MICROPHONE: opening input" << inputDevice.deviceName()
+            << "rate:" << format.sampleRate() << "channels:" << format.channelCount()
+            << "gain:" << m_rtcMicrophoneGain;
     const QByteArray roomIdBytes = roomId.toUtf8();
     char *error = nullptr;
     const int32_t result = astro_matrix_start_rtc_audio(
-        m_matrixClient, roomIdBytes.constData(), &error
+        m_matrixClient, roomIdBytes.constData(),
+        static_cast<uint32_t>(format.sampleRate()),
+        static_cast<uint32_t>(format.channelCount()), &error
     );
 
     QString errorMessage;
@@ -1742,7 +1771,35 @@ void StorageWorker::startRtcAudio(const QString &roomId)
         errorMessage = QStringLiteral("Could not start LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
-        m_rtcAudioRoomId = roomId;
+        m_rtcMicrophoneInput = new QAudioInput(inputDevice, format, this);
+        m_rtcMicrophoneInput->setBufferSize(3840);
+        m_rtcMicrophoneRoomId = roomId;
+        m_rtcMicrophoneSampleRate = format.sampleRate();
+        m_rtcMicrophoneChannels = format.channelCount();
+        m_rtcMicrophoneBuffer.clear();
+        m_rtcMicrophoneDevice = m_rtcMicrophoneInput->start();
+        if (!m_rtcMicrophoneDevice || m_rtcMicrophoneInput->error() != QAudio::NoError ||
+            m_rtcMicrophoneInput->state() == QAudio::StoppedState) {
+            errorMessage = QStringLiteral("Could not open microphone input: %1").arg(inputDevice.deviceName());
+            if (m_rtcMicrophoneInput) {
+                m_rtcMicrophoneInput->stop();
+                m_rtcMicrophoneInput->deleteLater();
+                m_rtcMicrophoneInput = nullptr;
+            }
+            m_rtcMicrophoneDevice = nullptr;
+            m_rtcMicrophoneRoomId.clear();
+            char *stopError = nullptr;
+            astro_matrix_stop_rtc_audio(m_matrixClient, roomIdBytes.constData(), &stopError);
+            if (stopError) astro_string_free(stopError);
+        } else {
+            connect(m_rtcMicrophoneDevice, &QIODevice::readyRead,
+                    this, &StorageWorker::captureRtcMicrophoneAudio);
+            m_rtcAudioRoomId = roomId;
+            qInfo() << "ASTRO_MICROPHONE: capture started" << inputDevice.deviceName();
+        }
+    }
+
+    if (result >= 0 && errorMessage.isEmpty()) {
 
         // Local microphone-level and ActiveSpeakersChanged events are drained
         // by pollRoomTimelineUpdates(). Start that poller here as well as from
@@ -4658,6 +4715,15 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         return;
     }
 
+    if (m_rtcMicrophoneInput && m_rtcMicrophoneRoomId == roomId) {
+        m_rtcMicrophoneInput->stop();
+        m_rtcMicrophoneInput->deleteLater();
+        m_rtcMicrophoneInput = nullptr;
+    }
+    m_rtcMicrophoneDevice = nullptr;
+    m_rtcMicrophoneBuffer.clear();
+    m_rtcMicrophoneRoomId.clear();
+
     if ((m_rtcScreenShareTimer &&
          m_rtcScreenShareRoomId == roomId) ||
         (m_rtcScreenShareAudioInput &&
@@ -4722,6 +4788,56 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
     }
 
     emit matrixRtcAudioActionFinished(roomId, errorMessage);
+}
+
+void StorageWorker::setRtcMicrophoneGain(qreal gain)
+{
+    if (!std::isfinite(gain)) return;
+    m_rtcMicrophoneGain = qBound<qreal>(0.0, gain, 1.5);
+    qInfo() << "ASTRO_MICROPHONE: input gain updated" << m_rtcMicrophoneGain;
+}
+
+void StorageWorker::captureRtcMicrophoneAudio()
+{
+    if (!m_rtcMicrophoneDevice || !m_matrixClient || m_rtcMicrophoneRoomId.isEmpty()) return;
+    m_rtcMicrophoneBuffer.append(m_rtcMicrophoneDevice->readAll());
+    const int samplesPerChannel = m_rtcMicrophoneSampleRate / 100;
+    const int sampleCount = samplesPerChannel * m_rtcMicrophoneChannels;
+    const int frameBytes = sampleCount * static_cast<int>(sizeof(qint16));
+    while (m_rtcMicrophoneBuffer.size() >= frameBytes) {
+        QVector<qint16> samples(sampleCount);
+        std::memcpy(samples.data(), m_rtcMicrophoneBuffer.constData(), static_cast<size_t>(frameBytes));
+        m_rtcMicrophoneBuffer.remove(0, frameBytes);
+        const qreal gain = m_rtcMicrophoneGain;
+        if (gain <= 0.0) samples.fill(0);
+        else if (!qFuzzyCompare(gain, 1.0)) {
+            for (qint16 &sample : samples) {
+                const qreal amplified = std::round(static_cast<qreal>(sample) * gain);
+                sample = static_cast<qint16>(qBound<qreal>(-32768.0, amplified, 32767.0));
+            }
+        }
+        const QByteArray roomBytes = m_rtcMicrophoneRoomId.toUtf8();
+        char *error = nullptr;
+        const int32_t result = astro_matrix_push_rtc_microphone_audio_frame(
+            m_matrixClient, roomBytes.constData(),
+            reinterpret_cast<const int16_t *>(samples.constData()),
+            static_cast<uint64_t>(samples.size()), &error
+        );
+        if (error || result < 0) {
+            const QString message = error ? QString::fromUtf8(error) : QStringLiteral("LiveKit rejected microphone audio");
+            if (error) astro_string_free(error);
+            qWarning() << "ASTRO_MICROPHONE: capture stopped:" << message;
+            if (m_rtcMicrophoneInput) {
+                m_rtcMicrophoneInput->stop();
+                m_rtcMicrophoneInput->deleteLater();
+                m_rtcMicrophoneInput = nullptr;
+            }
+            m_rtcMicrophoneDevice = nullptr;
+            m_rtcMicrophoneBuffer.clear();
+            m_rtcMicrophoneRoomId.clear();
+            return;
+        }
+    }
 }
 
 void StorageWorker::setRtcAudioMuted(const QString &roomId, bool muted)

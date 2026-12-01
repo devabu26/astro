@@ -48,6 +48,8 @@ public:
     Q_INVOKABLE int rtcCameraResolutionWidth() const;
     Q_INVOKABLE int rtcCameraResolutionHeight() const;
     Q_INVOKABLE void setRtcCameraResolution(int width, int height);
+    Q_INVOKABLE qreal rtcMicrophoneGain() const;
+    Q_INVOKABLE void setRtcMicrophoneGain(qreal gain);
     Q_INVOKABLE QString prepareDataDirectory() const;
     Q_INVOKABLE bool hasExistingStorage() const;
     Q_INVOKABLE QString secretServiceStatus() const;
@@ -508,6 +510,7 @@ signals:
     void requestStartRtcAudio(const QString &roomId);
     void requestStopRtcAudio(const QString &roomId);
     void requestSetRtcAudioMuted(const QString &roomId, bool muted);
+    void requestSetRtcMicrophoneGain(qreal gain);
 
    // ASTRO_RTC_VIDEO_STAGE3
    void requestStartRtcVideo(const QString &roomId, int width, int height);

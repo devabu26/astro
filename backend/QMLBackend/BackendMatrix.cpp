@@ -687,6 +687,9 @@ void Backend::startRtcAudio(const QString &roomId)
         );
         return;
     }
+    // Queue the persisted microphone gain before starting capture so the
+    // worker applies it even when the Calls settings page has never been opened.
+    emit requestSetRtcMicrophoneGain(rtcMicrophoneGain());
     emit requestStartRtcAudio(roomId);
 }
 

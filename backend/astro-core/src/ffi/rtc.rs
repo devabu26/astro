@@ -141,6 +141,8 @@ pub unsafe extern "C" fn astro_matrix_leave_rtc_room(
 pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
+    sample_rate: u32,
+    channels: u32,
     error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() {
@@ -153,7 +155,7 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
-        (&mut *handle).start_rtc_audio(room_id)
+        (&mut *handle).start_rtc_audio(room_id, sample_rate, channels)
     }));
 
     match result {
@@ -493,6 +495,28 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_video(
     }
 }
 
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_push_rtc_microphone_audio_frame(
+    handle: *mut MatrixClientManager, room_id: *const c_char,
+    pcm_data: *const i16, pcm_samples: u64, error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() { set_error(error_out, "Matrix client handle must not be null"); return -1; }
+    if pcm_data.is_null() || pcm_samples == 0 || pcm_samples > 1920 {
+        set_error(error_out, "Microphone PCM frame is invalid"); return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = read_input(room_id, "Room ID")?;
+        let samples = std::slice::from_raw_parts(pcm_data, pcm_samples as usize);
+        (&mut *handle).push_rtc_microphone_audio_frame(room_id, samples)
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(message)) => { set_error(error_out, &message); -1 }
+        Err(_) => { set_error(error_out, "Unexpected Rust panic while submitting microphone audio"); -1 }
+    }
+}
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_push_rtc_screenshare_audio_frame(

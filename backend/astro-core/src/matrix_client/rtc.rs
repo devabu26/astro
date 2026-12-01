@@ -498,8 +498,20 @@ impl MatrixClientManager {
     ///
     /// The session is owned by MatrixClientManager, not by a QML page.
 
-    pub fn start_rtc_audio(&mut self, room_id: &str) -> Result<(), String> {
+    pub fn start_rtc_audio(
+        &mut self,
+        room_id: &str,
+        sample_rate: u32,
+        channels: u32,
+    ) -> Result<(), String> {
         let room_id = room_id.trim().to_owned();
+
+        if sample_rate < 8000 || sample_rate > 96000 || sample_rate % 100 != 0 {
+            return Err("Microphone sample rate must be between 8 kHz and 96 kHz in 10 ms increments".into());
+        }
+        if channels == 0 || channels > 2 {
+            return Err("Microphone input must be mono or stereo".into());
+        }
 
         if room_id.is_empty() {
             return Err("Room ID is empty".into());
@@ -646,12 +658,31 @@ impl MatrixClientManager {
         let platform_audio = PlatformAudio::new()
             .map_err(|error| format!("Could not initialise platform audio: {error}"))?;
 
-        let microphone = LocalAudioTrack::create_audio_track(
-            "microphone",
-            platform_audio.rtc_source(),
-        );
-
         let runtime = Arc::clone(&self.runtime);
+        let (microphone_source, microphone) = {
+            let _runtime_guard = runtime.enter();
+            let source = NativeAudioSource::new(AudioSourceOptions::default(), sample_rate, channels, 100);
+            let track = LocalAudioTrack::create_audio_track(
+                "microphone", RtcAudioSource::Native(source.clone()),
+            );
+            (source, track)
+        };
+        let microphone_samples_per_channel = sample_rate / 100;
+        let (microphone_sender, mut microphone_receiver) = tokio::sync::mpsc::channel::<Vec<i16>>(10);
+        let microphone_source_for_task = microphone_source.clone();
+        runtime.spawn(async move {
+            while let Some(samples) = microphone_receiver.recv().await {
+                let frame = AudioFrame {
+                    data: std::borrow::Cow::Owned(samples),
+                    sample_rate,
+                    num_channels: channels,
+                    samples_per_channel: microphone_samples_per_channel,
+                };
+                if let Err(error) = microphone_source_for_task.capture_frame(&frame).await {
+                    eprintln!("ASTRO_MICROPHONE: LiveKit frame submission failed: {error}");
+                }
+            }
+        });
 
         let audio_session = runtime.block_on(async move {
             let mut room_options = RoomOptions::default();
@@ -702,6 +733,9 @@ impl MatrixClientManager {
                 events,
                 _platform_audio: platform_audio,
                 microphone,
+                microphone_sender,
+                microphone_samples_per_channel,
+                microphone_channels: channels,
                 muted: false,
                 local_audio_level: 0.0,
                 local_speaking: false,
@@ -1133,6 +1167,25 @@ impl MatrixClientManager {
         session.video_source = None;
 
         Ok(())
+    }
+
+    pub fn push_rtc_microphone_audio_frame(
+        &mut self, room_id: &str, pcm: &[i16],
+    ) -> Result<(), String> {
+        let room_id = room_id.trim();
+        if room_id.is_empty() { return Err("Room ID is empty".into()); }
+        let session = self.rtc_livekit_audio_sessions.get(room_id)
+            .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
+        if session.muted { return Ok(()); }
+        let expected = session.microphone_samples_per_channel as usize * session.microphone_channels as usize;
+        if pcm.len() != expected {
+            return Err(format!("Invalid microphone frame: expected {expected} samples, received {}", pcm.len()));
+        }
+        match session.microphone_sender.try_send(pcm.to_vec()) {
+            Ok(()) => Ok(()),
+            Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => Ok(()),
+            Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => Err("LiveKit microphone sender has stopped".into()),
+        }
     }
 
     pub fn push_rtc_screenshare_audio_frame(

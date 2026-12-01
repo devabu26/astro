@@ -295,6 +295,20 @@ QString privacySettingsFilePath()
     return directory.filePath(QStringLiteral("privacy.ini"));
 }
 
+QString rtcAudioSettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("audio.ini"));
+}
+
 } // namespace
 
 
@@ -408,6 +422,34 @@ void Backend::setRtcCameraResolution(int width, int height)
     qInfo() << "ASTRO_RTC_CAMERA: persisted outgoing resolution"
             << width << "x" << height
             << "path:" << settingsPath;
+}
+
+qreal Backend::rtcMicrophoneGain() const
+{
+    QSettings settings(rtcAudioSettingsFilePath(), QSettings::IniFormat);
+    const qreal gain = settings.value(QStringLiteral("microphone/gain"), 1.0).toReal();
+    return qBound<qreal>(0.0, gain, 1.5);
+}
+
+void Backend::setRtcMicrophoneGain(qreal gain)
+{
+    if (!std::isfinite(gain))
+        return;
+    gain = qBound<qreal>(0.0, gain, 1.5);
+    const QString settingsPath = rtcAudioSettingsFilePath();
+    if (settingsPath.isEmpty()) {
+        qWarning() << "ASTRO_MICROPHONE_GAIN: could not locate audio settings";
+        return;
+    }
+    QSettings settings(settingsPath, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("microphone/gain"), gain);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_MICROPHONE_GAIN: failed to persist gain" << gain;
+        return;
+    }
+    emit requestSetRtcMicrophoneGain(gain);
+    qInfo() << "ASTRO_MICROPHONE_GAIN: saved outgoing gain" << gain;
 }
 
 

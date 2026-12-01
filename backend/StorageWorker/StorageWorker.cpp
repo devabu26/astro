@@ -121,6 +121,14 @@ StorageWorker::~StorageWorker()
     if (m_rtcScreenShareStopPollTimer)
         m_rtcScreenShareStopPollTimer->stop();
     stopRtcScreenShareCapture();
+    if (m_rtcMicrophoneInput) {
+        m_rtcMicrophoneInput->stop();
+        m_rtcMicrophoneInput->deleteLater();
+        m_rtcMicrophoneInput = nullptr;
+    }
+    m_rtcMicrophoneDevice = nullptr;
+    m_rtcMicrophoneBuffer.clear();
+    m_rtcMicrophoneRoomId.clear();
     if (m_timelinePollTimer) {
         m_timelinePollTimer->stop();
     }
@@ -378,6 +386,14 @@ void StorageWorker::closeStorage()
     m_matrixRestoreInProgress = false;
 
     stopRtcScreenShareCapture();
+    if (m_rtcMicrophoneInput) {
+        m_rtcMicrophoneInput->stop();
+        m_rtcMicrophoneInput->deleteLater();
+        m_rtcMicrophoneInput = nullptr;
+    }
+    m_rtcMicrophoneDevice = nullptr;
+    m_rtcMicrophoneBuffer.clear();
+    m_rtcMicrophoneRoomId.clear();
     stopRtcCamera();
     if (m_timelinePollTimer) {
         m_timelinePollTimer->stop();

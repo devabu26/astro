@@ -893,6 +893,9 @@ struct LiveKitAudioSession {
     events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,
     _platform_audio: PlatformAudio,
     microphone: LocalAudioTrack,
+    microphone_sender: tokio::sync::mpsc::Sender<Vec<i16>>,
+    microphone_samples_per_channel: u32,
+    microphone_channels: u32,
     muted: bool,
     // Active-speaker updates are event-driven. Keep their latest values so
     // the periodic UI poll does not overwrite a real speaking transition

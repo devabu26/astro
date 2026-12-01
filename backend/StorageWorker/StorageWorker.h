@@ -143,6 +143,8 @@ public slots:
     void startRtcAudio(const QString &roomId);
     void stopRtcAudio(const QString &roomId);
     void setRtcAudioMuted(const QString &roomId, bool muted);
+    void setRtcMicrophoneGain(qreal gain);
+    void captureRtcMicrophoneAudio();
 
     // ASTRO_RTC_VIDEO_STAGE3
     void startRtcVideo(const QString &roomId, int width, int height);
@@ -579,6 +581,13 @@ private:
     RtcCameraVideoSurface *m_rtcVideoSurface = nullptr;
     QString m_rtcVideoRoomId;
     QString m_rtcAudioRoomId;
+    QAudioInput *m_rtcMicrophoneInput = nullptr;
+    QIODevice *m_rtcMicrophoneDevice = nullptr;
+    QByteArray m_rtcMicrophoneBuffer;
+    QString m_rtcMicrophoneRoomId;
+    int m_rtcMicrophoneSampleRate = 48000;
+    int m_rtcMicrophoneChannels = 2;
+    qreal m_rtcMicrophoneGain = 1.0;
     QString m_rtcJoinedRoomId;
     int m_rtcVideoWidth = 0;
     int m_rtcVideoHeight = 0;
