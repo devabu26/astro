@@ -52,30 +52,70 @@ Rectangle {
         return line
     }
 
-    function parseSearchResponse(raw) {
-        var payload = JSON.parse(raw)
-        if (payload && payload.result)
-            payload = payload.result
-        if (payload && payload.structuredContent)
-            return payload.structuredContent
-        if (payload && payload.results)
-            return payload
-        if (payload && payload.content) {
-            for (var i = 0; i < payload.content.length; ++i) {
-                var part = payload.content[i]
-                if (part.type === "text" && part.text) {
-                    var text = String(part.text)
-                    var start = text.indexOf("{")
-                    var end = text.lastIndexOf("}")
-                    if (start >= 0 && end > start) {
-                        var parsed = JSON.parse(text.substring(start, end + 1))
-                        if (parsed.results)
-                            return parsed
-                    }
+    function parseMcpPayload(payload) {
+        if (!payload)
+            throw new Error("Empty MCP response")
+        if (payload.error) {
+            var message = payload.error.message || "MCP request failed"
+            throw new Error(String(message))
+        }
+
+        var result = payload.result || payload
+        if (result.structuredContent && result.structuredContent.results)
+            return result.structuredContent
+        if (result.results)
+            return result
+
+        if (result.content) {
+            for (var i = 0; i < result.content.length; ++i) {
+                var part = result.content[i]
+                if (part.type !== "text" || !part.text)
+                    continue
+                var text = String(part.text)
+                var start = text.indexOf("{")
+                var end = text.lastIndexOf("}")
+                if (start >= 0 && end > start) {
+                    var parsed = JSON.parse(text.substring(start, end + 1))
+                    if (parsed && parsed.results)
+                        return parsed
                 }
             }
         }
-        return null
+        throw new Error("MCP response did not contain structured GIF results")
+    }
+
+    // Streamable HTTP servers may answer with JSON or Server-Sent Events.
+    // QML XMLHttpRequest exposes the full SSE body as text, so decode its
+    // data records instead of passing the event framing to JSON.parse().
+    function parseSearchResponse(raw) {
+        var body = String(raw || "")
+        try {
+            return parseMcpPayload(JSON.parse(body))
+        } catch (jsonError) {
+            if (body.indexOf("data:") === -1)
+                throw jsonError
+        }
+
+        var lines = body.split(/\\r?\\n/)
+        var data = []
+        for (var i = 0; i < lines.length; ++i) {
+            var line = lines[i].trim()
+            if (line.indexOf("data:") === 0) {
+                var value = line.substring(5).trim()
+                if (value !== "")
+                    data.push(value)
+            }
+        }
+
+        var lastError = null
+        for (var j = 0; j < data.length; ++j) {
+            try {
+                return parseMcpPayload(JSON.parse(data[j]))
+            } catch (e) {
+                lastError = e
+            }
+        }
+        throw lastError || new Error("Unrecognised MCP event-stream response")
     }
 
     function appendResults(data, sourceName) {
@@ -158,13 +198,22 @@ Rectangle {
         if (serial !== requestSerial)
             return
 
+        console.log("[AstroGIF] GifCities HTTP", xhr.status,
+                    "response bytes", String(xhr.responseText || "").length)
         if (xhr.status >= 200 && xhr.status < 300) {
             try {
-                appendGifCitiesResults(JSON.parse(xhr.responseText))
+                var gifCitiesPayload = JSON.parse(xhr.responseText)
+                appendGifCitiesResults(gifCitiesPayload)
+                console.log("[AstroGIF] GifCities parsed results",
+                            resultsModel.count)
             } catch (e) {
+                console.error("[AstroGIF] GifCities response error:", String(e),
+                              "body:", String(xhr.responseText || "").slice(0, 400))
                 failedSources.push("GifCities")
             }
         } else {
+            console.error("[AstroGIF] GifCities request failed HTTP", xhr.status,
+                          "body:", String(xhr.responseText || "").slice(0, 400))
             failedSources.push("GifCities")
         }
 
@@ -198,17 +247,30 @@ Rectangle {
         if (serial !== requestSerial)
             return
 
+        var contentType = ""
+        try {
+            contentType = xhr.getResponseHeader("Content-Type") || ""
+        } catch (headerError) {}
+        console.log("[AstroGIF]", sourceName, "HTTP", xhr.status,
+                    "content type", contentType,
+                    "response bytes", String(xhr.responseText || "").length)
         if (xhr.status >= 200 && xhr.status < 300) {
             try {
                 var data = parseSearchResponse(xhr.responseText)
-                if (data)
-                    appendResults(data, sourceName)
-                else
-                    failedSources.push(sourceName)
+                appendResults(data, sourceName)
+                console.log("[AstroGIF]", sourceName, "returned",
+                            data.results ? data.results.length : 0,
+                            "usable total", resultsModel.count)
             } catch (e) {
+                console.error("[AstroGIF]", sourceName,
+                              "response parsing failed:", String(e),
+                              "body:", String(xhr.responseText || "").slice(0, 600))
                 failedSources.push(sourceName)
             }
         } else {
+            console.error("[AstroGIF]", sourceName, "request failed HTTP",
+                          xhr.status, "body:",
+                          String(xhr.responseText || "").slice(0, 600))
             failedSources.push(sourceName)
         }
 
