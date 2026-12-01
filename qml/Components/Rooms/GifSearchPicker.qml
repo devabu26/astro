@@ -176,8 +176,23 @@ Rectangle {
 
             // Insert id_ after the capture timestamp for both absolute and
             // relative Wayback URLs. Preserve an existing replay modifier.
-            gifUrl = gifUrl.replace(/\\/web\\/(\\d{4,14})(?!id_|im_|if_)[/]/,
-                                    "/web/$1id_/")
+            var captureMarker = gifUrl.indexOf("/web/")
+            if (captureMarker >= 0) {
+                var timestampStart = captureMarker + 5
+                var timestampEnd = timestampStart
+                while (timestampEnd < gifUrl.length &&
+                       gifUrl.charAt(timestampEnd) >= "0" &&
+                       gifUrl.charAt(timestampEnd) <= "9" &&
+                       timestampEnd - timestampStart < 14)
+                    timestampEnd++
+                var modifier = gifUrl.substring(timestampEnd, timestampEnd + 3)
+                if (timestampEnd > timestampStart &&
+                    modifier !== "id_" && modifier !== "im_" && modifier !== "if_" &&
+                    gifUrl.charAt(timestampEnd) === "/") {
+                    gifUrl = gifUrl.substring(0, timestampEnd) + "id_" +
+                             gifUrl.substring(timestampEnd)
+                }
+            }
 
             var exists = false
             for (var j = 0; j < resultsModel.count; ++j) {
