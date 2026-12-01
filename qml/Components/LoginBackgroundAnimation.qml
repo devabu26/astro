@@ -23,7 +23,7 @@ Item {
         clip: true
 
         Repeater {
-            model: 30
+            model: 36
 
             delegate: Item {
                 id: snowflake
@@ -38,9 +38,13 @@ Item {
                 width: flakeSize * 1.8
                 height: flakeSize * 1.8
                 x: startX
-                // Distribute the first wave vertically so snowfall is visible
-                // immediately rather than waiting for the first full cycle.
-                y: phase * (root.height + height) - height
+                // Start flakes at staggered vertical positions. Set y once
+                // imperatively so the animation owns it without a competing binding.
+                property real initialY: phase * (root.height + height) - height
+
+                Component.onCompleted: {
+                    snowflake.y = snowflake.initialY
+                }
 
                 Text {
                     anchors.centerIn: parent
@@ -63,8 +67,9 @@ Item {
                         NumberAnimation {
                             target: snowflake
                             property: "y"
-                            // Continue from the staggered initial Y position;
-                            // forcing -height here makes every flake jump to the top.
+                            // Always animate downward from the flake's current
+                            // position; this prevents a reverse/upward first segment.
+                            from: snowflake.y
                             to: root.height + snowflake.height
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
