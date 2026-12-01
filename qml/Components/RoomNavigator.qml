@@ -1268,6 +1268,7 @@ Item {
                     anchors.fill: parent
 
                     onClicked: {
+                        entry.entryMenuOpen = false
                         if (entryRowType === "space") {
                             root.toggleSpace(entryRoomId)
                         } else {
