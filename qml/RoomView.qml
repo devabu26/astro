@@ -20,7 +20,13 @@ Item {
     property var typingUserIds: []
 
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
-    Component.onCompleted: root.updateRoomTypingSubscription()
+
+    Component.onCompleted: {
+        root.updateRoomTypingSubscription()
+        root.requestRtcParticipantAvatars()
+        if (!root.replaceSharedVideoPlayer())
+            console.error("[AstroVideo] Initial MediaPlayer creation failed")
+    }
 
     function updateRoomTypingSubscription() {
         if (!root.backend)
@@ -268,12 +274,6 @@ Item {
         fillMode: VideoOutput.PreserveAspectFit
         visible: false
         z: 100
-    }
-
-    Component.onCompleted: {
-        root.requestRtcParticipantAvatars()
-        if (!root.replaceSharedVideoPlayer())
-            console.error("[AstroVideo] Initial MediaPlayer creation failed")
     }
 
     Component.onDestruction: {
