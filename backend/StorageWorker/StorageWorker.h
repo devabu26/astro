@@ -645,6 +645,8 @@ private:
     // Retained only while encrypted storage is unlocked.
     QByteArray m_storagePassphrase;
     QString m_storagePath;
+    bool m_storagePassphraseVerified = false;
+    bool m_storageOpenedNotified = false;
     QTimer *m_matrixRestorePollTimer = nullptr;
     bool m_matrixRestoreInProgress = false;
 

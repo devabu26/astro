@@ -211,11 +211,19 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     m_storagePath = dataPath;
     passphraseBytes.fill('\0');
 
+    // A successfully decrypted room snapshot independently verifies the
+    // storage passphrase. In that case the UI can open immediately while the
+    // Matrix SDK restores its session in the background.
+    m_storagePassphraseVerified = (cacheResult == 1);
+    m_storageOpenedNotified = false;
+
     if (cacheResult == 1 && cachedJson) {
         const QString snapshot = QString::fromUtf8(cachedJson);
         astro_string_free(cachedJson);
         qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot";
         emit roomCacheLoaded(snapshot);
+        emit storageOpened();
+        m_storageOpenedNotified = true;
     } else if (cachedJson) {
         astro_string_free(cachedJson);
     } else {
@@ -245,10 +253,22 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         if (error)
             astro_string_free(error);
         m_matrixRestoreInProgress = false;
-        m_storagePassphrase.fill('\0');
-        m_storagePassphrase.clear();
-        m_storagePath.clear();
-        emit storageFailed(message);
+        if (m_storagePassphraseVerified) {
+            // The display cache has already authenticated this passphrase.
+            // A broken/missing Matrix session should fall back to sign-in,
+            // not send the user back through storage unlock.
+            if (!m_storageOpenedNotified) {
+                emit storageOpened();
+                m_storageOpenedNotified = true;
+            }
+            emit sessionRestored(false);
+            emit storageFailed(message);
+        } else {
+            m_storagePassphrase.fill('\0');
+            m_storagePassphrase.clear();
+            m_storagePath.clear();
+            emit storageFailed(message);
+        }
         return;
     }
 
@@ -273,7 +293,10 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
             return;
         }
 
-        emit storageOpened();
+        if (!m_storageOpenedNotified) {
+            emit storageOpened();
+            m_storageOpenedNotified = true;
+        }
         emit sessionRestored(false);
         return;
     }
@@ -311,10 +334,17 @@ void StorageWorker::pollMatrixSessionRestore()
         astro_matrix_close(m_matrixClient);
         m_matrixClient = nullptr;
         m_matrixSessionActive = false;
-        m_storagePassphrase.fill('\0');
-        m_storagePassphrase.clear();
-        m_storagePath.clear();
-        emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        if (m_storagePassphraseVerified) {
+            // Cached data proves the storage key is correct. Keep storage
+            // unlocked and let the user sign in again if SDK restore failed.
+            emit sessionRestored(false);
+            emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        } else {
+            m_storagePassphrase.fill('\0');
+            m_storagePassphrase.clear();
+            m_storagePath.clear();
+            emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        }
         return;
     }
 
@@ -323,10 +353,13 @@ void StorageWorker::pollMatrixSessionRestore()
 
     m_matrixSessionActive = true;
 
-    // Only expose Matrix sign-in or the authenticated app after the saved
-    // session has been restored successfully. A wrong storage passphrase
-    // must leave the user on the storage-unlock screen.
-    emit storageOpened();
+    // If no encrypted room snapshot existed, successful SDK restoration is
+    // the first proof that the storage passphrase was correct.
+    if (!m_storageOpenedNotified) {
+        emit storageOpened();
+        m_storageOpenedNotified = true;
+        m_storagePassphraseVerified = true;
+    }
     registerPushTokenIfReady();
 
     if (m_timelinePollTimer)
@@ -368,6 +401,8 @@ void StorageWorker::closeStorage()
     m_storagePassphrase.fill('\0');
     m_storagePassphrase.clear();
     m_storagePath.clear();
+    m_storagePassphraseVerified = false;
+    m_storageOpenedNotified = false;
     m_matrixSessionActive = false;
 
     if (m_matrixClient) {
