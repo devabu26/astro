@@ -71,7 +71,8 @@ MainView {
     property string sideBannerStyle:
         loginAnimationPreferences.sideBannerStyle === "theme"
             ? (astroThemeManager.themeId === "gothic" ? "gothic"
-               : astroThemeManager.themeId === "romana" ? "botanical" : "minimal")
+               : astroThemeManager.themeId === "romana" ? "botanical"
+               : astroThemeManager.themeId === "christmas" ? "deco" : "minimal")
             : loginAnimationPreferences.sideBannerStyle
     property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
     property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
