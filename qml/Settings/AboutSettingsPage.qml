@@ -21,14 +21,7 @@ Flickable {
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
-    Column {
-        id: aboutContent
-        width: root.width
-        spacing: units.gu(1)
-
-
-
-    // Called by the parent Settings header.
+    // Called by the parent Settings header and the About page back button.
     // Returns true if a document was closed.
     function goBack() {
         if (aboutDocument !== "") {
@@ -38,6 +31,13 @@ Flickable {
 
         return false
     }
+
+    Column {
+        id: aboutContent
+        width: root.width
+        spacing: units.gu(1)
+
+
 
     // On wide layouts, the parent header does not show a back button
     // while a category is selected, so provide one here.
