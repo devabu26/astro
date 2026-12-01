@@ -27,6 +27,7 @@ MainView {
             root.logThemeDiagnostics("ThemeManager ready")
             if (lastError())
                 console.warn("ASTRO_THEME: Could not initialise themes:", lastError())
+            Qt.callLater(root.maybeShowChristmasThemePrompt)
         }
     }
 
@@ -78,6 +79,17 @@ MainView {
     property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
     property string sideBannerDensity: loginAnimationPreferences.sideBannerDensity
 
+    function maybeShowChristmasThemePrompt() {
+        var year = new Date().getFullYear()
+        if (new Date().getMonth() !== 11 || loginAnimationPreferences.christmasThemePromptYear >= year) return
+        if (astroThemeManager.themeId === "christmas") {
+            loginAnimationPreferences.christmasThemePromptYear = year
+            return
+        }
+        loginAnimationPreferences.christmasThemePromptYear = year
+        christmasThemePrompt.visible = true
+    }
+
     function openCallPage(roomId, roomName, startImmediately) {
         if (!roomId)
             return
@@ -124,6 +136,7 @@ MainView {
         id: loginAnimationPreferences
         category: "Appearance"
         property bool loginAnimationsEnabled: true
+        property int christmasThemePromptYear: 0
         // "theme" follows the active theme; explicit selections persist.
         property string sideBannerDisplay: "theme"
         property string sideBannerStyle: "theme"
@@ -526,6 +539,7 @@ MainView {
             // Reset preferences held by live QML Settings objects too.
             // Their backing files were deleted, but the objects remain alive.
             loginAnimationPreferences.loginAnimationsEnabled = true
+            loginAnimationPreferences.christmasThemePromptYear = 0
             generalPreferences.language = "en"
             notificationPreferences.privacyLevel = "sender_room"
             notificationPreferences.pushNotificationsEnabled = true
@@ -935,6 +949,35 @@ MainView {
 
         onOpenRequested: {
             chatPage.openNotification(roomId, eventId)
+        }
+    }
+
+    Item {
+        id: christmasThemePrompt
+        anchors.fill: parent
+        visible: false
+        z: 3000
+        Rectangle { anchors.fill: parent; color: "#99000000"; MouseArea { anchors.fill: parent; onClicked: {} } }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - units.gu(5), units.gu(40))
+            height: promptContent.implicitHeight + units.gu(5)
+            radius: units.gu(1.5)
+            color: astroThemeManager.values["background.surface"] || "#192820"
+            border.color: astroThemeManager.values["components.accent"] || "#CDA85B"
+            border.width: units.gu(0.2)
+            Column {
+                id: promptContent
+                anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+                anchors.margins: units.gu(2); spacing: units.gu(1.5)
+                Text { width: parent.width; text: "Merry Christmas!"; color: astroThemeManager.values["text.primary"] || "#F7F1E5"; font.family: "Mountains of Christmas"; font.bold: true; font.pixelSize: units.gu(3.2); horizontalAlignment: Text.AlignHCenter }
+                Text { width: parent.width; text: "It’s the festive season. Would you like to switch Astro to its Christmas theme?"; color: astroThemeManager.values["text.secondary"] || "#C4C9B9"; font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"; font.pixelSize: units.gu(1.7); wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
+                Row {
+                    width: parent.width; spacing: units.gu(1)
+                    Button { width: (parent.width-units.gu(1))/2; text: "Not now"; color: astroThemeManager.values["settings.button_cancel"] || "#344B3B"; onClicked: christmasThemePrompt.visible = false }
+                    Button { width: (parent.width-units.gu(1))/2; text: "Enable theme"; color: astroThemeManager.values["settings.button_primary"] || "#A64D50"; onClicked: { if (astroThemeManager.selectTheme("christmas")) christmasThemePrompt.visible = false; else console.warn("ASTRO_THEME:", astroThemeManager.lastError()) } }
+                }
+            }
         }
     }
 

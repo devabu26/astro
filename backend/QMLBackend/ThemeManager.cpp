@@ -10,8 +10,14 @@
 #include <QTextStream>
 #include <QRandomGenerator>
 #include <QUrl>
+#include <QDate>
 
 namespace {
+
+bool isDecember()
+{
+    return QDate::currentDate().month() == 12;
+}
 
 QVariantMap defaultThemeValues()
 {
@@ -386,13 +392,24 @@ QVariantMap ThemeManager::values() const { return m_values; }
 QString ThemeManager::themeName() const { return m_themeName; }
 QString ThemeManager::themeId() const { return m_themeId; }
 bool ThemeManager::randomThemeEnabled() const { return m_randomThemeEnabled; }
-QStringList ThemeManager::availableThemeNames() const { return m_themeNames; }
-QStringList ThemeManager::availableThemeIds() const { return m_themeIds; }
+QStringList ThemeManager::availableThemeNames() const
+{
+    if (isDecember()) return m_themeNames;
+    QStringList names;
+    for (int i = 0; i < m_themeIds.size(); ++i)
+        if (m_themeIds.at(i) != QStringLiteral("christmas")) names.append(m_themeNames.at(i));
+    return names;
+}
+QStringList ThemeManager::availableThemeIds() const
+{
+    if (isDecember()) return m_themeIds;
+    QStringList ids = m_themeIds;
+    ids.removeAll(QStringLiteral("christmas"));
+    return ids;
+}
 int ThemeManager::selectedThemeIndex() const
 {
-    return m_themeIds.indexOf(
-        m_randomThemeEnabled ? QStringLiteral("random") : m_themeId
-    );
+    return availableThemeIds().indexOf(m_randomThemeEnabled ? QStringLiteral("random") : m_themeId);
 }
 
 QVariant ThemeManager::value(const QString &key, const QVariant &fallback) const
@@ -497,6 +514,10 @@ void ThemeManager::discoverThemes()
 bool ThemeManager::selectTheme(const QString &id)
 {
     const bool randomSelection = id == QStringLiteral("random");
+    if (id == QStringLiteral("christmas") && !isDecember()) {
+        m_lastError = QStringLiteral("The Christmas theme is only available in December.");
+        return false;
+    }
     if (!m_themeIds.contains(id)) {
         m_lastError = QStringLiteral("The selected theme is not available.");
         return false;
@@ -504,7 +525,7 @@ bool ThemeManager::selectTheme(const QString &id)
 
     QString actualThemeId = id;
     if (randomSelection) {
-        QStringList choices = m_themeIds;
+        QStringList choices = availableThemeIds();
         choices.removeAll(QStringLiteral("random"));
         if (choices.isEmpty()) {
             m_lastError = QStringLiteral("No themes are available for random selection.");
@@ -564,6 +585,11 @@ bool ThemeManager::loadTheme(const QUrl &url)
     const QString path = url.isLocalFile() ? url.toLocalFile() : QString();
     if (path.isEmpty()) {
         m_lastError = QStringLiteral("Theme path must be a local file.");
+        return false;
+    }
+
+    if (QFileInfo(path).completeBaseName() == QStringLiteral("christmas") && !isDecember()) {
+        m_lastError = QStringLiteral("The Christmas theme is only available in December.");
         return false;
     }
 

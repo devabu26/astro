@@ -105,6 +105,20 @@ void registerBundledPixelifySansFont()
 }
 
 
+void registerBundledMountainsOfChristmasFonts()
+{
+    const QStringList styles = {QStringLiteral("MountainsofChristmas-Regular"), QStringLiteral("MountainsofChristmas-Bold")};
+    for (const QString &style : styles) {
+        const QString path = QStringLiteral(":/fonts/mountains-of-christmas/") + style + QStringLiteral(".ttf.b64");
+        QFile source(path);
+        if (!source.open(QIODevice::ReadOnly)) { qWarning() << "ASTRO_FONTS: missing" << path; continue; }
+        const QByteArray data = QByteArray::fromBase64(source.readAll());
+        const int fontId = data.isEmpty() ? -1 : QFontDatabase::addApplicationFontFromData(data);
+        if (fontId < 0) qWarning() << "ASTRO_FONTS: could not register" << style;
+        else qInfo() << "ASTRO_FONTS: registered Mountains of Christmas" << style << QFontDatabase::applicationFontFamilies(fontId);
+    }
+}
+
 void registerBundledNotoColorEmojiFont()
 {
     const QString resourcePath =
@@ -142,6 +156,7 @@ void AstroBackendPlugin::registerTypes(const char *uri)
     registerBundledTinosFonts();
     registerBundledPixelifySansFont();
     registerBundledGrenzeGotischFont();
+    registerBundledMountainsOfChristmasFonts();
     registerBundledNotoColorEmojiFont();
 
     qmlRegisterType<GlobalClickMonitor>(
