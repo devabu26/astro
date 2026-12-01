@@ -282,6 +282,7 @@ Rectangle {
                         source: preview
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
+                        animated: true
                         cache: false
                     }
                     Text {
