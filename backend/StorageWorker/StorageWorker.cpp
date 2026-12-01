@@ -197,12 +197,10 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (cacheResult < 0) {
         qWarning() << "ASTRO_STARTUP_CACHE: could not load room snapshot:"
                    << (error ? QString::fromUtf8(error) : QStringLiteral("unknown error"));
-        // Discard a damaged cache so the restored SDK snapshot can seed a
-        // clean replacement even if the next homeserver sync is unavailable.
-        char *deleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &deleteError);
-        if (deleteError)
-            astro_string_free(deleteError);
+        // Do not delete the cache here. A failed decrypt can mean that the
+        // user entered the wrong storage passphrase. Wait until the saved
+        // Matrix session has independently validated the passphrase before
+        // treating this as a damaged, disposable display cache.
     }
     if (error) {
         astro_string_free(error);
@@ -212,8 +210,6 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     m_storagePassphrase = passphraseBytes;
     m_storagePath = dataPath;
     passphraseBytes.fill('\0');
-
-    emit storageOpened();
 
     if (cacheResult == 1 && cachedJson) {
         const QString snapshot = QString::fromUtf8(cachedJson);
@@ -249,11 +245,9 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         if (error)
             astro_string_free(error);
         m_matrixRestoreInProgress = false;
-        char *cacheDeleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
-        if (cacheDeleteError)
-            astro_string_free(cacheDeleteError);
-        emit sessionRestored(false);
+        m_storagePassphrase.fill('\0');
+        m_storagePassphrase.clear();
+        m_storagePath.clear();
         emit storageFailed(message);
         return;
     }
@@ -264,10 +258,22 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (result == 0) {
         m_matrixRestoreInProgress = false;
         m_matrixSessionActive = false;
-        char *cacheDeleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
-        if (cacheDeleteError)
-            astro_string_free(cacheDeleteError);
+
+        // With no saved Matrix session, the encrypted room snapshot is the
+        // only existing passphrase verifier. If it failed to decrypt, do not
+        // mistake a bad passphrase for a fresh, signed-out installation.
+        if (cacheResult < 0) {
+            m_storagePassphrase.fill('\0');
+            m_storagePassphrase.clear();
+            m_storagePath.clear();
+            emit storageFailed(
+                QStringLiteral("Could not unlock encrypted Astro storage. "
+                               "The storage passphrase may be incorrect.")
+            );
+            return;
+        }
+
+        emit storageOpened();
         emit sessionRestored(false);
         return;
     }
@@ -305,12 +311,9 @@ void StorageWorker::pollMatrixSessionRestore()
         astro_matrix_close(m_matrixClient);
         m_matrixClient = nullptr;
         m_matrixSessionActive = false;
-        const QByteArray pathBytes = m_storagePath.toUtf8();
-        char *cacheDeleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
-        if (cacheDeleteError)
-            astro_string_free(cacheDeleteError);
-        emit sessionRestored(false);
+        m_storagePassphrase.fill('\0');
+        m_storagePassphrase.clear();
+        m_storagePath.clear();
         emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
         return;
     }
@@ -319,6 +322,11 @@ void StorageWorker::pollMatrixSessionRestore()
         astro_string_free(error);
 
     m_matrixSessionActive = true;
+
+    // Only expose Matrix sign-in or the authenticated app after the saved
+    // session has been restored successfully. A wrong storage passphrase
+    // must leave the user on the storage-unlock screen.
+    emit storageOpened();
     registerPushTokenIfReady();
 
     if (m_timelinePollTimer)
