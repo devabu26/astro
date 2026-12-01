@@ -2351,9 +2351,43 @@ Item {
                             height: units.gu(5)
                             radius: units.gu(1)
                             color: readReceiptsMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
-                            Text { font.family: root.themeFontFamily; anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter; verticalCenterOffset: -units.gu(0.7) }; text: "Send read receipts"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.8 * root.themeTextScale) }
-                            Text { font.family: root.themeFontFamily; anchors { left: parent.left; leftMargin: units.gu(2); verticalCenter: parent.verticalCenter; verticalCenterOffset: units.gu(1.0) }; text: "Off uses private receipts"; color: root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"; font.pixelSize: units.gu(1.25 * root.themeTextScale) }
-                            Text { font.family: root.themeFontFamily; anchors { right: parent.right; rightMargin: units.gu(2); verticalCenter: parent.verticalCenter }; text: root.sendReadReceiptsEnabled ? "On" : "Off"; color: root.sendReadReceiptsEnabled ? (root.themeManager ? root.themeManager.values["status_success"] : "#75C995") : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"); font.pixelSize: units.gu(1.7 * root.themeTextScale) }
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    left: parent.left
+                                    leftMargin: units.gu(2)
+                                    verticalCenter: parent.verticalCenter
+                                    verticalCenterOffset: -units.gu(0.7)
+                                }
+                                text: "Send read receipts"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    left: parent.left
+                                    leftMargin: units.gu(2)
+                                    verticalCenter: parent.verticalCenter
+                                    verticalCenterOffset: units.gu(1.0)
+                                }
+                                text: "Off uses private receipts"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"
+                                font.pixelSize: units.gu(1.25 * root.themeTextScale)
+                            }
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    right: parent.right
+                                    rightMargin: units.gu(2)
+                                    verticalCenter: parent.verticalCenter
+                                }
+                                text: root.sendReadReceiptsEnabled ? "On" : "Off"
+                                color: root.sendReadReceiptsEnabled
+                                       ? (root.themeManager ? root.themeManager.values["status_success"] : "#75C995")
+                                       : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2")
+                                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                            }
                             MouseArea { id: readReceiptsMouse; anchors.fill: parent; onClicked: root.toggleReadReceiptPreference() }
                         }
 
