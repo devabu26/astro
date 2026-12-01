@@ -1,6 +1,7 @@
 
 
 #include "Backend.h"
+#include "NetworkDiagnostics.h"
 #include "NativeAalCamera.h"
 #include "StorageWorker/StorageWorker.h"
 #include "notifications/NotificationManager.h"
