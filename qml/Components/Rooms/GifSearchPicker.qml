@@ -252,6 +252,17 @@ Rectangle {
         }))
     }
 
+    function enabledSourceNames() {
+        var names = []
+        if (!mediaPreferences || mediaPreferences.gifWikimediaEnabled !== false)
+            names.push("Wikimedia Commons")
+        if (!mediaPreferences || mediaPreferences.gifOpenverseEnabled !== false)
+            names.push("Openverse")
+        if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
+            names.push("GifCities")
+        return names.join(" · ")
+    }
+
     function requestGifs(query) {
         var q = String(query || "").trim()
         if (q.length < 2) {
@@ -447,10 +458,7 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2)
-            text: "Sources: " +
-                  (picker.mediaPreferences && picker.mediaPreferences.gifWikimediaEnabled === false ? "" : "Wikimedia Commons · ") +
-                  (picker.mediaPreferences && picker.mediaPreferences.gifOpenverseEnabled === false ? "" : "Openverse · ") +
-                  (picker.mediaPreferences && picker.mediaPreferences.gifCitiesEnabled === false ? "" : "GifCities")
+            text: "Sources: " + picker.enabledSourceNames()
             color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
             font.pixelSize: units.gu(1.05)
             horizontalAlignment: Text.AlignHCenter
