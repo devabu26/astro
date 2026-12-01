@@ -90,6 +90,34 @@ Item {
 
 
     property bool composerEmojiPickerVisible: false
+    property bool composerGifPickerVisible: false
+    property string pendingGifDownloadKey: ""
+    property string pendingGifRoomId: ""
+    property string pendingGifTitle: ""
+    property string pendingGifAttribution: ""
+
+    function openGifPicker() {
+        if (!root.backend || root.roomId === "" || messageComposer.sending ||
+            messageComposer.attachmentBusy || root.attachmentBatchActive)
+            return
+        root.composerEmojiPickerVisible = false
+        root.composerGifPickerVisible = true
+        messageComposer.dismissKeyboard()
+    }
+
+    function selectOpenGif(url, title, attribution) {
+        root.composerGifPickerVisible = false
+        if (!root.backend || root.roomId === "" || root.attachmentBatchActive)
+            return
+        root.attachmentRequestSerial++
+        root.pendingGifDownloadKey = "astro-gif-" + Date.now().toString() + "-" + root.attachmentRequestSerial.toString()
+        root.pendingGifRoomId = root.roomId
+        root.pendingGifTitle = title || "animated.gif"
+        root.pendingGifAttribution = attribution || ""
+        messageComposer.attachmentBusy = true
+        messageComposer.statusText = "Downloading GIF…"
+        root.backend.downloadGif(root.pendingGifDownloadKey, url, root.pendingGifTitle)
+    }
 
     // Active reply/edit target.
     property string composerContextEventId: ""
@@ -3100,6 +3128,7 @@ Item {
                         messageComposer.pasteVisible = false
                         root.composerEmojiPickerVisible = true
                     }
+                    onGifRequested: root.openGifPicker()
                 }
             }
         }
@@ -3267,8 +3296,8 @@ Item {
             Rectangle {
                 width: parent.width
                 height: units.gu(5.5)
-                color: "transparent"
-                opacity: 0.45
+                radius: units.gu(1)
+                color: gifOptionMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                 Row {
                     anchors.fill: parent
@@ -3290,10 +3319,20 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "GIF / Sticker"
+                        text: "Find GIF"
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
+                    }
+                }
+                MouseArea {
+                    id: gifOptionMouse
+                    anchors.fill: parent
+                    enabled: !messageComposer.sending && !messageComposer.attachmentBusy
+                    onClicked: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        root.openGifPicker()
                     }
                 }
             }
@@ -3731,6 +3770,54 @@ Item {
         onDismissed: root.composerEmojiPickerVisible = false
     }
 
+
+
+    MouseArea {
+        anchors.fill: parent
+        z: 3200
+        visible: root.composerGifPickerVisible
+        enabled: visible
+        preventStealing: true
+        onClicked: root.composerGifPickerVisible = false
+    }
+
+    GifSearchPicker {
+        id: composerGifPicker
+        themeManager: root.themeManager
+        z: 3201
+        visible: root.composerGifPickerVisible
+        x: Math.max(units.gu(1), (root.width - width) / 2)
+        y: Math.max(units.gu(1), root.height - height - units.gu(2) - messageComposer.height -
+                    (Qt.inputMethod.visible ? Math.min(Qt.inputMethod.keyboardRectangle.height,
+                    root.height - messageComposer.height - height) : 0))
+        onGifSelected: root.selectOpenGif(url, title, attribution)
+        onDismissed: root.composerGifPickerVisible = false
+    }
+
+    Connections {
+        target: root.backend
+        onGifDownloadFinished: {
+            if (requestKey !== root.pendingGifDownloadKey)
+                return
+            root.pendingGifDownloadKey = ""
+            if (error !== "") {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = error
+                return
+            }
+            if (!fileUrl || root.pendingGifRoomId !== root.roomId) {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = "GIF download cancelled because the room changed"
+                return
+            }
+            var caption = messageComposer.currentMessage().trim()
+            if (root.pendingGifAttribution !== "")
+                caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
+            root.attachmentCaption = caption
+            messageComposer.statusText = "Uploading GIF…"
+            root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
+        }
+    }
 
     // Ubuntu Touch uses Content Hub; Linux desktop uses the XDG portal chooser.
     Loader {
