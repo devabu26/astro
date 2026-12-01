@@ -6,6 +6,8 @@
 #include "notifications/NotificationManager.h"
 
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QClipboard>
 #include <QStandardPaths>
 #include <QSettings>
 #include <QDir>
@@ -37,6 +39,14 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
+
+bool Backend::copyTextToClipboard(const QString &text) const
+{
+    if (text.isEmpty() || !QGuiApplication::clipboard())
+        return false;
+    QGuiApplication::clipboard()->setText(text);
+    return true;
+}
 
 // =============================================================
 
