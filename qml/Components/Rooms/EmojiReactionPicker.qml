@@ -142,7 +142,7 @@ Rectangle {
                     color: (picker.themeManager ? picker.themeManager.values["emoji.muted_text"] : "#91A5B3")
                     font.pixelSize: units.gu(1.7)
                     verticalAlignment: Text.AlignVCenter
-                    visible: searchInput.text.length === 0
+                    visible: searchInput.text.length === 0 && !searchInput.inputMethodComposing
                 }
             }
         }
