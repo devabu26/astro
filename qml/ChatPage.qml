@@ -1875,7 +1875,7 @@ function loadRooms(json, finished) {
                     width: parent.width
                     height: units.gu(5)
                     radius: units.gu(1)
-                    color: root.themeManager ? root.themeManager.values["components.button_primary"] : "#477FA0"
+                    color: root.themeManager ? root.themeManager.values["components.accent"] : "#477FA0"
                     opacity: root.inviteUserId.trim().length > 0 && !root.inviteInProgress ? 1 : 0.55
                     Text { anchors.centerIn: parent; text: root.inviteInProgress ? "Inviting…" : "Invite"; color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
                     MouseArea {
