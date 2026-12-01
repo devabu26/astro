@@ -2377,14 +2377,35 @@ Item {
                         maximumFlickVelocity: 2500
                         flickDeceleration: 1500
 
-                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-                            policy: (root.desktopBuild || root.wideLayout)
-                                    ? QQC2.ScrollBar.AlwaysOn
-                                    : QQC2.ScrollBar.AlwaysOff
-                            interactive: true
-                            width: units.dp(10)
-                            z: 20
-                        }
+        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                id: messageListScrollBar
+                policy: (root.desktopBuild || root.wideLayout)
+                        ? QQC2.ScrollBar.AlwaysOn
+                        : QQC2.ScrollBar.AlwaysOff
+                interactive: true
+                width: units.dp(10)
+                z: 20
+    
+                background: Rectangle {
+                    implicitWidth: units.dp(10)
+                    radius: width / 2
+                    color: root.themeManager
+                           ? root.themeManager.values["scrollbar.track"]
+                           : "#26FFFFFF"
+                }
+    
+                contentItem: Rectangle {
+                    implicitWidth: units.dp(6)
+                    radius: width / 2
+                    color: (messageListScrollBar.hovered || messageListScrollBar.pressed)
+                           ? (root.themeManager
+                              ? root.themeManager.values["scrollbar.thumb_hover"]
+                              : "#FFFFFF")
+                           : (root.themeManager
+                              ? root.themeManager.values["scrollbar.thumb"]
+                              : "#D0D0D0")
+                }
+            }
 
                         onContentYChanged: {
                             root.updateBottomState()
