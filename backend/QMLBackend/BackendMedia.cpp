@@ -401,6 +401,14 @@ void Backend::downloadGif(
                 return;
             }
 
+            const bool gifSignature =
+                downloaded->startsWith("GIF87a") ||
+                downloaded->startsWith("GIF89a");
+            if (!gifSignature) {
+                finish(QString(), QStringLiteral("The downloaded file is not a valid GIF"));
+                return;
+            }
+
             const QString cacheRoot = QStandardPaths::writableLocation(
                 QStandardPaths::CacheLocation
             );
