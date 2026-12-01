@@ -63,6 +63,7 @@ Item {
                         NumberAnimation {
                             target: snowflake
                             property: "y"
+                            from: -snowflake.height
                             to: root.height + snowflake.height
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
