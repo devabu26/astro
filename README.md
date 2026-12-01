@@ -187,7 +187,7 @@ generation.
 
 ## Contributing
 
-Contributions, bug reports and testing feedback are welcome. Please fork! I am now super experienced, I would be happy for a fork to occur!! Astro is under active development, so please include useful diagnostic information when reporting a problem:
+Contributions, bug reports and testing feedback are welcome. Please fork! I am not super experienced, I would be happy for a fork to occur!! Astro is under active development, so please include useful diagnostic information when reporting a problem:
 
 - Ubuntu Touch device and OS version.
 - Steps to reproduce the issue.
