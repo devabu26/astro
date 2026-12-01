@@ -13,7 +13,7 @@
   <title
      id="title">Astro</title>
   <desc
-     id="desc">Minimal line-art satellite symbol on a softly shaded purple background.</desc>
+     id="desc">Astro satellite wearing a small festive Santa hat on a softly shaded purple background.</desc>
   <defs
      id="defs9">
     <radialGradient
@@ -215,5 +215,36 @@
        style="stroke:url(#linearGradient7)" />
     <!-- Antenna loop -->
     <!-- Dish antenna -->
+    <!-- A small Santa hat for the Christmas launcher icon -->
+    <path
+       d="M 222,190 C 234,173 249,150 260,132 C 266,151 278,174 290,190 Z"
+       fill="#B83D48"
+       stroke="#FFF2F3"
+       stroke-width="5"
+       stroke-linejoin="round"
+       id="christmas-hat" />
+    <path
+       d="M 222,190 C 240,184 272,184 290,190"
+       fill="none"
+       stroke="#FFF2F3"
+       stroke-width="13"
+       stroke-linecap="round"
+       id="christmas-hat-brim" />
+    <path
+       d="M 242,169 C 249,157 256,144 260,134"
+       fill="none"
+       stroke="#E98286"
+       stroke-width="3"
+       stroke-linecap="round"
+       opacity=".8"
+       id="christmas-hat-highlight" />
+    <circle
+       cx="260"
+       cy="132"
+       r="10"
+       fill="#FFF2F3"
+       stroke="#EAC9F4"
+       stroke-width="3"
+       id="christmas-hat-pom" />
   </g>
 </svg>
