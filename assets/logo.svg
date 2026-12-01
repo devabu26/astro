@@ -26,15 +26,15 @@
        gradientUnits="userSpaceOnUse">
       <stop
          offset="0"
-         stop-color="#8d16a6"
+         stop-color="#D34B54"
          id="stop1" />
       <stop
          offset="0.48"
-         stop-color="#720080"
+         stop-color="#8F182E"
          id="stop2" />
       <stop
          offset="1"
-         stop-color="#3b075d"
+         stop-color="#3D1025"
          id="stop3" />
     </radialGradient>
     <linearGradient
@@ -45,15 +45,15 @@
        y2="1">
       <stop
          offset="0"
-         stop-color="#fff2f3"
+         stop-color="#B8F0B8"
          id="stop4" />
       <stop
          offset="0.55"
-         stop-color="#f7dce9"
+         stop-color="#75C982"
          id="stop5" />
       <stop
          offset="1"
-         stop-color="#eac9f4"
+         stop-color="#3F9D62"
          id="stop6" />
     </linearGradient>
     <linearGradient
@@ -215,6 +215,34 @@
        style="stroke:url(#linearGradient7)" />
     <!-- Antenna loop -->
     <!-- Dish antenna -->
+    <!-- Mistletoe garland wrapping around the satellite body -->
+    <path
+       d="M 190,302 C 220,278 286,234 322,208"
+       fill="none"
+       stroke="#286B43"
+       stroke-width="11"
+       stroke-linecap="round"
+       id="mistletoe-vine-shadow" />
+    <path
+       d="M 190,302 C 220,278 286,234 322,208"
+       fill="none"
+       stroke="#73C77D"
+       stroke-width="5"
+       stroke-linecap="round"
+       id="mistletoe-vine" />
+    <g fill="#4FAE68" stroke="#B5E8A8" stroke-width="2.5" stroke-linejoin="round" id="mistletoe-leaves">
+      <path d="M 210,286 C 190,279 183,261 186,249 C 204,251 216,265 210,286 Z" />
+      <path d="M 211,285 C 211,265 224,252 239,252 C 240,270 229,283 211,285 Z" />
+      <path d="M 270,247 C 251,243 244,227 248,214 C 265,216 277,230 270,247 Z" />
+      <path d="M 271,246 C 274,228 289,219 303,222 C 301,239 288,249 271,246 Z" />
+      <path d="M 300,224 C 291,207 298,191 310,184 C 321,198 317,215 300,224 Z" />
+    </g>
+    <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2" id="mistletoe-berries">
+      <circle cx="219" cy="268" r="6" />
+      <circle cx="229" cy="273" r="5" />
+      <circle cx="223" cy="280" r="4.5" />
+      <circle cx="281" cy="231" r="5.5" />
+    </g>
     <!-- A small Santa hat for the Christmas launcher icon -->
     <path
        d="M 222,190 C 234,173 249,150 260,132 C 266,151 278,174 290,190 Z"
