@@ -843,6 +843,20 @@ MainView {
         }
     }
 
+    // Christmas snowfall is a global page decoration: it follows the
+    // active theme across login, chat, settings and creation pages, but is
+    // deliberately hidden while the dedicated call interface is active.
+    LoginBackgroundAnimation {
+        id: christmasPageSnow
+        anchors.fill: parent
+        z: 40
+        animationStyle: astroThemeManager.themeId === "christmas" &&
+                        !root.showingCallPage ? "snow" : "none"
+        accentColour: "#EAF4FF"
+        secondaryColour: "#FFF9EC"
+        fallingLeavesEnabled: false
+    }
+
     // Theme decorations remain outside the page content. The Page
     // reserves matching margins so banners never cover controls.
     ThemeClickParticles {
