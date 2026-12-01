@@ -166,7 +166,19 @@ Rectangle {
             if (!item || !item.gif)
                 continue
 
-            var gifUrl = "https://web.archive.org/web/" + String(item.gif)
+            // GifCities returns a Wayback capture path. Request the raw
+            // archived response (id_) rather than the replay page, otherwise
+            // the archive can return its HTML toolbar instead of GIF bytes.
+            var archivedPath = String(item.gif).trim()
+            var gifUrl = archivedPath
+            if (gifUrl.indexOf("https://") !== 0 && gifUrl.indexOf("http://") !== 0)
+                gifUrl = "https://web.archive.org/web/" + gifUrl
+
+            // Insert id_ after the capture timestamp for both absolute and
+            // relative Wayback URLs. Preserve an existing replay modifier.
+            gifUrl = gifUrl.replace(/\\/web\\/(\\d{4,14})(?!id_|im_|if_)[/]/,
+                                    "/web/$1id_/")
+
             var exists = false
             for (var j = 0; j < resultsModel.count; ++j) {
                 if (resultsModel.get(j).url === gifUrl) {
@@ -507,24 +519,28 @@ Rectangle {
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
+                    // Openverse thumbnailUrl is often a static preview
+                    // (JPEG/PNG/WebP), not an animated GIF. AnimatedImage
+                    // cannot decode those formats, so use Image for that source.
+                    Image {
+                        width: parent.width
+                        height: units.gu(9)
+                        source: provider === "Openverse" ? preview : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        cache: false
+                        visible: provider === "Openverse"
+                    }
                     AnimatedImage {
                         id: gifPreview
                         width: parent.width
                         height: units.gu(9)
-                        source: provider === "Openverse" ? url : preview
+                        source: provider === "Openverse" ? "" : preview
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
                         playing: true
-                        onStatusChanged: {
-                            if (status === Image.Error && source !== url)
-                                source = url
-                            else if (status === Image.Ready &&
-                                     currentFrame === 0 &&
-                                     frameCount <= 1 &&
-                                     source !== url)
-                                source = url
-                        }
+                        visible: provider !== "Openverse"
                     }
                     Text {
                         width: parent.width - units.gu(1)
