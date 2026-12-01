@@ -1723,13 +1723,13 @@ Item {
                         opacity: root.callActive ? 1 : 0.4
 
                         // Voice-reactive halo. Its size follows LiveKit's local
-                        // microphone level; it is hidden while muted or idle.
+                        // microphone level; it is subtle while silent and hidden when muted.
                         Rectangle {
                             width: units.gu(3.2) +
                                    units.gu(1.8) * root.localAudioLevel
                             height: width
                             anchors.horizontalCenter: parent.horizontalCenter
-                            y: units.gu(0.55)
+                            y: units.gu(0.2)
                             radius: width / 2
                             color: "transparent"
                             border.width: units.gu(0.18)
