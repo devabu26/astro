@@ -1616,6 +1616,31 @@ impl MatrixClientManager {
                             })
                         })
                     }
+                    // LiveKit's active-speaker list includes the local participant.
+                    // Use this event as the authoritative local speaking transition
+                    // instead of relying only on a periodically sampled participant
+                    // snapshot, which can remain stale between server updates.
+                    RoomEvent::ActiveSpeakersChanged { speakers } => {
+                        let local_identity =
+                            session.room.local_participant().identity().to_string();
+                        let local_speaker = speakers.iter().find(|speaker| {
+                            speaker.identity().to_string() == local_identity
+                        });
+                        let audio_level = local_speaker
+                            .map(|speaker| speaker.audio_level().clamp(0.0, 1.0))
+                            .unwrap_or(0.0);
+                        let speaking = local_speaker
+                            .map(|speaker| speaker.is_speaking())
+                            .unwrap_or(false);
+
+                        Some(serde_json::json!({
+                            "room_id": room_id,
+                            "type": "local_audio_level",
+                            "audio_level": audio_level,
+                            "speaking": speaking,
+                            "muted": session.muted
+                        }))
+                    }
                     RoomEvent::E2eeStateChanged { participant, state } => {
                         tracing::warn!(
                             room_id = %room_id,
