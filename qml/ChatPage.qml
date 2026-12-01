@@ -1334,6 +1334,88 @@ function loadRooms(json, finished) {
                                     }
                                 }
                             }
+
+                            // Christmas baubles hang beneath the All / Spaces /
+                            // Direct / Rooms filters. This is purely decorative
+                            // and only appears while the Christmas theme is active.
+                            Item {
+                                id: christmasBaubles
+                                width: parent.width
+                                height: root.themeManager &&
+                                        root.themeManager.themeId === "christmas"
+                                        ? units.gu(5.2) : 0
+                                visible: height > 0
+                                clip: false
+
+                                Repeater {
+                                    model: [
+                                        { colour: "#B94A50", highlight: "#F2A0A0" },
+                                        { colour: "#D8B66D", highlight: "#FFF0B8" },
+                                        { colour: "#4F9165", highlight: "#A8D9A8" },
+                                        { colour: "#B94A50", highlight: "#F2A0A0" }
+                                    ]
+
+                                    delegate: Item {
+                                        width: christmasBaubles.width / 4
+                                        height: christmasBaubles.height
+
+                                        Rectangle {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: 0
+                                            width: units.dp(1)
+                                            height: units.gu(1.25)
+                                            color: "#A88A50"
+                                        }
+
+                                        Rectangle {
+                                            id: baubleCap
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: units.gu(1.15)
+                                            width: units.gu(1.05)
+                                            height: units.gu(0.45)
+                                            radius: units.gu(0.12)
+                                            color: "#D8B66D"
+                                            border.color: "#F1D99B"
+                                            border.width: units.dp(0.5)
+                                        }
+
+                                        Rectangle {
+                                            id: bauble
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: units.gu(1.35)
+                                            width: units.gu(2.15)
+                                            height: units.gu(2.15)
+                                            radius: width / 2
+                                            border.color: modelData.highlight
+                                            border.width: units.dp(0.7)
+                                            gradient: Gradient {
+                                                GradientStop { position: 0.0; color: modelData.highlight }
+                                                GradientStop { position: 0.34; color: modelData.colour }
+                                                GradientStop { position: 1.0; color: Qt.darker(modelData.colour, 1.8) }
+                                            }
+
+                                            Rectangle {
+                                                x: width * 0.22
+                                                y: height * 0.17
+                                                width: bauble.width * 0.22
+                                                height: bauble.height * 0.22
+                                                radius: width / 2
+                                                color: "#BFFFFFFF"
+                                            }
+                                        }
+
+                                        Glow {
+                                            anchors.fill: bauble
+                                            source: bauble
+                                            radius: 7
+                                            samples: 17
+                                            spread: 0.28
+                                            color: modelData.colour
+                                            opacity: 0.72
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // =====================================
