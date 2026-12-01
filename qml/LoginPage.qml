@@ -252,9 +252,12 @@ Item {
                         onPaint: {
                             var ctx = getContext("2d")
                             ctx.clearRect(0, 0, width, height)
+                            // Use the smaller canvas dimension so the radial
+                            // gradient reaches transparency before either edge.
+                            var glowRadius = Math.min(width, height) * 0.48
                             var glow = ctx.createRadialGradient(
                                 width / 2, height / 2, 0,
-                                width / 2, height / 2, width * 0.48
+                                width / 2, height / 2, glowRadius
                             )
                             glow.addColorStop(0, "#66F6A64A")
                             glow.addColorStop(0.48, "#26F6A64A")
