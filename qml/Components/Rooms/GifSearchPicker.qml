@@ -795,7 +795,7 @@ Rectangle {
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return
-            picker.finishFediverseRequest(serial, instance, tag, xhr)
+            picker.finishFediverseRequest(serial, query, instance, tag, xhr)
         }
         xhr.send()
     }
@@ -877,7 +877,7 @@ Rectangle {
         }
     }
 
-    function finishFediverseRequest(serial, instance, tag, xhr) {
+    function finishFediverseRequest(serial, query, instance, tag, xhr) {
         if (serial !== requestSerial)
             return
 
