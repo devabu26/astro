@@ -206,7 +206,7 @@ Rectangle {
         return String(value || "").toLowerCase()
                     .replace(/&/g, " and ")
                     .replace(/[^a-z0-9]+/g, " ")
-                    .replace(/\\s+/g, " ").trim()
+                    .replace(/\s+/g, " ").trim()
     }
 
     function searchTerms(query) {
