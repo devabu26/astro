@@ -2073,9 +2073,13 @@ Rectangle {
                             // fails, try the original media URL as a static first
                             // frame. This also gives Wikimedia/Openverse a fallback
                             // when their thumbnail endpoint is unavailable.
+                            property string requestedPreviewUrl:
+                                gifResult.thumbnailFailed
+                                ? gifResult.mediaUrlForTile
+                                : gifResult.previewUrlForTile
                             source: !gifResult.previewEligible ||
-                                    picker.previewUrlFailed(gifResult.previewUrlForTile)
-                                    ? "" : gifResult.previewUrlForTile
+                                    picker.previewUrlFailed(requestedPreviewUrl)
+                                    ? "" : requestedPreviewUrl
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             cache: true
