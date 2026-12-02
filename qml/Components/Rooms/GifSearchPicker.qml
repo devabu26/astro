@@ -912,7 +912,7 @@ Rectangle {
     // only and does not expose pagination.
     function appendGifCitiesSemanticResults(html) {
         var body = String(html || "")
-        var checksumPattern = /href=["']\\/detail\\/([A-Fa-f0-9]{32})["']/g
+        var checksumPattern = /href=["']\/detail\/([A-Fa-f0-9]{32})["']/g
         var match
         var seen = {}
         var checksums = []
@@ -969,7 +969,7 @@ Rectangle {
                 var html = String(xhr.responseText || "")
                 var parsedCount = appendGifCitiesSemanticResults(html)
                 var nextOffset = 0
-                var nextPattern = /href=["']([^"']*offset=(\\d+)[^"']*)["']/g
+                var nextPattern = /href=["']([^"']*offset=(\d+)[^"']*)["']/g
                 var nextMatch
                 while ((nextMatch = nextPattern.exec(html)) !== null) {
                     var candidateOffset = Number(nextMatch[2])
