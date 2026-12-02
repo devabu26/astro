@@ -202,6 +202,29 @@ Rectangle {
         return result
     }
 
+    // Openverse tags are objects ({name: ...}), not strings. Flatten them
+    // before relevance scoring instead of accidentally using "[object Object]".
+    function searchMetadataText(value) {
+        if (value === null || value === undefined)
+            return ""
+        if (value instanceof Array) {
+            var parts = []
+            for (var i = 0; i < value.length; ++i) {
+                var part = searchMetadataText(value[i])
+                if (part !== "")
+                    parts.push(part)
+            }
+            return parts.join(" ")
+        }
+        if (typeof value === "object") {
+            if (value.name !== undefined) return searchMetadataText(value.name)
+            if (value.title !== undefined) return searchMetadataText(value.title)
+            if (value.label !== undefined) return searchMetadataText(value.label)
+            return ""
+        }
+        return String(value)
+    }
+
     function normaliseSearchText(value) {
         return String(value || "").toLowerCase()
                     .replace(/&/g, " and ")
@@ -322,10 +345,21 @@ Rectangle {
             // Prefer a real provider thumbnail. Do not substitute the original
             // GIF here: the AnimatedImage below handles animation separately.
             var previewUrl = normaliseMediaUrl(
-                item.previewUrl || item.preview_url ||
+                item.previewUrl || item.preview_url || item.preview ||
                 item.thumbnailUrl || item.thumbnail_url ||
                 item.thumbnail || item.smallThumbnail ||
                 item.thumb || item.image)
+            // Openverse's canonical record endpoint exposes a thumbnail even
+            // when the search bridge omits the thumbnail field.
+            if (previewUrl === "") {
+                var openverseId = String(item.id || "")
+                var uuidMatch = openverseId.match(
+                    /(?:openverse:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)
+                var itemSource = String(item.source || item.provider || sourceName).toLowerCase()
+                if (uuidMatch && itemSource.indexOf("openverse") >= 0)
+                    previewUrl = "https://api.openverse.org/v1/images/" +
+                                 uuidMatch[1] + "/thumb/"
+            }
             if (gifUrl === "")
                 continue
             if (previewUrl === gifUrl)
@@ -355,7 +389,8 @@ Rectangle {
                 attribution = buildAttribution(item)
             var title = String(item.title || item.name || "Animated GIF")
             var description = String(item.description || item.caption || "")
-            var tags = item.tags || item.subject || item.keywords || ""
+            var tags = searchMetadataText(item.tags || item.subject ||
+                                          item.keywords || "")
 
             var exists = false
             for (var j = 0; j < resultsModel.count; ++j) {
@@ -478,13 +513,7 @@ Rectangle {
     }
 
     function archiveFieldText(value) {
-        if (value === null || value === undefined)
-            return ""
-        if (value instanceof Array)
-            return value.join(" ")
-        if (typeof value === "object")
-            return JSON.stringify(value)
-        return String(value)
+        return searchMetadataText(value)
     }
 
     // Archive's full-text index is broad. Rank its metadata using the same
@@ -1052,9 +1081,13 @@ Rectangle {
                         onStatusChanged: {
                             if (status === Image.Error) {
                                 console.warn("[AstroGIF] Thumbnail failed:",
-                                             provider, loadedSource)
+                                             provider, loadedSource,
+                                             "image status", status)
                             } else if (status === Image.Ready) {
                                 console.log("[AstroGIF] Thumbnail ready:",
+                                            provider, loadedSource)
+                            } else if (status === Image.Loading) {
+                                console.log("[AstroGIF] Thumbnail loading:",
                                             provider, loadedSource)
                             }
                         }
@@ -1078,6 +1111,8 @@ Rectangle {
                         onStatusChanged: {
                             if (status === AnimatedImage.Ready) {
                                 previewReady = true
+                                console.log("[AstroGIF] Animated preview ready:",
+                                            provider, url)
                             } else if (status === AnimatedImage.Error) {
                                 previewReady = false
                                 console.warn("[AstroGIF] Animated preview failed; retaining thumbnail if available:",
