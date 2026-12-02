@@ -751,17 +751,18 @@ Rectangle {
         }
 
         var instances = ["mastodon.social", "mastodon.online"]
-        var tag = terms[0]
-        var extraTags = ""
-        for (var i = 1; i < Math.min(terms.length, 4); ++i)
-            extraTags += "&all[]=" + encodeURIComponent(terms[i])
-
-        fediversePendingRequests = instances.length
-        fediverseTotalRequests = instances.length
+        // Search each of the first two meaningful words as an independent
+        // hashtag. Requiring every word via all[] made ordinary multi-word
+        // searches return nothing unless authors had tagged every word.
+        var tags = terms.slice(0, 2)
+        fediversePendingRequests = instances.length * tags.length
+        fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
 
-        for (var j = 0; j < instances.length; ++j)
-            requestFediverseInstance(query, serial, instances[j], tag, extraTags)
+        for (var i = 0; i < instances.length; ++i) {
+            for (var j = 0; j < tags.length; ++j)
+                requestFediverseInstance(query, serial, instances[i], tags[j], "")
+        }
     }
 
     // Keep each request's instance and XHR in its own function scope; QML's
@@ -1104,10 +1105,17 @@ Rectangle {
                               String(xhr.responseText || "").slice(0, 500))
                 failedSources.push("Openverse")
             }
+        } else if (xhr.status === 403) {
+            // Openverse's API is behind Cloudflare on some networks. Try the
+            // existing MCP provider as a fallback rather than treating the
+            // challenge HTML as a JSON API response.
+            console.warn("[AstroGIF] Openverse direct API blocked (HTTP 403); trying MCP fallback")
+            requestSource(currentSearchQuery, "Openverse", serial)
+            return
         } else {
             console.error("[AstroGIF] Openverse request failed HTTP",
-                          xhr.status, "body:",
-                          String(xhr.responseText || "").slice(0, 500))
+                          xhr.status, "content type", contentType,
+                          "response bytes", String(xhr.responseText || "").length)
             failedSources.push("Openverse")
         }
 
@@ -1179,8 +1187,6 @@ Rectangle {
         names.push("Internet Archive (prototype)")
         if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
             names.push("Fediverse")
-        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
-            names.push("Fediverse")
         return names.join(" · ")
     }
 
@@ -1207,8 +1213,6 @@ Rectangle {
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             sources.push("GifCities")
         sources.push("Internet Archive")
-        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
-            sources.push("Fediverse")
         if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
             sources.push("Fediverse")
 
