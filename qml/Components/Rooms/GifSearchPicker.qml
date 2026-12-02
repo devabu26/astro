@@ -813,6 +813,13 @@ Rectangle {
                                       .replace(/&quot;/g, "\"")
                                       .replace(/&#39;/g, "'")
                                       .replace(/\s+/g, " ").trim()
+                    var statusTags = []
+                    var rawTags = status.tags || []
+                    for (var tagIndex = 0; tagIndex < rawTags.length; ++tagIndex) {
+                        if (rawTags[tagIndex] && rawTags[tagIndex].name)
+                            statusTags.push(String(rawTags[tagIndex].name))
+                    }
+                    var tagText = statusTags.join(" ")
 
                     for (var j = 0; j < attachments.length; ++j) {
                         var attachment = attachments[j]
@@ -856,7 +863,7 @@ Rectangle {
                             "preview": previewUrl,
                             "title": title,
                             "description": description,
-                            "tags": tag,
+                            "tags": tagText,
                             "rankTitle": tag,
                             "attribution": attribution,
                             "license": "Original post",
