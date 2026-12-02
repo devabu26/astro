@@ -21,6 +21,8 @@ Rectangle {
     property bool fediversePaginationActive: false
     property int iaNextPage: 0
     property bool iaPaginationActive: false
+    property int gifCitiesNextOffset: 0
+    property bool gifCitiesPaginationActive: false
     property var fediverseCooldownUntil: ({})
     property int iaPendingMetadata: 0
     property var activeXhrs: []
@@ -95,9 +97,11 @@ Rectangle {
         }
         var loadOpenverse = openverseNextUrl !== ""
         var loadArchive = iaNextPage > 0
+        var loadGifCities = gifCitiesNextOffset > 0
         var loadFediverse = cursorKeys.length > 0
         var providerCount = (loadOpenverse ? 1 : 0) +
                             (loadArchive ? 1 : 0) +
+                            (loadGifCities ? 1 : 0) +
                             (loadFediverse ? 1 : 0)
         if (providerCount === 0)
             return
@@ -115,6 +119,11 @@ Rectangle {
         if (loadArchive) {
             iaPaginationActive = true
             requestInternetArchive(currentSearchQuery, requestSerial, iaNextPage)
+        }
+
+        if (loadGifCities) {
+            gifCitiesPaginationActive = true
+            requestGifCities(currentSearchQuery, requestSerial, gifCitiesNextOffset)
         }
 
         if (loadFediverse) {
@@ -897,27 +906,102 @@ Rectangle {
         xhr.send()
     }
 
-    function finishGifCitiesRequest(serial, xhr) {
+    // The current GifCities frontend uses a semantic HTML search endpoint.
+    // Its result cards link to /detail/<checksum>, while the GIF bytes are
+    // served from blob.gifcities.org. The legacy JSON endpoint is filename-
+    // only and does not expose pagination.
+    function appendGifCitiesSemanticResults(html) {
+        var body = String(html || "")
+        var checksumPattern = /href=["']\\/detail\\/([A-Fa-f0-9]{32})["']/g
+        var match
+        var seen = {}
+        var checksums = []
+        while ((match = checksumPattern.exec(body)) !== null) {
+            var checksum = String(match[1]).toUpperCase()
+            if (!seen[checksum]) {
+                seen[checksum] = true
+                checksums.push(checksum)
+            }
+        }
+
+        for (var i = 0; i < checksums.length; ++i) {
+            var checksum = checksums[i]
+            var gifUrl = "https://blob.gifcities.org/gifcities/" + checksum
+            var exists = false
+            for (var j = 0; j < allResultsModel.count; ++j) {
+                if (allResultsModel.get(j).url === gifUrl) {
+                    exists = true
+                    break
+                }
+            }
+            if (exists)
+                continue
+
+            addRankedResult({
+                "url": gifUrl,
+                "preview": "",
+                "title": "GifCities: " + currentSearchQuery,
+                "rankTitle": currentSearchQuery,
+                "description": "Semantic match from the Internet Archive's GeoCities GIF collection.",
+                "tags": currentSearchQuery,
+                "attribution": "GifCities / Internet Archive. Archived from GeoCities. Original creator and reuse licence may vary.",
+                "license": "Archived · licence varies",
+                "licenseUrl": "",
+                "pageUrl": "https://gifcities.org/detail/" + checksum,
+                "provider": "GifCities",
+                "mediaKind": "gif",
+                "frameCount": 0
+            })
+        }
+        return checksums.length
+    }
+
+    function finishGifCitiesRequest(serial, xhr, offset) {
         if (serial !== requestSerial)
             return
 
-        console.log("[AstroGIF] GifCities HTTP", xhr.status,
-                    "response bytes", String(xhr.responseText || "").length)
+        var isPagination = Number(offset || 0) > 0
+        console.log("[AstroGIF] GifCities semantic HTTP", xhr.status,
+                    "offset", offset, "response bytes",
+                    String(xhr.responseText || "").length)
         if (xhr.status >= 200 && xhr.status < 300) {
             try {
-                var gifCitiesPayload = JSON.parse(xhr.responseText)
-                appendGifCitiesResults(gifCitiesPayload)
-                console.log("[AstroGIF] GifCities parsed results",
-                            allResultsModel.count)
+                var html = String(xhr.responseText || "")
+                var parsedCount = appendGifCitiesSemanticResults(html)
+                var nextOffset = 0
+                var nextPattern = /href=["']([^"']*offset=(\\d+)[^"']*)["']/g
+                var nextMatch
+                while ((nextMatch = nextPattern.exec(html)) !== null) {
+                    var candidateOffset = Number(nextMatch[2])
+                    if (candidateOffset > Number(offset || 0) &&
+                            (nextOffset === 0 || candidateOffset < nextOffset))
+                        nextOffset = candidateOffset
+                }
+                gifCitiesNextOffset = nextOffset
+                console.log("[AstroGIF] GifCities semantic results",
+                            parsedCount, "checksums; next offset",
+                            gifCitiesNextOffset)
             } catch (e) {
-                console.error("[AstroGIF] GifCities response error:", String(e),
-                              "body:", String(xhr.responseText || "").slice(0, 400))
-                failedSources.push("GifCities")
+                console.error("[AstroGIF] GifCities HTML parsing failed:",
+                              String(e), "body:",
+                              String(xhr.responseText || "").slice(0, 400))
+                if (!isPagination)
+                    failedSources.push("GifCities")
+                gifCitiesNextOffset = 0
             }
         } else {
-            console.error("[AstroGIF] GifCities request failed HTTP", xhr.status,
-                          "body:", String(xhr.responseText || "").slice(0, 400))
-            failedSources.push("GifCities")
+            console.error("[AstroGIF] GifCities semantic request failed HTTP",
+                          xhr.status, "body:",
+                          String(xhr.responseText || "").slice(0, 400))
+            gifCitiesNextOffset = 0
+            if (!isPagination)
+                failedSources.push("GifCities")
+        }
+
+        if (isPagination) {
+            gifCitiesPaginationActive = false
+            finishPaginationProvider("GifCities")
+            return
         }
 
         pendingSourceRequests--
@@ -933,16 +1017,20 @@ Rectangle {
         }
     }
 
-    function requestGifCities(query, serial) {
+    function requestGifCities(query, serial, offset) {
+        var pageOffset = Number(offset || 0)
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        xhr.open("GET", "https://gifcities.archive.org/api/v1/gifsearch?q=" +
-                       encodeURIComponent(query))
-        xhr.setRequestHeader("Accept", "application/json")
+        var url = "https://gifcities.org/search?q=" +
+                  encodeURIComponent(query) +
+                  "&offset=" + String(pageOffset) +
+                  "&page_size=25&flavor=semantic&nsfw=moderate"
+        xhr.open("GET", url)
+        xhr.setRequestHeader("Accept", "text/html")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return
-            picker.finishGifCitiesRequest(serial, xhr)
+            picker.finishGifCitiesRequest(serial, xhr, pageOffset)
         }
         xhr.send()
     }
@@ -1542,6 +1630,8 @@ Rectangle {
         fediversePaginationActive = false
         iaNextPage = 0
         iaPaginationActive = false
+        gifCitiesNextOffset = 0
+        gifCitiesPaginationActive = false
 
         // Ask only the sources enabled in Media & Storage, plus the
         // Internet Archive prototype. The MCP server is called with explicit
