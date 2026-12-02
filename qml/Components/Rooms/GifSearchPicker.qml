@@ -27,6 +27,8 @@ Rectangle {
     property bool showingRecent: false
     property int resultPageSize: 20
     property int visibleResultLimit: 20
+    property string openverseNextUrl: ""
+    property bool loadingMoreResults: false
 
     // Keep the complete ranked result set separate from the small model bound
     // to GridView. Delegates (and their images/decoders) are created only for
@@ -39,20 +41,23 @@ Rectangle {
     }
 
     function maybeLoadMoreResults() {
-        if (showingRecent || allResultsModel.count <= resultsModel.count ||
+        if (showingRecent || loading || loadingMoreResults ||
                 resultsModel.count === 0)
             return
         if (gifGrid.contentY + gifGrid.height <
-                gifGrid.contentHeight - gifGrid.cellHeight * 0.75)
+                gifGrid.contentHeight - Math.max(1, gifGrid.cellHeight * 0.75))
             return
-
-        var nextLimit = Math.min(allResultsModel.count,
-                                 visibleResultLimit + resultPageSize)
-        if (nextLimit > visibleResultLimit) {
-            visibleResultLimit = nextLimit
+        if (allResultsModel.count > resultsModel.count) {
+            visibleResultLimit = Math.min(allResultsModel.count,
+                                           visibleResultLimit + resultPageSize)
             rebuildVisibleResults()
-            console.log("[AstroGIF] Pagination loaded results:",
+            console.log("[AstroGIF] Revealed buffered results:",
                         resultsModel.count, "of", allResultsModel.count)
+            return
+        }
+        if (openverseNextUrl !== "") {
+            loadingMoreResults = true
+            requestOpenverse(currentSearchQuery, requestSerial, openverseNextUrl)
         }
     }
 
@@ -1222,9 +1227,11 @@ Rectangle {
     // Query Openverse directly rather than through the shared MCP bridge.
     // Its native API supplies separate direct-media and thumbnail URLs; the
     // bridge has occasionally mapped landing-page URLs into the media field.
-    function finishOpenverseRequest(serial, xhr) {
+    function finishOpenverseRequest(serial, xhr, isPagination) {
         if (serial !== requestSerial)
             return
+        if (isPagination)
+            loadingMoreResults = false
 
         var contentType = ""
         try {
@@ -1238,6 +1245,7 @@ Rectangle {
             try {
                 var payload = JSON.parse(xhr.responseText)
                 var sourceItems = payload && payload.results ? payload.results : []
+                openverseNextUrl = payload && payload.next ? String(payload.next) : ""
                 var mappedItems = []
                 for (var i = 0; i < sourceItems.length; ++i) {
                     var item = sourceItems[i]
@@ -1288,6 +1296,7 @@ Rectangle {
                 failedSources.push("Openverse")
             }
         } else if (xhr.status === 403) {
+            openverseNextUrl = ""
             // Openverse's API is behind Cloudflare on some networks. Try the
             // existing MCP provider as a fallback rather than treating the
             // challenge HTML as a JSON API response.
@@ -1295,6 +1304,7 @@ Rectangle {
             requestSource(currentSearchQuery, "Openverse", serial)
             return
         } else {
+            openverseNextUrl = ""
             console.error("[AstroGIF] Openverse request failed HTTP",
                           xhr.status, "content type", contentType,
                           "response bytes", String(xhr.responseText || "").length)
@@ -1314,18 +1324,18 @@ Rectangle {
         }
     }
 
-    function requestOpenverse(query, serial) {
+    function requestOpenverse(query, serial, nextUrl) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        var url = "https://api.openverse.org/v1/images/?q=" +
+        var url = nextUrl || ("https://api.openverse.org/v1/images/?q=" +
                   encodeURIComponent(query) +
-                  "&extension=gif&page_size=20"
+                  "&extension=gif&page_size=20")
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return
-            picker.finishOpenverseRequest(serial, xhr)
+            picker.finishOpenverseRequest(serial, xhr, !!nextUrl)
         }
         xhr.send()
     }
@@ -1425,6 +1435,8 @@ Rectangle {
         allResultsModel.clear()
         resultsModel.clear()
         visibleResultLimit = resultPageSize
+        openverseNextUrl = ""
+        loadingMoreResults = false
 
         // Ask only the sources enabled in Media & Storage, plus the
         // Internet Archive prototype. The MCP server is called with explicit
@@ -1538,6 +1550,8 @@ Rectangle {
                             allResultsModel.clear()
                             resultsModel.clear()
                             picker.visibleResultLimit = picker.resultPageSize
+                            picker.openverseNextUrl = ""
+                            picker.loadingMoreResults = false
                         }
                     }
                     Keys.onReturnPressed: {
