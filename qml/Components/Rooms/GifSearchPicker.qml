@@ -187,6 +187,21 @@ Rectangle {
         throw lastError || new Error("Unrecognised MCP event-stream response")
     }
 
+    // Normalise thumbnail values returned by the different MCP schemas.
+    // Some providers return a URL string; others return an object containing
+    // url/src/href. Only accept HTTP(S) URLs for image loading.
+    function normaliseMediaUrl(value) {
+        if (value && typeof value === "object")
+            value = value.url || value.src || value.href || value.uri || ""
+        var result = String(value || "").trim()
+        if (result.indexOf("//") === 0)
+            result = "https:" + result
+        if (result.indexOf("http://") !== 0 &&
+                result.indexOf("https://") !== 0)
+            return ""
+        return result
+    }
+
     function appendResults(data, sourceName) {
         var items = data && data.results ? data.results : []
         for (var i = 0; i < items.length; ++i) {
@@ -199,17 +214,20 @@ Rectangle {
             // used Schema.org contentUrl/thumbnailUrl and nested objects.
             // Accept both so a server-side schema update cannot silently
             // remove every result from the picker.
-            var gifUrl = String(item.url || item.contentUrl ||
-                                 item.content_url || "").trim()
-            // Openverse's public API calls its preview field "thumbnail";
-            // the MCP bridge has also used previewUrl/thumbnailUrl.
-            var previewUrl = String(item.previewUrl || item.thumbnailUrl ||
-                                    item.thumbnail_url || item.thumbnail ||
-                                    item.image || gifUrl).trim()
-            if (previewUrl.indexOf("//") === 0)
-                previewUrl = "https:" + previewUrl
-            if (gifUrl === "" || previewUrl === "")
+            var gifUrl = normaliseMediaUrl(item.url || item.contentUrl ||
+                                           item.content_url || item.originalUrl ||
+                                           item.original_url)
+            // Prefer a real provider thumbnail. Do not substitute the original
+            // GIF here: the AnimatedImage below handles animation separately.
+            var previewUrl = normaliseMediaUrl(
+                item.previewUrl || item.preview_url ||
+                item.thumbnailUrl || item.thumbnail_url ||
+                item.thumbnail || item.smallThumbnail ||
+                item.thumb || item.image)
+            if (gifUrl === "")
                 continue
+            if (previewUrl === gifUrl)
+                previewUrl = ""
 
             var rawSource = item.source || item.provider || sourceName
             if (rawSource && typeof rawSource === "object")
@@ -313,7 +331,7 @@ Rectangle {
             var sourcePage = String(item.page || "")
             resultsModel.append({
                 "url": gifUrl,
-                "preview": gifUrl,
+                "preview": "",
                 "title": String(item.url_text || "GeoCities GIF"),
                 "attribution": "GifCities / Internet Archive. Archived from GeoCities. Original page: " +
                                (sourcePage !== "" ? sourcePage : "not supplied") +
@@ -452,7 +470,7 @@ Rectangle {
 
                 resultsModel.append({
                     "url": gifUrl,
-                    "preview": gifUrl,
+                    "preview": "",
                     "title": itemTitle + (files.length > 1 ? " · " + fileName : ""),
                     "attribution": attribution,
                     "license": rights !== "" ? rights : "Rights unspecified",
@@ -888,8 +906,13 @@ Rectangle {
                 property bool tileVisible: picker.visible &&
                                              y + height > gifGrid.contentY &&
                                              y < gifGrid.contentY + gifGrid.height
+                // Decode previews for at most the two tiles in the first
+                // visible row. Scrolling advances the window; off-screen
+                // delegates never fetch or decode preview media.
+                property int firstVisibleRow: Math.max(0,
+                    Math.floor(gifGrid.contentY / gifGrid.cellHeight))
                 property bool previewActive: tileVisible &&
-                                              y < gifGrid.contentY + gifGrid.cellHeight
+                    index >= firstVisibleRow * 2 && index < firstVisibleRow * 2 + 2
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
                 radius: units.gu(1)
@@ -898,36 +921,31 @@ Rectangle {
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
-                    // Keep a lightweight still preview for every result so
-                    // tiles never appear empty while waiting for their turn to
-                    // animate. Openverse normally supplies a static thumbnail;
-                    // other providers can use the first frame of their GIF.
+                    // A provider thumbnail is a placeholder only. The
+                    // AnimatedImage below loads the actual GIF for playback.
+                    // Never load the original URL into Image as a fallback:
+                    // that would decode each large GIF twice.
                     Image {
                         id: stillPreview
-                        property bool previewFailed: false
+                        property string loadedSource: ""
                         width: parent.width
                         height: units.gu(9)
-                        // Providers may return a JPEG/PNG thumbnail separately
-                        // from the actual GIF. Keep that thumbnail visible
-                        // until the animated image has genuinely loaded.
-                        source: gifResult.tileVisible
-                                ? (previewFailed ? url : preview) : ""
+                        // Only a real thumbnail URL is loaded here. No
+                        // full-size GIF fallback is attempted by this Image.
+                        source: gifResult.previewActive ? preview : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        cache: false
-                        visible: gifResult.tileVisible &&
-                                 (provider === "Openverse" ||
-                                  !gifResult.previewActive ||
-                                  !gifPreview.previewReady)
+                        cache: true
+                        visible: source !== "" &&
+                                 !(gifPreview.previewReady && gifPreview.visible)
+                        onSourceChanged: loadedSource = source
                         onStatusChanged: {
-                            if (status === Image.Error && !previewFailed &&
-                                    preview !== url) {
-                                console.warn("[AstroGIF] Thumbnail failed; trying original GIF:",
-                                             provider, preview)
-                                previewFailed = true
-                            } else if (status === Image.Error) {
-                                console.warn("[AstroGIF] Preview image unavailable:",
-                                             provider, url)
+                            if (status === Image.Error) {
+                                console.warn("[AstroGIF] Thumbnail failed:",
+                                             provider, loadedSource)
+                            } else if (status === Image.Ready) {
+                                console.log("[AstroGIF] Thumbnail ready:",
+                                            provider, loadedSource)
                             }
                         }
                     }
@@ -936,25 +954,22 @@ Rectangle {
                         property bool previewReady: false
                         width: parent.width
                         height: units.gu(9)
-                        // Animate the actual media URL, never the thumbnail URL.
-                        // Wikimedia/Openverse commonly provide a static preview
-                        // image that cannot be played as an animation.
-                        source: provider === "Openverse" || !gifResult.previewActive
-                                ? "" : url
+                        // Animate the original media URL for every provider.
+                        // A separate static thumbnail remains visible until the
+                        // animated GIF is ready, then the animation takes over.
+                        source: gifResult.previewActive ? url : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
                         playing: gifResult.previewActive &&
-                                 provider !== "Openverse" &&
                                  status === AnimatedImage.Ready
-                        visible: provider !== "Openverse" && gifResult.previewActive &&
-                                 previewReady
+                        visible: gifResult.previewActive && previewReady
                         onStatusChanged: {
                             if (status === AnimatedImage.Ready) {
                                 previewReady = true
                             } else if (status === AnimatedImage.Error) {
                                 previewReady = false
-                                console.warn("[AstroGIF] Animated preview failed; retaining still fallback:",
+                                console.warn("[AstroGIF] Animated preview failed; retaining thumbnail if available:",
                                              provider, url)
                             }
                         }
