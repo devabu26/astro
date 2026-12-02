@@ -843,6 +843,148 @@ Item {
                                     }
                                 }
 
+                                // Collapsible community filters keep the GIF
+                                // source list compact while exposing per-community
+                                // controls for Lemmy and PieFed discovery.
+                                Rectangle {
+                                    width: mediaContent.width
+                                    height: root.mediaPreferences &&
+                                            root.mediaPreferences.gifSupportEnabled &&
+                                            root.mediaPreferences.gifFediverseEnabled
+                                            ? units.gu(6) : 0
+                                    visible: height > 0
+                                    radius: units.gu(1)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: units.gu(1.2)
+                                        spacing: units.gu(1)
+                                        Column {
+                                            width: parent.width - units.gu(5)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: units.gu(0.2)
+                                            Text {
+                                                width: parent.width
+                                                text: "Fediverse communities"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.bodyTextSize)
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                width: parent.width
+                                                text: "Choose which Lemmy and PieFed communities to search."
+                                                color: root.secondaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.smallTextSize)
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+                                        Text {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: units.gu(3)
+                                            text: root.mediaPreferences &&
+                                                  root.mediaPreferences.gifFediverseCommunityOptionsExpanded
+                                                  ? "▴" : "▾"
+                                            color: root.accentColor
+                                            font.pixelSize: units.gu(2.4)
+                                            horizontalAlignment: Text.AlignHCenter
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: {
+                                            if (root.mediaPreferences)
+                                                root.mediaPreferences.gifFediverseCommunityOptionsExpanded =
+                                                    !root.mediaPreferences.gifFediverseCommunityOptionsExpanded
+                                        }
+                                    }
+                                }
+
+                                Repeater {
+                                    model: [
+                                        { key: "gifFediverseReactionGifsEnabled", name: "Reaction GIFs", detail: "!reactiongifs — reaction images and loops." },
+                                        { key: "gifFediverseGifsEnabled", name: "GIF communities", detail: "!gifs — general animated GIF posts." },
+                                        { key: "gifFediverseMemesEnabled", name: "Memes", detail: "!memes — meme images and GIFs." },
+                                        { key: "gifFediverseShitpostsEnabled", name: "Shitposts", detail: "!lemmyshitpost — humorous and reaction content." }
+                                    ]
+                                    delegate: Rectangle {
+                                        width: mediaContent.width
+                                        height: root.mediaPreferences &&
+                                                root.mediaPreferences.gifSupportEnabled &&
+                                                root.mediaPreferences.gifFediverseEnabled &&
+                                                root.mediaPreferences.gifFediverseCommunityOptionsExpanded
+                                                ? units.gu(6.5) : 0
+                                        visible: height > 0
+                                        radius: units.gu(1)
+                                        color: root.themeManager
+                                            ? root.themeManager.values["background.surface"] : "#1B2935"
+                                        border.color: root.themeManager
+                                            ? root.themeManager.values["components.border"] : "#30414E"
+                                        border.width: units.gu(0.1)
+                                        Row {
+                                            anchors.fill: parent
+                                            anchors.margins: units.gu(1.2)
+                                            spacing: units.gu(1)
+                                            Column {
+                                                width: parent.width - units.gu(8)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                spacing: units.gu(0.2)
+                                                Text {
+                                                    width: parent.width
+                                                    text: modelData.name
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    font.bold: true
+                                                }
+                                                Text {
+                                                    width: parent.width
+                                                    text: modelData.detail
+                                                    color: root.secondaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.smallTextSize)
+                                                    wrapMode: Text.WordWrap
+                                                }
+                                            }
+                                            Rectangle {
+                                                width: units.gu(4)
+                                                height: units.gu(4)
+                                                radius: units.gu(0.7)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                color: root.mediaPreferences &&
+                                                       root.mediaPreferences[modelData.key]
+                                                       ? root.accentColor : "transparent"
+                                                border.width: units.gu(0.2)
+                                                border.color: root.mediaPreferences &&
+                                                              root.mediaPreferences[modelData.key]
+                                                              ? root.accentColor : root.secondaryText
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "✓"
+                                                    color: "#FFFFFF"
+                                                    font.pixelSize: units.gu(2.5)
+                                                    visible: root.mediaPreferences &&
+                                                             root.mediaPreferences[modelData.key]
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    onClicked: {
+                                                        if (root.mediaPreferences)
+                                                            root.mediaPreferences[modelData.key] =
+                                                                !root.mediaPreferences[modelData.key]
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                                 Text {
                                     width: parent.width
                                     visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled &&
