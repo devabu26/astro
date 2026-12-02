@@ -1,5 +1,4 @@
 import QtQuick 2.7
-import QtMultimedia 5.8
 import Lomiri.Components 1.3
 import Qt.labs.settings 1.0
 
@@ -2002,7 +2001,6 @@ Rectangle {
             onMovementEnded: picker.maybeLoadMoreResults()
             delegate: Rectangle {
                 id: gifResult
-                property bool videoPreviewReady: false
                 property bool animatedPreviewFailed: false
                 property bool thumbnailFailed: false
                 property string previewUrlForTile: String(preview || "")
@@ -2027,35 +2025,10 @@ Rectangle {
                 radius: units.gu(1)
                 color: picker.pickerColor("emoji.surface", "#263744")
                 clip: true
-                // Do not create a Qt Multimedia service for ordinary GIFs
-                // or off-screen tiles. Only instantiate a player for a visible
-                // GIFV/MP4 result.
-                Loader {
-                    id: videoPlayerLoader
-                    active: gifResult.previewEligible && mediaKind === "video"
-                    sourceComponent: Component {
-                        MediaPlayer {
-                            id: videoPreviewPlayer
-                            source: url
-                            autoPlay: false
-                            loops: MediaPlayer.Infinite
-                            onStatusChanged: {
-                                if (status === MediaPlayer.LoadedMedia) {
-                                    gifResult.videoPreviewReady = true
-                                    play()
-                                } else if (status === MediaPlayer.InvalidMedia) {
-                                    gifResult.videoPreviewReady = false
-                                    console.warn("[AstroGIF] MP4 preview failed:", url, errorString)
-                                }
-                            }
-                            onSourceChanged: gifResult.videoPreviewReady = false
-                        }
-                    }
-                    onActiveChanged: {
-                        if (!active)
-                            gifResult.videoPreviewReady = false
-                    }
-                }
+                // Do not instantiate Qt Multimedia players in the search grid.
+                // Ubuntu Touch MediaHub can fail to create video sessions when
+                // several GIFV results enter the preview window together. Mastodon
+                // supplies a static preview_url for these MP4-backed GIFs.
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
@@ -2073,23 +2046,25 @@ Rectangle {
                             // frame. This also gives Wikimedia/Openverse a fallback
                             // when their thumbnail endpoint is unavailable.
                             source: !gifResult.previewEligible ? "" :
-                                    (gifResult.thumbnailFailed ||
-                                     (gifResult.previewUrlForTile === "" &&
-                                      (provider === "Openverse" ||
-                                       provider === "Wikimedia Commons" ||
-                                       gifResult.animatedPreviewFailed))
-                                     ? gifResult.mediaUrlForTile
-                                     : gifResult.previewUrlForTile)
+                                    (mediaKind === "video"
+                                     ? gifResult.previewUrlForTile
+                                     : (gifResult.thumbnailFailed ||
+                                        (gifResult.previewUrlForTile === "" &&
+                                         (provider === "Openverse" ||
+                                          provider === "Wikimedia Commons" ||
+                                          gifResult.animatedPreviewFailed))
+                                        ? gifResult.mediaUrlForTile
+                                        : gifResult.previewUrlForTile))
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             cache: true
                             visible: gifResult.previewEligible && source !== "" &&
-                                     !(gifPreview.previewReady && gifPreview.visible) &&
-                                     !gifResult.videoPreviewReady
+                                     !(gifPreview.previewReady && gifPreview.visible)
                             onSourceChanged: loadedSource = source
                             onStatusChanged: {
                                 if (status === Image.Error) {
-                                    if (loadedSource !== gifResult.mediaUrlForTile &&
+                                    if (mediaKind !== "video" &&
+                                            loadedSource !== gifResult.mediaUrlForTile &&
                                             gifResult.mediaUrlForTile !== "") {
                                         console.warn("[AstroGIF] Thumbnail failed; trying original media:",
                                                      provider, loadedSource)
@@ -2129,12 +2104,6 @@ Rectangle {
                                                  provider, gifResult.mediaUrlForTile)
                                 }
                             }
-                        }
-                        VideoOutput {
-                            anchors.fill: parent
-                            source: videoPlayerLoader.item
-                            fillMode: VideoOutput.PreserveAspectFit
-                            visible: gifResult.previewActive && mediaKind === "video" && gifResult.videoPreviewReady
                         }
                     }
                     Text {
