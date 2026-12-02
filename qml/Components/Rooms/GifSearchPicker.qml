@@ -20,7 +20,7 @@ Rectangle {
     property int iaPendingMetadata: 0
     property var activeXhrs: []
     property var failedSources: []
-    signal gifSelected(string url, string title, string attribution)
+    signal gifSelected(string url, string title, string attribution, string mediaKind)
     signal dismissed()
     property bool showingRecent: false
 
@@ -53,6 +53,7 @@ Rectangle {
             "licenseUrl": String(item.licenseUrl || ""),
             "pageUrl": String(item.pageUrl || ""),
             "provider": String(item.provider || "GIF"),
+            "mediaKind": String(item.mediaKind || "gif"),
             "frameCount": Number(item.frameCount || 0)
         }
         if (entry.url === "")
@@ -71,6 +72,7 @@ Rectangle {
                     "licenseUrl": existing.licenseUrl,
                     "pageUrl": existing.pageUrl,
                     "provider": existing.provider,
+                    "mediaKind": existing.mediaKind || "gif",
                     "frameCount": existing.frameCount
                 })
             if (history.length >= 30)
@@ -85,7 +87,7 @@ Rectangle {
 
     function selectGif(item) {
         saveRecentGif(item)
-        gifSelected(item.url, item.title, item.attribution)
+        gifSelected(item.url, item.title, item.attribution, item.mediaKind || "gif")
     }
 
     width: Math.min(units.gu(42), parent ? parent.width - units.gu(2) : units.gu(42))
@@ -409,6 +411,7 @@ Rectangle {
                 "licenseUrl": licenseUrl,
                 "pageUrl": pageUrl,
                 "provider": provider,
+                "mediaKind": "gif",
                 "frameCount": item.frameCount === null || item.frameCount === undefined
                               ? 0 : Number(item.frameCount)
             })
@@ -480,6 +483,7 @@ Rectangle {
                 "licenseUrl": "",
                 "pageUrl": sourcePage,
                 "provider": "GifCities",
+                "mediaKind": "gif",
                 "frameCount": 0
             })
         }
@@ -600,6 +604,7 @@ Rectangle {
                     "licenseUrl": licenseUrl,
                     "pageUrl": itemPage,
                     "provider": "Internet Archive",
+                    "mediaKind": "gif",
                     "frameCount": 0
                 })
                 added++
@@ -925,10 +930,28 @@ Rectangle {
                             normaliseMediaUrl(attachment.remote_url || ""),
                             normaliseMediaUrl(attachment.url || "")
                         ]
+                        var attachmentType = String(attachment.type || "").toLowerCase()
+                        var attachmentMime = String(
+                            attachment.mime_type ||
+                            (attachment.meta && attachment.meta.original
+                             ? attachment.meta.original.mime : "") || ""
+                        ).toLowerCase()
                         var gifUrl = ""
+                        var mediaKind = "gif"
                         for (var k = 0; k < candidates.length; ++k) {
                             if (/\.gif(?:[?#].*)?$/i.test(candidates[k])) {
                                 gifUrl = candidates[k]
+                                mediaKind = "gif"
+                                break
+                            }
+                            // Mastodon represents many animated GIFs as MP4/GIFV.
+                            // Require video attachment metadata plus MP4 evidence;
+                            // ordinary video posts are not silently treated as GIFs.
+                            if ((attachmentType === "video" || attachmentType === "gifv") &&
+                                    (attachmentMime === "video/mp4" ||
+                                     /\.mp4(?:[?#].*)?$/i.test(candidates[k]))) {
+                                gifUrl = candidates[k]
+                                mediaKind = "video"
                                 break
                             }
                         }
@@ -936,7 +959,8 @@ Rectangle {
                             continue
 
                         var previewUrl = normaliseMediaUrl(attachment.preview_url || "")
-                        var title = "GIF shared by @" + handle
+                        var title = (mediaKind === "video" ? "Animated GIF (MP4) shared by @" :
+                                                             "GIF shared by @") + handle
                         var description = postText
                         if (hasContentWarning)
                             description = "Content warning: " +
@@ -976,6 +1000,7 @@ Rectangle {
                             "licenseUrl": "",
                             "pageUrl": postUrl,
                             "provider": "Fediverse",
+                            "mediaKind": mediaKind,
                             "frameCount": 0
                         })
                     }
