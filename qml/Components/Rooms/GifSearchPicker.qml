@@ -1176,6 +1176,8 @@ Rectangle {
         names.push("Internet Archive (prototype)")
         if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
             names.push("Fediverse")
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
+            names.push("Fediverse")
         return names.join(" · ")
     }
 
@@ -1202,6 +1204,8 @@ Rectangle {
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             sources.push("GifCities")
         sources.push("Internet Archive")
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
+            sources.push("Fediverse")
         if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
             sources.push("Fediverse")
 
