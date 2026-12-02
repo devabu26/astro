@@ -163,6 +163,13 @@ MainView {
         property bool gifCitiesEnabled: true
         property bool gifFediverseEnabled: true
         property bool gifFediverseNsfwEnabled: false
+        // Specialist Threadiverse community searches are enabled by default
+        // to preserve the current broad reaction/meme GIF discovery behaviour.
+        property bool gifFediverseReactionGifsEnabled: true
+        property bool gifFediverseGifsEnabled: true
+        property bool gifFediverseMemesEnabled: true
+        property bool gifFediverseShitpostsEnabled: true
+        property bool gifFediverseCommunityOptionsExpanded: false
     }
 
     Settings {
@@ -567,6 +574,13 @@ MainView {
             mediaPreferences.gifWikimediaEnabled = true
             mediaPreferences.gifOpenverseEnabled = true
             mediaPreferences.gifCitiesEnabled = true
+            mediaPreferences.gifFediverseEnabled = true
+            mediaPreferences.gifFediverseNsfwEnabled = false
+            mediaPreferences.gifFediverseReactionGifsEnabled = true
+            mediaPreferences.gifFediverseGifsEnabled = true
+            mediaPreferences.gifFediverseMemesEnabled = true
+            mediaPreferences.gifFediverseShitpostsEnabled = true
+            mediaPreferences.gifFediverseCommunityOptionsExpanded = false
 
             if (chatPage && chatPage.resetLocalPreferences)
                 chatPage.resetLocalPreferences()
