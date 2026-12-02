@@ -23,7 +23,7 @@ Item {
         clip: true
 
         Repeater {
-            model: 18
+            model: 30
 
             delegate: Item {
                 id: snowflake
