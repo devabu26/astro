@@ -20,6 +20,9 @@ Rectangle {
     property var fediverseNextCursors: ({})
     property bool fediversePaginationActive: false
     property int iaNextPage: 0
+    property int gifCitiesOffset: 0
+    property int gifCitiesPageSize: 20
+    property bool gifCitiesHasMore: true
     property bool iaPaginationActive: false
     property var fediverseCooldownUntil: ({})
     property int iaPendingMetadata: 0
@@ -96,9 +99,11 @@ Rectangle {
         var loadOpenverse = openverseNextUrl !== ""
         var loadArchive = iaNextPage > 0
         var loadFediverse = cursorKeys.length > 0
+        var loadGifCities = gifCitiesHasMore
         var providerCount = (loadOpenverse ? 1 : 0) +
                             (loadArchive ? 1 : 0) +
-                            (loadFediverse ? 1 : 0)
+                            (loadFediverse ? 1 : 0) +
+                            (loadGifCities ? 1 : 0)
         if (providerCount === 0)
             return
 
@@ -111,6 +116,9 @@ Rectangle {
         // event. Their normal result insertion path merges and re-ranks items.
         if (loadOpenverse)
             requestOpenverse(currentSearchQuery, requestSerial, openverseNextUrl)
+
+        if (loadGifCities)
+            requestGifCities(currentSearchQuery, requestSerial, gifCitiesOffset, true)
 
         if (loadArchive) {
             iaPaginationActive = true
@@ -622,8 +630,9 @@ Rectangle {
     // these results are labelled as archived material, not CC-licensed.
     function appendGifCitiesResults(items) {
         if (!items || !items.length)
-            return
+            return 0
 
+        var addedCount = 0
         for (var i = 0; i < items.length; ++i) {
             var item = items[i]
             if (!item || !item.gif)
@@ -659,7 +668,7 @@ Rectangle {
 
             var exists = false
             for (var j = 0; j < allResultsModel.count; ++j) {
-                if (resultsModel.get(j).url === gifUrl) {
+                if (allResultsModel.get(j).url === gifUrl) {
                     exists = true
                     break
                 }
@@ -684,7 +693,9 @@ Rectangle {
                 "mediaKind": "gif",
                 "frameCount": 0
             })
+            addedCount++
         }
+        return addedCount
     }
 
     // Internet Archive prototype: search item metadata, then inspect each
@@ -897,7 +908,7 @@ Rectangle {
         xhr.send()
     }
 
-    function finishGifCitiesRequest(serial, xhr) {
+    function finishGifCitiesRequest(serial, xhr, isPagination, requestedOffset) {
         if (serial !== requestSerial)
             return
 
@@ -906,9 +917,19 @@ Rectangle {
         if (xhr.status >= 200 && xhr.status < 300) {
             try {
                 var gifCitiesPayload = JSON.parse(xhr.responseText)
-                appendGifCitiesResults(gifCitiesPayload)
-                console.log("[AstroGIF] GifCities parsed results",
-                            allResultsModel.count)
+                var gifCitiesItems = gifCitiesPayload instanceof Array
+                                   ? gifCitiesPayload
+                                   : (gifCitiesPayload && gifCitiesPayload.results instanceof Array
+                                      ? gifCitiesPayload.results : [])
+                var addedGifCities = appendGifCitiesResults(gifCitiesItems)
+                var returnedGifCities = gifCitiesItems.length
+                gifCitiesOffset = requestedOffset + returnedGifCities
+                gifCitiesHasMore = returnedGifCities >= gifCitiesPageSize &&
+                                   addedGifCities > 0
+                console.log("[AstroGIF] GifCities page", requestedOffset,
+                            "returned", returnedGifCities, "items;",
+                            addedGifCities, "new; next offset",
+                            gifCitiesHasMore ? gifCitiesOffset : "end")
             } catch (e) {
                 console.error("[AstroGIF] GifCities response error:", String(e),
                               "body:", String(xhr.responseText || "").slice(0, 400))
@@ -917,9 +938,16 @@ Rectangle {
         } else {
             console.error("[AstroGIF] GifCities request failed HTTP", xhr.status,
                           "body:", String(xhr.responseText || "").slice(0, 400))
-            failedSources.push("GifCities")
+            if (isPagination)
+                gifCitiesHasMore = false
+            else
+                failedSources.push("GifCities")
         }
 
+        if (isPagination) {
+            finishPaginationProvider("GifCities")
+            return
+        }
         pendingSourceRequests--
         if (pendingSourceRequests <= 0) {
             loading = false
@@ -933,16 +961,20 @@ Rectangle {
         }
     }
 
-    function requestGifCities(query, serial) {
+    function requestGifCities(query, serial, offset, isPagination) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        xhr.open("GET", "https://gifcities.archive.org/api/v1/gifsearch?q=" +
-                       encodeURIComponent(query))
+        var pageOffset = Number(offset || 0)
+        var url = "https://gifcities.archive.org/api/v1/gifsearch?q=" +
+                  encodeURIComponent(query) +
+                  "&offset=" + String(pageOffset) +
+                  "&page_size=" + String(gifCitiesPageSize)
+        xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return
-            picker.finishGifCitiesRequest(serial, xhr)
+            picker.finishGifCitiesRequest(serial, xhr, !!isPagination, pageOffset)
         }
         xhr.send()
     }
@@ -1542,6 +1574,8 @@ Rectangle {
         fediversePaginationActive = false
         iaNextPage = 0
         iaPaginationActive = false
+        gifCitiesOffset = 0
+        gifCitiesHasMore = true
 
         // Ask only the sources enabled in Media & Storage, plus the
         // Internet Archive prototype. The MCP server is called with explicit
