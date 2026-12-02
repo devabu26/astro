@@ -25,10 +25,36 @@ Rectangle {
     signal gifSelected(string url, string title, string attribution, string mediaKind)
     signal dismissed()
     property bool showingRecent: false
+    property int resultPageSize: 20
+    property int visibleResultLimit: 20
 
-    Settings {
-        id: gifHistorySettings
-        property string recentGifsJson: "[]"
+    // Keep the complete ranked result set separate from the small model bound
+    // to GridView. Delegates (and their images/decoders) are created only for
+    // the first page until the user scrolls to the end.
+    function rebuildVisibleResults() {
+        resultsModel.clear()
+        visibleResultLimit = resultPageSize
+        var count = Math.min(allResultsModel.count, visibleResultLimit)
+        for (var i = 0; i < count; ++i)
+            resultsModel.append(allResultsModel.get(i))
+    }
+
+    function maybeLoadMoreResults() {
+        if (showingRecent || allResultsModel.count <= resultsModel.count ||
+                resultsModel.count === 0)
+            return
+        if (gifGrid.contentY + gifGrid.height <
+                gifGrid.contentHeight - gifGrid.cellHeight * 0.75)
+            return
+
+        var nextLimit = Math.min(allResultsModel.count,
+                                 visibleResultLimit + resultPageSize)
+        if (nextLimit > visibleResultLimit) {
+            visibleResultLimit = nextLimit
+            rebuildVisibleResults()
+            console.log("[AstroGIF] Pagination loaded results:",
+                        resultsModel.count, "of", allResultsModel.count)
+        }
     }
 
     function loadRecentGifs() {
@@ -324,14 +350,16 @@ Rectangle {
                     item.provider, item.title || "",
                     "rank title:", item.rankTitle || item.title || "",
                     "score:", score)
-        var position = resultsModel.count
-        for (var i = 0; i < resultsModel.count; ++i) {
-            if (score > Number(resultsModel.get(i).relevanceScore || 0)) {
+        var position = allResultsModel.count
+        for (var i = 0; i < allResultsModel.count; ++i) {
+            if (score > Number(allResultsModel.get(i).relevanceScore || 0)) {
                 position = i
                 break
             }
         }
-        resultsModel.insert(position, item)
+        allResultsModel.insert(position, item)
+        if (position < visibleResultLimit)
+            rebuildVisibleResults()
         return true
     }
 
@@ -487,7 +515,7 @@ Rectangle {
                                           item.keywords || "")
 
             var exists = false
-            for (var j = 0; j < resultsModel.count; ++j) {
+            for (var j = 0; j < allResultsModel.count; ++j) {
                 if (resultsModel.get(j).url === gifUrl) {
                     exists = true
                     break
@@ -556,7 +584,7 @@ Rectangle {
             }
 
             var exists = false
-            for (var j = 0; j < resultsModel.count; ++j) {
+            for (var j = 0; j < allResultsModel.count; ++j) {
                 if (resultsModel.get(j).url === gifUrl) {
                     exists = true
                     break
@@ -598,7 +626,7 @@ Rectangle {
         pendingSourceRequests--
         if (pendingSourceRequests <= 0) {
             loading = false
-            if (resultsModel.count === 0) {
+            if (allResultsModel.count === 0) {
                 errorText = failedSources.length === requestedSourceCount
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
@@ -668,7 +696,7 @@ Rectangle {
                 var gifUrl = "https://archive.org/download/" +
                              encodeURIComponent(doc.identifier) + "/" + encodedName
                 var exists = false
-                for (var j = 0; j < resultsModel.count; ++j) {
+                for (var j = 0; j < allResultsModel.count; ++j) {
                     if (resultsModel.get(j).url === gifUrl) {
                         exists = true
                         break
@@ -798,7 +826,7 @@ Rectangle {
                 var gifCitiesPayload = JSON.parse(xhr.responseText)
                 appendGifCitiesResults(gifCitiesPayload)
                 console.log("[AstroGIF] GifCities parsed results",
-                            resultsModel.count)
+                            allResultsModel.count)
             } catch (e) {
                 console.error("[AstroGIF] GifCities response error:", String(e),
                               "body:", String(xhr.responseText || "").slice(0, 400))
@@ -813,7 +841,7 @@ Rectangle {
         pendingSourceRequests--
         if (pendingSourceRequests <= 0) {
             loading = false
-            if (resultsModel.count === 0) {
+            if (allResultsModel.count === 0) {
                 errorText = failedSources.length === requestedSourceCount
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
@@ -972,7 +1000,7 @@ Rectangle {
             pendingSourceRequests--
             if (pendingSourceRequests <= 0) {
                 loading = false
-                if (resultsModel.count === 0) {
+                if (allResultsModel.count === 0) {
                     errorText = failedSources.length === requestedSourceCount
                             ? "All enabled GIF sources are unavailable right now. Please try again."
                             : "No GIFs found. Try different keywords."
@@ -998,7 +1026,7 @@ Rectangle {
                 var statuses = payload instanceof Array
                                ? payload : (payload && payload.statuses instanceof Array
                                             ? payload.statuses : [])
-                var acceptedBefore = resultsModel.count
+                var acceptedBefore = allResultsModel.count
                 var skippedPrivate = 0
                 var skippedSensitive = 0
                 var skippedNoMedia = 0
@@ -1097,7 +1125,7 @@ Rectangle {
                             attribution += " on " + postUrl
 
                         var exists = false
-                        for (var n = 0; n < resultsModel.count; ++n) {
+                        for (var n = 0; n < allResultsModel.count; ++n) {
                             if (resultsModel.get(n).url === gifUrl) {
                                 exists = true
                                 break
@@ -1128,7 +1156,7 @@ Rectangle {
                 }
                 console.log("[AstroGIF] Fediverse", instance, "tag", tag,
                             "statuses", statuses.length,
-                            "new media results", resultsModel.count - acceptedBefore,
+                            "new media results", allResultsModel.count - acceptedBefore,
                             "skipped private", skippedPrivate,
                             "skipped sensitive", skippedSensitive,
                             "without GIF/GIFV media", skippedNoMedia)
@@ -1165,7 +1193,7 @@ Rectangle {
                 appendResults(data, sourceName)
                 console.log("[AstroGIF]", sourceName, "returned",
                             data.results ? data.results.length : 0,
-                            "usable total", resultsModel.count)
+                            "usable total", allResultsModel.count)
             } catch (e) {
                 console.error("[AstroGIF]", sourceName,
                               "response parsing failed:", String(e),
@@ -1182,7 +1210,7 @@ Rectangle {
         pendingSourceRequests--
         if (pendingSourceRequests <= 0) {
             loading = false
-            if (resultsModel.count === 0) {
+            if (allResultsModel.count === 0) {
                 errorText = failedSources.length === requestedSourceCount
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
@@ -1253,7 +1281,7 @@ Rectangle {
                 console.log("[AstroGIF] Openverse returned",
                             sourceItems.length, "API results;",
                             mappedItems.length, "usable media;",
-                            resultsModel.count, "combined results")
+                            allResultsModel.count, "combined results")
             } catch (e) {
                 console.error("[AstroGIF] Openverse response parsing failed:",
                               String(e), "body:",
@@ -1277,7 +1305,7 @@ Rectangle {
         pendingSourceRequests--
         if (pendingSourceRequests <= 0) {
             loading = false
-            if (resultsModel.count === 0) {
+            if (allResultsModel.count === 0) {
                 errorText = failedSources.length === requestedSourceCount
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
@@ -1414,6 +1442,7 @@ Rectangle {
         }
     }
 
+    ListModel { id: allResultsModel }
     ListModel { id: resultsModel }
     ListModel { id: recentModel }
 
@@ -1581,6 +1610,9 @@ Rectangle {
             cellWidth: width / 2
             cellHeight: units.gu(13)
             model: picker.showingRecent ? recentModel : resultsModel
+            onContentYChanged: picker.maybeLoadMoreResults()
+            onContentHeightChanged: picker.maybeLoadMoreResults()
+            onMovementEnded: picker.maybeLoadMoreResults()
             delegate: Rectangle {
                 id: gifResult
                 property bool videoPreviewReady: false
