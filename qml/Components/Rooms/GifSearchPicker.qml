@@ -1017,13 +1017,12 @@ Rectangle {
                 property bool tileVisible: picker.visible &&
                                              y + height > gifGrid.contentY &&
                                              y < gifGrid.contentY + gifGrid.height
-                // Decode previews for at most the two tiles in the first
-                // visible row. Scrolling advances the window; off-screen
-                // delegates never fetch or decode preview media.
+                // Keep lightweight thumbnails available on every visible
+                // tile. Animated decoding is a separate, bounded window.
                 property int firstVisibleRow: Math.max(0,
                     Math.floor(gifGrid.contentY / gifGrid.cellHeight))
                 property bool previewActive: tileVisible &&
-                    index >= firstVisibleRow * 2 && index < firstVisibleRow * 2 + 2
+                    index >= firstVisibleRow * 2 && index < firstVisibleRow * 2 + 4
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
                 radius: units.gu(1)
@@ -1043,7 +1042,7 @@ Rectangle {
                         height: units.gu(9)
                         // Only a real thumbnail URL is loaded here. No
                         // full-size GIF fallback is attempted by this Image.
-                        source: gifResult.previewActive ? preview : ""
+                        source: gifResult.tileVisible ? preview : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: true
@@ -1069,6 +1068,7 @@ Rectangle {
                         // A separate static thumbnail remains visible until the
                         // animated GIF is ready, then the animation takes over.
                         source: gifResult.previewActive ? url : ""
+                        onSourceChanged: previewReady = false
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
