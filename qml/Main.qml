@@ -866,7 +866,9 @@ MainView {
         anchors.fill: parent
         z: 40
         animationStyle: astroThemeManager.themeId === "christmas" &&
-                        !root.showingCallPage ? "snow" : "none"
+                        !root.showingCallPage &&
+                        !(root.matrixAuthenticated && chatPage.visible &&
+                          chatPage.mediaViewerOpen) ? "snow" : "none"
         accentColour: "#EAF4FF"
         secondaryColour: "#FFF9EC"
         fallingLeavesEnabled: false
