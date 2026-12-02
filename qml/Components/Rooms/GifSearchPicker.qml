@@ -14,6 +14,7 @@ Rectangle {
     property int requestSerial: 0
     property int pendingSourceRequests: 0
     property int iaPendingMetadata: 0
+    property var activeXhrs: []
     property var failedSources: []
     signal gifSelected(string url, string title, string attribution)
     signal dismissed()
@@ -477,6 +478,7 @@ Rectangle {
 
     function requestInternetArchiveMetadata(doc, serial) {
         var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
         xhr.open("GET", "https://archive.org/metadata/" +
                        encodeURIComponent(doc.identifier))
         xhr.setRequestHeader("Accept", "application/json")
@@ -489,16 +491,17 @@ Rectangle {
     }
 
     function requestInternetArchive(query, serial) {
-        // Search is deliberately capped at 12 items to keep the prototype's
-        // metadata fan-out modest on mobile connections.
+        // Keep metadata fan-out small: Archive records can be large and their
+        // JSON parsing happens on the UI thread in this Qt/QML client.
         var searchTerms = String(query).replace(/"/g, " ").trim()
         var searchQuery = searchTerms + " AND format:GIF"
         var url = "https://archive.org/advancedsearch.php?q=" +
                   encodeURIComponent(searchQuery) +
                   "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject" +
                   "&fl[]=creator&fl[]=rights&fl[]=licenseurl" +
-                  "&rows=30&output=json"
+                  "&rows=8&output=json"
         var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
@@ -567,6 +570,7 @@ Rectangle {
 
     function requestGifCities(query, serial) {
         var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
         xhr.open("GET", "https://gifcities.archive.org/api/v1/gifsearch?q=" +
                        encodeURIComponent(query))
         xhr.setRequestHeader("Accept", "application/json")
@@ -624,6 +628,7 @@ Rectangle {
 
     function requestSource(query, sourceName, serial) {
         var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
         xhr.open("POST", "https://gifs.vikram-gorla.com/mcp")
         xhr.setRequestHeader("Content-Type", "application/json")
         xhr.setRequestHeader("Accept", "application/json, text/event-stream")
@@ -691,6 +696,14 @@ Rectangle {
             errorText = "No GIF sources are enabled. Choose at least one in Settings → Media & Storage."
             return
         }
+
+        // Cancel the previous search before starting another. Without this,
+        // rapid typing can leave several provider requests and dozens of
+        // Internet Archive metadata downloads running in the background.
+        for (var requestIndex = 0; requestIndex < activeXhrs.length; ++requestIndex) {
+            try { activeXhrs[requestIndex].abort() } catch (abortError) {}
+        }
+        activeXhrs = []
 
         requestSerial++
         currentSearchQuery = q
@@ -872,9 +885,10 @@ Rectangle {
                 // Only animate the first visible row. Scrolling naturally moves
                 // the animation window, limiting simultaneous GIF decoders to 2.
                 // Also stop all preview work as soon as the picker is hidden.
-                property bool previewActive: picker.visible &&
-                                              y + height > gifGrid.contentY &&
-                                              y < gifGrid.contentY + gifGrid.height &&
+                property bool tileVisible: picker.visible &&
+                                             y + height > gifGrid.contentY &&
+                                             y < gifGrid.contentY + gifGrid.height
+                property bool previewActive: tileVisible &&
                                               y < gifGrid.contentY + gifGrid.cellHeight
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
@@ -896,13 +910,15 @@ Rectangle {
                         // Providers may return a JPEG/PNG thumbnail separately
                         // from the actual GIF. Keep that thumbnail visible
                         // until the animated image has genuinely loaded.
-                        source: previewFailed ? url : preview
+                        source: gifResult.tileVisible
+                                ? (previewFailed ? url : preview) : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
-                        visible: provider === "Openverse" ||
-                                 !gifResult.previewActive ||
-                                 !gifPreview.previewReady
+                        visible: gifResult.tileVisible &&
+                                 (provider === "Openverse" ||
+                                  !gifResult.previewActive ||
+                                  !gifPreview.previewReady)
                         onStatusChanged: {
                             if (status === Image.Error && !previewFailed &&
                                     preview !== url) {
