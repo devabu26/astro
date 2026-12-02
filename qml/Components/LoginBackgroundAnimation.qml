@@ -38,9 +38,11 @@ Item {
                 width: flakeSize * 2.4
                 height: flakeSize * 2.4
                 x: startX
-                // Start at staggered heights so the first frame is already
-                // gently populated without a dense row entering from above.
-                y: -(((index * 29 + 7) % 97) / 97) * Math.max(0, root.height)
+                // Every flake starts above the viewport. Stagger only
+                // their timing and a small off-screen vertical offset so
+                // flakes enter naturally from the top instead of appearing
+                // halfway down the screen.
+                y: -height - (((index * 29 + 7) % 97) / 97) * units.gu(8)
 
                 Rectangle {
                     anchors.centerIn: parent
