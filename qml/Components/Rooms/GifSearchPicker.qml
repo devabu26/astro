@@ -764,15 +764,37 @@ Rectangle {
         var metadataText = normaliseSearchText(
             String(description || "") + " " + String(tags || ""))
         var terms = searchTerms(query)
+        var synonymMap = GifSearchSynonyms.synonyms || ({})
         if (phrase === "" || terms.length === 0)
             return 0
 
         var titleHits = 0
         var metadataHits = 0
         for (var i = 0; i < terms.length; ++i) {
-            if ((" " + titleText + " ").indexOf(" " + terms[i] + " ") >= 0)
+            var term = terms[i]
+            var alternatives = synonymMap[term] || []
+            var titleMatched = (" " + titleText + " ").indexOf(" " + term + " ") >= 0
+            var metadataMatched = (" " + metadataText + " ").indexOf(" " + term + " ") >= 0
+
+            // A direct synonym match counts as a hit for the original search
+            // term, but never outranks an exact phrase or exact-word match.
+            for (var synonymIndex = 0;
+                 synonymIndex < alternatives.length &&
+                 (!titleMatched || !metadataMatched);
+                 ++synonymIndex) {
+                var synonym = normaliseSearchText(alternatives[synonymIndex])
+                if (synonym === "")
+                    continue
+                if (!titleMatched &&
+                        (" " + titleText + " ").indexOf(" " + synonym + " ") >= 0)
+                    titleMatched = true
+                if (!metadataMatched &&
+                        (" " + metadataText + " ").indexOf(" " + synonym + " ") >= 0)
+                    metadataMatched = true
+            }
+            if (titleMatched)
                 titleHits++
-            if ((" " + metadataText + " ").indexOf(" " + terms[i] + " ") >= 0)
+            if (metadataMatched)
                 metadataHits++
         }
 
@@ -787,8 +809,8 @@ Rectangle {
         if (metadataHits === terms.length)
             return 8000 + metadataHits * 100
 
-        // Accept a majority of the meaningful words instead of requiring every
-        // word. Title matches carry more weight than body/tag matches.
+        // Accept a majority of meaningful words. Synonym hits help bridge
+        // different captions while exact query matches retain the top scores.
         var requiredHits = Math.max(1, Math.ceil(terms.length * 0.5))
         if (titleHits >= requiredHits)
             return 6000 + titleHits * 200
