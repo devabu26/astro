@@ -1297,12 +1297,16 @@ Rectangle {
             }
         } else if (xhr.status === 403) {
             openverseNextUrl = ""
-            // Openverse's API is behind Cloudflare on some networks. Try the
-            // existing MCP provider as a fallback rather than treating the
-            // challenge HTML as a JSON API response.
-            console.warn("[AstroGIF] Openverse direct API blocked (HTTP 403); trying MCP fallback")
-            requestSource(currentSearchQuery, "Openverse", serial)
-            return
+            if (isPagination) {
+                console.warn("[AstroGIF] Openverse pagination blocked (HTTP 403)")
+            } else {
+                // Openverse's API is behind Cloudflare on some networks. Try the
+                // existing MCP provider as a fallback rather than treating the
+                // challenge HTML as a JSON API response.
+                console.warn("[AstroGIF] Openverse direct API blocked (HTTP 403); trying MCP fallback")
+                requestSource(currentSearchQuery, "Openverse", serial)
+                return
+            }
         } else {
             openverseNextUrl = ""
             console.error("[AstroGIF] Openverse request failed HTTP",
@@ -1311,15 +1315,17 @@ Rectangle {
             failedSources.push("Openverse")
         }
 
-        pendingSourceRequests--
-        if (pendingSourceRequests <= 0) {
-            loading = false
-            if (allResultsModel.count === 0) {
-                errorText = failedSources.length === requestedSourceCount
-                        ? "All enabled GIF sources are unavailable right now. Please try again."
-                        : "No GIFs found. Try different keywords."
-            } else if (failedSources.length > 0) {
-                errorText = "Some results could not be loaded; showing the available GIFs."
+        if (!isPagination) {
+            pendingSourceRequests--
+            if (pendingSourceRequests <= 0) {
+                loading = false
+                if (allResultsModel.count === 0) {
+                    errorText = failedSources.length === requestedSourceCount
+                            ? "All enabled GIF sources are unavailable right now. Please try again."
+                            : "No GIFs found. Try different keywords."
+                } else if (failedSources.length > 0) {
+                    errorText = "Some results could not be loaded; showing the available GIFs."
+                }
             }
         }
     }
