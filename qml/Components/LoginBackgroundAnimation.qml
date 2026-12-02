@@ -103,12 +103,14 @@ Item {
                     // entry range (-snowfall.height .. 0) instead of stacking
                     // every flake along the top edge.
                     onRunningChanged: {
-                        if (!running) {
-                            snowflake.x = snowflake.startX
-                            snowflake.y = -Math.random() *
-                                    Math.max(0, snowfall.height)
-                            snowflake.rotation = 0
-                        }
+                        // Re-seed on both hide and show. In particular, when
+                        // ChatPage becomes visible again, do this before the
+                        // staggered pause completes so each flake begins at an
+                        // independent height in the full [-height, 0] range.
+                        snowflake.x = snowflake.startX
+                        snowflake.y = -Math.random() *
+                                Math.max(0, snowfall.height)
+                        snowflake.rotation = 0
                     }
                 }
             }
