@@ -911,7 +911,9 @@ Item {
                                         { key: "gifFediverseReactionGifsEnabled", name: "Reaction GIFs", detail: "!reactiongifs — reaction images and loops." },
                                         { key: "gifFediverseGifsEnabled", name: "GIF communities", detail: "!gifs — general animated GIF posts." },
                                         { key: "gifFediverseMemesEnabled", name: "Memes", detail: "!memes — meme images and GIFs." },
-                                        { key: "gifFediverseShitpostsEnabled", name: "Shitposts", detail: "!lemmyshitpost — humorous and reaction content." }
+                                        { key: "gifFediverseShitpostsEnabled", name: "Shitposts", detail: "!lemmyshitpost — humorous and reaction content." },
+                                        { key: "gifFediverseMicroblogMemesEnabled", name: "Microblog Memes", detail: "!microblogmemes — memes and short-form internet humour." },
+                                        { key: "gifFediverseFunnyEnabled", name: "Funny", detail: "!funny — broader humorous posts and GIFs." }
                                     ]
                                     delegate: Rectangle {
                                         width: mediaContent.width
