@@ -885,6 +885,19 @@ MainView {
         fallingLeavesEnabled: false
     }
 
+    // A quiet strand of warm multicolour fairy lights frames the top edge
+    // whenever the Christmas theme is active. Kept above the snowfall but
+    // below side banners, and disabled during calls.
+    ChristmasFairyLights {
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        active: root.startupEffectsReady &&
+                astroThemeManager.themeId === "christmas" &&
+                !root.showingCallPage
+        z: 49
+    }
+
     // Theme decorations remain outside the page content. The Page
     // reserves matching margins so banners never cover controls.
     ThemeClickParticles {
