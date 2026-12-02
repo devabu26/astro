@@ -756,11 +756,21 @@ Rectangle {
             return
         }
 
-        var instances = ["mastodon.social", "mastodon.online"]
-        // Anonymous Mastodon status full-text search is not available:
-        // v2/search only returns statuses when the request is authenticated.
-        // Public hashtag timelines remain available, so query the first two
-        // meaningful terms independently rather than requiring both tags.
+        // Use several established public Mastodon servers instead of relying
+        // on just the two largest defaults. Each server has its own hashtag
+        // timeline, so this broadens the indexed/federated content we can see.
+        // Keep the pool deliberately small to avoid flooding mobile networks.
+        var instances = [
+            "mastodon.social",
+            "mastodon.online",
+            "mstdn.social",
+            "mas.to",
+            "fosstodon.org"
+        ]
+        // Anonymous status full-text search requires authentication on
+        // Mastodon; public hashtag timelines are the supported no-login path.
+        // Query the first two meaningful terms independently so a post tagged
+        // with either term can be discovered.
         var tags = terms.slice(0, 2)
         fediversePendingRequests = instances.length * tags.length
         fediverseTotalRequests = fediversePendingRequests
