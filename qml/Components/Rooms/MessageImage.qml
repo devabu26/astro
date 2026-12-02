@@ -26,6 +26,7 @@ Item {
 
                 anchors.fill: parent
                 source: root.source
+                loops: Animation.Infinite
                 playing: true
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
