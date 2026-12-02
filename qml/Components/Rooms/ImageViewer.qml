@@ -364,9 +364,9 @@ Item {
         Rectangle {
             anchors {
                 top: parent.top
-                right: mediaDownloadButton.left
+                left: mediaDownloadButton.right
                 topMargin: units.gu(2)
-                rightMargin: units.gu(1)
+                leftMargin: units.gu(1)
             }
             width: units.gu(6)
             height: units.gu(6)
