@@ -187,21 +187,11 @@ generation.
 
 ## Support the projects Astro relies on
 
-Astro is free and open source, and some of its features are made possible by organisations that provide free, open infrastructure and public collections. If you find those services useful, you can support them directly:
-
-| Project | How Astro uses it | Support |
-| --- | --- | --- |
-| [Wikimedia Foundation](https://wikimediafoundation.org/) | Wikimedia Commons media used by the GIF search feature. | [Donate to Wikimedia](https://wikimediafoundation.org/give/) |
-| [Creative Commons](https://creativecommons.org/) | Maintains Openverse, which helps us discover openly licensed media. | [Support Creative Commons](https://creativecommons.org/support/) |
-| [Internet Archive](https://archive.org/) | Operates GifCities, whose archived GeoCities GIFs are searchable in Astro. | [Donate to the Internet Archive](https://archive.org/donate) |
-| [Matrix.org Foundation](https://matrix.org/foundation/) | Stewards the Matrix protocol that powers Astro's messaging. | [Support Matrix](https://matrix.org/support/) |
-| [Mastodon](https://joinmastodon.org/) | Public hashtag searches help discover GIF posts across the federated social web. | [Donate to Mastodon](https://joinmastodon.org/donate) |
-| [Lemmy](https://join-lemmy.org/) | Community and post search powers reaction-GIF, GIF, meme and humour community discovery. | [Support Lemmy development](https://join-lemmy.org/donate) |
-| [PieFed](https://piefed.social/) | Adds another federated community network for finding GIFs, reactions and memes. | [Donate to PieFed](https://piefed.nl/donate) |
-
-These links lead to the projects' own support or donation pages. Donations are optional and go directly to the named project or organisation; Astro does not collect, process, or receive any portion of them. Astro is independent, and listing a project here does not imply sponsorship, partnership or endorsement.
-
-Astro searches public content from federated services. The Mastodon, Lemmy and PieFed servers used for discovery are independently operated by their administrators; donations to the software projects above do not necessarily fund those individual servers. We have not added donation links for individual instances or community moderators because their support arrangements vary. You can also help by contributing code, reporting issues, sharing projects, or improving documentation.
+Astro is free and open source. If you find the services and projects it relies
+on useful, you can support them directly through their own donation pages.
+See [SUPPORT.md](SUPPORT.md) for the current list and details. Donations go
+directly to those independent projects; Astro does not collect, process or
+receive any portion of them. There is no Astro donation fund or in-app payment.
 
 ## Contributing
 
@@ -221,3 +211,11 @@ Astro is free software released under the **GNU General Public License v3.0 or l
 Copyright © 2026 Marc D.B. (madabu).
 
 See the [GNU GPL v3.0](https://www.gnu.org/licenses/gpl-3.0.html) for the full license terms.
+## Third-party notices
+
+Astro's application source is licensed under the **GNU General Public License
+v3.0 or later**. Separately licensed bundled fonts and the Open English WordNet
+synonym data retain their own licences and copyright notices. See
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution, source
+information and links to the complete notices included in `assets/`.
+
