@@ -354,8 +354,8 @@ Rectangle {
             // a preview rather than making a request that may fail or retry.
             if (gifUrl === "")
                 continue
-            if (previewUrl === gifUrl)
-                previewUrl = ""
+            // A direct media URL is a valid static first-frame fallback.
+            // Keep it when the provider has no separate thumbnail.
 
             var rawSource = item.source || item.provider || sourceName
             if (rawSource && typeof rawSource === "object")
@@ -812,7 +812,10 @@ Rectangle {
                     mappedItems.push({
                         "id": item.id || "",
                         "url": mediaUrl,
-                        "thumbnail": item.thumbnail || "",
+                        // Openverse's /thumb/ endpoint is failing on some
+                        // Ubuntu Touch devices. Use the direct GIF as a
+                        // bounded static first-frame preview instead.
+                        "thumbnail": mediaUrl,
                         "title": item.title || "Animated GIF",
                         "name": item.title || "Animated GIF",
                         "description": item.description || "",
@@ -1198,7 +1201,9 @@ Rectangle {
                         // Animate the original media URL for every provider.
                         // A separate static thumbnail remains visible until the
                         // animated GIF is ready, then the animation takes over.
-                        source: gifResult.previewActive ? url : ""
+                        // Openverse preview is shown as a static first frame
+                        // below; avoid running a second decoder for it.
+                        source: gifResult.previewActive && provider !== "Openverse" ? url : ""
                         onSourceChanged: previewReady = false
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
