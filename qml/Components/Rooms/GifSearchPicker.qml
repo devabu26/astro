@@ -2439,7 +2439,7 @@ Rectangle {
         Rectangle {
             width: parent.width
             height: units.gu(4)
-            visible: !picker.showingRecent && !picker.showingFavourites && !picker.showingPopular
+            visible: !picker.showingRecent && !picker.showingFavourites
             radius: units.gu(1)
             color: picker.pickerColor("emoji.surface", "#263744")
             Row {
