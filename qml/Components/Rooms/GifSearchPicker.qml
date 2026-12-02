@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import QtMultimedia 5.8
 import Lomiri.Components 1.3
 import Qt.labs.settings 1.0
 
@@ -947,9 +948,7 @@ Rectangle {
                             // Mastodon represents many animated GIFs as MP4/GIFV.
                             // Require video attachment metadata plus MP4 evidence;
                             // ordinary video posts are not silently treated as GIFs.
-                            if ((attachmentType === "video" || attachmentType === "gifv") &&
-                                    (attachmentMime === "video/mp4" ||
-                                     /\.mp4(?:[?#].*)?$/i.test(candidates[k]))) {
+                            if (attachmentType === "gifv") {
                                 gifUrl = candidates[k]
                                 mediaKind = "video"
                                 break
@@ -1456,6 +1455,7 @@ Rectangle {
             model: picker.showingRecent ? recentModel : resultsModel
             delegate: Rectangle {
                 id: gifResult
+                property bool videoPreviewReady: false
                 // Only animate the first visible row. Scrolling naturally moves
                 // the animation window, limiting simultaneous GIF decoders to 2.
                 // Also stop all preview work as soon as the picker is hidden.
@@ -1474,69 +1474,75 @@ Rectangle {
                 radius: units.gu(1)
                 color: picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744"
                 clip: true
+                MediaPlayer {
+                    id: videoPreviewPlayer
+                    source: gifResult.previewEligible && mediaKind === "video" ? url : ""
+                    autoPlay: false
+                    loops: MediaPlayer.Infinite
+                    onStatusChanged: {
+                        if (status === MediaPlayer.LoadedMedia) {
+                            gifResult.videoPreviewReady = true
+                            play()
+                        } else if (status === MediaPlayer.InvalidMedia) {
+                            gifResult.videoPreviewReady = false
+                            console.warn("[AstroGIF] MP4 preview failed:", url, errorString)
+                        }
+                    }
+                    onSourceChanged: gifResult.videoPreviewReady = false
+                }
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
-                    // A provider thumbnail is a placeholder only. The
-                    // AnimatedImage below loads the actual GIF for playback.
-                    // Never load the original URL into Image as a fallback:
-                    // that would decode each large GIF twice.
-                    Image {
-                        id: stillPreview
-                        property string loadedSource: ""
+                    // All preview renderers share one fixed-height area.
+                    // Hidden renderers no longer consume extra Column space.
+                    Item {
                         width: parent.width
                         height: units.gu(9)
-                        // Only a real thumbnail URL is loaded here. No
-                        // full-size GIF fallback is attempted by this Image.
-                        source: gifResult.previewEligible ? preview : ""
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        cache: true
-                        visible: gifResult.previewEligible && source !== "" &&
-                                 !(gifPreview.previewReady && gifPreview.visible)
-                        onSourceChanged: loadedSource = source
-                        onStatusChanged: {
-                            if (status === Image.Error) {
-                                console.warn("[AstroGIF] Thumbnail failed:",
-                                             provider, loadedSource,
-                                             "image status", status)
-                            } else if (status === Image.Ready) {
-                                console.log("[AstroGIF] Thumbnail ready:",
-                                            provider, loadedSource)
-                            } else if (status === Image.Loading) {
-                                console.log("[AstroGIF] Thumbnail loading:",
-                                            provider, loadedSource)
+                        Image {
+                            id: stillPreview
+                            property string loadedSource: ""
+                            anchors.fill: parent
+                            source: gifResult.previewEligible ? preview : ""
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: true
+                            visible: gifResult.previewEligible && source !== "" &&
+                                     !(gifPreview.previewReady && gifPreview.visible) &&
+                                     !gifResult.videoPreviewReady
+                            onSourceChanged: loadedSource = source
+                            onStatusChanged: {
+                                if (status === Image.Error)
+                                    console.warn("[AstroGIF] Thumbnail failed:", provider, loadedSource, "image status", status)
+                                else if (status === Image.Ready)
+                                    console.log("[AstroGIF] Thumbnail ready:", provider, loadedSource)
                             }
                         }
-                    }
-                    AnimatedImage {
-                        id: gifPreview
-                        property bool previewReady: false
-                        width: parent.width
-                        height: units.gu(9)
-                        // Animate the original media URL for every provider.
-                        // A separate static thumbnail remains visible until the
-                        // animated GIF is ready, then the animation takes over.
-                        // Openverse preview is shown as a static first frame
-                        // below; avoid running a second decoder for it.
-                        source: gifResult.previewActive && provider !== "Openverse" ? url : ""
-                        onSourceChanged: previewReady = false
-                        fillMode: Image.PreserveAspectFit
-                        asynchronous: true
-                        cache: false
-                        playing: gifResult.previewActive &&
-                                 status === AnimatedImage.Ready
-                        visible: gifResult.previewActive && previewReady
-                        onStatusChanged: {
-                            if (status === AnimatedImage.Ready) {
-                                previewReady = true
-                                console.log("[AstroGIF] Animated preview ready:",
-                                            provider, url)
-                            } else if (status === AnimatedImage.Error) {
-                                previewReady = false
-                                console.warn("[AstroGIF] Animated preview failed; retaining thumbnail if available:",
-                                             provider, url)
+                        AnimatedImage {
+                            id: gifPreview
+                            property bool previewReady: false
+                            anchors.fill: parent
+                            source: gifResult.previewActive && mediaKind !== "video" && provider !== "Openverse" ? url : ""
+                            onSourceChanged: previewReady = false
+                            fillMode: Image.PreserveAspectFit
+                            asynchronous: true
+                            cache: false
+                            playing: gifResult.previewActive && status === AnimatedImage.Ready
+                            visible: gifResult.previewActive && previewReady
+                            onStatusChanged: {
+                                if (status === AnimatedImage.Ready) {
+                                    previewReady = true
+                                    console.log("[AstroGIF] Animated preview ready:", provider, url)
+                                } else if (status === AnimatedImage.Error) {
+                                    previewReady = false
+                                    console.warn("[AstroGIF] Animated preview failed; retaining thumbnail:", provider, url)
+                                }
                             }
+                        }
+                        VideoOutput {
+                            anchors.fill: parent
+                            source: videoPreviewPlayer
+                            fillMode: VideoOutput.PreserveAspectFit
+                            visible: gifResult.previewActive && mediaKind === "video" && gifResult.videoPreviewReady
                         }
                     }
                     Text {
