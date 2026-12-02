@@ -212,8 +212,13 @@ Rectangle {
     function searchTerms(query) {
         var words = normaliseSearchText(query).split(" ")
         var terms = []
-        var ignored = ["the", "and", "for", "with", "from", "that",
-                       "this", "有", "are", "you"]
+        // Ignore grammatical filler and generic media words. They should
+        // not make a relevant title fail simply because it omits "GIF".
+        var ignored = ["a", "an", "the", "and", "or", "but", "for", "with",
+                       "from", "that", "this", "are", "you", "in", "on",
+                       "at", "of", "to", "by", "is", "it", "gif", "gifs",
+                       "animated", "animation", "image", "images", "picture",
+                       "pictures"]
         for (var i = 0; i < words.length; ++i) {
             if (words[i].length > 1 && ignored.indexOf(words[i]) < 0 &&
                     terms.indexOf(words[i]) < 0)
@@ -222,9 +227,10 @@ Rectangle {
         return terms
     }
 
-    // Score titles much more heavily than descriptive metadata. Multi-word
-    // searches must match most of the phrase's meaningful terms; a single
-    // coincidental word in a long description is not enough.
+    // Require every meaningful search term for multi-word searches. A title
+    // containing the complete phrase is strongest; a reordered title match
+    // still beats descriptive metadata. Descriptions/tags can rescue a result
+    // only when they contain the complete phrase or every meaningful term.
     function relevanceScore(query, title, description, tags) {
         var phrase = normaliseSearchText(query)
         var titleText = normaliseSearchText(title)
@@ -243,29 +249,32 @@ Rectangle {
                 metadataHits++
         }
 
-        var required = terms.length === 1 ? 1 :
-                       (terms.length === 2 ? 2 : Math.ceil(terms.length * 0.67))
         var titlePhrase = titleText === phrase
         var titleContainsPhrase = titleText.indexOf(phrase) >= 0
         var metadataPhrase = metadataText.indexOf(phrase) >= 0
+        var allTitleTerms = titleHits === terms.length
+        var allMetadataTerms = metadataHits === terms.length
 
         if (titlePhrase)
-            return 10000
+            return 12000
         if (titleContainsPhrase)
-            return 9000
-        if (titleHits === terms.length)
-            return 8000 + titleHits * 100
-        if (titleHits >= required)
-            return 6000 + titleHits * 100
+            return 11000
+        if (allTitleTerms)
+            return 10000 + titleHits * 100
         if (metadataPhrase)
-            return 4500
-        if (metadataHits >= required)
-            return 3000 + metadataHits * 100
+            return 8000
+        if (allMetadataTerms)
+            return 7000 + metadataHits * 100
+        // Single-word searches can legitimately match a description or tag.
+        // Multi-word searches never pass on only one or two coincidental words.
+        if (terms.length === 1 && metadataHits === 1)
+            return 5000
         return 0
     }
 
     function addRankedResult(item) {
-        var score = relevanceScore(currentSearchQuery, item.title,
+        var score = relevanceScore(currentSearchQuery,
+                                   item.rankTitle || item.title,
                                    item.description || "", item.tags || "")
         if (score <= 0) {
             console.log("[AstroGIF] Rejected weak search match:",
@@ -273,6 +282,10 @@ Rectangle {
             return false
         }
         item.relevanceScore = score
+        console.log("[AstroGIF] Accepted search match:",
+                    item.provider, item.title || "",
+                    "rank title:", item.rankTitle || item.title || "",
+                    "score:", score)
         var position = resultsModel.count
         for (var i = 0; i < resultsModel.count; ++i) {
             if (score > Number(resultsModel.get(i).relevanceScore || 0)) {
@@ -547,6 +560,7 @@ Rectangle {
                     "url": gifUrl,
                     "preview": "",
                     "title": itemTitle + (files.length > 1 ? " · " + fileName : ""),
+                    "rankTitle": itemTitle,
                     "description": itemDescription,
                     "tags": itemSubjects,
                     "attribution": attribution,
