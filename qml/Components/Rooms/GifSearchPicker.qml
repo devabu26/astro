@@ -824,7 +824,7 @@ Rectangle {
     // and "bunnies" can find "bunny", without exploding requests for phrases.
     function threadiverseQueryVariants(query) {
         var original = String(query || "").trim()
-        var words = original.split(/\s+/)
+        var words = original.split(/\\s+/)
         var terms = searchTerms(original)
         var variants = [original]
         var synonymMap = GifSearchSynonyms.synonyms || ({})
@@ -832,45 +832,36 @@ Rectangle {
             var word = normaliseSearchText(words[i])
             if (terms.indexOf(word) < 0 || word.length < 3)
                 continue
-
-            // Keep the exact query first and add only a few direct,
-            // curated lexical alternatives to limit provider fan-out.
             var alternatives = synonymMap[word] || []
-            for (var synonymIndex = 0;
-                 synonymIndex < alternatives.length && variants.length < 4;
-                 ++synonymIndex) {
-                var synonym = String(alternatives[synonymIndex] || "").trim()
-                if (synonym === "" || synonym.length > 32)
+            for (var j = 0; j < alternatives.length && variants.length < 4; ++j) {
+                var synonym = String(alternatives[j] || "").trim()
+                if (synonym === "" || synonym.length > 32 ||
+                        synonym.split(/\\s+/).length > 3)
                     continue
-                var synonymWords = synonym.split(/\s+/)
-                if (synonymWords.length > 3)
-                    continue
-                var synonymChanged = words.slice(0)
-                synonymChanged[i] = synonym
-                var synonymCandidate = synonymChanged.join(" ")
-                if (variants.indexOf(synonymCandidate) < 0)
-                    variants.push(synonymCandidate)
+                var synonymWords = words.slice(0)
+                synonymWords[i] = synonym
+                var synonymQuery = synonymWords.join(" ")
+                if (variants.indexOf(synonymQuery) < 0)
+                    variants.push(synonymQuery)
             }
-
             if (variants.length >= 4)
                 break
             var alternate = word
-            if (/[^aeiou]y$/.test(word)) {
+            if (/[^aeiou]y$/.test(word))
                 alternate = word.substring(0, word.length - 1) + "ies"
-            } else if (/(x|ch|sh|ss)$/.test(word)) {
+            else if (/(x|ch|sh|ss)$/.test(word))
                 alternate = word + "es"
-            } else if (/s$/.test(word) && !/ss$/.test(word)) {
+            else if (/s$/.test(word) && !/ss$/.test(word))
                 alternate = word.substring(0, word.length - 1)
-            } else {
+            else
                 alternate = word + "s"
+            if (alternate !== word) {
+                var changed = words.slice(0)
+                changed[i] = alternate
+                var candidate = changed.join(" ")
+                if (variants.indexOf(candidate) < 0 && variants.length < 4)
+                    variants.push(candidate)
             }
-            if (alternate === word)
-                continue
-            var changed = words.slice(0)
-            changed[i] = alternate
-            var candidate = changed.join(" ")
-            if (variants.indexOf(candidate) < 0 && variants.length < 4)
-                variants.push(candidate)
         }
         return variants
     }
