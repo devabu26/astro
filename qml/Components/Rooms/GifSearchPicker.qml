@@ -212,17 +212,24 @@ Rectangle {
     function searchTerms(query) {
         var words = normaliseSearchText(query).split(" ")
         var terms = []
-        // Ignore grammatical filler and generic media words. They should
-        // not make a relevant title fail simply because it omits "GIF".
+        // Ignore only grammatical filler. Words such as "animated",
+        // "image", or "gif" can be intentional parts of a user's query.
         var ignored = ["a", "an", "the", "and", "or", "but", "for", "with",
                        "from", "that", "this", "are", "you", "in", "on",
-                       "at", "of", "to", "by", "is", "it", "gif", "gifs",
-                       "animated", "animation", "image", "images", "picture",
-                       "pictures"]
+                       "at", "of", "to", "by", "is", "it"]
         for (var i = 0; i < words.length; ++i) {
-            if (words[i].length > 1 && ignored.indexOf(words[i]) < 0 &&
-                    terms.indexOf(words[i]) < 0)
-                terms.push(words[i])
+            var term = words[i]
+            if ((term.length > 1 || /^[0-9]+$/.test(term)) &&
+                    ignored.indexOf(term) < 0 && terms.indexOf(term) < 0)
+                terms.push(term)
+        }
+        // Preserve a query made entirely from normally ignored words rather
+        // than turning it into an empty search.
+        if (terms.length === 0) {
+            for (var j = 0; j < words.length; ++j) {
+                if (words[j] !== "" && terms.indexOf(words[j]) < 0)
+                    terms.push(words[j])
+            }
         }
         return terms
     }
@@ -600,10 +607,23 @@ Rectangle {
     }
 
     function requestInternetArchive(query, serial) {
+        // Use fielded Lucene clauses instead of Archive's broad default
+        // full-text search. Boost the exact title phrase, then require every
+        // meaningful term in title, subject, or description. The same strict
+        // scorer below validates the returned metadata before adding files.
+        var phrase = normaliseSearchText(query)
+        var terms = searchTerms(query)
+        if (phrase === "" || terms.length === 0) {
+            finishInternetArchive(serial, false, "")
+            return
+        }
+        var allTerms = terms.join(" AND ")
+        var searchQuery = '(title:"' + phrase + '"^8 OR ' +
+                          'title:(' + allTerms + ')^4 OR ' +
+                          'subject:(' + allTerms + ')^2 OR ' +
+                          'description:(' + allTerms + ')) AND format:GIF'
         // Keep metadata fan-out small: Archive records can be large and their
         // JSON parsing happens on the UI thread in this Qt/QML client.
-        var searchTerms = String(query).replace(/"/g, " ").trim()
-        var searchQuery = searchTerms + " AND format:GIF"
         var url = "https://archive.org/advancedsearch.php?q=" +
                   encodeURIComponent(searchQuery) +
                   "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject" +
