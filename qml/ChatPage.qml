@@ -66,6 +66,9 @@ Item {
     property string storageResult: ""
 
     property bool roomsLoading: false
+    // True only after the authoritative initial Matrix room snapshot has
+    // been applied to the model, including all paced UI batches.
+    property bool initialRoomPopulationComplete: false
     property bool moreMenuVisible: false
     property bool sortMenuVisible: false
     property bool inviteDialogVisible: false
@@ -118,6 +121,7 @@ Item {
         pendingRoomIndex = 0
         pendingRoomResponseFinished = false
         pendingRoomIds = []
+        initialRoomPopulationComplete = false
         roomModel.clear()
         selectedRoomId = ""
         selectedRoom = "Welcome to Astro"
@@ -462,6 +466,7 @@ function populateRoomBatch() {
                 roomModel.remove(i)
         }
         roomNavigator.rebuild()
+        root.initialRoomPopulationComplete = true
         root.stopRoomLoading()
     }
 
@@ -477,10 +482,15 @@ function loadRooms(json, finished) {
 
         if (!data || !Array.isArray(data.rooms)) {
             console.log("ASTRO: Invalid Matrix rooms response")
-            if (finished)
+            if (finished) {
+                root.initialRoomPopulationComplete = true
                 root.stopRoomLoading()
+            }
             return
         }
+
+        if (finished)
+            root.initialRoomPopulationComplete = false
 
         // A fresh snapshot supersedes any older entries not yet applied.
         roomPopulationTimer.stop()
@@ -502,8 +512,10 @@ function loadRooms(json, finished) {
 
     } catch (error) {
         console.log("ASTRO: Could not parse Matrix rooms:", error)
-        if (finished)
+        if (finished) {
+            root.initialRoomPopulationComplete = true
             root.stopRoomLoading()
+        }
     }
 }
 
