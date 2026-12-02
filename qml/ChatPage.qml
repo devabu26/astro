@@ -1723,7 +1723,12 @@ function loadRooms(json, finished) {
                     height: parent.height
                     color: resizeMouseArea.containsMouse || resizeMouseArea.pressed
                            ? (root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA")
-                           : (root.themeManager ? root.themeManager.values["navigation.border"] : "#405363")
+                           : (root.themeManager && root.themeManager.values &&
+                              root.themeManager.values["navigation.border"]
+                              ? root.themeManager.values["navigation.border"]
+                              : (root.themeManager && root.themeManager.values &&
+                                 root.themeManager.values["navigation.separator"]
+                                 ? root.themeManager.values["navigation.separator"] : "#405363"))
                     opacity: resizeMouseArea.containsMouse || resizeMouseArea.pressed ? 0.95 : 0.55
                     radius: width / 2
                 }
