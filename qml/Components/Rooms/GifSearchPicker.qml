@@ -252,9 +252,9 @@ Rectangle {
     // content[].text instead of structuredContent. Convert its numbered GIF
     // entries into the same result shape used by the other providers.
     function parseMcpTextResults(report) {
-        var body = String(report || "").replace(/\\r/g, "")
+        var body = String(report || "").replace(/\r/g, "")
         var headings = []
-        var headingPattern = /^\\s*\\d+\\.\\s+\\*\\*(.+?)\\*\\*\\s*$/gm
+        var headingPattern = /^\s*\d+\.\s+\*\*(.+?)\*\*\s*$/gm
         var match
         while ((match = headingPattern.exec(body)) !== null)
             headings.push({ "title": match[1].trim(), "start": match.index,
@@ -274,18 +274,18 @@ Rectangle {
 
             var gifUrl = fieldValue("GIF")
             var previewUrl = fieldValue("Preview")
-            var mediaMatch = /https?:\\/\\/[^\\s)<>]+/i.exec(gifUrl)
+            var mediaMatch = /https?:\/\/[^\s)<>]+/i.exec(gifUrl)
             if (!mediaMatch)
                 continue
             gifUrl = mediaMatch[0].replace(/[.,;]+$/, "")
-            var previewMatch = /https?:\\/\\/[^\\s)<>]+/i.exec(previewUrl)
+            var previewMatch = /https?:\/\/[^\s)<>]+/i.exec(previewUrl)
             previewUrl = previewMatch ? previewMatch[0].replace(/[.,;]+$/, "") : ""
 
-            var details = block.match(/^\\s*[-*]\\s*(\\d+)\\s*[×x]\\s*(\\d+).*?(\\d+)\\s*frames?/im)
+            var details = block.match(/^\s*[-*]\s*(\d+)\s*[×x]\s*(\d+).*?(\d+)\s*frames?/im)
             var licenseLine = fieldValue("License")
-            var licenseUrlMatch = /\\((https?:\\/\\/[^)]+)\\)/i.exec(licenseLine)
-            var licenseName = licenseLine.replace(/\\s*\\(https?:\\/\\/[^)]+\\)/i, "")
-                                         .replace(/\\s*\\([^)]*required[^)]*\\)/i, "")
+            var licenseUrlMatch = /\((https?:\/\/[^)]+)\)/i.exec(licenseLine)
+            var licenseName = licenseLine.replace(/\s*\(https?:\/\/[^)]+\)/i, "")
+                                         .replace(/\s*\([^)]*required[^)]*\)/i, "")
                                          .trim()
             var attribution = fieldValue("Attribution")
             var pageUrl = fieldValue("Page") || fieldValue("Source page") ||
