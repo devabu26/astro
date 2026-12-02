@@ -204,13 +204,6 @@ Contributions, bug reports and testing feedback are welcome. Please fork! I am n
 
 Please check the existing repository issues and discussions before opening a new report.
 
-## License
-
-Astro is free software released under the **GNU General Public License v3.0 or later**.
-
-Copyright © 2026 Marc D.B. (madabu).
-
-See the [GNU GPL v3.0](https://www.gnu.org/licenses/gpl-3.0.html) for the full license terms.
 ## Third-party notices
 
 Astro's application source is licensed under the **GNU General Public License
@@ -219,3 +212,10 @@ synonym data retain their own licences and copyright notices. See
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for attribution, source
 information and links to the complete notices included in `assets/`.
 
+## License
+
+Astro is free software released under the **GNU General Public License v3.0 or later**.
+
+Copyright © 2026 Marc D.B. (madabu).
+
+See the [GNU GPL v3.0](https://www.gnu.org/licenses/gpl-3.0.html) for the full license terms.
