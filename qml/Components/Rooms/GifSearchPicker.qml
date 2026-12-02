@@ -33,6 +33,7 @@ Rectangle {
     property int visibleResultLimit: 20
     property string openverseNextUrl: ""
     property bool loadingMoreResults: false
+    property int paginationPendingProviders: 0
 
     // Keep the complete ranked result set separate from the small model bound
     // to GridView. Delegates (and their images/decoders) are created only for
@@ -48,12 +49,25 @@ Rectangle {
     }
 
     function finishAdditionalResultsPage() {
-        loadingMoreResults = false
         var nextLimit = Math.min(allResultsModel.count,
                                  visibleResultLimit + resultPageSize)
         if (nextLimit > visibleResultLimit) {
             visibleResultLimit = nextLimit
             rebuildVisibleResults()
+        }
+        loadingMoreResults = false
+    }
+
+    function finishPaginationProvider(providerName) {
+        if (!loadingMoreResults)
+            return
+        paginationPendingProviders = Math.max(0, paginationPendingProviders - 1)
+        console.log("[AstroGIF] Pagination provider finished:", providerName,
+                    "remaining:", paginationPendingProviders)
+        if (paginationPendingProviders === 0) {
+            console.log("[AstroGIF] All provider pages merged:",
+                        allResultsModel.count, "combined results")
+            finishAdditionalResultsPage()
         }
     }
 
@@ -64,6 +78,7 @@ Rectangle {
         if (gifGrid.contentY + gifGrid.height <
                 gifGrid.contentHeight - Math.max(1, gifGrid.cellHeight * 0.75))
             return
+
         if (allResultsModel.count > resultsModel.count) {
             visibleResultLimit = Math.min(allResultsModel.count,
                                            visibleResultLimit + resultPageSize)
@@ -72,24 +87,37 @@ Rectangle {
                         resultsModel.count, "of", allResultsModel.count)
             return
         }
-        if (openverseNextUrl !== "") {
-            loadingMoreResults = true
-            requestOpenverse(currentSearchQuery, requestSerial, openverseNextUrl)
-            return
-        }
-        if (iaNextPage > 0) {
-            loadingMoreResults = true
-            iaPaginationActive = true
-            requestInternetArchive(currentSearchQuery, requestSerial, iaNextPage)
-            return
-        }
+
         var cursorKeys = []
         for (var cursorKey in fediverseNextCursors) {
             if (fediverseNextCursors[cursorKey])
                 cursorKeys.push(cursorKey)
         }
-        if (cursorKeys.length > 0) {
-            loadingMoreResults = true
+        var loadOpenverse = openverseNextUrl !== ""
+        var loadArchive = iaNextPage > 0
+        var loadFediverse = cursorKeys.length > 0
+        var providerCount = (loadOpenverse ? 1 : 0) +
+                            (loadArchive ? 1 : 0) +
+                            (loadFediverse ? 1 : 0)
+        if (providerCount === 0)
+            return
+
+        loadingMoreResults = true
+        paginationPendingProviders = providerCount
+        console.log("[AstroGIF] Loading next pages from", providerCount,
+                    "providers in parallel")
+
+        // Start all available providers without waiting for another scroll
+        // event. Their normal result insertion path merges and re-ranks items.
+        if (loadOpenverse)
+            requestOpenverse(currentSearchQuery, requestSerial, openverseNextUrl)
+
+        if (loadArchive) {
+            iaPaginationActive = true
+            requestInternetArchive(currentSearchQuery, requestSerial, iaNextPage)
+        }
+
+        if (loadFediverse) {
             fediversePaginationActive = true
             fediversePendingRequests = cursorKeys.length
             fediverseTotalRequests = cursorKeys.length
@@ -671,7 +699,7 @@ Rectangle {
         }
         if (iaPaginationActive) {
             iaPaginationActive = false
-            finishAdditionalResultsPage()
+            finishPaginationProvider("Internet Archive")
             return
         }
         pendingSourceRequests--
@@ -1052,7 +1080,7 @@ Rectangle {
         if (fediversePendingRequests <= 0) {
             if (fediversePaginationActive) {
                 fediversePaginationActive = false
-                finishAdditionalResultsPage()
+                finishPaginationProvider("Fediverse")
                 return
             }
             if (fediverseFailedRequests >= fediverseTotalRequests)
@@ -1295,8 +1323,7 @@ Rectangle {
     function finishOpenverseRequest(serial, xhr, isPagination) {
         if (serial !== requestSerial)
             return
-        if (isPagination)
-            loadingMoreResults = false
+        // Pagination completion is coordinated across every provider below.
 
         var contentType = ""
         try {
@@ -1393,7 +1420,7 @@ Rectangle {
                 }
             }
         } else {
-            finishAdditionalResultsPage()
+            finishPaginationProvider("Openverse")
         }
     }
 
@@ -1510,6 +1537,7 @@ Rectangle {
         visibleResultLimit = resultPageSize
         openverseNextUrl = ""
         loadingMoreResults = false
+        paginationPendingProviders = 0
         fediverseNextCursors = ({})
         fediversePaginationActive = false
         iaNextPage = 0
