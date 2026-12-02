@@ -1015,9 +1015,11 @@ Rectangle {
         xhr.open("GET", url)
         xhr.timeout = 20000
         xhr.setRequestHeader("Accept", "application/json")
+        var requestFinished = false
         xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
+            if (xhr.readyState !== XMLHttpRequest.DONE || requestFinished)
                 return
+            requestFinished = true
             if (serial !== picker.requestSerial)
                 return
             try {
@@ -1051,12 +1053,16 @@ Rectangle {
             }
         }
         xhr.ontimeout = function() {
-            if (serial === picker.requestSerial)
-                picker.finishInternetArchive(serial, true, "request timed out after 20 seconds")
+            if (requestFinished || serial !== picker.requestSerial)
+                return
+            requestFinished = true
+            picker.finishInternetArchive(serial, true, "request timed out after 20 seconds")
         }
         xhr.onerror = function() {
             if (serial === picker.requestSerial)
-                console.warn("[AstroGIF] Internet Archive search network error; HTTP", xhr.status)
+                console.warn("[AstroGIF] Internet Archive search network error; HTTP",
+                             xhr.status, "response bytes",
+                             String(xhr.responseText || "").length)
         }
         xhr.send()
     }
