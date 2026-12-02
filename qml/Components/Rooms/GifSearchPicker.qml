@@ -757,25 +757,24 @@ Rectangle {
         }
 
         var instances = ["mastodon.social", "mastodon.online"]
-        // Hashtag timelines only find posts that explicitly use a tag.
-        // Also try Mastodon's public v2 search endpoint for the full phrase;
-        // unauthenticated status search is instance/index dependent, but can
-        // still return useful public hashtag matches.
+        // Anonymous Mastodon status full-text search is not available:
+        // v2/search only returns statuses when the request is authenticated.
+        // Public hashtag timelines remain available, so query the first two
+        // meaningful terms independently rather than requiring both tags.
         var tags = terms.slice(0, 2)
-        fediversePendingRequests = instances.length * (tags.length + 1)
+        fediversePendingRequests = instances.length * tags.length
         fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
 
         for (var i = 0; i < instances.length; ++i) {
-            requestFediverseInstance(query, serial, instances[i], "", "", true)
             for (var j = 0; j < tags.length; ++j)
-                requestFediverseInstance(query, serial, instances[i], tags[j], "", false)
+                requestFediverseInstance(query, serial, instances[i], tags[j], "")
         }
     }
 
     // Keep each request's instance and XHR in its own function scope; QML's
     // JavaScript engine otherwise shares loop variables between callbacks.
-    function requestFediverseInstance(query, serial, instance, tag, extraTags, fullTextSearch) {
+    function requestFediverseInstance(query, serial, instance, tag, extraTags) {
         var cooldownUntil = Number(fediverseCooldownUntil[instance] || 0)
         if (Date.now() < cooldownUntil) {
             console.log("[AstroGIF] Skipping Fediverse request to", instance,
@@ -789,14 +788,9 @@ Rectangle {
 
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        var url = "https://" + instance
-        if (fullTextSearch) {
-            url += "/api/v2/search?q=" + encodeURIComponent(query) +
-                   "&type=statuses&limit=20"
-        } else {
-            url += "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                   "?only_media=true&limit=20" + extraTags
-        }
+        var url = "https://" + instance +
+                  "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
+                  "?only_media=true&limit=20" + extraTags
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
@@ -889,8 +883,7 @@ Rectangle {
             return
 
         updateFediverseRateLimit(instance, xhr)
-        console.log("[AstroGIF] Fediverse", instance,
-                    fullTextSearch ? "full-text search" : "tag " + tag,
+        console.log("[AstroGIF] Fediverse", instance, "tag", tag,
                     "HTTP", xhr.status,
                     "response bytes", String(xhr.responseText || "").length)
 
@@ -1028,8 +1021,7 @@ Rectangle {
                         })
                     }
                 }
-                console.log("[AstroGIF] Fediverse", instance,
-                            fullTextSearch ? "full-text search" : "tag " + tag,
+                console.log("[AstroGIF] Fediverse", instance, "tag", tag,
                             "statuses", statuses.length,
                             "new media results", resultsModel.count - acceptedBefore,
                             "skipped private", skippedPrivate,
