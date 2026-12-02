@@ -1343,9 +1343,13 @@ Rectangle {
                         var attachment = attachments[j]
                         if (!attachment)
                             continue
+                        // Prefer the URL served by the instance being queried.
+                        // remote_url can point at an origin host that serves a web
+                        // page or blocks hotlinking; url is Mastodon's local media
+                        // proxy and is normally the reliable downloadable asset.
                         var candidates = [
-                            normaliseMediaUrl(attachment.remote_url || ""),
-                            normaliseMediaUrl(attachment.url || "")
+                            normaliseMediaUrl(attachment.url || ""),
+                            normaliseMediaUrl(attachment.remote_url || "")
                         ]
                         var attachmentType = String(attachment.type || "").toLowerCase()
                         var attachmentMime = String(
