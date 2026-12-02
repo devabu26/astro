@@ -873,6 +873,11 @@ Rectangle {
         var score = relevanceScore(currentSearchQuery,
                                    item.rankTitle || item.title,
                                    item.description || "", item.tags || "")
+        // Synonym and inflection queries can legitimately find a post whose
+        // metadata does not repeat the original wording. Keep those matches,
+        // but rank them below results that match the user's actual terms.
+        if (score <= 0 && item.expandedSearch === true)
+            score = 3000
         if (score <= 0) {
             console.log("[AstroGIF] Rejected weak search match:",
                         item.provider, item.title || "")
@@ -1818,6 +1823,8 @@ Rectangle {
                         "title": title,
                         "description": description,
                         "tags": tags,
+                        "expandedSearch": normaliseSearchText(query) !==
+                                          normaliseSearchText(currentSearchQuery),
                         // Score against the actual post title and metadata.
                         // Using the variant query here makes synonym-discovered
                         // posts look like exact title matches and hides relevance.
