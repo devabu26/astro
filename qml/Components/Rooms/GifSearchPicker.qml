@@ -1649,6 +1649,12 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseShitpostsEnabled !== false)
             memeCommunities.push("lemmyshitpost")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseMicroblogMemesEnabled !== false)
+            memeCommunities.push("microblogmemes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseFunnyEnabled !== false)
+            memeCommunities.push("funny")
         var threadiverseVariants = threadiverseQueryVariants(query)
         var threadiverseTargets = memeCommunities.length * 2
         // The original query is also paginated; alternate inflections are
