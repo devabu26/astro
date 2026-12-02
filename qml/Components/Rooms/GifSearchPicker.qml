@@ -1818,7 +1818,10 @@ Rectangle {
                         "title": title,
                         "description": description,
                         "tags": tags,
-                        "rankTitle": query,
+                        // Score against the actual post title and metadata.
+                        // Using the variant query here makes synonym-discovered
+                        // posts look like exact title matches and hides relevance.
+                        "rankTitle": title,
                         "attribution": attribution,
                         "license": "Licence not specified",
                         "licenseUrl": "",
