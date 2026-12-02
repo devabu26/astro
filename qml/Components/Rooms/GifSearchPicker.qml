@@ -416,6 +416,20 @@ Rectangle {
         return key !== "" && failedPreviewUrls[key] === true
     }
 
+    // Keep Wikimedia's thumbnail host from receiving a burst of requests.
+    // Only the first two Wikimedia results in the active preview window are
+    // allowed to load; scrolling naturally advances the window to later items.
+    function wikimediaPreviewAllowed(index) {
+        var model = showingRecent ? recentModel : resultsModel
+        var start = previewWindowStart
+        var preceding = 0
+        for (var i = start; i < index && i < model.count; ++i) {
+            if (String(model.get(i).provider || "") === "Wikimedia Commons")
+                preceding++
+        }
+        return preceding < 2
+    }
+
     function rememberFailedPreviewUrl(url, provider, reason) {
         var key = String(url || "")
         if (key === "" || failedPreviewUrls[key] === true)
@@ -2197,9 +2211,14 @@ Rectangle {
                 id: gifResult
                 property bool animatedPreviewFailed: false
                 property bool thumbnailFailed: false
-                property string previewUrlForTile: String(preview || "")
                 property string mediaUrlForTile: String(url || "")
                 property string previewProvider: String(provider || "")
+                // Openverse's API thumbnail endpoint is returning HTTP 403 on
+                // some networks. Its result URL is the actual media URL, so use
+                // that directly rather than issuing a doomed /thumb/ request.
+                property string previewUrlForTile:
+                    previewProvider === "Openverse"
+                    ? mediaUrlForTile : String(preview || "")
                 // Reset fallback state if a delegate is reused for another item.
                 onPreviewUrlForTileChanged: thumbnailFailed = false
                 onMediaUrlForTileChanged: {
@@ -2213,7 +2232,9 @@ Rectangle {
                 // alive, while this window bounds simultaneous animated decoders.
                 // All preview work stops when the picker is hidden.
                 property bool previewEligible: picker.visible &&
-                    index >= picker.previewWindowStart && index < picker.previewWindowStart + 8
+                    index >= picker.previewWindowStart && index < picker.previewWindowStart + 8 &&
+                    (previewProvider !== "Wikimedia Commons" ||
+                     picker.wikimediaPreviewAllowed(index))
                 property bool previewActive: previewEligible
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
