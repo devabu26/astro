@@ -841,7 +841,6 @@ Rectangle {
                         // from the actual GIF. Keep that thumbnail visible
                         // until the animated image has genuinely loaded.
                         source: previewFailed ? url : preview
-                        sourceSize.width: width
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
@@ -870,7 +869,6 @@ Rectangle {
                         // image that cannot be played as an animation.
                         source: provider === "Openverse" || !gifResult.previewActive
                                 ? "" : url
-                        sourceSize.width: width
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: false
