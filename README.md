@@ -195,10 +195,13 @@ Astro is free and open source, and some of its features are made possible by org
 | [Creative Commons](https://creativecommons.org/) | Maintains Openverse, which helps us discover openly licensed media. | [Support Creative Commons](https://creativecommons.org/support/) |
 | [Internet Archive](https://archive.org/) | Operates GifCities, whose archived GeoCities GIFs are searchable in Astro. | [Donate to the Internet Archive](https://archive.org/donate) |
 | [Matrix.org Foundation](https://matrix.org/foundation/) | Stewards the Matrix protocol that powers Astro's messaging. | [Support Matrix](https://matrix.org/support/) |
+| [Mastodon](https://joinmastodon.org/) | Public hashtag searches help discover GIF posts across the federated social web. | [Donate to Mastodon](https://joinmastodon.org/donate) |
+| [Lemmy](https://join-lemmy.org/) | Community and post search powers reaction-GIF, GIF, meme and humour community discovery. | [Support Lemmy development](https://join-lemmy.org/donate) |
+| [PieFed](https://piefed.social/) | Adds another federated community network for finding GIFs, reactions and memes. | [Donate to PieFed](https://piefed.nl/donate) |
 
-These links go to the organisations' own support or donation pages. Donations are optional and go directly to the named organisation; Astro does not collect, process, or receive any portion of them. There is no sponsorship or endorsement implied.
+These links lead to the projects' own support or donation pages. Donations are optional and go directly to the named project or organisation; Astro does not collect, process, or receive any portion of them. Astro is independent, and listing a project here does not imply sponsorship, partnership or endorsement.
 
-Some supporting infrastructure currently used by Astro is provided on free tiers or by community-run services. We have not included donation links for those services where there is no verified official donation route. You can also support these projects by contributing code, reporting issues, sharing their work, or helping improve their documentation.
+Astro searches public content from federated services. The Mastodon, Lemmy and PieFed servers used for discovery are independently operated by their administrators; donations to the software projects above do not necessarily fund those individual servers. We have not added donation links for individual instances or community moderators because their support arrangements vary. You can also help by contributing code, reporting issues, sharing projects, or improving documentation.
 
 ## Contributing
 
