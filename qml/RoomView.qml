@@ -721,17 +721,31 @@ Item {
         var sameVideo = root.activeVideoKey === requestKey &&
                         root.activeVideoOwner === owner
 
-        // Resuming the same video does not require a new renderer.
+        // Resuming an in-progress video can reuse its renderer. After
+        // EndOfMedia, however, Ubuntu Touch's MediaHub tears down the
+        // underlying video sink. Recreate the player/output session rather
+        // than seeking and immediately replaying the completed player.
         if (sameVideo &&
                 root.roomSharedVideoOutput &&
                 root.roomSharedVideoPlayer &&
                 root.roomSharedVideoPlayer.source.toString() === fileUrl) {
-            root.positionSharedVideoOutput(outputHost, false)
             root.activeVideoOutputHost = outputHost
 
-            if (root.roomSharedVideoPlayer.status === MediaPlayer.EndOfMedia)
-                root.roomSharedVideoPlayer.seek(0)
+            if (root.roomSharedVideoPlayer.status === MediaPlayer.EndOfMedia) {
+                sharedVideoOutputRecreateTimer.stop()
 
+                root.roomSharedVideoOutput.visible = false
+                root.pendingSharedVideoKey = requestKey
+                root.pendingSharedVideoUrl = fileUrl
+                root.pendingSharedVideoHost = outputHost
+                root.pendingSharedVideoOwner = owner
+                sharedVideoOutputRecreateTimer.start()
+                console.log("[AstroVideoDiag] recreating completed playback session",
+                            "requestKey:", requestKey)
+                return
+            }
+
+            root.positionSharedVideoOutput(outputHost, false)
             root.roomSharedVideoPlayer.play()
             return
         }
