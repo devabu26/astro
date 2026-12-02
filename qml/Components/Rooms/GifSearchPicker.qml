@@ -38,10 +38,23 @@ Rectangle {
     // to GridView. Delegates (and their images/decoders) are created only for
     // the first page until the user scrolls to the end.
     function rebuildVisibleResults() {
+        var previousContentY = gifGrid.contentY
         resultsModel.clear()
         var count = Math.min(allResultsModel.count, visibleResultLimit)
         for (var i = 0; i < count; ++i)
             resultsModel.append(allResultsModel.get(i))
+        if (previousContentY > 0)
+            gifGrid.contentY = previousContentY
+    }
+
+    function finishAdditionalResultsPage() {
+        loadingMoreResults = false
+        var nextLimit = Math.min(allResultsModel.count,
+                                 visibleResultLimit + resultPageSize)
+        if (nextLimit > visibleResultLimit) {
+            visibleResultLimit = nextLimit
+            rebuildVisibleResults()
+        }
     }
 
     function maybeLoadMoreResults() {
@@ -658,7 +671,7 @@ Rectangle {
         }
         if (iaPaginationActive) {
             iaPaginationActive = false
-            loadingMoreResults = false
+            finishAdditionalResultsPage()
             return
         }
         pendingSourceRequests--
@@ -1039,7 +1052,7 @@ Rectangle {
         if (fediversePendingRequests <= 0) {
             if (fediversePaginationActive) {
                 fediversePaginationActive = false
-                loadingMoreResults = false
+                finishAdditionalResultsPage()
                 return
             }
             if (fediverseFailedRequests >= fediverseTotalRequests)
@@ -1379,6 +1392,8 @@ Rectangle {
                     errorText = "Some results could not be loaded; showing the available GIFs."
                 }
             }
+        } else {
+            finishAdditionalResultsPage()
         }
     }
 
