@@ -2807,6 +2807,7 @@ Rectangle {
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             cache: false
+                            loops: Animation.Infinite
                             playing: gifResult.previewActive && status === AnimatedImage.Ready
                             visible: gifResult.previewActive && previewReady
                             onStatusChanged: {
