@@ -238,6 +238,68 @@ Rectangle {
         return line
     }
 
+    // The MCP bridge may return a human-readable Markdown report inside
+    // content[].text instead of structuredContent. Convert its numbered GIF
+    // entries into the same result shape used by the other providers.
+    function parseMcpTextResults(report) {
+        var body = String(report || "").replace(/\\r/g, "")
+        var headings = []
+        var headingPattern = /^\\s*\\d+\\.\\s+\\*\\*(.+?)\\*\\*\\s*$/gm
+        var match
+        while ((match = headingPattern.exec(body)) !== null)
+            headings.push({ "title": match[1].trim(), "start": match.index,
+                            "end": headingPattern.lastIndex })
+
+        var results = []
+        for (var i = 0; i < headings.length; ++i) {
+            var blockEnd = i + 1 < headings.length
+                           ? headings[i + 1].start : body.length
+            var block = body.substring(headings[i].end, blockEnd)
+            function fieldValue(label) {
+                var expression = new RegExp("^\\s*[-*]\\s*" + label +
+                                             "\\s*:\\s*(.+?)\\s*$", "im")
+                var found = expression.exec(block)
+                return found && found[1] ? found[1].trim() : ""
+            }
+
+            var gifUrl = fieldValue("GIF")
+            var previewUrl = fieldValue("Preview")
+            var mediaMatch = /https?:\\/\\/[^\\s)<>]+/i.exec(gifUrl)
+            if (!mediaMatch)
+                continue
+            gifUrl = mediaMatch[0].replace(/[.,;]+$/, "")
+            var previewMatch = /https?:\\/\\/[^\\s)<>]+/i.exec(previewUrl)
+            previewUrl = previewMatch ? previewMatch[0].replace(/[.,;]+$/, "") : ""
+
+            var details = block.match(/^\\s*[-*]\\s*(\\d+)\\s*[×x]\\s*(\\d+).*?(\\d+)\\s*frames?/im)
+            var licenseLine = fieldValue("License")
+            var licenseUrlMatch = /\\((https?:\\/\\/[^)]+)\\)/i.exec(licenseLine)
+            var licenseName = licenseLine.replace(/\\s*\\(https?:\\/\\/[^)]+\\)/i, "")
+                                         .replace(/\\s*\\([^)]*required[^)]*\\)/i, "")
+                                         .trim()
+            var attribution = fieldValue("Attribution")
+            var pageUrl = fieldValue("Page") || fieldValue("Source page") ||
+                          fieldValue("Landing page")
+            var sourceLine = fieldValue("Source")
+            var sourceName = sourceLine || "GIF search"
+
+            results.push({
+                "url": gifUrl,
+                "previewUrl": previewUrl,
+                "title": headings[i].title || "Animated GIF",
+                "description": "",
+                "source": sourceName,
+                "provider": sourceName,
+                "license": licenseName || "Licence details",
+                "licenseUrl": licenseUrlMatch ? licenseUrlMatch[1] : "",
+                "attribution": attribution,
+                "pageUrl": pageUrl,
+                "frameCount": details ? Number(details[3]) : 0
+            })
+        }
+        return results.length ? { "results": results } : null
+    }
+
     function parseMcpPayload(payload) {
         if (!payload)
             throw new Error("Empty MCP response")
@@ -261,13 +323,20 @@ Rectangle {
                 var start = text.indexOf("{")
                 var end = text.lastIndexOf("}")
                 if (start >= 0 && end > start) {
-                    var parsed = JSON.parse(text.substring(start, end + 1))
-                    if (parsed && parsed.results)
-                        return parsed
+                    try {
+                        var parsed = JSON.parse(text.substring(start, end + 1))
+                        if (parsed && parsed.results)
+                            return parsed
+                    } catch (jsonError) {
+                        // This is often a Markdown report, not embedded JSON.
+                    }
                 }
+                var textResults = parseMcpTextResults(text)
+                if (textResults)
+                    return textResults
             }
         }
-        throw new Error("MCP response did not contain structured GIF results")
+        throw new Error("MCP response did not contain structured or readable GIF results")
     }
 
     // Streamable HTTP servers may answer with JSON or Server-Sent Events.
