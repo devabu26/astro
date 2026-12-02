@@ -1139,8 +1139,6 @@ Rectangle {
         var instances = [
             "mastodon.social",
             "mastodon.online",
-            "mstdn.social",
-            "mas.to",
             "fosstodon.org"
         ]
         // Anonymous status full-text search requires authentication on
@@ -1770,7 +1768,7 @@ Rectangle {
                 width: parent.width - recentButton.width - units.gu(1)
                 anchors.verticalCenter: parent.verticalCenter
                 text: picker.showingRecent ? "Recently used GIFs" : "Find a GIF"
-                color: picker.pickerColor("emoji.primary_text", "white")"
+                color: picker.pickerColor("emoji.primary_text", "white")
                 font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 font.bold: true
                 font.pixelSize: units.gu(1.8)
@@ -1780,7 +1778,7 @@ Rectangle {
                 width: units.gu(9)
                 height: parent.height
                 text: picker.showingRecent ? "Search" : "Recent (" + recentModel.count + ")"
-                color: picker.pickerColor("emoji.selected_text", "#FFFFFF")"
+                color: picker.pickerColor("emoji.selected_text", "#FFFFFF")
                 font.pixelSize: units.gu(1.2)
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
@@ -1810,7 +1808,7 @@ Rectangle {
             height: units.gu(4)
             visible: !picker.showingRecent
             radius: units.gu(1)
-            color: picker.pickerColor("emoji.surface", "#263744")"
+            color: picker.pickerColor("emoji.surface", "#263744")
             Row {
                 anchors.fill: parent
                 anchors.margins: units.gu(0.7)
@@ -1819,7 +1817,7 @@ Rectangle {
                     id: searchInput
                     width: parent.width - searchButton.width - units.gu(0.5)
                     height: parent.height
-                    color: picker.pickerColor("emoji.primary_text", "white")"
+                    color: picker.pickerColor("emoji.primary_text", "white")
                     font.pixelSize: units.gu(1.6)
                     verticalAlignment: TextInput.AlignVCenter
                     clip: true
@@ -1855,7 +1853,7 @@ Rectangle {
                     Text {
                         anchors.fill: parent
                         text: "Search GIFs"
-                        color: picker.pickerColor("emoji.muted_text", "#91A5B3")"
+                        color: picker.pickerColor("emoji.muted_text", "#91A5B3")
                         font.pixelSize: units.gu(1.5)
                         verticalAlignment: Text.AlignVCenter
                         visible: searchInput.text.length === 0 && !searchInput.inputMethodComposing
@@ -1866,7 +1864,7 @@ Rectangle {
                     width: units.gu(5)
                     height: parent.height
                     radius: units.gu(0.8)
-                    color: picker.pickerColor("emoji.selected_background", "#315F78")"
+                    color: picker.pickerColor("emoji.selected_background", "#315F78")
                     Text {
                         anchors.centerIn: parent
                         text: "⌕"
@@ -1896,7 +1894,7 @@ Rectangle {
                      (picker.errorText !== "" ? picker.errorText :
                       "Results from your enabled GIF sources appear together."))
             color: picker.errorText !== ""
-                   ? (picker.pickerColor("components.warning", "#E7B45A")")
+                   ? (picker.pickerColor("components.warning", "#E7B45A"))
                    : (picker.pickerColor("emoji.secondary_text", "#A9BAC6"))
             font.pixelSize: units.gu(1.25)
             wrapMode: Text.WordWrap
@@ -1932,12 +1930,12 @@ Rectangle {
                 property int firstVisibleRow: Math.max(0,
                     Math.floor(gifGrid.contentY / gifGrid.cellHeight))
                 property bool previewEligible: tileVisible &&
-                    index >= firstVisibleRow * 2 && index < firstVisibleRow * 2 + 4
+                    index >= firstVisibleRow * 2 && index < firstVisibleRow * 2 + 2
                 property bool previewActive: previewEligible
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
                 radius: units.gu(1)
-                color: picker.pickerColor("emoji.surface", "#263744")"
+                color: picker.pickerColor("emoji.surface", "#263744")
                 clip: true
                 // Do not create a Qt Multimedia service for ordinary GIFs
                 // or off-screen tiles. Only instantiate a player for a visible
@@ -1999,7 +1997,7 @@ Rectangle {
                             id: gifPreview
                             property bool previewReady: false
                             anchors.fill: parent
-                            source: gifResult.previewActive && mediaKind !== "video" && provider !== "Openverse" ? url : ""
+                            source: gifResult.previewActive && mediaKind !== "video" && provider !== "Openverse" && provider !== "Wikimedia Commons" ? url : ""
                             onSourceChanged: previewReady = false
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
@@ -2027,7 +2025,7 @@ Rectangle {
                         width: parent.width - units.gu(1)
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: title
-                        color: picker.pickerColor("emoji.primary_text", "white")"
+                        color: picker.pickerColor("emoji.primary_text", "white")
                         font.pixelSize: units.gu(1.2)
                         elide: Text.ElideRight
                     }
