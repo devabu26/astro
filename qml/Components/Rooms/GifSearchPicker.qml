@@ -35,6 +35,7 @@ Rectangle {
     signal gifSelected(string url, string title, string attribution, string mediaKind)
     signal dismissed()
     property bool showingRecent: false
+    property bool showingFavourites: false
     property int resultPageSize: 40
     property int visibleResultLimit: 40
     // Keep each pagination round as a separate ranked batch so later pages
@@ -214,6 +215,78 @@ Rectangle {
         for (var j = 0; j < history.length; ++j)
             recentModel.append(history[j])
         gifHistorySettings.recentGifsJson = JSON.stringify(history)
+    }
+
+    function loadFavouriteGifs() {
+        favouriteModel.clear()
+        try {
+            var saved = JSON.parse(gifFavouriteSettings.favouriteGifsJson || "[]")
+            if (!saved || !saved.length)
+                return
+            for (var i = 0; i < saved.length; ++i)
+                favouriteModel.append(saved[i])
+        } catch (e) {
+            console.warn("[AstroGIF] Could not read favourite GIFs:", String(e))
+            gifFavouriteSettings.favouriteGifsJson = "[]"
+        }
+    }
+
+    function isFavouriteGif(url) {
+        var key = String(url || "")
+        if (key === "")
+            return false
+        for (var i = 0; i < favouriteModel.count; ++i) {
+            if (String(favouriteModel.get(i).url || "") === key)
+                return true
+        }
+        return false
+    }
+
+    function toggleFavouriteGif(item) {
+        var entry = {
+            "url": String(item.url || ""),
+            "preview": String(item.preview || item.url || ""),
+            "title": String(item.title || "Animated GIF"),
+            "attribution": String(item.attribution || ""),
+            "license": String(item.license || "Licence details"),
+            "licenseUrl": String(item.licenseUrl || ""),
+            "pageUrl": String(item.pageUrl || ""),
+            "provider": String(item.provider || "GIF"),
+            "mediaKind": String(item.mediaKind || "gif"),
+            "frameCount": Number(item.frameCount || 0)
+        }
+        if (entry.url === "")
+            return false
+
+        var favourites = []
+        var found = false
+        for (var i = 0; i < favouriteModel.count; ++i) {
+            var existing = favouriteModel.get(i)
+            if (String(existing.url || "") === entry.url) {
+                found = true
+                continue
+            }
+            favourites.push({
+                "url": existing.url,
+                "preview": existing.preview,
+                "title": existing.title,
+                "attribution": existing.attribution,
+                "license": existing.license,
+                "licenseUrl": existing.licenseUrl,
+                "pageUrl": existing.pageUrl,
+                "provider": existing.provider,
+                "mediaKind": existing.mediaKind || "gif",
+                "frameCount": existing.frameCount
+            })
+        }
+        if (!found)
+            favourites.unshift(entry)
+
+        favouriteModel.clear()
+        for (var j = 0; j < favourites.length; ++j)
+            favouriteModel.append(favourites[j])
+        gifFavouriteSettings.favouriteGifsJson = JSON.stringify(favourites)
+        return !found
     }
 
     function selectGif(item) {
@@ -2108,14 +2181,24 @@ Rectangle {
     ListModel { id: allResultsModel }
     ListModel { id: resultsModel }
     ListModel { id: recentModel }
+    ListModel { id: favouriteModel }
 
-    // Persist the picker history independently of the parent page lifetime.
+    // Persist picker history and share favourites with the full-screen media viewer.
     Settings {
         id: gifHistorySettings
         property string recentGifsJson: "[]"
     }
 
-    Component.onCompleted: loadRecentGifs()
+    Settings {
+        id: gifFavouriteSettings
+        category: "AstroGIFs"
+        property string favouriteGifsJson: "[]"
+    }
+
+    Component.onCompleted: {
+        loadRecentGifs()
+        loadFavouriteGifs()
+    }
 
     // A short debounce avoids firing a network request for every keystroke,
     // while still making GIF search feel live as the user types.
@@ -2135,9 +2218,10 @@ Rectangle {
             width: parent.width
             height: units.gu(4)
             Text {
-                width: parent.width - recentButton.width - units.gu(1)
+                width: parent.width - recentButton.width - favouriteButton.width - units.gu(2)
                 anchors.verticalCenter: parent.verticalCenter
-                text: picker.showingRecent ? "Recently used GIFs" : "Find a GIF"
+                text: picker.showingFavourites ? "Favourite GIFs"
+                     : (picker.showingRecent ? "Recently used GIFs" : "Find a GIF")
                 color: picker.pickerColor("emoji.primary_text", "white")
                 font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 font.bold: true
@@ -2147,7 +2231,8 @@ Rectangle {
                 id: recentButton
                 width: units.gu(9)
                 height: parent.height
-                text: picker.showingRecent ? "Search" : "Recent (" + recentModel.count + ")"
+                text: picker.showingFavourites ? "Search"
+                      : (picker.showingRecent ? "Search" : "Recent (" + recentModel.count + ")")
                 color: picker.pickerColor("emoji.selected_text", "#FFFFFF")
                 font.pixelSize: units.gu(1.2)
                 horizontalAlignment: Text.AlignRight
@@ -2155,9 +2240,34 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        picker.showingRecent = !picker.showingRecent
+                        if (picker.showingFavourites) {
+                            picker.showingFavourites = false
+                            picker.showingRecent = false
+                        } else {
+                            picker.showingRecent = !picker.showingRecent
+                        }
                         if (picker.showingRecent)
                             picker.loadRecentGifs()
+                    }
+                }
+            }
+            Text {
+                id: favouriteButton
+                width: units.gu(10)
+                height: parent.height
+                text: picker.showingFavourites ? "Search"
+                      : "★ (" + favouriteModel.count + ")"
+                color: picker.pickerColor("emoji.selected_text", "#FFFFFF")
+                font.pixelSize: units.gu(1.2)
+                horizontalAlignment: Text.AlignRight
+                verticalAlignment: Text.AlignVCenter
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        picker.showingRecent = false
+                        picker.showingFavourites = !picker.showingFavourites
+                        if (picker.showingFavourites)
+                            picker.loadFavouriteGifs()
                     }
                 }
             }
@@ -2176,7 +2286,7 @@ Rectangle {
         Rectangle {
             width: parent.width
             height: units.gu(4)
-            visible: !picker.showingRecent
+            visible: !picker.showingRecent && !picker.showingFavourites
             radius: units.gu(1)
             color: picker.pickerColor("emoji.surface", "#263744")
             Row {
@@ -2282,8 +2392,12 @@ Rectangle {
             cacheBuffer: cellHeight * 2
             cellWidth: width / 2
             cellHeight: units.gu(13)
-            model: picker.showingRecent ? recentModel : resultsModel
-            onContentYChanged: picker.maybeLoadMoreResults()
+            model: picker.showingFavourites ? favouriteModel
+                   : (picker.showingRecent ? recentModel : resultsModel)
+            onContentYChanged: {
+                if (!picker.showingFavourites && !picker.showingRecent)
+                    picker.maybeLoadMoreResults()
+            }
             onContentHeightChanged: picker.maybeLoadMoreResults()
             onMovementEnded: picker.maybeLoadMoreResults()
             delegate: Rectangle {
@@ -2443,6 +2557,32 @@ Rectangle {
                         elide: Text.ElideRight
                     }
                 }
+                Rectangle {
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: units.gu(0.5)
+                    width: units.gu(3.5)
+                    height: units.gu(3.5)
+                    radius: width / 2
+                    color: picker.pickerColor("overlay.control_surface", "#BB263744")
+                    z: 4
+                    Text {
+                        anchors.centerIn: parent
+                        text: picker.isFavouriteGif(url) ? "★" : "☆"
+                        color: "#FFD76A"
+                        font.pixelSize: units.gu(2.5)
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: picker.toggleFavouriteGif({
+                            "url": url, "preview": preview, "title": title,
+                            "attribution": attribution, "license": license,
+                            "licenseUrl": licenseUrl, "pageUrl": pageUrl,
+                            "provider": provider, "mediaKind": mediaKind || "gif",
+                            "frameCount": frameCount
+                        })
+                    }
+                }
                 MouseArea {
                     anchors.fill: parent
                     onClicked: picker.selectGif({
@@ -2464,7 +2604,7 @@ Rectangle {
         Text {
             width: parent.width
             height: units.gu(2)
-            visible: !picker.showingRecent
+            visible: !picker.showingRecent && !picker.showingFavourites
             text: "Sources: " + picker.enabledSourceNames() +
                   "\nFediverse posts are public; Astro is independent of Mastodon. No reuse licence is implied."
             color: picker.pickerColor("emoji.secondary_text", "#A9BAC6")
