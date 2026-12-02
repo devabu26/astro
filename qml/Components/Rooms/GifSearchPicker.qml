@@ -1536,6 +1536,12 @@ Rectangle {
     ListModel { id: resultsModel }
     ListModel { id: recentModel }
 
+    // Persist the picker history independently of the parent page lifetime.
+    Settings {
+        id: gifHistorySettings
+        property string recentGifsJson: "[]"
+    }
+
     Component.onCompleted: loadRecentGifs()
 
     // A short debounce avoids firing a network request for every keystroke,
@@ -1586,7 +1592,7 @@ Rectangle {
                 width: units.gu(3)
                 height: parent.height
                 text: "×"
-                color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
+                color: (picker.themeManager && picker.themeManager.values && picker.themeManager.values["emoji.secondary_text"]) ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
                 font.pixelSize: units.gu(3)
                 horizontalAlignment: Text.AlignRight
                 verticalAlignment: Text.AlignVCenter
@@ -1686,7 +1692,7 @@ Rectangle {
                       "Results from your enabled GIF sources appear together."))
             color: picker.errorText !== ""
                    ? (picker.themeManager ? picker.themeManager.values["components.warning"] : "#E7B45A")
-                   : (picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
+                   : ((picker.themeManager && picker.themeManager.values && picker.themeManager.values["emoji.secondary_text"]) ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6")
             font.pixelSize: units.gu(1.25)
             wrapMode: Text.WordWrap
             elide: Text.ElideRight
@@ -1824,7 +1830,7 @@ Rectangle {
                         width: parent.width - units.gu(1)
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: provider + " · " + license
-                        color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
+                        color: (picker.themeManager && picker.themeManager.values && picker.themeManager.values["emoji.secondary_text"]) ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
                         font.pixelSize: units.gu(1)
                         elide: Text.ElideRight
                     }
@@ -1852,7 +1858,7 @@ Rectangle {
             visible: !picker.showingRecent
             text: "Sources: " + picker.enabledSourceNames() +
                   "\nFediverse posts are public; Astro is independent of Mastodon. No reuse licence is implied."
-            color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
+            color: (picker.themeManager && picker.themeManager.values && picker.themeManager.values["emoji.secondary_text"]) ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
             font.pixelSize: units.gu(0.95)
             wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
