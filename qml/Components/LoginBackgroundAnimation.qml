@@ -14,8 +14,8 @@ Item {
     visible: animationStyle !== "none"
     clip: true
 
-    // Christmas snowfall. Small, individually timed flakes drift down at
-    // different speeds and gently sway so the effect stays atmospheric.
+    // Christmas snowfall. Keep it sparse and understated: tiny flakes,
+    // slow movement, low contrast and plenty of clear space for the UI.
     Item {
         id: snowfall
         anchors.fill: parent
@@ -23,33 +23,32 @@ Item {
         clip: true
 
         Repeater {
-            model: 30
+            model: 18
 
             delegate: Item {
                 id: snowflake
 
-                property real phase: (index * 0.61803398875) % 1
-                property real startX: Math.random()
+                property real phase: ((index * 37) % 19) / 19
+                property real startX: ((index * 47 + 13) % 101) / 101
                                       * Math.max(0, root.width - width)
-                property real drift: ((index % 5) - 2) * units.gu(1.1)
-                property real flakeSize: units.gu(0.8 + (index % 4) * 0.22)
-                property int fallDuration: 10500 + (index % 7) * 1150
+                property real drift: ((index % 5) - 2) * units.gu(0.45)
+                property real flakeSize: units.dp(2.0 + (index % 3) * 0.8)
+                property int fallDuration: 15500 + (index % 7) * 1250
 
-                width: flakeSize * 1.8
-                height: flakeSize * 1.8
+                width: flakeSize * 2.4
+                height: flakeSize * 2.4
                 x: startX
-                // Distribute the initial field randomly over the full screen
-                // height, from just above the top edge to the top boundary.
-                // Each flake then falls continuously to below the bottom edge.
-                y: -Math.random() * Math.max(0, root.height)
+                // Start at staggered heights so the first frame is already
+                // gently populated without a dense row entering from above.
+                y: -(((index * 29 + 7) % 97) / 97) * Math.max(0, root.height)
 
-                Text {
+                Rectangle {
                     anchors.centerIn: parent
-                    text: index % 3 === 0 ? "❄" : "✧"
-                    color: "#FFF9EC"
-                    font.family: "Ubuntu"
-                    font.pixelSize: snowflake.flakeSize
-                    opacity: 0.48 + (index % 4) * 0.11
+                    width: snowflake.flakeSize
+                    height: width
+                    radius: width / 2
+                    color: "#F4F7F2"
+                    opacity: 0.22 + (index % 4) * 0.055
                 }
 
                 SequentialAnimation {
@@ -57,20 +56,15 @@ Item {
                     loops: Animation.Infinite
 
                     PauseAnimation {
-                        // Keep flakes offscreen until their individual entry time.
-                        duration: snowflake.phase * 1800
+                        duration: snowflake.phase * 2600
                     }
 
                     ParallelAnimation {
                         NumberAnimation {
                             target: snowflake
                             property: "y"
-                            // Continue well beyond the clipped viewport so
-                            // flakes visibly traverse the entire page and do not
-                            // recycle near its lower edge.
                             from: snowflake.y
-                            to: snowfall.height + snowflake.height +
-                                Math.max(units.gu(20), snowfall.height * 0.15)
+                            to: snowfall.height + snowflake.height + units.gu(4)
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
                         }
@@ -84,7 +78,7 @@ Item {
                         NumberAnimation {
                             target: snowflake
                             property: "rotation"
-                            to: index % 2 === 0 ? 35 : -35
+                            to: index % 2 === 0 ? 12 : -12
                             duration: snowflake.fallDuration
                             easing.type: Easing.Linear
                         }
@@ -96,21 +90,6 @@ Item {
                             snowflake.y = -snowflake.height
                             snowflake.rotation = 0
                         }
-                    }
-
-                    // If snowfall is hidden mid-cycle, reset the flake too.
-                    // On the next visit, spread flakes over the full vertical
-                    // entry range (-snowfall.height .. 0) instead of stacking
-                    // every flake along the top edge.
-                    onRunningChanged: {
-                        // Re-seed on both hide and show. In particular, when
-                        // ChatPage becomes visible again, do this before the
-                        // staggered pause completes so each flake begins at an
-                        // independent height in the full [-height, 0] range.
-                        snowflake.x = snowflake.startX
-                        snowflake.y = -Math.random() *
-                                Math.max(0, snowfall.height)
-                        snowflake.rotation = 0
                     }
                 }
             }
