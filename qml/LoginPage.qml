@@ -275,7 +275,7 @@ Item {
                         font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "✦"
-                        color: (root.themeManager ? root.themeManager.values["login.accent_secondary"] : "#80B9E8")
+                        color: root.themeManager ? root.themeManager.values["login.logo_colour"] : "#80B9E8"
                         font.pixelSize: units.gu(8 * root.themeTextScale)
                         // Sakura's star gently recedes into the page background.
                         // This is deliberately a one-way fade: it never brightens
@@ -313,7 +313,7 @@ Item {
                           ? "Welcome back"
                           : "Welcome to Astro"
 
-                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                    color: root.themeManager ? root.themeManager.values["login.welcome_text"] : "white"
                     font.pixelSize: units.gu(3 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
