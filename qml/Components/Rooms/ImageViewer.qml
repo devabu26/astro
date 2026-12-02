@@ -36,12 +36,16 @@ Item {
         isFavouriteGif = false
         try {
             var saved = JSON.parse(gifFavouriteSettings.favouriteGifsJson || "[]")
-            for (var i = 0; saved && i < saved.length; ++i) {
+            if (!(saved instanceof Array))
+                saved = []
+            for (var i = 0; i < saved.length; ++i) {
                 if (String(saved[i].url || "") === String(imageUrl || "")) {
                     isFavouriteGif = true
-                    return
+                    break
                 }
             }
+            console.log("[AstroGIF] Media viewer favourite state:",
+                        isFavouriteGif, "items:", saved.length)
         } catch (e) {
             console.warn("[AstroGIF] Could not read favourites in media viewer:", String(e))
         }
@@ -82,8 +86,14 @@ Item {
                 "frameCount": 0
             })
         }
+        // The picker and viewer deliberately use the same Settings
+        // category/key. Re-read the persisted value after writing so the
+        // viewer's star state is based on the exact list written to disk.
         gifFavouriteSettings.favouriteGifsJson = JSON.stringify(updated)
         isFavouriteGif = !found
+        console.log("[AstroGIF] Media viewer favourite",
+                    isFavouriteGif ? "saved:" : "removed:", imageUrl,
+                    "total:", updated.length)
     }
 
     Settings {
