@@ -216,6 +216,8 @@ QVariantMap defaultThemeValues()
         {"login.animation", "none"},
         {"login.logo_fade", "off"},
         {"login.accent_secondary", "#80B9E8"},
+        {"login.logo_colour", "#80B9E8"},
+        {"login.welcome_text", "#F4F6F8"},
         {"login.success_muted", "#75C995"},
         {"login.error_muted", "#E57373"},
         {"login.dialog_scrim", "#99000000"},
