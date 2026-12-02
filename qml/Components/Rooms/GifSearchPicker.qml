@@ -8,6 +8,7 @@ Rectangle {
     property var mediaPreferences
     property int requestedSourceCount: 0
     property string searchText: ""
+    property string currentSearchQuery: ""
     property string errorText: ""
     property bool loading: false
     property int requestSerial: 0
@@ -197,8 +198,15 @@ Rectangle {
             // used Schema.org contentUrl/thumbnailUrl and nested objects.
             // Accept both so a server-side schema update cannot silently
             // remove every result from the picker.
-            var gifUrl = String(item.url || item.contentUrl || "").trim()
-            var previewUrl = String(item.previewUrl || item.thumbnailUrl || gifUrl).trim()
+            var gifUrl = String(item.url || item.contentUrl ||
+                                 item.content_url || "").trim()
+            // Openverse's public API calls its preview field "thumbnail";
+            // the MCP bridge has also used previewUrl/thumbnailUrl.
+            var previewUrl = String(item.previewUrl || item.thumbnailUrl ||
+                                    item.thumbnail_url || item.thumbnail ||
+                                    item.image || gifUrl).trim()
+            if (previewUrl.indexOf("//") === 0)
+                previewUrl = "https:" + previewUrl
             if (gifUrl === "" || previewUrl === "")
                 continue
 
@@ -341,6 +349,44 @@ Rectangle {
         }
     }
 
+    function archiveFieldText(value) {
+        if (value === null || value === undefined)
+            return ""
+        if (value instanceof Array)
+            return value.join(" ")
+        if (typeof value === "object")
+            return JSON.stringify(value)
+        return String(value)
+    }
+
+    // Internet Archive's advanced search can return weak matches because
+    // its default full-text index spans the entire item record. Require every
+    // meaningful query term to occur in the item's title, description or tags.
+    function archiveItemMatchesQuery(query, doc, itemMeta) {
+        var searchable = [
+            archiveFieldText(doc.title),
+            archiveFieldText(doc.description),
+            archiveFieldText(doc.subject),
+            archiveFieldText(itemMeta.title),
+            archiveFieldText(itemMeta.description),
+            archiveFieldText(itemMeta.subject)
+        ].join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ")
+
+        var terms = String(query || "").toLowerCase()
+                     .replace(/[^a-z0-9]+/g, " ").split(" ")
+        var checked = 0
+        for (var i = 0; i < terms.length; ++i) {
+            var term = terms[i].trim()
+            if (term.length < 2 || term === "the" || term === "and" ||
+                    term === "for" || term === "with" || term === "from")
+                continue
+            checked++
+            if (searchable.indexOf(term) < 0)
+                return false
+        }
+        return checked > 0
+    }
+
     function finishInternetArchiveMetadata(serial, doc, xhr) {
         if (serial !== requestSerial)
             return
@@ -350,6 +396,14 @@ Rectangle {
             var metadata = JSON.parse(xhr.responseText)
             var files = metadata && metadata.files ? metadata.files : []
             var itemMeta = metadata && metadata.metadata ? metadata.metadata : {}
+            if (!archiveItemMatchesQuery(currentSearchQuery, doc, itemMeta)) {
+                console.log("[AstroGIF] Internet Archive skipped unrelated item:",
+                            doc.identifier, doc.title || itemMeta.title || "")
+                iaPendingMetadata--
+                if (iaPendingMetadata <= 0)
+                    finishInternetArchive(serial, false, "")
+                return
+            }
             var itemTitle = String(doc.title || itemMeta.title || "Internet Archive GIF")
             var creator = String(doc.creator || itemMeta.creator || "")
             var rights = String(doc.rights || itemMeta.rights || "")
@@ -441,8 +495,9 @@ Rectangle {
         var searchQuery = searchTerms + " AND format:GIF"
         var url = "https://archive.org/advancedsearch.php?q=" +
                   encodeURIComponent(searchQuery) +
-                  "&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=rights&fl[]=licenseurl" +
-                  "&rows=12&output=json"
+                  "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject" +
+                  "&fl[]=creator&fl[]=rights&fl[]=licenseurl" +
+                  "&rows=30&output=json"
         var xhr = new XMLHttpRequest()
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
@@ -638,6 +693,7 @@ Rectangle {
         }
 
         requestSerial++
+        currentSearchQuery = q
         var serial = requestSerial
         loading = true
         pendingSourceRequests = sources.length
