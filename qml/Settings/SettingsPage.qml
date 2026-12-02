@@ -769,7 +769,7 @@ Item {
                                         { key: "gifWikimediaEnabled", name: "Wikimedia Commons", detail: "Openly licensed media from Wikimedia Commons." },
                                         { key: "gifOpenverseEnabled", name: "Openverse", detail: "Searches openly licensed images and GIFs." },
                                         { key: "gifCitiesEnabled", name: "GifCities", detail: "Archived GeoCities GIFs; reuse rights may vary." },
-                                        { key: "gifFediverseEnabled", name: "Fediverse", detail: "Public GIF posts from Mastodon-compatible servers." },
+                                        { key: "gifFediverseEnabled", name: "Fediverse (Mastodon, Lemmy, PieFed)", detail: "Public GIF posts from Mastodon, Lemmy and PieFed instances." },
                                         { key: "gifFediverseNsfwEnabled", name: "Provide NSFW GIFs", detail: "Include Fediverse posts marked sensitive or carrying a content warning. Disabled by default." }
                                     ]
                                     delegate: Rectangle {
