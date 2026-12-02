@@ -20,6 +20,7 @@ Rectangle {
     property var fediverseCooldownUntil: ({})
     property int iaPendingMetadata: 0
     property var activeXhrs: []
+    property var wikimediaResolvingUrls: ({})
     property var failedSources: []
     signal gifSelected(string url, string title, string attribution, string mediaKind)
     signal dismissed()
@@ -334,6 +335,91 @@ Rectangle {
         return true
     }
 
+    function resolveWikimediaFilePage(item, sourceName, pageUrl) {
+        if (!item || !pageUrl || wikimediaResolvingUrls[pageUrl])
+            return
+
+        // The search provider can return a Commons description-page URL in
+        // its generic "url" field. That page is HTML, not media bytes. Resolve
+        // it through Commons imageinfo before previewing or downloading.
+        var marker = "/wiki/"
+        var markerIndex = pageUrl.indexOf(marker)
+        if (markerIndex < 0)
+            return
+        var fileTitle = pageUrl.substring(markerIndex + marker.length)
+        fileTitle = fileTitle.split("#")[0].split("?")[0]
+        try {
+            fileTitle = decodeURIComponent(fileTitle).replace(/_/g, " ")
+        } catch (e) {
+            fileTitle = fileTitle.replace(/_/g, " ")
+        }
+        if (fileTitle.indexOf("File:") !== 0 &&
+                fileTitle.indexOf("Image:") !== 0)
+            return
+
+        var pending = {}
+        for (var key in wikimediaResolvingUrls)
+            pending[key] = wikimediaResolvingUrls[key]
+        pending[pageUrl] = true
+        wikimediaResolvingUrls = pending
+
+        var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
+        var apiUrl = "https://commons.wikimedia.org/w/api.php?action=query" +
+                     "&format=json&formatversion=2&prop=imageinfo" +
+                     "&iiprop=url|mime|size&iiurlwidth=480&titles=" +
+                     encodeURIComponent(fileTitle)
+        xhr.open("GET", apiUrl)
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+
+            var updated = {}
+            for (var key in wikimediaResolvingUrls) {
+                if (key !== pageUrl)
+                    updated[key] = wikimediaResolvingUrls[key]
+            }
+            wikimediaResolvingUrls = updated
+
+            if (xhr.status < 200 || xhr.status >= 300) {
+                console.warn("[AstroGIF] Wikimedia file metadata failed:",
+                             xhr.status, pageUrl)
+                return
+            }
+
+            try {
+                var payload = JSON.parse(xhr.responseText)
+                var pages = payload && payload.query ? payload.query.pages : []
+                var info = null
+                if (pages instanceof Array && pages.length > 0 &&
+                        pages[0].imageinfo && pages[0].imageinfo.length > 0)
+                    info = pages[0].imageinfo[0]
+                if (!info || !info.url ||
+                        String(info.mime || "").toLowerCase() !== "image/gif") {
+                    console.warn("[AstroGIF] Wikimedia result is not a direct GIF:",
+                                 pageUrl, info ? info.mime : "missing imageinfo")
+                    return
+                }
+
+                var resolved = {}
+                for (var field in item)
+                    resolved[field] = item[field]
+                resolved.url = info.url
+                resolved.previewUrl = info.thumburl || ""
+                resolved.pageUrl = pageUrl
+                resolved.source = "Wikimedia Commons"
+                picker.appendResults({ "results": [resolved] }, sourceName)
+                console.log("[AstroGIF] Resolved Wikimedia GIF:", pageUrl,
+                            "->", info.url)
+            } catch (e) {
+                console.warn("[AstroGIF] Could not parse Wikimedia file metadata:",
+                             pageUrl, String(e))
+            }
+        }
+        xhr.send()
+    }
+
     function appendResults(data, sourceName) {
         var items = data && data.results ? data.results : []
         for (var i = 0; i < items.length; ++i) {
@@ -346,9 +432,23 @@ Rectangle {
             // used Schema.org contentUrl/thumbnailUrl and nested objects.
             // Accept both so a server-side schema update cannot silently
             // remove every result from the picker.
-            var gifUrl = normaliseMediaUrl(item.url || item.contentUrl ||
-                                           item.content_url || item.originalUrl ||
-                                           item.original_url)
+            var rawSource = item.source || item.provider || sourceName
+            if (rawSource && typeof rawSource === "object")
+                rawSource = rawSource.name || sourceName
+            var sourceKey = String(rawSource || sourceName).toLowerCase()
+            var isWikimedia = sourceKey.indexOf("wikimedia") >= 0 ||
+                             sourceKey.indexOf("commons") >= 0 ||
+                             sourceName === "Wikimedia Commons"
+            var candidateUrl = item.contentUrl || item.content_url ||
+                               item.originalUrl || item.original_url || item.url
+            var candidatePageUrl = item.pageUrl || item.acquireLicensePage ||
+                                   (isWikimedia ? item.url : "")
+            if (isWikimedia && candidateUrl &&
+                    /commons\.wikimedia\.org\/wiki\/(File|Image):/i.test(candidateUrl)) {
+                resolveWikimediaFilePage(item, sourceName, candidateUrl)
+                continue
+            }
+            var gifUrl = normaliseMediaUrl(candidateUrl)
             // Prefer a real provider thumbnail. Do not substitute the original
             // GIF here: the AnimatedImage below handles animation separately.
             var previewUrl = normaliseMediaUrl(
@@ -364,15 +464,9 @@ Rectangle {
             // A direct media URL is a valid static first-frame fallback.
             // Keep it when the provider has no separate thumbnail.
 
-            var rawSource = item.source || item.provider || sourceName
-            if (rawSource && typeof rawSource === "object")
-                rawSource = rawSource.name || sourceName
-            var sourceKey = String(rawSource || sourceName).toLowerCase()
             var provider = sourceKey.indexOf("openverse") >= 0
                            ? "Openverse"
-                           : (sourceKey.indexOf("wikimedia") >= 0 ||
-                              sourceKey.indexOf("commons") >= 0
-                              ? "Wikimedia Commons" : sourceName)
+                           : (isWikimedia ? "Wikimedia Commons" : sourceName)
 
             var rawLicense = item.license
             var licenseName = rawLicense && typeof rawLicense === "object"
@@ -381,8 +475,9 @@ Rectangle {
             var licenseUrl = rawLicense && typeof rawLicense === "object"
                              ? String(rawLicense.url || "")
                              : String(item.licenseUrl || "")
-            var pageUrl = String(item.pageUrl || item.acquireLicensePage ||
-                                 item.url || item.contentUrl || "")
+            var pageUrl = String(candidatePageUrl || item.pageUrl ||
+                                 item.acquireLicensePage || item.url ||
+                                 item.contentUrl || "")
             var attribution = String(item.attribution || "")
             if (attribution === "")
                 attribution = buildAttribution(item)
