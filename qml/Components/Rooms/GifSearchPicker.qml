@@ -202,6 +202,88 @@ Rectangle {
         return result
     }
 
+    function normaliseSearchText(value) {
+        return String(value || "").toLowerCase()
+                    .replace(/&/g, " and ")
+                    .replace(/[^a-z0-9]+/g, " ")
+                    .replace(/\\s+/g, " ").trim()
+    }
+
+    function searchTerms(query) {
+        var words = normaliseSearchText(query).split(" ")
+        var terms = []
+        var ignored = ["the", "and", "for", "with", "from", "that",
+                       "this", "有", "are", "you"]
+        for (var i = 0; i < words.length; ++i) {
+            if (words[i].length > 1 && ignored.indexOf(words[i]) < 0 &&
+                    terms.indexOf(words[i]) < 0)
+                terms.push(words[i])
+        }
+        return terms
+    }
+
+    // Score titles much more heavily than descriptive metadata. Multi-word
+    // searches must match most of the phrase's meaningful terms; a single
+    // coincidental word in a long description is not enough.
+    function relevanceScore(query, title, description, tags) {
+        var phrase = normaliseSearchText(query)
+        var titleText = normaliseSearchText(title)
+        var metadataText = normaliseSearchText(
+            String(description || "") + " " + String(tags || ""))
+        var terms = searchTerms(query)
+        if (phrase === "" || terms.length === 0)
+            return 0
+
+        var titleHits = 0
+        var metadataHits = 0
+        for (var i = 0; i < terms.length; ++i) {
+            if ((" " + titleText + " ").indexOf(" " + terms[i] + " ") >= 0)
+                titleHits++
+            if ((" " + metadataText + " ").indexOf(" " + terms[i] + " ") >= 0)
+                metadataHits++
+        }
+
+        var required = terms.length === 1 ? 1 :
+                       (terms.length === 2 ? 2 : Math.ceil(terms.length * 0.67))
+        var titlePhrase = titleText === phrase
+        var titleContainsPhrase = titleText.indexOf(phrase) >= 0
+        var metadataPhrase = metadataText.indexOf(phrase) >= 0
+
+        if (titlePhrase)
+            return 10000
+        if (titleContainsPhrase)
+            return 9000
+        if (titleHits === terms.length)
+            return 8000 + titleHits * 100
+        if (titleHits >= required)
+            return 6000 + titleHits * 100
+        if (metadataPhrase)
+            return 4500
+        if (metadataHits >= required)
+            return 3000 + metadataHits * 100
+        return 0
+    }
+
+    function addRankedResult(item) {
+        var score = relevanceScore(currentSearchQuery, item.title,
+                                   item.description || "", item.tags || "")
+        if (score <= 0) {
+            console.log("[AstroGIF] Rejected weak search match:",
+                        item.provider, item.title || "")
+            return false
+        }
+        item.relevanceScore = score
+        var position = resultsModel.count
+        for (var i = 0; i < resultsModel.count; ++i) {
+            if (score > Number(resultsModel.get(i).relevanceScore || 0)) {
+                position = i
+                break
+            }
+        }
+        resultsModel.insert(position, item)
+        return true
+    }
+
     function appendResults(data, sourceName) {
         var items = data && data.results ? data.results : []
         for (var i = 0; i < items.length; ++i) {
@@ -251,6 +333,9 @@ Rectangle {
             var attribution = String(item.attribution || "")
             if (attribution === "")
                 attribution = buildAttribution(item)
+            var title = String(item.title || item.name || "Animated GIF")
+            var description = String(item.description || item.caption || "")
+            var tags = item.tags || item.subject || item.keywords || ""
 
             var exists = false
             for (var j = 0; j < resultsModel.count; ++j) {
@@ -262,10 +347,12 @@ Rectangle {
             if (exists)
                 continue
 
-            resultsModel.append({
+            addRankedResult({
                 "url": gifUrl,
                 "preview": previewUrl,
-                "title": String(item.title || item.name || "Animated GIF"),
+                "title": title,
+                "description": description,
+                "tags": archiveFieldText(tags),
                 "attribution": attribution,
                 "license": licenseName,
                 "licenseUrl": licenseUrl,
@@ -329,10 +416,12 @@ Rectangle {
                 continue
 
             var sourcePage = String(item.page || "")
-            resultsModel.append({
+            addRankedResult({
                 "url": gifUrl,
                 "preview": "",
                 "title": String(item.url_text || "GeoCities GIF"),
+                "description": String(item.page || ""),
+                "tags": "",
                 "attribution": "GifCities / Internet Archive. Archived from GeoCities. Original page: " +
                                (sourcePage !== "" ? sourcePage : "not supplied") +
                                ". Copyright and reuse licence may vary.",
@@ -378,32 +467,14 @@ Rectangle {
         return String(value)
     }
 
-    // Internet Archive's advanced search can return weak matches because
-    // its default full-text index spans the entire item record. Require every
-    // meaningful query term to occur in the item's title, description or tags.
-    function archiveItemMatchesQuery(query, doc, itemMeta) {
-        var searchable = [
-            archiveFieldText(doc.title),
-            archiveFieldText(doc.description),
-            archiveFieldText(doc.subject),
-            archiveFieldText(itemMeta.title),
-            archiveFieldText(itemMeta.description),
-            archiveFieldText(itemMeta.subject)
-        ].join(" ").toLowerCase().replace(/[^a-z0-9]+/g, " ")
-
-        var terms = String(query || "").toLowerCase()
-                     .replace(/[^a-z0-9]+/g, " ").split(" ")
-        var checked = 0
-        for (var i = 0; i < terms.length; ++i) {
-            var term = terms[i].trim()
-            if (term.length < 2 || term === "the" || term === "and" ||
-                    term === "for" || term === "with" || term === "from")
-                continue
-            checked++
-            if (searchable.indexOf(term) < 0)
-                return false
-        }
-        return checked > 0
+    // Archive's full-text index is broad. Rank its metadata using the same
+    // phrase-aware scorer as the other providers, with title matches dominant.
+    function archiveItemRelevance(query, doc, itemMeta) {
+        var title = archiveFieldText(doc.title || itemMeta.title)
+        var description = archiveFieldText(doc.description || itemMeta.description)
+        var subjects = archiveFieldText(doc.subject) + " " +
+                       archiveFieldText(itemMeta.subject)
+        return relevanceScore(query, title, description, subjects)
     }
 
     function finishInternetArchiveMetadata(serial, doc, xhr) {
@@ -415,15 +486,19 @@ Rectangle {
             var metadata = JSON.parse(xhr.responseText)
             var files = metadata && metadata.files ? metadata.files : []
             var itemMeta = metadata && metadata.metadata ? metadata.metadata : {}
-            if (!archiveItemMatchesQuery(currentSearchQuery, doc, itemMeta)) {
-                console.log("[AstroGIF] Internet Archive skipped unrelated item:",
-                            doc.identifier, doc.title || itemMeta.title || "")
+            var itemTitle = String(doc.title || itemMeta.title || "Internet Archive GIF")
+            var itemDescription = archiveFieldText(doc.description || itemMeta.description)
+            var itemSubjects = archiveFieldText(doc.subject) + " " +
+                               archiveFieldText(itemMeta.subject)
+            var itemRelevance = archiveItemRelevance(currentSearchQuery, doc, itemMeta)
+            if (itemRelevance <= 0) {
+                console.log("[AstroGIF] Internet Archive skipped weak match:",
+                            doc.identifier, itemTitle, "score", itemRelevance)
                 iaPendingMetadata--
                 if (iaPendingMetadata <= 0)
                     finishInternetArchive(serial, false, "")
                 return
             }
-            var itemTitle = String(doc.title || itemMeta.title || "Internet Archive GIF")
             var creator = String(doc.creator || itemMeta.creator || "")
             var rights = String(doc.rights || itemMeta.rights || "")
             var licenseUrl = String(doc.licenseurl || itemMeta.licenseurl || "")
@@ -468,10 +543,12 @@ Rectangle {
                 else
                     attribution += ". Rights/licence not specified in item metadata."
 
-                resultsModel.append({
+                addRankedResult({
                     "url": gifUrl,
                     "preview": "",
                     "title": itemTitle + (files.length > 1 ? " · " + fileName : ""),
+                    "description": itemDescription,
+                    "tags": itemSubjects,
                     "attribution": attribution,
                     "license": rights !== "" ? rights : "Rights unspecified",
                     "licenseUrl": licenseUrl,
