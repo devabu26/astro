@@ -941,6 +941,9 @@ Rectangle {
                             description = "Content warning: " +
                                           String(status.spoiler_text).trim() +
                                           (description !== "" ? " — " + description : "")
+                        else if (isSensitive)
+                            description = "Marked sensitive" +
+                                          (description !== "" ? " — " + description : "")
                         if (attachment.description)
                             description += " " + String(attachment.description)
                         var attribution = "Posted by @" + handle
