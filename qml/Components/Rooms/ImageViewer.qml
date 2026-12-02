@@ -255,7 +255,8 @@ Item {
                             : parent.height
 
                     source: root.imageUrl
-                    playing: true
+                    loops: Animation.Infinite
+                playing: true
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: true
