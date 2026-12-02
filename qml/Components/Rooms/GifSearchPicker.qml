@@ -16,6 +16,7 @@ Rectangle {
     property int fediversePendingRequests: 0
     property int fediverseTotalRequests: 0
     property int fediverseFailedRequests: 0
+    property var fediverseCooldownUntil: ({})
     property int iaPendingMetadata: 0
     property var activeXhrs: []
     property var failedSources: []
@@ -766,6 +767,17 @@ Rectangle {
     // Keep each request's instance and XHR in its own function scope; QML's
     // JavaScript engine otherwise shares loop variables between callbacks.
     function requestFediverseInstance(query, serial, instance, tag, extraTags) {
+        var cooldownUntil = Number(fediverseCooldownUntil[instance] || 0)
+        if (Date.now() < cooldownUntil) {
+            console.log("[AstroGIF] Skipping Fediverse request to", instance,
+                        "until rate-limit cooldown expires")
+            fediverseFailedRequests++
+            fediversePendingRequests--
+            if (fediversePendingRequests <= 0)
+                completeFediverseRequest()
+            return
+        }
+
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         var url = "https://" + instance +
@@ -781,10 +793,88 @@ Rectangle {
         xhr.send()
     }
 
+    function updateFediverseRateLimit(instance, xhr) {
+        var now = Date.now()
+        var cooldown = 0
+        var retryAfter = ""
+        var resetHeader = ""
+        try {
+            retryAfter = String(xhr.getResponseHeader("Retry-After") || "").trim()
+            resetHeader = String(xhr.getResponseHeader("X-RateLimit-Reset") || "").trim()
+        } catch (headerError) {}
+
+        if (xhr.status === 429) {
+            var retrySeconds = Number(retryAfter)
+            if (retryAfter !== "" && isFinite(retrySeconds) && retrySeconds > 0) {
+                cooldown = now + retrySeconds * 1000
+            } else if (retryAfter !== "") {
+                var retryDate = Date.parse(retryAfter)
+                if (!isNaN(retryDate) && retryDate > now)
+                    cooldown = retryDate
+            }
+            if (cooldown === 0 && resetHeader !== "") {
+                var resetValue = Number(resetHeader)
+                if (isFinite(resetValue) && resetValue > 0)
+                    cooldown = resetValue > 100000000000 ? resetValue : resetValue * 1000
+                else {
+                    var resetDate = Date.parse(resetHeader)
+                    if (!isNaN(resetDate))
+                        cooldown = resetDate
+                }
+            }
+            // If an instance omits reset information, back off for five minutes
+            // rather than immediately repeating a request that it rejected.
+            if (cooldown <= now)
+                cooldown = now + 5 * 60 * 1000
+        } else if (resetHeader !== "") {
+            var remaining = Number(xhr.getResponseHeader("X-RateLimit-Remaining"))
+            if (isFinite(remaining) && remaining <= 0) {
+                var resetTimestamp = Number(resetHeader)
+                if (isFinite(resetTimestamp) && resetTimestamp > 0)
+                    cooldown = resetTimestamp > 100000000000
+                               ? resetTimestamp : resetTimestamp * 1000
+                else {
+                    var parsedReset = Date.parse(resetHeader)
+                    if (!isNaN(parsedReset))
+                        cooldown = parsedReset
+                }
+            }
+        }
+
+        if (cooldown > now) {
+            var updated = {}
+            for (var key in fediverseCooldownUntil)
+                updated[key] = fediverseCooldownUntil[key]
+            updated[instance] = cooldown
+            fediverseCooldownUntil = updated
+            console.warn("[AstroGIF] Fediverse rate limit cooldown for",
+                         instance, "until", new Date(cooldown).toISOString())
+        }
+    }
+
+    function completeFediverseRequest() {
+        if (fediversePendingRequests <= 0) {
+            if (fediverseFailedRequests >= fediverseTotalRequests)
+                failedSources.push("Fediverse")
+            pendingSourceRequests--
+            if (pendingSourceRequests <= 0) {
+                loading = false
+                if (resultsModel.count === 0) {
+                    errorText = failedSources.length === requestedSourceCount
+                            ? "All enabled GIF sources are unavailable right now. Please try again."
+                            : "No GIFs found. Try different keywords."
+                } else if (failedSources.length > 0) {
+                    errorText = "Some results could not be loaded; showing the available GIFs."
+                }
+            }
+        }
+    }
+
     function finishFediverseRequest(serial, instance, tag, xhr) {
         if (serial !== requestSerial)
             return
 
+        updateFediverseRateLimit(instance, xhr)
         console.log("[AstroGIF] Fediverse", instance, "tag", tag,
                     "HTTP", xhr.status,
                     "response bytes", String(xhr.responseText || "").length)
@@ -798,6 +888,11 @@ Rectangle {
                 for (var i = 0; i < statuses.length; ++i) {
                     var status = statuses[i]
                     if (!status || status.visibility !== "public")
+                        continue
+                    var hasContentWarning = String(status.spoiler_text || "").trim() !== ""
+                    var isSensitive = status.sensitive === true
+                    if ((hasContentWarning || isSensitive) &&
+                            (!mediaPreferences || mediaPreferences.gifFediverseNsfwEnabled !== true))
                         continue
                     var attachments = status.media_attachments || []
                     var account = status.account || {}
@@ -842,6 +937,10 @@ Rectangle {
                         var previewUrl = normaliseMediaUrl(attachment.preview_url || "")
                         var title = "GIF shared by @" + handle
                         var description = postText
+                        if (hasContentWarning)
+                            description = "Content warning: " +
+                                          String(status.spoiler_text).trim() +
+                                          (description !== "" ? " — " + description : "")
                         if (attachment.description)
                             description += " " + String(attachment.description)
                         var attribution = "Posted by @" + handle
@@ -866,7 +965,7 @@ Rectangle {
                             "tags": tagText,
                             "rankTitle": tag,
                             "attribution": attribution,
-                            "license": "Original post",
+                            "license": "Licence not specified",
                             "licenseUrl": "",
                             "pageUrl": postUrl,
                             "provider": "Fediverse",
@@ -886,21 +985,8 @@ Rectangle {
         }
 
         fediversePendingRequests--
-        if (fediversePendingRequests <= 0) {
-            if (fediverseFailedRequests >= fediverseTotalRequests)
-                failedSources.push("Fediverse")
-            pendingSourceRequests--
-            if (pendingSourceRequests <= 0) {
-                loading = false
-                if (resultsModel.count === 0) {
-                    errorText = failedSources.length === requestedSourceCount
-                            ? "All enabled GIF sources are unavailable right now. Please try again."
-                            : "No GIFs found. Try different keywords."
-                } else if (failedSources.length > 0) {
-                    errorText = "Some results could not be loaded; showing the available GIFs."
-                }
-            }
-        }
+        if (fediversePendingRequests <= 0)
+            completeFediverseRequest()
     }
 
     function finishSourceRequest(serial, sourceName, xhr) {
@@ -1452,9 +1538,11 @@ Rectangle {
             width: parent.width
             height: units.gu(2)
             visible: !picker.showingRecent
-            text: "Sources: " + picker.enabledSourceNames()
+            text: "Sources: " + picker.enabledSourceNames() +
+                  "\nFediverse posts are public; Astro is independent of Mastodon. No reuse licence is implied."
             color: picker.themeManager ? picker.themeManager.values["emoji.secondary_text"] : "#A9BAC6"
-            font.pixelSize: units.gu(1.05)
+            font.pixelSize: units.gu(0.95)
+            wrapMode: Text.WordWrap
             horizontalAlignment: Text.AlignHCenter
         }
     }
