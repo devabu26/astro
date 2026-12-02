@@ -753,10 +753,10 @@ Rectangle {
         return terms
     }
 
-    // Require every meaningful search term for multi-word searches. A title
-    // containing the complete phrase is strongest; a reordered title match
-    // still beats descriptive metadata. Descriptions/tags can rescue a result
-    // only when they contain the complete phrase or every meaningful term.
+    // Keep exact phrase/title matches at the top, but allow useful partial
+    // matches for longer searches. Lemmy/PieFed full-text search can be strict,
+    // and GIF posts often have short titles with the relevant word only in the
+    // body or community name.
     function relevanceScore(query, title, description, tags) {
         var phrase = normaliseSearchText(query)
         var titleText = normaliseSearchText(title)
@@ -775,27 +775,58 @@ Rectangle {
                 metadataHits++
         }
 
-        var titlePhrase = titleText === phrase
-        var titleContainsPhrase = titleText.indexOf(phrase) >= 0
-        var metadataPhrase = metadataText.indexOf(phrase) >= 0
-        var allTitleTerms = titleHits === terms.length
-        var allMetadataTerms = metadataHits === terms.length
-
-        if (titlePhrase)
+        if (titleText === phrase)
             return 12000
-        if (titleContainsPhrase)
+        if (titleText.indexOf(phrase) >= 0)
             return 11000
-        if (allTitleTerms)
+        if (titleHits === terms.length)
             return 10000 + titleHits * 100
-        if (metadataPhrase)
-            return 8000
-        if (allMetadataTerms)
-            return 7000 + metadataHits * 100
-        // Single-word searches can legitimately match a description or tag.
-        // Multi-word searches never pass on only one or two coincidental words.
-        if (terms.length === 1 && metadataHits === 1)
-            return 5000
+        if (metadataText.indexOf(phrase) >= 0)
+            return 9000
+        if (metadataHits === terms.length)
+            return 8000 + metadataHits * 100
+
+        // Accept a majority of the meaningful words instead of requiring every
+        // word. Title matches carry more weight than body/tag matches.
+        var requiredHits = Math.max(1, Math.ceil(terms.length * 0.5))
+        if (titleHits >= requiredHits)
+            return 6000 + titleHits * 200
+        if (titleHits + metadataHits >= requiredHits)
+            return 4000 + titleHits * 200 + metadataHits * 50
         return 0
+    }
+
+    // Lemmy and PieFed do not consistently stem words. Query a small set of
+    // singular/plural alternatives independently so "cat" can find "cats"
+    // and "bunnies" can find "bunny", without exploding requests for phrases.
+    function threadiverseQueryVariants(query) {
+        var original = String(query || "").trim()
+        var words = original.split(/\s+/)
+        var terms = searchTerms(original)
+        var variants = [original]
+        for (var i = 0; i < words.length && variants.length < 4; ++i) {
+            var word = normaliseSearchText(words[i])
+            if (terms.indexOf(word) < 0 || word.length < 3)
+                continue
+            var alternate = word
+            if (/[^aeiou]y$/.test(word)) {
+                alternate = word.substring(0, word.length - 1) + "ies"
+            } else if (/(x|ch|sh|ss)$/.test(word)) {
+                alternate = word + "es"
+            } else if (/s$/.test(word) && !/ss$/.test(word)) {
+                alternate = word.substring(0, word.length - 1)
+            } else {
+                alternate = word + "s"
+            }
+            if (alternate === word)
+                continue
+            var changed = words.slice(0)
+            changed[i] = alternate
+            var candidate = changed.join(" ")
+            if (variants.indexOf(candidate) < 0)
+                variants.push(candidate)
+        }
+        return variants
     }
 
     // Provider tiers are deliberately stronger than relevance scores:
@@ -1562,9 +1593,13 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseShitpostsEnabled !== false)
             memeCommunities.push("lemmyshitpost")
+        var threadiverseVariants = threadiverseQueryVariants(query)
         var threadiverseTargets = memeCommunities.length * 2
+        // The original query is also paginated; alternate inflections are
+        // one-page discovery passes and are merged/deduplicated with it.
         fediversePendingRequests = instances.length * tags.length +
-                                   2 + threadiverseTargets
+                                   2 + (threadiverseVariants.length - 1) * 2 +
+                                   threadiverseTargets
         fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
 
@@ -1574,6 +1609,13 @@ Rectangle {
         }
         requestThreadiverseInstance(query, serial, "lemmy.world", 1)
         requestThreadiverseInstance(query, serial, "piefed.social", 1)
+        for (var variantIndex = 1;
+             variantIndex < threadiverseVariants.length; ++variantIndex) {
+            requestThreadiverseInstance(threadiverseVariants[variantIndex],
+                                        serial, "lemmy.world", 1, "", false)
+            requestThreadiverseInstance(threadiverseVariants[variantIndex],
+                                        serial, "piefed.social", 1, "", false)
+        }
 
         for (var communityIndex = 0;
              communityIndex < memeCommunities.length; ++communityIndex) {
@@ -1642,7 +1684,7 @@ Rectangle {
         var url = "https://" + instance + apiPath +
                   "?q=" + encodeURIComponent(query) +
                   "&type_=Posts&sort=" + sort +
-                  "&listing_type=All&limit=20&page=" + Math.max(1, page)
+                  "&listing_type=All&limit=30&page=" + Math.max(1, page)
         if (communityName !== "")
             url += "&community_name=" + encodeURIComponent(communityName)
         var xhr = new XMLHttpRequest()
@@ -1681,7 +1723,7 @@ Rectangle {
                 // sharing one cursor between them would overwrite pagination.
                 if (trackPagination) {
                     var cursorKey = instance + "|threadiverse"
-                    if (entries.length >= 20)
+                    if (entries.length >= 30)
                         cursorMap[cursorKey] = String(page + 1)
                     else
                         delete cursorMap[cursorKey]
