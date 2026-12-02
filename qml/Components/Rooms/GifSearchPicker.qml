@@ -2508,9 +2508,8 @@ Rectangle {
                 id: recentButton
                 width: units.gu(9)
                 height: parent.height
-                text: (picker.showingFavourites || picker.showingRecent ||
-                       picker.showingPopular) ? "Search"
-                      : "Recent (" + recentModel.count + ")"
+                text: (picker.showingRecent || picker.showingPopular)
+                      ? "Search" : "Recent (" + recentModel.count + ")"
                 color: picker.pickerColor("emoji.selected_text", "#FFFFFF")
                 font.pixelSize: units.gu(1.2)
                 horizontalAlignment: Text.AlignRight
@@ -2518,17 +2517,16 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        if (picker.showingFavourites || picker.showingRecent ||
-                                picker.showingPopular) {
-                            picker.showingFavourites = false
+                        if (picker.showingRecent || picker.showingPopular) {
                             picker.showingRecent = false
+                            picker.showingFavourites = false
                             picker.showingPopular = false
                         } else {
                             picker.showingRecent = true
+                            picker.showingFavourites = false
                             picker.showingPopular = false
-                        }
-                        if (picker.showingRecent)
                             picker.loadRecentGifs()
+                        }
                     }
                 }
             }
