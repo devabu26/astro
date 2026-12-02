@@ -834,8 +834,8 @@ Rectangle {
     }
 
     // Lemmy and PieFed do not consistently stem words. Query a small set of
-    // singular/plural alternatives independently so "cat" can find "cats"
-    // and "bunnies" can find "bunny", without exploding requests for phrases.
+    // synonym and singular/plural alternatives independently while preserving
+    // the original phrase first and keeping request fan-out tightly capped.
     function threadiverseQueryVariants(query) {
         var original = String(query || "").trim()
         var words = original.split(/\s+/)
