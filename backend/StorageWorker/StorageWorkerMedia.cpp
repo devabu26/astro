@@ -352,14 +352,46 @@ void StorageWorker::fetchMessageImage(
 
     astro_media_bytes_free(data, len);
 
-    // Preserve animated GIF data instead of flattening it to PNG.
+    // Preserve animated GIFs as files. Qt 5.12's AnimatedImage uses
+    // QMovie for decoding; a local file URL is more reliable than feeding it
+    // a large base64 data URL (which can display a still frame without
+    // advancing the animation on some Ubuntu Touch builds).
     if (encoded.startsWith("GIF87a") ||
         encoded.startsWith("GIF89a")) {
 
+        const QString cacheRoot = QStandardPaths::writableLocation(
+            QStandardPaths::CacheLocation
+        );
+        if (!cacheRoot.isEmpty()) {
+            const QString directory = QDir(cacheRoot).filePath(
+                QStringLiteral("message-gifs")
+            );
+            if (QDir().mkpath(directory)) {
+                const QByteArray keyHash = QCryptographicHash::hash(
+                    requestKey.toUtf8(), QCryptographicHash::Sha256
+                ).toHex();
+                const QString gifPath = QDir(directory).filePath(
+                    QString::fromLatin1(keyHash) + QStringLiteral(".gif")
+                );
+                QSaveFile output(gifPath);
+                if (output.open(QIODevice::WriteOnly) &&
+                    output.write(encoded) == encoded.size() &&
+                    output.commit()) {
+                    emit messageImageRetrieved(
+                        requestKey,
+                        QUrl::fromLocalFile(gifPath).toString(QUrl::FullyEncoded)
+                    );
+                    return;
+                }
+                qWarning() << "Astro: could not cache animated GIF at" << gifPath
+                           << output.errorString();
+            }
+        }
+
+        // Keep a fallback for read-only or unavailable cache directories.
         const QString dataUrl =
             QStringLiteral("data:image/gif;base64,") +
             QString::fromLatin1(encoded.toBase64());
-
         emit messageImageRetrieved(requestKey, dataUrl);
         return;
     }
