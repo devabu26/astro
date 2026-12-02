@@ -2215,10 +2215,12 @@ Rectangle {
         spacing: units.gu(0.8)
 
         Row {
-            width: parent.width
+            // Leave a little breathing room at the right edge so the close
+            // glyph and the search controls cannot be clipped by the panel.
+            width: parent.width - units.gu(0.5)
             height: units.gu(4)
             Text {
-                width: parent.width - recentButton.width - favouriteButton.width - units.gu(2)
+                width: parent.width - recentButton.width - favouriteButton.width - closeButton.width - units.gu(1)
                 anchors.verticalCenter: parent.verticalCenter
                 text: picker.showingFavourites ? "Favourite GIFs"
                      : (picker.showingRecent ? "Recently used GIFs" : "Find a GIF")
@@ -2275,12 +2277,13 @@ Rectangle {
                 }
             }
             Text {
-                width: units.gu(3)
+                id: closeButton
+                width: units.gu(4)
                 height: parent.height
                 text: "×"
                 color: picker.pickerColor("emoji.secondary_text", "#A9BAC6")
                 font.pixelSize: units.gu(3)
-                horizontalAlignment: Text.AlignRight
+                horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 MouseArea { anchors.fill: parent; onClicked: picker.dismissed() }
             }
