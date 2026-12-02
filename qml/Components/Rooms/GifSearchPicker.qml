@@ -1276,10 +1276,18 @@ Rectangle {
         // Query the first two meaningful terms independently so a post tagged
         // with either term can be discovered.
         var tags = terms.slice(0, 2)
-        // Add one public post search on Lemmy and one on PieFed. Both use
-        // their native unauthenticated APIs; no third-party search service
-        // or account token is required.
-        fediversePendingRequests = instances.length * tags.length + 2
+        // Add focused searches for communities that regularly share memes,
+        // reaction GIFs and short animated clips. PieFed can search federated
+        // communities by their full name@instance address.
+        var memeCommunities = [
+            "reactiongifs",
+            "gifs",
+            "memes",
+            "lemmyshitpost"
+        ]
+        var threadiverseTargets = memeCommunities.length * 2
+        fediversePendingRequests = instances.length * tags.length +
+                                   2 + threadiverseTargets
         fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
 
@@ -1289,6 +1297,15 @@ Rectangle {
         }
         requestThreadiverseInstance(query, serial, "lemmy.world", 1)
         requestThreadiverseInstance(query, serial, "piefed.social", 1)
+
+        for (var communityIndex = 0;
+             communityIndex < memeCommunities.length; ++communityIndex) {
+            requestThreadiverseInstance(query, serial, "lemmy.world", 1,
+                                        memeCommunities[communityIndex], false)
+            requestThreadiverseInstance(query, serial, "piefed.social", 1,
+                                        memeCommunities[communityIndex] + "@lemmy.world",
+                                        false)
+        }
     }
 
     // Keep each request's instance and XHR in its own function scope; QML's
@@ -1327,7 +1344,10 @@ Rectangle {
     // Only direct GIF media URLs (or URLs explicitly typed image/gif by the
     // instance) are accepted; ordinary linked articles and static images are
     // deliberately excluded.
-    function requestThreadiverseInstance(query, serial, instance, page) {
+    function requestThreadiverseInstance(query, serial, instance, page,
+                                           communityName, trackPagination) {
+        communityName = String(communityName || "")
+        trackPagination = trackPagination !== false
         var cooldownUntil = Number(fediverseCooldownUntil[instance] || 0)
         if (Date.now() < cooldownUntil) {
             console.log("[AstroGIF] Skipping Threadiverse request to", instance,
@@ -1346,6 +1366,8 @@ Rectangle {
                   "?q=" + encodeURIComponent(query) +
                   "&type_=Posts&sort=" + sort +
                   "&listing_type=All&limit=20&page=" + Math.max(1, page)
+        if (communityName !== "")
+            url += "&community_name=" + encodeURIComponent(communityName)
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         xhr.open("GET", url)
@@ -1353,12 +1375,14 @@ Rectangle {
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return
-            picker.finishThreadiverseRequest(serial, query, instance, page, xhr)
+            picker.finishThreadiverseRequest(serial, query, instance, page,
+                                                communityName, trackPagination, xhr)
         }
         xhr.send()
     }
 
-    function finishThreadiverseRequest(serial, query, instance, page, xhr) {
+    function finishThreadiverseRequest(serial, query, instance, page,
+                                          communityName, trackPagination, xhr) {
         if (serial !== requestSerial)
             return
 
@@ -1375,12 +1399,17 @@ Rectangle {
                 var cursorMap = {}
                 for (var oldKey in fediverseNextCursors)
                     cursorMap[oldKey] = fediverseNextCursors[oldKey]
-                var cursorKey = instance + "|threadiverse"
-                if (entries.length >= 20)
-                    cursorMap[cursorKey] = String(page + 1)
-                else
-                    delete cursorMap[cursorKey]
-                fediverseNextCursors = cursorMap
+                // Only the broad instance search is paginated. Focused
+                // community requests are independent one-page discovery passes;
+                // sharing one cursor between them would overwrite pagination.
+                if (trackPagination) {
+                    var cursorKey = instance + "|threadiverse"
+                    if (entries.length >= 20)
+                        cursorMap[cursorKey] = String(page + 1)
+                    else
+                        delete cursorMap[cursorKey]
+                    fediverseNextCursors = cursorMap
+                }
 
                 var acceptedBefore = allResultsModel.count
                 var skippedSensitive = 0
@@ -1458,6 +1487,8 @@ Rectangle {
                     })
                 }
                 console.log("[AstroGIF] Threadiverse", instance,
+                            communityName !== "" ? "community" : "instance",
+                            communityName || "all communities",
                             "posts", entries.length,
                             "new GIFs", allResultsModel.count - acceptedBefore,
                             "skipped sensitive", skippedSensitive,
