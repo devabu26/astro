@@ -349,17 +349,9 @@ Rectangle {
                 item.thumbnailUrl || item.thumbnail_url ||
                 item.thumbnail || item.smallThumbnail ||
                 item.thumb || item.image)
-            // Openverse's canonical record endpoint exposes a thumbnail even
-            // when the search bridge omits the thumbnail field.
-            if (previewUrl === "") {
-                var openverseId = String(item.id || "")
-                var uuidMatch = openverseId.match(
-                    /(?:openverse:)?([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i)
-                var itemSource = String(item.source || item.provider || sourceName).toLowerCase()
-                if (uuidMatch && itemSource.indexOf("openverse") >= 0)
-                    previewUrl = "https://api.openverse.org/v1/images/" +
-                                 uuidMatch[1] + "/thumb/"
-            }
+            // Never synthesize an Openverse /thumb/ URL. Use the thumbnail
+            // URL returned by the API; if it is absent, show the tile without
+            // a preview rather than making a request that may fail or retry.
             if (gifUrl === "")
                 continue
             if (previewUrl === gifUrl)
@@ -784,6 +776,107 @@ Rectangle {
         }
     }
 
+    // Query Openverse directly rather than through the shared MCP bridge.
+    // Its native API supplies separate direct-media and thumbnail URLs; the
+    // bridge has occasionally mapped landing-page URLs into the media field.
+    function finishOpenverseRequest(serial, xhr) {
+        if (serial !== requestSerial)
+            return
+
+        var contentType = ""
+        try {
+            contentType = xhr.getResponseHeader("Content-Type") || ""
+        } catch (headerError) {}
+        console.log("[AstroGIF] Openverse HTTP", xhr.status,
+                    "content type", contentType,
+                    "response bytes", String(xhr.responseText || "").length)
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                var payload = JSON.parse(xhr.responseText)
+                var sourceItems = payload && payload.results ? payload.results : []
+                var mappedItems = []
+                for (var i = 0; i < sourceItems.length; ++i) {
+                    var item = sourceItems[i]
+                    if (!item)
+                        continue
+
+                    var mediaUrl = normaliseMediaUrl(item.url)
+                    if (mediaUrl === "")
+                        continue
+
+                    // Openverse's search API returns the actual media URL in
+                    // url, a static image URL in thumbnail, and the source
+                    // page separately in foreign_landing_url.
+                    var creator = String(item.creator || "")
+                    mappedItems.push({
+                        "id": item.id || "",
+                        "url": mediaUrl,
+                        "thumbnail": item.thumbnail || "",
+                        "title": item.title || "Animated GIF",
+                        "name": item.title || "Animated GIF",
+                        "description": item.description || "",
+                        "tags": item.tags || [],
+                        "source": "Openverse",
+                        "provider": "Openverse",
+                        "creator": creator !== "" ? { "name": creator } : null,
+                        "license": {
+                            "name": item.license || "Licence details",
+                            "url": item.license_url || ""
+                        },
+                        "licenseUrl": item.license_url || "",
+                        "acquireLicensePage": item.foreign_landing_url || "",
+                        "pageUrl": item.foreign_landing_url || "",
+                        "attribution": item.attribution || ""
+                    })
+                }
+                appendResults({ "results": mappedItems }, "Openverse")
+                console.log("[AstroGIF] Openverse returned",
+                            sourceItems.length, "API results;",
+                            mappedItems.length, "usable media;",
+                            resultsModel.count, "combined results")
+            } catch (e) {
+                console.error("[AstroGIF] Openverse response parsing failed:",
+                              String(e), "body:",
+                              String(xhr.responseText || "").slice(0, 500))
+                failedSources.push("Openverse")
+            }
+        } else {
+            console.error("[AstroGIF] Openverse request failed HTTP",
+                          xhr.status, "body:",
+                          String(xhr.responseText || "").slice(0, 500))
+            failedSources.push("Openverse")
+        }
+
+        pendingSourceRequests--
+        if (pendingSourceRequests <= 0) {
+            loading = false
+            if (resultsModel.count === 0) {
+                errorText = failedSources.length === requestedSourceCount
+                        ? "All enabled GIF sources are unavailable right now. Please try again."
+                        : "No GIFs found. Try different keywords."
+            } else if (failedSources.length > 0) {
+                errorText = "Some results could not be loaded; showing the available GIFs."
+            }
+        }
+    }
+
+    function requestOpenverse(query, serial) {
+        var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
+        var url = "https://api.openverse.org/v1/images/?q=" +
+                  encodeURIComponent(query) +
+                  "&extension=gif&page_size=20"
+        xhr.open("GET", url)
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            picker.finishOpenverseRequest(serial, xhr)
+        }
+        xhr.send()
+    }
+
     function requestSource(query, sourceName, serial) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
@@ -858,12 +951,14 @@ Rectangle {
         // Cancel the previous search before starting another. Without this,
         // rapid typing can leave several provider requests and dozens of
         // Internet Archive metadata downloads running in the background.
+        // Invalidate callbacks before abort(): Qt may deliver DONE
+        // synchronously for an aborted request.
+        requestSerial++
         for (var requestIndex = 0; requestIndex < activeXhrs.length; ++requestIndex) {
             try { activeXhrs[requestIndex].abort() } catch (abortError) {}
         }
         activeXhrs = []
 
-        requestSerial++
         currentSearchQuery = q
         var serial = requestSerial
         loading = true
@@ -881,6 +976,8 @@ Rectangle {
                 requestGifCities(q, serial)
             else if (sources[i] === "Internet Archive")
                 requestInternetArchive(q, serial)
+            else if (sources[i] === "Openverse")
+                requestOpenverse(q, serial)
             else
                 requestSource(q, sources[i], serial)
         }
@@ -1050,8 +1147,9 @@ Rectangle {
                 // tile. Animated decoding is a separate, bounded window.
                 property int firstVisibleRow: Math.max(0,
                     Math.floor(gifGrid.contentY / gifGrid.cellHeight))
-                property bool previewActive: tileVisible &&
+                property bool previewEligible: tileVisible &&
                     index >= firstVisibleRow * 2 && index < firstVisibleRow * 2 + 4
+                property bool previewActive: previewEligible
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
                 radius: units.gu(1)
@@ -1071,11 +1169,11 @@ Rectangle {
                         height: units.gu(9)
                         // Only a real thumbnail URL is loaded here. No
                         // full-size GIF fallback is attempted by this Image.
-                        source: gifResult.tileVisible ? preview : ""
+                        source: gifResult.previewEligible ? preview : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
                         cache: true
-                        visible: source !== "" &&
+                        visible: gifResult.previewEligible && source !== "" &&
                                  !(gifPreview.previewReady && gifPreview.visible)
                         onSourceChanged: loadedSource = source
                         onStatusChanged: {
