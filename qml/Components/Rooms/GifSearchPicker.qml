@@ -420,6 +420,10 @@ Rectangle {
     }
 
     function addRankedResult(item) {
+        // ListModel roles must be defined consistently for every provider.
+        // Several sources do not supply rankTitle; store an explicit fallback
+        // rather than inserting an undefined role into the shared model.
+        item.rankTitle = String(item.rankTitle || item.title || "")
         var score = relevanceScore(currentSearchQuery,
                                    item.rankTitle || item.title,
                                    item.description || "", item.tags || "")
@@ -599,7 +603,7 @@ Rectangle {
 
             var exists = false
             for (var j = 0; j < allResultsModel.count; ++j) {
-                if (resultsModel.get(j).url === gifUrl) {
+                if (allResultsModel.get(j).url === gifUrl) {
                     exists = true
                     break
                 }
@@ -785,7 +789,7 @@ Rectangle {
                              encodeURIComponent(doc.identifier) + "/" + encodedName
                 var exists = false
                 for (var j = 0; j < allResultsModel.count; ++j) {
-                    if (resultsModel.get(j).url === gifUrl) {
+                    if (allResultsModel.get(j).url === gifUrl) {
                         exists = true
                         break
                     }
