@@ -967,7 +967,10 @@ Rectangle {
                             "title": title,
                             "description": description,
                             "tags": tagText,
-                            "rankTitle": tag,
+                            // A status is returned because it matched this
+                            // hashtag. Rank against the user's full query so
+                            // multi-word searches don't discard valid hashtag hits.
+                            "rankTitle": query,
                             "attribution": attribution,
                             "license": "Licence not specified",
                             "licenseUrl": "",
