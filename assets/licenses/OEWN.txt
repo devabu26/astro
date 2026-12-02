@@ -1,0 +1,18 @@
+Open English WordNet data attribution
+
+Astro includes a small, modified subset of Open English WordNet 2025 for
+expanding GIF search terms with lexical synonyms.
+
+Source: Open English WordNet team, English WordNet 2025 edition
+https://github.com/globalwordnet/english-wordnet/tree/2025-edition
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+
+The subset was filtered from selected noun, verb and adjective synsets and
+transformed into a compact synonym lookup. It is not the complete database.
+
+Open English WordNet 2023 Copyright 2023 by the Open English Wordnet team.
+WordNet 3.1 Copyright 2011 by Princeton University. All rights reserved.
+The upstream WNDB_License.txt includes the WordNet 3.1 copyright and disclaimer
+notices; those notices are retained here. No endorsement is implied.
