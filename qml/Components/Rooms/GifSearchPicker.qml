@@ -17,6 +17,10 @@ Rectangle {
     property int fediversePendingRequests: 0
     property int fediverseTotalRequests: 0
     property int fediverseFailedRequests: 0
+    property var fediverseNextCursors: ({})
+    property bool fediversePaginationActive: false
+    property int iaNextPage: 0
+    property bool iaPaginationActive: false
     property var fediverseCooldownUntil: ({})
     property int iaPendingMetadata: 0
     property var activeXhrs: []
@@ -58,6 +62,31 @@ Rectangle {
         if (openverseNextUrl !== "") {
             loadingMoreResults = true
             requestOpenverse(currentSearchQuery, requestSerial, openverseNextUrl)
+            return
+        }
+        if (iaNextPage > 0) {
+            loadingMoreResults = true
+            iaPaginationActive = true
+            requestInternetArchive(currentSearchQuery, requestSerial, iaNextPage)
+            return
+        }
+        var cursorKeys = []
+        for (var cursorKey in fediverseNextCursors) {
+            if (fediverseNextCursors[cursorKey])
+                cursorKeys.push(cursorKey)
+        }
+        if (cursorKeys.length > 0) {
+            loadingMoreResults = true
+            fediversePaginationActive = true
+            fediversePendingRequests = cursorKeys.length
+            fediverseTotalRequests = cursorKeys.length
+            fediverseFailedRequests = 0
+            for (var cursorIndex = 0; cursorIndex < cursorKeys.length; ++cursorIndex) {
+                var cursorParts = cursorKeys[cursorIndex].split("|")
+                requestFediverseInstance(currentSearchQuery, requestSerial,
+                    cursorParts[0], cursorParts[1], "",
+                    fediverseNextCursors[cursorKeys[cursorIndex]])
+            }
         }
     }
 
@@ -627,6 +656,11 @@ Rectangle {
             console.warn("[AstroGIF] Internet Archive search failed:", message)
             failedSources.push("Internet Archive")
         }
+        if (iaPaginationActive) {
+            iaPaginationActive = false
+            loadingMoreResults = false
+            return
+        }
         pendingSourceRequests--
         if (pendingSourceRequests <= 0) {
             loading = false
@@ -764,7 +798,7 @@ Rectangle {
         xhr.send()
     }
 
-    function requestInternetArchive(query, serial) {
+    function requestInternetArchive(query, serial, page) {
         // Use fielded Lucene clauses instead of Archive's broad default
         // full-text search. Boost the exact title phrase, then require every
         // meaningful term in title, subject, or description. The same strict
@@ -786,7 +820,7 @@ Rectangle {
                   encodeURIComponent(searchQuery) +
                   "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject" +
                   "&fl[]=creator&fl[]=rights&fl[]=licenseurl" +
-                  "&rows=8&output=json"
+                  "&rows=8&page=" + String(page || 1) + "&output=json"
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         xhr.open("GET", url)
@@ -802,6 +836,9 @@ Rectangle {
                 var payload = JSON.parse(xhr.responseText)
                 var docs = payload && payload.response && payload.response.docs
                            ? payload.response.docs : []
+                 var totalFound = Number(payload && payload.response ? payload.response.numFound : 0)
+                 var currentPage = Number(page || 1)
+                 iaNextPage = docs.length === 8 && currentPage * 8 < totalFound ? currentPage + 1 : 0
                 console.log("[AstroGIF] Internet Archive found",
                             payload.response ? payload.response.numFound : 0,
                             "items; inspecting", docs.length)
@@ -911,7 +948,7 @@ Rectangle {
 
     // Keep each request's instance and XHR in its own function scope; QML's
     // JavaScript engine otherwise shares loop variables between callbacks.
-    function requestFediverseInstance(query, serial, instance, tag, extraTags) {
+    function requestFediverseInstance(query, serial, instance, tag, extraTags, maxId) {
         var cooldownUntil = Number(fediverseCooldownUntil[instance] || 0)
         if (Date.now() < cooldownUntil) {
             console.log("[AstroGIF] Skipping Fediverse request to", instance,
@@ -927,7 +964,8 @@ Rectangle {
         activeXhrs.push(xhr)
         var url = "https://" + instance +
                   "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                  "?only_media=true&limit=20" + extraTags
+                  "?only_media=true&limit=20" + extraTags +
+                  (maxId ? "&max_id=" + encodeURIComponent(maxId) : "")
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
@@ -999,6 +1037,11 @@ Rectangle {
 
     function completeFediverseRequest() {
         if (fediversePendingRequests <= 0) {
+            if (fediversePaginationActive) {
+                fediversePaginationActive = false
+                loadingMoreResults = false
+                return
+            }
             if (fediverseFailedRequests >= fediverseTotalRequests)
                 failedSources.push("Fediverse")
             pendingSourceRequests--
@@ -1030,6 +1073,15 @@ Rectangle {
                 var statuses = payload instanceof Array
                                ? payload : (payload && payload.statuses instanceof Array
                                             ? payload.statuses : [])
+                var feedCursors = {}
+                for (var oldCursorKey in fediverseNextCursors)
+                    feedCursors[oldCursorKey] = fediverseNextCursors[oldCursorKey]
+                var feedKey = instance + "|" + tag
+                if (statuses.length >= 20 && statuses[statuses.length - 1] && statuses[statuses.length - 1].id)
+                    feedCursors[feedKey] = String(statuses[statuses.length - 1].id)
+                else
+                    delete feedCursors[feedKey]
+                fediverseNextCursors = feedCursors
                 var acceptedBefore = allResultsModel.count
                 var skippedPrivate = 0
                 var skippedSensitive = 0
@@ -1443,6 +1495,10 @@ Rectangle {
         visibleResultLimit = resultPageSize
         openverseNextUrl = ""
         loadingMoreResults = false
+        fediverseNextCursors = ({})
+        fediversePaginationActive = false
+        iaNextPage = 0
+        iaPaginationActive = false
 
         // Ask only the sources enabled in Media & Storage, plus the
         // Internet Archive prototype. The MCP server is called with explicit
