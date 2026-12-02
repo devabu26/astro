@@ -36,6 +36,10 @@ Rectangle {
     signal dismissed()
     property bool showingRecent: false
     property bool showingFavourites: false
+    property bool showingPopular: true
+    property bool popularLoading: false
+    property int popularPendingRequests: 0
+    property var popularCandidates: []
     property int resultPageSize: 40
     property int visibleResultLimit: 40
     // Keep each pagination round as a separate ranked batch so later pages
@@ -159,6 +163,139 @@ Rectangle {
                 }
             }
         }
+    }
+
+
+    // Load Mastodon's public trending statuses and rank GIF attachments by
+    // the engagement counters supplied by each instance.
+    function loadPopularGifs() {
+        if (popularLoading || resultsModel.count > 0)
+            return
+        popularLoading = true
+        errorText = ""
+        popularCandidates = []
+        popularPendingRequests = 3
+        var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
+        for (var i = 0; i < instances.length; ++i)
+            requestPopularInstance(instances[i])
+    }
+
+    function requestPopularInstance(instance) {
+        var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
+        xhr.open("GET", "https://" + instance + "/api/v1/trends/statuses?limit=20")
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    var statuses = JSON.parse(xhr.responseText)
+                    if (!(statuses instanceof Array))
+                        statuses = []
+                    for (var i = 0; i < statuses.length; ++i) {
+                        var status = statuses[i]
+                        if (!status || status.visibility !== "public" ||
+                                status.sensitive === true ||
+                                String(status.spoiler_text || "").trim() !== "")
+                            continue
+                        var account = status.account || {}
+                        var handle = String(account.acct || account.username || "Fediverse user")
+                        if (handle.indexOf("@") < 0)
+                            handle += "@" + instance
+                        var attachments = status.media_attachments || []
+                        for (var j = 0; j < attachments.length; ++j) {
+                            var attachment = attachments[j]
+                            if (!attachment)
+                                continue
+                            var candidates = [
+                                normaliseMediaUrl(attachment.url || ""),
+                                normaliseMediaUrl(attachment.remote_url || "")
+                            ]
+                            var mediaKind = "gif"
+                            var mediaUrl = ""
+                            for (var k = 0; k < candidates.length; ++k) {
+                                if (/\.gif(?:[?#].*)?$/i.test(candidates[k])) {
+                                    mediaUrl = candidates[k]
+                                    break
+                                }
+                                if (String(attachment.type || "").toLowerCase() === "gifv") {
+                                    mediaUrl = candidates[k]
+                                    mediaKind = "video"
+                                    break
+                                }
+                            }
+                            if (mediaUrl === "")
+                                continue
+                            var score = Number(status.favourites_count || 0) +
+                                        Number(status.reblogs_count || 0) * 2
+                            var exists = false
+                            for (var n = 0; n < popularCandidates.length; ++n) {
+                                if (popularCandidates[n].url === mediaUrl) {
+                                    exists = true
+                                    if (score > popularCandidates[n].popularity)
+                                        popularCandidates[n].popularity = score
+                                    break
+                                }
+                            }
+                            if (!exists) {
+                                var tags = []
+                                var rawTags = status.tags || []
+                                for (var t = 0; t < rawTags.length; ++t)
+                                    if (rawTags[t] && rawTags[t].name)
+                                        tags.push(String(rawTags[t].name))
+                                popularCandidates.push({
+                                    "url": mediaUrl,
+                                    "preview": normaliseMediaUrl(attachment.preview_url || ""),
+                                    "title": "Popular GIF shared by @" + handle,
+                                    "description": "",
+                                    "tags": tags.join(" "),
+                                    "attribution": "Posted by @" + handle,
+                                    "license": "Licence not specified",
+                                    "licenseUrl": "",
+                                    "pageUrl": normaliseMediaUrl(status.url || ""),
+                                    "provider": "Fediverse",
+                                    "mediaKind": mediaKind,
+                                    "frameCount": 0,
+                                    "popularity": score
+                                })
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.warn("[AstroGIF] Popular Fediverse response failed on",
+                                 instance, String(e))
+                }
+            } else {
+                console.warn("[AstroGIF] Popular Fediverse request failed on",
+                             instance, "HTTP", xhr.status)
+            }
+            popularPendingRequests--
+            if (popularPendingRequests <= 0)
+                finishPopularGifs()
+        }
+        xhr.send()
+    }
+
+    function finishPopularGifs() {
+        var ranked = popularCandidates.slice(0)
+        ranked.sort(function(a, b) {
+            return Number(b.popularity || 0) - Number(a.popularity || 0)
+        })
+        resultsModel.clear()
+        allResultsModel.clear()
+        for (var i = 0; i < Math.min(10, ranked.length); ++i) {
+            var item = ranked[i]
+            delete item.popularity
+            resultsModel.append(item)
+            allResultsModel.append(item)
+        }
+        popularLoading = false
+        loading = false
+        if (ranked.length === 0)
+            errorText = "No trending GIFs are available right now. Try searching instead."
+        console.log("[AstroGIF] Loaded", resultsModel.count,
+                    "popular Fediverse GIFs from trending statuses")
     }
 
     function loadRecentGifs() {
@@ -2092,6 +2229,9 @@ Rectangle {
 
     function requestGifs(query) {
         var q = String(query || "").trim()
+        showingPopular = false
+        showingRecent = false
+        showingFavourites = false
 
         // This function is also called by the live-search debounce. Do not
         // hide the on-screen keyboard here: doing so interrupts typing when
@@ -2198,6 +2338,7 @@ Rectangle {
     Component.onCompleted: {
         loadRecentGifs()
         loadFavouriteGifs()
+        loadPopularGifs()
     }
 
     // A short debounce avoids firing a network request for every keystroke,
@@ -2223,7 +2364,8 @@ Rectangle {
                 width: parent.width - recentButton.width - favouriteButton.width - closeButton.width - units.gu(1)
                 anchors.verticalCenter: parent.verticalCenter
                 text: picker.showingFavourites ? "Favourite GIFs"
-                     : (picker.showingRecent ? "Recently used GIFs" : "Find a GIF")
+                     : (picker.showingRecent ? "Recently used GIFs"
+                        : (picker.showingPopular ? "Popular GIFs" : "Find a GIF"))
                 color: picker.pickerColor("emoji.primary_text", "white")
                 font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                 font.bold: true
@@ -2233,8 +2375,9 @@ Rectangle {
                 id: recentButton
                 width: units.gu(9)
                 height: parent.height
-                text: picker.showingFavourites ? "Search"
-                      : (picker.showingRecent ? "Search" : "Recent (" + recentModel.count + ")")
+                text: (picker.showingFavourites || picker.showingRecent ||
+                       picker.showingPopular) ? "Search"
+                      : "Recent (" + recentModel.count + ")"
                 color: picker.pickerColor("emoji.selected_text", "#FFFFFF")
                 font.pixelSize: units.gu(1.2)
                 horizontalAlignment: Text.AlignRight
@@ -2242,11 +2385,14 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        if (picker.showingFavourites) {
+                        if (picker.showingFavourites || picker.showingRecent ||
+                                picker.showingPopular) {
                             picker.showingFavourites = false
                             picker.showingRecent = false
+                            picker.showingPopular = false
                         } else {
-                            picker.showingRecent = !picker.showingRecent
+                            picker.showingRecent = true
+                            picker.showingPopular = false
                         }
                         if (picker.showingRecent)
                             picker.loadRecentGifs()
@@ -2270,6 +2416,7 @@ Rectangle {
                             picker.showingFavourites = false
                         } else {
                             picker.showingRecent = false
+                            picker.showingPopular = false
                             picker.showingFavourites = true
                             picker.loadFavouriteGifs()
                         }
@@ -2292,7 +2439,7 @@ Rectangle {
         Rectangle {
             width: parent.width
             height: units.gu(4)
-            visible: !picker.showingRecent && !picker.showingFavourites
+            visible: !picker.showingRecent && !picker.showingFavourites && !picker.showingPopular
             radius: units.gu(1)
             color: picker.pickerColor("emoji.surface", "#263744")
             Row {
