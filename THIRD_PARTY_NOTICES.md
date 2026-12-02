@@ -13,7 +13,7 @@ search terms. It is not the complete WordNet database.
 
 - Project: [Open English WordNet](https://github.com/globalwordnet/english-wordnet/tree/2025-edition)
 - Licence: [Creative Commons Attribution 4.0 International (CC BY 4.0)](https://creativecommons.org/licenses/by/4.0/)
-- Attribution and upstream copyright/disclaimer notice: [assets/licenses/OEWN.txt](assets/licenses/OEWN.txt) and [assets/licenses/WNDB_License.txt](assets/licenses/WNDB_License.txt)
+- Attribution and upstream copyright/disclaimer notice: [OEWN attribution file](https://github.com/devabu26/astro/blob/devel/assets/licenses/OEWN.txt) and [upstream WNDB licence notice](https://github.com/devabu26/astro/blob/devel/assets/licenses/WNDB_License.txt)
 
 The upstream notice identifies Open English WordNet 2023 copyright and includes
 the WordNet 3.1 copyright notice for Princeton University (2011). Those notices
@@ -28,11 +28,11 @@ alongside the font resources in the repository and application package.
 
 | Font | Copyright / authors | Licence | Included notice |
 | --- | --- | --- | --- |
-| [Tinos](https://github.com/googlefonts/tinos) | The Tinos Project Authors, 2026 | SIL Open Font License 1.1 | [OFL.txt](assets/fonts/tinos/OFL.txt) |
-| [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) | The Pixelify Sans Project Authors, 2021 | SIL Open Font License 1.1 | [OFL.txt](assets/fonts/pixelify-sans/OFL.txt) |
-| [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) | The Grenze Gotisch Project Authors, 2020 | SIL Open Font License 1.1 | [OFL.txt](assets/fonts/grenze-gotisch/OFL.txt) |
-| [Mountains of Christmas](https://github.com/google/fonts/tree/main/apache/mountainsofchristmas) | Crystal Kluge, Tart Workshop / Font Diner, Inc., 2010–2011 | Apache License 2.0 | [LICENSE.txt](assets/fonts/mountains-of-christmas/LICENSE.txt) |
-| [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) | Google LLC, 2013 | SIL Open Font License 1.1 | [OFL.txt](assets/noto-color-emoji/OFL.txt) |
+| [Tinos](https://github.com/googlefonts/tinos) | The Tinos Project Authors, 2026 | SIL Open Font License 1.1 | [OFL.txt](https://github.com/devabu26/astro/blob/devel/assets/fonts/tinos/OFL.txt) |
+| [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) | The Pixelify Sans Project Authors, 2021 | SIL Open Font License 1.1 | [OFL.txt](https://github.com/devabu26/astro/blob/devel/assets/fonts/pixelify-sans/OFL.txt) |
+| [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) | The Grenze Gotisch Project Authors, 2020 | SIL Open Font License 1.1 | [OFL.txt](https://github.com/devabu26/astro/blob/devel/assets/fonts/grenze-gotisch/OFL.txt) |
+| [Mountains of Christmas](https://github.com/google/fonts/tree/main/apache/mountainsofchristmas) | Crystal Kluge, Tart Workshop / Font Diner, Inc., 2010–2011 | Apache License 2.0 | [LICENSE.txt](https://github.com/devabu26/astro/blob/devel/assets/fonts/mountains-of-christmas/LICENSE.txt) |
+| [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) | Google LLC, 2013 | SIL Open Font License 1.1 | [OFL.txt](https://github.com/devabu26/astro/blob/devel/assets/noto-color-emoji/OFL.txt) |
 
 ## Media discovered through online services
 
@@ -47,6 +47,11 @@ redistributing media.
 
 Astro is an independent project. References to third-party projects and
 services do not imply sponsorship, partnership or endorsement.
+
+The complete licence texts are also shipped with Astro under the corresponding
+`assets/` directories. This inventory covers bundled data and font assets;
+third-party software libraries and platform-provided dependencies retain their
+own upstream licence terms.
 
 ## Updating these notices
 
