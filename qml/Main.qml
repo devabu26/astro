@@ -158,6 +158,8 @@ MainView {
         property bool gifWikimediaEnabled: true
         property bool gifOpenverseEnabled: true
         property bool gifCitiesEnabled: true
+        property bool gifFediverseEnabled: true
+        property bool gifFediverseNsfwEnabled: false
     }
 
     Settings {
