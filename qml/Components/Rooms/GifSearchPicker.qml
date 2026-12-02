@@ -812,7 +812,7 @@ Rectangle {
                                       .replace(/&gt;/g, ">")
                                       .replace(/&quot;/g, "\"")
                                       .replace(/&#39;/g, "'")
-                                      .replace(/\\s+/g, " ").trim()
+                                      .replace(/\s+/g, " ").trim()
 
                     for (var j = 0; j < attachments.length; ++j) {
                         var attachment = attachments[j]
@@ -824,7 +824,7 @@ Rectangle {
                         ]
                         var gifUrl = ""
                         for (var k = 0; k < candidates.length; ++k) {
-                            if (/\\.gif(?:[?#].*)?$/i.test(candidates[k])) {
+                            if (/\.gif(?:[?#].*)?$/i.test(candidates[k])) {
                                 gifUrl = candidates[k]
                                 break
                             }
