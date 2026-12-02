@@ -757,23 +757,25 @@ Rectangle {
         }
 
         var instances = ["mastodon.social", "mastodon.online"]
-        // Search each of the first two meaningful words as an independent
-        // hashtag. Requiring every word via all[] made ordinary multi-word
-        // searches return nothing unless authors had tagged every word.
+        // Hashtag timelines only find posts that explicitly use a tag.
+        // Also try Mastodon's public v2 search endpoint for the full phrase;
+        // unauthenticated status search is instance/index dependent, but can
+        // still return useful public hashtag matches.
         var tags = terms.slice(0, 2)
-        fediversePendingRequests = instances.length * tags.length
+        fediversePendingRequests = instances.length * (tags.length + 1)
         fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
 
         for (var i = 0; i < instances.length; ++i) {
+            requestFediverseInstance(query, serial, instances[i], "", "", true)
             for (var j = 0; j < tags.length; ++j)
-                requestFediverseInstance(query, serial, instances[i], tags[j], "")
+                requestFediverseInstance(query, serial, instances[i], tags[j], "", false)
         }
     }
 
     // Keep each request's instance and XHR in its own function scope; QML's
     // JavaScript engine otherwise shares loop variables between callbacks.
-    function requestFediverseInstance(query, serial, instance, tag, extraTags) {
+    function requestFediverseInstance(query, serial, instance, tag, extraTags, fullTextSearch) {
         var cooldownUntil = Number(fediverseCooldownUntil[instance] || 0)
         if (Date.now() < cooldownUntil) {
             console.log("[AstroGIF] Skipping Fediverse request to", instance,
@@ -787,9 +789,14 @@ Rectangle {
 
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        var url = "https://" + instance +
-                  "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                  "?only_media=true&limit=20" + extraTags
+        var url = "https://" + instance
+        if (fullTextSearch) {
+            url += "/api/v2/search?q=" + encodeURIComponent(query) +
+                   "&type=statuses&limit=20"
+        } else {
+            url += "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
+                   "?only_media=true&limit=20" + extraTags
+        }
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
@@ -882,32 +889,47 @@ Rectangle {
             return
 
         updateFediverseRateLimit(instance, xhr)
-        console.log("[AstroGIF] Fediverse", instance, "tag", tag,
+        console.log("[AstroGIF] Fediverse", instance,
+                    fullTextSearch ? "full-text search" : "tag " + tag,
                     "HTTP", xhr.status,
                     "response bytes", String(xhr.responseText || "").length)
 
         if (xhr.status >= 200 && xhr.status < 300) {
             try {
-                var statuses = JSON.parse(xhr.responseText)
-                if (!(statuses instanceof Array))
-                    throw new Error("Expected a status array")
+                var payload = JSON.parse(xhr.responseText)
+                var statuses = payload instanceof Array
+                               ? payload : (payload && payload.statuses instanceof Array
+                                            ? payload.statuses : [])
+                var acceptedBefore = resultsModel.count
+                var skippedPrivate = 0
+                var skippedSensitive = 0
+                var skippedNoMedia = 0
 
                 for (var i = 0; i < statuses.length; ++i) {
                     var status = statuses[i]
-                    if (!status || status.visibility !== "public")
+                    if (!status)
                         continue
-                    var hasContentWarning = String(status.spoiler_text || "").trim() !== ""
-                    var isSensitive = status.sensitive === true
+                    // Boosts wrap the original status; the media and author are
+                    // on the embedded status rather than the wrapper.
+                    var mediaStatus = status.reblog || status
+                    if (mediaStatus.visibility !== "public") {
+                        skippedPrivate++
+                        continue
+                    }
+                    var hasContentWarning = String(mediaStatus.spoiler_text || "").trim() !== ""
+                    var isSensitive = mediaStatus.sensitive === true
                     if ((hasContentWarning || isSensitive) &&
-                            (!mediaPreferences || mediaPreferences.gifFediverseNsfwEnabled !== true))
+                            (!mediaPreferences || mediaPreferences.gifFediverseNsfwEnabled !== true)) {
+                        skippedSensitive++
                         continue
-                    var attachments = status.media_attachments || []
-                    var account = status.account || {}
+                    }
+                    var attachments = mediaStatus.media_attachments || []
+                    var account = mediaStatus.account || {}
                     var handle = String(account.acct || account.username || "Fediverse user")
                     if (handle.indexOf("@") < 0)
                         handle += "@" + instance
-                    var postUrl = normaliseMediaUrl(status.url || "")
-                    var postText = String(status.content || "")
+                    var postUrl = normaliseMediaUrl(mediaStatus.url || "")
+                    var postText = String(mediaStatus.content || "")
                                       .replace(/<[^>]*>/g, " ")
                                       .replace(/&amp;/g, "&")
                                       .replace(/&lt;/g, "<")
@@ -916,7 +938,7 @@ Rectangle {
                                       .replace(/&#39;/g, "'")
                                       .replace(/\s+/g, " ").trim()
                     var statusTags = []
-                    var rawTags = status.tags || []
+                    var rawTags = mediaStatus.tags || []
                     for (var tagIndex = 0; tagIndex < rawTags.length; ++tagIndex) {
                         if (rawTags[tagIndex] && rawTags[tagIndex].name)
                             statusTags.push(String(rawTags[tagIndex].name))
@@ -954,8 +976,10 @@ Rectangle {
                                 break
                             }
                         }
-                        if (gifUrl === "")
+                        if (gifUrl === "") {
+                            skippedNoMedia++
                             continue
+                        }
 
                         var previewUrl = normaliseMediaUrl(attachment.preview_url || "")
                         var title = (mediaKind === "video" ? "Animated GIF (MP4) shared by @" :
@@ -963,7 +987,7 @@ Rectangle {
                         var description = postText
                         if (hasContentWarning)
                             description = "Content warning: " +
-                                          String(status.spoiler_text).trim() +
+                                          String(mediaStatus.spoiler_text).trim() +
                                           (description !== "" ? " — " + description : "")
                         else if (isSensitive)
                             description = "Marked sensitive" +
@@ -1004,6 +1028,13 @@ Rectangle {
                         })
                     }
                 }
+                console.log("[AstroGIF] Fediverse", instance,
+                            fullTextSearch ? "full-text search" : "tag " + tag,
+                            "statuses", statuses.length,
+                            "new media results", resultsModel.count - acceptedBefore,
+                            "skipped private", skippedPrivate,
+                            "skipped sensitive", skippedSensitive,
+                            "without GIF/GIFV media", skippedNoMedia)
             } catch (e) {
                 console.error("[AstroGIF] Fediverse response failed for",
                               instance, String(e))
@@ -1474,21 +1505,34 @@ Rectangle {
                 radius: units.gu(1)
                 color: picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744"
                 clip: true
-                MediaPlayer {
-                    id: videoPreviewPlayer
-                    source: gifResult.previewEligible && mediaKind === "video" ? url : ""
-                    autoPlay: false
-                    loops: MediaPlayer.Infinite
-                    onStatusChanged: {
-                        if (status === MediaPlayer.LoadedMedia) {
-                            gifResult.videoPreviewReady = true
-                            play()
-                        } else if (status === MediaPlayer.InvalidMedia) {
-                            gifResult.videoPreviewReady = false
-                            console.warn("[AstroGIF] MP4 preview failed:", url, errorString)
+                // Do not create a Qt Multimedia service for ordinary GIFs
+                // or off-screen tiles. Only instantiate a player for a visible
+                // GIFV/MP4 result.
+                Loader {
+                    id: videoPlayerLoader
+                    active: gifResult.previewEligible && mediaKind === "video"
+                    sourceComponent: Component {
+                        MediaPlayer {
+                            id: videoPreviewPlayer
+                            source: url
+                            autoPlay: false
+                            loops: MediaPlayer.Infinite
+                            onStatusChanged: {
+                                if (status === MediaPlayer.LoadedMedia) {
+                                    gifResult.videoPreviewReady = true
+                                    play()
+                                } else if (status === MediaPlayer.InvalidMedia) {
+                                    gifResult.videoPreviewReady = false
+                                    console.warn("[AstroGIF] MP4 preview failed:", url, errorString)
+                                }
+                            }
+                            onSourceChanged: gifResult.videoPreviewReady = false
                         }
                     }
-                    onSourceChanged: gifResult.videoPreviewReady = false
+                    onActiveChanged: {
+                        if (!active)
+                            gifResult.videoPreviewReady = false
+                    }
                 }
                 Column {
                     anchors.fill: parent
@@ -1540,7 +1584,7 @@ Rectangle {
                         }
                         VideoOutput {
                             anchors.fill: parent
-                            source: videoPreviewPlayer
+                            source: videoPlayerLoader.item
                             fillMode: VideoOutput.PreserveAspectFit
                             visible: gifResult.previewActive && mediaKind === "video" && gifResult.videoPreviewReady
                         }
