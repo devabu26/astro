@@ -2264,10 +2264,13 @@ Rectangle {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        picker.showingRecent = false
-                        picker.showingFavourites = !picker.showingFavourites
-                        if (picker.showingFavourites)
+                        if (picker.showingFavourites) {
+                            picker.showingFavourites = false
+                        } else {
+                            picker.showingRecent = false
+                            picker.showingFavourites = true
                             picker.loadFavouriteGifs()
+                        }
                     }
                 }
             }
