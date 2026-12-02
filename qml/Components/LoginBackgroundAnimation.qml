@@ -99,11 +99,14 @@ Item {
                     }
 
                     // If snowfall is hidden mid-cycle, reset the flake too.
-                    // It must not reappear at its previous onscreen position.
+                    // On the next visit, spread flakes over the full vertical
+                    // entry range (-snowfall.height .. 0) instead of stacking
+                    // every flake along the top edge.
                     onRunningChanged: {
                         if (!running) {
                             snowflake.x = snowflake.startX
-                            snowflake.y = -snowflake.height
+                            snowflake.y = -Math.random() *
+                                    Math.max(0, snowfall.height)
                             snowflake.rotation = 0
                         }
                     }
