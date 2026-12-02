@@ -2420,7 +2420,12 @@ Item {
                                 }
                                 text: root.sendReadReceiptsEnabled ? "On" : "Off"
                                 color: root.sendReadReceiptsEnabled
-                                       ? (root.themeManager ? root.themeManager.values["status_success"] : "#75C995")
+                                       ? (root.themeManager && root.themeManager.values &&
+                                            root.themeManager.values["status_success"]
+                                            ? root.themeManager.values["status_success"]
+                                            : (root.themeManager && root.themeManager.values &&
+                                               root.themeManager.values["call.status_success"]
+                                               ? root.themeManager.values["call.status_success"] : "#75C995"))
                                        : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2")
                                 font.pixelSize: units.gu(1.7 * root.themeTextScale)
                             }
