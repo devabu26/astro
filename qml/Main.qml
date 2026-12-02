@@ -52,6 +52,9 @@ MainView {
     property bool matrixRestoring: false
     property bool applicationWasBackgrounded: false
     property bool matrixRoomsReady: false
+    // Decorative effects stay paused until cached/network room population settles.
+    readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
+        (chatPage && chatPage.initialRoomPopulationComplete)
     property bool showingSettings: false
     property bool showingCallPage: false
     property bool incomingCall: false
@@ -441,6 +444,7 @@ MainView {
         // -----------------------------------------------------
 
         onMatrixRoomCacheLoaded: {
+            chatPage.initialRoomPopulationComplete = false
             console.log("ASTRO_STARTUP_CACHE: showing cached rooms while restoring Matrix")
             root.showingSettings = false
             root.showingCallPage = false
@@ -449,6 +453,7 @@ MainView {
             root.matrixAuthenticated = true
             root.matrixRestoring = true
             root.matrixRoomsReady = false
+            chatPage.initialRoomPopulationComplete = false
             chatPage.loadRooms(json, false)
         }
 
@@ -464,6 +469,7 @@ MainView {
             chatPage.selectedRoomId = ""
             root.matrixAuthenticated = restored
             root.matrixRoomsReady = false
+            chatPage.initialRoomPopulationComplete = false
 
             if (!restored)
                 chatPage.clearRooms()
@@ -495,6 +501,7 @@ MainView {
 
             root.matrixAuthenticated = true
             root.matrixRoomsReady = false
+            chatPage.initialRoomPopulationComplete = false
 
             console.log(
                 "ASTRO: matrixAuthenticated =",
@@ -519,6 +526,7 @@ MainView {
             root.matrixAuthenticated = false
             root.matrixRestoring = false
             root.matrixRoomsReady = false
+            chatPage.initialRoomPopulationComplete = false
             root.showingSettings = false
             root.showingCallPage = false
             root.callRoomId = ""
@@ -867,7 +875,8 @@ MainView {
         id: christmasPageSnow
         anchors.fill: parent
         z: 40
-        animationStyle: astroThemeManager.themeId === "christmas" &&
+        animationStyle: root.startupEffectsReady &&
+                        astroThemeManager.themeId === "christmas" &&
                         !root.showingCallPage &&
                         !(root.matrixAuthenticated && chatPage.visible &&
                           chatPage.mediaViewerOpen) ? "snow" : "none"
@@ -880,16 +889,19 @@ MainView {
     // reserves matching margins so banners never cover controls.
     ThemeClickParticles {
         anchors.fill: parent
-        effect: astroThemeManager.values["interaction.click_particles"] || "none"
+        effect: root.startupEffectsReady
+                ? (astroThemeManager.values["interaction.click_particles"] || "none")
+                : "none"
         primaryColour: astroThemeManager.values["login.accent"] || "#C34E78"
         secondaryColour: astroThemeManager.values["loading.animation_glow"] || "#F4A7C4"
     }
 
     ThemeSideBanners {
         anchors.fill: parent
-        active: root.sideBannerDisplay === "all-rooms" ||
-                (root.sideBannerDisplay === "login-page" &&
-                 !root.matrixAuthenticated)
+        active: root.startupEffectsReady &&
+                (root.sideBannerDisplay === "all-rooms" ||
+                 (root.sideBannerDisplay === "login-page" &&
+                  !root.matrixAuthenticated))
         bannerWidth: units.gu(root.sideBannerWidth)
         primaryColour: astroThemeManager.values["side_banners.primary"] || "#38234F"
         secondaryColour: astroThemeManager.values["side_banners.secondary"] || "#B58A32"
