@@ -33,6 +33,7 @@ Item {
     readonly property color christmasMenuGold: "#D8B66D"
     readonly property color christmasMenuText: "#FFF1D0"
     property var mainRoot
+    readonly property bool mediaViewerOpen: roomView.imageViewerOpen
 
     property bool wideLayout: width >= units.gu(75)
     readonly property bool desktopBuild:
