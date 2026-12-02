@@ -551,6 +551,18 @@ Rectangle {
         return 0
     }
 
+    // Provider tiers are deliberately stronger than relevance scores:
+    // Fediverse results always lead, GifCities follows, and all other sources
+    // compete on relevance without an arbitrary preference between them.
+    function providerPriority(provider) {
+        var name = String(provider || "")
+        if (name === "Fediverse")
+            return 2
+        if (name === "GifCities")
+            return 1
+        return 0
+    }
+
     function addRankedResult(item) {
         // ListModel roles must be defined consistently for every provider.
         // Several sources do not supply rankTitle; store an explicit fallback
@@ -564,14 +576,21 @@ Rectangle {
                         item.provider, item.title || "")
             return false
         }
+
+        var priority = providerPriority(item.provider)
         item.relevanceScore = score
+        item.providerPriority = priority
         console.log("[AstroGIF] Accepted search match:",
                     item.provider, item.title || "",
                     "rank title:", item.rankTitle || item.title || "",
-                    "score:", score)
+                    "priority:", priority, "score:", score)
         var position = allResultsModel.count
         for (var i = 0; i < allResultsModel.count; ++i) {
-            if (score > Number(allResultsModel.get(i).relevanceScore || 0)) {
+            var existing = allResultsModel.get(i)
+            var existingPriority = Number(existing.providerPriority || 0)
+            var existingScore = Number(existing.relevanceScore || 0)
+            if (priority > existingPriority ||
+                    (priority === existingPriority && score > existingScore)) {
                 position = i
                 break
             }
@@ -1975,15 +1994,15 @@ Rectangle {
 
     function enabledSourceNames() {
         var names = []
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
+            names.push("Fediverse (Mastodon, Lemmy, PieFed)")
+        if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
+            names.push("GifCities")
         if (!mediaPreferences || mediaPreferences.gifWikimediaEnabled !== false)
             names.push("Wikimedia Commons")
         if (!mediaPreferences || mediaPreferences.gifOpenverseEnabled !== false)
             names.push("Openverse")
-        if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
-            names.push("GifCities")
         names.push("Internet Archive (prototype)")
-        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
-            names.push("Fediverse (Mastodon, Lemmy, PieFed)")
         return names.join(" · ")
     }
 
@@ -2002,16 +2021,19 @@ Rectangle {
             return
         }
 
+        // Dispatch the preferred providers first. Result ordering is enforced
+        // independently by addRankedResult(), so network response timing cannot
+        // let a lower-priority source overtake Fediverse or GifCities.
         var sources = []
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
+            sources.push("Fediverse")
+        if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
+            sources.push("GifCities")
         if (!mediaPreferences || mediaPreferences.gifWikimediaEnabled !== false)
             sources.push("Wikimedia Commons")
         if (!mediaPreferences || mediaPreferences.gifOpenverseEnabled !== false)
             sources.push("Openverse")
-        if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
-            sources.push("GifCities")
         sources.push("Internet Archive")
-        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
-            sources.push("Fediverse")
 
         if (sources.length === 0) {
             loading = false
