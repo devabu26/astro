@@ -141,9 +141,14 @@ Rectangle {
             fediverseFailedRequests = 0
             for (var cursorIndex = 0; cursorIndex < cursorKeys.length; ++cursorIndex) {
                 var cursorParts = cursorKeys[cursorIndex].split("|")
-                requestFediverseInstance(currentSearchQuery, requestSerial,
-                    cursorParts[0], cursorParts[1], "",
-                    fediverseNextCursors[cursorKeys[cursorIndex]])
+                if (cursorParts.length > 1 && cursorParts[1] === "threadiverse") {
+                    requestThreadiverseInstance(currentSearchQuery, requestSerial,
+                        cursorParts[0], Number(fediverseNextCursors[cursorKeys[cursorIndex]]))
+                } else {
+                    requestFediverseInstance(currentSearchQuery, requestSerial,
+                        cursorParts[0], cursorParts[1], "",
+                        fediverseNextCursors[cursorKeys[cursorIndex]])
+                }
             }
         }
     }
@@ -1251,7 +1256,10 @@ Rectangle {
         // Query the first two meaningful terms independently so a post tagged
         // with either term can be discovered.
         var tags = terms.slice(0, 2)
-        fediversePendingRequests = instances.length * tags.length
+        // Add one public post search on Lemmy and one on PieFed. Both use
+        // their native unauthenticated APIs; no third-party search service
+        // or account token is required.
+        fediversePendingRequests = instances.length * tags.length + 2
         fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
 
@@ -1259,6 +1267,8 @@ Rectangle {
             for (var j = 0; j < tags.length; ++j)
                 requestFediverseInstance(query, serial, instances[i], tags[j], "")
         }
+        requestThreadiverseInstance(query, serial, "lemmy.world", 1)
+        requestThreadiverseInstance(query, serial, "piefed.social", 1)
     }
 
     // Keep each request's instance and XHR in its own function scope; QML's
@@ -1289,6 +1299,163 @@ Rectangle {
             picker.finishFediverseRequest(serial, query, instance, tag, xhr)
         }
         xhr.send()
+    }
+
+
+    // Search public Lemmy/PieFed posts. Lemmy exposes /api/v3/search;
+    // PieFed currently exposes its compatible search route under /api/alpha.
+    // Only direct GIF media URLs (or URLs explicitly typed image/gif by the
+    // instance) are accepted; ordinary linked articles and static images are
+    // deliberately excluded.
+    function requestThreadiverseInstance(query, serial, instance, page) {
+        var cooldownUntil = Number(fediverseCooldownUntil[instance] || 0)
+        if (Date.now() < cooldownUntil) {
+            console.log("[AstroGIF] Skipping Threadiverse request to", instance,
+                        "until rate-limit cooldown expires")
+            fediverseFailedRequests++
+            fediversePendingRequests--
+            if (fediversePendingRequests <= 0)
+                completeFediverseRequest()
+            return
+        }
+
+        var isPieFed = instance.indexOf("piefed.") === 0
+        var apiPath = isPieFed ? "/api/alpha/search" : "/api/v3/search"
+        var sort = isPieFed ? "Relevance" : "TopAll"
+        var url = "https://" + instance + apiPath +
+                  "?q=" + encodeURIComponent(query) +
+                  "&type_=Posts&sort=" + sort +
+                  "&listing_type=All&limit=20&page=" + Math.max(1, page)
+        var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
+        xhr.open("GET", url)
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            picker.finishThreadiverseRequest(serial, query, instance, page, xhr)
+        }
+        xhr.send()
+    }
+
+    function finishThreadiverseRequest(serial, query, instance, page, xhr) {
+        if (serial !== requestSerial)
+            return
+
+        updateFediverseRateLimit(instance, xhr)
+        console.log("[AstroGIF] Threadiverse", instance, "page", page,
+                    "HTTP", xhr.status,
+                    "response bytes", String(xhr.responseText || "").length)
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                var payload = JSON.parse(xhr.responseText)
+                var entries = payload && payload.posts instanceof Array
+                              ? payload.posts : []
+                var cursorMap = {}
+                for (var oldKey in fediverseNextCursors)
+                    cursorMap[oldKey] = fediverseNextCursors[oldKey]
+                var cursorKey = instance + "|threadiverse"
+                if (entries.length >= 20)
+                    cursorMap[cursorKey] = String(page + 1)
+                else
+                    delete cursorMap[cursorKey]
+                fediverseNextCursors = cursorMap
+
+                var acceptedBefore = allResultsModel.count
+                var skippedSensitive = 0
+                var skippedNoGif = 0
+                for (var i = 0; i < entries.length; ++i) {
+                    var entry = entries[i]
+                    if (!entry)
+                        continue
+                    var post = entry.post || entry
+                    var community = entry.community || {}
+                    var creator = entry.creator || entry.person || {}
+                    if (post.nsfw === true || community.nsfw === true) {
+                        if (!mediaPreferences ||
+                                mediaPreferences.gifFediverseNsfwEnabled !== true) {
+                            skippedSensitive++
+                            continue
+                        }
+                    }
+
+                    var mediaUrl = normaliseMediaUrl(post.url || "")
+                    var mime = String(post.url_content_type ||
+                                      post.content_type || "").toLowerCase()
+                    if (mediaUrl === "" ||
+                            (!/\.gif(?:[?#].*)?$/i.test(mediaUrl) &&
+                             mime.indexOf("image/gif") !== 0)) {
+                        skippedNoGif++
+                        continue
+                    }
+
+                    var postId = String(post.id || "")
+                    var postPage = postId !== ""
+                                   ? "https://" + instance + "/post/" + postId
+                                   : normaliseMediaUrl(post.ap_id || "")
+                    var author = String(creator.display_name ||
+                                        creator.name || "Threadiverse user")
+                    var communityName = String(community.name || "")
+                    var attribution = "Posted by " + author
+                    if (communityName !== "")
+                        attribution += " in !" + communityName + "@" + instance
+                    if (postPage !== "")
+                        attribution += " · " + postPage
+
+                    var duplicate = false
+                    for (var j = 0; j < allResultsModel.count; ++j) {
+                        if (allResultsModel.get(j).url === mediaUrl) {
+                            duplicate = true
+                            break
+                        }
+                    }
+                    if (duplicate)
+                        continue
+
+                    var previewUrl = normaliseMediaUrl(
+                        post.thumbnail_url || post.thumbnail || "")
+                    var title = String(post.name || post.title || "GIF from " +
+                                       (communityName !== "" ? "!" + communityName :
+                                                                instance))
+                    var description = String(post.body || "")
+                    var tags = title + " " + description + " " + communityName
+                    addRankedResult({
+                        "url": mediaUrl,
+                        "preview": previewUrl,
+                        "title": title,
+                        "description": description,
+                        "tags": tags,
+                        "rankTitle": query,
+                        "attribution": attribution,
+                        "license": "Licence not specified",
+                        "licenseUrl": "",
+                        "pageUrl": postPage,
+                        "provider": instance.indexOf("piefed.") === 0
+                                    ? "PieFed" : "Lemmy",
+                        "mediaKind": "gif",
+                        "frameCount": 0
+                    })
+                }
+                console.log("[AstroGIF] Threadiverse", instance,
+                            "posts", entries.length,
+                            "new GIFs", allResultsModel.count - acceptedBefore,
+                            "skipped sensitive", skippedSensitive,
+                            "without direct GIF media", skippedNoGif)
+            } catch (e) {
+                console.error("[AstroGIF] Threadiverse response failed for",
+                              instance, String(e))
+                fediverseFailedRequests++
+            }
+        } else {
+            console.warn("[AstroGIF] Threadiverse request unavailable on",
+                         instance, "HTTP", xhr.status)
+            fediverseFailedRequests++
+        }
+
+        fediversePendingRequests--
+        if (fediversePendingRequests <= 0)
+            completeFediverseRequest()
     }
 
     function updateFediverseRateLimit(instance, xhr) {
@@ -1758,7 +1925,7 @@ Rectangle {
             names.push("GifCities")
         names.push("Internet Archive (prototype)")
         if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
-            names.push("Fediverse")
+            names.push("Fediverse (Mastodon, Lemmy, PieFed)")
         return names.join(" · ")
     }
 
