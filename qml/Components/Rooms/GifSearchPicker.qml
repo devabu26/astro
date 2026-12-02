@@ -1096,10 +1096,9 @@ Rectangle {
     function requestGifs(query) {
         var q = String(query || "").trim()
 
-        // The search action also dismisses the on-screen keyboard, including
-        // when the user invokes it with an empty search field.
-        Qt.inputMethod.hide()
-
+        // This function is also called by the live-search debounce. Do not
+        // hide the on-screen keyboard here: doing so interrupts typing when
+        // a word is committed (for example by entering a space).
         if (q.length === 0) {
             errorText = ""
             return
@@ -1257,8 +1256,16 @@ Rectangle {
                             resultsModel.clear()
                         }
                     }
-                    Keys.onReturnPressed: picker.requestGifs(text)
-                    Keys.onEnterPressed: picker.requestGifs(text)
+                    Keys.onReturnPressed: {
+                        gifSearchTimer.stop()
+                        picker.requestGifs(text)
+                        Qt.inputMethod.hide()
+                    }
+                    Keys.onEnterPressed: {
+                        gifSearchTimer.stop()
+                        picker.requestGifs(text)
+                        Qt.inputMethod.hide()
+                    }
                     Text {
                         anchors.fill: parent
                         text: "Search GIFs"
@@ -1280,7 +1287,14 @@ Rectangle {
                         color: "white"
                         font.pixelSize: units.gu(2.5)
                     }
-                    MouseArea { anchors.fill: parent; onClicked: picker.requestGifs(searchInput.text) }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            gifSearchTimer.stop()
+                            picker.requestGifs(searchInput.text)
+                            Qt.inputMethod.hide()
+                        }
+                    }
                 }
             }
         }
