@@ -25,6 +25,9 @@ Rectangle {
     property bool gifCitiesPaginationActive: false
     property var fediverseCooldownUntil: ({})
     property int iaPendingMetadata: 0
+    property var iaMetadataQueue: []
+    property int iaMetadataInFlight: 0
+    property int iaMetadataMaxConcurrent: 2
     property var activeXhrs: []
     property var wikimediaResolvingUrls: ({})
     property var failedSources: []
@@ -36,6 +39,10 @@ Rectangle {
     property string openverseNextUrl: ""
     property bool loadingMoreResults: false
     property int paginationPendingProviders: 0
+    // One shared window drives all delegates; computing it separately in every
+    // delegate caused needless binding churn while GridView.contentY changed.
+    property int previewWindowStart: Math.max(0,
+        Math.floor(gifGrid.contentY / Math.max(1, gifGrid.cellHeight)) * 2 - 2)
 
     // Keep the complete ranked result set separate from the small model bound
     // to GridView. Delegates (and their images/decoders) are created only for
@@ -821,12 +828,45 @@ Rectangle {
         return relevanceScore(query, title, description, subjects)
     }
 
+    function archiveResponseContentType(xhr) {
+        try {
+            return String(xhr.getResponseHeader("Content-Type") || "").toLowerCase()
+        } catch (e) {
+            return ""
+        }
+    }
+
+    function archiveResponseLooksHtml(xhr) {
+        var contentType = archiveResponseContentType(xhr)
+        var bodyStart = String(xhr.responseText || "").replace(/^\\s+/, "").slice(0, 120).toLowerCase()
+        return contentType.indexOf("text/html") >= 0 ||
+               bodyStart.indexOf("<!doctype html") === 0 ||
+               bodyStart.indexOf("<html") === 0
+    }
+
+    function completeInternetArchiveMetadata(serial) {
+        if (serial !== requestSerial)
+            return
+        iaPendingMetadata = Math.max(0, iaPendingMetadata - 1)
+        pumpInternetArchiveMetadata(serial)
+        if (iaPendingMetadata <= 0 && iaMetadataInFlight <= 0 &&
+                iaMetadataQueue.length === 0)
+            finishInternetArchive(serial, false, "")
+    }
+
     function finishInternetArchiveMetadata(serial, doc, xhr) {
         if (serial !== requestSerial)
             return
+        iaMetadataInFlight = Math.max(0, iaMetadataInFlight - 1)
         try {
+            var contentType = archiveResponseContentType(xhr)
             if (xhr.status < 200 || xhr.status >= 300)
-                throw new Error("HTTP " + xhr.status)
+                throw new Error("HTTP " + xhr.status +
+                                " (Content-Type " + (contentType || "unknown") +
+                                ", response bytes " + String(xhr.responseText || "").length + ")")
+            if (archiveResponseLooksHtml(xhr))
+                throw new Error("Expected JSON but received HTML (Content-Type " +
+                                (contentType || "unknown") + ")")
             var metadata = JSON.parse(xhr.responseText)
             var files = metadata && metadata.files ? metadata.files : []
             var itemMeta = metadata && metadata.metadata ? metadata.metadata : {}
@@ -838,9 +878,7 @@ Rectangle {
             if (itemRelevance <= 0) {
                 console.log("[AstroGIF] Internet Archive skipped weak match:",
                             doc.identifier, itemTitle, "score", itemRelevance)
-                iaPendingMetadata--
-                if (iaPendingMetadata <= 0)
-                    finishInternetArchive(serial, false, "")
+                completeInternetArchiveMetadata(serial)
                 return
             }
             var creator = String(doc.creator || itemMeta.creator || "")
@@ -912,9 +950,18 @@ Rectangle {
                          doc.identifier, String(e))
         }
 
-        iaPendingMetadata--
-        if (iaPendingMetadata <= 0)
-            finishInternetArchive(serial, false, "")
+        completeInternetArchiveMetadata(serial)
+    }
+
+    function pumpInternetArchiveMetadata(serial) {
+        if (serial !== requestSerial)
+            return
+        while (iaMetadataInFlight < iaMetadataMaxConcurrent &&
+                iaMetadataQueue.length > 0) {
+            var doc = iaMetadataQueue.shift()
+            iaMetadataInFlight++
+            requestInternetArchiveMetadata(doc, serial)
+        }
     }
 
     function requestInternetArchiveMetadata(doc, serial) {
@@ -922,11 +969,20 @@ Rectangle {
         activeXhrs.push(xhr)
         xhr.open("GET", "https://archive.org/metadata/" +
                        encodeURIComponent(doc.identifier))
+        xhr.timeout = 15000
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
                 return
             picker.finishInternetArchiveMetadata(serial, doc, xhr)
+        }
+        xhr.ontimeout = function() {
+            console.warn("[AstroGIF] Internet Archive metadata timed out:",
+                         doc.identifier)
+        }
+        xhr.onerror = function() {
+            console.warn("[AstroGIF] Internet Archive metadata network error:",
+                         doc.identifier, "HTTP", xhr.status)
         }
         xhr.send()
     }
@@ -957,6 +1013,7 @@ Rectangle {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         xhr.open("GET", url)
+        xhr.timeout = 20000
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
@@ -964,8 +1021,14 @@ Rectangle {
             if (serial !== picker.requestSerial)
                 return
             try {
+                var contentType = picker.archiveResponseContentType(xhr)
                 if (xhr.status < 200 || xhr.status >= 300)
-                    throw new Error("HTTP " + xhr.status)
+                    throw new Error("HTTP " + xhr.status +
+                                    " (Content-Type " + (contentType || "unknown") +
+                                    ", response bytes " + String(xhr.responseText || "").length + ")")
+                if (picker.archiveResponseLooksHtml(xhr))
+                    throw new Error("Expected JSON but received HTML (Content-Type " +
+                                    (contentType || "unknown") + ")")
                 var payload = JSON.parse(xhr.responseText)
                 var docs = payload && payload.response && payload.response.docs
                            ? payload.response.docs : []
@@ -980,11 +1043,20 @@ Rectangle {
                     return
                 }
                 picker.iaPendingMetadata = docs.length
-                for (var i = 0; i < docs.length; ++i)
-                    picker.requestInternetArchiveMetadata(docs[i], serial)
+                picker.iaMetadataQueue = docs.slice(0)
+                picker.iaMetadataInFlight = 0
+                picker.pumpInternetArchiveMetadata(serial)
             } catch (e) {
                 picker.finishInternetArchive(serial, true, String(e))
             }
+        }
+        xhr.ontimeout = function() {
+            if (serial === picker.requestSerial)
+                picker.finishInternetArchive(serial, true, "request timed out after 20 seconds")
+        }
+        xhr.onerror = function() {
+            if (serial === picker.requestSerial)
+                console.warn("[AstroGIF] Internet Archive search network error; HTTP", xhr.status)
         }
         xhr.send()
     }
@@ -1220,8 +1292,11 @@ Rectangle {
             if (cooldown <= now)
                 cooldown = now + 5 * 60 * 1000
         } else if (resetHeader !== "") {
-            var remaining = Number(xhr.getResponseHeader("X-RateLimit-Remaining"))
-            if (isFinite(remaining) && remaining <= 0) {
+            var remainingHeader = ""
+            try { remainingHeader = String(xhr.getResponseHeader("X-RateLimit-Remaining") || "") }
+            catch (remainingHeaderError) {}
+            var remaining = Number(remainingHeader)
+            if (remainingHeader !== "" && isFinite(remaining) && remaining <= 0) {
                 var resetTimestamp = Number(resetHeader)
                 if (isFinite(resetTimestamp) && resetTimestamp > 0)
                     cooldown = resetTimestamp > 100000000000
@@ -1715,6 +1790,9 @@ Rectangle {
         fediversePaginationActive = false
         iaNextPage = 0
         iaPaginationActive = false
+        iaMetadataQueue = []
+        iaMetadataInFlight = 0
+        iaPendingMetadata = 0
         gifCitiesNextOffset = 0
         gifCitiesPaginationActive = false
 
@@ -1935,11 +2013,8 @@ Rectangle {
                 // downward swipe. The GridView cacheBuffer keeps nearby delegates
                 // alive, while this window bounds simultaneous animated decoders.
                 // All preview work stops when the picker is hidden.
-                property int firstVisibleRow: Math.max(0,
-                    Math.floor(gifGrid.contentY / gifGrid.cellHeight))
-                property int previewWindowStart: Math.max(0, firstVisibleRow * 2 - 2)
                 property bool previewEligible: picker.visible &&
-                    index >= previewWindowStart && index < previewWindowStart + 8
+                    index >= picker.previewWindowStart && index < picker.previewWindowStart + 8
                 property bool previewActive: previewEligible
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
