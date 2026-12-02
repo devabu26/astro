@@ -215,6 +215,9 @@ Item {
             console.warn(
                 "ASTRO: Matrix room loading exceeded 40 seconds; hiding loading animation"
             )
+            // A timeout is a terminal startup outcome too: do not leave
+            // decorative effects disabled forever when the server is offline.
+            root.initialRoomPopulationComplete = true
             root.stopRoomLoading()
         }
     }
