@@ -1,6 +1,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import Qt.labs.settings 1.0
+import "GifSearchSynonyms.js" as GifSearchSynonyms
 
 Rectangle {
     id: picker
@@ -804,10 +805,33 @@ Rectangle {
         var words = original.split(/\s+/)
         var terms = searchTerms(original)
         var variants = [original]
+        var synonymMap = GifSearchSynonyms.synonyms || ({})
         for (var i = 0; i < words.length && variants.length < 4; ++i) {
             var word = normaliseSearchText(words[i])
             if (terms.indexOf(word) < 0 || word.length < 3)
                 continue
+
+            // Keep the exact query first and add only a few direct,
+            // curated lexical alternatives to limit provider fan-out.
+            var alternatives = synonymMap[word] || []
+            for (var synonymIndex = 0;
+                 synonymIndex < alternatives.length && variants.length < 4;
+                 ++synonymIndex) {
+                var synonym = String(alternatives[synonymIndex] || "").trim()
+                if (synonym === "" || synonym.length > 32)
+                    continue
+                var synonymWords = synonym.split(/\s+/)
+                if (synonymWords.length > 3)
+                    continue
+                var synonymChanged = words.slice(0)
+                synonymChanged[i] = synonym
+                var synonymCandidate = synonymChanged.join(" ")
+                if (variants.indexOf(synonymCandidate) < 0)
+                    variants.push(synonymCandidate)
+            }
+
+            if (variants.length >= 4)
+                break
             var alternate = word
             if (/[^aeiou]y$/.test(word)) {
                 alternate = word.substring(0, word.length - 1) + "ies"
@@ -823,7 +847,7 @@ Rectangle {
             var changed = words.slice(0)
             changed[i] = alternate
             var candidate = changed.join(" ")
-            if (variants.indexOf(candidate) < 0)
+            if (variants.indexOf(candidate) < 0 && variants.length < 4)
                 variants.push(candidate)
         }
         return variants
