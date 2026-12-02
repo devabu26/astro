@@ -31,8 +31,8 @@ Rectangle {
     signal gifSelected(string url, string title, string attribution, string mediaKind)
     signal dismissed()
     property bool showingRecent: false
-    property int resultPageSize: 20
-    property int visibleResultLimit: 20
+    property int resultPageSize: 40
+    property int visibleResultLimit: 40
     property string openverseNextUrl: ""
     property bool loadingMoreResults: false
     property int paginationPendingProviders: 0
@@ -1906,10 +1906,10 @@ Rectangle {
             width: parent.width
             height: parent.height - units.gu(12)
             clip: true
-            // Avoid keeping a large off-screen buffer of animated GIFs alive.
-            // Qt 5.12 GridView supports cacheBuffer; zero keeps decoding close
-            // to the items the user can actually see.
-            cacheBuffer: 0
+            // Keep one row of delegates ready beyond the viewport so the
+            // bounded preview window can warm thumbnails/decoders before scroll.
+            // This is a small fixed buffer, not an unbounded off-screen cache.
+            cacheBuffer: cellHeight * 2
             cellWidth: width / 2
             cellHeight: units.gu(13)
             model: picker.showingRecent ? recentModel : resultsModel
@@ -1919,18 +1919,17 @@ Rectangle {
             delegate: Rectangle {
                 id: gifResult
                 property bool videoPreviewReady: false
-                // Only animate the first visible row. Scrolling naturally moves
-                // the animation window, limiting simultaneous GIF decoders to 2.
-                // Also stop all preview work as soon as the picker is hidden.
-                property bool tileVisible: picker.visible &&
-                                             y + height > gifGrid.contentY &&
-                                             y < gifGrid.contentY + gifGrid.height
-                // Keep lightweight thumbnails available on every visible
-                // tile. Animated decoding is a separate, bounded window.
+                // Keep a rolling window of eight preview tiles (four rows
+                // in this two-column grid). It starts one row before the first
+                // visible row when possible, so previews are ready ahead of a
+                // downward swipe. The GridView cacheBuffer keeps nearby delegates
+                // alive, while this window bounds simultaneous animated decoders.
+                // All preview work stops when the picker is hidden.
                 property int firstVisibleRow: Math.max(0,
                     Math.floor(gifGrid.contentY / gifGrid.cellHeight))
-                property bool previewEligible: tileVisible &&
-                    index >= firstVisibleRow * 2 && index < firstVisibleRow * 2 + 2
+                property int previewWindowStart: Math.max(0, firstVisibleRow * 2 - 2)
+                property bool previewEligible: picker.visible &&
+                    index >= previewWindowStart && index < previewWindowStart + 8
                 property bool previewActive: previewEligible
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
