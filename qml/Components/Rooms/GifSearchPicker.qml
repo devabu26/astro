@@ -446,9 +446,9 @@ Rectangle {
     }
 
     function shouldTryOriginalPreview(provider) {
-        return provider !== "Openverse" &&
-               provider !== "Wikimedia Commons" &&
-               provider !== "Internet Archive"
+        // Wikimedia upload URLs are frequently rate-limited. Other sources
+        // can use the original media as a static first-frame fallback.
+        return provider !== "Wikimedia Commons"
     }
 
     // Openverse tags are objects ({name: ...}), not strings. Flatten them
@@ -2216,9 +2216,18 @@ Rectangle {
                 // Openverse's API thumbnail endpoint is returning HTTP 403 on
                 // some networks. Its result URL is the actual media URL, so use
                 // that directly rather than issuing a doomed /thumb/ request.
+                // Openverse's API thumbnail endpoint can return 403, so
+                // use its direct media URL. Other providers use their supplied
+                // static preview; when none exists, use the media URL as a
+                // first-frame fallback. Wikimedia is the exception: its
+                // original upload host is rate-limited, so never substitute it
+                // for a missing thumbnail.
                 property string previewUrlForTile:
                     previewProvider === "Openverse"
-                    ? mediaUrlForTile : String(preview || "")
+                    ? mediaUrlForTile
+                    : String(preview ||
+                        (previewProvider === "Wikimedia Commons"
+                         ? "" : mediaUrlForTile))
                 // Reset fallback state if a delegate is reused for another item.
                 onPreviewUrlForTileChanged: thumbnailFailed = false
                 onMediaUrlForTileChanged: {
@@ -2257,10 +2266,10 @@ Rectangle {
                             id: stillPreview
                             property string loadedSource: ""
                             anchors.fill: parent
-                            // Prefer the provider thumbnail. If it is absent or
-                            // fails, try the original media URL as a static first
-                            // frame. This also gives Wikimedia/Openverse a fallback
-                            // when their thumbnail endpoint is unavailable.
+                            // Load a lightweight provider thumbnail first.
+                            // Providers without one use the original media URL as
+                            // a static first-frame fallback (except Wikimedia,
+                            // whose original upload host is rate-limited).
                             property string requestedPreviewUrl:
                                 gifResult.thumbnailFailed
                                 ? gifResult.mediaUrlForTile
@@ -2302,9 +2311,16 @@ Rectangle {
                             id: gifPreview
                             property bool previewReady: false
                             anchors.fill: parent
-                            source: gifResult.previewActive && mediaKind !== "video" &&
+                            // Do not start a full GIF decode until its
+                            // static poster is ready. This avoids competing
+                            // downloads/decoders and keeps a useful frame visible
+                            // if animated decoding fails.
+                            source: gifResult.previewActive &&
+                                    stillPreview.status === Image.Ready &&
+                                    mediaKind !== "video" &&
                                     gifResult.previewProvider !== "Openverse" &&
                                     gifResult.previewProvider !== "Wikimedia Commons" &&
+                                    !gifResult.animatedPreviewFailed &&
                                     !picker.previewUrlFailed(gifResult.mediaUrlForTile)
                                     ? gifResult.mediaUrlForTile : ""
                             onSourceChanged: {
@@ -2323,10 +2339,9 @@ Rectangle {
                                 } else if (status === AnimatedImage.Error) {
                                     previewReady = false
                                     gifResult.animatedPreviewFailed = true
-                                    picker.rememberFailedPreviewUrl(
-                                        gifResult.mediaUrlForTile,
-                                        gifResult.previewProvider,
-                                        "animated decoder/load failed")
+                                    // Do not poison the static-preview URL
+                                    // cache: Image may already have loaded and
+                                    // should remain visible as the fallback.
                                     console.warn("[AstroGIF] Animated preview unavailable:",
                                                  gifResult.previewProvider,
                                                  gifResult.mediaUrlForTile)
