@@ -368,7 +368,7 @@ Rectangle {
         var apiUrl = "https://commons.wikimedia.org/w/api.php?action=query" +
                      "&format=json&formatversion=2&prop=imageinfo" +
                      "&iiprop=url|mime|size&iiurlwidth=480&titles=" +
-                     encodeURIComponent(fileTitle)
+                     encodeURIComponent(fileTitle) + "&origin=*";
         xhr.open("GET", apiUrl)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
