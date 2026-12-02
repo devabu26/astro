@@ -973,7 +973,13 @@ Rectangle {
 
                 addRankedResult({
                     "url": gifUrl,
-                    "preview": "",
+                    // Archive's item thumbnail service provides a lightweight
+                    // poster without downloading the full GIF file. It is
+                    // item-level (not file-level), but is preferable to
+                    // fetching each original archive download just to paint
+                    // the result grid.
+                    "preview": "https://archive.org/services/img/" +
+                               encodeURIComponent(doc.identifier),
                     "title": itemTitle + (files.length > 1 ? " · " + fileName : ""),
                     "rankTitle": itemTitle,
                     "description": itemDescription,
@@ -2213,15 +2219,13 @@ Rectangle {
                 property bool thumbnailFailed: false
                 property string mediaUrlForTile: String(url || "")
                 property string previewProvider: String(provider || "")
-                // Openverse's API thumbnail endpoint is returning HTTP 403 on
-                // some networks. Its result URL is the actual media URL, so use
-                // that directly rather than issuing a doomed /thumb/ request.
-                // Openverse's API thumbnail endpoint can return 403, so
-                // use its direct media URL. Other providers use their supplied
-                // static preview; when none exists, use the media URL as a
-                // first-frame fallback. Wikimedia is the exception: its
-                // original upload host is rate-limited, so never substitute it
-                // for a missing thumbnail.
+                // Provider-specific preview policy: Openverse's API
+                // thumbnail endpoint can return 403, so use its direct media
+                // URL. Other sources prefer their supplied poster. Internet
+                // Archive results carry an item-level poster; GifCities has no
+                // known poster endpoint, so use its archived GIF as a fallback.
+                // Wikimedia never falls back to its original upload host,
+                // which is frequently rate-limited.
                 property string previewUrlForTile:
                     previewProvider === "Openverse"
                     ? mediaUrlForTile
