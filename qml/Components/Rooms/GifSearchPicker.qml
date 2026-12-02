@@ -1279,12 +1279,19 @@ Rectangle {
         // Add focused searches for communities that regularly share memes,
         // reaction GIFs and short animated clips. PieFed can search federated
         // communities by their full name@instance address.
-        var memeCommunities = [
-            "reactiongifs",
-            "gifs",
-            "memes",
-            "lemmyshitpost"
-        ]
+        var memeCommunities = []
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseReactionGifsEnabled !== false)
+            memeCommunities.push("reactiongifs")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseGifsEnabled !== false)
+            memeCommunities.push("gifs")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseMemesEnabled !== false)
+            memeCommunities.push("memes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseShitpostsEnabled !== false)
+            memeCommunities.push("lemmyshitpost")
         var threadiverseTargets = memeCommunities.length * 2
         fediversePendingRequests = instances.length * tags.length +
                                    2 + threadiverseTargets
