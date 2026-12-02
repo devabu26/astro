@@ -28,10 +28,10 @@ Item {
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
-    readonly property color christmasMenuRed: "#8F2028"
-    readonly property color christmasMenuRedSelected: "#B52B32"
-    readonly property color christmasMenuGold: "#D8B66D"
-    readonly property color christmasMenuText: "#FFF1D0"
+    readonly property color christmasMenuRed: "#A8323C"
+    readonly property color christmasMenuRedSelected: "#C94349"
+    readonly property color christmasMenuGold: "#FFD477"
+    readonly property color christmasMenuText: "#FFF5E5"
     property var mainRoot
     readonly property bool mediaViewerOpen: roomView.imageViewerOpen
 
@@ -1387,12 +1387,12 @@ function loadRooms(json, finished) {
                                     // Two baubles in each colour, alternating
                                     // red, gold and green across the garland.
                                     model: [
-                                        { colour: "#B94A50", highlight: "#F2A0A0" },
-                                        { colour: "#D8B66D", highlight: "#FFF0B8" },
-                                        { colour: "#4F9165", highlight: "#A8D9A8" },
-                                        { colour: "#B94A50", highlight: "#F2A0A0" },
-                                        { colour: "#D8B66D", highlight: "#FFF0B8" },
-                                        { colour: "#4F9165", highlight: "#A8D9A8" }
+                                        { colour: "#E85D62", highlight: "#FFD0C6" },
+                                        { colour: "#F0C56B", highlight: "#FFF2C5" },
+                                        { colour: "#4D9A62", highlight: "#BCE8B7" },
+                                        { colour: "#E85D62", highlight: "#FFD0C6" },
+                                        { colour: "#F0C56B", highlight: "#FFF2C5" },
+                                        { colour: "#4D9A62", highlight: "#BCE8B7" }
                                     ]
 
                                     delegate: Item {
