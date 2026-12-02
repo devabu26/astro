@@ -2675,7 +2675,7 @@ Rectangle {
             // This is a small fixed buffer, not an unbounded off-screen cache.
             cacheBuffer: cellHeight * 2
             cellWidth: width / 2
-            cellHeight: units.gu(13)
+            cellHeight: units.gu(15)
             model: picker.showingFavourites ? favouriteModel
                    : (picker.showingRecent ? recentModel : resultsModel)
             onContentYChanged: {
@@ -2695,8 +2695,8 @@ Rectangle {
                 // URL. Other sources prefer their supplied poster. Internet
                 // Archive results carry an item-level poster; GifCities has no
                 // known poster endpoint, so use its archived GIF as a fallback.
-                // Wikimedia never falls back to its original upload host,
-                // which is frequently rate-limited.
+                // Wikimedia uses its API-provided thumbnail before loading the
+                // original GIF, avoiding a burst against the upload host.
                 property string previewUrlForTile:
                     previewProvider === "Openverse"
                     ? mediaUrlForTile
@@ -2736,7 +2736,7 @@ Rectangle {
                     // Hidden renderers no longer consume extra Column space.
                     Item {
                         width: parent.width
-                        height: units.gu(9)
+                        height: units.gu(10.5)
                         Image {
                             id: stillPreview
                             property string loadedSource: ""
@@ -2786,15 +2786,14 @@ Rectangle {
                             id: gifPreview
                             property bool previewReady: false
                             anchors.fill: parent
-                            // Do not start a full GIF decode until its
-                            // static poster is ready. This avoids competing
-                            // downloads/decoders and keeps a useful frame visible
-                            // if animated decoding fails.
+                            // Start animation only after its static preview has
+                            // loaded. This gives the tile an immediate first frame,
+                            // while allowing direct GIF URLs from Openverse and
+                            // Wikimedia to animate too. GIFV/MP4-backed posts remain
+                            // static here to avoid creating MediaHub sessions.
                             source: gifResult.previewActive &&
                                     stillPreview.status === Image.Ready &&
                                     mediaKind !== "video" &&
-                                    gifResult.previewProvider !== "Openverse" &&
-                                    gifResult.previewProvider !== "Wikimedia Commons" &&
                                     !gifResult.animatedPreviewFailed &&
                                     !picker.previewUrlFailed(gifResult.mediaUrlForTile)
                                     ? gifResult.mediaUrlForTile : ""
