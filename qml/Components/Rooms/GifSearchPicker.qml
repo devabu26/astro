@@ -37,6 +37,10 @@ Rectangle {
     property bool showingRecent: false
     property int resultPageSize: 40
     property int visibleResultLimit: 40
+    // Keep each pagination round as a separate ranked batch so later pages
+    // cannot reorder results that the user has already seen.
+    property bool rankingAdditionalBatchActive: false
+    property int rankingAdditionalBatchStart: 0
     property string openverseNextUrl: ""
     property bool loadingMoreResults: false
     property int paginationPendingProviders: 0
@@ -77,6 +81,7 @@ Rectangle {
         if (paginationPendingProviders === 0) {
             console.log("[AstroGIF] All provider pages merged:",
                         allResultsModel.count, "combined results")
+            rankingAdditionalBatchActive = false
             finishAdditionalResultsPage()
         }
     }
@@ -115,6 +120,8 @@ Rectangle {
             return
 
         loadingMoreResults = true
+        rankingAdditionalBatchStart = allResultsModel.count
+        rankingAdditionalBatchActive = true
         paginationPendingProviders = providerCount
         console.log("[AstroGIF] Loading next pages from", providerCount,
                     "providers in parallel")
@@ -584,8 +591,12 @@ Rectangle {
                     item.provider, item.title || "",
                     "rank title:", item.rankTitle || item.title || "",
                     "priority:", priority, "score:", score)
+        var batchStart = rankingAdditionalBatchActive
+                        ? rankingAdditionalBatchStart : 0
         var position = allResultsModel.count
-        for (var i = 0; i < allResultsModel.count; ++i) {
+        // Sort only within the active batch. Earlier batches retain their
+        // original positions and ordering as new provider pages arrive.
+        for (var i = batchStart; i < allResultsModel.count; ++i) {
             var existing = allResultsModel.get(i)
             var existingPriority = Number(existing.providerPriority || 0)
             var existingScore = Number(existing.relevanceScore || 0)
@@ -2062,6 +2073,8 @@ Rectangle {
         allResultsModel.clear()
         resultsModel.clear()
         visibleResultLimit = resultPageSize
+        rankingAdditionalBatchActive = false
+        rankingAdditionalBatchStart = 0
         openverseNextUrl = ""
         loadingMoreResults = false
         paginationPendingProviders = 0
