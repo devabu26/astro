@@ -346,6 +346,10 @@ void Backend::downloadGif(
         "User-Agent",
         "Astro Matrix Client (open-licence GIF download)"
     );
+    request.setRawHeader(
+        "Accept",
+        "image/gif, video/mp4, video/*;q=0.9, */*;q=0.1"
+    );
     request.setAttribute(
         QNetworkRequest::RedirectPolicyAttribute,
         QNetworkRequest::NoLessSafeRedirectPolicy
@@ -411,6 +415,13 @@ void Backend::downloadGif(
                 downloaded->size() >= 12 &&
                 downloaded->mid(4, 4) == QByteArray("ftyp", 4);
             if (!gifSignature && !mp4Signature) {
+                qWarning().noquote()
+                    << "[AstroGIF] Rejected non-media response"
+                    << "status=" << status
+                    << "contentType=" << (mimeType.isEmpty()
+                        ? QStringLiteral("unknown") : mimeType)
+                    << "finalUrl=" << reply->url().toString()
+                    << "bytes=" << downloaded->size();
                 finish(QString(), QStringLiteral("The source did not return GIF or MP4 media (content type: ") +
                        (mimeType.isEmpty() ? QStringLiteral("unknown") : mimeType) +
                        QStringLiteral(")"));
