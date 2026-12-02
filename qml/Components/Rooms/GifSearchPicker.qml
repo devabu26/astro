@@ -838,7 +838,7 @@ Rectangle {
 
     function archiveResponseLooksHtml(xhr) {
         var contentType = archiveResponseContentType(xhr)
-        var bodyStart = String(xhr.responseText || "").replace(/^\\s+/, "").slice(0, 120).toLowerCase()
+        var bodyStart = String(xhr.responseText || "").replace(/^\s+/, "").slice(0, 120).toLowerCase()
         return contentType.indexOf("text/html") >= 0 ||
                bodyStart.indexOf("<!doctype html") === 0 ||
                bodyStart.indexOf("<html") === 0
