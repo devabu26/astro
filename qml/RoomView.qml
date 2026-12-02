@@ -15,6 +15,9 @@ Item {
     readonly property bool gifSupportEnabled:
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
 
+    // Lets the app-level theme decoration stay out of the fullscreen media viewer.
+    readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
+
     // Current MatrixRTC memberships and LiveKit state for this room.
     property var rtcMemberships: []
     property var rtcCallState: ({})
