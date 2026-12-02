@@ -759,22 +759,26 @@ Rectangle {
         fediverseTotalRequests = instances.length
         fediverseFailedRequests = 0
 
-        for (var j = 0; j < instances.length; ++j) {
-            var instance = instances[j]
-            var xhr = new XMLHttpRequest()
-            activeXhrs.push(xhr)
-            var url = "https://" + instance +
-                      "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                      "?only_media=true&limit=20" + extraTags
-            xhr.open("GET", url)
-            xhr.setRequestHeader("Accept", "application/json")
-            xhr.onreadystatechange = function() {
-                if (xhr.readyState !== XMLHttpRequest.DONE)
-                    return
-                picker.finishFediverseRequest(serial, instance, tag, xhr)
-            }
-            xhr.send()
+        for (var j = 0; j < instances.length; ++j)
+            requestFediverseInstance(query, serial, instances[j], tag, extraTags)
+    }
+
+    // Keep each request's instance and XHR in its own function scope; QML's
+    // JavaScript engine otherwise shares loop variables between callbacks.
+    function requestFediverseInstance(query, serial, instance, tag, extraTags) {
+        var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
+        var url = "https://" + instance +
+                  "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
+                  "?only_media=true&limit=20" + extraTags
+        xhr.open("GET", url)
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            picker.finishFediverseRequest(serial, instance, tag, xhr)
         }
+        xhr.send()
     }
 
     function finishFediverseRequest(serial, instance, tag, xhr) {
