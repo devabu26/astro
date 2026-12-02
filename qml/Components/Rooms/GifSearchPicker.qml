@@ -1919,6 +1919,16 @@ Rectangle {
             delegate: Rectangle {
                 id: gifResult
                 property bool videoPreviewReady: false
+                property bool animatedPreviewFailed: false
+                property bool thumbnailFailed: false
+                property string previewUrlForTile: String(preview || "")
+                property string mediaUrlForTile: String(url || "")
+                // Reset fallback state if a delegate is reused for another item.
+                onPreviewUrlForTileChanged: thumbnailFailed = false
+                onMediaUrlForTileChanged: {
+                    thumbnailFailed = false
+                    animatedPreviewFailed = false
+                }
                 // Keep a rolling window of eight preview tiles (four rows
                 // in this two-column grid). It starts one row before the first
                 // visible row when possible, so previews are ready ahead of a
@@ -1977,7 +1987,18 @@ Rectangle {
                             id: stillPreview
                             property string loadedSource: ""
                             anchors.fill: parent
-                            source: gifResult.previewEligible ? preview : ""
+                            // Prefer the provider thumbnail. If it is absent or
+                            // fails, try the original media URL as a static first
+                            // frame. This also gives Wikimedia/Openverse a fallback
+                            // when their thumbnail endpoint is unavailable.
+                            source: !gifResult.previewEligible ? "" :
+                                    (gifResult.thumbnailFailed ||
+                                     (gifResult.previewUrlForTile === "" &&
+                                      (provider === "Openverse" ||
+                                       provider === "Wikimedia Commons" ||
+                                       gifResult.animatedPreviewFailed))
+                                     ? gifResult.mediaUrlForTile
+                                     : gifResult.previewUrlForTile)
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             cache: true
@@ -1986,18 +2007,31 @@ Rectangle {
                                      !gifResult.videoPreviewReady
                             onSourceChanged: loadedSource = source
                             onStatusChanged: {
-                                if (status === Image.Error)
-                                    console.warn("[AstroGIF] Thumbnail failed:", provider, loadedSource, "image status", status)
-                                else if (status === Image.Ready)
-                                    console.log("[AstroGIF] Thumbnail ready:", provider, loadedSource)
+                                if (status === Image.Error) {
+                                    if (loadedSource !== gifResult.mediaUrlForTile &&
+                                            gifResult.mediaUrlForTile !== "") {
+                                        console.warn("[AstroGIF] Thumbnail failed; trying original media:",
+                                                     provider, loadedSource)
+                                        gifResult.thumbnailFailed = true
+                                    } else {
+                                        console.warn("[AstroGIF] Static media preview failed:",
+                                                     provider, loadedSource, "image status", status)
+                                    }
+                                } else if (status === Image.Ready) {
+                                    console.log("[AstroGIF] Static preview ready:",
+                                                provider, loadedSource)
+                                }
                             }
                         }
                         AnimatedImage {
                             id: gifPreview
                             property bool previewReady: false
                             anchors.fill: parent
-                            source: gifResult.previewActive && mediaKind !== "video" && provider !== "Openverse" && provider !== "Wikimedia Commons" ? url : ""
-                            onSourceChanged: previewReady = false
+                            source: gifResult.previewActive && mediaKind !== "video" && provider !== "Openverse" && provider !== "Wikimedia Commons" ? gifResult.mediaUrlForTile : ""
+                            onSourceChanged: {
+                                previewReady = false
+                                gifResult.animatedPreviewFailed = false
+                            }
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             cache: false
@@ -2009,7 +2043,9 @@ Rectangle {
                                     console.log("[AstroGIF] Animated preview ready:", provider, url)
                                 } else if (status === AnimatedImage.Error) {
                                     previewReady = false
-                                    console.warn("[AstroGIF] Animated preview failed; retaining thumbnail:", provider, url)
+                                    gifResult.animatedPreviewFailed = true
+                                    console.warn("[AstroGIF] Animated preview failed; trying static first frame:",
+                                                 provider, gifResult.mediaUrlForTile)
                                 }
                             }
                         }
