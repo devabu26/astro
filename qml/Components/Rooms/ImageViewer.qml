@@ -16,6 +16,10 @@ Item {
     property string mediaSourceJson: ""
     property string mediaMimeType: "application/octet-stream"
     property string mediaFileName: "media"
+    readonly property bool isGifMedia:
+        String(mediaMimeType || "").toLowerCase().indexOf("image/gif") === 0 ||
+        String(imageUrl || "").toLowerCase().split("?")[0].split("#")[0].indexOf(".gif") >= 0
+    property bool isFavouriteGif: false
 
     property bool exporting: false
     property bool destinationPickerOpen: false
@@ -27,11 +31,74 @@ Item {
 
     signal closeRequested()
 
+    function loadFavouriteState() {
+        isFavouriteGif = false
+        try {
+            var saved = JSON.parse(gifFavouriteSettings.favouriteGifsJson || "[]")
+            for (var i = 0; saved && i < saved.length; ++i) {
+                if (String(saved[i].url || "") === String(imageUrl || "")) {
+                    isFavouriteGif = true
+                    return
+                }
+            }
+        } catch (e) {
+            console.warn("[AstroGIF] Could not read favourites in media viewer:", String(e))
+        }
+    }
+
+    function toggleFavouriteGif() {
+        if (!isGifMedia || !imageUrl)
+            return
+        var saved = []
+        try {
+            saved = JSON.parse(gifFavouriteSettings.favouriteGifsJson || "[]")
+            if (!(saved instanceof Array))
+                saved = []
+        } catch (e) {
+            saved = []
+        }
+        var updated = []
+        var found = false
+        for (var i = 0; i < saved.length; ++i) {
+            var entry = saved[i]
+            if (String(entry.url || "") === String(imageUrl)) {
+                found = true
+                continue
+            }
+            updated.push(entry)
+        }
+        if (!found) {
+            updated.unshift({
+                "url": String(imageUrl),
+                "preview": String(imageUrl),
+                "title": String(mediaFileName || "GIF"),
+                "attribution": "",
+                "license": "Licence details",
+                "licenseUrl": "",
+                "pageUrl": "",
+                "provider": "Saved from chat",
+                "mediaKind": "gif",
+                "frameCount": 0
+            })
+        }
+        gifFavouriteSettings.favouriteGifsJson = JSON.stringify(updated)
+        isFavouriteGif = !found
+    }
+
+    Settings {
+        id: gifFavouriteSettings
+        category: "AstroGIFs"
+        property string favouriteGifsJson: "[]"
+    }
+
     function resetView() {
         viewerImage.scale = 1
         viewerImage.x = 0
         viewerImage.y = 0
     }
+
+    onImageUrlChanged: loadFavouriteState()
+    onMediaMimeTypeChanged: loadFavouriteState()
 
     function exportMedia() {
         if (!root.backend ||
@@ -289,6 +356,32 @@ Item {
                          !root.exporting
 
                 onClicked: root.exportMedia()
+            }
+        }
+
+        // Save animated GIFs from the media preview to the shared favourites list.
+        Rectangle {
+            anchors {
+                top: parent.top
+                right: mediaDownloadButton.left
+                topMargin: units.gu(2)
+                rightMargin: units.gu(1)
+            }
+            width: units.gu(6)
+            height: units.gu(6)
+            radius: width / 2
+            color: root.themeManager ? root.themeManager.values["overlay.control_surface"] : "#BB263744"
+            visible: root.isGifMedia
+            z: 3
+            Text {
+                anchors.centerIn: parent
+                text: root.isFavouriteGif ? "★" : "☆"
+                color: "#FFD76A"
+                font.pixelSize: units.gu(3.5)
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.toggleFavouriteGif()
             }
         }
 
