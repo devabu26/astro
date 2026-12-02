@@ -768,12 +768,17 @@ Item {
                                     model: [
                                         { key: "gifWikimediaEnabled", name: "Wikimedia Commons", detail: "Openly licensed media from Wikimedia Commons." },
                                         { key: "gifOpenverseEnabled", name: "Openverse", detail: "Searches openly licensed images and GIFs." },
-                                        { key: "gifCitiesEnabled", name: "GifCities", detail: "Archived GeoCities GIFs; reuse rights may vary." }
+                                        { key: "gifCitiesEnabled", name: "GifCities", detail: "Archived GeoCities GIFs; reuse rights may vary." },
+                                        { key: "gifFediverseEnabled", name: "Fediverse", detail: "Public GIF posts from Mastodon-compatible servers." },
+                                        { key: "gifFediverseNsfwEnabled", name: "Provide NSFW GIFs", detail: "Include Fediverse posts marked sensitive or carrying a content warning. Disabled by default." }
                                     ]
                                     delegate: Rectangle {
                                         width: mediaContent.width
-                                        height: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled ? units.gu(7) : 0
-                                        visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
+                                        height: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled &&
+                                                (modelData.key !== "gifFediverseNsfwEnabled" || root.mediaPreferences.gifFediverseEnabled)
+                                                ? units.gu(7) : 0
+                                        visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled &&
+                                                 (modelData.key !== "gifFediverseNsfwEnabled" || root.mediaPreferences.gifFediverseEnabled)
                                         radius: units.gu(1)
                                         color: root.themeManager
                                             ? root.themeManager.values["background.surface"] : "#1B2935"
