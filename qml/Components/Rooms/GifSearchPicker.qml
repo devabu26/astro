@@ -824,7 +824,7 @@ Rectangle {
     // and "bunnies" can find "bunny", without exploding requests for phrases.
     function threadiverseQueryVariants(query) {
         var original = String(query || "").trim()
-        var words = original.split(/\\s+/)
+        var words = original.split(/\s+/)
         var terms = searchTerms(original)
         var variants = [original]
         var synonymMap = GifSearchSynonyms.synonyms || ({})
@@ -836,7 +836,7 @@ Rectangle {
             for (var j = 0; j < alternatives.length && variants.length < 4; ++j) {
                 var synonym = String(alternatives[j] || "").trim()
                 if (synonym === "" || synonym.length > 32 ||
-                        synonym.split(/\\s+/).length > 3)
+                        synonym.split(/\s+/).length > 3)
                     continue
                 var synonymWords = words.slice(0)
                 synonymWords[i] = synonym
