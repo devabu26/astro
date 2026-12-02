@@ -1401,17 +1401,17 @@ function loadRooms(json, finished) {
                                             NumberAnimation {
                                                 target: baubleSwingRotation
                                                 property: "angle"
-                                                from: -5
-                                                to: 5
-                                                duration: 1750 + index * 145
+                                                from: -1.5
+                                                to: 1.5
+                                                duration: 4200 + index * 260
                                                 easing.type: Easing.InOutSine
                                             }
                                             NumberAnimation {
                                                 target: baubleSwingRotation
                                                 property: "angle"
-                                                from: 5
-                                                to: -5
-                                                duration: 1750 + index * 145
+                                                from: 1.5
+                                                to: -1.5
+                                                duration: 4200 + index * 260
                                                 easing.type: Easing.InOutSine
                                             }
                                         }
