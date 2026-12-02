@@ -768,16 +768,18 @@ Rectangle {
         if (phrase === "" || terms.length === 0)
             return 0
 
-        var titleHits = 0
-        var metadataHits = 0
+        var exactTitleHits = 0
+        var exactMetadataHits = 0
+        var synonymTitleHits = 0
+        var synonymMetadataHits = 0
         for (var i = 0; i < terms.length; ++i) {
             var term = terms[i]
-            var alternatives = synonymMap[term] || []
             var titleMatched = (" " + titleText + " ").indexOf(" " + term + " ") >= 0
             var metadataMatched = (" " + metadataText + " ").indexOf(" " + term + " ") >= 0
+            var synonymTitleMatched = false
+            var synonymMetadataMatched = false
+            var alternatives = synonymMap[term] || []
 
-            // A direct synonym match counts as a hit for the original search
-            // term, but never outranks an exact phrase or exact-word match.
             for (var synonymIndex = 0;
                  synonymIndex < alternatives.length &&
                  (!titleMatched || !metadataMatched);
@@ -787,35 +789,47 @@ Rectangle {
                     continue
                 if (!titleMatched &&
                         (" " + titleText + " ").indexOf(" " + synonym + " ") >= 0)
-                    titleMatched = true
+                    synonymTitleMatched = true
                 if (!metadataMatched &&
                         (" " + metadataText + " ").indexOf(" " + synonym + " ") >= 0)
-                    metadataMatched = true
+                    synonymMetadataMatched = true
             }
             if (titleMatched)
-                titleHits++
+                exactTitleHits++
+            else if (synonymTitleMatched)
+                synonymTitleHits++
             if (metadataMatched)
-                metadataHits++
+                exactMetadataHits++
+            else if (synonymMetadataMatched)
+                synonymMetadataHits++
         }
 
         if (titleText === phrase)
             return 12000
         if (titleText.indexOf(phrase) >= 0)
             return 11000
-        if (titleHits === terms.length)
-            return 10000 + titleHits * 100
+        if (exactTitleHits === terms.length)
+            return 10000 + exactTitleHits * 100
         if (metadataText.indexOf(phrase) >= 0)
             return 9000
-        if (metadataHits === terms.length)
-            return 8000 + metadataHits * 100
+        if (exactMetadataHits === terms.length)
+            return 8000 + exactMetadataHits * 100
 
-        // Accept a majority of meaningful words. Synonym hits help bridge
-        // different captions while exact query matches retain the top scores.
+        // Exact wording outranks synonym-only matches. Synonyms still help
+        // discover differently captioned media without overwhelming precise hits.
         var requiredHits = Math.max(1, Math.ceil(terms.length * 0.5))
-        if (titleHits >= requiredHits)
-            return 6000 + titleHits * 200
-        if (titleHits + metadataHits >= requiredHits)
-            return 4000 + titleHits * 200 + metadataHits * 50
+        if (exactTitleHits >= requiredHits)
+            return 6000 + exactTitleHits * 200
+        if (exactTitleHits + exactMetadataHits >= requiredHits)
+            return 4000 + exactTitleHits * 200 + exactMetadataHits * 50
+
+        var synonymTitleTotal = exactTitleHits + synonymTitleHits
+        var synonymMetadataTotal = exactMetadataHits + synonymMetadataHits
+        if (synonymTitleTotal >= requiredHits)
+            return 3000 + exactTitleHits * 100 + synonymTitleHits * 60
+        if (synonymTitleTotal + synonymMetadataTotal >= requiredHits)
+            return 2000 + exactTitleHits * 100 + synonymTitleHits * 60 +
+                   exactMetadataHits * 40 + synonymMetadataHits * 20
         return 0
     }
 
