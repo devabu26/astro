@@ -113,7 +113,7 @@ Item {
         messageComposer.dismissKeyboard()
     }
 
-    function selectOpenGif(url, title, attribution) {
+    function selectOpenGif(url, title, attribution, mediaKind) {
         root.composerGifPickerVisible = false
         if (!root.backend || root.roomId === "" || root.attachmentBatchActive)
             return
@@ -123,7 +123,7 @@ Item {
         root.pendingGifTitle = title || "animated.gif"
         root.pendingGifAttribution = attribution || ""
         messageComposer.attachmentBusy = true
-        messageComposer.statusText = "Downloading GIF…"
+        messageComposer.statusText = mediaKind === "video" ? "Downloading animated video…" : "Downloading GIF…"
         root.backend.downloadGif(root.pendingGifDownloadKey, url, root.pendingGifTitle)
     }
 
@@ -3801,7 +3801,7 @@ Item {
         y: Math.max(units.gu(1), root.height - height - units.gu(2) - messageComposer.height -
                     (Qt.inputMethod.visible ? Math.min(Qt.inputMethod.keyboardRectangle.height,
                     root.height - messageComposer.height - height) : 0))
-        onGifSelected: root.selectOpenGif(url, title, attribution)
+        onGifSelected: root.selectOpenGif(url, title, attribution, mediaKind)
         onDismissed: root.composerGifPickerVisible = false
     }
 
@@ -3825,7 +3825,7 @@ Item {
             if (root.pendingGifAttribution !== "")
                 caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
             root.attachmentCaption = caption
-            messageComposer.statusText = "Uploading GIF…"
+            messageComposer.statusText = "Uploading animated media…"
             root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
         }
     }
