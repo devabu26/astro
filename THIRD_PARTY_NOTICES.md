@@ -49,9 +49,13 @@ Astro is an independent project. References to third-party projects and
 services do not imply sponsorship, partnership or endorsement.
 
 The complete licence texts are also shipped with Astro under the corresponding
-`assets/` directories. This inventory covers bundled data and font assets;
-third-party software libraries and platform-provided dependencies retain their
-own upstream licence terms.
+`assets/` directories. The Rust software dependency inventory is generated
+from the locked dependency graph by running
+`python3 scripts/generate-third-party-software.py`; review its output and resolve
+unknown licence declarations before release. The native Qt, GLib, Mir and
+Ubuntu Touch framework dependencies are supplied by the build/runtime platform
+and must be checked against the exact target image or distribution package
+metadata. They are not relicensed or bundled as independent Astro assets.
 
 ## Updating these notices
 
