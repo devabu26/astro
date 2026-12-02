@@ -13,6 +13,9 @@ Rectangle {
     property bool loading: false
     property int requestSerial: 0
     property int pendingSourceRequests: 0
+    property int fediversePendingRequests: 0
+    property int fediverseTotalRequests: 0
+    property int fediverseFailedRequests: 0
     property int iaPendingMetadata: 0
     property var activeXhrs: []
     property var failedSources: []
@@ -732,6 +735,163 @@ Rectangle {
         xhr.send()
     }
 
+    // Search public hashtag feeds on a small set of Mastodon-compatible
+    // servers. The first term is the primary hashtag; remaining terms are
+    // supplied as required tags so multi-word searches stay reasonably precise.
+    // Only direct .gif media URLs are offered: Mastodon's common GIFV format
+    // is actually MP4 and cannot safely be sent through the image-only picker.
+    function requestFediverse(query, serial) {
+        var terms = searchTerms(query)
+        if (terms.length === 0) {
+            pendingSourceRequests--
+            if (pendingSourceRequests <= 0)
+                loading = false
+            return
+        }
+
+        var instances = ["mastodon.social", "mastodon.online"]
+        var tag = terms[0]
+        var extraTags = ""
+        for (var i = 1; i < Math.min(terms.length, 4); ++i)
+            extraTags += "&all[]=" + encodeURIComponent(terms[i])
+
+        fediversePendingRequests = instances.length
+        fediverseTotalRequests = instances.length
+        fediverseFailedRequests = 0
+
+        for (var j = 0; j < instances.length; ++j) {
+            var instance = instances[j]
+            var xhr = new XMLHttpRequest()
+            activeXhrs.push(xhr)
+            var url = "https://" + instance +
+                      "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
+                      "?only_media=true&limit=20" + extraTags
+            xhr.open("GET", url)
+            xhr.setRequestHeader("Accept", "application/json")
+            xhr.onreadystatechange = function() {
+                if (xhr.readyState !== XMLHttpRequest.DONE)
+                    return
+                picker.finishFediverseRequest(serial, instance, tag, xhr)
+            }
+            xhr.send()
+        }
+    }
+
+    function finishFediverseRequest(serial, instance, tag, xhr) {
+        if (serial !== requestSerial)
+            return
+
+        console.log("[AstroGIF] Fediverse", instance, "tag", tag,
+                    "HTTP", xhr.status,
+                    "response bytes", String(xhr.responseText || "").length)
+
+        if (xhr.status >= 200 && xhr.status < 300) {
+            try {
+                var statuses = JSON.parse(xhr.responseText)
+                if (!(statuses instanceof Array))
+                    throw new Error("Expected a status array")
+
+                for (var i = 0; i < statuses.length; ++i) {
+                    var status = statuses[i]
+                    if (!status || status.visibility !== "public")
+                        continue
+                    var attachments = status.media_attachments || []
+                    var account = status.account || {}
+                    var handle = String(account.acct || account.username || "Fediverse user")
+                    if (handle.indexOf("@") < 0)
+                        handle += "@" + instance
+                    var postUrl = normaliseMediaUrl(status.url || "")
+                    var postText = String(status.content || "")
+                                      .replace(/<[^>]*>/g, " ")
+                                      .replace(/&amp;/g, "&")
+                                      .replace(/&lt;/g, "<")
+                                      .replace(/&gt;/g, ">")
+                                      .replace(/&quot;/g, "\"")
+                                      .replace(/&#39;/g, "'")
+                                      .replace(/\\s+/g, " ").trim()
+
+                    for (var j = 0; j < attachments.length; ++j) {
+                        var attachment = attachments[j]
+                        if (!attachment)
+                            continue
+                        var candidates = [
+                            normaliseMediaUrl(attachment.remote_url || ""),
+                            normaliseMediaUrl(attachment.url || "")
+                        ]
+                        var gifUrl = ""
+                        for (var k = 0; k < candidates.length; ++k) {
+                            if (/\\.gif(?:[?#].*)?$/i.test(candidates[k])) {
+                                gifUrl = candidates[k]
+                                break
+                            }
+                        }
+                        if (gifUrl === "")
+                            continue
+
+                        var previewUrl = normaliseMediaUrl(attachment.preview_url || "")
+                        var title = "GIF shared by @" + handle
+                        var description = postText
+                        if (attachment.description)
+                            description += " " + String(attachment.description)
+                        var attribution = "Posted by @" + handle
+                        if (postUrl !== "")
+                            attribution += " on " + postUrl
+
+                        var exists = false
+                        for (var n = 0; n < resultsModel.count; ++n) {
+                            if (resultsModel.get(n).url === gifUrl) {
+                                exists = true
+                                break
+                            }
+                        }
+                        if (exists)
+                            continue
+
+                        addRankedResult({
+                            "url": gifUrl,
+                            "preview": previewUrl,
+                            "title": title,
+                            "description": description,
+                            "tags": tag,
+                            "rankTitle": tag,
+                            "attribution": attribution,
+                            "license": "Original post",
+                            "licenseUrl": "",
+                            "pageUrl": postUrl,
+                            "provider": "Fediverse",
+                            "frameCount": 0
+                        })
+                    }
+                }
+            } catch (e) {
+                console.error("[AstroGIF] Fediverse response failed for",
+                              instance, String(e))
+                fediverseFailedRequests++
+            }
+        } else {
+            console.warn("[AstroGIF] Fediverse request unavailable on",
+                         instance, "HTTP", xhr.status)
+            fediverseFailedRequests++
+        }
+
+        fediversePendingRequests--
+        if (fediversePendingRequests <= 0) {
+            if (fediverseFailedRequests >= fediverseTotalRequests)
+                failedSources.push("Fediverse")
+            pendingSourceRequests--
+            if (pendingSourceRequests <= 0) {
+                loading = false
+                if (resultsModel.count === 0) {
+                    errorText = failedSources.length === requestedSourceCount
+                            ? "All enabled GIF sources are unavailable right now. Please try again."
+                            : "No GIFs found. Try different keywords."
+                } else if (failedSources.length > 0) {
+                    errorText = "Some results could not be loaded; showing the available GIFs."
+                }
+            }
+        }
+    }
+
     function finishSourceRequest(serial, sourceName, xhr) {
         if (serial !== requestSerial)
             return
@@ -917,6 +1077,8 @@ Rectangle {
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             names.push("GifCities")
         names.push("Internet Archive (prototype)")
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
+            names.push("Fediverse")
         return names.join(" · ")
     }
 
@@ -944,6 +1106,8 @@ Rectangle {
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             sources.push("GifCities")
         sources.push("Internet Archive")
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
+            sources.push("Fediverse")
 
         if (sources.length === 0) {
             loading = false
@@ -981,6 +1145,8 @@ Rectangle {
                 requestInternetArchive(q, serial)
             else if (sources[i] === "Openverse")
                 requestOpenverse(q, serial)
+            else if (sources[i] === "Fediverse")
+                requestFediverse(q, serial)
             else
                 requestSource(q, sources[i], serial)
         }
