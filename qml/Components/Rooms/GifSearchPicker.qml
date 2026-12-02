@@ -312,6 +312,36 @@ Rectangle {
         }
     }
 
+    function removeRecentGif(url) {
+        var key = String(url || "")
+        if (key === "")
+            return
+
+        var history = []
+        for (var i = 0; i < recentModel.count; ++i) {
+            var existing = recentModel.get(i)
+            if (String(existing.url || "") === key)
+                continue
+            history.push({
+                "url": existing.url,
+                "preview": existing.preview,
+                "title": existing.title,
+                "attribution": existing.attribution,
+                "license": existing.license,
+                "licenseUrl": existing.licenseUrl,
+                "pageUrl": existing.pageUrl,
+                "provider": existing.provider,
+                "mediaKind": existing.mediaKind || "gif",
+                "frameCount": existing.frameCount
+            })
+        }
+
+        recentModel.clear()
+        for (var j = 0; j < history.length; ++j)
+            recentModel.append(history[j])
+        gifHistorySettings.recentGifsJson = JSON.stringify(history)
+    }
+
     function saveRecentGif(item) {
         var entry = {
             "url": String(item.url || ""),
@@ -2734,6 +2764,27 @@ Rectangle {
                             "provider": provider, "mediaKind": mediaKind || "gif",
                             "frameCount": frameCount
                         })
+                    }
+                }
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.margins: units.gu(0.5)
+                    width: units.gu(3.5)
+                    height: units.gu(3.5)
+                    radius: width / 2
+                    color: picker.pickerColor("overlay.control_surface", "#BB263744")
+                    visible: picker.showingRecent
+                    z: 5
+                    Text {
+                        anchors.centerIn: parent
+                        text: "×"
+                        color: picker.pickerColor("overlay.control_text", "#FFFFFF")
+                        font.pixelSize: units.gu(2.7)
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: picker.removeRecentGif(url)
                     }
                 }
                 MouseArea {
