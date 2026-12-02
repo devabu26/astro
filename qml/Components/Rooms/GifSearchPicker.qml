@@ -2049,6 +2049,7 @@ Rectangle {
                         "licenseUrl": licenseUrl,
                         "pageUrl": pageUrl,
                         "provider": provider,
+                        "mediaKind": mediaKind || "gif",
                         "frameCount": frameCount
                     })
                 }
