@@ -169,6 +169,8 @@ MainView {
         property bool gifFediverseGifsEnabled: true
         property bool gifFediverseMemesEnabled: true
         property bool gifFediverseShitpostsEnabled: true
+        property bool gifFediverseMicroblogMemesEnabled: true
+        property bool gifFediverseFunnyEnabled: true
         property bool gifFediverseCommunityOptionsExpanded: false
     }
 
@@ -580,6 +582,8 @@ MainView {
             mediaPreferences.gifFediverseGifsEnabled = true
             mediaPreferences.gifFediverseMemesEnabled = true
             mediaPreferences.gifFediverseShitpostsEnabled = true
+            mediaPreferences.gifFediverseMicroblogMemesEnabled = true
+            mediaPreferences.gifFediverseFunnyEnabled = true
             mediaPreferences.gifFediverseCommunityOptionsExpanded = false
 
             if (chatPage && chatPage.resetLocalPreferences)
