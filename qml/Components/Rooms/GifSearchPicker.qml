@@ -33,7 +33,6 @@ Rectangle {
     // the first page until the user scrolls to the end.
     function rebuildVisibleResults() {
         resultsModel.clear()
-        visibleResultLimit = resultPageSize
         var count = Math.min(allResultsModel.count, visibleResultLimit)
         for (var i = 0; i < count; ++i)
             resultsModel.append(allResultsModel.get(i))
@@ -1423,7 +1422,9 @@ Rectangle {
         requestedSourceCount = sources.length
         failedSources = []
         errorText = ""
+        allResultsModel.clear()
         resultsModel.clear()
+        visibleResultLimit = resultPageSize
 
         // Ask only the sources enabled in Media & Storage, plus the
         // Internet Archive prototype. The MCP server is called with explicit
@@ -1534,7 +1535,9 @@ Rectangle {
                             picker.requestSerial++
                             picker.loading = false
                             picker.pendingSourceRequests = 0
+                            allResultsModel.clear()
                             resultsModel.clear()
+                            picker.visibleResultLimit = picker.resultPageSize
                         }
                     }
                     Keys.onReturnPressed: {
