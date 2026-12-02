@@ -28,6 +28,8 @@ Rectangle {
     property int iaMetadataInFlight: 0
     property int iaMetadataMaxConcurrent: 2
     property var activeXhrs: []
+    // Remember failed media URLs for this picker lifetime to avoid repeat requests.
+    property var failedPreviewUrls: ({})
     property var wikimediaResolvingUrls: ({})
     property var failedSources: []
     signal gifSelected(string url, string title, string attribution, string mediaKind)
@@ -402,6 +404,32 @@ Rectangle {
                 result.indexOf("https://") !== 0)
             return ""
         return result
+    }
+
+    function previewUrlFailed(url) {
+        var key = String(url || "")
+        return key !== "" && failedPreviewUrls[key] === true
+    }
+
+    function rememberFailedPreviewUrl(url, provider, reason) {
+        var key = String(url || "")
+        if (key === "" || failedPreviewUrls[key] === true)
+            return
+        var updated = {}
+        var keys = Object.keys(failedPreviewUrls)
+        var start = Math.max(0, keys.length - 199)
+        for (var i = start; i < keys.length; ++i)
+            updated[keys[i]] = true
+        updated[key] = true
+        failedPreviewUrls = updated
+        console.warn("[AstroGIF] Suppressing failed preview URL:",
+                     provider, reason, key)
+    }
+
+    function shouldTryOriginalPreview(provider) {
+        return provider !== "Openverse" &&
+               provider !== "Wikimedia Commons" &&
+               provider !== "Internet Archive"
     }
 
     // Openverse tags are objects ({name: ...}), not strings. Flatten them
@@ -1608,10 +1636,9 @@ Rectangle {
                     mappedItems.push({
                         "id": item.id || "",
                         "url": mediaUrl,
-                        // Openverse's /thumb/ endpoint is failing on some
-                        // Ubuntu Touch devices. Use the direct GIF as a
-                        // bounded static first-frame preview instead.
-                        "thumbnail": mediaUrl,
+                        // Use the API-provided thumbnail; never construct a
+                        // /thumb/ URL or substitute the full-size GIF here.
+                        "thumbnail": normaliseMediaUrl(item.thumbnail),
                         "title": item.title || "Animated GIF",
                         "name": item.title || "Animated GIF",
                         "description": item.description || "",
@@ -2005,6 +2032,7 @@ Rectangle {
                 property bool thumbnailFailed: false
                 property string previewUrlForTile: String(preview || "")
                 property string mediaUrlForTile: String(url || "")
+                property string previewProvider: String(provider || "")
                 // Reset fallback state if a delegate is reused for another item.
                 onPreviewUrlForTileChanged: thumbnailFailed = false
                 onMediaUrlForTileChanged: {
@@ -2045,16 +2073,9 @@ Rectangle {
                             // fails, try the original media URL as a static first
                             // frame. This also gives Wikimedia/Openverse a fallback
                             // when their thumbnail endpoint is unavailable.
-                            source: !gifResult.previewEligible ? "" :
-                                    (mediaKind === "video"
-                                     ? gifResult.previewUrlForTile
-                                     : (gifResult.thumbnailFailed ||
-                                        (gifResult.previewUrlForTile === "" &&
-                                         (provider === "Openverse" ||
-                                          provider === "Wikimedia Commons" ||
-                                          gifResult.animatedPreviewFailed))
-                                        ? gifResult.mediaUrlForTile
-                                        : gifResult.previewUrlForTile))
+                            source: !gifResult.previewEligible ||
+                                    picker.previewUrlFailed(gifResult.previewUrlForTile)
+                                    ? "" : gifResult.previewUrlForTile
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
                             cache: true
@@ -2063,15 +2084,21 @@ Rectangle {
                             onSourceChanged: loadedSource = source
                             onStatusChanged: {
                                 if (status === Image.Error) {
+                                    picker.rememberFailedPreviewUrl(
+                                        loadedSource, gifResult.previewProvider,
+                                        "static image load failed")
                                     if (mediaKind !== "video" &&
                                             loadedSource !== gifResult.mediaUrlForTile &&
-                                            gifResult.mediaUrlForTile !== "") {
+                                            gifResult.mediaUrlForTile !== "" &&
+                                            picker.shouldTryOriginalPreview(gifResult.previewProvider) &&
+                                            !picker.previewUrlFailed(gifResult.mediaUrlForTile)) {
                                         console.warn("[AstroGIF] Thumbnail failed; trying original media:",
-                                                     provider, loadedSource)
+                                                     gifResult.previewProvider, loadedSource)
                                         gifResult.thumbnailFailed = true
                                     } else {
-                                        console.warn("[AstroGIF] Static media preview failed:",
-                                                     provider, loadedSource, "image status", status)
+                                        console.warn("[AstroGIF] Static preview unavailable:",
+                                                     gifResult.previewProvider, loadedSource,
+                                                     "image status", status)
                                     }
                                 } else if (status === Image.Ready) {
                                     console.log("[AstroGIF] Static preview ready:",
@@ -2083,7 +2110,11 @@ Rectangle {
                             id: gifPreview
                             property bool previewReady: false
                             anchors.fill: parent
-                            source: gifResult.previewActive && mediaKind !== "video" && provider !== "Openverse" && provider !== "Wikimedia Commons" ? gifResult.mediaUrlForTile : ""
+                            source: gifResult.previewActive && mediaKind !== "video" &&
+                                    gifResult.previewProvider !== "Openverse" &&
+                                    gifResult.previewProvider !== "Wikimedia Commons" &&
+                                    !picker.previewUrlFailed(gifResult.mediaUrlForTile)
+                                    ? gifResult.mediaUrlForTile : ""
                             onSourceChanged: {
                                 previewReady = false
                                 gifResult.animatedPreviewFailed = false
@@ -2100,8 +2131,13 @@ Rectangle {
                                 } else if (status === AnimatedImage.Error) {
                                     previewReady = false
                                     gifResult.animatedPreviewFailed = true
-                                    console.warn("[AstroGIF] Animated preview failed; trying static first frame:",
-                                                 provider, gifResult.mediaUrlForTile)
+                                    picker.rememberFailedPreviewUrl(
+                                        gifResult.mediaUrlForTile,
+                                        gifResult.previewProvider,
+                                        "animated decoder/load failed")
+                                    console.warn("[AstroGIF] Animated preview unavailable:",
+                                                 gifResult.previewProvider,
+                                                 gifResult.mediaUrlForTile)
                                 }
                             }
                         }
