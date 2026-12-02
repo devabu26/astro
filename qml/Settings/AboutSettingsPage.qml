@@ -232,7 +232,7 @@ Flickable {
 
                                         Text {
                                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                            text: "GNU General Public License v3"
+                                            text: "GNU General Public License v3 or later"
                                             color: root.secondaryText
                                             font.pixelSize: units.gu(1.35)
                                         }
@@ -253,6 +253,82 @@ Flickable {
                                     onClicked: root.aboutDocument = "License"
                                 }
                             }
+
+                            Repeater {
+                                model: [
+                                    {
+                                        title: "Third-party notices",
+                                        detail: "Licences, bundled fonts and data attribution",
+                                        document: "Third-party notices",
+                                        icon: "©"
+                                    },
+                                    {
+                                        title: "Support projects",
+                                        detail: "Support the independent projects Astro relies on",
+                                        document: "Support projects",
+                                        icon: "♡"
+                                    }
+                                ]
+
+                                delegate: Rectangle {
+                                    width: parent.width
+                                    height: units.gu(9)
+                                    radius: units.gu(1.5)
+                                    color: aboutInfoMouse.pressed
+                                           ? root.raisedColor : root.panelColor
+
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: units.gu(2)
+                                        anchors.rightMargin: units.gu(2)
+                                        spacing: units.gu(2)
+
+                                        Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: modelData.icon
+                                            color: root.accentColor
+                                            font.pixelSize: units.gu(2.8)
+                                        }
+
+                                        Column {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            width: parent.width - units.gu(8)
+                                            spacing: units.gu(0.4)
+
+                                            Text {
+                                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                                text: modelData.title
+                                                color: root.primaryText
+                                                font.pixelSize: units.gu(1.8)
+                                                font.bold: true
+                                            }
+
+                                            Text {
+                                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                                text: modelData.detail
+                                                color: root.secondaryText
+                                                font.pixelSize: units.gu(1.35)
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        Text {
+                                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "›"
+                                            color: root.secondaryText
+                                            font.pixelSize: units.gu(3)
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: aboutInfoMouse
+                                        anchors.fill: parent
+                                        onClicked: root.aboutDocument = modelData.document
+                                    }
+                                }
+                            }
                         }
 
                         // README AND LICENCE DOCUMENT VIEWER
@@ -265,7 +341,11 @@ Flickable {
                             documentTitle: root.aboutDocument
                             documentUrl: root.aboutDocument === "README"
                                           ? Qt.resolvedUrl("../../README.md")
-                                          : Qt.resolvedUrl("../../LICENSE")
+                                          : root.aboutDocument === "Third-party notices"
+                                            ? Qt.resolvedUrl("../../THIRD_PARTY_NOTICES.md")
+                                            : root.aboutDocument === "Support projects"
+                                              ? Qt.resolvedUrl("../../SUPPORT.md")
+                                              : Qt.resolvedUrl("../../LICENSE")
                         }
 
 
