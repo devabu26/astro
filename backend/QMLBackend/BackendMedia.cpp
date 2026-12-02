@@ -401,14 +401,17 @@ void Backend::downloadGif(
                 return;
             }
 
-            // Some archive/CDN endpoints label raw image responses as
-            // application/octet-stream. The GIF magic bytes are the reliable
-            // format check; do not reject a valid GIF solely due to its MIME.
+            // Openverse/archive sources provide GIF bytes, while Mastodon
+            // commonly represents animated GIFs as MP4/GIFV. Validate the
+            // actual file signature rather than trusting a URL suffix.
             const bool gifSignature =
                 downloaded->startsWith("GIF87a") ||
                 downloaded->startsWith("GIF89a");
-            if (!gifSignature) {
-                finish(QString(), QStringLiteral("The source did not return raw GIF data (content type: ") +
+            const bool mp4Signature =
+                downloaded->size() >= 12 &&
+                downloaded->mid(4, 4) == QByteArray("ftyp", 4);
+            if (!gifSignature && !mp4Signature) {
+                finish(QString(), QStringLiteral("The source did not return GIF or MP4 media (content type: ") +
                        (mimeType.isEmpty() ? QStringLiteral("unknown") : mimeType) +
                        QStringLiteral(")"));
                 return;
@@ -433,9 +436,11 @@ void Backend::downloadGif(
             QString safeName = fileName.trimmed();
             safeName.replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9._-]")), QStringLiteral("_"));
             if (safeName.isEmpty())
-                safeName = QStringLiteral("animated.gif");
-            if (!safeName.endsWith(QStringLiteral(".gif"), Qt::CaseInsensitive))
-                safeName += QStringLiteral(".gif");
+                safeName = QStringLiteral("animated");
+            if (safeName.endsWith(QStringLiteral(".gif"), Qt::CaseInsensitive) ||
+                safeName.endsWith(QStringLiteral(".mp4"), Qt::CaseInsensitive))
+                safeName = QFileInfo(safeName).completeBaseName();
+            safeName += mp4Signature ? QStringLiteral(".mp4") : QStringLiteral(".gif");
 
             const QByteArray keyHash = QCryptographicHash::hash(
                 requestKey.toUtf8(), QCryptographicHash::Sha256
