@@ -4655,12 +4655,12 @@ void StorageWorker::captureRtcScreenShareAudio()
         }
         m_rtcScreenShareAudioBuffer.remove(0, frameBytes);
         long double frameSquares = 0.0L;
-        for (int i = 0; i < sampleCount; ++i) {
+        for (int i = 0; i < outputSampleCount; ++i) {
             const long double sample = samples[i];
             frameSquares += sample * sample;
         }
         m_rtcScreenShareAudioDiagnosticSquares += frameSquares;
-        m_rtcScreenShareAudioDiagnosticSamples += sampleCount;
+        m_rtcScreenShareAudioDiagnosticSamples += outputSampleCount;
 
         const QByteArray roomBytes = m_rtcScreenShareAudioRoomId.toUtf8();
         char *error = nullptr;
