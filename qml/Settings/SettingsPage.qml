@@ -74,7 +74,7 @@ Item {
             return false
         }
         var values = customFediverseInstances()
-        if (["mastodon.social", "mastodon.online", "fosstodon.org", "pixelfed.social"].indexOf(host) >= 0 ||
+        if (["mastodon.social", "mastodon.online", "fosstodon.org"].indexOf(host) >= 0 ||
                 values.indexOf(host) >= 0) {
             customFediverseInstanceError = "That instance is already included."
             return false
@@ -930,7 +930,6 @@ Item {
                                         { key: "gifOpenverseEnabled", name: "Openverse", detail: "Searches openly licensed images and GIFs." },
                                         { key: "gifCitiesEnabled", name: "GifCities", detail: "Archived GeoCities GIFs; reuse rights may vary." },
                                         { key: "gifFediverseEnabled", name: "Fediverse (Mastodon, Lemmy, PieFed)", detail: "Public GIF posts from Mastodon, Lemmy and PieFed instances." },
-                                        { key: "gifPixelfedEnabled", name: "Pixelfed", detail: "Discover GIFs and animated media from public Pixelfed hashtag feeds." },
                                         { key: "gifFediverseNsfwEnabled", name: "Provide NSFW GIFs", detail: "Include Fediverse posts marked sensitive or carrying a content warning. Disabled by default." }
                                     ]
                                     delegate: Rectangle {
@@ -1038,7 +1037,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
-                                            text: "Search public GIF hashtags on extra Mastodon- and Pixelfed-compatible servers. Enter a domain only; each added server increases the number of requests."
+                                            text: "Search public GIF hashtags on extra Mastodon-compatible servers. Enter a domain only; each added server increases the number of requests."
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(root.smallTextSize)
@@ -1071,7 +1070,7 @@ Item {
                                                     Text {
                                                         anchors.fill: parent
                                                         verticalAlignment: Text.AlignVCenter
-                                                        text: "e.g. pixelfed.example"
+                                                        text: "e.g. mastodon.example"
                                                         color: root.secondaryText
                                                         font.pixelSize: units.gu(root.smallTextSize)
                                                         visible: customFediverseInstanceInput.text.length === 0
