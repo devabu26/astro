@@ -1454,12 +1454,13 @@ Item {
                                         { key: "gifFediverseShitpostsEnabled", name: "Shitposts", detail: "!lemmyshitpost — humorous and reaction content." },
                                         { key: "gifFediverseMicroblogMemesEnabled", name: "Microblog Memes", detail: "!microblogmemes — memes and short-form internet humour." },
                                         { key: "gifFediverseFunnyEnabled", name: "Funny", detail: "!funny — broader humorous posts and GIFs." },
-                                        { key: "gifFediverseComicStripsEnabled", name: "Comic Strips", detail: "!comicstrips — comics, panels and animated posts." },
-                                        { key: "gifFediverseHistoryMemesEnabled", name: "History Memes", detail: "!historymemes — historical humour and image posts." },
+                                        { key: "gifFediverseProgrammerHumorEnabled", name: "Programmer Humour", detail: "!programmerhumor — programming jokes and developer memes." },
+                                        { key: "gifFediversePeopleTwitterEnabled", name: "People Twitter", detail: "!peopletwitter — funny social-media posts and reactions." },
+                                        { key: "gifFediverse196Enabled", name: "196", detail: "!196 — internet culture and meme posts." },
+                                        { key: "gifFediverseMildlyInfuriatingEnabled", name: "Mildly Infuriating", detail: "!mildlyinfuriating — relatable frustrations and humour." },
+                                        { key: "gifFediverseLinuxMemesEnabled", name: "Linux Memes", detail: "!linuxmemes — Linux and open-source humour." },
                                         { key: "gifFediverseTenforwardEnabled", name: "Ten Forward", detail: "!tenforward — science-fiction and pop-culture humour." },
-                                        { key: "gifFediverseGreentextEnabled", name: "Greentext", detail: "!greentext — greentext stories and memes." },
-                                        { key: "gifFediversePoliticalMemesEnabled", name: "Political Memes", detail: "!politicalmemes — political satire and topical humour." },
-                                        { key: "gifFediverseLinuxMemesEnabled", name: "Linux Memes", detail: "!linuxmemes — Linux and open-source humour." }
+                                        { key: "gifFediverseGreentextEnabled", name: "Greentext", detail: "!greentext — greentext stories and memes." }
                                     ]
                                     delegate: Rectangle {
                                         width: mediaContent.width
