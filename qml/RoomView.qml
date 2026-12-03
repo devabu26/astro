@@ -12,6 +12,8 @@ Item {
 
     // Persisted media preferences shared by the settings page and room UI.
     property var mediaPreferences
+    readonly property bool applicationActive:
+        Qt.application.state === Qt.ApplicationActive
     readonly property bool gifSupportEnabled:
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
 
@@ -29,6 +31,12 @@ Item {
 
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
     onBackendChanged: root.refreshReadReceiptPreference()
+    onApplicationActiveChanged: {
+        if (!root.applicationActive) {
+            console.info("[AstroBackground] Suspending room video playback")
+            root.stopSharedVideo()
+        }
+    }
 
     Component.onCompleted: {
         root.refreshReadReceiptPreference()
