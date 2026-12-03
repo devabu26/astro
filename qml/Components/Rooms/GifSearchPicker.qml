@@ -1281,26 +1281,56 @@ Rectangle {
     // Provider tiers are deliberately stronger than relevance scores:
     // Fediverse results always lead, GifCities follows, and all other sources
     // compete on relevance without an arbitrary preference between them.
-    function providerPriority(provider) {
+    // Convert provider engagement to a bounded logarithmic score. This keeps
+    // large accounts and high-volume communities from overwhelming smaller
+    // instances. Missing metrics receive a neutral value, not a penalty.
+    function normalisedEngagement(item) {
+        if (item.hasEngagement !== true)
+            return 0.5
+        var raw = Math.max(0, Math.min(10000, Number(item.engagementCount || 0)))
+        return Math.log(1 + raw) / Math.log(10001)
+    }
+
+    function providerQuality(provider) {
         var name = String(provider || "")
-        if (name === "Fediverse")
-            return 2
-        if (name === "GifCities")
-            return 1
-        return 0
+        if (name === "Openverse") return 1.0
+        if (name === "Wikimedia Commons") return 0.95
+        if (name === "Fediverse" || name === "Lemmy" || name === "PieFed")
+            return 0.85
+        if (name === "GifCities") return 0.65
+        return 0.75
+    }
+
+    function recencyQuality(publishedAt) {
+        var timestamp = Date.parse(String(publishedAt || ""))
+        if (!isFinite(timestamp) || timestamp <= 0)
+            return 0.5
+        var ageDays = Math.max(0, (Date.now() - timestamp) / 86400000)
+        return Math.max(0, 1 - ageDays / 30)
+    }
+
+    function hybridSearchScore(item, relevance) {
+        // Relevance remains the strongest signal; the other factors refine
+        // ordering without allowing popularity to rescue an irrelevant result.
+        var relevancePart = Math.max(0, Math.min(1, relevance / 12000))
+        var engagementPart = normalisedEngagement(item)
+        var providerPart = providerQuality(item.provider)
+        var previewPart = String(item.preview || "") !== "" ? 1.0 : 0.35
+        var recencyPart = recencyQuality(item.publishedAt)
+        return relevancePart * 0.50 +
+               engagementPart * 0.25 +
+               providerPart * 0.10 +
+               previewPart * 0.10 +
+               recencyPart * 0.05
     }
 
     function addRankedResult(item) {
         // ListModel roles must be defined consistently for every provider.
-        // Several sources do not supply rankTitle; store an explicit fallback
-        // rather than inserting an undefined role into the shared model.
         item.rankTitle = String(item.rankTitle || item.title || "")
         var score = relevanceScore(currentSearchQuery,
                                    item.rankTitle || item.title,
                                    item.description || "", item.tags || "")
-        // Synonym and inflection queries can legitimately find a post whose
-        // metadata does not repeat the original wording. Keep those matches,
-        // but rank them below results that match the user's actual terms.
+        // Keep synonym/inflection matches, but below original-query matches.
         if (score <= 0 && item.expandedSearch === true)
             score = 3000
         if (score <= 0) {
@@ -1309,24 +1339,21 @@ Rectangle {
             return false
         }
 
-        var priority = providerPriority(item.provider)
+        var hybridScore = hybridSearchScore(item, score)
         item.relevanceScore = score
-        item.providerPriority = priority
+        item.hybridRankScore = hybridScore
         console.log("[AstroGIF] Accepted search match:",
                     item.provider, item.title || "",
-                    "rank title:", item.rankTitle || item.title || "",
-                    "priority:", priority, "score:", score)
+                    "relevance:", score,
+                    "engagement:", normalisedEngagement(item),
+                    "hybrid:", hybridScore)
         var batchStart = rankingAdditionalBatchActive
                         ? rankingAdditionalBatchStart : 0
         var position = allResultsModel.count
-        // Sort only within the active batch. Earlier batches retain their
-        // original positions and ordering as new provider pages arrive.
+        // Keep earlier visible batches stable while ranking each new batch.
         for (var i = batchStart; i < allResultsModel.count; ++i) {
             var existing = allResultsModel.get(i)
-            var existingPriority = Number(existing.providerPriority || 0)
-            var existingScore = Number(existing.relevanceScore || 0)
-            if (priority > existingPriority ||
-                    (priority === existingPriority && score > existingScore)) {
+            if (hybridScore > Number(existing.hybridRankScore || 0)) {
                 position = i
                 break
             }
@@ -2445,7 +2472,15 @@ Rectangle {
                         "provider": picker.isPieFedThreadiverseInstance(instance)
                                     ? "PieFed" : "Lemmy",
                         "mediaKind": "gif",
-                        "frameCount": 0
+                        "frameCount": 0,
+                        "engagementCount": Math.max(0, Number(
+                            (entry.counts || post.counts || {}).score ||
+                            (entry.counts || post.counts || {}).upvotes ||
+                            post.score || post.upvotes || 0)) +
+                            Number((entry.counts || post.counts || {}).comments ||
+                                   post.comments || post.comments_count || 0) * 0.5,
+                        "hasEngagement": true,
+                        "publishedAt": post.published || post.published_at || ""
                     })
                 }
                 console.log("[AstroGIF] Threadiverse", instance,
@@ -2726,7 +2761,13 @@ Rectangle {
                             "pageUrl": postUrl,
                             "provider": "Fediverse",
                             "mediaKind": mediaKind,
-                            "frameCount": 0
+                            "frameCount": 0,
+                            "engagementCount":
+                                Number(mediaStatus.favourites_count || 0) +
+                                Number(mediaStatus.reblogs_count || 0) * 2 +
+                                Number(mediaStatus.replies_count || 0) * 0.5,
+                            "hasEngagement": true,
+                            "publishedAt": mediaStatus.created_at || ""
                         })
                     }
                 }
