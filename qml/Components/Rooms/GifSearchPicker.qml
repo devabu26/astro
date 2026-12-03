@@ -167,8 +167,8 @@ Rectangle {
     }
 
 
-    // Load Mastodon's public trending statuses and rank GIF attachments by
-    // the engagement counters supplied by each instance.
+    // Build the landing feed from Mastodon's trending statuses and public
+    // timelines, then rank GIF attachments by engagement where available.
     function loadPopularGifs() {
         if (popularLoading || resultsModel.count > 0)
             return
@@ -2395,6 +2395,10 @@ Rectangle {
             errorText = "Enter at least two characters to search."
             return
         }
+
+        // A non-empty query supersedes any in-flight popular-feed requests.
+        // Their callbacks are invalidated below when requestSerial advances.
+        popularLoading = false
 
         // Dispatch the preferred providers first. Result ordering is enforced
         // independently by addRankedResult(), so network response timing cannot
