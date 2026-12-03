@@ -1377,6 +1377,38 @@ Rectangle {
         return searchMetadataText(value)
     }
 
+    function archiveIsTextItem(doc, itemMeta) {
+        var mediaType = archiveFieldText(
+                    doc.mediatype || itemMeta.mediatype).toLowerCase()
+        return mediaType === "texts" || mediaType === "text" ||
+               mediaType === "book" || mediaType === "books"
+    }
+
+    function archiveIsDocumentFile(fileName, format, mimeType) {
+        var name = String(fileName || "").toLowerCase()
+        var archiveFormat = String(format || "").toLowerCase()
+        var mime = String(mimeType || "").toLowerCase().split(";")[0].trim()
+
+        // Require a real .gif filename; a format label alone is not enough.
+        if (!/\.gif$/i.test(name))
+            return true
+
+        if (/\.(pdf|epub|djvu|mobi|azw|azw3|cbz|cbr|doc|docx|odt|rtf|txt|html?|xml|zip|7z|rar)$/i.test(name))
+            return true
+
+        // If Archive supplies MIME metadata, it must identify an actual GIF.
+        if (mime !== "" && mime !== "image/gif")
+            return true
+
+        // Records without MIME metadata are allowed only with a .gif name;
+        // explicit document format labels still take precedence.
+        if (archiveFormat !== "" &&
+                /(^|[^a-z])(pdf|epub|djvu|mobi|ebook|text|plain text|html|xml|zip|document)([^a-z]|$)/i.test(archiveFormat))
+            return true
+
+        return false
+    }
+
     // Archive's full-text index is broad. Rank its metadata using the same
     // phrase-aware scorer as the other providers, with title matches dominant.
     function archiveItemRelevance(query, doc, itemMeta) {
@@ -1429,6 +1461,12 @@ Rectangle {
             var metadata = JSON.parse(xhr.responseText)
             var files = metadata && metadata.files ? metadata.files : []
             var itemMeta = metadata && metadata.metadata ? metadata.metadata : {}
+            if (archiveIsTextItem(doc, itemMeta)) {
+                console.log("[AstroGIF] Internet Archive skipped text/book item:",
+                            doc.identifier, doc.mediatype || itemMeta.mediatype || "")
+                completeInternetArchiveMetadata(serial)
+                return
+            }
             var itemTitle = String(doc.title || itemMeta.title || "Internet Archive GIF")
             var itemDescription = archiveFieldText(doc.description || itemMeta.description)
             var itemSubjects = archiveFieldText(doc.subject) + " " +
@@ -1451,9 +1489,15 @@ Rectangle {
                 if (!file || !file.name)
                     continue
                 var fileName = String(file.name)
-                var format = String(file.format || "").toLowerCase()
-                if (!/\.gif$/i.test(fileName) && format.indexOf("gif") < 0)
+                var format = String(file.format || "")
+                var mimeType = String(file.mimetype || file.mime_type ||
+                                      file.mimeType || "")
+                if (archiveIsDocumentFile(fileName, format, mimeType)) {
+                    console.log("[AstroGIF] Internet Archive rejected non-GIF file:",
+                                doc.identifier, fileName, "format", format,
+                                "MIME", mimeType)
                     continue
+                }
                 if (fileName.indexOf("__") === 0)
                     continue
                 var size = Number(file.size || 0)
@@ -1573,7 +1617,7 @@ Rectangle {
         var url = "https://archive.org/advancedsearch.php?q=" +
                   encodeURIComponent(searchQuery) +
                   "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject" +
-                  "&fl[]=creator&fl[]=rights&fl[]=licenseurl" +
+                  "&fl[]=creator&fl[]=rights&fl[]=licenseurl&fl[]=mediatype" +
                   "&rows=8&page=" + String(page || 1) + "&output=json"
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
