@@ -388,7 +388,11 @@ Rectangle {
     function requestPopularInstance(instance, endpoint, serial) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        xhr.open("GET", "https://" + instance + "/api/v1/" + endpoint)
+        var popularUrl = "https://" + instance + "/api/v1/" + endpoint
+        if (instance === "pixelfed.social") {
+            popularUrl += (popularUrl.indexOf("?") >= 0 ? "&" : "?") + "local=true&remote=true&_pe=1"
+        }
+        xhr.open("GET", popularUrl)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
@@ -2162,12 +2166,16 @@ Rectangle {
 
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
+        var isPixelfed = instance === "pixelfed.social"
         var url = maxId && String(maxId).indexOf("https://" + instance + "/") === 0
                   ? String(maxId)
                   : "https://" + instance +
                     "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                    "?only_media=true&limit=20" + extraTags +
-                    (maxId ? "&max_id=" + encodeURIComponent(maxId) : "")
+                    "?only_media=true&limit=" + (isPixelfed ? "40" : "20") +
+                    (isPixelfed ? "&_pe=1" : "") + extraTags +
+                    (maxId && !isPixelfed ? "&max_id=" + encodeURIComponent(maxId) : "")
+        console.log("[AstroGIF] Requesting", isPixelfed ? "Pixelfed" : "Mastodon",
+                    "hashtag feed", instance, tag, url)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
@@ -2487,7 +2495,7 @@ Rectangle {
                     // Boosts wrap the original status; the media and author are
                     // on the embedded status rather than the wrapper.
                     var mediaStatus = status.reblog || status
-                    if (mediaStatus.visibility !== "public") {
+                    if (mediaStatus.visibility && mediaStatus.visibility !== "public") {
                         skippedPrivate++
                         continue
                     }
@@ -2834,6 +2842,8 @@ Rectangle {
             names.push("Wikimedia Commons")
         if (!mediaPreferences || mediaPreferences.gifOpenverseEnabled !== false)
             names.push("Openverse")
+        if (!mediaPreferences || mediaPreferences.gifPixelfedEnabled !== false)
+            names.push("Pixelfed")
         names.push("Internet Archive (prototype)")
         return names.join(" · ")
     }
@@ -3531,7 +3541,7 @@ Rectangle {
                 }
                 Item {
                     width: parent.width
-                    height: Math.max(units.gu(12), parent.height - units.gu(12))
+                    height: Math.max(units.gu(8), parent.height - units.gu(21))
                     Image {
                         anchors.fill: parent
                         source: picker.selectedVideo ? String(picker.selectedVideo.preview || "") : ""
@@ -3554,11 +3564,10 @@ Rectangle {
                                 MediaPlayer {
                                     id: videoPlayer
                                     source: picker.selectedVideo ? String(picker.selectedVideo.url || "") : ""
-                                    autoPlay: false; muted: true; volume: 0.0
+                                    autoPlay: true; muted: true; volume: 0.0
                                     onStatusChanged: {
                                         if (status === MediaPlayer.LoadedMedia) {
                                             picker.videoPlaybackError = ""
-                                            play()
                                         } else if (status === MediaPlayer.InvalidMedia)
                                             picker.videoPlaybackError = "This video could not be opened."
                                     }
@@ -3576,6 +3585,11 @@ Rectangle {
                                 }
                                 Component.onDestruction: videoPlayer.stop()
                             }
+                        }
+                        onLoaded: {
+                            if (item && item.mediaPlayer &&
+                                    item.mediaPlayer.status === MediaPlayer.LoadedMedia)
+                                item.mediaPlayer.play()
                         }
                     }
                 }
