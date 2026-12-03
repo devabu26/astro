@@ -820,6 +820,36 @@ Rectangle {
         return result
     }
 
+    // Classify media before choosing a preview renderer. A number of GIF
+    // search APIs return GIFV/MP4 or ordinary image assets alongside GIFs.
+    // AnimatedImage only handles GIF reliably on the Ubuntu Touch Qt build.
+    function detectMediaKind(url, item) {
+        item = item || {}
+        var mime = String(
+            item.mime_type || item.mimeType || item.contentType ||
+            item.content_type || item.mediaType || item.media_type || ""
+        ).toLowerCase()
+        if (mime.indexOf(";") >= 0)
+            mime = mime.split(";")[0].trim()
+
+        if (mime.indexOf("video/") === 0)
+            return "video"
+        if (mime.indexOf("image/gif") === 0)
+            return "gif"
+        if (mime.indexOf("image/") === 0)
+            return "image"
+
+        var cleanUrl = String(url || "").split("#")[0].split("?")[0].toLowerCase()
+        if (/\\.(mp4|m4v|webm|mov|mkv|avi|ogv)$/.test(cleanUrl))
+            return "video"
+        if (/\\.(png|jpe?g|webp|avif|bmp|svg|tiff?)$/.test(cleanUrl))
+            return "image"
+        if (/\\.gif$/.test(cleanUrl))
+            return "gif"
+        // GIF-focused provider endpoints sometimes omit extensions and MIME.
+        return "gif"
+    }
+
     function previewUrlFailed(url) {
         var key = String(url || "")
         return key !== "" && failedPreviewUrls[key] === true
@@ -1313,7 +1343,7 @@ Rectangle {
                 "licenseUrl": licenseUrl,
                 "pageUrl": pageUrl,
                 "provider": provider,
-                "mediaKind": "gif",
+                "mediaKind": detectMediaKind(gifUrl, item),
                 "frameCount": item.frameCount === null || item.frameCount === undefined
                               ? 0 : Number(item.frameCount)
             })
@@ -3132,9 +3162,11 @@ Rectangle {
                             // a static first-frame fallback (except Wikimedia,
                             // whose original upload host is rate-limited).
                             property string requestedPreviewUrl:
-                                gifResult.thumbnailFailed
-                                ? gifResult.mediaUrlForTile
-                                : gifResult.previewUrlForTile
+                                gifResult.mediaKind === "video"
+                                ? gifResult.previewUrlForTile
+                                : (gifResult.thumbnailFailed
+                                   ? gifResult.mediaUrlForTile
+                                   : gifResult.previewUrlForTile)
                             source: !gifResult.previewEligible ||
                                     picker.previewUrlFailed(requestedPreviewUrl)
                                     ? "" : requestedPreviewUrl
@@ -3181,7 +3213,7 @@ Rectangle {
                             // is ready. GIFV/MP4-backed posts stay static here to
                             // avoid creating MediaHub sessions.
                             source: gifResult.previewActive &&
-                                    mediaKind !== "video" &&
+                                    mediaKind === "gif" &&
                                     !gifResult.animatedPreviewFailed &&
                                     !picker.previewUrlFailed(gifResult.mediaUrlForTile)
                                     ? gifResult.mediaUrlForTile : ""
