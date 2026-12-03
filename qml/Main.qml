@@ -164,6 +164,9 @@ MainView {
         property bool gifFediverseEnabled: true
         // JSON array of additional public Mastodon-compatible domains.
         property string gifFediverseCustomInstancesJson: "[]"
+        // JSON arrays of additional public Lemmy and PieFed domains.
+        property string gifLemmyCustomInstancesJson: "[]"
+        property string gifPieFedCustomInstancesJson: "[]"
         property bool gifFediverseNsfwEnabled: false
         // Specialist Threadiverse community searches are enabled by default
         // to preserve the current broad reaction/meme GIF discovery behaviour.
@@ -580,6 +583,8 @@ MainView {
             mediaPreferences.gifCitiesEnabled = true
             mediaPreferences.gifFediverseEnabled = true
             mediaPreferences.gifFediverseCustomInstancesJson = "[]"
+            mediaPreferences.gifLemmyCustomInstancesJson = "[]"
+            mediaPreferences.gifPieFedCustomInstancesJson = "[]"
             mediaPreferences.gifFediverseNsfwEnabled = false
             mediaPreferences.gifFediverseReactionGifsEnabled = true
             mediaPreferences.gifFediverseGifsEnabled = true
