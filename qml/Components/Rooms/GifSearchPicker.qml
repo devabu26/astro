@@ -249,6 +249,9 @@ Rectangle {
                 mediaPreferences.gifFediverseComicStripsEnabled !== false)
             communities.push("comicstrips")
         if (!mediaPreferences ||
+                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
+            communities.push("historymemes")
+        if (!mediaPreferences ||
                 mediaPreferences.gifFediversePoliticalMemesEnabled !== false)
             communities.push("politicalmemes")
         if (!mediaPreferences ||
@@ -2153,6 +2156,9 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseComicStripsEnabled !== false)
             memeCommunities.push("comicstrips")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
+            memeCommunities.push("historymemes")
         if (!mediaPreferences ||
                 mediaPreferences.gifFediversePoliticalMemesEnabled !== false)
             memeCommunities.push("politicalmemes")
