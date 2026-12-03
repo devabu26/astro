@@ -179,6 +179,16 @@ MainView {
         property bool gifFediverseShitpostsEnabled: true
         property bool gifFediverseMicroblogMemesEnabled: true
         property bool gifFediverseFunnyEnabled: true
+        // Every community shown in Media Settings must have a declared
+        // persistent Settings property. Missing dynamic keys evaluate to
+        // undefined and cannot be toggled reliably from the Repeater.
+        property bool gifFediverseProgrammerHumorEnabled: true
+        property bool gifFediversePeopleTwitterEnabled: true
+        property bool gifFediverse196Enabled: true
+        property bool gifFediverseMildlyInfuriatingEnabled: true
+        property bool gifFediverseLinuxMemesEnabled: true
+        property bool gifFediverseTenforwardEnabled: true
+        property bool gifFediverseGreentextEnabled: true
         property bool gifFediverseCommunityOptionsExpanded: false
     }
 
@@ -595,6 +605,13 @@ MainView {
             mediaPreferences.gifFediverseShitpostsEnabled = true
             mediaPreferences.gifFediverseMicroblogMemesEnabled = true
             mediaPreferences.gifFediverseFunnyEnabled = true
+            mediaPreferences.gifFediverseProgrammerHumorEnabled = true
+            mediaPreferences.gifFediversePeopleTwitterEnabled = true
+            mediaPreferences.gifFediverse196Enabled = true
+            mediaPreferences.gifFediverseMildlyInfuriatingEnabled = true
+            mediaPreferences.gifFediverseLinuxMemesEnabled = true
+            mediaPreferences.gifFediverseTenforwardEnabled = true
+            mediaPreferences.gifFediverseGreentextEnabled = true
             mediaPreferences.gifFediverseCommunityOptionsExpanded = false
 
             if (chatPage && chatPage.resetLocalPreferences)
