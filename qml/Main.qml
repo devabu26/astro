@@ -164,6 +164,7 @@ MainView {
         property bool gifOpenverseEnabled: true
         property bool gifCitiesEnabled: true
         property bool gifFediverseEnabled: true
+        property bool gifPixelfedEnabled: true
         // JSON array of additional public Mastodon-compatible domains.
         property string gifFediverseCustomInstancesJson: "[]"
         // JSON arrays of additional public Lemmy and PieFed domains.
