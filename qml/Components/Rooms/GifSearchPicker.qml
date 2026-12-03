@@ -197,12 +197,140 @@ Rectangle {
             "timelines/tag/reactiongif?limit=40",
             "timelines/tag/memes?limit=40"
         ]
-        popularPendingRequests = instances.length * endpoints.length
+        var communities = []
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseGifsEnabled !== false)
+            communities.push("gifs")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseReactionGifsEnabled !== false)
+            communities.push("reactiongifs")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseMemesEnabled !== false)
+            communities.push("memes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseMicroblogMemesEnabled !== false)
+            communities.push("microblogmemes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseFunnyEnabled !== false)
+            communities.push("funny")
+        var threadiverseInstances = ["lemmy.world", "piefed.social"]
+        var threadiverseRequests = threadiverseInstances.length * (communities.length + 1)
+        popularPendingRequests = instances.length * endpoints.length +
+                                 threadiverseRequests
         var serial = ++requestSerial
         for (var i = 0; i < instances.length; ++i) {
             for (var j = 0; j < endpoints.length; ++j)
                 requestPopularInstance(instances[i], endpoints[j], serial)
         }
+        for (var t = 0; t < threadiverseInstances.length; ++t) {
+            requestPopularThreadiverse(threadiverseInstances[t], "", serial)
+            for (var communityIndex = 0;
+                 communityIndex < communities.length; ++communityIndex) {
+                var communityAddress = threadiverseInstances[t] === "piefed.social"
+                    ? communities[communityIndex] + "@lemmy.world"
+                    : communities[communityIndex]
+                requestPopularThreadiverse(threadiverseInstances[t],
+                                            communityAddress, serial)
+            }
+        }
+    }
+
+    function requestPopularThreadiverse(instance, communityName, serial) {
+        var xhr = new XMLHttpRequest()
+        activeXhrs.push(xhr)
+        var isPieFed = instance.indexOf("piefed.") === 0
+        var apiPath = isPieFed ? "/api/alpha/search" : "/api/v3/search"
+        var sort = isPieFed ? "Hot" : "TopAll"
+        var url = "https://" + instance + apiPath +
+                  "?q=" + encodeURIComponent("gif") +
+                  "&type_=Posts&sort=" + sort +
+                  "&listing_type=All&limit=50&page=1"
+        if (communityName !== "")
+            url += "&community_name=" + encodeURIComponent(communityName)
+        xhr.open("GET", url)
+        xhr.setRequestHeader("Accept", "application/json")
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            if (serial !== picker.requestSerial)
+                return
+            if (xhr.status >= 200 && xhr.status < 300) {
+                try {
+                    var payload = JSON.parse(xhr.responseText)
+                    var entries = payload && payload.posts instanceof Array
+                                  ? payload.posts : []
+                    for (var i = 0; i < entries.length; ++i) {
+                        var entry = entries[i]
+                        if (!entry) continue
+                        var post = entry.post || entry
+                        var community = entry.community || {}
+                        var creator = entry.creator || entry.person || {}
+                        if (post.nsfw === true || community.nsfw === true) {
+                            if (!mediaPreferences ||
+                                    mediaPreferences.gifFediverseNsfwEnabled !== true)
+                                continue
+                        }
+                        var mediaUrl = normaliseMediaUrl(post.url || "")
+                        var mime = String(post.url_content_type ||
+                                          post.content_type || "").toLowerCase()
+                        if (mediaUrl === "" ||
+                                (!/\.gif(?:[?#].*)?$/i.test(mediaUrl) &&
+                                 mime.indexOf("image/gif") !== 0))
+                            continue
+                        var score = Number(post.upvotes || post.score || 0) +
+                                    Number(post.comments || post.comments_count || 0)
+                        var duplicate = false
+                        for (var n = 0; n < popularCandidates.length; ++n) {
+                            if (popularCandidates[n].url === mediaUrl) {
+                                duplicate = true
+                                if (score > popularCandidates[n].popularity)
+                                    popularCandidates[n].popularity = score
+                                break
+                            }
+                        }
+                        if (duplicate) continue
+                        var communityLabel = String(community.name || "")
+                        var author = String(creator.display_name ||
+                                            creator.name || "Threadiverse user")
+                        var postId = String(post.id || "")
+                        var pageUrl = postId !== ""
+                            ? "https://" + instance + "/post/" + postId
+                            : normaliseMediaUrl(post.ap_id || "")
+                        var attribution = "Posted by " + author
+                        if (communityLabel !== "")
+                            attribution += " in !" + communityLabel + "@" + instance
+                        popularCandidates.push({
+                            "url": mediaUrl,
+                            "preview": normaliseMediaUrl(
+                                post.thumbnail_url || post.thumbnail || ""),
+                            "title": String(post.name || post.title ||
+                                            "Popular GIF from " + (communityLabel || instance)),
+                            "description": String(post.body || ""),
+                            "tags": "gif " + communityLabel,
+                            "attribution": attribution,
+                            "license": "Licence not specified",
+                            "licenseUrl": "",
+                            "pageUrl": pageUrl,
+                            "provider": instance.indexOf("piefed.") === 0
+                                        ? "PieFed" : "Lemmy",
+                            "mediaKind": "gif",
+                            "frameCount": 0,
+                            "popularity": score
+                        })
+                    }
+                } catch (e) {
+                    console.warn("[AstroGIF] Popular Threadiverse response failed on",
+                                 instance, communityName, String(e))
+                }
+            } else {
+                console.warn("[AstroGIF] Popular Threadiverse request failed on",
+                             instance, communityName, "HTTP", xhr.status)
+            }
+            popularPendingRequests--
+            if (popularPendingRequests <= 0)
+                finishPopularGifs()
+        }
+        xhr.send()
     }
 
     function requestPopularInstance(instance, endpoint, serial) {
