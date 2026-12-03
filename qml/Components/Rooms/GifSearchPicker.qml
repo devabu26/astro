@@ -8,6 +8,9 @@ Rectangle {
     id: picker
     property var themeManager
     property var mediaPreferences
+    // Do not decode GIFs or create MediaHub players while the app is inactive.
+    readonly property bool applicationActive:
+        Qt.application.state === Qt.ApplicationActive
     property int requestedSourceCount: 0
     property string searchText: ""
     property string currentSearchQuery: ""
@@ -3217,6 +3220,7 @@ Rectangle {
                 // alive, while this window bounds simultaneous animated decoders.
                 // All preview work stops when the picker is hidden.
                 property bool previewEligible: picker.visible &&
+                    picker.applicationActive &&
                     index >= picker.previewWindowStart && index < picker.previewWindowStart + 8 &&
                     (previewProvider !== "Wikimedia Commons" ||
                      picker.wikimediaPreviewAllowed(index))
@@ -3290,7 +3294,8 @@ Rectangle {
                             id: videoPreviewLoader
                             anchors.fill: parent
                             z: 2
-                            active: gifResult.videoPreviewActive
+                            active: gifResult.videoPreviewActive &&
+                                    picker.applicationActive
                             sourceComponent: Component {
                                 Item {
                                     property bool isPlaying:
