@@ -249,8 +249,11 @@ Rectangle {
                 mediaPreferences.gifFediverseComicStripsEnabled !== false)
             communities.push("comicstrips")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
-            communities.push("historymemes")
+                mediaPreferences.gifFediversePoliticalMemesEnabled !== false)
+            communities.push("politicalmemes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseLinuxMemesEnabled !== false)
+            communities.push("linuxmemes")
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseTenforwardEnabled !== false)
             communities.push("tenforward")
@@ -2045,8 +2048,8 @@ Rectangle {
     // contain "piefed" in their hostname.
     function threadiverseSearchInstances(isPieFed) {
         var instances = isPieFed
-                ? ["piefed.social", "piefed.world", "piefed.zip"]
-                : ["lemmy.world", "sh.itjust.works", "lemmy.zip"]
+                ? ["piefed.social", "piefed.world", "piefed.zip", "piefed.ca", "feddit.online"]
+                : ["lemmy.world", "sh.itjust.works", "programming.dev"]
         var settingKey = isPieFed
                 ? "gifPieFedCustomInstancesJson"
                 : "gifLemmyCustomInstancesJson"
@@ -2151,8 +2154,11 @@ Rectangle {
                 mediaPreferences.gifFediverseComicStripsEnabled !== false)
             memeCommunities.push("comicstrips")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
-            memeCommunities.push("historymemes")
+                mediaPreferences.gifFediversePoliticalMemesEnabled !== false)
+            memeCommunities.push("politicalmemes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseLinuxMemesEnabled !== false)
+            memeCommunities.push("linuxmemes")
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseTenforwardEnabled !== false)
             memeCommunities.push("tenforward")
