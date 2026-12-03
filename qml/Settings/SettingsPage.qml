@@ -16,7 +16,6 @@ Item {
 
     property string selectedCategory: ""
     property bool wideLayout: width >= units.gu(90)
-    property bool gifOptionsExpanded: false
 
     readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
     readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
@@ -49,117 +48,6 @@ Item {
         if (selectedCategory !== name)
             selectedCategory = name
     }
-
-    function customFediverseInstances() {
-        if (!mediaPreferences)
-            return []
-        try {
-            var values = JSON.parse(
-                String(mediaPreferences.gifFediverseCustomInstancesJson || "[]")
-            )
-            return values instanceof Array ? values : []
-        } catch (e) {
-            return []
-        }
-    }
-
-    function addCustomFediverseInstance(value) {
-        if (!mediaPreferences)
-            return false
-        var host = String(value || "").trim().toLowerCase()
-        host = host.replace(/^https?:\/\//, "").replace(/\/$/, "")
-        if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ||
-                host.indexOf(".") < 0 || host.indexOf("..") >= 0) {
-            customFediverseInstanceError = "Enter a valid instance domain, e.g. example.social."
-            return false
-        }
-        var values = customFediverseInstances()
-        if (["mastodon.social", "mastodon.online", "fosstodon.org"].indexOf(host) >= 0 ||
-                values.indexOf(host) >= 0) {
-            customFediverseInstanceError = "That instance is already included."
-            return false
-        }
-        if (values.length >= 8) {
-            customFediverseInstanceError = "You can add up to 8 custom instances."
-            return false
-        }
-        values.push(host)
-        mediaPreferences.gifFediverseCustomInstancesJson = JSON.stringify(values)
-        customFediverseInstanceError = ""
-        return true
-    }
-
-    function removeCustomFediverseInstance(index) {
-        if (!mediaPreferences)
-            return
-        var values = customFediverseInstances()
-        if (index < 0 || index >= values.length)
-            return
-        values.splice(index, 1)
-        mediaPreferences.gifFediverseCustomInstancesJson = JSON.stringify(values)
-    }
-
-    property string customFediverseInstanceError: ""
-
-    function customThreadiverseInstances(kind) {
-        if (!mediaPreferences)
-            return []
-        var key = kind === "piefed"
-                ? "gifPieFedCustomInstancesJson"
-                : "gifLemmyCustomInstancesJson"
-        try {
-            var values = JSON.parse(String(mediaPreferences[key] || "[]"))
-            return values instanceof Array ? values : []
-        } catch (e) {
-            return []
-        }
-    }
-
-    function addCustomThreadiverseInstance(kind, value) {
-        if (!mediaPreferences)
-            return false
-        var host = String(value || "").trim().toLowerCase()
-        host = host.replace(/^https?:\/\//, "").replace(/\/$/, "")
-        if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ||
-                host.indexOf(".") < 0 || host.indexOf("..") >= 0) {
-            customThreadiverseInstanceError = "Enter a valid instance domain, e.g. example.org."
-            return false
-        }
-        var values = customThreadiverseInstances(kind)
-        var defaults = kind === "piefed"
-                ? ["piefed.social", "piefed.zip", "piefed.ca", "piefed.blahaj.zone", "piefed.world"]
-                : ["lemmy.world", "sh.itjust.works", "programming.dev", "lemmy.zip", "feddit.org"]
-        if (defaults.indexOf(host) >= 0 || values.indexOf(host) >= 0) {
-            customThreadiverseInstanceError = "That instance is already included."
-            return false
-        }
-        if (values.length >= 8) {
-            customThreadiverseInstanceError = "You can add up to 8 custom instances of each type."
-            return false
-        }
-        values.push(host)
-        var key = kind === "piefed"
-                ? "gifPieFedCustomInstancesJson"
-                : "gifLemmyCustomInstancesJson"
-        mediaPreferences[key] = JSON.stringify(values)
-        customThreadiverseInstanceError = ""
-        return true
-    }
-
-    function removeCustomThreadiverseInstance(kind, index) {
-        if (!mediaPreferences)
-            return
-        var values = customThreadiverseInstances(kind)
-        if (index < 0 || index >= values.length)
-            return
-        values.splice(index, 1)
-        var key = kind === "piefed"
-                ? "gifPieFedCustomInstancesJson"
-                : "gifLemmyCustomInstancesJson"
-        mediaPreferences[key] = JSON.stringify(values)
-    }
-
-    property string customThreadiverseInstanceError: ""
 
     function categorySubtitle(name) {
         for (var i = 0; i < categories.length; ++i) {
@@ -797,6 +685,16 @@ Item {
 
 
         Component {
+        id: mediaSettingsComponent
+
+        MediaSettingsPage {
+            anchors.fill: parent
+            themeManager: root.themeManager
+            mediaPreferences: root.mediaPreferences
+        }
+    }
+
+    Component {
         id: aboutSettingsComponent
 
         AboutSettingsPage {
