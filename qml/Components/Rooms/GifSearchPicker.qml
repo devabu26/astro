@@ -1969,10 +1969,11 @@ Rectangle {
         xhr.send()
     }
 
-    // Return the built-in Mastodon servers plus user-added public
-    // Mastodon-compatible instances. User entries are domain names only.
+    // Return built-in Mastodon/Pixelfed servers plus user-added public
+    // Mastodon-compatible instances. Pixelfed exposes compatible hashtag feeds.
+    // User entries are domain names only.
     function mastodonSearchInstances() {
-        var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
+        var instances = ["mastodon.social", "mastodon.online", "fosstodon.org", "pixelfed.social"]
         var configured = []
         try {
             configured = JSON.parse(
@@ -2155,10 +2156,12 @@ Rectangle {
 
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        var url = "https://" + instance +
-                  "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                  "?only_media=true&limit=20" + extraTags +
-                  (maxId ? "&max_id=" + encodeURIComponent(maxId) : "")
+        var url = maxId && String(maxId).indexOf("https://" + instance + "/") === 0
+                  ? String(maxId)
+                  : "https://" + instance +
+                    "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
+                    "?only_media=true&limit=20" + extraTags +
+                    (maxId ? "&max_id=" + encodeURIComponent(maxId) : "")
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
@@ -2451,7 +2454,17 @@ Rectangle {
                 for (var oldCursorKey in fediverseNextCursors)
                     feedCursors[oldCursorKey] = fediverseNextCursors[oldCursorKey]
                 var feedKey = instance + "|" + tag
-                if (statuses.length >= 20 && statuses[statuses.length - 1] && statuses[statuses.length - 1].id)
+                var nextPageUrl = ""
+                try {
+                    var linkHeader = String(xhr.getResponseHeader("Link") || "")
+                    var nextLinkMatch = /<([^>]+)>;\\s*rel="?next"?/i.exec(linkHeader)
+                    if (nextLinkMatch &&
+                            nextLinkMatch[1].indexOf("https://" + instance + "/") === 0)
+                        nextPageUrl = nextLinkMatch[1]
+                } catch (linkHeaderError) {}
+                if (nextPageUrl !== "")
+                    feedCursors[feedKey] = nextPageUrl
+                else if (statuses.length >= 20 && statuses[statuses.length - 1] && statuses[statuses.length - 1].id)
                     feedCursors[feedKey] = String(statuses[statuses.length - 1].id)
                 else
                     delete feedCursors[feedKey]
@@ -2515,14 +2528,15 @@ Rectangle {
                         ]
                         var attachmentType = String(attachment.type || "").toLowerCase()
                         var attachmentMime = String(
-                            attachment.mime_type ||
+                            attachment.mime_type || attachment.content_type ||
                             (attachment.meta && attachment.meta.original
                              ? attachment.meta.original.mime : "") || ""
                         ).toLowerCase()
                         var gifUrl = ""
                         var mediaKind = "gif"
                         for (var k = 0; k < candidates.length; ++k) {
-                            if (/\.gif(?:[?#].*)?$/i.test(candidates[k])) {
+                            if (/\.gif(?:[?#].*)?$/i.test(candidates[k]) ||
+                                    attachmentMime.indexOf("image/gif") === 0) {
                                 gifUrl = candidates[k]
                                 mediaKind = "gif"
                                 break
