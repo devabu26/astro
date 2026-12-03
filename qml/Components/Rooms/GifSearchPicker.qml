@@ -208,8 +208,8 @@ Rectangle {
     }
 
 
-    // Build the landing feed from Mastodon's trending statuses and public
-    // timelines, then rank GIF attachments by engagement where available.
+    // Build the landing feed from public Mastodon-compatible timelines,
+    // then rank GIF attachments by engagement where available.
     function loadPopularGifs() {
         if (popularLoading || resultsModel.count > 0)
             return
@@ -219,9 +219,9 @@ Rectangle {
         // Trending and general timelines often contain very few GIFs.
         // Add GIF-focused hashtag timelines so the landing grid has a larger
         // pool of actual media candidates before ranking and deduplication.
-        var instances = picker.mastodonSearchInstances()
-        if (mediaPreferences && mediaPreferences.gifFediverseEnabled === false)
-            instances = instances.filter(function(host) { return host === "pixelfed.social" })
+        var instances = mediaPreferences &&
+                        mediaPreferences.gifFediverseEnabled === false
+                        ? [] : picker.mastodonSearchInstances()
         var endpoints = [
             "trends/statuses?limit=40",
             "timelines/public?limit=40",
@@ -417,8 +417,7 @@ Rectangle {
         var popularUrl = "https://" + instance + "/api/v1/" + endpoint
                 xhr.open("GET", popularUrl)
         xhr.setRequestHeader("Accept", "application/json")
-        watchGifRequest(xhr, serial, (instance === "pixelfed.social"
-                        ? "Pixelfed " : "Fediverse ") + instance + " popular " + endpoint,
+        watchGifRequest(xhr, serial, "Fediverse " + instance + " popular " + endpoint,
                         function() {
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
@@ -490,7 +489,7 @@ Rectangle {
                                     "license": "Licence not specified",
                                     "licenseUrl": "",
                                     "pageUrl": normaliseMediaUrl(status.url || ""),
-                                    "provider": instance === "pixelfed.social" ? "Pixelfed" : "Fediverse",
+                                    "provider": "Fediverse",
                                     "mediaKind": mediaKind,
                                     "frameCount": 0,
                                     "popularity": score
@@ -2000,13 +1999,11 @@ Rectangle {
         xhr.send()
     }
 
-    // Return built-in Mastodon/Pixelfed servers plus user-added public
-    // Mastodon-compatible instances. Pixelfed exposes compatible hashtag feeds.
+    // Return built-in Mastodon servers plus user-added public
+    // Mastodon-compatible instances.
     // User entries are domain names only.
     function mastodonSearchInstances() {
         var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
-        if (!mediaPreferences || mediaPreferences.gifPixelfedEnabled !== false)
-            instances.push("pixelfed.social")
         var configured = []
         try {
             configured = JSON.parse(
@@ -2093,9 +2090,9 @@ Rectangle {
         // on just the two largest defaults. Each server has its own hashtag
         // timeline, so this broadens the indexed/federated content we can see.
         // Keep the pool deliberately small to avoid flooding mobile networks.
-        var instances = mastodonSearchInstances()
-        if (mediaPreferences && mediaPreferences.gifFediverseEnabled === false)
-            instances = instances.filter(function(host) { return host === "pixelfed.social" })
+        var instances = mediaPreferences &&
+                        mediaPreferences.gifFediverseEnabled === false
+                        ? [] : mastodonSearchInstances()
         // Anonymous status full-text search requires authentication on
         // Mastodon; public hashtag timelines are the supported no-login path.
         // Search original hashtags first, then singular/plural forms.
@@ -2192,19 +2189,18 @@ Rectangle {
 
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        var isPixelfed = instance === "pixelfed.social"
         var url = maxId && String(maxId).indexOf("https://" + instance + "/") === 0
                   ? String(maxId)
                   : "https://" + instance +
                     "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                    "?only_media=true&limit=" + (isPixelfed ? "40" : "20") +
+                    "?only_media=true&limit=20" +
                     extraTags +
-                    (maxId && !isPixelfed ? "&max_id=" + encodeURIComponent(maxId) : "")
-        console.log("[AstroGIF] Requesting", isPixelfed ? "Pixelfed" : "Mastodon",
-                    "hashtag feed", instance, tag, url)
+                    (maxId ? "&max_id=" + encodeURIComponent(maxId) : "")
+        console.log("[AstroGIF] Requesting Mastodon-compatible hashtag feed",
+                    instance, tag, url)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
-        watchGifRequest(xhr, serial, (isPixelfed ? "Pixelfed " : "Fediverse ") +
+        watchGifRequest(xhr, serial, "Fediverse " +
                         instance + " hashtag " + tag, function() {
             picker.finishFediverseRequest(serial, query, instance, tag, xhr)
         })
@@ -2505,7 +2501,7 @@ Rectangle {
                 } catch (linkHeaderError) {}
                 if (nextPageUrl !== "")
                     feedCursors[feedKey] = nextPageUrl
-                else if (instance !== "pixelfed.social" && statuses.length >= 20 &&
+                else if (statuses.length >= 20 &&
                         statuses[statuses.length - 1] && statuses[statuses.length - 1].id)
                     feedCursors[feedKey] = String(statuses[statuses.length - 1].id)
                 else
@@ -2644,22 +2640,21 @@ Rectangle {
                             "license": "Licence not specified",
                             "licenseUrl": "",
                             "pageUrl": postUrl,
-                            "provider": instance === "pixelfed.social" ? "Pixelfed" : "Fediverse",
+                            "provider": "Fediverse",
                             "mediaKind": mediaKind,
                             "frameCount": 0
                         })
                     }
                 }
-                console.log("[AstroGIF]", instance === "pixelfed.social"
-                            ? "Pixelfed" : "Mastodon/Fediverse",
-                            "instance", instance, "tag", tag,
+                console.log("[AstroGIF] Mastodon/Fediverse instance", instance,
+                            "tag", tag,
                             "statuses", statuses.length,
                             "new media results", allResultsModel.count - acceptedBefore,
                             "skipped private", skippedPrivate,
                             "skipped sensitive", skippedSensitive,
                             "without GIF/GIFV media", skippedNoMedia,
                             "next page", fediverseNextCursors[feedKey]
-                                ? (isPixelfed ? "Link header" : "available") : "none")
+                                ? "available" : "none")
             } catch (e) {
                 console.error("[AstroGIF] Fediverse response failed for",
                               instance, String(e))
@@ -2876,8 +2871,6 @@ Rectangle {
             names.push("Wikimedia Commons")
         if (!mediaPreferences || mediaPreferences.gifOpenverseEnabled !== false)
             names.push("Openverse")
-        if (!mediaPreferences || mediaPreferences.gifPixelfedEnabled !== false)
-            names.push("Pixelfed")
         names.push("Internet Archive (prototype)")
         return names.join(" · ")
     }
@@ -2912,8 +2905,7 @@ Rectangle {
         // independently by addRankedResult(), so network response timing cannot
         // let a lower-priority source overtake Fediverse or GifCities.
         var sources = []
-        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false ||
-                mediaPreferences.gifPixelfedEnabled !== false)
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
             sources.push("Fediverse")
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             sources.push("GifCities")
