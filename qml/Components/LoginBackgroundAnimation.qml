@@ -54,7 +54,8 @@ Item {
                 }
 
                 SequentialAnimation {
-                    running: root.visible && snowfall.visible
+                    running: root.visible && snowfall.visible &&
+                             Qt.application.state === Qt.ApplicationActive
                     loops: Animation.Infinite
 
                     PauseAnimation {
@@ -148,7 +149,8 @@ Item {
             }
 
             SequentialAnimation {
-                running: root.visible
+                running: root.visible &&
+                         Qt.application.state === Qt.ApplicationActive
                 loops: Animation.Infinite
 
                 PauseAnimation {
@@ -239,7 +241,8 @@ Item {
                 }
 
                 SequentialAnimation {
-                    running: root.visible && root.fallingLeavesEnabled
+                    running: root.visible && root.fallingLeavesEnabled &&
+                             Qt.application.state === Qt.ApplicationActive
                     loops: Animation.Infinite
                     PauseAnimation { duration: index * 430 }
                     ParallelAnimation {
@@ -307,7 +310,8 @@ Item {
             to: stripeField.stripeSpacing
             duration: 2600
             loops: Animation.Infinite
-            running: stripeField.visible
+            running: stripeField.visible &&
+                     Qt.application.state === Qt.ApplicationActive
             easing.type: Easing.Linear
         }
 
