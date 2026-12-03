@@ -2059,8 +2059,8 @@ Rectangle {
     // contain "piefed" in their hostname.
     function threadiverseSearchInstances(isPieFed) {
         var instances = isPieFed
-                ? ["piefed.social", "piefed.blahaj.zone", "piefed.ca"]
-                : ["lemmy.world", "sh.itjust.works", "programming.dev"]
+                ? ["piefed.social", "piefed.zip", "piefed.ca", "piefed.blahaj.zone", "piefed.world"]
+                : ["lemmy.world", "sh.itjust.works", "programming.dev", "lemmy.zip", "feddit.org"]
         var settingKey = isPieFed
                 ? "gifPieFedCustomInstancesJson"
                 : "gifLemmyCustomInstancesJson"
