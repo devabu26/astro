@@ -305,6 +305,12 @@ Item {
                             "playbackState:", playbackState,
                             "duration:", duration, "error:", error,
                             "errorString:", errorString)
+
+                // Ubuntu Touch's media-hub backend tears down its video sink
+                // at EndOfMedia. Recreate the player/output session so videos
+                // loop reliably both inline and in the fullscreen viewer.
+                if (status === MediaPlayer.EndOfMedia)
+                    root.scheduleSharedVideoLoop()
             }
 
             onPlaybackStateChanged: {
@@ -351,7 +357,26 @@ Item {
 
         var target = fullscreen ? fullscreenVideoOverlay : host
         output.parent = target
-        output.anchors.fill = target
+        if (fullscreen) {
+            // Keep the fullscreen player at a generous, bounded size. The
+            // VideoOutput preserves the video's own aspect ratio inside this
+            // two-thirds-screen viewport.
+            output.anchors.fill = null
+            output.anchors.centerIn = target
+            output.width = Math.min(
+                target.width,
+                Math.max(target.width * 2 / 3, units.gu(30))
+            )
+            output.height = Math.min(
+                target.height,
+                Math.max(target.height * 2 / 3, units.gu(24))
+            )
+        } else {
+            output.anchors.centerIn = undefined
+            output.anchors.fill = target
+            output.width = target.width
+            output.height = target.height
+        }
         output.z = fullscreen ? 2 : 1
         output.visible = true
     }
@@ -705,6 +730,62 @@ Item {
         )
     }
 
+    function scheduleSharedVideoLoop() {
+        if (!root.activeVideoKey ||
+            !root.activeVideoOwner ||
+            !root.activeVideoOutputHost ||
+            !root.roomSharedVideoPlayer)
+            return
+
+        root.pendingSharedVideoKey = root.activeVideoKey
+        root.pendingSharedVideoUrl =
+            root.roomSharedVideoPlayer.source.toString()
+        root.pendingSharedVideoHost = root.activeVideoOutputHost
+        root.pendingSharedVideoOwner = root.activeVideoOwner
+
+        sharedVideoLoopTimer.start()
+    }
+
+    Timer {
+        id: sharedVideoLoopTimer
+        interval: 120
+        repeat: false
+
+        onTriggered: {
+            var requestKey = root.pendingSharedVideoKey
+            var fileUrl = root.pendingSharedVideoUrl
+            var outputHost = root.pendingSharedVideoHost
+            var owner = root.pendingSharedVideoOwner
+
+            root.pendingSharedVideoKey = ""
+            root.pendingSharedVideoUrl = ""
+            root.pendingSharedVideoHost = null
+            root.pendingSharedVideoOwner = null
+
+            if (!requestKey || !fileUrl || !outputHost || !owner ||
+                root.activeVideoKey !== requestKey ||
+                root.activeVideoOwner !== owner)
+                return
+
+            var wasFullscreen = root.fullscreenVideoOutput !== null
+            var player = root.replaceSharedVideoPlayer()
+            if (!player) {
+                console.error("[AstroVideo] Could not recreate looping player")
+                return
+            }
+
+            root.positionSharedVideoOutput(outputHost, wasFullscreen)
+            if (wasFullscreen)
+                root.fullscreenVideoPlayer = player
+
+            player.source = fileUrl
+            player.play()
+            console.log("[AstroVideoDiag] restarted looping video",
+                        "requestKey:", requestKey,
+                        "fullscreen:", wasFullscreen)
+        }
+    }
+
     function replaceSharedVideoPlayer() {
         var oldPlayer = root.roomSharedVideoPlayer
         var output = root.roomSharedVideoOutput
@@ -765,7 +846,8 @@ Item {
             return
         }
 
-        // Cancel any pending playback request before switching videos.
+        // Cancel pending loop/recreation work before switching videos.
+        sharedVideoLoopTimer.stop()
         sharedVideoOutputRecreateTimer.stop()
 
         // Hide the persistent output while the fresh player is prepared.
@@ -792,6 +874,7 @@ Item {
         if (root.fullscreenVideoOutput)
             root.closeFullscreenVideo()
 
+        sharedVideoLoopTimer.stop()
         sharedVideoOutputRecreateTimer.stop()
 
         root.pendingSharedVideoKey = ""
