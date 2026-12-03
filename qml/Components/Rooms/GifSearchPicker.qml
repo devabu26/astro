@@ -3078,17 +3078,15 @@ Rectangle {
                 property bool thumbnailFailed: false
                 property string mediaUrlForTile: String(url || "")
                 property string previewProvider: String(provider || "")
-                // Provider-specific preview policy: Openverse's API
-                // thumbnail endpoint can return 403, so use its direct media
-                // URL. Other sources prefer their supplied poster. Internet
-                // Archive results carry an item-level poster; GifCities has no
-                // known poster endpoint, so use its archived GIF as a fallback.
-                // Wikimedia uses its API-provided thumbnail before loading the
-                // original GIF, avoiding a burst against the upload host.
+                // Prefer provider-supplied posters for every source, including
+                // Openverse. Loading an original file directly can fail when
+                // its host blocks hotlinking or serves a format the image
+                // plugin cannot decode. The Image.Error handler below retries
+                // the original media URL when a supplied poster fails.
+                // Wikimedia deliberately has no original-file fallback because
+                // its upload host is frequently rate-limited.
                 property string previewUrlForTile:
-                    previewProvider === "Openverse"
-                    ? mediaUrlForTile
-                    : String(preview ||
+                    String(preview ||
                         (previewProvider === "Wikimedia Commons"
                          ? "" : mediaUrlForTile))
                 // Reset fallback state if a delegate is reused for another item.
