@@ -129,7 +129,9 @@ Rectangle {
     }
 
     function maybeLoadMoreResults() {
-        if (showingRecent || loading || loadingMoreResults ||
+        // Popular has its own independently ranked feed. Never let search
+        // provider cursors append query-specific pages to the Popular model.
+        if (showingPopular || showingRecent || loading || loadingMoreResults ||
                 resultsModel.count === 0)
             return
         // Start pagination while several rows are still below the viewport.
@@ -208,11 +210,43 @@ Rectangle {
     }
 
 
+    // Clear every cursor and counter owned by a keyword search before
+    // entering the independent Popular feed. Otherwise scrolling Popular can
+    // accidentally continue the previous query against its old provider pages.
+    function resetSearchPaginationState() {
+        currentSearchQuery = ""
+        openverseNextUrl = ""
+        fediverseNextCursors = ({})
+        fediversePaginationActive = false
+        fediversePendingRequests = 0
+        fediverseTotalRequests = 0
+        fediverseFailedRequests = 0
+        iaNextPage = 0
+        iaPaginationActive = false
+        iaMetadataQueue = []
+        iaMetadataInFlight = 0
+        iaPendingMetadata = 0
+        gifCitiesNextOffset = 0
+        gifCitiesPaginationActive = false
+        loadingMoreResults = false
+        paginationPendingProviders = 0
+        rankingAdditionalBatchActive = false
+        rankingAdditionalBatchStart = 0
+    }
+
     // Build the landing feed from public Mastodon-compatible timelines,
     // then rank GIF attachments by engagement where available.
     function loadPopularGifs() {
         if (popularLoading || resultsModel.count > 0)
             return
+        // Invalidate old search callbacks before aborting: Qt may deliver an
+        // abort completion synchronously. Popular requests get a fresh serial.
+        var serial = ++requestSerial
+        for (var requestIndex = 0; requestIndex < activeXhrs.length; ++requestIndex) {
+            try { activeXhrs[requestIndex].abort() } catch (abortError) {}
+        }
+        activeXhrs = []
+        resetSearchPaginationState()
         popularLoading = true
         errorText = ""
         popularCandidates = []
@@ -274,7 +308,6 @@ Rectangle {
                                    communities.length
         popularPendingRequests = instances.length * endpoints.length +
                                  threadiverseRequests
-        var serial = ++requestSerial
         for (var i = 0; i < instances.length; ++i) {
             for (var j = 0; j < endpoints.length; ++j)
                 requestPopularInstance(instances[i], endpoints[j], serial)
@@ -3105,6 +3138,8 @@ Rectangle {
         showingPopular = value.trim().length === 0
         showingRecent = false
         showingFavourites = false
+        if (showingPopular)
+            resetSearchPaginationState()
         allResultsModel.clear()
         resultsModel.clear()
         visibleResultLimit = resultPageSize
