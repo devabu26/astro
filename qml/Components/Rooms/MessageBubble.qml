@@ -64,6 +64,7 @@ Item {
     }
     readonly property int readReceiptCount: root.readReceiptReaders.length
     property string imageUrl: ""
+    property bool imageInViewport: true
     property bool isImage: false
     property bool isSticker: false
     property bool isVideo: false
@@ -720,6 +721,7 @@ Item {
                         : units.gu(40)
 
                     source: root.imageUrl
+                    inViewport: root.imageInViewport
                     visible: root.isImage && source !== ""
 
                     onImageClicked: root.imageClicked(imageUrl)
