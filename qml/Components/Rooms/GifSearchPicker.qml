@@ -3616,7 +3616,7 @@ Rectangle {
                     Text {
                         width: parent.width - closeVideoButton.width
                         anchors.verticalCenter: parent.verticalCenter
-                        text: picker.selectedVideo ? String(picker.selectedVideo.title || "Video") : "Video"
+                        text: picker.selectedMedia ? String(picker.selectedMedia.title || "Video") : "Video"
                         color: picker.pickerColor("text.primary", "white")
                         font.bold: true; font.pixelSize: units.gu(1.8); elide: Text.ElideRight
                     }
@@ -3631,28 +3631,47 @@ Rectangle {
                 Item {
                     width: parent.width
                     height: Math.max(units.gu(8), parent.height - units.gu(25))
+                    AnimatedImage {
+                        anchors.fill: parent
+                        source: picker.selectedMedia &&
+                                String(picker.selectedMedia.mediaKind || "gif") !== "video"
+                                ? String(picker.selectedMedia.url || "") : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        cache: false
+                        playing: visible && picker.selectedMedia !== null
+                        visible: picker.selectedMedia !== null &&
+                                 String(picker.selectedMedia.mediaKind || "gif") !== "video"
+                    }
                     Image {
                         anchors.fill: parent
-                        source: picker.selectedVideo ? String(picker.selectedVideo.preview || "") : ""
-                        fillMode: Image.PreserveAspectFit; asynchronous: true
-                        visible: !picker.videoPlaybackConfirmed
+                        source: picker.selectedMedia ? String(picker.selectedMedia.preview || "") : ""
+                        fillMode: Image.PreserveAspectFit
+                        asynchronous: true
+                        visible: picker.selectedMedia !== null &&
+                                 String(picker.selectedMedia.mediaKind || "gif") === "video" &&
+                                 !picker.videoPlaybackConfirmed
                     }
                     Text {
                         anchors.centerIn: parent
-                        visible: !picker.videoPlaybackConfirmed &&
-                                 (!picker.selectedVideo || !picker.selectedVideo.preview)
+                        visible: picker.selectedMedia !== null &&
+                                 String(picker.selectedMedia.mediaKind || "gif") === "video" &&
+                                 !picker.videoPlaybackConfirmed &&
+                                 (!picker.selectedMedia || !picker.selectedMedia.preview)
                         text: "▶"; color: "#DFFFFFFF"; font.pixelSize: units.gu(7)
                     }
                     Loader {
                         id: videoPlayerLoader
                         anchors.fill: parent
-                        active: picker.videoPlaybackConfirmed && picker.selectedVideo !== null
+                        active: picker.videoPlaybackConfirmed && picker.selectedMedia !== null &&
+                                String(picker.selectedMedia.mediaKind || "") === "video"
                         sourceComponent: Component {
                             Item {
                                 property alias mediaPlayer: videoPlayer
                                 MediaPlayer {
                                     id: videoPlayer
-                                    source: picker.selectedVideo ? String(picker.selectedVideo.url || "") : ""
+                                    source: picker.selectedMedia && String(picker.selectedMedia.mediaKind || "") === "video"
+                                             ? String(picker.selectedMedia.url || "") : ""
                                     // Confirmation loads the player, but playback
                                     // starts only from the explicit Play button below.
                                     autoPlay: true
@@ -3723,27 +3742,9 @@ Rectangle {
                     }
                 }
                 Text {
-                        anchors.centerIn: parent
-                        text: "Send video"
-                        color: "white"
-                        font.bold: true
-                        font.pixelSize: units.gu(1.5)
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        onClicked: {
-                            if (picker.selectedVideo) {
-                                var itemToSend = picker.selectedVideo
-                                picker.selectGif(itemToSend)
-                                picker.closeVideoPreview()
-                            }
-                        }
-                    }
-                }
-                Text {
                     width: parent.width
-                    visible: picker.selectedVideo !== null
-                    text: picker.selectedVideo ? String(picker.selectedVideo.provider || "") : ""
+                    visible: picker.selectedMedia !== null
+                    text: picker.selectedMedia ? String(picker.selectedMedia.provider || "") : ""
                     color: picker.pickerColor("emoji.secondary_text", "#A9BAC6")
                     font.pixelSize: units.gu(1); elide: Text.ElideRight
                 }
