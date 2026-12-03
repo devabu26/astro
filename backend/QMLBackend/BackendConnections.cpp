@@ -1,6 +1,7 @@
 
 
 #include "Backend.h"
+#include "NetworkDiagnostics.h"
 #include "NativeAalCamera.h"
 #include "StorageWorker/StorageWorker.h"
 #include "notifications/NotificationManager.h"
@@ -66,6 +67,7 @@ Backend::Backend(QObject *parent)
     }
 
     m_notificationManager = new NotificationManager(this);
+    m_networkDiagnostics = new NetworkDiagnostics(this);
 
     m_nativeRtcCamera = new NativeAalCamera(this);
     connect(
@@ -482,6 +484,23 @@ Backend::Backend(QObject *parent)
    );
 
    connect(
+       this,
+       &Backend::requestInviteUserToRoom,
+       m_storageWorker,
+       &StorageWorker::inviteUserToRoom,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomInviteFinished,
+       this,
+       [this](const QString &roomId, const QString &userId, const QString &error) {
+           emit matrixRoomInviteFinished(roomId, userId, error);
+       }
+   );
+
+   connect(
         this,
         &Backend::requestPaginateRoomTimeline,
         m_storageWorker,
@@ -496,6 +515,10 @@ Backend::Backend(QObject *parent)
         &StorageWorker::markRoomAsRead,
         Qt::QueuedConnection
     );
+
+    connect(this, &Backend::requestWatchRoomTyping, m_storageWorker, &StorageWorker::watchRoomTyping, Qt::QueuedConnection);
+    connect(this, &Backend::requestSetRoomTyping, m_storageWorker, &StorageWorker::setRoomTyping, Qt::QueuedConnection);
+    connect(m_storageWorker, &StorageWorker::matrixTypingUsersChanged, this, &Backend::matrixTypingUsersChanged);
 
     connect(
         this,
@@ -640,6 +663,22 @@ Backend::Backend(QObject *parent)
        &Backend::requestSetRtcAudioMuted,
        m_storageWorker,
        &StorageWorker::setRtcAudioMuted,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
+       &Backend::requestSetRtcMicrophoneGain,
+       m_storageWorker,
+       &StorageWorker::setRtcMicrophoneGain,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
+       &Backend::requestSetRtcMicrophoneDevice,
+       m_storageWorker,
+       &StorageWorker::setRtcMicrophoneDevice,
        Qt::QueuedConnection
    );
 

@@ -176,32 +176,120 @@ Item {
     // =========================================================
 
     function resumeIfNeeded() {
-       if (!root.active || !root.parent || !root.parent.visible)
-           return
+        if (!root.active || !root.parent || !root.parent.visible)
+            return
 
-       if (travelAnimation.running || pulseAnimation.running)
-           return
+        // Do not calculate positions until the anchored overlay has real
+        // geometry. A zero-sized parent otherwise places the diamond at the
+        // origin and can leave it stranded there after a navigation change.
+        if (root.width <= 0 || root.height <= 0)
+            return
 
-       resetting = true
-       exitAnimation.stop()
-       exitPending = false
+        if (travelAnimation.running || pulseAnimation.running)
+            return
 
-       visible = true
-       opacity = 1
+        resetting = true
+        travelAnimation.stop()
+        pulseAnimation.stop()
+        exitAnimation.stop()
+        exitPending = false
 
-       diamond.x = targetX - diamond.width / 2
-       diamond.y = targetY - diamond.height / 2
-       diamond.scale = 0.65
+        visible = true
+        opacity = 1
+        diamond.x = targetX - diamond.width / 2
+        diamond.y = targetY - diamond.height / 2
+        diamond.scale = 0.65
 
-       resetting = false
-       pulseAnimation.start()
+        resetting = false
+        pulseAnimation.start()
+    }
+
+    function scheduleTravelStart() {
+        if (!root.active)
+            return
+
+        Qt.callLater(function() {
+            if (!root.active)
+                return
+
+            // Anchors and the page stack can settle after active changes.
+            // Wait for valid geometry rather than animating from (0, 0).
+            if (root.width <= 0 || root.height <= 0)
+                return
+
+            if (travelAnimation.running || pulseAnimation.running ||
+                exitAnimation.running)
+                return
+
+            resetting = true
+            travelAnimation.stop()
+            pulseAnimation.stop()
+            exitAnimation.stop()
+            exitPending = false
+
+            visible = true
+            opacity = 1
+            diamond.x = (root.width - diamond.width) / 2
+            diamond.y = (root.height - diamond.height) / 2
+            diamond.scale = 1
+            resetting = false
+
+            travelAnimation.start()
+        })
+    }
+
+    // Page-stack transitions can briefly report zero dimensions. Width/height
+    // change signals are not guaranteed to fire again after that transient
+    // state, so keep checking while this animation is active and its page is
+    // visible. This prevents the diamond being stranded at (0, 0).
+    Timer {
+        id: geometryRecoveryTimer
+        interval: 250
+        repeat: true
+        running: root.active && Qt.application.state === Qt.ApplicationActive &&
+                 root.parent && root.parent.visible &&
+                 (root.width <= 0 || root.height <= 0 ||
+                  (!travelAnimation.running && !pulseAnimation.running &&
+                   !exitAnimation.running))
+        onTriggered: {
+            if (root.active && Qt.application.state === Qt.ApplicationActive &&
+                root.parent && root.parent.visible &&
+                root.width > 0 && root.height > 0 &&
+                !travelAnimation.running && !pulseAnimation.running &&
+                !exitAnimation.running) {
+                root.scheduleTravelStart()
+            }
+        }
+    }
+
+    onWidthChanged: {
+        if (active && Qt.application.state === Qt.ApplicationActive &&
+                width > 0 && height > 0)
+            scheduleTravelStart()
+    }
+
+    onHeightChanged: {
+        if (active && Qt.application.state === Qt.ApplicationActive &&
+                width > 0 && height > 0)
+            scheduleTravelStart()
+    }
+
+    Component.onCompleted: {
+        if (active && Qt.application.state === Qt.ApplicationActive)
+            scheduleTravelStart()
     }
 
     Connections {
        target: root.parent
        onVisibleChanged: {
-           if (root.parent && root.parent.visible && root.active)
+           if (!root.parent)
+               return
+
+           if (root.parent.visible && root.active) {
+               // Let the page stack finish its layout pass first. The
+               // recovery timer will retry if geometry is not ready yet.
                Qt.callLater(root.resumeIfNeeded)
+           }
        }
     }
 
@@ -210,52 +298,28 @@ Item {
 
     onActiveChanged: {
         if (active) {
-            // Prevent stopped callbacks from starting old animations.
+            // Invalidate callbacks from any interrupted animation before
+            // scheduling a fresh centre-to-sidebar journey.
             resetting = true
-
             travelAnimation.stop()
             pulseAnimation.stop()
             exitAnimation.stop()
-
             exitPending = false
 
-            // Restore the animation's initial appearance and position.
             visible = true
             opacity = 1
-
-            diamond.x = (width - diamond.width) / 2
-            diamond.y = (height - diamond.height) / 2
-            diamond.scale = 1
-
             resetting = false
 
-            // Start after the current layout/navigation changes settle.
-            Qt.callLater(function() {
-                if (!root.active)
-                    return
-
-                if (travelAnimation.running ||
-                    pulseAnimation.running ||
-                    exitAnimation.running)
-                    return
-
-                // Recalculate the centre using the current dimensions.
-                diamond.x = (root.width - diamond.width) / 2
-                diamond.y = (root.height - diamond.height) / 2
-
-                travelAnimation.start()
-            })
-
+            scheduleTravelStart()
         } else {
             resetting = true
-
             pulseAnimation.stop()
-
             resetting = false
 
             if (travelAnimation.running) {
                 exitPending = true
             } else if (visible) {
+                exitPending = false
                 exitAnimation.start()
             }
         }

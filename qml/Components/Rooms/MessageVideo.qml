@@ -274,8 +274,20 @@ function togglePlayback() {
             if (!root.isActivePlayback)
                 return
 
-            if (root.sharedPlayer.status === MediaPlayer.EndOfMedia)
+            if (root.sharedPlayer.status === MediaPlayer.EndOfMedia) {
                 root.playbackFinished = true
+
+                // MediaHub can leave the final decoded frame attached to the
+                // shared VideoOutput. Release and hide that output so the
+                // original thumbnail is shown again instead of a frozen or
+                // flickering last frame. A later play request creates a fresh
+                // playback session in RoomView.
+                root.playbackReleased(
+                    root.requestKey,
+                    videoOutputHost,
+                    root
+                )
+            }
         }
 
         onError: {
@@ -317,7 +329,8 @@ function togglePlayback() {
         Image {
             anchors.fill: parent
             source: root.thumbnailUrl
-            visible: root.videoUrl === "" && source !== ""
+            visible: (root.videoUrl === "" || root.playbackFinished) &&
+                     source !== ""
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true

@@ -14,6 +14,91 @@ Item {
     visible: animationStyle !== "none"
     clip: true
 
+    // Christmas snowfall. Keep it sparse and understated: tiny flakes,
+    // slow movement, low contrast and plenty of clear space for the UI.
+    Item {
+        id: snowfall
+        anchors.fill: parent
+        visible: root.animationStyle === "snow"
+        clip: true
+
+        Repeater {
+            model: 30
+
+            delegate: Item {
+                id: snowflake
+
+                property real phase: ((index * 37) % 19) / 19
+                property real startX: ((index * 47 + 13) % 101) / 101
+                                      * Math.max(0, root.width - width)
+                property real drift: ((index % 5) - 2) * units.gu(0.45)
+                property real flakeSize: units.dp(2.0 + (index % 3) * 0.8)
+                property int fallDuration: 15500 + (index % 7) * 1250
+
+                width: flakeSize * 2.4
+                height: flakeSize * 2.4
+                x: startX
+                // Every flake starts above the viewport. Stagger only
+                // their timing and a small off-screen vertical offset so
+                // flakes enter naturally from the top instead of appearing
+                // halfway down the screen.
+                y: -height - (((index * 29 + 7) % 97) / 97) * units.gu(8)
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: snowflake.flakeSize
+                    height: width
+                    radius: width / 2
+                    color: "#F4F7F2"
+                    opacity: 0.22 + (index % 4) * 0.055
+                }
+
+                SequentialAnimation {
+                    running: root.visible && snowfall.visible &&
+                             Qt.application.state === Qt.ApplicationActive
+                    loops: Animation.Infinite
+
+                    PauseAnimation {
+                        duration: snowflake.phase * 2600
+                    }
+
+                    ParallelAnimation {
+                        NumberAnimation {
+                            target: snowflake
+                            property: "y"
+                            from: snowflake.y
+                            to: snowfall.height + snowflake.height + units.gu(4)
+                            duration: snowflake.fallDuration
+                            easing.type: Easing.Linear
+                        }
+                        NumberAnimation {
+                            target: snowflake
+                            property: "x"
+                            to: snowflake.startX + snowflake.drift
+                            duration: snowflake.fallDuration
+                            easing.type: Easing.InOutSine
+                        }
+                        NumberAnimation {
+                            target: snowflake
+                            property: "rotation"
+                            to: index % 2 === 0 ? 12 : -12
+                            duration: snowflake.fallDuration
+                            easing.type: Easing.Linear
+                        }
+                    }
+
+                    ScriptAction {
+                        script: {
+                            snowflake.x = snowflake.startX
+                            snowflake.y = -snowflake.height
+                            snowflake.rotation = 0
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Cherry blossom particles. Each delegate has a stable, staggered
     // starting position and a gentle falling/sideways drift.
     Repeater {
@@ -64,7 +149,8 @@ Item {
             }
 
             SequentialAnimation {
-                running: root.visible
+                running: root.visible &&
+                         Qt.application.state === Qt.ApplicationActive
                 loops: Animation.Infinite
 
                 PauseAnimation {
@@ -155,7 +241,8 @@ Item {
                 }
 
                 SequentialAnimation {
-                    running: root.visible && root.fallingLeavesEnabled
+                    running: root.visible && root.fallingLeavesEnabled &&
+                             Qt.application.state === Qt.ApplicationActive
                     loops: Animation.Infinite
                     PauseAnimation { duration: index * 430 }
                     ParallelAnimation {
@@ -223,7 +310,8 @@ Item {
             to: stripeField.stripeSpacing
             duration: 2600
             loops: Animation.Infinite
-            running: stripeField.visible
+            running: stripeField.visible &&
+                     Qt.application.state === Qt.ApplicationActive
             easing.type: Easing.Linear
         }
 

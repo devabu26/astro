@@ -53,4 +53,5 @@ private:
 
     void setDefaults();
     void discoverThemes();
+    void updateLauncherIcon();
 };

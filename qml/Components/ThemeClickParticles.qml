@@ -19,7 +19,8 @@ Item {
         anchors.fill: parent
 
         onClicked: {
-            if (root.effect !== "sakura")
+            if (root.effect !== "sakura" ||
+                    Qt.application.state !== Qt.ApplicationActive)
                 return
 
             var burst = burstComponent.createObject(root, {
@@ -61,12 +62,14 @@ Item {
                     rotation: index * 30
 
                     NumberAnimation on x {
+                        running: Qt.application.state === Qt.ApplicationActive
                         to: Math.cos(petal.angle) * petal.distance
                         duration: 850 + (index % 4) * 100
                         easing.type: Easing.OutCubic
                     }
 
                     NumberAnimation on y {
+                        running: Qt.application.state === Qt.ApplicationActive
                         to: Math.sin(petal.angle) * petal.distance
                            + units.gu(1.5)
                         duration: 950 + (index % 4) * 90
@@ -74,6 +77,7 @@ Item {
                     }
 
                     NumberAnimation on opacity {
+                        running: Qt.application.state === Qt.ApplicationActive
                         from: 0.95
                         to: 0
                         duration: 1050
@@ -81,6 +85,7 @@ Item {
                     }
 
                     NumberAnimation on rotation {
+                        running: Qt.application.state === Qt.ApplicationActive
                         to: petal.rotation + (index % 2 === 0 ? 190 : -190)
                         duration: 1000
                         easing.type: Easing.OutQuad
@@ -90,7 +95,7 @@ Item {
 
             Timer {
                 interval: 1200
-                running: true
+                running: Qt.application.state === Qt.ApplicationActive
                 onTriggered: burst.destroy()
             }
         }

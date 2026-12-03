@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.2.5 LANGUAGES C CXX)
+project(astro VERSION 1.3.0 LANGUAGES C CXX)
 
 # Automatically create moc files
 find_package(PkgConfig REQUIRED)
@@ -97,7 +97,7 @@ endif()
 
 install(DIRECTORY assets DESTINATION ${DATA_DIR})
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
-install(FILES README.md LICENSE DESTINATION ${DATA_DIR})
+install(FILES README.md LICENSE THIRD_PARTY_NOTICES.md SUPPORT.md DESTINATION ${DATA_DIR})
 
 # Make source files visible in qtcreator
 file(GLOB_RECURSE PROJECT_SRC_FILES
@@ -115,9 +115,11 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 
 
 # Astro C++ QML backend
-find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Multimedia)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Multimedia Network)
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
+    backend/QMLBackend/NetworkDiagnostics.cpp
+    backend/QMLBackend/NetworkDiagnostics.h
     backend/QMLBackend/ThemeManager.cpp
     backend/QMLBackend/GlobalClickMonitor.cpp
     backend/QMLBackend/GlobalClickMonitor.h
@@ -149,6 +151,7 @@ add_library(AstroBackend MODULE
     assets/fonts/tinos.qrc
     assets/fonts/pixelify-sans.qrc
     assets/fonts/grenze-gotisch.qrc
+    assets/fonts/mountains-of-christmas.qrc
     assets/fonts/noto-color-emoji.qrc
 )
 
@@ -170,6 +173,7 @@ target_link_libraries(AstroBackend
         Qt5::DBus
         Qt5::Gui
         Qt5::Multimedia
+        Qt5::Network
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)

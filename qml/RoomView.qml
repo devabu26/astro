@@ -10,12 +10,90 @@ import "BuildInfo.js" as BuildInfo
 Item {
     id: root
 
+    // Persisted media preferences shared by the settings page and room UI.
+    property var mediaPreferences
+    readonly property bool applicationActive:
+        Qt.application.state === Qt.ApplicationActive
+    readonly property bool gifSupportEnabled:
+        !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
+
+    // Lets the app-level theme decoration stay out of the fullscreen media viewer.
+    readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
+
     // Current MatrixRTC memberships and LiveKit state for this room.
     property var rtcMemberships: []
     property var rtcCallState: ({})
     property var rtcAudioState: ({})
 
+    // Room-scoped Matrix typing state.
+    property string typingRoomId: ""
+    property var typingUserIds: []
+
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
+    onBackendChanged: root.refreshReadReceiptPreference()
+    onApplicationActiveChanged: {
+        if (!root.applicationActive) {
+            console.info("[AstroBackground] Suspending room video playback")
+            root.stopSharedVideo()
+        }
+    }
+
+    Component.onCompleted: {
+        root.refreshReadReceiptPreference()
+        root.updateRoomTypingSubscription()
+        root.requestRtcParticipantAvatars()
+        if (!root.replaceSharedVideoPlayer())
+            console.error("[AstroVideo] Initial MediaPlayer creation failed")
+    }
+
+    function updateRoomTypingSubscription() {
+        if (!root.backend)
+            return
+
+        var targetRoomId = root.visible && root.roomId !== ""
+                ? root.roomId : ""
+        if (targetRoomId === root.typingRoomId)
+            return
+
+        // The worker stops the previous room's notice and drops its
+        // subscription before it starts watching the new room.
+        root.backend.watchRoomTyping(targetRoomId)
+        root.typingRoomId = targetRoomId
+        root.typingUserIds = []
+    }
+
+    function typingDisplayName(userId) {
+        var id = String(userId || "")
+        for (var i = 0; i < messageModel.count; ++i) {
+            var message = messageModel.get(i)
+            if (message.sender === id &&
+                message.senderDisplayName &&
+                message.senderDisplayName.length > 0) {
+                return message.senderDisplayName
+            }
+        }
+
+        if (id.charAt(0) === "@")
+            id = id.substring(1)
+        var colon = id.indexOf(":")
+        if (colon >= 0)
+            id = id.substring(0, colon)
+        if (id.length > 0)
+            return id.charAt(0).toUpperCase() + id.substring(1)
+        return "Someone"
+    }
+
+    function typingIndicatorText() {
+        var count = root.typingUserIds ? root.typingUserIds.length : 0
+        if (count === 0)
+            return ""
+        if (count === 1)
+            return root.typingDisplayName(root.typingUserIds[0]) + " is typing…"
+        if (count === 2)
+            return root.typingDisplayName(root.typingUserIds[0]) + " and " +
+                   root.typingDisplayName(root.typingUserIds[1]) + " are typing…"
+        return "Several people are typing…"
+    }
 
     // The participant/presence panel is transient UI. Never carry an
     // expanded panel into another room or leave it open after navigating
@@ -28,6 +106,34 @@ Item {
 
 
     property bool composerEmojiPickerVisible: false
+    property bool composerGifPickerVisible: false
+    property string pendingGifDownloadKey: ""
+    property string pendingGifRoomId: ""
+    property string pendingGifTitle: ""
+    property string pendingGifAttribution: ""
+
+    function openGifPicker() {
+        if (!root.gifSupportEnabled || !root.backend || root.roomId === "" || messageComposer.sending ||
+            messageComposer.attachmentBusy || root.attachmentBatchActive)
+            return
+        root.composerEmojiPickerVisible = false
+        root.composerGifPickerVisible = true
+        messageComposer.dismissKeyboard()
+    }
+
+    function selectOpenGif(url, title, attribution, mediaKind) {
+        root.composerGifPickerVisible = false
+        if (!root.backend || root.roomId === "" || root.attachmentBatchActive)
+            return
+        root.attachmentRequestSerial++
+        root.pendingGifDownloadKey = "astro-gif-" + Date.now().toString() + "-" + root.attachmentRequestSerial.toString()
+        root.pendingGifRoomId = root.roomId
+        root.pendingGifTitle = title || "animated.gif"
+        root.pendingGifAttribution = attribution || ""
+        messageComposer.attachmentBusy = true
+        messageComposer.statusText = mediaKind === "video" ? "Downloading animated video…" : "Downloading GIF…"
+        root.backend.downloadGif(root.pendingGifDownloadKey, url, root.pendingGifTitle)
+    }
 
     // Active reply/edit target.
     property string composerContextEventId: ""
@@ -177,6 +283,13 @@ Item {
 
         MediaPlayer {
             autoPlay: false
+            // Treat message attachments as video playback, not background
+            // music. Keep the media player's own gain fully open; the device's
+            // system volume still controls the audible output. This matters for
+            // MP4 attachments that contain an audio track (ordinary videos),
+            // while silent Mastodon GIFV files remain naturally silent.
+            audioRole: MediaPlayer.VideoRole
+            volume: 1.0
 
             Component.onCompleted: {
                 console.log("[AstroVideoDiag] fresh MediaPlayer created")
@@ -214,12 +327,6 @@ Item {
         fillMode: VideoOutput.PreserveAspectFit
         visible: false
         z: 100
-    }
-
-    Component.onCompleted: {
-        root.requestRtcParticipantAvatars()
-        if (!root.replaceSharedVideoPlayer())
-            console.error("[AstroVideo] Initial MediaPlayer creation failed")
     }
 
     Component.onDestruction: {
@@ -364,6 +471,7 @@ Item {
     property bool isAtBottom: true
     property real previousMessageContentHeight: 0
     property bool readReceiptSent: false
+    property bool sendReadReceiptsEnabled: true
     property string selectedMessageEventId: ""
 
     Connections {
@@ -628,17 +736,31 @@ Item {
         var sameVideo = root.activeVideoKey === requestKey &&
                         root.activeVideoOwner === owner
 
-        // Resuming the same video does not require a new renderer.
+        // Resuming an in-progress video can reuse its renderer. After
+        // EndOfMedia, however, Ubuntu Touch's MediaHub tears down the
+        // underlying video sink. Recreate the player/output session rather
+        // than seeking and immediately replaying the completed player.
         if (sameVideo &&
                 root.roomSharedVideoOutput &&
                 root.roomSharedVideoPlayer &&
                 root.roomSharedVideoPlayer.source.toString() === fileUrl) {
-            root.positionSharedVideoOutput(outputHost, false)
             root.activeVideoOutputHost = outputHost
 
-            if (root.roomSharedVideoPlayer.status === MediaPlayer.EndOfMedia)
-                root.roomSharedVideoPlayer.seek(0)
+            if (root.roomSharedVideoPlayer.status === MediaPlayer.EndOfMedia) {
+                sharedVideoOutputRecreateTimer.stop()
 
+                root.roomSharedVideoOutput.visible = false
+                root.pendingSharedVideoKey = requestKey
+                root.pendingSharedVideoUrl = fileUrl
+                root.pendingSharedVideoHost = outputHost
+                root.pendingSharedVideoOwner = owner
+                sharedVideoOutputRecreateTimer.start()
+                console.log("[AstroVideoDiag] recreating completed playback session",
+                            "requestKey:", requestKey)
+                return
+            }
+
+            root.positionSharedVideoOutput(outputHost, false)
             root.roomSharedVideoPlayer.play()
             return
         }
@@ -850,6 +972,20 @@ Item {
             messageList.contentY >= bottomPosition - units.gu(5)
 
         root.markRoomReadIfAtBottom()
+    }
+
+    function refreshReadReceiptPreference() {
+        if (!root.backend || root.roomId === "") { root.sendReadReceiptsEnabled = true; return; }
+        root.sendReadReceiptsEnabled = root.backend.roomSendsReadReceipts(root.roomId)
+    }
+
+    function toggleReadReceiptPreference() {
+        if (!root.backend || root.roomId === "") return;
+        var enabled = !root.sendReadReceiptsEnabled;
+        if (!root.backend.setRoomSendReadReceipts(root.roomId, enabled)) return;
+        root.sendReadReceiptsEnabled = enabled;
+        root.readReceiptSent = false;
+        if (enabled) Qt.callLater(root.markRoomReadIfAtBottom);
     }
 
     function markRoomReadIfAtBottom() {
@@ -1150,6 +1286,10 @@ Item {
     // =====================================
 
     onVisibleChanged: {
+        if (!visible)
+            messageComposer.stopTypingNotice()
+        root.updateRoomTypingSubscription()
+
         console.log(
             "[AstroVideoDiag] RoomView visible changed:",
             visible,
@@ -1167,6 +1307,7 @@ Item {
     }
 
     onRoomIdChanged: {
+        root.refreshReadReceiptPreference()
         root.collapseRtcParticipants()
         root.requestRtcParticipantAvatars()
 
@@ -1178,6 +1319,7 @@ Item {
         root.stopSharedVideo()
       messageModel.clear()
         messageComposer.clearInput()
+        root.updateRoomTypingSubscription()
         messageComposer.sending = false
         messageComposer.statusText = ""
         messageComposer.contextMode = ""
@@ -1213,6 +1355,12 @@ Item {
         // =====================================
         // Initial timeline response
         // =====================================
+
+        onMatrixTypingUsersChanged: {
+            if (roomId !== root.roomId)
+                return
+            root.typingUserIds = userIds || []
+        }
 
         onMatrixTimelineRetrieved: {
             if (roomId !== root.roomId)
@@ -2247,7 +2395,7 @@ Item {
                         }
 
                         width: units.gu(27)
-                        height: units.gu(11)
+                        height: units.gu(16)
 
                         radius: units.gu(1.5)
                         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
@@ -2264,6 +2412,63 @@ Item {
                                 leftMargin: units.gu(0.5)
                                 rightMargin: units.gu(0.5)
                                 topMargin: units.gu(0.5)
+                            }
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: readReceiptsMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    left: parent.left
+                                    leftMargin: units.gu(2)
+                                    verticalCenter: parent.verticalCenter
+                                    verticalCenterOffset: -units.gu(0.7)
+                                }
+                                text: "Send read receipts"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    left: parent.left
+                                    leftMargin: units.gu(2)
+                                    verticalCenter: parent.verticalCenter
+                                    verticalCenterOffset: units.gu(1.0)
+                                }
+                                text: "Off uses private receipts"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"
+                                font.pixelSize: units.gu(1.25 * root.themeTextScale)
+                            }
+                            Text {
+                                font.family: root.themeFontFamily
+                                anchors {
+                                    right: parent.right
+                                    rightMargin: units.gu(2)
+                                    verticalCenter: parent.verticalCenter
+                                }
+                                text: root.sendReadReceiptsEnabled ? "On" : "Off"
+                                color: root.sendReadReceiptsEnabled
+                                       ? (root.themeManager && root.themeManager.values &&
+                                            root.themeManager.values["status_success"]
+                                            ? root.themeManager.values["status_success"]
+                                            : (root.themeManager && root.themeManager.values &&
+                                               root.themeManager.values["call.status_success"]
+                                               ? root.themeManager.values["call.status_success"] : "#75C995"))
+                                       : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2")
+                                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                            }
+                            MouseArea { id: readReceiptsMouse; anchors.fill: parent; onClicked: root.toggleReadReceiptPreference() }
+                        }
+
+                        Rectangle {
+                            anchors {
+                                left: parent.left
+                                right: parent.right
+                                top: parent.top
+                                leftMargin: units.gu(0.5)
+                                rightMargin: units.gu(0.5)
+                                topMargin: units.gu(5.5)
                             }
                             height: units.gu(5)
                             radius: units.gu(1)
@@ -2299,7 +2504,7 @@ Item {
                                 left: parent.left
                                 right: parent.right
                                 top: parent.top
-                                topMargin: units.gu(5.5)
+                                topMargin: units.gu(10.5)
                                 leftMargin: units.gu(0.5)
                                 rightMargin: units.gu(0.5)
                             }
@@ -2907,8 +3112,15 @@ Item {
                 MessageComposer {
                     id: messageComposer
                     themeManager: root.themeManager
+                    gifSupportEnabled: root.gifSupportEnabled
+                    typingText: root.typingIndicatorText()
 
                     width: parent.width
+
+                    onTypingChanged: {
+                        if (root.backend && root.typingRoomId !== "")
+                            root.backend.setRoomTyping(root.typingRoomId, typing)
+                    }
 
                     onContextCancelRequested: {
                         contextMode = ""
@@ -2959,6 +3171,7 @@ Item {
                         messageComposer.pasteVisible = false
                         root.composerEmojiPickerVisible = true
                     }
+                    onGifRequested: root.openGifPicker()
                 }
             }
         }
@@ -3124,10 +3337,11 @@ Item {
             }
 
             Rectangle {
+                visible: root.gifSupportEnabled
                 width: parent.width
                 height: units.gu(5.5)
-                color: "transparent"
-                opacity: 0.45
+                radius: units.gu(1)
+                color: gifOptionMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82") : "transparent"
 
                 Row {
                     anchors.fill: parent
@@ -3149,10 +3363,20 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "GIF / Sticker"
+                        text: "Find GIF"
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
+                    }
+                }
+                MouseArea {
+                    id: gifOptionMouse
+                    anchors.fill: parent
+                    enabled: !messageComposer.sending && !messageComposer.attachmentBusy
+                    onClicked: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        root.openGifPicker()
                     }
                 }
             }
@@ -3590,6 +3814,55 @@ Item {
         onDismissed: root.composerEmojiPickerVisible = false
     }
 
+
+
+    MouseArea {
+        anchors.fill: parent
+        z: 3200
+        visible: root.composerGifPickerVisible
+        enabled: visible
+        preventStealing: true
+        onClicked: root.composerGifPickerVisible = false
+    }
+
+    GifSearchPicker {
+        id: composerGifPicker
+        themeManager: root.themeManager
+        mediaPreferences: root.mediaPreferences
+        z: 3201
+        visible: root.composerGifPickerVisible
+        x: Math.max(units.gu(1), (root.width - width) / 2)
+        y: Math.max(units.gu(1), root.height - height - units.gu(2) - messageComposer.height -
+                    (Qt.inputMethod.visible ? Math.min(Qt.inputMethod.keyboardRectangle.height,
+                    root.height - messageComposer.height - height) : 0))
+        onGifSelected: root.selectOpenGif(url, title, attribution, mediaKind)
+        onDismissed: root.composerGifPickerVisible = false
+    }
+
+    Connections {
+        target: root.backend
+        onGifDownloadFinished: {
+            if (requestKey !== root.pendingGifDownloadKey)
+                return
+            root.pendingGifDownloadKey = ""
+            if (error !== "") {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = error
+                return
+            }
+            if (!fileUrl || root.pendingGifRoomId !== root.roomId) {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = "GIF download cancelled because the room changed"
+                return
+            }
+            var caption = messageComposer.currentMessage().trim()
+            if (root.pendingGifAttribution !== "")
+                caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
+            root.attachmentCaption = caption
+            messageComposer.statusText = "Uploading animated media…"
+            root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
+        }
+    }
 
     // Ubuntu Touch uses Content Hub; Linux desktop uses the XDG portal chooser.
     Loader {

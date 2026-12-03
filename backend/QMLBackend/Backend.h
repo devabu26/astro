@@ -13,6 +13,8 @@ class QVideoFrame;
 class QImage;
 class StorageWorker;
 class NotificationManager;
+class NetworkDiagnostics;
+class QNetworkAccessManager;
 
 class Backend : public QObject
 {
@@ -30,6 +32,7 @@ class Backend : public QObject
     )
     Q_PROPERTY(bool onlySendToVerifiedUsers READ onlySendToVerifiedUsers NOTIFY onlySendToVerifiedUsersChanged)
     Q_PROPERTY(QObject *rtcCamera READ rtcCamera NOTIFY rtcCameraChanged)
+    Q_PROPERTY(QObject *networkDiagnostics READ networkDiagnostics CONSTANT)
 
 public:
     explicit Backend(QObject *parent = nullptr);
@@ -46,6 +49,11 @@ public:
     Q_INVOKABLE int rtcCameraResolutionWidth() const;
     Q_INVOKABLE int rtcCameraResolutionHeight() const;
     Q_INVOKABLE void setRtcCameraResolution(int width, int height);
+    Q_INVOKABLE qreal rtcMicrophoneGain() const;
+    Q_INVOKABLE void setRtcMicrophoneGain(qreal gain);
+    Q_INVOKABLE QStringList rtcMicrophoneDevices() const;
+    Q_INVOKABLE QString rtcMicrophoneDevice() const;
+    Q_INVOKABLE void setRtcMicrophoneDevice(const QString &deviceName);
     Q_INVOKABLE QString prepareDataDirectory() const;
     Q_INVOKABLE bool hasExistingStorage() const;
     Q_INVOKABLE QString secretServiceStatus() const;
@@ -55,6 +63,7 @@ public:
     bool storageReady() const;
     int applicationState() const;
     QObject *rtcCamera() const;
+    QObject *networkDiagnostics() const;
     bool onlySendToVerifiedUsers() const;
     Q_INVOKABLE void setOnlySendToVerifiedUsers(bool enabled);
 
@@ -148,9 +157,15 @@ public:
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
     Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
+    Q_INVOKABLE void inviteUserToRoom(const QString &roomId, const QString &userId);
+    Q_INVOKABLE bool copyTextToClipboard(const QString &text);
     Q_INVOKABLE void requestOlderRoomTimeline(const QString &roomId);
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
+    Q_INVOKABLE bool roomSendsReadReceipts(const QString &roomId) const;
+    Q_INVOKABLE bool setRoomSendReadReceipts(const QString &roomId, bool enabled);
     Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message);
+    Q_INVOKABLE void watchRoomTyping(const QString &roomId);
+    Q_INVOKABLE void setRoomTyping(const QString &roomId, bool typing);
     Q_INVOKABLE void createDirectChat(const QString &userId, bool encrypted);
     Q_INVOKABLE void declineRtcCall(const QString &roomId, const QString &eventId);
     Q_INVOKABLE void acceptRtcCall(const QString &roomId);
@@ -180,6 +195,11 @@ public:
     void processRtcCameraFrame(const QString &roomId, const QVideoFrame &frame);
     Q_INVOKABLE void processRtcCameraImage(const QString &roomId, const QImage &image);
 
+    Q_INVOKABLE void downloadGif(
+        const QString &requestKey,
+        const QString &url,
+        const QString &fileName
+    );
     Q_INVOKABLE void sendRoomAttachment(
         const QString &requestKey,
         const QString &roomId,
@@ -277,6 +297,7 @@ signals:
         const QString &error
     );
 
+    void matrixTypingUsersChanged(const QString &roomId, const QStringList &userIds);
     void matrixMessageSent(
         const QString &roomId,
         const QString &eventId,
@@ -284,6 +305,7 @@ signals:
     );
     void matrixDirectChatCreated(const QString &roomId, const QString &error);
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
+    void matrixRoomInviteFinished(const QString &roomId, const QString &userId, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
@@ -451,6 +473,12 @@ signals:
         const QString &error
     );
 
+    void gifDownloadFinished(
+        const QString &requestKey,
+        const QString &fileUrl,
+        const QString &error
+    );
+
     // ---------------------------------------------------------
     // Requests sent to StorageWorker
     // ---------------------------------------------------------
@@ -489,9 +517,12 @@ signals:
     void requestFetchRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
+    void requestInviteUserToRoom(const QString &roomId, const QString &userId);
     void requestPaginateRoomTimeline(const QString &roomId);
-    void requestMarkRoomAsRead(const QString &roomId);
+    void requestMarkRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void requestSendRoomMessage(const QString &roomId, const QString &message);
+    void requestWatchRoomTyping(const QString &roomId);
+    void requestSetRoomTyping(const QString &roomId, bool typing);
     void requestCreateDirectChat(const QString &userId, bool encrypted);
     void requestDeclineRtcCall(const QString &roomId, const QString &eventId);
     void requestAcceptRtcCall(const QString &roomId);
@@ -500,6 +531,8 @@ signals:
     void requestStartRtcAudio(const QString &roomId);
     void requestStopRtcAudio(const QString &roomId);
     void requestSetRtcAudioMuted(const QString &roomId, bool muted);
+    void requestSetRtcMicrophoneGain(qreal gain);
+    void requestSetRtcMicrophoneDevice(const QString &deviceName);
 
    // ASTRO_RTC_VIDEO_STAGE3
    void requestStartRtcVideo(const QString &roomId, int width, int height);
@@ -618,6 +651,8 @@ private:
     QThread *m_storageThread = nullptr;
     StorageWorker *m_storageWorker = nullptr;
     NotificationManager *m_notificationManager = nullptr;
+    NetworkDiagnostics *m_networkDiagnostics = nullptr;
+    QNetworkAccessManager *m_gifNetworkAccessManager = nullptr;
 
     // Direct libhybris preview callbacks remain independent of Qt Quick.
     NativeAalCamera *m_nativeRtcCamera = nullptr;

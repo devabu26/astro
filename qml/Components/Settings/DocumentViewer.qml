@@ -14,7 +14,7 @@ Column {
     property bool loading: false
     property var activeRequest: null
 
-    readonly property bool isMarkdown: documentTitle === "README"
+    readonly property bool isMarkdown: documentTitle !== "License"
     readonly property string renderedDocument: isMarkdown
         ? MarkdownRenderer.markdownToHtml(documentText)
         : documentText

@@ -570,6 +570,8 @@ impl MatrixClientManager {
     /// and start continuous syncing if it is not already running.
 
     pub fn rooms_json(&mut self) -> Result<String, String> {
+        // Keep metadata enrichment gentle on mobile CPUs and the shared SQLite store.
+        const ROOM_SNAPSHOT_CONCURRENCY: usize = 2;
         if self.client.is_none() {
             return Err("No active Matrix session".to_string());
         }
@@ -609,7 +611,7 @@ impl MatrixClientManager {
 
                 Some((timestamp, ancestors))
             }))
-            .buffer_unordered(8)
+            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
             .collect::<Vec<_>>()
             .await;
 
@@ -642,7 +644,7 @@ impl MatrixClientManager {
                     }
                 })
             )
-            .buffer_unordered(8)
+            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
             .collect::<Vec<_>>()
             .await;
 
@@ -773,7 +775,7 @@ impl MatrixClientManager {
                     }
                 })
             )
-            .buffer_unordered(8)
+            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
             .collect::<Vec<_>>()
             .await;
 
@@ -1166,16 +1168,15 @@ impl MatrixClientManager {
 
     /// Send a read receipt for the latest event in a room timeline.
 
-    pub fn mark_room_as_read(&self, room_id: &str) -> Result<bool, String> {
+    pub fn mark_room_as_read(&self, room_id: &str, send_public_receipt: bool) -> Result<bool, String> {
         let timeline = self
             .timelines
             .get(room_id)
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
+        let receipt_type = if send_public_receipt { ReceiptType::Read } else { ReceiptType::ReadPrivate };
         self.runtime.block_on(async {
-            timeline
-                .mark_as_read(ReceiptType::Read)
-                .await
+            timeline.mark_as_read(receipt_type).await
                 .map_err(|error| format!("Could not send read receipt: {error}"))
         })
     }

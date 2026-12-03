@@ -42,6 +42,22 @@ impl MatrixClientManager {
         })
     }
 
+    /// Invite a Matrix user to an existing room.
+    pub fn invite_user_to_room(&self, room_id: &str, user_id: &str) -> Result<(), String> {
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id.trim())
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_user_id = UserId::parse(user_id.trim())
+            .map_err(|error| format!("Invalid Matrix user ID. Use @user:server.org: {error}"))?;
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+        self.runtime.block_on(async {
+            room.invite_user_by_id(&parsed_user_id).await
+                .map_err(|error| format!("Could not invite {user_id}: {error}"))
+        })
+    }
+
     /// Leave a Matrix room and remove the user's membership.
     pub fn leave_room(&self, room_id: &str) -> Result<(), String> {
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
@@ -89,6 +105,58 @@ impl MatrixClientManager {
         })
     }
 
+
+    pub fn subscribe_room_typing(&mut self, room_id: &str) -> Result<(), String> {
+        if self.typing_tasks.contains_key(room_id) { return Ok(()); }
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+        let (guard, mut receiver) = room.subscribe_to_typing_notifications();
+        let shared_users = Arc::clone(&self.typing_users);
+        let room_key = room_id.to_owned();
+        let task = self.runtime.spawn(async move {
+            let _subscription_guard = guard;
+            loop {
+                match receiver.recv().await {
+                    Ok(users) => {
+                        let ids = users.into_iter().map(|user_id| user_id.to_string()).collect();
+                        if let Ok(mut all_users) = shared_users.lock() { all_users.insert(room_key.clone(), ids); }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
+        if let Ok(mut all_users) = self.typing_users.lock() { all_users.insert(room_id.to_owned(), Vec::new()); }
+        self.typing_tasks.insert(room_id.to_owned(), task);
+        Ok(())
+    }
+
+    pub fn unsubscribe_room_typing(&mut self, room_id: &str) {
+        if let Some(task) = self.typing_tasks.remove(room_id) { task.abort(); }
+        if let Ok(mut all_users) = self.typing_users.lock() { all_users.remove(room_id); }
+    }
+
+    pub fn set_room_typing_notice(&self, room_id: &str, typing: bool) -> Result<(), String> {
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+        self.runtime.block_on(async {
+            room.typing_notice(typing).await
+                .map_err(|error| format!("Could not update Matrix typing notice: {error}"))
+        })
+    }
+
+    pub fn poll_room_typing(&self, room_id: &str) -> Result<String, String> {
+        let users = self.typing_users.lock()
+            .map_err(|_| "Could not access Matrix typing state".to_string())?
+            .get(room_id).cloned().unwrap_or_default();
+        serde_json::to_string(&users).map_err(|error| format!("Could not encode Matrix typing state: {error}"))
+    }
 
     /// Send a plain-text reply to an existing room timeline event.
 

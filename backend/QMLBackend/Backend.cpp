@@ -6,6 +6,8 @@
 #include "notifications/NotificationManager.h"
 
 #include <QCoreApplication>
+#include <QGuiApplication>
+#include <QClipboard>
 #include <QStandardPaths>
 #include <QSettings>
 #include <QDir>
@@ -24,6 +26,7 @@
 #include <QMetaObject>
 #include <functional>
 #include <QStringList>
+#include <QAudioDeviceInfo>
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -36,6 +39,14 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
+
+bool Backend::copyTextToClipboard(const QString &text)
+{
+    if (text.isEmpty() || !QGuiApplication::clipboard())
+        return false;
+    QGuiApplication::clipboard()->setText(text);
+    return true;
+}
 
 // =============================================================
 
@@ -295,6 +306,20 @@ QString privacySettingsFilePath()
     return directory.filePath(QStringLiteral("privacy.ini"));
 }
 
+QString rtcAudioSettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("audio.ini"));
+}
+
 } // namespace
 
 
@@ -332,6 +357,33 @@ void Backend::setOnlySendToVerifiedUsers(bool enabled)
         QStringLiteral("Encryption preference saved. Reconnect to Matrix for this change to take effect.")
     );
     qInfo() << "ASTRO_E2EE: only send to verified users set to" << enabled;
+}
+
+bool Backend::roomSendsReadReceipts(const QString &roomId) const
+{
+    const QString id = roomId.trimmed();
+    if (id.isEmpty()) return true;
+    const QString path = privacySettingsFilePath();
+    if (path.isEmpty()) return true;
+    QSettings settings(path, QSettings::IniFormat);
+    return settings.value(QStringLiteral("readReceipts/") + id, true).toBool();
+}
+
+bool Backend::setRoomSendReadReceipts(const QString &roomId, bool enabled)
+{
+    const QString id = roomId.trimmed();
+    if (id.isEmpty()) return false;
+    const QString path = privacySettingsFilePath();
+    if (path.isEmpty()) return false;
+    QSettings settings(path, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("readReceipts/") + id, enabled);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_READ_RECEIPTS: failed to save preference for" << id;
+        return false;
+    }
+    qInfo() << "ASTRO_READ_RECEIPTS: public receipts" << (enabled ? "enabled" : "disabled") << "for" << id;
+    return true;
 }
 
 Backend::~Backend()
@@ -409,6 +461,77 @@ void Backend::setRtcCameraResolution(int width, int height)
             << width << "x" << height
             << "path:" << settingsPath;
 }
+
+qreal Backend::rtcMicrophoneGain() const
+{
+    QSettings settings(rtcAudioSettingsFilePath(), QSettings::IniFormat);
+    const qreal gain = settings.value(QStringLiteral("microphone/gain"), 1.0).toReal();
+    return qBound<qreal>(0.0, gain, 1.5);
+}
+
+void Backend::setRtcMicrophoneGain(qreal gain)
+{
+    if (!std::isfinite(gain))
+        return;
+    gain = qBound<qreal>(0.0, gain, 1.5);
+    const QString settingsPath = rtcAudioSettingsFilePath();
+    if (settingsPath.isEmpty()) {
+        qWarning() << "ASTRO_MICROPHONE_GAIN: could not locate audio settings";
+        return;
+    }
+    QSettings settings(settingsPath, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("microphone/gain"), gain);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_MICROPHONE_GAIN: failed to persist gain" << gain;
+        return;
+    }
+    emit requestSetRtcMicrophoneGain(gain);
+    qInfo() << "ASTRO_MICROPHONE_GAIN: saved outgoing gain" << gain;
+}
+
+QStringList Backend::rtcMicrophoneDevices() const
+{
+    QStringList devices;
+    devices.append(QStringLiteral("Default (system microphone)"));
+    const QList<QAudioDeviceInfo> inputs = QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
+    for (const QAudioDeviceInfo &device : inputs) {
+        const QString name = device.deviceName().trimmed();
+        if (!name.isEmpty() && !devices.contains(name))
+            devices.append(name);
+    }
+    return devices;
+}
+
+QString Backend::rtcMicrophoneDevice() const
+{
+    QSettings settings(rtcAudioSettingsFilePath(), QSettings::IniFormat);
+    const QString savedName = settings.value(QStringLiteral("microphone/deviceName")).toString();
+    if (savedName.isEmpty() || !rtcMicrophoneDevices().contains(savedName))
+        return QString();
+    return savedName;
+}
+
+void Backend::setRtcMicrophoneDevice(const QString &deviceName)
+{
+    const QString name = deviceName.trimmed();
+    if (!name.isEmpty() && !rtcMicrophoneDevices().contains(name)) {
+        qWarning() << "ASTRO_MICROPHONE_DEVICE: refusing unavailable input device" << name;
+        return;
+    }
+    const QString settingsPath = rtcAudioSettingsFilePath();
+    if (settingsPath.isEmpty()) return;
+    QSettings settings(settingsPath, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("microphone/deviceName"), name);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_MICROPHONE_DEVICE: failed to persist input device" << name;
+        return;
+    }
+    emit requestSetRtcMicrophoneDevice(name);
+    qInfo() << "ASTRO_MICROPHONE_DEVICE: saved input device" << (name.isEmpty() ? QStringLiteral("system default") : name);
+}
+
 
 
 QString Backend::rtcRingbackToneUrl() const

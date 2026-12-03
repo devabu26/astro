@@ -895,6 +895,35 @@ void StorageWorker::leaveMatrixRoom(const QString &roomId)
     }
 }
 
+void StorageWorker::inviteUserToRoom(const QString &roomId, const QString &userId)
+{
+    if (!m_matrixClient) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("No active Matrix session"));
+        return;
+    }
+    const QString trimmedUserId = userId.trimmed();
+    if (roomId.trimmed().isEmpty() || trimmedUserId.isEmpty()) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("Room ID and Matrix username are required"));
+        return;
+    }
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray userIdBytes = trimmedUserId.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_invite_user_to_room(
+        m_matrixClient, roomIdBytes.constData(), userIdBytes.constData(), &error
+    );
+    QString message;
+    if (error) {
+        message = QString::fromUtf8(error);
+        astro_string_free(error);
+    }
+    if (result == 1)
+        emit matrixRoomInviteFinished(roomId, trimmedUserId, QString());
+    else
+        emit matrixRoomInviteFinished(roomId, trimmedUserId,
+            message.isEmpty() ? QStringLiteral("Could not invite Matrix user") : message);
+}
+
 void StorageWorker::paginateRoomTimeline(const QString &roomId)
 {
     if (!m_matrixClient) {
@@ -1362,7 +1391,7 @@ void StorageWorker::pollRtcRemoteVideoFrames()
 // Read receipts
 // =============================================================
 
-void StorageWorker::markRoomAsRead(const QString &roomId)
+void StorageWorker::markRoomAsRead(const QString &roomId, bool sendPublicReceipt)
 {
     if (!m_matrixClient || roomId.isEmpty()) {
         return;
@@ -1374,6 +1403,7 @@ void StorageWorker::markRoomAsRead(const QString &roomId)
     const int result = astro_matrix_mark_room_as_read(
         m_matrixClient,
         roomIdBytes.constData(),
+        sendPublicReceipt ? 1 : 0,
         &error
     );
 
@@ -1446,6 +1476,78 @@ void StorageWorker::createDirectChat(
     emit matrixDirectChatCreated(result, QString());
 }
 
+
+void StorageWorker::watchRoomTyping(const QString &roomId)
+{
+    if (roomId == m_typingRoomId) return;
+    if (m_matrixClient && !m_typingRoomId.isEmpty()) {
+        setRoomTyping(m_typingRoomId, false);
+        const QByteArray oldRoomBytes = m_typingRoomId.toUtf8();
+        char *error = nullptr;
+        astro_matrix_unsubscribe_room_typing(m_matrixClient, oldRoomBytes.constData(), &error);
+        if (error) astro_string_free(error);
+    }
+    m_typingRoomId.clear();
+    m_lastTypingUsers.clear();
+    if (m_typingPollTimer) m_typingPollTimer->stop();
+    if (roomId.isEmpty() || !m_matrixClient) {
+        emit matrixTypingUsersChanged(QString(), QStringList());
+        return;
+    }
+    const QByteArray roomBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_subscribe_room_typing(m_matrixClient, roomBytes.constData(), &error);
+    if (result < 0) {
+        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not subscribe to typing updates");
+        if (error) astro_string_free(error);
+        qWarning() << "ASTRO_TYPING:" << message;
+        emit matrixTypingUsersChanged(roomId, QStringList());
+        return;
+    }
+    if (error) astro_string_free(error);
+    m_typingRoomId = roomId;
+    if (m_typingPollTimer) m_typingPollTimer->start();
+    pollRoomTyping();
+}
+
+void StorageWorker::setRoomTyping(const QString &roomId, bool typing)
+{
+    if (!m_matrixClient || roomId.isEmpty() || roomId != m_typingRoomId) return;
+    const QByteArray roomBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_room_typing(m_matrixClient, roomBytes.constData(), typing ? 1 : 0, &error);
+    if (result < 0) {
+        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not update typing notice");
+        if (error) astro_string_free(error);
+        qWarning() << "ASTRO_TYPING:" << message;
+        return;
+    }
+    if (error) astro_string_free(error);
+}
+
+void StorageWorker::pollRoomTyping()
+{
+    if (!m_matrixClient || m_typingRoomId.isEmpty()) return;
+    const QByteArray roomBytes = m_typingRoomId.toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_poll_room_typing(m_matrixClient, roomBytes.constData(), &error);
+    if (!json) {
+        if (error) { qWarning() << "ASTRO_TYPING: poll failed:" << QString::fromUtf8(error); astro_string_free(error); }
+        return;
+    }
+    if (error) astro_string_free(error);
+    const QJsonDocument document = QJsonDocument::fromJson(QByteArray(json));
+    astro_string_free(json);
+    if (!document.isArray()) { qWarning() << "ASTRO_TYPING: invalid JSON from Rust"; return; }
+    QStringList users;
+    const QJsonArray array = document.array();
+    users.reserve(array.size());
+    for (const QJsonValue &value : array) if (value.isString()) users.append(value.toString());
+    if (users != m_lastTypingUsers) {
+        m_lastTypingUsers = users;
+        emit matrixTypingUsersChanged(m_typingRoomId, users);
+    }
+}
 
 void StorageWorker::sendRoomMessage(
     const QString &roomId,
@@ -1655,10 +1757,55 @@ void StorageWorker::startRtcAudio(const QString &roomId)
         return;
     }
 
+    if (m_rtcMicrophoneInput) {
+        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("Another microphone capture is already active"));
+        return;
+    }
+    QAudioDeviceInfo inputDevice = QAudioDeviceInfo::defaultInputDevice();
+    if (!m_rtcMicrophoneDeviceName.isEmpty()) {
+        const QList<QAudioDeviceInfo> availableInputs = QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
+        bool foundSelectedDevice = false;
+        for (const QAudioDeviceInfo &candidate : availableInputs) {
+            if (candidate.deviceName() == m_rtcMicrophoneDeviceName) {
+                inputDevice = candidate;
+                foundSelectedDevice = true;
+                break;
+            }
+        }
+        if (!foundSelectedDevice) {
+            qWarning() << "ASTRO_MICROPHONE_DEVICE: saved input disappeared; falling back to system default"
+                       << m_rtcMicrophoneDeviceName;
+            m_rtcMicrophoneDeviceName.clear();
+        }
+    }
+    if (inputDevice.isNull()) {
+        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("No default microphone input device is available"));
+        return;
+    }
+    QAudioFormat format;
+    format.setSampleRate(48000);
+    format.setChannelCount(2);
+    format.setSampleSize(16);
+    format.setCodec(QStringLiteral("audio/pcm"));
+    format.setByteOrder(QAudioFormat::LittleEndian);
+    format.setSampleType(QAudioFormat::SignedInt);
+    if (!inputDevice.isFormatSupported(format)) format = inputDevice.nearestFormat(format);
+    if (format.codec() != QStringLiteral("audio/pcm") || format.sampleType() != QAudioFormat::SignedInt ||
+        format.sampleSize() != 16 || format.byteOrder() != QAudioFormat::LittleEndian ||
+        (format.channelCount() != 1 && format.channelCount() != 2) ||
+        format.sampleRate() < 8000 || format.sampleRate() > 96000 || format.sampleRate() % 100 != 0) {
+        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("The microphone does not support a compatible 10 ms PCM capture format"));
+        return;
+    }
+    qInfo() << "ASTRO_MICROPHONE: opening input" << inputDevice.deviceName()
+            << "rate:" << format.sampleRate() << "channels:" << format.channelCount()
+            << "gain:" << m_rtcMicrophoneGain;
     const QByteArray roomIdBytes = roomId.toUtf8();
     char *error = nullptr;
     const int32_t result = astro_matrix_start_rtc_audio(
-        m_matrixClient, roomIdBytes.constData(), &error
+        m_matrixClient, roomIdBytes.constData(),
+        static_cast<uint32_t>(format.sampleRate()),
+        static_cast<uint32_t>(format.channelCount()), &error
     );
 
     QString errorMessage;
@@ -1670,7 +1817,43 @@ void StorageWorker::startRtcAudio(const QString &roomId)
         errorMessage = QStringLiteral("Could not start LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
-        m_rtcAudioRoomId = roomId;
+        m_rtcMicrophoneInput = new QAudioInput(inputDevice, format, this);
+        m_rtcMicrophoneInput->setBufferSize(3840);
+        m_rtcMicrophoneRoomId = roomId;
+        m_rtcMicrophoneSampleRate = format.sampleRate();
+        m_rtcMicrophoneChannels = format.channelCount();
+        m_rtcMicrophoneBuffer.clear();
+        m_rtcMicrophoneDevice = m_rtcMicrophoneInput->start();
+        if (!m_rtcMicrophoneDevice || m_rtcMicrophoneInput->error() != QAudio::NoError ||
+            m_rtcMicrophoneInput->state() == QAudio::StoppedState) {
+            errorMessage = QStringLiteral("Could not open microphone input: %1").arg(inputDevice.deviceName());
+            if (m_rtcMicrophoneInput) {
+                m_rtcMicrophoneInput->stop();
+                m_rtcMicrophoneInput->deleteLater();
+                m_rtcMicrophoneInput = nullptr;
+            }
+            m_rtcMicrophoneDevice = nullptr;
+            m_rtcMicrophoneRoomId.clear();
+            char *stopError = nullptr;
+            astro_matrix_stop_rtc_audio(m_matrixClient, roomIdBytes.constData(), &stopError);
+            if (stopError) astro_string_free(stopError);
+        } else {
+            connect(m_rtcMicrophoneDevice, &QIODevice::readyRead,
+                    this, &StorageWorker::captureRtcMicrophoneAudio);
+            m_rtcAudioRoomId = roomId;
+            qInfo() << "ASTRO_MICROPHONE: capture started" << inputDevice.deviceName();
+        }
+    }
+
+    if (result >= 0 && errorMessage.isEmpty()) {
+
+        // Local microphone-level and ActiveSpeakersChanged events are drained
+        // by pollRoomTimelineUpdates(). Start that poller here as well as from
+        // timeline loading: a call must not depend on the room timeline having
+        // been opened first for its microphone indicator to update.
+        if (m_timelinePollTimer && !m_timelinePollTimer->isActive())
+            m_timelinePollTimer->start();
+
         // Remote audio and video queues belong to the LiveKit audio session.
         // Keep their polling asleep until that session is actually connected.
         if (m_rtcAudioPollTimer)
@@ -4304,45 +4487,56 @@ bool StorageWorker::startRtcScreenShareAudioCapture(
     QString *error
 )
 {
-    QAudioFormat format;
-    format.setSampleRate(48000);
-    format.setChannelCount(2);
-    format.setSampleSize(16);
-    format.setCodec(QStringLiteral("audio/pcm"));
-    format.setByteOrder(QAudioFormat::LittleEndian);
-    format.setSampleType(QAudioFormat::SignedInt);
+    const auto makeFormat = [](int channels) {
+        QAudioFormat format;
+        format.setSampleRate(48000);
+        format.setChannelCount(channels);
+        format.setSampleSize(16);
+        format.setCodec(QStringLiteral("audio/pcm"));
+        format.setByteOrder(QAudioFormat::LittleEndian);
+        format.setSampleType(QAudioFormat::SignedInt);
+        return format;
+    };
 
     const QList<QAudioDeviceInfo> devices =
         QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
     QAudioDeviceInfo monitor;
+    QAudioFormat format;
+    int inputChannels = 0;
+
+    // Ubuntu Touch can expose the playback monitor as mono on some audio
+    // configurations. Prefer stereo, but accept mono and duplicate each
+    // sample into stereo before handing frames to LiveKit.
     for (const QAudioDeviceInfo &device : devices) {
         const QString name = device.deviceName();
-        qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: input device:" << name;
-        if (!name.contains(QStringLiteral("monitor"), Qt::CaseInsensitive) ||
-            !device.isFormatSupported(format))
+        if (!name.contains(QStringLiteral("monitor"), Qt::CaseInsensitive))
             continue;
 
-        monitor = device;
-        if (name.contains(QStringLiteral("primary_output.monitor"),
-                          Qt::CaseInsensitive))
-            break;
+        const QAudioFormat stereo = makeFormat(2);
+        const QAudioFormat mono = makeFormat(1);
+        if (device.isFormatSupported(stereo)) {
+            monitor = device;
+            format = stereo;
+            inputChannels = 2;
+            if (name.contains(QStringLiteral("primary_output.monitor"),
+                              Qt::CaseInsensitive))
+                break;
+        } else if (inputChannels != 2 && device.isFormatSupported(mono)) {
+            monitor = device;
+            format = mono;
+            inputChannels = 1;
+        }
     }
 
     if (monitor.isNull()) {
         if (error) {
             *error = QStringLiteral(
-                "Qt could not find a 48 kHz stereo PulseAudio playback monitor input");
+                "No 48 kHz PulseAudio playback monitor supporting mono or stereo PCM is available");
         }
         return false;
     }
 
-    if (!monitor.isFormatSupported(format)) {
-        if (error) {
-            *error = QStringLiteral(
-                "The playback monitor does not support 48 kHz stereo 16-bit PCM");
-        }
-        return false;
-    }
+    m_rtcScreenShareAudioChannels = inputChannels;
 
     m_rtcScreenShareAudioInput = new QAudioInput(monitor, format, this);
     m_rtcScreenShareAudioInput->setBufferSize(3840);
@@ -4435,24 +4629,38 @@ void StorageWorker::captureRtcScreenShareAudio()
     m_rtcScreenShareAudioDiagnosticBytes += static_cast<quint64>(incoming.size());
     m_rtcScreenShareAudioBuffer.append(incoming);
 
-    // 10 ms at 48 kHz stereo, signed 16-bit little-endian PCM.
-    constexpr int sampleCount = 960;
-    constexpr int frameBytes = sampleCount * static_cast<int>(sizeof(qint16));
+    // LiveKit expects 10 ms of 48 kHz stereo, signed 16-bit PCM.
+    // A mono PulseAudio monitor supplies 480 samples per frame; duplicate
+    // those samples into left/right channels without resampling.
+    constexpr int outputSampleCount = 960;
+    const int inputChannels = qBound(1, m_rtcScreenShareAudioChannels, 2);
+    const int inputSampleCount = 480 * inputChannels;
+    const int frameBytes = inputSampleCount * static_cast<int>(sizeof(qint16));
     while (m_rtcScreenShareAudioBuffer.size() >= frameBytes) {
-        QVector<qint16> samples(sampleCount);
-        std::memcpy(
-            samples.data(),
-            m_rtcScreenShareAudioBuffer.constData(),
-            static_cast<size_t>(frameBytes)
+        QVector<qint16> samples(outputSampleCount);
+        const auto *inputSamples = reinterpret_cast<const qint16 *>(
+            m_rtcScreenShareAudioBuffer.constData()
         );
+        if (inputChannels == 2) {
+            std::memcpy(
+                samples.data(),
+                inputSamples,
+                static_cast<size_t>(frameBytes)
+            );
+        } else {
+            for (int i = 0; i < 480; ++i) {
+                samples[i * 2] = inputSamples[i];
+                samples[i * 2 + 1] = inputSamples[i];
+            }
+        }
         m_rtcScreenShareAudioBuffer.remove(0, frameBytes);
         long double frameSquares = 0.0L;
-        for (int i = 0; i < sampleCount; ++i) {
+        for (int i = 0; i < outputSampleCount; ++i) {
             const long double sample = samples[i];
             frameSquares += sample * sample;
         }
         m_rtcScreenShareAudioDiagnosticSquares += frameSquares;
-        m_rtcScreenShareAudioDiagnosticSamples += sampleCount;
+        m_rtcScreenShareAudioDiagnosticSamples += outputSampleCount;
 
         const QByteArray roomBytes = m_rtcScreenShareAudioRoomId.toUtf8();
         char *error = nullptr;
@@ -4578,6 +4786,15 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         return;
     }
 
+    if (m_rtcMicrophoneInput && m_rtcMicrophoneRoomId == roomId) {
+        m_rtcMicrophoneInput->stop();
+        m_rtcMicrophoneInput->deleteLater();
+        m_rtcMicrophoneInput = nullptr;
+    }
+    m_rtcMicrophoneDevice = nullptr;
+    m_rtcMicrophoneBuffer.clear();
+    m_rtcMicrophoneRoomId.clear();
+
     if ((m_rtcScreenShareTimer &&
          m_rtcScreenShareRoomId == roomId) ||
         (m_rtcScreenShareAudioInput &&
@@ -4642,6 +4859,63 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
     }
 
     emit matrixRtcAudioActionFinished(roomId, errorMessage);
+}
+
+void StorageWorker::setRtcMicrophoneDevice(const QString &deviceName)
+{
+    m_rtcMicrophoneDeviceName = deviceName.trimmed();
+    qInfo() << "ASTRO_MICROPHONE_DEVICE: selected input"
+            << (m_rtcMicrophoneDeviceName.isEmpty() ? QStringLiteral("system default") : m_rtcMicrophoneDeviceName);
+}
+
+void StorageWorker::setRtcMicrophoneGain(qreal gain)
+{
+    if (!std::isfinite(gain)) return;
+    m_rtcMicrophoneGain = qBound<qreal>(0.0, gain, 1.5);
+    qInfo() << "ASTRO_MICROPHONE: input gain updated" << m_rtcMicrophoneGain;
+}
+
+void StorageWorker::captureRtcMicrophoneAudio()
+{
+    if (!m_rtcMicrophoneDevice || !m_matrixClient || m_rtcMicrophoneRoomId.isEmpty()) return;
+    m_rtcMicrophoneBuffer.append(m_rtcMicrophoneDevice->readAll());
+    const int samplesPerChannel = m_rtcMicrophoneSampleRate / 100;
+    const int sampleCount = samplesPerChannel * m_rtcMicrophoneChannels;
+    const int frameBytes = sampleCount * static_cast<int>(sizeof(qint16));
+    while (m_rtcMicrophoneBuffer.size() >= frameBytes) {
+        QVector<qint16> samples(sampleCount);
+        std::memcpy(samples.data(), m_rtcMicrophoneBuffer.constData(), static_cast<size_t>(frameBytes));
+        m_rtcMicrophoneBuffer.remove(0, frameBytes);
+        const qreal gain = m_rtcMicrophoneGain;
+        if (gain <= 0.0) samples.fill(0);
+        else if (!qFuzzyCompare(gain, 1.0)) {
+            for (qint16 &sample : samples) {
+                const qreal amplified = std::round(static_cast<qreal>(sample) * gain);
+                sample = static_cast<qint16>(qBound<qreal>(-32768.0, amplified, 32767.0));
+            }
+        }
+        const QByteArray roomBytes = m_rtcMicrophoneRoomId.toUtf8();
+        char *error = nullptr;
+        const int32_t result = astro_matrix_push_rtc_microphone_audio_frame(
+            m_matrixClient, roomBytes.constData(),
+            reinterpret_cast<const int16_t *>(samples.constData()),
+            static_cast<uint64_t>(samples.size()), &error
+        );
+        if (error || result < 0) {
+            const QString message = error ? QString::fromUtf8(error) : QStringLiteral("LiveKit rejected microphone audio");
+            if (error) astro_string_free(error);
+            qWarning() << "ASTRO_MICROPHONE: capture stopped:" << message;
+            if (m_rtcMicrophoneInput) {
+                m_rtcMicrophoneInput->stop();
+                m_rtcMicrophoneInput->deleteLater();
+                m_rtcMicrophoneInput = nullptr;
+            }
+            m_rtcMicrophoneDevice = nullptr;
+            m_rtcMicrophoneBuffer.clear();
+            m_rtcMicrophoneRoomId.clear();
+            return;
+        }
+    }
 }
 
 void StorageWorker::setRtcAudioMuted(const QString &roomId, bool muted)

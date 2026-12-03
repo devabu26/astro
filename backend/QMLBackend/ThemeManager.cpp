@@ -7,11 +7,20 @@
 #include <QDebug>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QSaveFile>
 #include <QTextStream>
 #include <QRandomGenerator>
 #include <QUrl>
+#include <QDate>
+#include <QFont>
+#include <QGuiApplication>
 
 namespace {
+
+bool isDecember()
+{
+    return QDate::currentDate().month() == 12;
+}
 
 QVariantMap defaultThemeValues()
 {
@@ -207,6 +216,8 @@ QVariantMap defaultThemeValues()
         {"login.animation", "none"},
         {"login.logo_fade", "off"},
         {"login.accent_secondary", "#80B9E8"},
+        {"login.logo_colour", "#80B9E8"},
+        {"login.welcome_text", "#F4F6F8"},
         {"login.success_muted", "#75C995"},
         {"login.error_muted", "#E57373"},
         {"login.dialog_scrim", "#99000000"},
@@ -374,9 +385,67 @@ ThemeManager::ThemeManager(QObject *parent)
     setDefaults();
 }
 
+void ThemeManager::updateLauncherIcon()
+{
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    // The Click desktop entry resolves its icon from this app-specific data
+    // directory. Do not rely on QCoreApplication::applicationName here:
+    // qmlscene is the executable used by the Ubuntu Touch launcher.
+    const QString dataPath = QDir::home().filePath(
+        QStringLiteral(".local/share/astro.madabu")
+    );
+#else
+    const QString dataPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+#endif
+    if (dataPath.isEmpty()) {
+        qWarning() << "ASTRO_THEME: cannot resolve writable launcher icon directory";
+        return;
+    }
+
+    QDir directory(dataPath);
+    if (!directory.mkpath(QStringLiteral("."))) {
+        qWarning() << "ASTRO_THEME: cannot create launcher icon directory:" << dataPath;
+        return;
+    }
+
+    const QString artworkName = m_themeId == QStringLiteral("christmas")
+        ? QStringLiteral("../xmas.svg")
+        : QStringLiteral("../logo.svg");
+    const QString sourcePath = QDir(m_themeDirectory).filePath(artworkName);
+    QFile source(sourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_THEME: cannot read launcher artwork:" << sourcePath
+                   << source.errorString();
+        return;
+    }
+
+    const QByteArray artwork = source.readAll();
+    QSaveFile destination(directory.filePath(QStringLiteral("launcher-icon.svg")));
+    if (!destination.open(QIODevice::WriteOnly) ||
+        destination.write(artwork) != artwork.size() ||
+        !destination.commit()) {
+        qWarning() << "ASTRO_THEME: cannot update launcher icon:"
+                   << destination.fileName() << destination.errorString();
+        destination.cancelWriting();
+        return;
+    }
+
+    qInfo() << "ASTRO_THEME: updated launcher icon for theme" << m_themeId
+            << "at" << destination.fileName();
+}
+
 void ThemeManager::setDefaults()
 {
     m_values = defaultThemeValues();
+
+    // Keep the Qt application default in sync when falling back to defaults.
+    QFont applicationFont = QGuiApplication::font();
+    applicationFont.setFamily(
+        m_values.value(QStringLiteral("text.font_family")).toString()
+    );
+    QGuiApplication::setFont(applicationFont);
+
     m_themeName = QStringLiteral("Astro Dark");
     m_themeId = kDefaultThemeId;
     m_randomThemeEnabled = false;
@@ -386,13 +455,24 @@ QVariantMap ThemeManager::values() const { return m_values; }
 QString ThemeManager::themeName() const { return m_themeName; }
 QString ThemeManager::themeId() const { return m_themeId; }
 bool ThemeManager::randomThemeEnabled() const { return m_randomThemeEnabled; }
-QStringList ThemeManager::availableThemeNames() const { return m_themeNames; }
-QStringList ThemeManager::availableThemeIds() const { return m_themeIds; }
+QStringList ThemeManager::availableThemeNames() const
+{
+    if (isDecember()) return m_themeNames;
+    QStringList names;
+    for (int i = 0; i < m_themeIds.size(); ++i)
+        if (m_themeIds.at(i) != QStringLiteral("christmas")) names.append(m_themeNames.at(i));
+    return names;
+}
+QStringList ThemeManager::availableThemeIds() const
+{
+    if (isDecember()) return m_themeIds;
+    QStringList ids = m_themeIds;
+    ids.removeAll(QStringLiteral("christmas"));
+    return ids;
+}
 int ThemeManager::selectedThemeIndex() const
 {
-    return m_themeIds.indexOf(
-        m_randomThemeEnabled ? QStringLiteral("random") : m_themeId
-    );
+    return availableThemeIds().indexOf(m_randomThemeEnabled ? QStringLiteral("random") : m_themeId);
 }
 
 QVariant ThemeManager::value(const QString &key, const QVariant &fallback) const
@@ -427,13 +507,15 @@ void ThemeManager::setThemeDirectory(const QUrl &url)
             savedId = kDefaultThemeId;
         }
     }
-    const QString desiredId = m_themeIds.contains(savedId)
+    const QStringList selectableIds = availableThemeIds();
+    const QString desiredId = selectableIds.contains(savedId)
         ? savedId
-        : (m_themeIds.contains(kDefaultThemeId) ? kDefaultThemeId
-                                                : (m_themeIds.isEmpty() ? QString() : m_themeIds.first()));
+        : (selectableIds.contains(kDefaultThemeId) ? kDefaultThemeId
+                                                    : (selectableIds.isEmpty() ? QString() : selectableIds.first()));
 
     if (desiredId.isEmpty() || !selectTheme(desiredId)) {
         setDefaults();
+        updateLauncherIcon();
         emit themeChanged();
     }
 }
@@ -497,6 +579,10 @@ void ThemeManager::discoverThemes()
 bool ThemeManager::selectTheme(const QString &id)
 {
     const bool randomSelection = id == QStringLiteral("random");
+    if (id == QStringLiteral("christmas") && !isDecember()) {
+        m_lastError = QStringLiteral("The Christmas theme is only available in December.");
+        return false;
+    }
     if (!m_themeIds.contains(id)) {
         m_lastError = QStringLiteral("The selected theme is not available.");
         return false;
@@ -504,7 +590,7 @@ bool ThemeManager::selectTheme(const QString &id)
 
     QString actualThemeId = id;
     if (randomSelection) {
-        QStringList choices = m_themeIds;
+        QStringList choices = availableThemeIds();
         choices.removeAll(QStringLiteral("random"));
         if (choices.isEmpty()) {
             m_lastError = QStringLiteral("No themes are available for random selection.");
@@ -523,6 +609,7 @@ bool ThemeManager::selectTheme(const QString &id)
 
     m_themeId = actualThemeId;
     m_randomThemeEnabled = randomSelection;
+    updateLauncherIcon();
 
     const QString settingsPath = themeSettingsFilePath();
     if (settingsPath.isEmpty()) {
@@ -564,6 +651,11 @@ bool ThemeManager::loadTheme(const QUrl &url)
     const QString path = url.isLocalFile() ? url.toLocalFile() : QString();
     if (path.isEmpty()) {
         m_lastError = QStringLiteral("Theme path must be a local file.");
+        return false;
+    }
+
+    if (QFileInfo(path).completeBaseName() == QStringLiteral("christmas") && !isDecember()) {
+        m_lastError = QStringLiteral("The Christmas theme is only available in December.");
         return false;
     }
 
@@ -723,6 +815,16 @@ bool ThemeManager::loadTheme(const QUrl &url)
     }
 
     m_values = candidate;
+
+    // Apply the theme's body font as the application default as well as
+    // through QML theme bindings. This reaches Qt Quick Controls and any
+    // text elements that inherit the application font.
+    QFont applicationFont = QGuiApplication::font();
+    applicationFont.setFamily(
+        candidate.value(QStringLiteral("text.font_family")).toString()
+    );
+    QGuiApplication::setFont(applicationFont);
+
     m_themeName = candidateName;
     m_lastError.clear();
     emit themeChanged();

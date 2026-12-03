@@ -28,6 +28,11 @@ StorageWorker::StorageWorker(QObject *parent)
         &StorageWorker::pollRoomTimelineUpdates
     );
 
+    // Poll the retained ephemeral receiver on this worker thread.
+    m_typingPollTimer = new QTimer(this);
+    m_typingPollTimer->setInterval(500);
+    connect(m_typingPollTimer, &QTimer::timeout, this, &StorageWorker::pollRoomTyping);
+
     // Remote video is polled independently so timeline polling does not
     // cap incoming video refresh to its slower interval.
     m_rtcVideoPollTimer = new QTimer(this);
@@ -116,6 +121,14 @@ StorageWorker::~StorageWorker()
     if (m_rtcScreenShareStopPollTimer)
         m_rtcScreenShareStopPollTimer->stop();
     stopRtcScreenShareCapture();
+    if (m_rtcMicrophoneInput) {
+        m_rtcMicrophoneInput->stop();
+        m_rtcMicrophoneInput->deleteLater();
+        m_rtcMicrophoneInput = nullptr;
+    }
+    m_rtcMicrophoneDevice = nullptr;
+    m_rtcMicrophoneBuffer.clear();
+    m_rtcMicrophoneRoomId.clear();
     if (m_timelinePollTimer) {
         m_timelinePollTimer->stop();
     }
@@ -192,12 +205,10 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (cacheResult < 0) {
         qWarning() << "ASTRO_STARTUP_CACHE: could not load room snapshot:"
                    << (error ? QString::fromUtf8(error) : QStringLiteral("unknown error"));
-        // Discard a damaged cache so the restored SDK snapshot can seed a
-        // clean replacement even if the next homeserver sync is unavailable.
-        char *deleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &deleteError);
-        if (deleteError)
-            astro_string_free(deleteError);
+        // Do not delete the cache here. A failed decrypt can mean that the
+        // user entered the wrong storage passphrase. Wait until the saved
+        // Matrix session has independently validated the passphrase before
+        // treating this as a damaged, disposable display cache.
     }
     if (error) {
         astro_string_free(error);
@@ -208,13 +219,19 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     m_storagePath = dataPath;
     passphraseBytes.fill('\0');
 
-    emit storageOpened();
+    // A successfully decrypted room snapshot independently verifies the
+    // storage passphrase. In that case the UI can open immediately while the
+    // Matrix SDK restores its session in the background.
+    m_storagePassphraseVerified = (cacheResult == 1);
+    m_storageOpenedNotified = false;
 
     if (cacheResult == 1 && cachedJson) {
         const QString snapshot = QString::fromUtf8(cachedJson);
         astro_string_free(cachedJson);
         qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot";
         emit roomCacheLoaded(snapshot);
+        emit storageOpened();
+        m_storageOpenedNotified = true;
     } else if (cachedJson) {
         astro_string_free(cachedJson);
     } else {
@@ -244,12 +261,22 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         if (error)
             astro_string_free(error);
         m_matrixRestoreInProgress = false;
-        char *cacheDeleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
-        if (cacheDeleteError)
-            astro_string_free(cacheDeleteError);
-        emit sessionRestored(false);
-        emit storageFailed(message);
+        if (m_storagePassphraseVerified) {
+            // The display cache has already authenticated this passphrase.
+            // A broken/missing Matrix session should fall back to sign-in,
+            // not send the user back through storage unlock.
+            if (!m_storageOpenedNotified) {
+                emit storageOpened();
+                m_storageOpenedNotified = true;
+            }
+            emit sessionRestored(false);
+            emit storageFailed(message);
+        } else {
+            m_storagePassphrase.fill('\0');
+            m_storagePassphrase.clear();
+            m_storagePath.clear();
+            emit storageFailed(message);
+        }
         return;
     }
 
@@ -259,10 +286,25 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (result == 0) {
         m_matrixRestoreInProgress = false;
         m_matrixSessionActive = false;
-        char *cacheDeleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
-        if (cacheDeleteError)
-            astro_string_free(cacheDeleteError);
+
+        // With no saved Matrix session, the encrypted room snapshot is the
+        // only existing passphrase verifier. If it failed to decrypt, do not
+        // mistake a bad passphrase for a fresh, signed-out installation.
+        if (cacheResult < 0) {
+            m_storagePassphrase.fill('\0');
+            m_storagePassphrase.clear();
+            m_storagePath.clear();
+            emit storageFailed(
+                QStringLiteral("Could not unlock encrypted Astro storage. "
+                               "The storage passphrase may be incorrect.")
+            );
+            return;
+        }
+
+        if (!m_storageOpenedNotified) {
+            emit storageOpened();
+            m_storageOpenedNotified = true;
+        }
         emit sessionRestored(false);
         return;
     }
@@ -300,13 +342,17 @@ void StorageWorker::pollMatrixSessionRestore()
         astro_matrix_close(m_matrixClient);
         m_matrixClient = nullptr;
         m_matrixSessionActive = false;
-        const QByteArray pathBytes = m_storagePath.toUtf8();
-        char *cacheDeleteError = nullptr;
-        astro_room_cache_delete(pathBytes.constData(), &cacheDeleteError);
-        if (cacheDeleteError)
-            astro_string_free(cacheDeleteError);
-        emit sessionRestored(false);
-        emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        if (m_storagePassphraseVerified) {
+            // Cached data proves the storage key is correct. Keep storage
+            // unlocked and let the user sign in again if SDK restore failed.
+            emit sessionRestored(false);
+            emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        } else {
+            m_storagePassphrase.fill('\0');
+            m_storagePassphrase.clear();
+            m_storagePath.clear();
+            emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+        }
         return;
     }
 
@@ -314,6 +360,14 @@ void StorageWorker::pollMatrixSessionRestore()
         astro_string_free(error);
 
     m_matrixSessionActive = true;
+
+    // If no encrypted room snapshot existed, successful SDK restoration is
+    // the first proof that the storage passphrase was correct.
+    if (!m_storageOpenedNotified) {
+        emit storageOpened();
+        m_storageOpenedNotified = true;
+        m_storagePassphraseVerified = true;
+    }
     registerPushTokenIfReady();
 
     if (m_timelinePollTimer)
@@ -325,11 +379,21 @@ void StorageWorker::pollMatrixSessionRestore()
 
 void StorageWorker::closeStorage()
 {
+    if (!m_typingRoomId.isEmpty()) { setRoomTyping(m_typingRoomId, false); watchRoomTyping(QString()); }
+    if (m_typingPollTimer) m_typingPollTimer->stop();
     if (m_matrixRestorePollTimer)
         m_matrixRestorePollTimer->stop();
     m_matrixRestoreInProgress = false;
 
     stopRtcScreenShareCapture();
+    if (m_rtcMicrophoneInput) {
+        m_rtcMicrophoneInput->stop();
+        m_rtcMicrophoneInput->deleteLater();
+        m_rtcMicrophoneInput = nullptr;
+    }
+    m_rtcMicrophoneDevice = nullptr;
+    m_rtcMicrophoneBuffer.clear();
+    m_rtcMicrophoneRoomId.clear();
     stopRtcCamera();
     if (m_timelinePollTimer) {
         m_timelinePollTimer->stop();
@@ -353,6 +417,8 @@ void StorageWorker::closeStorage()
     m_storagePassphrase.fill('\0');
     m_storagePassphrase.clear();
     m_storagePath.clear();
+    m_storagePassphraseVerified = false;
+    m_storageOpenedNotified = false;
     m_matrixSessionActive = false;
 
     if (m_matrixClient) {
@@ -723,6 +789,7 @@ void StorageWorker::loginMatrix(
 
 void StorageWorker::logoutMatrix()
 {
+    if (!m_typingRoomId.isEmpty()) { setRoomTyping(m_typingRoomId, false); watchRoomTyping(QString()); }
     if (!m_matrixClient) {
         emit storageFailed(
             QStringLiteral("No Matrix session is active")

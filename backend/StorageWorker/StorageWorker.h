@@ -5,6 +5,7 @@
 #include <memory>
 #include <atomic>
 #include <QString>
+#include <QStringList>
 #include <QByteArray>
 #include <QTimer>
 #include <QAtomicInt>
@@ -128,9 +129,13 @@ public slots:
     void fetchRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
+    void inviteUserToRoom(const QString &roomId, const QString &userId);
     void paginateRoomTimeline(const QString &roomId);
-    void markRoomAsRead(const QString &roomId);
+    void markRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void sendRoomMessage(const QString &roomId, const QString &message);
+    void watchRoomTyping(const QString &roomId);
+    void setRoomTyping(const QString &roomId, bool typing);
+    void pollRoomTyping();
     void createDirectChat(const QString &userId, bool encrypted);
     void declineRtcCall(const QString &roomId, const QString &eventId);
     void acceptRtcCall(const QString &roomId);
@@ -139,6 +144,9 @@ public slots:
     void startRtcAudio(const QString &roomId);
     void stopRtcAudio(const QString &roomId);
     void setRtcAudioMuted(const QString &roomId, bool muted);
+    void setRtcMicrophoneGain(qreal gain);
+    void setRtcMicrophoneDevice(const QString &deviceName);
+    void captureRtcMicrophoneAudio();
 
     // ASTRO_RTC_VIDEO_STAGE3
     void startRtcVideo(const QString &roomId, int width, int height);
@@ -314,6 +322,7 @@ signals:
     void matrixRoomsFailed(const QString &error);
     void matrixSyncResumeFinished(const QString &error);
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
+    void matrixRoomInviteFinished(const QString &roomId, const QString &userId, const QString &error);
 
     void matrixTimelineUpdated(
         const QString &roomId,
@@ -326,6 +335,8 @@ signals:
         const QString &json,
         const QString &error
     );
+
+    void matrixTypingUsersChanged(const QString &roomId, const QStringList &userIds);
 
     void matrixMessageSent(
         const QString &roomId,
@@ -573,6 +584,14 @@ private:
     RtcCameraVideoSurface *m_rtcVideoSurface = nullptr;
     QString m_rtcVideoRoomId;
     QString m_rtcAudioRoomId;
+    QAudioInput *m_rtcMicrophoneInput = nullptr;
+    QIODevice *m_rtcMicrophoneDevice = nullptr;
+    QByteArray m_rtcMicrophoneBuffer;
+    QString m_rtcMicrophoneRoomId;
+    int m_rtcMicrophoneSampleRate = 48000;
+    int m_rtcMicrophoneChannels = 2;
+    qreal m_rtcMicrophoneGain = 1.0;
+    QString m_rtcMicrophoneDeviceName;
     QString m_rtcJoinedRoomId;
     int m_rtcVideoWidth = 0;
     int m_rtcVideoHeight = 0;
@@ -614,6 +633,7 @@ private:
 
     QAudioInput *m_rtcScreenShareAudioInput = nullptr;
     QIODevice *m_rtcScreenShareAudioDevice = nullptr;
+    int m_rtcScreenShareAudioChannels = 2;
     QByteArray m_rtcScreenShareAudioBuffer;
     QString m_rtcScreenShareAudioRoomId;
     QElapsedTimer m_rtcScreenShareAudioDiagnosticsTimer;
@@ -629,6 +649,9 @@ private:
 
     // Polls retained timeline subscriptions on this worker's thread.
     QTimer *m_timelinePollTimer = nullptr;
+    QTimer *m_typingPollTimer = nullptr;
+    QString m_typingRoomId;
+    QStringList m_lastTypingUsers;
     QTimer *m_rtcVideoPollTimer = nullptr;
     QTimer *m_rtcAudioPollTimer = nullptr;
     bool m_loggedFirstRemoteRtcFrame = false;
@@ -636,6 +659,8 @@ private:
     // Retained only while encrypted storage is unlocked.
     QByteArray m_storagePassphrase;
     QString m_storagePath;
+    bool m_storagePassphraseVerified = false;
+    bool m_storageOpenedNotified = false;
     QTimer *m_matrixRestorePollTimer = nullptr;
     bool m_matrixRestoreInProgress = false;
 

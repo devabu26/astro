@@ -1,0 +1,339 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="512"
+   height="512"
+   viewBox="0 0 512 512"
+   role="img"
+   aria-labelledby="title desc"
+   version="1.1"
+   id="svg16"
+   xmlns:xlink="http://www.w3.org/1999/xlink"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <title
+     id="title">Astro</title>
+  <desc
+     id="desc">Astro satellite wearing a small festive Santa hat on a softly shaded purple background.</desc>
+  <defs
+     id="defs9">
+    <radialGradient
+       id="background"
+       cx="399.35999"
+       cy="81.919998"
+       r="512"
+       fx="399.35999"
+       fy="81.919998"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#D34B54"
+         id="stop1" />
+      <stop
+         offset="0.48"
+         stop-color="#8F182E"
+         id="stop2" />
+      <stop
+         offset="1"
+         stop-color="#3D1025"
+         id="stop3" />
+    </radialGradient>
+    <linearGradient
+       id="line"
+       x1="0"
+       y1="0"
+       x2="1"
+       y2="1">
+      <stop
+         offset="0"
+         stop-color="#A0D8A5"
+         id="stop4" />
+      <stop
+         offset="0.55"
+         stop-color="#397A4B"
+         id="stop5" />
+      <stop
+         offset="1"
+         stop-color="#174A32"
+         id="stop6" />
+    </linearGradient>
+    <linearGradient
+       id="orbit"
+       x1="26.265139"
+       y1="75.04129"
+       x2="378.48944"
+       y2="427.26559"
+       gradientTransform="scale(1.2526109,0.7983325)"
+       gradientUnits="userSpaceOnUse">
+      <stop
+         offset="0"
+         stop-color="#e8a2f4"
+         stop-opacity=".04"
+         id="stop7" />
+      <stop
+         offset=".5"
+         stop-color="#d78bea"
+         stop-opacity=".38"
+         id="stop8" />
+      <stop
+         offset="1"
+         stop-color="#e8a2f4"
+         stop-opacity=".03"
+         id="stop9" />
+    </linearGradient>
+    <linearGradient
+       xlink:href="#line"
+       id="linearGradient2"
+       x1="34.752857"
+       y1="181.97064"
+       x2="171.72002"
+       y2="318.93781"
+       gradientTransform="scale(0.97833678,1.0221429)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#line"
+       id="linearGradient3"
+       x1="35.786613"
+       y1="182.8896"
+       x2="170.75328"
+       y2="317.85626"
+       gradientTransform="scale(0.97801929,1.0224747)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#line"
+       id="linearGradient4"
+       x1="351.61716"
+       y1="181.97064"
+       x2="488.58432"
+       y2="318.93781"
+       gradientTransform="scale(0.97833678,1.0221429)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#line"
+       id="linearGradient5"
+       x1="352.75378"
+       y1="182.8896"
+       x2="487.72043"
+       y2="317.85626"
+       gradientTransform="scale(0.97801929,1.0224747)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#line"
+       id="linearGradient6"
+       x1="30.726095"
+       y1="1318.9521"
+       x2="67.291107"
+       y2="1355.5172"
+       gradientTransform="scale(5.2235729,0.19143985)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#line"
+       id="linearGradient7"
+       x1="172.74867"
+       y1="193.80756"
+       x2="318.62534"
+       y2="339.68423"
+       gradientTransform="scale(1.0419761,0.95971487)"
+       gradientUnits="userSpaceOnUse" />
+    <linearGradient
+       xlink:href="#line"
+       id="linearGradient8"
+       x1="19.092001"
+       y1="331.23819"
+       x2="268.41107"
+       y2="580.55725"
+       gradientTransform="scale(1.7808505,0.56152944)"
+       gradientUnits="userSpaceOnUse" />
+  </defs>
+  <rect
+     width="512"
+     height="512"
+     rx="0"
+     fill="url(#background)"
+     id="rect9"
+     x="0"
+     y="0"
+     style="fill:url(#background)" />
+  <!-- Small snowflakes scattered across the cranberry sky -->
+  <g id="icon-snow" fill="none" stroke="#F4F0E7" stroke-width="3.5" stroke-linecap="round" opacity=".9">
+    <g transform="translate(153 112)">
+      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
+    </g>
+    <g transform="translate(354 137) scale(.78)">
+      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
+    </g>
+    <g transform="translate(108 254) scale(.62)">
+      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
+    </g>
+    <g transform="translate(408 310) scale(.82)">
+      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
+    </g>
+    <g transform="translate(256 392) scale(.7)">
+      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
+    </g>
+    <g transform="translate(175 416) scale(.48)">
+      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
+    </g>
+  </g>
+  <g id="icon-snow-dots" fill="#FFF9F0" opacity=".95">
+    <circle cx="198" cy="105" r="3.5" />
+    <circle cx="390" cy="202" r="3" />
+    <circle cx="91" cy="180" r="2.5" />
+    <circle cx="322" cy="380" r="3.5" />
+    <circle cx="126" cy="376" r="3" />
+    <circle cx="438" cy="390" r="2.5" />
+    <circle cx="292" cy="95" r="2.5" />
+  </g>
+  <!-- Corner mistletoe sprigs framing the icon -->
+  <g id="corner-mistletoe" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="translate(24 24) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+    <g transform="translate(488 24) scale(-1 1) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+    <g transform="translate(24 488) scale(1 -1) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+    <g transform="translate(488 488) scale(-1 -1) rotate(-8 70 70)">
+      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
+      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
+        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
+        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
+        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
+        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
+      </g>
+      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
+        <circle cx="48" cy="55" r="5.5" />
+        <circle cx="57" cy="59" r="4.5" />
+        <circle cx="53" cy="67" r="4" />
+      </g>
+    </g>
+  </g>
+  <path
+     d="M 34,340 C 77.662345,210.51856 183.66239,119.00643 324.2701,88.07433 337.35277,85.196291 349.745,62.756556 361.91756,61.088106 372.60736,59.622892 383.20123,78.806473 392.94051,78.073082 418.78481,76.126944 445.51784,76.064637 473,78"
+     fill="none"
+     stroke="url(#orbit)"
+     stroke-width="2.2"
+     stroke-linecap="round"
+     id="path9"
+     style="stroke:url(#orbit)" />
+  <g
+     transform="rotate(-45,256,256)"
+     fill="none"
+     stroke="url(#line)"
+     stroke-width="8"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     id="g16"
+     style="stroke:url(#linearGradient8)">
+    <!-- Left solar array -->
+    <rect
+       x="38"
+       y="190"
+       width="126"
+       height="132"
+       rx="10"
+       id="rect10"
+       style="stroke:url(#linearGradient2)" />
+    <path
+       d="M 80,190 V 322 M 122,190 V 322 M 38,234 H 164 M 38,278 h 126"
+       stroke-width="6"
+       id="path10"
+       style="stroke:url(#linearGradient3)" />
+    <!-- Right solar array -->
+    <rect
+       x="348"
+       y="190"
+       width="126"
+       height="132"
+       rx="10"
+       id="rect11"
+       style="stroke:url(#linearGradient4)" />
+    <path
+       d="M 390,190 V 322 M 432,190 V 322 M 348,234 H 474 M 348,278 H 474"
+       stroke-width="6"
+       id="path11"
+       style="stroke:url(#linearGradient5)" />
+    <!-- Short connecting booms -->
+    <path
+       d="m 164,256 h 20 m 144,0 h 20"
+       stroke-width="7"
+       id="path12"
+       style="stroke:url(#linearGradient6)" />
+    <!-- Main satellite body -->
+    <rect
+       x="184"
+       y="190"
+       width="144"
+       height="132"
+       rx="12"
+       id="rect12"
+       style="stroke:url(#linearGradient7)" />
+    <!-- Antenna loop -->
+    <!-- Dish antenna -->
+    <!-- A small Santa hat for the Christmas launcher icon -->
+    <path
+       d="M 222,190 C 234,173 249,150 260,132 C 266,151 278,174 290,190 Z"
+       fill="#B83D48"
+       stroke="#FFF2F3"
+       stroke-width="5"
+       stroke-linejoin="round"
+       id="christmas-hat" />
+    <path
+       d="M 222,190 C 240,184 272,184 290,190"
+       fill="none"
+       stroke="#FFF2F3"
+       stroke-width="13"
+       stroke-linecap="round"
+       id="christmas-hat-brim" />
+    <path
+       d="M 242,169 C 249,157 256,144 260,134"
+       fill="none"
+       stroke="#E98286"
+       stroke-width="3"
+       stroke-linecap="round"
+       opacity=".8"
+       id="christmas-hat-highlight" />
+    <circle
+       cx="260"
+       cy="132"
+       r="10"
+       fill="#FFF2F3"
+       stroke="#EAC9F4"
+       stroke-width="3"
+       id="christmas-hat-pom" />
+  </g>
+</svg>

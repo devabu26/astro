@@ -15,6 +15,7 @@ Item {
     // =========================================================
 
     property var backend
+    property var mediaPreferences
     property bool roomAvatarRequestsEnabled: true
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: ChatPage themeManager:",
@@ -26,7 +27,13 @@ Item {
     property var themeManager
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
+    readonly property color christmasMenuRed: "#A8323C"
+    readonly property color christmasMenuRedSelected: "#C94349"
+    readonly property color christmasMenuGold: "#FFD477"
+    readonly property color christmasMenuText: "#FFF5E5"
     property var mainRoot
+    readonly property bool mediaViewerOpen: roomView.imageViewerOpen
 
     property bool wideLayout: width >= units.gu(75)
     readonly property bool desktopBuild:
@@ -59,8 +66,17 @@ Item {
     property string storageResult: ""
 
     property bool roomsLoading: false
+    // True only after the authoritative initial Matrix room snapshot has
+    // been applied to the model, including all paced UI batches.
+    property bool initialRoomPopulationComplete: false
     property bool moreMenuVisible: false
     property bool sortMenuVisible: false
+    property bool inviteDialogVisible: false
+    property string inviteRoomId: ""
+    property string inviteRoomName: ""
+    property string inviteUserId: ""
+    property string inviteStatus: ""
+    property bool inviteInProgress: false
 
     // Keep the room ordering choice across app restarts. Qt.labs.settings
     // stores this in the application's private settings location.
@@ -105,6 +121,7 @@ Item {
         pendingRoomIndex = 0
         pendingRoomResponseFinished = false
         pendingRoomIds = []
+        initialRoomPopulationComplete = false
         roomModel.clear()
         selectedRoomId = ""
         selectedRoom = "Welcome to Astro"
@@ -198,6 +215,9 @@ Item {
             console.warn(
                 "ASTRO: Matrix room loading exceeded 40 seconds; hiding loading animation"
             )
+            // A timeout is a terminal startup outcome too: do not leave
+            // decorative effects disabled forever when the server is offline.
+            root.initialRoomPopulationComplete = true
             root.stopRoomLoading()
         }
     }
@@ -449,6 +469,7 @@ function populateRoomBatch() {
                 roomModel.remove(i)
         }
         roomNavigator.rebuild()
+        root.initialRoomPopulationComplete = true
         root.stopRoomLoading()
     }
 
@@ -464,10 +485,15 @@ function loadRooms(json, finished) {
 
         if (!data || !Array.isArray(data.rooms)) {
             console.log("ASTRO: Invalid Matrix rooms response")
-            if (finished)
+            if (finished) {
+                root.initialRoomPopulationComplete = true
                 root.stopRoomLoading()
+            }
             return
         }
+
+        if (finished)
+            root.initialRoomPopulationComplete = false
 
         // A fresh snapshot supersedes any older entries not yet applied.
         roomPopulationTimer.stop()
@@ -489,8 +515,10 @@ function loadRooms(json, finished) {
 
     } catch (error) {
         console.log("ASTRO: Could not parse Matrix rooms:", error)
-        if (finished)
+        if (finished) {
+            root.initialRoomPopulationComplete = true
             root.stopRoomLoading()
+        }
     }
 }
 
@@ -1146,7 +1174,9 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
+                                    color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
+                                    border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                    border.width: root.christmasThemeActive ? units.dp(1.2) : 0
 
                                     TextInput {
                                         id: chatSearchField
@@ -1157,7 +1187,7 @@ function loadRooms(json, finished) {
                                             rightMargin: units.gu(1)
                                         }
 
-                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                        color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "white")
                                         selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
                                         selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                         font.family: root.themeFontFamily
@@ -1176,7 +1206,7 @@ function loadRooms(json, finished) {
                                         Text {
                                             anchors.fill: parent
                                             text: "Search rooms, people or Spaces"
-                                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                                            color: root.christmasThemeActive ? "#E9C9A0" : (root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5")
                                             font.family: root.themeFontFamily
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                             verticalAlignment: Text.AlignVCenter
@@ -1191,7 +1221,9 @@ function loadRooms(json, finished) {
                                     height: parent.height
 
                                     radius: units.gu(1)
-                                    color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
+                                    color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
+                                    border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                    border.width: root.christmasThemeActive ? units.dp(1.2) : 0
 
                                     Text {
 
@@ -1199,7 +1231,7 @@ function loadRooms(json, finished) {
                                         anchors.centerIn: parent
 
                                         text: "×"
-                                        color: (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
+                                        color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
 
                                         font.pixelSize: units.gu(3 * root.themeTextScale)
                                     }
@@ -1226,7 +1258,9 @@ function loadRooms(json, finished) {
                                 height: units.gu(8)
 
                                 radius: units.gu(1.5)
-                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744")
+                                color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
+                                border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                border.width: root.christmasThemeActive ? units.dp(1.2) : 0
 
                                 Row {
                                     anchors {
@@ -1270,11 +1304,13 @@ function loadRooms(json, finished) {
 
                                             radius: units.gu(1.1)
 
-                                            color:
-                                                roomNavigator.filterMode ===
-                                                modelData.value
-                                                ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A")
-                                                : "transparent"
+                                            color: root.christmasThemeActive
+                                                   ? (roomNavigator.filterMode === modelData.value ? root.christmasMenuRedSelected : root.christmasMenuRed)
+                                                   : (roomNavigator.filterMode === modelData.value
+                                                      ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A")
+                                                      : "transparent")
+                                            border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
+                                            border.width: root.christmasThemeActive ? units.dp(0.8) : 0
 
                                             Column {
                                                 anchors.centerIn: parent
@@ -1293,8 +1329,8 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E")
-                                                        : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7")
+                                                        ? (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E"))
+                                                        : (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7"))
                                                 }
 
                                                 Text {
@@ -1308,8 +1344,8 @@ function loadRooms(json, finished) {
                                                     color:
                                                         roomNavigator.filterMode ===
                                                         modelData.value
-                                                        ? (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E")
-                                                        : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7")
+                                                        ? (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "#17232E"))
+                                                        : (root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.secondary"] : "#AABAC7"))
 
                                                     font.pixelSize:
                                                         units.gu(1.25)
@@ -1334,6 +1370,153 @@ function loadRooms(json, finished) {
                                     }
                                 }
                             }
+
+                            // Christmas baubles hang beneath the All / Spaces /
+                            // Direct / Rooms filters. This is purely decorative
+                            // and only appears while the Christmas theme is active.
+                            Item {
+                                id: christmasBaubles
+                                width: parent.width
+                                height: root.themeManager &&
+                                        root.themeManager.themeId === "christmas"
+                                        ? units.gu(5.2) : 0
+                                visible: height > 0
+                                clip: false
+
+                                Repeater {
+                                    // Two baubles in each colour, alternating
+                                    // red, gold and green across the garland.
+                                    model: [
+                                        { colour: "#E85D62", highlight: "#FFD0C6" },
+                                        { colour: "#F0C56B", highlight: "#FFF2C5" },
+                                        { colour: "#4D9A62", highlight: "#BCE8B7" },
+                                        { colour: "#E85D62", highlight: "#FFD0C6" },
+                                        { colour: "#F0C56B", highlight: "#FFF2C5" },
+                                        { colour: "#4D9A62", highlight: "#BCE8B7" }
+                                    ]
+
+                                    delegate: Item {
+                                        id: baubleSwing
+                                        width: christmasBaubles.width / 6
+                                        height: christmasBaubles.height
+                                        x: index * width
+                                        y: -units.dp(2)
+
+                                        // Pivot at the hanging point so the
+                                        // bauble gently sways like a real ornament.
+                                        transform: Rotation {
+                                            id: baubleSwingRotation
+                                            origin.x: baubleSwing.width / 2
+                                            origin.y: 0
+                                            angle: 0
+                                        }
+
+                                        SequentialAnimation {
+                                            running: Qt.application.state === Qt.ApplicationActive &&
+                                                     christmasBaubles.visible
+                                            loops: Animation.Infinite
+                                            NumberAnimation {
+                                                target: baubleSwingRotation
+                                                property: "angle"
+                                                from: -1.5
+                                                to: 1.5
+                                                duration: 4200 + index * 260
+                                                easing.type: Easing.InOutSine
+                                            }
+                                            NumberAnimation {
+                                                target: baubleSwingRotation
+                                                property: "angle"
+                                                from: 1.5
+                                                to: -1.5
+                                                duration: 4200 + index * 260
+                                                easing.type: Easing.InOutSine
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: 0
+                                            width: units.dp(1)
+                                            height: units.gu(1.25)
+                                            color: "#A88A50"
+                                        }
+
+                                        Rectangle {
+                                            id: baubleCap
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: units.gu(1.15)
+                                            width: units.gu(1.05)
+                                            height: units.gu(0.45)
+                                            radius: units.gu(0.12)
+                                            color: "#D8B66D"
+                                            border.color: "#F1D99B"
+                                            border.width: units.dp(0.5)
+                                        }
+
+                                        Rectangle {
+                                            id: bauble
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            y: units.gu(1.35)
+                                            width: units.gu(2.15)
+                                            height: units.gu(2.15)
+                                            radius: width / 2
+                                            // The Glow effect renders this item as its source.
+                                            // Hide the standalone copy to avoid a second,
+                                            // slightly offset bauble being drawn.
+                                            visible: false
+                                            border.color: modelData.highlight
+                                            border.width: units.dp(0.7)
+                                            gradient: Gradient {
+                                                GradientStop { position: 0.0; color: modelData.highlight }
+                                                GradientStop { position: 0.34; color: modelData.colour }
+                                                GradientStop { position: 1.0; color: Qt.darker(modelData.colour, 1.8) }
+                                            }
+
+                                            Rectangle {
+                                                x: width * 0.22
+                                                y: height * 0.17
+                                                width: bauble.width * 0.22
+                                                height: bauble.height * 0.22
+                                                radius: width / 2
+                                                color: "#BFFFFFFF"
+                                            }
+                                        }
+
+                                        // Give the glow its own larger bounds so the
+                                        // light can bloom beyond the bauble's silhouette.
+                                        Glow {
+                                            id: baubleGlow
+                                            anchors.fill: bauble
+                                            z: -1
+                                            source: bauble
+                                            radius: 18
+                                            samples: 33
+                                            spread: 0.38
+                                            transparentBorder: true
+                                            // Every bauble, including both repeats of
+                                            // each colour, gets its own matching glow.
+                                            color: modelData.colour
+                                            opacity: 0.78
+
+                                            SequentialAnimation on opacity {
+                                                running: Qt.application.state === Qt.ApplicationActive &&
+                                                     christmasBaubles.visible
+                                                loops: Animation.Infinite
+                                                NumberAnimation {
+                                                    to: 0.98
+                                                    duration: 1900 + index * 170
+                                                    easing.type: Easing.InOutSine
+                                                }
+                                                NumberAnimation {
+                                                    to: 0.62
+                                                    duration: 1900 + index * 170
+                                                    easing.type: Easing.InOutSine
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
 
                         // =====================================
@@ -1344,7 +1527,11 @@ function loadRooms(json, finished) {
                             id: chatMoreMenu
 
                             anchors {
-                                top: parent.bottom
+                                // chatNavigationControls starts immediately below
+                                // sidebarHeader. Anchor to its top so this menu
+                                // opens directly beneath the header actions,
+                                // beside the room sort dropdown.
+                                top: parent.top
                                 right: parent.right
                                 rightMargin: units.gu(1)
                             }
@@ -1449,6 +1636,15 @@ function loadRooms(json, finished) {
                         rtcMembershipsByRoom: root.rtcMembershipsByRoom
                         rtcCallStatesByRoom: root.rtcCallStatesByRoom
 
+                        onRoomInviteRequested: {
+                            root.inviteRoomId = roomId
+                            root.inviteRoomName = name
+                            root.inviteUserId = ""
+                            root.inviteStatus = ""
+                            root.inviteInProgress = false
+                            root.inviteDialogVisible = true
+                        }
+
                         onRoomSelected: {
                             if (root.mainRoot && root.mainRoot.matrixRestoring)
                                 return
@@ -1529,7 +1725,12 @@ function loadRooms(json, finished) {
                     height: parent.height
                     color: resizeMouseArea.containsMouse || resizeMouseArea.pressed
                            ? (root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA")
-                           : (root.themeManager ? root.themeManager.values["navigation.border"] : "#405363")
+                           : (root.themeManager && root.themeManager.values &&
+                              root.themeManager.values["navigation.border"]
+                              ? root.themeManager.values["navigation.border"]
+                              : (root.themeManager && root.themeManager.values &&
+                                 root.themeManager.values["navigation.separator"]
+                                 ? root.themeManager.values["navigation.separator"] : "#405363"))
                     opacity: resizeMouseArea.containsMouse || resizeMouseArea.pressed ? 0.95 : 0.55
                     radius: width / 2
                 }
@@ -1571,6 +1772,7 @@ function loadRooms(json, finished) {
 
                 backend: root.backend
                 themeManager: root.themeManager
+                mediaPreferences: root.mediaPreferences
                 roomId: root.selectedRoomId
                 roomName: root.selectedRoom
                 avatarUrl: root.selectedRoomAvatarUrl
@@ -1668,6 +1870,130 @@ function loadRooms(json, finished) {
         onBackRequested: root.showingCreateSpace = false
     }
 
+    Rectangle {
+        id: inviteDialogBackdrop
+        anchors.fill: parent
+        z: 2000
+        visible: root.inviteDialogVisible
+        color: "#99000000"
+        MouseArea { anchors.fill: parent; onClicked: {} }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - units.gu(4), units.gu(42))
+            height: inviteDialogColumn.implicitHeight + units.gu(4)
+            radius: units.gu(2)
+            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
+            border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
+            border.width: units.dp(1)
+
+            Column {
+                id: inviteDialogColumn
+                anchors.fill: parent
+                anchors.margins: units.gu(2)
+                spacing: units.gu(1.4)
+
+                Text {
+                    text: "Invite to " + root.inviteRoomName
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                    font.family: root.themeManager ? root.themeManager.values["text.heading_font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(2.1)
+                    font.bold: true
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    text: "Enter a Matrix username (for example, @alice:matrix.org)."
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"
+                    font.pixelSize: units.gu(1.5)
+                    width: parent.width
+                    wrapMode: Text.Wrap
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(5)
+                    radius: units.gu(0.8)
+                    color: root.themeManager ? root.themeManager.values["background.surface"] : "#1B2935"
+                    border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
+                    TextInput {
+                        id: inviteUserField
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        verticalAlignment: TextInput.AlignVCenter
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                        font.pixelSize: units.gu(1.7)
+                        text: root.inviteUserId
+                        onTextChanged: root.inviteUserId = text
+                    }
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(5)
+                    radius: units.gu(1)
+                    color: root.themeManager ? root.themeManager.values["components.accent"] : "#477FA0"
+                    opacity: root.inviteUserId.trim().length > 0 && !root.inviteInProgress ? 1 : 0.55
+                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? "Inviting…" : "Invite"; color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: root.inviteUserId.trim().length > 0 && !root.inviteInProgress
+                        onClicked: {
+                            if (!root.backend) { root.inviteStatus = "Matrix is not available."; return }
+                            root.inviteInProgress = true
+                            root.inviteStatus = ""
+                            root.backend.inviteUserToRoom(root.inviteRoomId, root.inviteUserId.trim())
+                        }
+                    }
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(4.5)
+                    radius: units.gu(1)
+                    color: root.themeManager ? root.themeManager.values["chat.menu_separator"] : "#344B5C"
+                    Text { anchors.centerIn: parent; text: "Copy invite link"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            var link = "https://matrix.to/#/" + encodeURIComponent(root.inviteRoomId)
+                            if (root.backend && root.backend.copyTextToClipboard(link))
+                                root.inviteStatus = "Room link copied. People may still need an invitation or permission to join."
+                            else
+                                root.inviteStatus = "Could not copy the room link."
+                        }
+                    }
+                }
+                Text {
+                    width: parent.width
+                    visible: root.inviteStatus !== ""
+                    text: root.inviteStatus
+                    color: root.inviteStatus.indexOf("Could not") === 0 ? "#E58B8B" : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1")
+                    font.pixelSize: units.gu(1.35)
+                    wrapMode: Text.Wrap
+                }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(4)
+                    radius: units.gu(1)
+                    color: "transparent"
+                    Text { anchors.centerIn: parent; text: "Close"; color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
+                    MouseArea { anchors.fill: parent; onClicked: root.inviteDialogVisible = false }
+                }
+            }
+        }
+    }
+
+    Connections {
+        target: root.backend
+        onMatrixRoomInviteFinished: {
+            if (roomId !== root.inviteRoomId)
+                return
+            root.inviteInProgress = false
+            root.inviteStatus = error === "" ? "Invitation sent to " + userId : error
+            if (error === "" && root.backend)
+                root.backend.refreshMatrixRooms()
+        }
+    }
+
     // =========================================================
     // Floating Matrix loading animation
     // =========================================================
@@ -1678,7 +2004,8 @@ function loadRooms(json, finished) {
 
         anchors.fill: parent
 
-        active: root.roomsLoading
+        active: root.roomsLoading &&
+                 Qt.application.state === Qt.ApplicationActive
 
         targetX: units.gu(4)
         targetY: units.gu(12)

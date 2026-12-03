@@ -11,6 +11,7 @@ Item {
     property var notificationPreferences
     property var loginAnimationPreferences
     property var generalPreferences
+    property var mediaPreferences
     signal backRequested()
 
     property string selectedCategory: ""
@@ -38,6 +39,7 @@ Item {
         { name: "Privacy & Security", subtitle: "Encryption and account security", symbol: "◆" },
         { name: "Chats & Rooms", subtitle: "Messages and room behaviour", symbol: "▤" },
         { name: "Calls", subtitle: "Audio, video and screen sharing", symbol: "🕽" },
+        { name: "Network Diagnostics", subtitle: "Connection status and bearer information", symbol: "⌁" },
         { name: "Media & Storage", subtitle: "Images, stickers, downloads and cache", symbol: "▧" },
         { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
     ]
@@ -504,6 +506,14 @@ Item {
                             }
                         }
 
+                        // NETWORK DIAGNOSTICS
+                        Loader {
+                            width: parent.width
+                            height: active ? Math.max(units.gu(10), detailViewport.height - units.gu(9)) : 0
+                            active: root.selectedCategory === "Network Diagnostics"
+                            sourceComponent: networkDiagnosticsComponent
+                        }
+
                         // CALLS
                         Flickable {
                             width: parent.width
@@ -519,47 +529,136 @@ Item {
                             Column {
                                 id: callsContent
                                 width: parent.width
-                                spacing: units.gu(1)
+                                spacing: units.gu(1.5)
 
-                            Text {
-
-                                font.family: root.themeFont
-                                width: parent.width
-                                text: "Audio, video and screen-sharing preferences will be added here when the functionality is implemented."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
-                                wrapMode: Text.WordWrap
-                            }
+                                Text {
+                                    width: parent.width
+                                    text: "MICROPHONE"
+                                    color: root.accentColor
+                                    font.family: root.themeFont
+                                    font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                                    font.bold: true
+                                }
+                                Rectangle {
+                                    width: parent.width
+                                    height: microphoneGainColumn.implicitHeight + units.gu(3)
+                                    radius: units.gu(1.5)
+                                    color: root.panelColor
+                                    border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+                                    Column {
+                                        id: microphoneGainColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.5)
+                                        spacing: units.gu(1)
+                                        Text {
+                                            width: parent.width
+                                            text: "Microphone source"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
+                                        }
+                                        OptionSelector {
+                                            id: microphoneSourceSelector
+                                            width: parent.width
+                                            model: root.backend ? root.backend.rtcMicrophoneDevices() : ["Default (system microphone)"]
+                                            selectedIndex: {
+                                                if (!root.backend) return 0
+                                                var selectedDevice = root.backend.rtcMicrophoneDevice()
+                                                var index = model.indexOf(selectedDevice)
+                                                return index > 0 ? index : 0
+                                            }
+                                            onSelectedIndexChanged: {
+                                                if (root.backend && selectedIndex >= 0)
+                                                    root.backend.setRtcMicrophoneDevice(selectedIndex === 0 ? "" : model[selectedIndex])
+                                            }
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "Default uses the microphone selected by Ubuntu Touch. A changed source is used the next time you join a call."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.25 * root.bodyTextSize / 1.8)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Row {
+                                            width: parent.width
+                                            Text {
+                                                width: parent.width - units.gu(8)
+                                                text: "Outgoing microphone volume"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(1.7 * root.bodyTextSize / 1.8)
+                                            }
+                                            Text {
+                                                width: units.gu(8)
+                                                horizontalAlignment: Text.AlignRight
+                                                text: Number(microphoneGainSlider.value).toFixed(2) + "×"
+                                                color: root.accentColor
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(1.7 * root.bodyTextSize / 1.8)
+                                                font.bold: true
+                                            }
+                                        }
+                                        Slider {
+                                            id: microphoneGainSlider
+                                            width: parent.width
+                                            minimumValue: 0.0
+                                            maximumValue: 1.5
+                                            stepSize: 0.05
+                                            value: root.backend ? root.backend.rtcMicrophoneGain() : 1.0
+                                            // Apply each drag update immediately instead of waiting
+                                            // for the user to release the slider thumb.
+                                            live: true
+                                            // Lomiri's default value bubble rounds to an integer.
+                                            // Keep the displayed gain precise and show its multiplier.
+                                            function formatValue(v) {
+                                                return Number(v).toFixed(2) + "×"
+                                            }
+                                            onValueChanged: if (root.backend) root.backend.setRtcMicrophoneGain(value)
+                                        }
+                                        Row {
+                                            width: parent.width
+                                            Text {
+                                                width: parent.width / 2
+                                                text: "0 · Silent"
+                                                color: root.secondaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(1.2 * root.bodyTextSize / 1.8)
+                                            }
+                                            Text {
+                                                width: parent.width / 2
+                                                horizontalAlignment: Text.AlignRight
+                                                text: "1.5 · Boost"
+                                                color: root.secondaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(1.2 * root.bodyTextSize / 1.8)
+                                            }
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "1.00× is the normal microphone level. Boost can make your voice louder, but may also increase background noise or cause clipping."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.3 * root.bodyTextSize / 1.8)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                    }
+                                }
                             }
                         }
 
                         // MEDIA AND STORAGE
-                        Flickable {
+                        Loader {
+                            id: mediaSettingsLoader
                             width: parent.width
-                            height: visible ? (root.selectedCategory === "About Astro"
-                                ? detailViewport.height
-                                : Math.max(units.gu(10), detailViewport.height - units.gu(9))) : 0
-                            contentWidth: width
-                            contentHeight: mediaContent.implicitHeight
-                            clip: true
-                            boundsBehavior: Flickable.StopAtBounds
-                            visible: root.selectedCategory === "Media & Storage"
-
-                            Column {
-                                id: mediaContent
-                                width: parent.width
-                                spacing: units.gu(1)
-
-                            Text {
-
-                                font.family: root.themeFont
-                                width: parent.width
-                                text: "Media, downloads and storage preferences will be added here when the functionality is implemented."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
-                                wrapMode: Text.WordWrap
-                            }
-                            }
+                            height: active
+                                ? Math.max(units.gu(10), detailViewport.height - units.gu(9))
+                                : 0
+                            active: root.selectedCategory === "Media & Storage"
+                            sourceComponent: mediaSettingsComponent
                         }
 
                         // ABOUT ASTRO
@@ -586,6 +685,16 @@ Item {
 
 
         Component {
+        id: mediaSettingsComponent
+
+        MediaSettingsPage {
+            anchors.fill: parent
+            themeManager: root.themeManager
+            mediaPreferences: root.mediaPreferences
+        }
+    }
+
+    Component {
         id: aboutSettingsComponent
 
         AboutSettingsPage {
@@ -628,5 +737,14 @@ Component {
         }
     }
 
+    Component {
+        id: networkDiagnosticsComponent
+
+        NetworkDiagnosticsPage {
+            themeManager: root.themeManager
+            width: parent.width
+            backend: root.backend
+        }
+    }
 
 }

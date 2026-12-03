@@ -103,12 +103,19 @@ char *astro_matrix_create_direct_chat(
     char **error_out
 );
 
+int32_t astro_matrix_invite_user_to_room(AstroMatrixClient *handle, const char *room_id, const char *user_id, char **error_out);
+
 char *astro_matrix_send_room_message(
     AstroMatrixClient *handle,
     const char *room_id,
     const char *message,
     char **error_out
 );
+
+int32_t astro_matrix_subscribe_room_typing(AstroMatrixClient *handle, const char *room_id, char **error_out);
+int32_t astro_matrix_unsubscribe_room_typing(AstroMatrixClient *handle, const char *room_id, char **error_out);
+int32_t astro_matrix_set_room_typing(AstroMatrixClient *handle, const char *room_id, int32_t typing, char **error_out);
+char *astro_matrix_poll_room_typing(AstroMatrixClient *handle, const char *room_id, char **error_out);
 
 char *astro_matrix_send_room_attachment(
     AstroMatrixClient *handle,
@@ -270,6 +277,7 @@ int32_t astro_matrix_leave_room(
 int32_t astro_matrix_mark_room_as_read(
     AstroMatrixClient *handle,
     const char *room_id,
+    int32_t send_public_receipt,
     char **error_out
 );
 
@@ -296,6 +304,15 @@ int32_t astro_matrix_leave_rtc_room(AstroMatrixClient *handle, const char *room_
 int32_t astro_matrix_start_rtc_audio(
     AstroMatrixClient *handle,
     const char *room_id,
+    uint32_t sample_rate,
+    uint32_t channels,
+    char **error_out
+);
+int32_t astro_matrix_push_rtc_microphone_audio_frame(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const int16_t *pcm_data,
+    uint64_t pcm_samples,
     char **error_out
 );
 /* ASTRO_RTC_VIDEO_STAGE1 */

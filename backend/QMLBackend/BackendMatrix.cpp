@@ -1,6 +1,7 @@
 
 
 #include "Backend.h"
+#include "NetworkDiagnostics.h"
 #include "NativeAalCamera.h"
 #include "StorageWorker/StorageWorker.h"
 #include "notifications/NotificationManager.h"
@@ -473,6 +474,20 @@ void Backend::leaveMatrixRoom(const QString &roomId)
     emit requestLeaveMatrixRoom(roomId);
 }
 
+// Invite a Matrix user to a joined room.
+void Backend::inviteUserToRoom(const QString &roomId, const QString &userId)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("Unlock storage and sign in to Matrix first"));
+        return;
+    }
+    if (roomId.trimmed().isEmpty() || userId.trimmed().isEmpty()) {
+        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("Enter a Matrix username"));
+        return;
+    }
+    emit requestInviteUserToRoom(roomId.trimmed(), userId.trimmed());
+}
+
 // Request another batch of older messages for an existing room timeline.
 
 void Backend::requestOlderRoomTimeline(const QString &roomId)
@@ -502,12 +517,8 @@ void Backend::requestOlderRoomTimeline(const QString &roomId)
 
 void Backend::markRoomAsRead(const QString &roomId)
 {
-    
-    if (!m_storageReady || roomId.isEmpty()) {
-        return;
-    }
-
-    emit requestMarkRoomAsRead(roomId);
+    if (!m_storageReady || roomId.isEmpty()) return;
+    emit requestMarkRoomAsRead(roomId, roomSendsReadReceipts(roomId));
 }
 
 
@@ -525,6 +536,17 @@ void Backend::createDirectChat(const QString &userId, bool encrypted)
     }
 
     emit requestCreateDirectChat(userId.trimmed(), encrypted);
+}
+
+
+void Backend::watchRoomTyping(const QString &roomId)
+{
+    if (m_storageReady) emit requestWatchRoomTyping(roomId);
+}
+
+void Backend::setRoomTyping(const QString &roomId, bool typing)
+{
+    if (m_storageReady && !roomId.isEmpty()) emit requestSetRoomTyping(roomId, typing);
 }
 
 
@@ -675,6 +697,10 @@ void Backend::startRtcAudio(const QString &roomId)
         );
         return;
     }
+    // Queue the persisted microphone gain before starting capture so the
+    // worker applies it even when the Calls settings page has never been opened.
+    emit requestSetRtcMicrophoneGain(rtcMicrophoneGain());
+    emit requestSetRtcMicrophoneDevice(rtcMicrophoneDevice());
     emit requestStartRtcAudio(roomId);
 }
 
@@ -791,6 +817,11 @@ QObject *Backend::rtcCamera() const
 {
     return m_nativeRtcCamera && m_nativeRtcCamera->isRunning()
         ? static_cast<QObject *>(m_nativeRtcCamera) : nullptr;
+}
+
+QObject *Backend::networkDiagnostics() const
+{
+    return m_networkDiagnostics;
 }
 
 void Backend::switchRtcCamera(const QString &roomId)
