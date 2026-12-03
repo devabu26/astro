@@ -1029,7 +1029,7 @@ Item {
 
                                         Text {
                                             width: parent.width
-                                            text: "Additional Mastodon instances"
+                                            text: "Additional Fediverse instances"
                                             color: root.primaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(root.bodyTextSize)
