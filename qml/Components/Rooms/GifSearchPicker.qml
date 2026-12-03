@@ -3129,7 +3129,9 @@ Rectangle {
                             }
                             fillMode: Image.PreserveAspectFit
                             asynchronous: true
-                            cache: false
+                            // Remote GIF streams need frame caching to loop.
+                            // The preview window bounds concurrent decoders.
+                            cache: true
                             playing: gifResult.previewActive && status === AnimatedImage.Ready
                             visible: gifResult.previewActive && previewReady
                             // AnimatedImage on the Ubuntu Touch Qt build does
