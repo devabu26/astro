@@ -275,18 +275,10 @@ function togglePlayback() {
                 return
 
             if (root.sharedPlayer.status === MediaPlayer.EndOfMedia) {
-                root.playbackFinished = true
-
-                // MediaHub can leave the final decoded frame attached to the
-                // shared VideoOutput. Release and hide that output so the
-                // original thumbnail is shown again instead of a frozen or
-                // flickering last frame. A later play request creates a fresh
-                // playback session in RoomView.
-                root.playbackReleased(
-                    root.requestKey,
-                    videoOutputHost,
-                    root
-                )
+                // RoomView recreates the MediaPlayer and VideoOutput session
+                // to loop around the Ubuntu Touch media-hub EndOfMedia teardown.
+                // Keep this message as the active playback owner.
+                root.playbackFinished = false
             }
         }
 
