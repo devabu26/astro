@@ -236,34 +236,33 @@ Item {
 
                     anchors.centerIn: parent
 
-                    width: sourceSize.width > 0 &&
-                           sourceSize.height > 0
-                           ? Math.min(
-                                 parent.width,
-                                 parent.height *
-                                 sourceSize.width / sourceSize.height
-                             )
-                           : parent.width
+                    // Keep media comfortably large without cropping it:
+                    // target two-thirds of the viewer in each dimension,
+                    // with a practical minimum on smaller phone screens.
+                    readonly property real maxDisplayWidth:
+                        Math.min(parent.width,
+                                 Math.max(parent.width * 2 / 3, units.gu(30)))
+                    readonly property real maxDisplayHeight:
+                        Math.min(parent.height,
+                                 Math.max(parent.height * 2 / 3, units.gu(24)))
 
-                    height: sourceSize.width > 0 &&
-                            sourceSize.height > 0
-                            ? Math.min(
-                                  parent.height,
-                                  parent.width *
-                                  sourceSize.height / sourceSize.width
-                              )
-                            : parent.height
+                    width: sourceSize.width > 0 && sourceSize.height > 0
+                           ? Math.min(maxDisplayWidth,
+                                      maxDisplayHeight *
+                                      sourceSize.width / sourceSize.height)
+                           : maxDisplayWidth
+
+                    height: sourceSize.width > 0 && sourceSize.height > 0
+                            ? Math.min(maxDisplayHeight,
+                                       maxDisplayWidth *
+                                       sourceSize.height / sourceSize.width)
+                            : maxDisplayHeight
 
                     source: root.imageUrl
+                    // Do not rely on the source file's embedded loop count.
+                    loops: AnimatedImage.Infinite
                     playing: root.opened &&
                              Qt.application.state === Qt.ApplicationActive
-                    // Restart finite-loop remote GIFs in the full-screen viewer.
-                    onCurrentFrameChanged: {
-                        if (status === AnimatedImage.Ready &&
-                                frameCount > 1 &&
-                                currentFrame >= frameCount - 1)
-                            currentFrame = 0
-                    }
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: true
