@@ -633,6 +633,7 @@ private:
 
     QAudioInput *m_rtcScreenShareAudioInput = nullptr;
     QIODevice *m_rtcScreenShareAudioDevice = nullptr;
+    int m_rtcScreenShareAudioChannels = 2;
     QByteArray m_rtcScreenShareAudioBuffer;
     QString m_rtcScreenShareAudioRoomId;
     QElapsedTimer m_rtcScreenShareAudioDiagnosticsTimer;
