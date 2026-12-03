@@ -387,28 +387,111 @@ ThemeManager::ThemeManager(QObject *parent)
 
 void ThemeManager::updateLauncherIcon()
 {
+    QByteArray artwork;
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-    // The Click desktop entry resolves its icon from this app-specific data
-    // directory. Do not rely on QCoreApplication::applicationName here:
-    // qmlscene is the executable used by the Ubuntu Touch launcher.
+    // The theme files and launcher artwork live inside the versioned Click
+    // package. Copy the selected artwork into a writable per-user location;
+    // never modify the read-only package or ship an external symlink.
+    const QString packageRoot = QDir(m_themeDirectory).absoluteFilePath(
+        QStringLiteral("../..")
+    );
+    const QString artworkName = m_themeId == QStringLiteral("christmas")
+        ? QStringLiteral("xmas.svg")
+        : QStringLiteral("logo.svg");
+    const QString sourcePath = QDir(packageRoot).filePath(
+        QStringLiteral("assets/") + artworkName
+    );
+    QFile source(sourcePath);
+    if (!source.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_THEME: cannot read launcher artwork:" << sourcePath
+                   << source.errorString();
+        return;
+    }
+    artwork = source.readAll();
+
     const QString dataPath = QDir::home().filePath(
         QStringLiteral(".local/share/astro.madabu")
     );
-#else
-    const QString dataPath =
-        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
-#endif
-    if (dataPath.isEmpty()) {
-        qWarning() << "ASTRO_THEME: cannot resolve writable launcher icon directory";
-        return;
-    }
-
-    QDir directory(dataPath);
-    if (!directory.mkpath(QStringLiteral("."))) {
+    QDir iconDirectory(dataPath);
+    if (!iconDirectory.mkpath(QStringLiteral("."))) {
         qWarning() << "ASTRO_THEME: cannot create launcher icon directory:" << dataPath;
         return;
     }
 
+    const QString iconPath = iconDirectory.filePath(QStringLiteral("launcher-icon.svg"));
+    QSaveFile iconFile(iconPath);
+    if (!iconFile.open(QIODevice::WriteOnly) ||
+        iconFile.write(artwork) != artwork.size() ||
+        !iconFile.commit()) {
+        qWarning() << "ASTRO_THEME: cannot update launcher icon:"
+                   << iconPath << iconFile.errorString();
+        iconFile.cancelWriting();
+        return;
+    }
+
+    // A Click desktop hook is installed under a versioned desktop-file ID.
+    // Put a same-ID override in the user's applications directory so its
+    // Icon can point at the writable artwork. The packaged desktop file stays
+    // standards-compliant and click-review never sees an absolute home path.
+    const QString version = QFileInfo(packageRoot).fileName();
+    const QString packagedDesktopPath = QDir(packageRoot).filePath(
+        QStringLiteral("astro.desktop")
+    );
+    QFile packagedDesktop(packagedDesktopPath);
+    if (version.isEmpty() || !packagedDesktop.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_THEME: cannot read packaged desktop entry:"
+                   << packagedDesktopPath << packagedDesktop.errorString();
+        return;
+    }
+
+    QByteArray desktopData = packagedDesktop.readAll();
+    packagedDesktop.close();
+    const QByteArray iconEntry = QByteArray("Icon=") + iconPath.toUtf8();
+    const QRegularExpression iconLine(
+        QStringLiteral("^Icon=.*$"),
+        QRegularExpression::MultilineOption
+    );
+    QString desktopText = QString::fromUtf8(desktopData);
+    if (!iconLine.match(desktopText).hasMatch()) {
+        qWarning() << "ASTRO_THEME: desktop entry has no Icon key:"
+                   << packagedDesktopPath;
+        return;
+    }
+    desktopText.replace(iconLine, QString::fromUtf8(iconEntry));
+
+    const QString applicationsPath = QDir::home().filePath(
+        QStringLiteral(".local/share/applications")
+    );
+    QDir applicationsDirectory(applicationsPath);
+    if (!applicationsDirectory.mkpath(QStringLiteral("."))) {
+        qWarning() << "ASTRO_THEME: cannot create user applications directory:"
+                   << applicationsPath;
+        return;
+    }
+
+    const QString desktopOverridePath = applicationsDirectory.filePath(
+        QStringLiteral("astro.madabu_astro_%1.desktop").arg(version)
+    );
+    QSaveFile desktopOverride(desktopOverridePath);
+    const QByteArray updatedDesktop = desktopText.toUtf8();
+    if (!desktopOverride.open(QIODevice::WriteOnly) ||
+        desktopOverride.write(updatedDesktop) != updatedDesktop.size() ||
+        !desktopOverride.commit()) {
+        qWarning() << "ASTRO_THEME: cannot update launcher desktop entry:"
+                   << desktopOverridePath << desktopOverride.errorString();
+        desktopOverride.cancelWriting();
+        return;
+    }
+    QFile::setPermissions(desktopOverridePath,
+                          QFile::ReadOwner | QFile::WriteOwner |
+                          QFile::ReadGroup | QFile::ReadOther);
+
+    qInfo() << "ASTRO_THEME: updated Ubuntu Touch launcher icon for theme"
+            << m_themeId << "at" << iconPath
+            << "using desktop override" << desktopOverridePath;
+#else
+    // Native Linux desktops resolve Icon=astro through the hicolor theme.
+    // Install a per-user icon override in the standard XDG icon hierarchy.
     const QString artworkName = m_themeId == QStringLiteral("christmas")
         ? QStringLiteral("../xmas.svg")
         : QStringLiteral("../logo.svg");
@@ -419,20 +502,30 @@ void ThemeManager::updateLauncherIcon()
                    << source.errorString();
         return;
     }
+    artwork = source.readAll();
 
-    const QByteArray artwork = source.readAll();
-    QSaveFile destination(directory.filePath(QStringLiteral("launcher-icon.svg")));
-    if (!destination.open(QIODevice::WriteOnly) ||
-        destination.write(artwork) != artwork.size() ||
-        !destination.commit()) {
-        qWarning() << "ASTRO_THEME: cannot update launcher icon:"
-                   << destination.fileName() << destination.errorString();
-        destination.cancelWriting();
+    const QString iconPath = QDir(
+        QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
+    ).filePath(QStringLiteral("icons/hicolor/scalable/apps/astro.svg"));
+    QDir iconDirectory = QFileInfo(iconPath).dir();
+    if (!iconDirectory.mkpath(QStringLiteral("."))) {
+        qWarning() << "ASTRO_THEME: cannot create user icon directory:"
+                   << iconDirectory.absolutePath();
         return;
     }
 
-    qInfo() << "ASTRO_THEME: updated launcher icon for theme" << m_themeId
-            << "at" << destination.fileName();
+    QSaveFile iconFile(iconPath);
+    if (!iconFile.open(QIODevice::WriteOnly) ||
+        iconFile.write(artwork) != artwork.size() ||
+        !iconFile.commit()) {
+        qWarning() << "ASTRO_THEME: cannot update desktop launcher icon:"
+                   << iconPath << iconFile.errorString();
+        iconFile.cancelWriting();
+        return;
+    }
+    qInfo() << "ASTRO_THEME: updated desktop launcher icon for theme"
+            << m_themeId << "at" << iconPath;
+#endif
 }
 
 void ThemeManager::setDefaults()
