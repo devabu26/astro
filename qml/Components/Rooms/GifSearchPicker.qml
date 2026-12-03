@@ -3047,9 +3047,18 @@ Rectangle {
                             // decoded frame so previews repeat without relying
                             // on that unsupported property.
                             onCurrentFrameChanged: {
-                                if (playing && frameCount > 1 &&
-                                        currentFrame >= frameCount - 1)
+                                // Some Internet Archive GIFs contain finite
+                                // Netscape loop metadata. AnimatedImage can stop
+                                // at the final frame even though the preview is
+                                // still eligible. Restart any loaded multi-frame
+                                // GIF explicitly rather than relying on the
+                                // playing flag, which may already be false at
+                                // the end of a finite animation.
+                                if (status === AnimatedImage.Ready &&
+                                        frameCount > 1 &&
+                                        currentFrame >= frameCount - 1) {
                                     currentFrame = 0
+                                }
                             }
                             onStatusChanged: {
                                 if (status === AnimatedImage.Ready) {
