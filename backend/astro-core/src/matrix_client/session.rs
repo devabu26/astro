@@ -1,5 +1,40 @@
 use super::*;
 
+/// Build a useful, privacy-conscious Matrix device label. Device names are
+/// visible to a user's other sessions, so never include hostnames, usernames,
+/// serial numbers, or other per-installation identifiers.
+fn matrix_device_display_name() -> String {
+    let device_tree_model = std::fs::read_to_string(
+        "/sys/firmware/devicetree/base/model",
+    )
+    .ok()
+    .map(|value| value.trim_matches(char::from(0)).trim().to_owned())
+    .filter(|value| !value.is_empty());
+
+    let os_name = std::fs::read_to_string("/etc/os-release")
+        .ok()
+        .and_then(|contents| {
+            contents.lines().find_map(|line| {
+                line.strip_prefix("PRETTY_NAME=")
+                    .map(|value| value.trim_matches('"').to_owned())
+            })
+        })
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| format!("{} {}", std::env::consts::OS, std::env::consts::ARCH));
+
+    match device_tree_model {
+        Some(model) => {
+            let platform = if std::path::Path::new("/etc/device-info").exists() {
+                "Ubuntu Touch"
+            } else {
+                "Linux"
+            };
+            format!("Astro on {platform} ({model})")
+        }
+        None => format!("Astro on {os_name} (PC)"),
+    }
+}
+
 impl MatrixClientManager {
     pub(super) fn create(
         database_path: &Path,
@@ -270,7 +305,7 @@ impl MatrixClientManager {
             client
                 .matrix_auth()
                 .login_username(username, password)
-                .initial_device_display_name("Astro")
+                .initial_device_display_name(matrix_device_display_name())
                 .request_refresh_token()
                 .send()
                 .await
