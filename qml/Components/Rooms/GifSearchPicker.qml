@@ -2848,7 +2848,44 @@ Rectangle {
         id: gifSearchTimer
         interval: 350
         repeat: false
-        onTriggered: picker.requestGifs(searchInput.text)
+        // Include the input method's pre-edit text. On Ubuntu Touch keyboards,
+        // letters may remain in preedit until a separator is entered; searching
+        // only TextInput.text makes it look as though a trailing space is needed.
+        onTriggered: picker.requestGifs(searchInput.text + searchInput.preeditText)
+    }
+
+    function updateLiveSearch(value) {
+        searchText = value
+        errorText = ""
+        if (value.trim().length >= 2) {
+            gifSearchTimer.restart()
+            return
+        }
+
+        gifSearchTimer.stop()
+        // Invalidate older requests and clear stale results when the query
+        // is shortened or erased, including while text is still pre-edit.
+        requestSerial++
+        for (var requestIndex = 0;
+             requestIndex < activeXhrs.length;
+             ++requestIndex) {
+            try { activeXhrs[requestIndex].abort() }
+            catch (abortError) {}
+        }
+        activeXhrs = []
+        loading = false
+        popularLoading = false
+        pendingSourceRequests = 0
+        showingPopular = value.trim().length === 0
+        showingRecent = false
+        showingFavourites = false
+        allResultsModel.clear()
+        resultsModel.clear()
+        visibleResultLimit = resultPageSize
+        openverseNextUrl = ""
+        loadingMoreResults = false
+        if (value.trim().length === 0)
+            loadPopularGifs()
     }
 
     Column {
@@ -2953,38 +2990,8 @@ Rectangle {
                     font.pixelSize: units.gu(1.6)
                     verticalAlignment: TextInput.AlignVCenter
                     clip: true
-                    onTextChanged: {
-                        picker.searchText = text
-                        picker.errorText = ""
-                        if (text.trim().length >= 2) {
-                            gifSearchTimer.restart()
-                        } else {
-                            gifSearchTimer.stop()
-                            // Invalidate older requests and clear stale results
-                            // when the query is shortened or erased.
-                            picker.requestSerial++
-                            for (var requestIndex = 0;
-                                 requestIndex < picker.activeXhrs.length;
-                                 ++requestIndex) {
-                                try { picker.activeXhrs[requestIndex].abort() }
-                                catch (abortError) {}
-                            }
-                            picker.activeXhrs = []
-                            picker.loading = false
-                            picker.popularLoading = false
-                            picker.pendingSourceRequests = 0
-                            picker.showingPopular = text.trim().length === 0
-                            picker.showingRecent = false
-                            picker.showingFavourites = false
-                            allResultsModel.clear()
-                            resultsModel.clear()
-                            picker.visibleResultLimit = picker.resultPageSize
-                            picker.openverseNextUrl = ""
-                            picker.loadingMoreResults = false
-                            if (text.trim().length === 0)
-                                picker.loadPopularGifs()
-                        }
-                    }
+                    onTextChanged: picker.updateLiveSearch(text + preeditText)
+                    onPreeditTextChanged: picker.updateLiveSearch(text + preeditText)
                     Keys.onReturnPressed: {
                         gifSearchTimer.stop()
                         picker.requestGifs(text)
