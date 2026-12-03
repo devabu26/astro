@@ -259,10 +259,17 @@ Item {
                             : maxDisplayHeight
 
                     source: root.imageUrl
-                    // Do not rely on the source file's embedded loop count.
-                    loops: AnimatedImage.Infinite
                     playing: root.opened &&
                              Qt.application.state === Qt.ApplicationActive
+                    // Qt 5's Ubuntu Touch AnimatedImage does not expose a
+                    // loops property. Restart at the final frame instead,
+                    // overriding finite or missing loop metadata in the GIF.
+                    onCurrentFrameChanged: {
+                        if (playing && frameCount > 1 &&
+                            currentFrame >= frameCount - 1) {
+                            currentFrame = 0
+                        }
+                    }
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: true
