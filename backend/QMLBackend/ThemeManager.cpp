@@ -395,7 +395,10 @@ void ThemeManager::updateLauncherIcon()
     const QString packageRoot = QDir(m_themeDirectory).absoluteFilePath(
         QStringLiteral("../..")
     );
-    const QString artworkName = m_themeId == QStringLiteral("christmas")
+    // Keep the OpenStore artwork stable year-round. The launcher alone
+    // receives the seasonal artwork during December, regardless of the
+    // currently selected in-app theme.
+    const QString artworkName = isDecember()
         ? QStringLiteral("xmas.svg")
         : QStringLiteral("logo.svg");
     const QString sourcePath = QDir(packageRoot).filePath(
@@ -492,7 +495,9 @@ void ThemeManager::updateLauncherIcon()
 #else
     // Native Linux desktops resolve Icon=astro through the hicolor theme.
     // Install a per-user icon override in the standard XDG icon hierarchy.
-    const QString artworkName = m_themeId == QStringLiteral("christmas")
+    // Match Ubuntu Touch: seasonal launcher artwork is calendar-based,
+    // not tied to the selected application theme.
+    const QString artworkName = isDecember()
         ? QStringLiteral("../xmas.svg")
         : QStringLiteral("../logo.svg");
     const QString sourcePath = QDir(m_themeDirectory).filePath(artworkName);
