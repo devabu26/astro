@@ -37,7 +37,7 @@ Rectangle {
     property var failedPreviewUrls: ({})
     property var wikimediaResolvingUrls: ({})
     property var failedSources: []
-    property var selectedVideo: null
+    property var selectedMedia: null
     property bool videoPlaybackConfirmed: false
     property string videoPlaybackError: ""
     signal gifSelected(string url, string title, string attribution, string mediaKind)
@@ -78,15 +78,15 @@ Rectangle {
     }
     function openVideoPreview(video) {
         if (!video || !video.url) return
-        videoPlaybackConfirmed = false
+        videoPlaybackConfirmed = String(video.mediaKind || "") === "video"
         videoPlaybackError = ""
-        selectedVideo = video
+        selectedMedia = video
     }
     function closeVideoPreview() {
         if (videoPlayerLoader.item) videoPlayerLoader.item.mediaPlayer.stop()
         videoPlaybackConfirmed = false
         videoPlaybackError = ""
-        selectedVideo = null
+        selectedMedia = null
     }
     onShowingFavouritesChanged: gifGrid.contentY = 0
     onShowingRecentChanged: gifGrid.contentY = 0
@@ -3573,10 +3573,7 @@ Rectangle {
                             "provider": provider, "mediaKind": mediaKind || "gif",
                             "frameCount": frameCount
                         }
-                        if (String(mediaKind || "gif") === "video")
-                            picker.openVideoPreview(selectedMedia)
-                        else
-                            picker.selectGif(selectedMedia)
+                        picker.openVideoPreview(selectedMedia)
                     }
                 }
             }
@@ -3598,7 +3595,7 @@ Rectangle {
         id: videoViewerOverlay
         anchors.fill: parent
         z: 1000
-        visible: picker.selectedVideo !== null
+        visible: picker.selectedMedia !== null
         color: "#CC000000"
         MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
         Rectangle {
@@ -3684,9 +3681,8 @@ Rectangle {
                                 Component.onDestruction: videoPlayer.stop()
                             }
                         }
-                        // The first confirmation starts playback automatically.
-                        // MediaPlayer.Infinite handles looping without a fragile
-                        // EndOfMedia seek/play race.
+                        // Video starts automatically when its preview opens.
+                        // GIFs use AnimatedImage in this same viewer surface.
                     }
                 }
                 Text {
@@ -3697,47 +3693,36 @@ Rectangle {
                     wrapMode: Text.WordWrap; font.pixelSize: units.gu(1.2)
                 }
                 Row {
-                    width: parent.width; height: units.gu(5); spacing: units.gu(1)
+                    width: parent.width
+                    height: units.gu(5)
+                    spacing: units.gu(1)
                     Rectangle {
-                        width: (parent.width - parent.spacing) / 2; height: parent.height
-                        radius: units.gu(1); color: picker.pickerColor("overlay.control_surface", "#394D5B")
+                        width: (parent.width - parent.spacing) / 2
+                        height: parent.height
+                        radius: units.gu(1)
+                        color: picker.pickerColor("overlay.control_surface", "#394D5B")
                         Text { anchors.centerIn: parent; text: "Cancel"; color: "white"; font.pixelSize: units.gu(1.5) }
                         MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
                     }
                     Rectangle {
-                        width: (parent.width - parent.spacing) / 2; height: parent.height
-                        radius: units.gu(1); color: picker.pickerColor("emoji.selected_background", "#315F78")
-                        Text {
-                            anchors.centerIn: parent
-                            text: !picker.videoPlaybackConfirmed ? "Play video"
-                                  : (videoPlayerLoader.item &&
-                                     videoPlayerLoader.item.mediaPlayer.playbackState === MediaPlayer.PlayingState
-                                     ? "Pause" : "Play")
-                            color: "white"; font.bold: true; font.pixelSize: units.gu(1.5)
-                        }
+                        width: (parent.width - parent.spacing) / 2
+                        height: parent.height
+                        radius: units.gu(1)
+                        color: picker.pickerColor("emoji.selected_background", "#315F78")
+                        Text { anchors.centerIn: parent; text: "Send"; color: "white"; font.bold: true; font.pixelSize: units.gu(1.5) }
                         MouseArea {
                             anchors.fill: parent
                             onClicked: {
-                                if (!picker.videoPlaybackConfirmed) {
-                                    picker.videoPlaybackConfirmed = true
-                                    picker.videoPlaybackError = ""
-                                } else if (videoPlayerLoader.item) {
-                                    var player = videoPlayerLoader.item.mediaPlayer
-                                    if (player.playbackState === MediaPlayer.PlayingState) player.pause()
-                                    else if (player.status === MediaPlayer.EndOfMedia) {
-                                        player.seek(0); player.play()
-                                    } else player.play()
+                                if (picker.selectedMedia) {
+                                    var itemToSend = picker.selectedMedia
+                                    picker.selectGif(itemToSend)
+                                    picker.closeVideoPreview()
                                 }
                             }
                         }
                     }
                 }
-                Rectangle {
-                    width: parent.width
-                    height: units.gu(5)
-                    radius: units.gu(1)
-                    color: picker.pickerColor("emoji.selected_background", "#315F78")
-                    Text {
+                Text {
                         anchors.centerIn: parent
                         text: "Send video"
                         color: "white"
