@@ -68,7 +68,8 @@ Item {
                 opacity: 0.17
 
                 SequentialAnimation on opacity {
-                    running: root.active
+                    running: root.active &&
+                             Qt.application.state === Qt.ApplicationActive
                     loops: Animation.Infinite
                     NumberAnimation {
                         to: 0.34
@@ -99,7 +100,8 @@ Item {
                 }
 
                 SequentialAnimation on opacity {
-                    running: root.active
+                    running: root.active &&
+                             Qt.application.state === Qt.ApplicationActive
                     loops: Animation.Infinite
                     NumberAnimation {
                         to: 0.96
