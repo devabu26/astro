@@ -989,6 +989,46 @@ Rectangle {
         return 0
     }
 
+    // Search the original phrase first, then try a small number of
+    // singular/plural alternatives. Change one word at a time so multi-word
+    // searches stay precise and provider request counts remain bounded.
+    function searchQueryVariants(query, maximum) {
+        var original = String(query || "").trim()
+        var words = original.split(/\s+/)
+        var variants = [original]
+        var limit = Math.max(1, Number(maximum || 3))
+        var ignored = ["a", "an", "the", "and", "or", "but", "for",
+                       "with", "from", "that", "this", "are", "you",
+                       "in", "on", "at", "of", "to", "by", "is", "it"]
+        for (var i = 0; i < words.length && variants.length < limit; ++i) {
+            var word = normaliseSearchText(words[i])
+            if (word.length < 3 || ignored.indexOf(word) >= 0 ||
+                    !/^[a-z]+$/.test(word))
+                continue
+            var alternate = ""
+            if (/ies$/.test(word) && word.length > 4)
+                alternate = word.substring(0, word.length - 3) + "y"
+            else if (/(ches|shes|xes|zes|sses)$/.test(word))
+                alternate = word.substring(0, word.length - 2)
+            else if (/[^aeiou]y$/.test(word))
+                alternate = word.substring(0, word.length - 1) + "ies"
+            else if (/[^s]s$/.test(word) && !/(us|is)$/.test(word))
+                alternate = word.substring(0, word.length - 1)
+            else if (!/(s|x|z|ch|sh)$/.test(word))
+                alternate = word + "s"
+            else
+                alternate = word + "es"
+            if (alternate === "" || alternate === word)
+                continue
+            var changed = words.slice(0)
+            changed[i] = alternate
+            var candidate = changed.join(" ")
+            if (candidate !== original && variants.indexOf(candidate) < 0)
+                variants.push(candidate)
+        }
+        return variants
+    }
+
     // Lemmy and PieFed do not consistently stem words. Query a small set of
     // synonym and singular/plural alternatives independently while preserving
     // the original phrase first and keeping request fan-out tightly capped.
@@ -1854,9 +1894,22 @@ Rectangle {
         var instances = mastodonSearchInstances()
         // Anonymous status full-text search requires authentication on
         // Mastodon; public hashtag timelines are the supported no-login path.
-        // Query the first two meaningful terms independently so a post tagged
-        // with either term can be discovered.
-        var tags = terms.slice(0, 2)
+        // Search original hashtags first, then singular/plural forms.
+        // Keep the set small to avoid excessive requests to every instance.
+        var tags = []
+        var tagVariants = searchQueryVariants(query, 3)
+        for (var tagVariantIndex = 0;
+             tagVariantIndex < tagVariants.length; ++tagVariantIndex) {
+            var variantTerms = searchTerms(tagVariants[tagVariantIndex])
+            for (var variantTermIndex = 0;
+                 variantTermIndex < variantTerms.length && tags.length < 3;
+                 ++variantTermIndex) {
+                if (tags.indexOf(variantTerms[variantTermIndex]) < 0)
+                    tags.push(variantTerms[variantTermIndex])
+            }
+        }
+        if (tags.length === 0)
+            tags = terms.slice(0, 2)
         // Add focused searches for communities that regularly share memes,
         // reaction GIFs and short animated clips. PieFed can search federated
         // communities by their full name@instance address.
@@ -2650,7 +2703,19 @@ Rectangle {
         currentSearchQuery = q
         var serial = requestSerial
         loading = true
-        pendingSourceRequests = sources.length
+        var queryVariants = searchQueryVariants(q, 3)
+        var variantSourceCount = 0
+        for (var sourceCountIndex = 0;
+             sourceCountIndex < sources.length; ++sourceCountIndex) {
+            // Fediverse and Internet Archive each manage their own query
+            // expansion; other providers receive bounded alternate searches.
+            if (sources[sourceCountIndex] === "Fediverse" ||
+                    sources[sourceCountIndex] === "Internet Archive")
+                variantSourceCount++
+            else
+                variantSourceCount += queryVariants.length
+        }
+        pendingSourceRequests = variantSourceCount
         requestedSourceCount = sources.length
         failedSources = []
         errorText = ""
@@ -2676,16 +2741,24 @@ Rectangle {
         // Internet Archive prototype. The MCP server is called with explicit
         // Wikimedia/Openverse source names so KLIPY is never included implicitly.
         for (var i = 0; i < sources.length; ++i) {
-            if (sources[i] === "GifCities")
-                requestGifCities(q, serial)
-            else if (sources[i] === "Internet Archive")
-                requestInternetArchive(q, serial)
-            else if (sources[i] === "Openverse")
-                requestOpenverse(q, serial)
-            else if (sources[i] === "Fediverse")
+            if (sources[i] === "Fediverse") {
                 requestFediverse(q, serial)
-            else
-                requestSource(q, sources[i], serial)
+                continue
+            }
+            if (sources[i] === "Internet Archive") {
+                requestInternetArchive(q, serial)
+                continue
+            }
+            for (var variantIndex = 0;
+                 variantIndex < queryVariants.length; ++variantIndex) {
+                var variantQuery = queryVariants[variantIndex]
+                if (sources[i] === "GifCities")
+                    requestGifCities(variantQuery, serial)
+                else if (sources[i] === "Openverse")
+                    requestOpenverse(variantQuery, serial)
+                else
+                    requestSource(variantQuery, sources[i], serial)
+            }
         }
     }
 
