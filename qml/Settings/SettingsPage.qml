@@ -16,6 +16,7 @@ Item {
 
     property string selectedCategory: ""
     property bool wideLayout: width >= units.gu(90)
+    property bool gifOptionsExpanded: false
 
     readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
     readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
@@ -854,6 +855,55 @@ Item {
                                     }
                                 }
 
+                                // Keep the enable switch visible on its own. All
+                                // provider and instance controls live in this disclosure.
+                                Rectangle {
+                                    width: mediaContent.width
+                                    height: units.gu(6)
+                                    radius: units.gu(1)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+                                    visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
+                                    Row {
+                                        anchors.fill: parent
+                                        anchors.margins: units.gu(1.2)
+                                        spacing: units.gu(1)
+                                        Text {
+                                            width: parent.width - units.gu(4)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "GIF options"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            width: units.gu(3)
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: root.gifOptionsExpanded ? "▴" : "▾"
+                                            color: root.accentColor
+                                            font.pixelSize: units.gu(2.4)
+                                            horizontalAlignment: Text.AlignHCenter
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: root.gifOptionsExpanded = !root.gifOptionsExpanded
+                                    }
+                                }
+
+                                Column {
+                                    id: gifOptionsContent
+                                    width: mediaContent.width
+                                    spacing: units.gu(1)
+                                    height: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled &&
+                                            root.gifOptionsExpanded ? childrenRect.height : 0
+                                    visible: height > 0
+                                    clip: true
+
                                 Text {
                                     width: parent.width
                                     visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
@@ -959,7 +1009,7 @@ Item {
                                     height: root.mediaPreferences &&
                                             root.mediaPreferences.gifSupportEnabled &&
                                             root.mediaPreferences.gifFediverseEnabled
-                                            ? units.gu(13 + root.customFediverseInstances().length * 4.5) : 0
+                                            ? mastodonInstancesContent.implicitHeight + units.gu(3.2) : 0
                                     visible: height > 0
                                     radius: units.gu(1)
                                     color: root.themeManager
@@ -969,9 +1019,13 @@ Item {
                                     border.width: units.gu(0.1)
 
                                     Column {
-                                        anchors.fill: parent
-                                        anchors.margins: units.gu(1.2)
-                                        spacing: units.gu(0.7)
+                                        id: mastodonInstancesContent
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.6)
+                                        height: implicitHeight
+                                        spacing: units.gu(0.9)
 
                                         Text {
                                             width: parent.width
@@ -1093,9 +1147,7 @@ Item {
                                     height: root.mediaPreferences &&
                                             root.mediaPreferences.gifSupportEnabled &&
                                             root.mediaPreferences.gifFediverseEnabled
-                                            ? units.gu(24 +
-                                                (root.customThreadiverseInstances("lemmy").length +
-                                                 root.customThreadiverseInstances("piefed").length) * 4) : 0
+                                            ? threadiverseInstancesContent.implicitHeight + units.gu(3.2) : 0
                                     visible: height > 0
                                     radius: units.gu(1)
                                     color: root.themeManager
@@ -1105,9 +1157,13 @@ Item {
                                     border.width: units.gu(0.1)
 
                                     Column {
-                                        anchors.fill: parent
-                                        anchors.margins: units.gu(1.2)
-                                        spacing: units.gu(0.7)
+                                        id: threadiverseInstancesContent
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.6)
+                                        height: implicitHeight
+                                        spacing: units.gu(0.9)
 
                                         Text {
                                             width: parent.width
@@ -1482,6 +1538,7 @@ Item {
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.smallTextSize)
                                     wrapMode: Text.WordWrap
+                                }
                                 }
                             }
                         }
