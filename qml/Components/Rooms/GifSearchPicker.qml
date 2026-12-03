@@ -392,10 +392,7 @@ Rectangle {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         var popularUrl = "https://" + instance + "/api/v1/" + endpoint
-        if (instance === "pixelfed.social") {
-            popularUrl += (popularUrl.indexOf("?") >= 0 ? "&" : "?") + "local=true&remote=true&_pe=1"
-        }
-        xhr.open("GET", popularUrl)
+                xhr.open("GET", popularUrl)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
@@ -409,7 +406,7 @@ Rectangle {
                         statuses = []
                     for (var i = 0; i < statuses.length; ++i) {
                         var status = statuses[i]
-                        if (!status || status.visibility !== "public" ||
+                        if (!status || (status.visibility && status.visibility !== "public") ||
                                 status.sensitive === true ||
                                 String(status.spoiler_text || "").trim() !== "")
                             continue
@@ -2178,7 +2175,7 @@ Rectangle {
                   : "https://" + instance +
                     "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
                     "?only_media=true&limit=" + (isPixelfed ? "40" : "20") +
-                    (isPixelfed ? "&_pe=1" : "") + extraTags +
+                    extraTags +
                     (maxId && !isPixelfed ? "&max_id=" + encodeURIComponent(maxId) : "")
         console.log("[AstroGIF] Requesting", isPixelfed ? "Pixelfed" : "Mastodon",
                     "hashtag feed", instance, tag, url)
@@ -3549,7 +3546,7 @@ Rectangle {
                 }
                 Item {
                     width: parent.width
-                    height: Math.max(units.gu(8), parent.height - units.gu(24))
+                    height: Math.max(units.gu(8), parent.height - units.gu(27))
                     Image {
                         anchors.fill: parent
                         source: picker.selectedVideo ? String(picker.selectedVideo.preview || "") : ""
