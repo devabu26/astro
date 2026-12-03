@@ -189,7 +189,7 @@ Rectangle {
         // Trending and general timelines often contain very few GIFs.
         // Add GIF-focused hashtag timelines so the landing grid has a larger
         // pool of actual media candidates before ranking and deduplication.
-        var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
+        var instances = picker.mastodonSearchInstances()
         var endpoints = [
             "trends/statuses?limit=40",
             "timelines/public?limit=40",
@@ -1805,6 +1805,34 @@ Rectangle {
         xhr.send()
     }
 
+    // Return the built-in Mastodon servers plus user-added public
+    // Mastodon-compatible instances. User entries are domain names only.
+    function mastodonSearchInstances() {
+        var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
+        var configured = []
+        try {
+            configured = JSON.parse(
+                mediaPreferences
+                    ? String(mediaPreferences.gifFediverseCustomInstancesJson || "[]")
+                    : "[]"
+            )
+        } catch (e) {
+            console.warn("[AstroGIF] Ignoring invalid custom instance settings:",
+                         String(e))
+        }
+        if (!(configured instanceof Array))
+            configured = []
+        for (var i = 0; i < configured.length && i < 8; ++i) {
+            var host = String(configured[i] || "").trim().toLowerCase()
+            if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ||
+                    host.indexOf(".") < 0 || host.indexOf("..") >= 0)
+                continue
+            if (instances.indexOf(host) < 0)
+                instances.push(host)
+        }
+        return instances
+    }
+
     // Search public hashtag feeds on a small set of Mastodon-compatible
     // servers. The first term is the primary hashtag; remaining terms are
     // supplied as required tags so multi-word searches stay reasonably precise.
@@ -1823,11 +1851,7 @@ Rectangle {
         // on just the two largest defaults. Each server has its own hashtag
         // timeline, so this broadens the indexed/federated content we can see.
         // Keep the pool deliberately small to avoid flooding mobile networks.
-        var instances = [
-            "mastodon.social",
-            "mastodon.online",
-            "fosstodon.org"
-        ]
+        var instances = mastodonSearchInstances()
         // Anonymous status full-text search requires authentication on
         // Mastodon; public hashtag timelines are the supported no-login path.
         // Query the first two meaningful terms independently so a post tagged
