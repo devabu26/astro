@@ -107,8 +107,13 @@ Rectangle {
         if (showingRecent || loading || loadingMoreResults ||
                 resultsModel.count === 0)
             return
+        // Start pagination while several rows are still below the viewport.
+        // This gives provider requests time to finish before the user reaches
+        // the current end, avoiding a visible pause between result batches.
+        var prefetchDistance = Math.max(gifGrid.cellHeight * 3,
+                                        gifGrid.height * 0.5)
         if (gifGrid.contentY + gifGrid.height <
-                gifGrid.contentHeight - Math.max(1, gifGrid.cellHeight * 0.75))
+                gifGrid.contentHeight - prefetchDistance)
             return
 
         if (allResultsModel.count > resultsModel.count) {
