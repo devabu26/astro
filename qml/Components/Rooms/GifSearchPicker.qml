@@ -3869,7 +3869,10 @@ Rectangle {
                 }
                 Item {
                     width: parent.width
-                    height: Math.max(units.gu(8), parent.height - units.gu(25))
+                    // Give the selected media most of the viewer's height.
+                    // The previous 25gu reservation left GIFs looking like
+                    // small thumbnails above the send controls.
+                    height: Math.max(units.gu(12), parent.height - units.gu(14))
                     AnimatedImage {
                         property bool previewReady: false
                         anchors.fill: parent
