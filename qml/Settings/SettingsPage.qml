@@ -49,6 +49,57 @@ Item {
             selectedCategory = name
     }
 
+    function customFediverseInstances() {
+        if (!mediaPreferences)
+            return []
+        try {
+            var values = JSON.parse(
+                String(mediaPreferences.gifFediverseCustomInstancesJson || "[]")
+            )
+            return values instanceof Array ? values : []
+        } catch (e) {
+            return []
+        }
+    }
+
+    function addCustomFediverseInstance(value) {
+        if (!mediaPreferences)
+            return false
+        var host = String(value || "").trim().toLowerCase()
+        host = host.replace(/^https?:\\/\\//, "").replace(/\\/$/, "")
+        if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ||
+                host.indexOf(".") < 0 || host.indexOf("..") >= 0) {
+            customFediverseInstanceError = "Enter a valid instance domain, e.g. example.social."
+            return false
+        }
+        var values = customFediverseInstances()
+        if (["mastodon.social", "mastodon.online", "fosstodon.org"].indexOf(host) >= 0 ||
+                values.indexOf(host) >= 0) {
+            customFediverseInstanceError = "That instance is already included."
+            return false
+        }
+        if (values.length >= 8) {
+            customFediverseInstanceError = "You can add up to 8 custom instances."
+            return false
+        }
+        values.push(host)
+        mediaPreferences.gifFediverseCustomInstancesJson = JSON.stringify(values)
+        customFediverseInstanceError = ""
+        return true
+    }
+
+    function removeCustomFediverseInstance(index) {
+        if (!mediaPreferences)
+            return
+        var values = customFediverseInstances()
+        if (index < 0 || index >= values.length)
+            return
+        values.splice(index, 1)
+        mediaPreferences.gifFediverseCustomInstancesJson = JSON.stringify(values)
+    }
+
+    property string customFediverseInstanceError: ""
+
     function categorySubtitle(name) {
         for (var i = 0; i < categories.length; ++i) {
             if (categories[i].name === name)
@@ -836,6 +887,140 @@ Item {
                                                         if (root.mediaPreferences)
                                                             root.mediaPreferences[modelData.key] =
                                                                 !root.mediaPreferences[modelData.key]
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // User-managed Mastodon-compatible search instances.
+                                Rectangle {
+                                    width: mediaContent.width
+                                    height: root.mediaPreferences &&
+                                            root.mediaPreferences.gifSupportEnabled &&
+                                            root.mediaPreferences.gifFediverseEnabled
+                                            ? units.gu(13 + root.customFediverseInstances().length * 4.5) : 0
+                                    visible: height > 0
+                                    radius: units.gu(1)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+
+                                    Column {
+                                        anchors.fill: parent
+                                        anchors.margins: units.gu(1.2)
+                                        spacing: units.gu(0.7)
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Additional Mastodon instances"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "Search public GIF hashtags on extra Mastodon-compatible servers. Enter a domain only; each added server increases the number of requests."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Row {
+                                            width: parent.width
+                                            height: units.gu(4.5)
+                                            spacing: units.gu(0.8)
+                                            Rectangle {
+                                                width: parent.width - addFediverseInstanceButton.width - units.gu(0.8)
+                                                height: parent.height
+                                                radius: units.gu(0.7)
+                                                color: root.raisedColor
+                                                TextInput {
+                                                    id: customFediverseInstanceInput
+                                                    anchors.fill: parent
+                                                    anchors.margins: units.gu(0.8)
+                                                    verticalAlignment: TextInput.AlignVCenter
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    clip: true
+                                                    selectByMouse: true
+                                                    inputMethodHints: Qt.ImhUrlCharactersOnly
+                                                    onAccepted: {
+                                                        if (root.addCustomFediverseInstance(text))
+                                                            text = ""
+                                                    }
+                                                    Text {
+                                                        anchors.fill: parent
+                                                        verticalAlignment: Text.AlignVCenter
+                                                        text: "e.g. mastodon.art"
+                                                        color: root.secondaryText
+                                                        font.pixelSize: units.gu(root.smallTextSize)
+                                                        visible: customFediverseInstanceInput.text.length === 0
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                id: addFediverseInstanceButton
+                                                width: units.gu(7)
+                                                height: parent.height
+                                                radius: units.gu(0.7)
+                                                color: root.accentColor
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "Add"
+                                                    color: "#FFFFFF"
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    font.bold: true
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    onClicked: {
+                                                        if (root.addCustomFediverseInstance(customFediverseInstanceInput.text))
+                                                            customFediverseInstanceInput.text = ""
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: root.customFediverseInstanceError
+                                            color: "#E7A0A0"
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                            visible: text !== ""
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Repeater {
+                                            model: root.customFediverseInstances()
+                                            delegate: Row {
+                                                width: parent.width
+                                                height: units.gu(3.5)
+                                                spacing: units.gu(1)
+                                                Text {
+                                                    width: parent.width - units.gu(5)
+                                                    height: parent.height
+                                                    text: modelData
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    verticalAlignment: Text.AlignVCenter
+                                                }
+                                                Text {
+                                                    width: units.gu(4)
+                                                    height: parent.height
+                                                    text: "Remove"
+                                                    color: root.accentColor
+                                                    font.pixelSize: units.gu(root.smallTextSize)
+                                                    horizontalAlignment: Text.AlignRight
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: root.removeCustomFediverseInstance(index)
                                                     }
                                                 }
                                             }
