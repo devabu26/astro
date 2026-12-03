@@ -2716,7 +2716,7 @@ Rectangle {
                 variantSourceCount += queryVariants.length
         }
         pendingSourceRequests = variantSourceCount
-        requestedSourceCount = sources.length
+        requestedSourceCount = variantSourceCount
         failedSources = []
         errorText = ""
         allResultsModel.clear()
