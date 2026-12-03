@@ -275,6 +275,13 @@ Item {
 
         MediaPlayer {
             autoPlay: false
+            // Treat message attachments as video playback, not background
+            // music. Keep the media player's own gain fully open; the device's
+            // system volume still controls the audible output. This matters for
+            // MP4 attachments that contain an audio track (ordinary videos),
+            // while silent Mastodon GIFV files remain naturally silent.
+            audioRole: MediaPlayer.VideoRole
+            volume: 1.0
 
             Component.onCompleted: {
                 console.log("[AstroVideoDiag] fresh MediaPlayer created")
