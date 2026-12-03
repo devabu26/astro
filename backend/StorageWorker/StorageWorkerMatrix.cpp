@@ -4487,45 +4487,56 @@ bool StorageWorker::startRtcScreenShareAudioCapture(
     QString *error
 )
 {
-    QAudioFormat format;
-    format.setSampleRate(48000);
-    format.setChannelCount(2);
-    format.setSampleSize(16);
-    format.setCodec(QStringLiteral("audio/pcm"));
-    format.setByteOrder(QAudioFormat::LittleEndian);
-    format.setSampleType(QAudioFormat::SignedInt);
+    const auto makeFormat = [](int channels) {
+        QAudioFormat format;
+        format.setSampleRate(48000);
+        format.setChannelCount(channels);
+        format.setSampleSize(16);
+        format.setCodec(QStringLiteral("audio/pcm"));
+        format.setByteOrder(QAudioFormat::LittleEndian);
+        format.setSampleType(QAudioFormat::SignedInt);
+        return format;
+    };
 
     const QList<QAudioDeviceInfo> devices =
         QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
     QAudioDeviceInfo monitor;
+    QAudioFormat format;
+    int inputChannels = 0;
+
+    // Ubuntu Touch can expose the playback monitor as mono on some audio
+    // configurations. Prefer stereo, but accept mono and duplicate each
+    // sample into stereo before handing frames to LiveKit.
     for (const QAudioDeviceInfo &device : devices) {
         const QString name = device.deviceName();
-        qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: input device:" << name;
-        if (!name.contains(QStringLiteral("monitor"), Qt::CaseInsensitive) ||
-            !device.isFormatSupported(format))
+        if (!name.contains(QStringLiteral("monitor"), Qt::CaseInsensitive))
             continue;
 
-        monitor = device;
-        if (name.contains(QStringLiteral("primary_output.monitor"),
-                          Qt::CaseInsensitive))
-            break;
+        const QAudioFormat stereo = makeFormat(2);
+        const QAudioFormat mono = makeFormat(1);
+        if (device.isFormatSupported(stereo)) {
+            monitor = device;
+            format = stereo;
+            inputChannels = 2;
+            if (name.contains(QStringLiteral("primary_output.monitor"),
+                              Qt::CaseInsensitive))
+                break;
+        } else if (inputChannels != 2 && device.isFormatSupported(mono)) {
+            monitor = device;
+            format = mono;
+            inputChannels = 1;
+        }
     }
 
     if (monitor.isNull()) {
         if (error) {
             *error = QStringLiteral(
-                "Qt could not find a 48 kHz stereo PulseAudio playback monitor input");
+                "No 48 kHz PulseAudio playback monitor supporting mono or stereo PCM is available");
         }
         return false;
     }
 
-    if (!monitor.isFormatSupported(format)) {
-        if (error) {
-            *error = QStringLiteral(
-                "The playback monitor does not support 48 kHz stereo 16-bit PCM");
-        }
-        return false;
-    }
+    m_rtcScreenShareAudioChannels = inputChannels;
 
     m_rtcScreenShareAudioInput = new QAudioInput(monitor, format, this);
     m_rtcScreenShareAudioInput->setBufferSize(3840);
@@ -4618,16 +4629,30 @@ void StorageWorker::captureRtcScreenShareAudio()
     m_rtcScreenShareAudioDiagnosticBytes += static_cast<quint64>(incoming.size());
     m_rtcScreenShareAudioBuffer.append(incoming);
 
-    // 10 ms at 48 kHz stereo, signed 16-bit little-endian PCM.
-    constexpr int sampleCount = 960;
-    constexpr int frameBytes = sampleCount * static_cast<int>(sizeof(qint16));
+    // LiveKit expects 10 ms of 48 kHz stereo, signed 16-bit PCM.
+    // A mono PulseAudio monitor supplies 480 samples per frame; duplicate
+    // those samples into left/right channels without resampling.
+    constexpr int outputSampleCount = 960;
+    const int inputChannels = qBound(1, m_rtcScreenShareAudioChannels, 2);
+    const int inputSampleCount = 480 * inputChannels;
+    const int frameBytes = inputSampleCount * static_cast<int>(sizeof(qint16));
     while (m_rtcScreenShareAudioBuffer.size() >= frameBytes) {
-        QVector<qint16> samples(sampleCount);
-        std::memcpy(
-            samples.data(),
-            m_rtcScreenShareAudioBuffer.constData(),
-            static_cast<size_t>(frameBytes)
+        QVector<qint16> samples(outputSampleCount);
+        const auto *inputSamples = reinterpret_cast<const qint16 *>(
+            m_rtcScreenShareAudioBuffer.constData()
         );
+        if (inputChannels == 2) {
+            std::memcpy(
+                samples.data(),
+                inputSamples,
+                static_cast<size_t>(frameBytes)
+            );
+        } else {
+            for (int i = 0; i < 480; ++i) {
+                samples[i * 2] = inputSamples[i];
+                samples[i * 2 + 1] = inputSamples[i];
+            }
+        }
         m_rtcScreenShareAudioBuffer.remove(0, frameBytes);
         long double frameSquares = 0.0L;
         for (int i = 0; i < sampleCount; ++i) {
