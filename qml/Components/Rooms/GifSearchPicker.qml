@@ -1294,12 +1294,15 @@ Rectangle {
 
     function providerQuality(provider) {
         var name = String(provider || "")
-        if (name === "Openverse") return 1.0
-        if (name === "Wikimedia Commons") return 0.95
+        // Community posts tend to be more useful and context-rich for GIF
+        // discovery than broad media indexes. Give Fediverse sources a clear
+        // advantage, without bypassing the relevance filter or score.
         if (name === "Fediverse" || name === "Lemmy" || name === "PieFed")
-            return 0.85
-        if (name === "GifCities") return 0.65
-        return 0.75
+            return 1.0
+        if (name === "Openverse") return 0.72
+        if (name === "Wikimedia Commons") return 0.72
+        if (name === "GifCities") return 0.60
+        return 0.65
     }
 
     function recencyQuality(publishedAt) {
@@ -1318,9 +1321,9 @@ Rectangle {
         var providerPart = providerQuality(item.provider)
         var previewPart = String(item.preview || "") !== "" ? 1.0 : 0.35
         var recencyPart = recencyQuality(item.publishedAt)
-        return relevancePart * 0.50 +
-               engagementPart * 0.25 +
-               providerPart * 0.10 +
+        return relevancePart * 0.45 +
+               engagementPart * 0.20 +
+               providerPart * 0.20 +
                previewPart * 0.10 +
                recencyPart * 0.05
     }
