@@ -246,12 +246,14 @@ Item {
         id: geometryRecoveryTimer
         interval: 250
         repeat: true
-        running: root.active && root.parent && root.parent.visible &&
+        running: root.active && Qt.application.state === Qt.ApplicationActive &&
+                 root.parent && root.parent.visible &&
                  (root.width <= 0 || root.height <= 0 ||
                   (!travelAnimation.running && !pulseAnimation.running &&
                    !exitAnimation.running))
         onTriggered: {
-            if (root.active && root.parent && root.parent.visible &&
+            if (root.active && Qt.application.state === Qt.ApplicationActive &&
+                root.parent && root.parent.visible &&
                 root.width > 0 && root.height > 0 &&
                 !travelAnimation.running && !pulseAnimation.running &&
                 !exitAnimation.running) {
@@ -261,17 +263,19 @@ Item {
     }
 
     onWidthChanged: {
-        if (active && width > 0 && height > 0)
+        if (active && Qt.application.state === Qt.ApplicationActive &&
+                width > 0 && height > 0)
             scheduleTravelStart()
     }
 
     onHeightChanged: {
-        if (active && width > 0 && height > 0)
+        if (active && Qt.application.state === Qt.ApplicationActive &&
+                width > 0 && height > 0)
             scheduleTravelStart()
     }
 
     Component.onCompleted: {
-        if (active)
+        if (active && Qt.application.state === Qt.ApplicationActive)
             scheduleTravelStart()
     }
 
