@@ -127,8 +127,8 @@ Item {
         }
         var values = customThreadiverseInstances(kind)
         var defaults = kind === "piefed"
-                ? ["piefed.social", "piefed.blahaj.zone", "piefed.ca"]
-                : ["lemmy.world", "sh.itjust.works", "programming.dev"]
+                ? ["piefed.social", "piefed.zip", "piefed.ca", "piefed.blahaj.zone", "piefed.world"]
+                : ["lemmy.world", "sh.itjust.works", "programming.dev", "lemmy.zip", "feddit.org"]
         if (defaults.indexOf(host) >= 0 || values.indexOf(host) >= 0) {
             customThreadiverseInstanceError = "That instance is already included."
             return false
