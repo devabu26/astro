@@ -229,9 +229,9 @@ Rectangle {
                                        threadiverseIsPieFed)
             for (var communityIndex = 0;
                  communityIndex < communities.length; ++communityIndex) {
-                var communityAddress = threadiverseIsPieFed
-                    ? communities[communityIndex] + "@lemmy.world"
-                    : communities[communityIndex]
+                // PieFed community_name is a local community slug;
+                // the Lemmy-style name@instance form is not appropriate here.
+                var communityAddress = communities[communityIndex]
                 requestPopularThreadiverse(threadiverseHost, communityAddress,
                                             serial, threadiverseIsPieFed)
             }
@@ -242,11 +242,14 @@ Rectangle {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         isPieFed = isPieFed === true || picker.isPieFedThreadiverseInstance(instance)
-        var apiPath = isPieFed ? "/api/alpha/search" : "/api/v3/search"
+        // Popular discovery must inspect the instance's hot/top feed, not
+        // keyword-search for the word "gif". Most GIF posts do not mention
+        // GIF in their title or body, so /search silently excludes them.
+        // Filter the returned feed by the actual media URL below instead.
+        var apiPath = isPieFed ? "/api/alpha/post/list" : "/api/v3/post/list"
         var sort = isPieFed ? "Hot" : "TopAll"
         var url = "https://" + instance + apiPath +
-                  "?q=" + encodeURIComponent("gif") +
-                  "&type_=Posts&sort=" + sort +
+                  "?type_=All&sort=" + sort +
                   "&listing_type=All&limit=50&page=1"
         if (communityName !== "")
             url += "&community_name=" + encodeURIComponent(communityName)
