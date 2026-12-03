@@ -66,7 +66,7 @@ Item {
         if (!mediaPreferences)
             return false
         var host = String(value || "").trim().toLowerCase()
-        host = host.replace(/^https?:\\/\\//, "").replace(/\\/$/, "")
+        host = host.replace(/^https?:\/\//, "").replace(/\/$/, "")
         if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ||
                 host.indexOf(".") < 0 || host.indexOf("..") >= 0) {
             customFediverseInstanceError = "Enter a valid instance domain, e.g. example.social."
