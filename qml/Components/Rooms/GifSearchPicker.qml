@@ -3120,68 +3120,82 @@ Rectangle {
         spacing: units.gu(0.8)
 
         Row {
-            // Leave a little breathing room at the right edge so the close
-            // glyph and the search controls cannot be clipped by the panel.
+            // Keep the three navigation tabs in a fixed order and fixed
+            // positions. Only their selected styling changes with the view.
             width: parent.width - units.gu(0.5)
             height: units.gu(4)
+            spacing: units.gu(0.25)
+
             Text {
-                width: parent.width - recentButton.width - favouriteButton.width - closeButton.width - units.gu(1)
-                anchors.verticalCenter: parent.verticalCenter
-                text: picker.showingFavourites ? "Favourite GIFs"
-                     : (picker.showingRecent ? "Recently used GIFs"
-                        : (picker.showingPopular ? "Popular GIFs" : "Find a GIF"))
-                color: picker.pickerColor("emoji.primary_text", "white")
-                font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
-                font.bold: true
-                font.pixelSize: units.gu(1.8)
-            }
-            Text {
-                id: recentButton
-                width: units.gu(9)
+                id: searchTab
+                width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: (picker.showingRecent || picker.showingPopular)
-                      ? "Search" : "Recent (" + recentModel.count + ")"
-                color: picker.pickerColor("emoji.selected_text", "#FFFFFF")
-                font.pixelSize: units.gu(1.2)
-                horizontalAlignment: Text.AlignRight
+                text: "Search"
+                color: !picker.showingRecent && !picker.showingFavourites
+                       ? picker.pickerColor("emoji.accent", "#F0A45D")
+                       : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
+                font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
+                font.pixelSize: units.gu(1.4)
+                font.bold: !picker.showingRecent && !picker.showingFavourites
+                horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        if (picker.showingRecent || picker.showingPopular) {
-                            picker.showingRecent = false
-                            picker.showingFavourites = false
-                            picker.showingPopular = false
-                        } else {
-                            picker.showingRecent = true
-                            picker.showingFavourites = false
-                            picker.showingPopular = false
-                            picker.loadRecentGifs()
-                        }
+                        picker.showingRecent = false
+                        picker.showingFavourites = false
+                        picker.showingPopular = searchInput.text.trim().length === 0
+                        gifGrid.contentY = 0
+                        if (picker.showingPopular)
+                            picker.loadPopularGifs()
                     }
                 }
             }
             Text {
-                id: favouriteButton
-                width: units.gu(10)
+                id: favouriteTab
+                width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: picker.showingFavourites ? "Search"
-                      : "★ (" + favouriteModel.count + ")"
-                color: picker.pickerColor("emoji.selected_text", "#FFFFFF")
-                font.pixelSize: units.gu(1.2)
-                horizontalAlignment: Text.AlignRight
+                text: "Favourites"
+                color: picker.showingFavourites
+                       ? picker.pickerColor("emoji.accent", "#F0A45D")
+                       : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
+                font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
+                font.pixelSize: units.gu(1.4)
+                font.bold: picker.showingFavourites
+                horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        if (picker.showingFavourites) {
-                            picker.showingFavourites = false
-                        } else {
-                            picker.showingRecent = false
-                            picker.showingPopular = false
-                            picker.showingFavourites = true
-                            picker.loadFavouriteGifs()
-                        }
+                        picker.showingRecent = false
+                        picker.showingPopular = false
+                        picker.showingFavourites = true
+                        gifGrid.contentY = 0
+                        picker.loadFavouriteGifs()
+                    }
+                }
+            }
+            Text {
+                id: recentTab
+                width: (parent.width - closeButton.width - parent.spacing * 3) / 3
+                height: parent.height
+                text: "Recent"
+                color: picker.showingRecent
+                       ? picker.pickerColor("emoji.accent", "#F0A45D")
+                       : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
+                font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
+                font.pixelSize: units.gu(1.4)
+                font.bold: picker.showingRecent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        picker.showingRecent = true
+                        picker.showingFavourites = false
+                        picker.showingPopular = false
+                        gifGrid.contentY = 0
+                        picker.loadRecentGifs()
                     }
                 }
             }
