@@ -2841,6 +2841,8 @@ Item {
                                             collapsed: model.msgtype === "m.room.event"
 
                                             width: messageList.width
+                                            imageInViewport: messageDelegate.y + messageDelegate.height > messageList.contentY &&
+                                                messageDelegate.y < messageList.contentY + messageList.height
                                             selectionId: messageDelegate.messageSelectionId
                                             actionTrayVisible: root.openMessageActionsId !== "" && root.openMessageActionsId === messageDelegate.messageSelectionId
                                             tapSelectionAllowed: root.selectedMessageEventId === "" || root.selectedMessageEventId === messageDelegate.messageSelectionId
