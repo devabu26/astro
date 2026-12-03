@@ -1553,8 +1553,13 @@ Rectangle {
                 "adult": item.adult,
                 "explicit": item.explicit,
                 "mature": item.mature,
-                "content_warning": item.content_warning || item.spoiler_text || "",
-                "nsfwMetadata": item.nsfwMetadata || item.safety || "",
+                "content_warning": item.content_warning || item.spoiler_text ||
+                                  item.contentWarning || item.warning || "",
+                "nsfwMetadata": [
+                    item.nsfwMetadata, item.safety, item.collection,
+                    item.category, item.identifier, item.subject, item.keywords,
+                    item.creator, item.source, item.mediatype
+                ],
                 "attribution": attribution,
                 "license": licenseName,
                 "licenseUrl": licenseUrl,
@@ -1625,6 +1630,7 @@ Rectangle {
                 "title": String(item.url_text || "GeoCities GIF"),
                 "description": String(item.page || ""),
                 "tags": "",
+                "nsfwMetadata": [item.url_text, item.page, item.gif],
                 "attribution": "GifCities / Internet Archive. Archived from GeoCities. Original page: " +
                                (sourcePage !== "" ? sourcePage : "not supplied") +
                                ". Copyright and reuse licence may vary.",
@@ -1687,29 +1693,98 @@ Rectangle {
                flag === "nsfw" || flag === "adult" || flag === "explicit"
     }
 
+    // Curated adult-content vocabulary. The upstream community list is a
+    // useful source of candidates, but also contains profanity, slurs and
+    // ambiguous words; those are intentionally excluded from this filter.
+    // Match normalised whole words/phrases, never arbitrary substrings.
+    readonly property var explicitNsfwTerms: [
+        "nsfw", "not safe for work", "porn", "porno", "pornography",
+        "pornographic", "hentai", "rule 34", "rule34", "xxx", "x rated",
+        "x-rated", "adult content", "adult video", "adult videos",
+        "adult entertainment", "adult film", "adult films", "adult material",
+        "explicit content", "sexually explicit", "sexual content",
+        "sexual activity", "sexual acts", "sex scene", "sex scenes",
+        "sex tape", "sex video", "sex videos", "onlyfans", "pornhub",
+        "xvideos", "xnxx", "redtube", "brazzers", "camgirl", "camsite",
+        "webcam sex", "phone sex", "cybersex", "masturbation",
+        "masturbate", "masturbating", "masturbated", "cumshot", "cum shots",
+        "blowjob", "blow job", "handjob", "hand job", "anal sex",
+        "gangbang", "gang bang", "threesome", "threeway", "orgy",
+        "orgies", "bukkake", "deep throat", "deepthroat", "fisting",
+        "fist fucking", "cunnilingus", "fellatio", "ejaculation",
+        "ejaculating", "semen", "genital exposure", "genitalia exposed",
+        "upskirt", "underage sexual", "child sexual abuse",
+        "child pornography", "bestiality", "zoophilia"
+    ]
+    readonly property var contextualNsfwTerms: [
+        "nude", "nudes", "nudity", "naked", "topless", "erotic",
+        "erotica", "erotism", "fetish", "fetishes", "bdsm", "bondage",
+        "dominatrix", "lingerie", "stripper", "stripping", "striptease",
+        "voyeur", "voyeurism", "penis", "vagina", "vulva", "genitals",
+        "genital", "nipples", "nipple", "breasts", "breast", "areola",
+        "buttocks", "anus", "anal", "pubic", "pubes", "sexualised",
+        "sexualized", "shemale", "futanari", "incest", "prostitute",
+        "prostitution", "escort service"
+    ]
+
+    function metadataContainsTerm(text, term) {
+        var haystack = " " + normaliseSearchText(text) + " "
+        var needle = " " + normaliseSearchText(term) + " "
+        return needle !== "  " && haystack.indexOf(needle) >= 0
+    }
+
+    function containsAnyNsfwTerm(text, terms) {
+        for (var i = 0; i < terms.length; ++i) {
+            if (metadataContainsTerm(text, terms[i]))
+                return true
+        }
+        return false
+    }
+
+    function countContextualNsfwTerms(text) {
+        var matches = 0
+        for (var i = 0; i < contextualNsfwTerms.length; ++i) {
+            if (metadataContainsTerm(text, contextualNsfwTerms[i]))
+                matches++
+        }
+        return matches
+    }
+
     function containsNsfwMetadata(value) {
         var text = normaliseSearchText(searchMetadataText(value))
         if (text === "")
             return false
-        // Deliberately conservative: false positives are preferable to
-        // exposing explicit material while the opt-in is disabled.
-        return /\\b(nsfw|not safe for work|porn|pornography|hentai|erotic|erotica|nudity|nude|nudes|naked|topless|xxx|sex|sexual|fetish|bdsm|adult|18 plus|explicit|uncensored|genitals?|masturbat\\w*|blow ?job|anal sex|stripper|striptease|prostitut\\w*)\\b/.test(text)
+        if (containsAnyNsfwTerm(text, explicitNsfwTerms))
+            return true
+
+        // Single ambiguous words (e.g. "breast", "nude" or "lingerie")
+        // are not enough. Require multiple independent adult-context terms.
+        return countContextualNsfwTerms(text) >= 2
     }
 
     function resultIsNsfw(item) {
         if (!item)
             return false
-        if (hasNsfwFlag(item.nsfw) || hasNsfwFlag(item.sensitive) ||
-                hasNsfwFlag(item.is_sensitive) || hasNsfwFlag(item.adult) ||
+
+        // Explicit provider classifications always take precedence.
+        if (hasNsfwFlag(item.nsfw) || hasNsfwFlag(item.is_nsfw) ||
+                hasNsfwFlag(item.sensitive) || hasNsfwFlag(item.is_sensitive) ||
+                hasNsfwFlag(item.adult) || hasNsfwFlag(item.is_adult) ||
                 hasNsfwFlag(item.explicit) || hasNsfwFlag(item.mature))
             return true
-        if (String(item.content_warning || item.spoiler_text || "").trim() !== "")
+
+        // A content warning is not inherently adult. Inspect its wording
+        // instead of rejecting every spoiler, violence or general warning.
+        var warning = [item.content_warning, item.spoiler_text,
+                       item.contentWarning, item.warning]
+        if (containsNsfwMetadata(warning))
             return true
 
         var metadata = [
-            item.title, item.rankTitle, item.description, item.tags,
-            item.subject, item.keywords, item.collection, item.category,
-            item.identifier, item.nsfwMetadata, currentSearchQuery
+            item.title, item.rankTitle, item.description, item.caption,
+            item.tags, item.subject, item.keywords, item.collection,
+            item.category, item.identifier, item.nsfwMetadata,
+            item.source, item.creator, item.pageUrl, item.url
         ]
         return containsNsfwMetadata(metadata)
     }
@@ -1883,13 +1958,19 @@ Rectangle {
                     // the central safety gate can identify adult collections.
                     "nsfwMetadata": [
                         doc.identifier, doc.title, doc.description, doc.subject,
-                        doc.collection, itemMeta.identifier, itemMeta.title,
+                        doc.collection, doc.creator, doc.contributor, doc.mediatype,
+                        doc.rights, itemMeta.identifier, itemMeta.title,
                         itemMeta.description, itemMeta.subject, itemMeta.collection,
-                        itemMeta.keywords, itemMeta.category, fileName
+                        itemMeta.keywords, itemMeta.category, itemMeta.creator,
+                        itemMeta.contributor, itemMeta.mediatype, itemMeta.rights,
+                        fileName, format, mimeType
                     ],
                     "nsfw": doc.nsfw || itemMeta.nsfw,
+                    "is_nsfw": doc.is_nsfw || itemMeta.is_nsfw,
                     "sensitive": doc.sensitive || itemMeta.sensitive,
+                    "is_sensitive": doc.is_sensitive || itemMeta.is_sensitive,
                     "adult": doc.adult || itemMeta.adult,
+                    "is_adult": doc.is_adult || itemMeta.is_adult,
                     "explicit": doc.explicit || itemMeta.explicit,
                     "mature": doc.mature || itemMeta.mature,
                     "attribution": attribution,
