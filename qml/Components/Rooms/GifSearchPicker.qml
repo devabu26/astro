@@ -789,8 +789,10 @@ Rectangle {
         gifSelected(item.url, item.title, item.attribution, item.mediaKind || "gif")
     }
 
-    width: Math.min(units.gu(42), parent ? parent.width - units.gu(2) : units.gu(42))
-    height: Math.min(units.gu(43), parent ? parent.height - units.gu(2) : units.gu(43))
+    // The picker and its selected-media viewer should use most of the
+    // available phone display instead of opening as a narrow, short panel.
+    width: Math.min(units.gu(72), parent ? parent.width - units.gu(2) : units.gu(72))
+    height: Math.min(units.gu(65), parent ? parent.height - units.gu(2) : units.gu(65))
     radius: units.gu(2)
     color: pickerColor("emoji.panel_background", "#1E303D")
     border.width: 1
@@ -3869,10 +3871,9 @@ Rectangle {
                 }
                 Item {
                     width: parent.width
-                    // Give the selected media most of the viewer's height.
-                    // The previous 25gu reservation left GIFs looking like
-                    // small thumbnails above the send controls.
-                    height: Math.max(units.gu(12), parent.height - units.gu(14))
+                    // Reserve enough room for the title, action buttons and
+                    // provider label while giving the media a large display.
+                    height: Math.max(units.gu(12), parent.height - units.gu(20))
                     AnimatedImage {
                         property bool previewReady: false
                         anchors.fill: parent
