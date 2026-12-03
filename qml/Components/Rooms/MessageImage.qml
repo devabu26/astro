@@ -6,6 +6,7 @@ Item {
 
     property string source: ""
     property real imageHeightLimit: units.gu(40)
+    property bool inViewport: true
 
     signal imageClicked(string imageUrl)
     signal swipeStarted()
@@ -26,7 +27,7 @@ Item {
 
                 anchors.fill: parent
                 source: root.source
-                playing: Qt.application.state === Qt.ApplicationActive
+                playing: Qt.application.state === Qt.ApplicationActive && root.inViewport
                 // Restart finite-loop remote GIFs while they remain displayed.
                 onCurrentFrameChanged: {
                     if (status === AnimatedImage.Ready &&
