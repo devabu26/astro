@@ -255,7 +255,14 @@ Item {
                             : parent.height
 
                     source: root.imageUrl
-                playing: true
+                    playing: true
+                    // Restart finite-loop remote GIFs in the full-screen viewer.
+                    onCurrentFrameChanged: {
+                        if (status === AnimatedImage.Ready &&
+                                frameCount > 1 &&
+                                currentFrame >= frameCount - 1)
+                            currentFrame = 0
+                    }
                     fillMode: Image.PreserveAspectFit
                     asynchronous: true
                     cache: true
