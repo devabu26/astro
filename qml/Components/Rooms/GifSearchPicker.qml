@@ -3602,6 +3602,29 @@ Rectangle {
                         }
                     }
                 }
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(5)
+                    radius: units.gu(1)
+                    color: picker.pickerColor("emoji.selected_background", "#315F78")
+                    Text {
+                        anchors.centerIn: parent
+                        text: "Send video"
+                        color: "white"
+                        font.bold: true
+                        font.pixelSize: units.gu(1.5)
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (picker.selectedVideo) {
+                                var itemToSend = picker.selectedVideo
+                                picker.selectGif(itemToSend)
+                                picker.closeVideoPreview()
+                            }
+                        }
+                    }
+                }
                 Text {
                     width: parent.width
                     visible: picker.selectedVideo !== null
