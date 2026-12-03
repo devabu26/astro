@@ -255,7 +255,8 @@ Item {
                             : parent.height
 
                     source: root.imageUrl
-                    playing: true
+                    playing: root.opened &&
+                             Qt.application.state === Qt.ApplicationActive
                     // Restart finite-loop remote GIFs in the full-screen viewer.
                     onCurrentFrameChanged: {
                         if (status === AnimatedImage.Ready &&
