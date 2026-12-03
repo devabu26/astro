@@ -117,6 +117,12 @@ Item {
             messageComposer.attachmentBusy || root.attachmentBatchActive)
             return
         root.composerEmojiPickerVisible = false
+
+        // GIF picker playback is resource-intensive. Suspend every RoomView
+        // video (including fullscreen playback) before the picker creates its
+        // own preview player. Playback intentionally stays paused after close.
+        root.stopSharedVideo()
+
         root.composerGifPickerVisible = true
         messageComposer.dismissKeyboard()
     }
@@ -808,6 +814,11 @@ Item {
     }
 
     function playMessageVideo(requestKey, fileUrl, outputHost, owner) {
+        if (root.composerGifPickerVisible) {
+            root.stopSharedVideo()
+            return
+        }
+
         if (!requestKey || !fileUrl || !outputHost || !owner)
             return
 
