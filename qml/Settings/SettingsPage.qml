@@ -930,6 +930,7 @@ Item {
                                         { key: "gifOpenverseEnabled", name: "Openverse", detail: "Searches openly licensed images and GIFs." },
                                         { key: "gifCitiesEnabled", name: "GifCities", detail: "Archived GeoCities GIFs; reuse rights may vary." },
                                         { key: "gifFediverseEnabled", name: "Fediverse (Mastodon, Lemmy, PieFed)", detail: "Public GIF posts from Mastodon, Lemmy and PieFed instances." },
+                                        { key: "gifPixelfedEnabled", name: "Pixelfed", detail: "Discover GIFs and animated media from public Pixelfed hashtag feeds." },
                                         { key: "gifFediverseNsfwEnabled", name: "Provide NSFW GIFs", detail: "Include Fediverse posts marked sensitive or carrying a content warning. Disabled by default." }
                                     ]
                                     delegate: Rectangle {
