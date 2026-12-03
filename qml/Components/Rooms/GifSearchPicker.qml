@@ -910,8 +910,8 @@ Rectangle {
     }
 
     // Keep Wikimedia's thumbnail host from receiving a burst of requests.
-    // Only the first two Wikimedia results in the active preview window are
-    // allowed to load; scrolling naturally advances the window to later items.
+    // Allow up to four Wikimedia results in the active preview window; scrolling
+    // naturally advances the window to later items.
     function wikimediaPreviewAllowed(index) {
         var model = showingFavourites ? favouriteModel
                    : (showingRecent ? recentModel : resultsModel)
@@ -921,7 +921,7 @@ Rectangle {
             if (String(model.get(i).provider || "") === "Wikimedia Commons")
                 preceding++
         }
-        return preceding < 2
+        return preceding < 4
     }
 
     function rememberFailedPreviewUrl(url, provider, reason) {
@@ -1299,6 +1299,10 @@ Rectangle {
                 resolved.previewUrl = info.thumburl || ""
                 resolved.pageUrl = pageUrl
                 resolved.source = "Wikimedia Commons"
+                console.log("[AstroGIF] Wikimedia preview metadata:",
+                            "thumbnail", resolved.previewUrl !== "" ? "available" : "missing",
+                            "mime", info.mime, "size", info.width, "x", info.height,
+                            pageUrl)
                 picker.appendResults({ "results": [resolved] }, sourceName)
                 console.log("[AstroGIF] Resolved Wikimedia GIF:", pageUrl,
                             "->", info.url)
@@ -1346,9 +1350,14 @@ Rectangle {
                 item.thumbnailUrl || item.thumbnail_url ||
                 item.thumbnail || item.smallThumbnail ||
                 item.thumb || item.image)
+            if (isWikimedia) {
+                console.log("[AstroGIF] Wikimedia search result:",
+                            "thumbnail", previewUrl !== "" ? "available" : "missing",
+                            "media", gifUrl)
+            }
             // Never synthesize an Openverse /thumb/ URL. Use the thumbnail
-            // URL returned by the API; if it is absent, show the tile without
-            // a preview rather than making a request that may fail or retry.
+            // URL returned by the API; Wikimedia can use a bounded original-file
+            // fallback only after its animated preview fails.
             if (gifUrl === "")
                 continue
             // A direct media URL is a valid static first-frame fallback.
@@ -3160,6 +3169,7 @@ Rectangle {
                 id: gifResult
                 property bool animatedPreviewFailed: false
                 property bool thumbnailFailed: false
+                property bool wikimediaOriginalFallback: false
                 property string mediaUrlForTile: String(url || "")
                 property string previewProvider: String(provider || "")
                 // Prefer provider-supplied posters for every source, including
@@ -3172,12 +3182,14 @@ Rectangle {
                 property string previewUrlForTile:
                     String(preview ||
                         (previewProvider === "Wikimedia Commons"
-                         ? "" : mediaUrlForTile))
+                         ? (wikimediaOriginalFallback ? mediaUrlForTile : "")
+                         : mediaUrlForTile))
                 // Reset fallback state if a delegate is reused for another item.
                 onPreviewUrlForTileChanged: thumbnailFailed = false
                 onMediaUrlForTileChanged: {
                     thumbnailFailed = false
                     animatedPreviewFailed = false
+                    wikimediaOriginalFallback = false
                 }
                 // Keep a rolling window of eight preview tiles (four rows
                 // in this two-column grid). It starts one row before the first
@@ -3307,6 +3319,17 @@ Rectangle {
                                 } else if (status === AnimatedImage.Error) {
                                     previewReady = false
                                     gifResult.animatedPreviewFailed = true
+                                    // Commons thumbnails are sometimes absent or
+                                    // unavailable. Only after the animated load
+                                    // fails, allow this already window-limited tile
+                                    // one static attempt using the original file.
+                                    if (gifResult.previewProvider === "Wikimedia Commons" &&
+                                            !gifResult.wikimediaOriginalFallback &&
+                                            !picker.previewUrlFailed(gifResult.mediaUrlForTile)) {
+                                        gifResult.wikimediaOriginalFallback = true
+                                        console.warn("[AstroGIF] Wikimedia animated preview failed; trying one bounded original-file poster:",
+                                                     gifResult.mediaUrlForTile)
+                                    }
                                     // Do not poison the static-preview URL
                                     // cache: Image may already have loaded and
                                     // should remain visible as the fallback.
