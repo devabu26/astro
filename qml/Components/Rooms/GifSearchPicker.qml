@@ -247,7 +247,9 @@ Rectangle {
         // GIF in their title or body, so /search silently excludes them.
         // Filter the returned feed by the actual media URL below instead.
         var apiPath = isPieFed ? "/api/alpha/post/list" : "/api/v3/post/list"
-        var sort = isPieFed ? "Hot" : "TopAll"
+        // Use the same hot feed for both APIs; TopAll has inconsistent
+        // coverage across instances and often buries recent GIF posts.
+        var sort = "Hot"
         var url = "https://" + instance + apiPath +
                   "?type_=All&sort=" + sort +
                   "&listing_type=All&limit=50&page=1"
@@ -276,15 +278,29 @@ Rectangle {
                                     mediaPreferences.gifFediverseNsfwEnabled !== true)
                                 continue
                         }
-                        var mediaUrl = normaliseMediaUrl(post.url || "")
+                        var embed = post.embed || post.embed_description || {}
+                        var mediaUrl = normaliseMediaUrl(
+                            post.url || embed.url || embed.video_url || "")
                         var mime = String(post.url_content_type ||
-                                          post.content_type || "").toLowerCase()
+                                          post.content_type ||
+                                          embed.content_type ||
+                                          entry.url_content_type || "").toLowerCase()
+                        if (mime.indexOf(";") >= 0)
+                            mime = mime.split(";")[0].trim()
                         if (mediaUrl === "" ||
                                 (!/\.gif(?:[?#].*)?$/i.test(mediaUrl) &&
-                                 mime.indexOf("image/gif") !== 0))
+                                 mime !== "image/gif"))
                             continue
-                        var score = Number(post.upvotes || post.score || 0) +
-                                    Number(post.comments || post.comments_count || 0)
+
+                        // Lemmy/PieFed engagement lives in post_view.counts,
+                        // not on the nested post object. Read both shapes so
+                        // Threadiverse candidates compete fairly with Mastodon.
+                        var counts = entry.counts || post.counts || {}
+                        var upvotes = Number(counts.upvotes || post.upvotes || 0)
+                        var comments = Number(counts.comments || post.comments ||
+                                              post.comments_count || 0)
+                        var score = Number(counts.score || post.score || 0)
+                        score = Math.max(score, upvotes) + comments
                         var duplicate = false
                         for (var n = 0; n < popularCandidates.length; ++n) {
                             if (popularCandidates[n].url === mediaUrl) {
@@ -443,10 +459,39 @@ Rectangle {
         ranked.sort(function(a, b) {
             return Number(b.popularity || 0) - Number(a.popularity || 0)
         })
+
+        // Guarantee Threadiverse representation when usable Lemmy/PieFed
+        // candidates exist. A Mastodon-heavy feed previously filled all ten
+        // slots because Threadiverse scores were read from the wrong object.
+        var selected = []
+        var selectedUrls = ({})
+        var preferredProviders = ["Lemmy", "PieFed"]
+        for (var providerIndex = 0;
+             providerIndex < preferredProviders.length; ++providerIndex) {
+            var preferred = preferredProviders[providerIndex]
+            for (var preferredIndex = 0;
+                 preferredIndex < ranked.length; ++preferredIndex) {
+                var preferredItem = ranked[preferredIndex]
+                if (preferredItem.provider !== preferred ||
+                        selectedUrls[preferredItem.url])
+                    continue
+                selected.push(preferredItem)
+                selectedUrls[preferredItem.url] = true
+                break
+            }
+        }
+        for (var i = 0; i < ranked.length && selected.length < 10; ++i) {
+            var candidate = ranked[i]
+            if (selectedUrls[candidate.url])
+                continue
+            selected.push(candidate)
+            selectedUrls[candidate.url] = true
+        }
+
         resultsModel.clear()
         allResultsModel.clear()
-        for (var i = 0; i < Math.min(10, ranked.length); ++i) {
-            var item = ranked[i]
+        for (var j = 0; j < selected.length; ++j) {
+            var item = selected[j]
             delete item.popularity
             resultsModel.append(item)
             allResultsModel.append(item)
@@ -456,8 +501,12 @@ Rectangle {
         if (ranked.length === 0)
             errorText = "No trending GIFs are available right now. Try searching instead."
         console.log("[AstroGIF] Loaded", resultsModel.count,
-                    "popular Fediverse GIFs from", popularCandidates.length,
-                    "unique candidates across trending, public and hashtag timelines")
+                    "popular GIFs from", popularCandidates.length,
+                    "unique candidates; Lemmy:",
+                    preferredProviders.length > 0 &&
+                    selected.some(function(entry) { return entry.provider === "Lemmy" }),
+                    "PieFed:",
+                    selected.some(function(entry) { return entry.provider === "PieFed" }))
     }
 
     function loadRecentGifs() {
