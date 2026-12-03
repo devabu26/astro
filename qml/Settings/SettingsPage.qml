@@ -127,7 +127,8 @@ Item {
         }
         var values = customThreadiverseInstances(kind)
         var defaults = kind === "piefed"
-                ? ["piefed.social"] : ["lemmy.world"]
+                ? ["piefed.social", "piefed.world", "piefed.zip"]
+                : ["lemmy.world", "sh.itjust.works", "lemmy.zip"]
         if (defaults.indexOf(host) >= 0 || values.indexOf(host) >= 0) {
             customThreadiverseInstanceError = "That instance is already included."
             return false
@@ -1452,7 +1453,11 @@ Item {
                                         { key: "gifFediverseMemesEnabled", name: "Memes", detail: "!memes — meme images and GIFs." },
                                         { key: "gifFediverseShitpostsEnabled", name: "Shitposts", detail: "!lemmyshitpost — humorous and reaction content." },
                                         { key: "gifFediverseMicroblogMemesEnabled", name: "Microblog Memes", detail: "!microblogmemes — memes and short-form internet humour." },
-                                        { key: "gifFediverseFunnyEnabled", name: "Funny", detail: "!funny — broader humorous posts and GIFs." }
+                                        { key: "gifFediverseFunnyEnabled", name: "Funny", detail: "!funny — broader humorous posts and GIFs." },
+                                        { key: "gifFediverseComicStripsEnabled", name: "Comic Strips", detail: "!comicstrips — comics, panels and animated posts." },
+                                        { key: "gifFediverseHistoryMemesEnabled", name: "History Memes", detail: "!historymemes — historical humour and image posts." },
+                                        { key: "gifFediverseTenforwardEnabled", name: "Ten Forward", detail: "!tenforward — science-fiction and pop-culture humour." },
+                                        { key: "gifFediverseGreentextEnabled", name: "Greentext", detail: "!greentext — greentext stories and memes." }
                                     ]
                                     delegate: Rectangle {
                                         width: mediaContent.width
