@@ -2071,6 +2071,8 @@ Rectangle {
         // timeline, so this broadens the indexed/federated content we can see.
         // Keep the pool deliberately small to avoid flooding mobile networks.
         var instances = mastodonSearchInstances()
+        if (mediaPreferences && mediaPreferences.gifFediverseEnabled === false)
+            instances = instances.filter(function(host) { return host === "pixelfed.social" })
         // Anonymous status full-text search requires authentication on
         // Mastodon; public hashtag timelines are the supported no-login path.
         // Search original hashtags first, then singular/plural forms.
@@ -2478,7 +2480,8 @@ Rectangle {
                 } catch (linkHeaderError) {}
                 if (nextPageUrl !== "")
                     feedCursors[feedKey] = nextPageUrl
-                else if (statuses.length >= 20 && statuses[statuses.length - 1] && statuses[statuses.length - 1].id)
+                else if (instance !== "pixelfed.social" && statuses.length >= 20 &&
+                        statuses[statuses.length - 1] && statuses[statuses.length - 1].id)
                     feedCursors[feedKey] = String(statuses[statuses.length - 1].id)
                 else
                     delete feedCursors[feedKey]
@@ -2878,7 +2881,8 @@ Rectangle {
         // independently by addRankedResult(), so network response timing cannot
         // let a lower-priority source overtake Fediverse or GifCities.
         var sources = []
-        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false)
+        if (!mediaPreferences || mediaPreferences.gifFediverseEnabled !== false ||
+                mediaPreferences.gifPixelfedEnabled !== false)
             sources.push("Fediverse")
         if (!mediaPreferences || mediaPreferences.gifCitiesEnabled !== false)
             sources.push("GifCities")
@@ -3541,7 +3545,7 @@ Rectangle {
                 }
                 Item {
                     width: parent.width
-                    height: Math.max(units.gu(8), parent.height - units.gu(21))
+                    height: Math.max(units.gu(8), parent.height - units.gu(24))
                     Image {
                         anchors.fill: parent
                         source: picker.selectedVideo ? String(picker.selectedVideo.preview || "") : ""
@@ -3568,6 +3572,7 @@ Rectangle {
                                     onStatusChanged: {
                                         if (status === MediaPlayer.LoadedMedia) {
                                             picker.videoPlaybackError = ""
+                                            play()
                                         } else if (status === MediaPlayer.InvalidMedia)
                                             picker.videoPlaybackError = "This video could not be opened."
                                     }
