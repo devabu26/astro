@@ -55,6 +55,17 @@ Rectangle {
     property int previewWindowStart: Math.max(0,
         Math.floor(gifGrid.contentY / Math.max(1, gifGrid.cellHeight)) * 2 - 2)
 
+    // The media viewer writes favourites while this picker is hidden. Reload
+    // the shared Settings value whenever the picker returns to the foreground.
+    onVisibleChanged: {
+        if (visible) {
+            loadFavouriteGifs()
+            gifGrid.contentY = 0
+        }
+    }
+    onShowingFavouritesChanged: gifGrid.contentY = 0
+    onShowingRecentChanged: gifGrid.contentY = 0
+
     // Keep the complete ranked result set separate from the small model bound
     // to GridView. Delegates (and their images/decoders) are created only for
     // the first page until the user scrolls to the end.
@@ -676,7 +687,8 @@ Rectangle {
     // Only the first two Wikimedia results in the active preview window are
     // allowed to load; scrolling naturally advances the window to later items.
     function wikimediaPreviewAllowed(index) {
-        var model = showingRecent ? recentModel : resultsModel
+        var model = showingFavourites ? favouriteModel
+                   : (showingRecent ? recentModel : resultsModel)
         var start = previewWindowStart
         var preceding = 0
         for (var i = start; i < index && i < model.count; ++i) {
@@ -2850,6 +2862,15 @@ Rectangle {
                             cache: false
                             playing: gifResult.previewActive && status === AnimatedImage.Ready
                             visible: gifResult.previewActive && previewReady
+                            // AnimatedImage on the Ubuntu Touch Qt build does
+                            // not expose the loops property. Restart at the last
+                            // decoded frame so previews repeat without relying
+                            // on that unsupported property.
+                            onCurrentFrameChanged: {
+                                if (playing && frameCount > 1 &&
+                                        currentFrame >= frameCount - 1)
+                                    currentFrame = 0
+                            }
                             onStatusChanged: {
                                 if (status === AnimatedImage.Ready) {
                                     previewReady = true
