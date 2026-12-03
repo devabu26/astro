@@ -2457,7 +2457,7 @@ Rectangle {
                 var nextPageUrl = ""
                 try {
                     var linkHeader = String(xhr.getResponseHeader("Link") || "")
-                    var nextLinkMatch = /<([^>]+)>;\\s*rel="?next"?/i.exec(linkHeader)
+                    var nextLinkMatch = /<([^>]+)>;\s*rel="?next"?/i.exec(linkHeader)
                     if (nextLinkMatch &&
                             nextLinkMatch[1].indexOf("https://" + instance + "/") === 0)
                         nextPageUrl = nextLinkMatch[1]
