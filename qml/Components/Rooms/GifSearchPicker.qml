@@ -3013,22 +3013,15 @@ Rectangle {
                             id: gifPreview
                             property bool previewReady: false
                             anchors.fill: parent
-                            // Start animation only after its static preview has
-                            // loaded. This gives the tile an immediate first frame,
-                            // while allowing direct GIF URLs from Openverse and
-                            // Wikimedia to animate too. GIFV/MP4-backed posts remain
-                            // static here to avoid creating MediaHub sessions.
-                            // Prefer to let the static poster finish first,
-                            // but do not let a missing or broken thumbnail block a
-                            // valid animated source. This matters especially for
-                            // providers whose poster URL is optional or unreliable.
-                            property bool posterSettled:
-                                stillPreview.status === Image.Ready ||
-                                stillPreview.status === Image.Error ||
-                                (stillPreview.status === Image.Null &&
-                                 stillPreview.source === "")
+                            // Load the original GIF as soon as its tile enters
+                            // the bounded preview window. Do not wait for the
+                            // provider thumbnail: some website thumbnail endpoints
+                            // remain in Loading state indefinitely, which otherwise
+                            // prevents the actual animation from ever starting.
+                            // The static poster remains visible until this renderer
+                            // is ready. GIFV/MP4-backed posts stay static here to
+                            // avoid creating MediaHub sessions.
                             source: gifResult.previewActive &&
-                                    posterSettled &&
                                     mediaKind !== "video" &&
                                     !gifResult.animatedPreviewFailed &&
                                     !picker.previewUrlFailed(gifResult.mediaUrlForTile)
