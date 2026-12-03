@@ -1769,23 +1769,27 @@ Rectangle {
     function requestInternetArchiveMetadata(doc, serial) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
+        var completed = false
+        function finishMetadata(reason) {
+            if (completed)
+                return
+            completed = true
+            if (reason !== "")
+                console.warn("[AstroGIF] Internet Archive metadata",
+                             reason + ":", doc.identifier)
+            picker.finishInternetArchiveMetadata(serial, doc, xhr)
+        }
         xhr.open("GET", "https://archive.org/metadata/" +
                        encodeURIComponent(doc.identifier))
         xhr.timeout = 15000
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
-            picker.finishInternetArchiveMetadata(serial, doc, xhr)
+            if (xhr.readyState === XMLHttpRequest.DONE)
+                finishMetadata("")
         }
-        xhr.ontimeout = function() {
-            console.warn("[AstroGIF] Internet Archive metadata timed out:",
-                         doc.identifier)
-        }
-        xhr.onerror = function() {
-            console.warn("[AstroGIF] Internet Archive metadata network error:",
-                         doc.identifier, "HTTP", xhr.status)
-        }
+        xhr.ontimeout = function() { finishMetadata("timed out") }
+        xhr.onerror = function() { finishMetadata("network error") }
+        xhr.onabort = function() { finishMetadata("aborted") }
         xhr.send()
     }
 
