@@ -3938,65 +3938,116 @@ Rectangle {
                                 String(picker.selectedMedia.mediaKind || "") === "video"
                         sourceComponent: Component {
                             Item {
-                                property alias mediaPlayer: videoPlayer
-                                MediaPlayer {
-                                    id: videoPlayer
-                                    source: picker.selectedMedia && String(picker.selectedMedia.mediaKind || "") === "video"
-                                             ? String(picker.selectedMedia.url || "") : ""
-                                    // Avoid Qt Multimedia's end-of-stream loop restart,
-                                    // which can briefly blank/flicker the VideoOutput.
-                                    // Seek just before EOS so the decoder remains active.
-                                    autoPlay: true
-                                    muted: false
-                                    volume: 1.0
-                                    property bool loopSeekInProgress: false
-                                    // Non-seekable streams retain Qt's native looping.
-                                    loops: seekable ? 1 : MediaPlayer.Infinite
+                                id: videoPlayerHost
+                                property var activePlayer: null
+                                property string pendingLoopUrl: ""
 
-                                    function restartVideoLoop() {
-                                        if (loopSeekInProgress)
-                                            return
-                                        loopSeekInProgress = true
-                                        position = 0
-                                        play()
-                                        loopSeekInProgress = false
-                                    }
+                                // Keep one VideoOutput alive for the entire preview.
+                                // On Ubuntu Touch, media-hub tears down the video
+                                // sink at EndOfMedia. Replacing only the MediaPlayer
+                                // (rather than seeking/restarting it) avoids the
+                                // repeated decoder/sink reset that caused heavy flicker.
+                                Component {
+                                    id: gifPickerVideoPlayerComponent
+                                    MediaPlayer {
+                                        autoPlay: false
+                                        muted: false
+                                        volume: 1.0
 
-                                    onPositionChanged: {
-                                        // Qt5 emits position updates periodically; use
-                                        // a generous lead so we seek before the final
-                                        // frame/end-of-stream transition is rendered.
-                                        if (seekable && duration > 0 && position > 0 &&
-                                                position >= duration - 250) {
-                                            restartVideoLoop()
+                                        onStatusChanged: {
+                                            if (status === MediaPlayer.LoadedMedia) {
+                                                picker.videoPlaybackError = ""
+                                            } else if (status === MediaPlayer.EndOfMedia) {
+                                                videoPlayerHost.scheduleVideoLoop(this)
+                                            } else if (status === MediaPlayer.InvalidMedia) {
+                                                picker.videoPlaybackError = "This video could not be opened."
+                                            }
                                         }
-                                    }
 
-                                    onStatusChanged: {
-                                        if (status === MediaPlayer.LoadedMedia) {
-                                            picker.videoPlaybackError = ""
-                                        } else if (status === MediaPlayer.EndOfMedia) {
-                                            // Fallback for short clips or backends that
-                                            // do not report a position update in time.
-                                            if (seekable)
-                                                restartVideoLoop()
-                                        } else if (status === MediaPlayer.InvalidMedia) {
-                                            picker.videoPlaybackError = "This video could not be opened."
-                                        }
-                                    }
-                                    onError: {
-                                        if (error !== MediaPlayer.NoError) {
-                                            picker.videoPlaybackError = errorString || "Video playback failed."
-                                            console.warn("[AstroGIFVideo] Playback failed:", error, errorString, source)
+                                        onError: {
+                                            if (error !== MediaPlayer.NoError) {
+                                                picker.videoPlaybackError = errorString || "Video playback failed."
+                                                console.warn("[AstroGIFVideo] Playback failed:",
+                                                             error, errorString, source)
+                                            }
                                         }
                                     }
                                 }
+
+                                function scheduleVideoLoop(player) {
+                                    if (!player || player !== activePlayer)
+                                        return
+                                    pendingLoopUrl = String(player.source || "")
+                                    videoLoopTimer.stop()
+                                    videoLoopTimer.start()
+                                }
+
+                                function startVideo(url) {
+                                    if (!url)
+                                        return
+                                    var player = gifPickerVideoPlayerComponent.createObject(videoPlayerHost)
+                                    if (!player) {
+                                        picker.videoPlaybackError = "Could not start video playback."
+                                        return
+                                    }
+                                    activePlayer = player
+                                    videoOutput.source = player
+                                    player.source = url
+                                    player.play()
+                                }
+
+                                Timer {
+                                    id: videoLoopTimer
+                                    interval: 120
+                                    repeat: false
+                                    onTriggered: {
+                                        var url = videoPlayerHost.pendingLoopUrl
+                                        videoPlayerHost.pendingLoopUrl = ""
+                                        if (!url || !picker.videoPlaybackConfirmed ||
+                                                !picker.selectedMedia ||
+                                                String(picker.selectedMedia.url || "") !== url ||
+                                                String(picker.selectedMedia.mediaKind || "") !== "video")
+                                            return
+
+                                        // Preserve the VideoOutput while giving media-hub
+                                        // a fresh player/session for the next iteration.
+                                        var oldPlayer = videoPlayerHost.activePlayer
+                                        var newPlayer = gifPickerVideoPlayerComponent.createObject(videoPlayerHost)
+                                        if (!newPlayer) {
+                                            picker.videoPlaybackError = "Could not restart video playback."
+                                            return
+                                        }
+                                        videoPlayerHost.activePlayer = newPlayer
+                                        videoOutput.source = newPlayer
+                                        if (oldPlayer) {
+                                            oldPlayer.stop()
+                                            oldPlayer.destroy()
+                                        }
+                                        newPlayer.source = url
+                                        newPlayer.play()
+                                    }
+                                }
+
                                 VideoOutput {
+                                    id: videoOutput
                                     anchors.fill: parent
-                                    source: videoPlayer
+                                    source: videoPlayerHost.activePlayer
                                     fillMode: VideoOutput.PreserveAspectFit
                                 }
-                                Component.onDestruction: videoPlayer.stop()
+
+                                Component.onCompleted: {
+                                    startVideo(picker.selectedMedia
+                                               ? String(picker.selectedMedia.url || "") : "")
+                                }
+                                Component.onDestruction: {
+                                    videoLoopTimer.stop()
+                                    videoOutput.source = null
+                                    if (activePlayer) {
+                                        activePlayer.stop()
+                                        activePlayer.destroy()
+                                        activePlayer = null
+                                    }
+                                }
                             }
                         }
                         // Video starts automatically when its preview opens.
