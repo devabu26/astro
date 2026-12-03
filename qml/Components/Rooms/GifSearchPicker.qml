@@ -268,7 +268,10 @@ Rectangle {
             communities.push("greentext")
         var threadiverseInstances = mediaPreferences && mediaPreferences.gifFediverseEnabled === false
             ? [] : picker.allThreadiverseSearchInstances()
-        var threadiverseRequests = threadiverseInstances.length * (communities.length + 1)
+        // Fetch each instance's general feed, but distribute focused
+        // community lookups across instances to keep request volume bounded.
+        var threadiverseRequests = threadiverseInstances.length +
+                                   communities.length
         popularPendingRequests = instances.length * endpoints.length +
                                  threadiverseRequests
         var serial = ++requestSerial
@@ -281,14 +284,16 @@ Rectangle {
             var threadiverseIsPieFed = threadiverseInstances[t].isPieFed
             requestPopularThreadiverse(threadiverseHost, "", serial,
                                        threadiverseIsPieFed)
-            for (var communityIndex = 0;
-                 communityIndex < communities.length; ++communityIndex) {
-                // PieFed community_name is a local community slug;
-                // the Lemmy-style name@instance form is not appropriate here.
-                var communityAddress = communities[communityIndex]
-                requestPopularThreadiverse(threadiverseHost, communityAddress,
-                                            serial, threadiverseIsPieFed)
-            }
+        }
+        for (var communityIndex = 0;
+             communityIndex < communities.length &&
+             threadiverseInstances.length > 0; ++communityIndex) {
+            var communityTarget = threadiverseInstances[
+                communityIndex % threadiverseInstances.length]
+            // PieFed uses the local community slug in community_name.
+            requestPopularThreadiverse(communityTarget.host,
+                                       communities[communityIndex], serial,
+                                       communityTarget.isPieFed)
         }
     }
 
@@ -2180,13 +2185,12 @@ Rectangle {
         var threadiverseInstances = mediaPreferences && mediaPreferences.gifFediverseEnabled === false
             ? [] : allThreadiverseSearchInstances()
         var threadiverseVariants = threadiverseQueryVariants(query)
-        var threadiverseTargets = memeCommunities.length * threadiverseInstances.length
-        // The original query is also paginated; alternate inflections are
-        // one-page discovery passes and are merged/deduplicated with it.
+        // Search every configured instance for the query and its variants,
+        // then distribute community-focused lookups across those instances.
+        // This keeps adding instances/communities from multiplying requests.
         fediversePendingRequests = instances.length * tags.length +
-                                   threadiverseInstances.length +
-                                   (threadiverseVariants.length - 1) * threadiverseInstances.length +
-                                   threadiverseTargets
+                                   threadiverseInstances.length * threadiverseVariants.length +
+                                   memeCommunities.length
         fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
 
@@ -2205,15 +2209,18 @@ Rectangle {
                                             serial, target.host, 1, "", false,
                                             target.isPieFed)
             }
-            for (var communityIndex = 0;
-                 communityIndex < memeCommunities.length; ++communityIndex) {
-                var communityAddress = target.isPieFed
-                    ? memeCommunities[communityIndex] + "@lemmy.world"
-                    : memeCommunities[communityIndex]
-                requestThreadiverseInstance(query, serial, target.host, 1,
-                                            communityAddress, false,
-                                            target.isPieFed)
-            }
+        }
+        for (var communityIndex = 0;
+             communityIndex < memeCommunities.length &&
+             threadiverseInstances.length > 0; ++communityIndex) {
+            var communityTarget = threadiverseInstances[
+                communityIndex % threadiverseInstances.length]
+            var communityAddress = communityTarget.isPieFed
+                ? memeCommunities[communityIndex] + "@lemmy.world"
+                : memeCommunities[communityIndex]
+            requestThreadiverseInstance(query, serial, communityTarget.host, 1,
+                                        communityAddress, false,
+                                        communityTarget.isPieFed)
         }
     }
 
