@@ -1324,6 +1324,14 @@ Rectangle {
     }
 
     function addRankedResult(item) {
+        // Enforce the same opt-in safety gate for every source and every page.
+        // This catches Internet Archive metadata that lacks an NSFW flag.
+        if (!nsfwResultsEnabled() && resultIsNsfw(item)) {
+            console.log("[AstroGIF] Rejected likely NSFW result while opt-in is off:",
+                        item.provider, item.title || item.rankTitle || "")
+            return false
+        }
+
         // ListModel roles must be defined consistently for every provider.
         item.rankTitle = String(item.rankTitle || item.title || "")
         var score = relevanceScore(currentSearchQuery,
@@ -1539,6 +1547,14 @@ Rectangle {
                 "title": title,
                 "description": description,
                 "tags": archiveFieldText(tags),
+                "nsfw": item.nsfw,
+                "sensitive": item.sensitive,
+                "is_sensitive": item.is_sensitive,
+                "adult": item.adult,
+                "explicit": item.explicit,
+                "mature": item.mature,
+                "content_warning": item.content_warning || item.spoiler_text || "",
+                "nsfwMetadata": item.nsfwMetadata || item.safety || "",
                 "attribution": attribution,
                 "license": licenseName,
                 "licenseUrl": licenseUrl,
@@ -1652,6 +1668,50 @@ Rectangle {
 
     function archiveFieldText(value) {
         return searchMetadataText(value)
+    }
+
+    // One opt-in safety gate for every provider, not just Fediverse posts.
+    // Internet Archive often has no explicit NSFW boolean, so inspect its
+    // descriptive metadata as well as provider-supplied safety flags.
+    function nsfwResultsEnabled() {
+        return mediaPreferences &&
+               mediaPreferences.gifFediverseNsfwEnabled === true
+    }
+
+    function hasNsfwFlag(value) {
+        if (value === true || value === 1)
+            return true
+        var flag = String(value === undefined || value === null ? "" : value)
+                    .toLowerCase().trim()
+        return flag === "true" || flag === "yes" || flag === "1" ||
+               flag === "nsfw" || flag === "adult" || flag === "explicit"
+    }
+
+    function containsNsfwMetadata(value) {
+        var text = normaliseSearchText(searchMetadataText(value))
+        if (text === "")
+            return false
+        // Deliberately conservative: false positives are preferable to
+        // exposing explicit material while the opt-in is disabled.
+        return /\\b(nsfw|not safe for work|porn|pornography|hentai|erotic|erotica|nudity|nude|nudes|naked|topless|xxx|sex|sexual|fetish|bdsm|adult|18 plus|explicit|uncensored|genitals?|masturbat\\w*|blow ?job|anal sex|stripper|striptease|prostitut\\w*)\\b/.test(text)
+    }
+
+    function resultIsNsfw(item) {
+        if (!item)
+            return false
+        if (hasNsfwFlag(item.nsfw) || hasNsfwFlag(item.sensitive) ||
+                hasNsfwFlag(item.is_sensitive) || hasNsfwFlag(item.adult) ||
+                hasNsfwFlag(item.explicit) || hasNsfwFlag(item.mature))
+            return true
+        if (String(item.content_warning || item.spoiler_text || "").trim() !== "")
+            return true
+
+        var metadata = [
+            item.title, item.rankTitle, item.description, item.tags,
+            item.subject, item.keywords, item.collection, item.category,
+            item.identifier, item.nsfwMetadata, currentSearchQuery
+        ]
+        return containsNsfwMetadata(metadata)
     }
 
     function archiveIsTextItem(doc, itemMeta) {
@@ -1818,6 +1878,20 @@ Rectangle {
                     "rankTitle": itemTitle,
                     "description": itemDescription,
                     "tags": itemSubjects,
+                    // Archive records frequently omit a dedicated NSFW flag.
+                    // Include the full item-level taxonomy and file name so
+                    // the central safety gate can identify adult collections.
+                    "nsfwMetadata": [
+                        doc.identifier, doc.title, doc.description, doc.subject,
+                        doc.collection, itemMeta.identifier, itemMeta.title,
+                        itemMeta.description, itemMeta.subject, itemMeta.collection,
+                        itemMeta.keywords, itemMeta.category, fileName
+                    ],
+                    "nsfw": doc.nsfw || itemMeta.nsfw,
+                    "sensitive": doc.sensitive || itemMeta.sensitive,
+                    "adult": doc.adult || itemMeta.adult,
+                    "explicit": doc.explicit || itemMeta.explicit,
+                    "mature": doc.mature || itemMeta.mature,
                     "attribution": attribution,
                     "license": rights !== "" ? rights : "Rights unspecified",
                     "licenseUrl": licenseUrl,
@@ -2884,6 +2958,13 @@ Rectangle {
                         "name": item.title || "Animated GIF",
                         "description": item.description || "",
                         "tags": item.tags || [],
+                        "nsfw": item.nsfw,
+                        "sensitive": item.sensitive,
+                        "is_sensitive": item.is_sensitive,
+                        "adult": item.adult,
+                        "explicit": item.explicit,
+                        "mature": item.mature,
+                        "content_warning": item.content_warning || item.spoiler_text || "",
                         "source": "Openverse",
                         "provider": "Openverse",
                         "creator": creator !== "" ? { "name": creator } : null,
