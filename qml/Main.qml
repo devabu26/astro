@@ -51,6 +51,8 @@ MainView {
     property bool matrixAuthenticated: false
     property bool matrixRestoring: false
     property bool applicationWasBackgrounded: false
+    readonly property bool applicationActive:
+        Qt.application.state === Qt.ApplicationActive
     property bool matrixRoomsReady: false
     // Decorative effects stay paused until cached/network room population settles.
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
@@ -901,7 +903,8 @@ MainView {
         id: christmasPageSnow
         anchors.fill: parent
         z: 40
-        animationStyle: root.startupEffectsReady &&
+        animationStyle: root.applicationActive &&
+                        root.startupEffectsReady &&
                         astroThemeManager.themeId === "christmas" &&
                         !root.showingCallPage &&
                         !(root.matrixAuthenticated && chatPage.visible &&
@@ -918,7 +921,8 @@ MainView {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        active: root.startupEffectsReady &&
+        active: root.applicationActive &&
+                root.startupEffectsReady &&
                 astroThemeManager.themeId === "christmas" &&
                 !root.showingCallPage
         z: 49
@@ -928,7 +932,7 @@ MainView {
     // reserves matching margins so banners never cover controls.
     ThemeClickParticles {
         anchors.fill: parent
-        effect: root.startupEffectsReady
+        effect: root.applicationActive && root.startupEffectsReady
                 ? (astroThemeManager.values["interaction.click_particles"] || "none")
                 : "none"
         primaryColour: astroThemeManager.values["login.accent"] || "#C34E78"
@@ -937,7 +941,7 @@ MainView {
 
     ThemeSideBanners {
         anchors.fill: parent
-        active: root.startupEffectsReady &&
+        active: root.applicationActive && root.startupEffectsReady &&
                 (root.sideBannerDisplay === "all-rooms" ||
                  (root.sideBannerDisplay === "login-page" &&
                   !root.matrixAuthenticated))
