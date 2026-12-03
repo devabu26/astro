@@ -220,6 +220,8 @@ Rectangle {
         // Add GIF-focused hashtag timelines so the landing grid has a larger
         // pool of actual media candidates before ranking and deduplication.
         var instances = picker.mastodonSearchInstances()
+        if (mediaPreferences && mediaPreferences.gifFediverseEnabled === false)
+            instances = instances.filter(function(host) { return host === "pixelfed.social" })
         var endpoints = [
             "trends/statuses?limit=40",
             "timelines/public?limit=40",
@@ -243,7 +245,8 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             communities.push("funny")
-        var threadiverseInstances = picker.allThreadiverseSearchInstances()
+        var threadiverseInstances = mediaPreferences && mediaPreferences.gifFediverseEnabled === false
+            ? [] : picker.allThreadiverseSearchInstances()
         var threadiverseRequests = threadiverseInstances.length * (communities.length + 1)
         popularPendingRequests = instances.length * endpoints.length +
                                  threadiverseRequests
@@ -2113,7 +2116,8 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             memeCommunities.push("funny")
-        var threadiverseInstances = allThreadiverseSearchInstances()
+        var threadiverseInstances = mediaPreferences && mediaPreferences.gifFediverseEnabled === false
+            ? [] : allThreadiverseSearchInstances()
         var threadiverseVariants = threadiverseQueryVariants(query)
         var threadiverseTargets = memeCommunities.length * threadiverseInstances.length
         // The original query is also paginated; alternate inflections are
