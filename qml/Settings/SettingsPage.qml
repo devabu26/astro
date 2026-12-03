@@ -1457,7 +1457,9 @@ Item {
                                         { key: "gifFediverseComicStripsEnabled", name: "Comic Strips", detail: "!comicstrips — comics, panels and animated posts." },
                                         { key: "gifFediverseHistoryMemesEnabled", name: "History Memes", detail: "!historymemes — historical humour and image posts." },
                                         { key: "gifFediverseTenforwardEnabled", name: "Ten Forward", detail: "!tenforward — science-fiction and pop-culture humour." },
-                                        { key: "gifFediverseGreentextEnabled", name: "Greentext", detail: "!greentext — greentext stories and memes." }
+                                        { key: "gifFediverseGreentextEnabled", name: "Greentext", detail: "!greentext — greentext stories and memes." },
+                                        { key: "gifFediversePoliticalMemesEnabled", name: "Political Memes", detail: "!politicalmemes — political satire and topical humour." },
+                                        { key: "gifFediverseLinuxMemesEnabled", name: "Linux Memes", detail: "!linuxmemes — Linux and open-source humour." }
                                     ]
                                     delegate: Rectangle {
                                         width: mediaContent.width
