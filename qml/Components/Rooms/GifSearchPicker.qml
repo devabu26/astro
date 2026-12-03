@@ -1690,7 +1690,9 @@ Rectangle {
         var flag = String(value === undefined || value === null ? "" : value)
                     .toLowerCase().trim()
         return flag === "true" || flag === "yes" || flag === "1" ||
-               flag === "nsfw" || flag === "adult" || flag === "explicit"
+               flag === "nsfw" || flag === "adult" || flag === "adult content" ||
+               flag === "sensitive" || flag === "mature content" ||
+               flag === "pornographic" || flag === "explicit"
     }
 
     // Curated adult-content vocabulary. The upstream community list is a
@@ -1722,7 +1724,7 @@ Rectangle {
         "dominatrix", "lingerie", "stripper", "stripping", "striptease",
         "voyeur", "voyeurism", "penis", "vagina", "vulva", "genitals",
         "genital", "nipples", "nipple", "breasts", "breast", "areola",
-        "buttocks", "anus", "anal", "pubic", "pubes", "sexualised",
+        "buttocks", "anus", "anal", "sex", "pubic", "pubes", "sexualised",
         "sexualized", "shemale", "futanari", "incest", "prostitute",
         "prostitution", "escort service"
     ]
