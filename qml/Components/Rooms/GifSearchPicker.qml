@@ -37,6 +37,9 @@ Rectangle {
     property var failedPreviewUrls: ({})
     property var wikimediaResolvingUrls: ({})
     property var failedSources: []
+    property var selectedVideo: null
+    property bool videoPlaybackConfirmed: false
+    property string videoPlaybackError: ""
     signal gifSelected(string url, string title, string attribution, string mediaKind)
     signal dismissed()
     property bool showingRecent: false
@@ -65,7 +68,25 @@ Rectangle {
         if (visible) {
             loadFavouriteGifs()
             gifGrid.contentY = 0
+        } else {
+            closeVideoPreview()
         }
+    }
+    onApplicationActiveChanged: {
+        if (!applicationActive && videoPlayerLoader.item)
+            videoPlayerLoader.item.mediaPlayer.pause()
+    }
+    function openVideoPreview(video) {
+        if (!video || !video.url) return
+        videoPlaybackConfirmed = false
+        videoPlaybackError = ""
+        selectedVideo = video
+    }
+    function closeVideoPreview() {
+        if (videoPlayerLoader.item) videoPlayerLoader.item.mediaPlayer.stop()
+        videoPlaybackConfirmed = false
+        videoPlaybackError = ""
+        selectedVideo = null
     }
     onShowingFavouritesChanged: gifGrid.contentY = 0
     onShowingRecentChanged: gifGrid.contentY = 0
@@ -926,24 +947,6 @@ Rectangle {
                 preceding++
         }
         return preceding < 4
-    }
-
-    // Only the first two video results in the current eight-tile preview
-    // window may create MediaHub sessions. This is deliberately independent
-    // of GIF AnimatedImage decoding, so video playback has a hard ceiling.
-    function videoPreviewAllowed(index) {
-        if (!visible || showingRecent || showingFavourites ||
-                index < previewWindowStart ||
-                index >= previewWindowStart + 8)
-            return false
-
-        var precedingVideos = 0
-        for (var i = previewWindowStart; i < index && i < resultsModel.count; ++i) {
-            var item = resultsModel.get(i)
-            if (String(item.mediaKind || "gif") === "video")
-                precedingVideos++
-        }
-        return precedingVideos < 2
     }
 
     function rememberFailedPreviewUrl(url, provider, reason) {
@@ -3202,7 +3205,9 @@ Rectangle {
                 // Wikimedia deliberately has no original-file fallback because
                 // its upload host is frequently rate-limited.
                 property string previewUrlForTile:
-                    String(preview ||
+                    String(mediaKind || "") === "video"
+                    ? String(preview || "")
+                    : String(preview ||
                         (previewProvider === "Wikimedia Commons"
                          ? (wikimediaOriginalFallback ? mediaUrlForTile : "")
                          : mediaUrlForTile))
@@ -3225,9 +3230,6 @@ Rectangle {
                     (previewProvider !== "Wikimedia Commons" ||
                      picker.wikimediaPreviewAllowed(index))
                 property bool previewActive: previewEligible
-                property bool videoPreviewActive: previewEligible &&
-                    String(mediaKind || "") === "video" &&
-                    picker.videoPreviewAllowed(index)
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
                 radius: units.gu(1)
@@ -3262,9 +3264,7 @@ Rectangle {
                             asynchronous: true
                             cache: true
                             visible: gifResult.previewEligible && source !== "" &&
-                                     !(gifPreview.previewReady && gifPreview.visible) &&
-                                     !(videoPreviewLoader.item &&
-                                       videoPreviewLoader.item.isPlaying)
+                                     !(gifPreview.previewReady && gifPreview.visible)
                             onSourceChanged: loadedSource = source
                             onStatusChanged: {
                                 if (status === Image.Error) {
@@ -3290,72 +3290,17 @@ Rectangle {
                                 }
                             }
                         }
-                        Loader {
-                            id: videoPreviewLoader
-                            anchors.fill: parent
-                            z: 2
-                            active: gifResult.videoPreviewActive &&
-                                    picker.applicationActive
-                            sourceComponent: Component {
-                                Item {
-                                    property bool isPlaying:
-                                        videoPreviewPlayer.playbackState ===
-                                        MediaPlayer.PlayingState
-
-                                    MediaPlayer {
-                                        id: videoPreviewPlayer
-                                        source: gifResult.mediaUrlForTile
-                                        autoPlay: false
-                                        volume: 0.0
-                                        muted: true
-
-                                        onStatusChanged: {
-                                            console.log("[AstroGIFVideoTest] status:",
-                                                        status, "url:",
-                                                        gifResult.mediaUrlForTile)
-                                            if (status === MediaPlayer.LoadedMedia) {
-                                                console.log("[AstroGIFVideoTest] starting preview:",
-                                                            gifResult.mediaUrlForTile)
-                                                play()
-                                            } else if (status === MediaPlayer.EndOfMedia) {
-                                                console.log("[AstroGIFVideoTest] looping preview:",
-                                                            gifResult.mediaUrlForTile)
-                                                seek(0)
-                                                play()
-                                            }
-                                        }
-
-                                        onPlaybackStateChanged: {
-                                            console.log("[AstroGIFVideoTest] playback state:",
-                                                        playbackState, "url:",
-                                                        gifResult.mediaUrlForTile)
-                                        }
-
-                                        onError: {
-                                            if (error !== MediaPlayer.NoError)
-                                                console.warn("[AstroGIFVideoTest] playback error:",
-                                                             error, errorString,
-                                                             gifResult.mediaUrlForTile)
-                                        }
-
-                                        Component.onCompleted: {
-                                            console.log("[AstroGIFVideoTest] player created:",
-                                                        gifResult.mediaUrlForTile)
-                                        }
-                                    }
-
-                                    VideoOutput {
-                                        anchors.fill: parent
-                                        source: videoPreviewPlayer
-                                        fillMode: VideoOutput.PreserveAspectFit
-                                    }
-
-                                    Component.onDestruction: {
-                                        console.log("[AstroGIFVideoTest] player released:",
-                                                    gifResult.mediaUrlForTile)
-                                        videoPreviewPlayer.stop()
-                                    }
-                                }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            z: 3
+                            visible: String(mediaKind || "") === "video"
+                            width: units.gu(8.5); height: units.gu(3.2)
+                            radius: units.gu(0.8); color: "#D9000000"
+                            border.color: "#BFFFFFFF"; border.width: units.dp(1)
+                            Row {
+                                anchors.centerIn: parent; spacing: units.gu(0.5)
+                                Text { text: "▶"; color: "white"; font.pixelSize: units.gu(1.5) }
+                                Text { text: "VIDEO"; color: "white"; font.bold: true; font.pixelSize: units.gu(1.2) }
                             }
                         }
                         AnimatedImage {
@@ -3498,18 +3443,19 @@ Rectangle {
                 }
                 MouseArea {
                     anchors.fill: parent
-                    onClicked: picker.selectGif({
-                        "url": url,
-                        "preview": preview,
-                        "title": title,
-                        "attribution": attribution,
-                        "license": license,
-                        "licenseUrl": licenseUrl,
-                        "pageUrl": pageUrl,
-                        "provider": provider,
-                        "mediaKind": mediaKind || "gif",
-                        "frameCount": frameCount
-                    })
+                    onClicked: {
+                        var selectedMedia = {
+                            "url": url, "preview": preview, "title": title,
+                            "attribution": attribution, "license": license,
+                            "licenseUrl": licenseUrl, "pageUrl": pageUrl,
+                            "provider": provider, "mediaKind": mediaKind || "gif",
+                            "frameCount": frameCount
+                        }
+                        if (String(mediaKind || "gif") === "video")
+                            picker.openVideoPreview(selectedMedia)
+                        else
+                            picker.selectGif(selectedMedia)
+                    }
                 }
             }
         }
@@ -3526,4 +3472,145 @@ Rectangle {
             horizontalAlignment: Text.AlignHCenter
         }
     }
+    Rectangle {
+        id: videoViewerOverlay
+        anchors.fill: parent
+        z: 1000
+        visible: picker.selectedVideo !== null
+        color: "#CC000000"
+        MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - units.gu(3), units.gu(58))
+            height: Math.min(parent.height - units.gu(3), units.gu(52))
+            radius: units.gu(1.5)
+            color: picker.pickerColor("background.surface_raised", "#182631")
+            border.color: picker.pickerColor("border.subtle", "#52616B")
+            border.width: units.dp(1)
+            MouseArea { anchors.fill: parent; onClicked: mouse.accepted = true }
+            Column {
+                anchors.fill: parent
+                anchors.margins: units.gu(1.5)
+                spacing: units.gu(1)
+                Row {
+                    width: parent.width; height: units.gu(4)
+                    Text {
+                        width: parent.width - closeVideoButton.width
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: picker.selectedVideo ? String(picker.selectedVideo.title || "Video") : "Video"
+                        color: picker.pickerColor("text.primary", "white")
+                        font.bold: true; font.pixelSize: units.gu(1.8); elide: Text.ElideRight
+                    }
+                    Text {
+                        id: closeVideoButton
+                        width: units.gu(4); height: parent.height
+                        text: "×"; color: "white"; font.pixelSize: units.gu(3)
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
+                    }
+                }
+                Item {
+                    width: parent.width
+                    height: Math.max(units.gu(12), parent.height - units.gu(12))
+                    Image {
+                        anchors.fill: parent
+                        source: picker.selectedVideo ? String(picker.selectedVideo.preview || "") : ""
+                        fillMode: Image.PreserveAspectFit; asynchronous: true
+                        visible: !picker.videoPlaybackConfirmed
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: !picker.videoPlaybackConfirmed &&
+                                 (!picker.selectedVideo || !picker.selectedVideo.preview)
+                        text: "▶"; color: "#DFFFFFFF"; font.pixelSize: units.gu(7)
+                    }
+                    Loader {
+                        id: videoPlayerLoader
+                        anchors.fill: parent
+                        active: picker.videoPlaybackConfirmed && picker.selectedVideo !== null
+                        sourceComponent: Component {
+                            Item {
+                                property alias mediaPlayer: videoPlayer
+                                MediaPlayer {
+                                    id: videoPlayer
+                                    source: picker.selectedVideo ? String(picker.selectedVideo.url || "") : ""
+                                    autoPlay: false; muted: true; volume: 0.0
+                                    onStatusChanged: {
+                                        if (status === MediaPlayer.LoadedMedia) {
+                                            picker.videoPlaybackError = ""
+                                            play()
+                                        } else if (status === MediaPlayer.InvalidMedia)
+                                            picker.videoPlaybackError = "This video could not be opened."
+                                    }
+                                    onError: {
+                                        if (error !== MediaPlayer.NoError) {
+                                            picker.videoPlaybackError = errorString || "Video playback failed."
+                                            console.warn("[AstroGIFVideo] Playback failed:", error, errorString, source)
+                                        }
+                                    }
+                                }
+                                VideoOutput {
+                                    anchors.fill: parent
+                                    source: videoPlayer
+                                    fillMode: VideoOutput.PreserveAspectFit
+                                }
+                                Component.onDestruction: videoPlayer.stop()
+                            }
+                        }
+                    }
+                }
+                Text {
+                    width: parent.width; height: units.gu(2.5)
+                    visible: picker.videoPlaybackError !== ""
+                    text: picker.videoPlaybackError
+                    color: picker.pickerColor("components.warning", "#E7B45A")
+                    wrapMode: Text.WordWrap; font.pixelSize: units.gu(1.2)
+                }
+                Row {
+                    width: parent.width; height: units.gu(5); spacing: units.gu(1)
+                    Rectangle {
+                        width: (parent.width - parent.spacing) / 2; height: parent.height
+                        radius: units.gu(1); color: picker.pickerColor("overlay.control_surface", "#394D5B")
+                        Text { anchors.centerIn: parent; text: "Cancel"; color: "white"; font.pixelSize: units.gu(1.5) }
+                        MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
+                    }
+                    Rectangle {
+                        width: (parent.width - parent.spacing) / 2; height: parent.height
+                        radius: units.gu(1); color: picker.pickerColor("emoji.selected_background", "#315F78")
+                        Text {
+                            anchors.centerIn: parent
+                            text: !picker.videoPlaybackConfirmed ? "Play video"
+                                  : (videoPlayerLoader.item &&
+                                     videoPlayerLoader.item.mediaPlayer.playbackState === MediaPlayer.PlayingState
+                                     ? "Pause" : "Play")
+                            color: "white"; font.bold: true; font.pixelSize: units.gu(1.5)
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                if (!picker.videoPlaybackConfirmed) {
+                                    picker.videoPlaybackConfirmed = true
+                                    picker.videoPlaybackError = ""
+                                } else if (videoPlayerLoader.item) {
+                                    var player = videoPlayerLoader.item.mediaPlayer
+                                    if (player.playbackState === MediaPlayer.PlayingState) player.pause()
+                                    else if (player.status === MediaPlayer.EndOfMedia) {
+                                        player.seek(0); player.play()
+                                    } else player.play()
+                                }
+                            }
+                        }
+                    }
+                }
+                Text {
+                    width: parent.width
+                    visible: picker.selectedVideo !== null
+                    text: picker.selectedVideo ? String(picker.selectedVideo.provider || "") : ""
+                    color: picker.pickerColor("emoji.secondary_text", "#A9BAC6")
+                    font.pixelSize: units.gu(1); elide: Text.ElideRight
+                }
+            }
+        }
+    }
+
 }
