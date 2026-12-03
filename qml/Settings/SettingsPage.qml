@@ -100,6 +100,65 @@ Item {
 
     property string customFediverseInstanceError: ""
 
+    function customThreadiverseInstances(kind) {
+        if (!mediaPreferences)
+            return []
+        var key = kind === "piefed"
+                ? "gifPieFedCustomInstancesJson"
+                : "gifLemmyCustomInstancesJson"
+        try {
+            var values = JSON.parse(String(mediaPreferences[key] || "[]"))
+            return values instanceof Array ? values : []
+        } catch (e) {
+            return []
+        }
+    }
+
+    function addCustomThreadiverseInstance(kind, value) {
+        if (!mediaPreferences)
+            return false
+        var host = String(value || "").trim().toLowerCase()
+        host = host.replace(/^https?:\\/\\//, "").replace(/\\/$/, "")
+        if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ||
+                host.indexOf(".") < 0 || host.indexOf("..") >= 0) {
+            customThreadiverseInstanceError = "Enter a valid instance domain, e.g. example.org."
+            return false
+        }
+        var values = customThreadiverseInstances(kind)
+        var defaults = kind === "piefed"
+                ? ["piefed.social"] : ["lemmy.world"]
+        if (defaults.indexOf(host) >= 0 || values.indexOf(host) >= 0) {
+            customThreadiverseInstanceError = "That instance is already included."
+            return false
+        }
+        if (values.length >= 8) {
+            customThreadiverseInstanceError = "You can add up to 8 custom instances of each type."
+            return false
+        }
+        values.push(host)
+        var key = kind === "piefed"
+                ? "gifPieFedCustomInstancesJson"
+                : "gifLemmyCustomInstancesJson"
+        mediaPreferences[key] = JSON.stringify(values)
+        customThreadiverseInstanceError = ""
+        return true
+    }
+
+    function removeCustomThreadiverseInstance(kind, index) {
+        if (!mediaPreferences)
+            return
+        var values = customThreadiverseInstances(kind)
+        if (index < 0 || index >= values.length)
+            return
+        values.splice(index, 1)
+        var key = kind === "piefed"
+                ? "gifPieFedCustomInstancesJson"
+                : "gifLemmyCustomInstancesJson"
+        mediaPreferences[key] = JSON.stringify(values)
+    }
+
+    property string customThreadiverseInstanceError: ""
+
     function categorySubtitle(name) {
         for (var i = 0; i < categories.length; ++i) {
             if (categories[i].name === name)
@@ -1024,6 +1083,245 @@ Item {
                                                     }
                                                 }
                                             }
+                                        }
+                                    }
+                                }
+
+                                // User-managed Lemmy and PieFed search instances.
+                                Rectangle {
+                                    width: mediaContent.width
+                                    height: root.mediaPreferences &&
+                                            root.mediaPreferences.gifSupportEnabled &&
+                                            root.mediaPreferences.gifFediverseEnabled
+                                            ? units.gu(24 +
+                                                (root.customThreadiverseInstances("lemmy").length +
+                                                 root.customThreadiverseInstances("piefed").length) * 4) : 0
+                                    visible: height > 0
+                                    radius: units.gu(1)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+
+                                    Column {
+                                        anchors.fill: parent
+                                        anchors.margins: units.gu(1.2)
+                                        spacing: units.gu(0.7)
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Additional Lemmy and PieFed instances"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "Add public instances to include them in GIF searches and Popular GIFs. Enter a domain only; each instance adds requests."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "Lemmy"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+                                        Row {
+                                            width: parent.width
+                                            height: units.gu(4.5)
+                                            spacing: units.gu(0.8)
+                                            Rectangle {
+                                                width: parent.width - addLemmyInstanceButton.width - units.gu(0.8)
+                                                height: parent.height
+                                                radius: units.gu(0.7)
+                                                color: root.raisedColor
+                                                TextInput {
+                                                    id: customLemmyInstanceInput
+                                                    anchors.fill: parent
+                                                    anchors.margins: units.gu(0.8)
+                                                    verticalAlignment: TextInput.AlignVCenter
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    clip: true
+                                                    selectByMouse: true
+                                                    inputMethodHints: Qt.ImhUrlCharactersOnly
+                                                    onAccepted: {
+                                                        if (root.addCustomThreadiverseInstance("lemmy", text))
+                                                            text = ""
+                                                    }
+                                                    Text {
+                                                        anchors.fill: parent
+                                                        verticalAlignment: Text.AlignVCenter
+                                                        text: "e.g. lemmy.example.org"
+                                                        color: root.secondaryText
+                                                        font.pixelSize: units.gu(root.smallTextSize)
+                                                        visible: customLemmyInstanceInput.text.length === 0
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                id: addLemmyInstanceButton
+                                                width: units.gu(7)
+                                                height: parent.height
+                                                radius: units.gu(0.7)
+                                                color: root.accentColor
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "Add"
+                                                    color: "#FFFFFF"
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    font.bold: true
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    onClicked: {
+                                                        if (root.addCustomThreadiverseInstance("lemmy", customLemmyInstanceInput.text))
+                                                            customLemmyInstanceInput.text = ""
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Repeater {
+                                            model: root.customThreadiverseInstances("lemmy")
+                                            delegate: Row {
+                                                width: parent.width
+                                                height: units.gu(3.5)
+                                                spacing: units.gu(1)
+                                                Text {
+                                                    width: parent.width - units.gu(5)
+                                                    height: parent.height
+                                                    text: modelData
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    verticalAlignment: Text.AlignVCenter
+                                                }
+                                                Text {
+                                                    width: units.gu(4)
+                                                    height: parent.height
+                                                    text: "Remove"
+                                                    color: root.accentColor
+                                                    font.pixelSize: units.gu(root.smallTextSize)
+                                                    horizontalAlignment: Text.AlignRight
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: root.removeCustomThreadiverseInstance("lemmy", index)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "PieFed"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                            font.bold: true
+                                        }
+                                        Row {
+                                            width: parent.width
+                                            height: units.gu(4.5)
+                                            spacing: units.gu(0.8)
+                                            Rectangle {
+                                                width: parent.width - addPieFedInstanceButton.width - units.gu(0.8)
+                                                height: parent.height
+                                                radius: units.gu(0.7)
+                                                color: root.raisedColor
+                                                TextInput {
+                                                    id: customPieFedInstanceInput
+                                                    anchors.fill: parent
+                                                    anchors.margins: units.gu(0.8)
+                                                    verticalAlignment: TextInput.AlignVCenter
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    clip: true
+                                                    selectByMouse: true
+                                                    inputMethodHints: Qt.ImhUrlCharactersOnly
+                                                    onAccepted: {
+                                                        if (root.addCustomThreadiverseInstance("piefed", text))
+                                                            text = ""
+                                                    }
+                                                    Text {
+                                                        anchors.fill: parent
+                                                        verticalAlignment: Text.AlignVCenter
+                                                        text: "e.g. piefed.example.org"
+                                                        color: root.secondaryText
+                                                        font.pixelSize: units.gu(root.smallTextSize)
+                                                        visible: customPieFedInstanceInput.text.length === 0
+                                                    }
+                                                }
+                                            }
+                                            Rectangle {
+                                                id: addPieFedInstanceButton
+                                                width: units.gu(7)
+                                                height: parent.height
+                                                radius: units.gu(0.7)
+                                                color: root.accentColor
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "Add"
+                                                    color: "#FFFFFF"
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    font.bold: true
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    onClicked: {
+                                                        if (root.addCustomThreadiverseInstance("piefed", customPieFedInstanceInput.text))
+                                                            customPieFedInstanceInput.text = ""
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Repeater {
+                                            model: root.customThreadiverseInstances("piefed")
+                                            delegate: Row {
+                                                width: parent.width
+                                                height: units.gu(3.5)
+                                                spacing: units.gu(1)
+                                                Text {
+                                                    width: parent.width - units.gu(5)
+                                                    height: parent.height
+                                                    text: modelData
+                                                    color: root.primaryText
+                                                    font.family: root.themeFont
+                                                    font.pixelSize: units.gu(root.bodyTextSize)
+                                                    verticalAlignment: Text.AlignVCenter
+                                                }
+                                                Text {
+                                                    width: units.gu(4)
+                                                    height: parent.height
+                                                    text: "Remove"
+                                                    color: root.accentColor
+                                                    font.pixelSize: units.gu(root.smallTextSize)
+                                                    horizontalAlignment: Text.AlignRight
+                                                    verticalAlignment: Text.AlignVCenter
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: root.removeCustomThreadiverseInstance("piefed", index)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: root.customThreadiverseInstanceError
+                                            color: "#E7A0A0"
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                            visible: text !== ""
+                                            wrapMode: Text.WordWrap
                                         }
                                     }
                                 }
