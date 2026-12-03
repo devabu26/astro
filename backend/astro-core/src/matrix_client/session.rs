@@ -305,7 +305,7 @@ impl MatrixClientManager {
             client
                 .matrix_auth()
                 .login_username(username, password)
-                .initial_device_display_name(matrix_device_display_name())
+                .initial_device_display_name(&matrix_device_display_name())
                 .request_refresh_token()
                 .send()
                 .await
