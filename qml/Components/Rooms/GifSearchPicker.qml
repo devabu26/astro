@@ -3707,16 +3707,44 @@ Rectangle {
                     width: parent.width
                     height: Math.max(units.gu(8), parent.height - units.gu(25))
                     AnimatedImage {
+                        property bool previewReady: false
                         anchors.fill: parent
                         source: picker.selectedMedia &&
                                 String(picker.selectedMedia.mediaKind || "gif") !== "video"
                                 ? String(picker.selectedMedia.url || "") : ""
                         fillMode: Image.PreserveAspectFit
                         asynchronous: true
-                        cache: false
-                        playing: visible && picker.selectedMedia !== null
+                        // Match the grid renderer: cached frames are important
+                        // for reliable playback of remote GIF streams on UT.
+                        cache: true
+                        playing: visible && previewReady &&
+                                 status === AnimatedImage.Ready
                         visible: picker.selectedMedia !== null &&
-                                 String(picker.selectedMedia.mediaKind || "gif") !== "video"
+                                 String(picker.selectedMedia.mediaKind || "gif") !== "video" &&
+                                 previewReady
+                        onSourceChanged: previewReady = false
+                        // Match the grid's explicit restart because some GIFs
+                        // carry finite loop metadata and stop at their last frame.
+                        onCurrentFrameChanged: {
+                            if (status === AnimatedImage.Ready &&
+                                    frameCount > 1 &&
+                                    currentFrame >= frameCount - 1) {
+                                currentFrame = 0
+                            }
+                        }
+                        onStatusChanged: {
+                            if (status === AnimatedImage.Ready) {
+                                previewReady = true
+                                console.log("[AstroGIF] Viewer animation ready:",
+                                            picker.selectedMedia
+                                            ? picker.selectedMedia.url : "")
+                            } else if (status === AnimatedImage.Error) {
+                                previewReady = false
+                                console.warn("[AstroGIF] Viewer animation unavailable:",
+                                             picker.selectedMedia
+                                             ? picker.selectedMedia.url : "")
+                            }
+                        }
                     }
                     Image {
                         anchors.fill: parent
