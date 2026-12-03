@@ -3603,8 +3603,8 @@ Rectangle {
         MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
         Rectangle {
             anchors.centerIn: parent
-            width: Math.min(parent.width - units.gu(3), units.gu(58))
-            height: Math.min(parent.height - units.gu(3), units.gu(52))
+            width: Math.max(units.gu(1), parent.width - units.gu(2))
+            height: Math.max(units.gu(1), parent.height - units.gu(2))
             radius: units.gu(1.5)
             color: picker.pickerColor("background.surface_raised", "#182631")
             border.color: picker.pickerColor("border.subtle", "#52616B")
@@ -3633,7 +3633,7 @@ Rectangle {
                 }
                 Item {
                     width: parent.width
-                    height: Math.max(units.gu(8), parent.height - units.gu(27))
+                    height: Math.max(units.gu(8), parent.height - units.gu(25))
                     Image {
                         anchors.fill: parent
                         source: picker.selectedVideo ? String(picker.selectedVideo.preview || "") : ""
@@ -3658,17 +3658,13 @@ Rectangle {
                                     source: picker.selectedVideo ? String(picker.selectedVideo.url || "") : ""
                                     // Confirmation loads the player, but playback
                                     // starts only from the explicit Play button below.
-                                    autoPlay: false; muted: true; volume: 0.0
+                                    autoPlay: true
+                                    muted: false
+                                    volume: 1.0
+                                    loops: MediaPlayer.Infinite
                                     onStatusChanged: {
                                         if (status === MediaPlayer.LoadedMedia) {
                                             picker.videoPlaybackError = ""
-                                        } else if (status === MediaPlayer.EndOfMedia &&
-                                                   picker.videoPlaybackConfirmed) {
-                                            // Loop only the explicitly opened viewer video.
-                                            // Seeking and restarting here avoids relying on
-                                            // backend-specific MediaPlayer loop support.
-                                            seek(0)
-                                            play()
                                         } else if (status === MediaPlayer.InvalidMedia) {
                                             picker.videoPlaybackError = "This video could not be opened."
                                         }
@@ -3688,8 +3684,9 @@ Rectangle {
                                 Component.onDestruction: videoPlayer.stop()
                             }
                         }
-                        // Do not auto-start here: the Play button is the single
-                        // playback entry point after the user's confirmation.
+                        // The first confirmation starts playback automatically.
+                        // MediaPlayer.Infinite handles looping without a fragile
+                        // EndOfMedia seek/play race.
                     }
                 }
                 Text {
