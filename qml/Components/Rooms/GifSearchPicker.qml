@@ -245,6 +245,18 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             communities.push("funny")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseComicStripsEnabled !== false)
+            communities.push("comicstrips")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
+            communities.push("historymemes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseTenforwardEnabled !== false)
+            communities.push("tenforward")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseGreentextEnabled !== false)
+            communities.push("greentext")
         var threadiverseInstances = mediaPreferences && mediaPreferences.gifFediverseEnabled === false
             ? [] : picker.allThreadiverseSearchInstances()
         var threadiverseRequests = threadiverseInstances.length * (communities.length + 1)
@@ -2032,7 +2044,9 @@ Rectangle {
     // platform type explicit: custom PieFed domains do not necessarily
     // contain "piefed" in their hostname.
     function threadiverseSearchInstances(isPieFed) {
-        var instances = isPieFed ? ["piefed.social"] : ["lemmy.world"]
+        var instances = isPieFed
+                ? ["piefed.social", "piefed.world", "piefed.zip"]
+                : ["lemmy.world", "sh.itjust.works", "lemmy.zip"]
         var settingKey = isPieFed
                 ? "gifPieFedCustomInstancesJson"
                 : "gifLemmyCustomInstancesJson"
@@ -2133,6 +2147,18 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             memeCommunities.push("funny")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseComicStripsEnabled !== false)
+            memeCommunities.push("comicstrips")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
+            memeCommunities.push("historymemes")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseTenforwardEnabled !== false)
+            memeCommunities.push("tenforward")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseGreentextEnabled !== false)
+            memeCommunities.push("greentext")
         var threadiverseInstances = mediaPreferences && mediaPreferences.gifFediverseEnabled === false
             ? [] : allThreadiverseSearchInstances()
         var threadiverseVariants = threadiverseQueryVariants(query)
