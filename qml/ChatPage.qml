@@ -1412,7 +1412,8 @@ function loadRooms(json, finished) {
                                         }
 
                                         SequentialAnimation {
-                                            running: christmasBaubles.visible
+                                            running: Qt.application.state === Qt.ApplicationActive &&
+                                                     christmasBaubles.visible
                                             loops: Animation.Infinite
                                             NumberAnimation {
                                                 target: baubleSwingRotation
@@ -1498,7 +1499,8 @@ function loadRooms(json, finished) {
                                             opacity: 0.78
 
                                             SequentialAnimation on opacity {
-                                                running: christmasBaubles.visible
+                                                running: Qt.application.state === Qt.ApplicationActive &&
+                                                     christmasBaubles.visible
                                                 loops: Animation.Infinite
                                                 NumberAnimation {
                                                     to: 0.98
@@ -2002,7 +2004,8 @@ function loadRooms(json, finished) {
 
         anchors.fill: parent
 
-        active: root.roomsLoading
+        active: root.roomsLoading &&
+                 Qt.application.state === Qt.ApplicationActive
 
         targetX: units.gu(4)
         targetY: units.gu(12)
