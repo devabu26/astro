@@ -246,14 +246,17 @@ Rectangle {
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             communities.push("funny")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediverseComicStripsEnabled !== false)
-            communities.push("comicstrips")
+                mediaPreferences.gifFediverseProgrammerHumorEnabled !== false)
+            communities.push("programmerhumor")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
-            communities.push("historymemes")
+                mediaPreferences.gifFediversePeopleTwitterEnabled !== false)
+            communities.push("peopletwitter")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediversePoliticalMemesEnabled !== false)
-            communities.push("politicalmemes")
+                mediaPreferences.gifFediverse196Enabled !== false)
+            communities.push("196")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseMildlyInfuriatingEnabled !== false)
+            communities.push("mildlyinfuriating")
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseLinuxMemesEnabled !== false)
             communities.push("linuxmemes")
@@ -2154,14 +2157,17 @@ Rectangle {
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             memeCommunities.push("funny")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediverseComicStripsEnabled !== false)
-            memeCommunities.push("comicstrips")
+                mediaPreferences.gifFediverseProgrammerHumorEnabled !== false)
+            memeCommunities.push("programmerhumor")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediverseHistoryMemesEnabled !== false)
-            memeCommunities.push("historymemes")
+                mediaPreferences.gifFediversePeopleTwitterEnabled !== false)
+            memeCommunities.push("peopletwitter")
         if (!mediaPreferences ||
-                mediaPreferences.gifFediversePoliticalMemesEnabled !== false)
-            memeCommunities.push("politicalmemes")
+                mediaPreferences.gifFediverse196Enabled !== false)
+            memeCommunities.push("196")
+        if (!mediaPreferences ||
+                mediaPreferences.gifFediverseMildlyInfuriatingEnabled !== false)
+            memeCommunities.push("mildlyinfuriating")
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseLinuxMemesEnabled !== false)
             memeCommunities.push("linuxmemes")
