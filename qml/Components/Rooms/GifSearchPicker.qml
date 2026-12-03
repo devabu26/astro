@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import QtMultimedia 5.8
 import Lomiri.Components 1.3
 import Qt.labs.settings 1.0
 import "GifSearchSynonyms.js" as GifSearchSynonyms
@@ -922,6 +923,24 @@ Rectangle {
                 preceding++
         }
         return preceding < 4
+    }
+
+    // Only the first two video results in the current eight-tile preview
+    // window may create MediaHub sessions. This is deliberately independent
+    // of GIF AnimatedImage decoding, so video playback has a hard ceiling.
+    function videoPreviewAllowed(index) {
+        if (!visible || showingRecent || showingFavourites ||
+                index < previewWindowStart ||
+                index >= previewWindowStart + 8)
+            return false
+
+        var precedingVideos = 0
+        for (var i = previewWindowStart; i < index && i < resultsModel.count; ++i) {
+            var item = resultsModel.get(i)
+            if (String(item.mediaKind || "gif") === "video")
+                precedingVideos++
+        }
+        return precedingVideos < 2
     }
 
     function rememberFailedPreviewUrl(url, provider, reason) {
@@ -3202,15 +3221,14 @@ Rectangle {
                     (previewProvider !== "Wikimedia Commons" ||
                      picker.wikimediaPreviewAllowed(index))
                 property bool previewActive: previewEligible
+                property bool videoPreviewActive: previewEligible &&
+                    String(mediaKind || "") === "video" &&
+                    picker.videoPreviewAllowed(index)
                 width: gifGrid.cellWidth - units.gu(0.5)
                 height: gifGrid.cellHeight - units.gu(0.5)
                 radius: units.gu(1)
                 color: picker.pickerColor("emoji.surface", "#263744")
                 clip: true
-                // Do not instantiate Qt Multimedia players in the search grid.
-                // Ubuntu Touch MediaHub can fail to create video sessions when
-                // several GIFV results enter the preview window together. Mastodon
-                // supplies a static preview_url for these MP4-backed GIFs.
                 Column {
                     anchors.fill: parent
                     spacing: units.gu(0.3)
@@ -3240,7 +3258,9 @@ Rectangle {
                             asynchronous: true
                             cache: true
                             visible: gifResult.previewEligible && source !== "" &&
-                                     !(gifPreview.previewReady && gifPreview.visible)
+                                     !(gifPreview.previewReady && gifPreview.visible) &&
+                                     !(videoPreviewLoader.item &&
+                                       videoPreviewLoader.item.isPlaying)
                             onSourceChanged: loadedSource = source
                             onStatusChanged: {
                                 if (status === Image.Error) {
@@ -3263,6 +3283,73 @@ Rectangle {
                                 } else if (status === Image.Ready) {
                                     console.log("[AstroGIF] Static preview ready:",
                                                 provider, loadedSource)
+                                }
+                            }
+                        }
+                        Loader {
+                            id: videoPreviewLoader
+                            anchors.fill: parent
+                            z: 2
+                            active: gifResult.videoPreviewActive
+                            sourceComponent: Component {
+                                Item {
+                                    property bool isPlaying:
+                                        videoPreviewPlayer.playbackState ===
+                                        MediaPlayer.PlayingState
+
+                                    MediaPlayer {
+                                        id: videoPreviewPlayer
+                                        source: gifResult.mediaUrlForTile
+                                        autoPlay: false
+                                        volume: 0.0
+                                        muted: true
+
+                                        onStatusChanged: {
+                                            console.log("[AstroGIFVideoTest] status:",
+                                                        status, "url:",
+                                                        gifResult.mediaUrlForTile)
+                                            if (status === MediaPlayer.LoadedMedia) {
+                                                console.log("[AstroGIFVideoTest] starting preview:",
+                                                            gifResult.mediaUrlForTile)
+                                                play()
+                                            } else if (status === MediaPlayer.EndOfMedia) {
+                                                console.log("[AstroGIFVideoTest] looping preview:",
+                                                            gifResult.mediaUrlForTile)
+                                                seek(0)
+                                                play()
+                                            }
+                                        }
+
+                                        onPlaybackStateChanged: {
+                                            console.log("[AstroGIFVideoTest] playback state:",
+                                                        playbackState, "url:",
+                                                        gifResult.mediaUrlForTile)
+                                        }
+
+                                        onError: {
+                                            if (error !== MediaPlayer.NoError)
+                                                console.warn("[AstroGIFVideoTest] playback error:",
+                                                             error, errorString,
+                                                             gifResult.mediaUrlForTile)
+                                        }
+
+                                        Component.onCompleted: {
+                                            console.log("[AstroGIFVideoTest] player created:",
+                                                        gifResult.mediaUrlForTile)
+                                        }
+                                    }
+
+                                    VideoOutput {
+                                        anchors.fill: parent
+                                        source: videoPreviewPlayer
+                                        fillMode: VideoOutput.PreserveAspectFit
+                                    }
+
+                                    Component.onDestruction: {
+                                        console.log("[AstroGIFVideoTest] player released:",
+                                                    gifResult.mediaUrlForTile)
+                                        videoPreviewPlayer.stop()
+                                    }
                                 }
                             }
                         }
