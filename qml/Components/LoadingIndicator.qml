@@ -62,7 +62,8 @@ Item {
                 }
 
                 SequentialAnimation {
-                    running: root.active && root.blackLeavesEnabled
+                    running: root.active && root.blackLeavesEnabled &&
+                             Qt.application.state === Qt.ApplicationActive
                     loops: Animation.Infinite
                     PauseAnimation { duration: index * 360 }
                     NumberAnimation {
@@ -80,7 +81,8 @@ Item {
                     to: index * 47 + 180
                     duration: 5200 + index * 280
                     loops: Animation.Infinite
-                    running: root.active && root.blackLeavesEnabled
+                    running: root.active && root.blackLeavesEnabled &&
+                             Qt.application.state === Qt.ApplicationActive
                 }
             }
         }
@@ -106,7 +108,8 @@ Item {
                 to: 360
                 duration: 900
                 loops: Animation.Infinite
-                running: root.active
+                running: root.active &&
+                         Qt.application.state === Qt.ApplicationActive
             }
         }
 
