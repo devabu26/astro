@@ -271,6 +271,32 @@ Rectangle {
         }
     }
 
+    // Apply one bounded timeout and one completion gate to each provider XHR.
+    // Qt may emit DONE after timeout/error on some transports; the gate prevents
+    // a provider counter being decremented twice and leaving the picker stuck.
+    function watchGifRequest(xhr, serial, provider, callback) {
+        var completed = false
+        xhr.timeout = 20000
+        function finish(reason) {
+            if (completed)
+                return
+            completed = true
+            if (serial !== picker.requestSerial)
+                return
+            if (reason !== "")
+                console.warn("[AstroGIF] Provider request", reason + ":",
+                             provider, "HTTP", xhr.status)
+            callback()
+        }
+        xhr.onreadystatechange = function() {
+            if (xhr.readyState === XMLHttpRequest.DONE)
+                finish("")
+        }
+        xhr.ontimeout = function() { finish("timed out") }
+        xhr.onerror = function() { finish("network error") }
+        xhr.onabort = function() { finish("aborted") }
+    }
+
     function requestPopularThreadiverse(instance, communityName, serial, isPieFed) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
@@ -290,11 +316,8 @@ Rectangle {
             url += "&community_name=" + encodeURIComponent(communityName)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
-            if (serial !== picker.requestSerial)
-                return
+        watchGifRequest(xhr, serial, (isPieFed ? "PieFed " : "Lemmy ") +
+                        instance + " popular " + communityName, function() {
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
                     var payload = JSON.parse(xhr.responseText)
@@ -384,7 +407,7 @@ Rectangle {
             popularPendingRequests--
             if (popularPendingRequests <= 0)
                 finishPopularGifs()
-        }
+        })
         xhr.send()
     }
 
@@ -394,11 +417,9 @@ Rectangle {
         var popularUrl = "https://" + instance + "/api/v1/" + endpoint
                 xhr.open("GET", popularUrl)
         xhr.setRequestHeader("Accept", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
-            if (serial !== picker.requestSerial)
-                return
+        watchGifRequest(xhr, serial, (instance === "pixelfed.social"
+                        ? "Pixelfed " : "Fediverse ") + instance + " popular " + endpoint,
+                        function() {
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
                     var statuses = JSON.parse(xhr.responseText)
@@ -488,7 +509,7 @@ Rectangle {
             popularPendingRequests--
             if (popularPendingRequests <= 0)
                 finishPopularGifs()
-        }
+        })
         xhr.send()
     }
 
@@ -927,11 +948,11 @@ Rectangle {
             return "image"
 
         var cleanUrl = String(url || "").split("#")[0].split("?")[0].toLowerCase()
-        if (/\\.(mp4|m4v|webm|mov|mkv|avi|ogv)$/.test(cleanUrl))
+        if (/\.(mp4|m4v|webm|mov|mkv|avi|ogv)$/.test(cleanUrl))
             return "video"
-        if (/\\.(png|jpe?g|webp|avif|bmp|svg|tiff?)$/.test(cleanUrl))
+        if (/\.(png|jpe?g|webp|avif|bmp|svg|tiff?)$/.test(cleanUrl))
             return "image"
-        if (/\\.gif$/.test(cleanUrl))
+        if (/\.gif$/.test(cleanUrl))
             return "gif"
         // GIF-focused provider endpoints sometimes omit extensions and MIME.
         return "gif"
@@ -1969,11 +1990,9 @@ Rectangle {
                   "&page_size=25&flavor=semantic&nsfw=moderate"
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "text/html")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
+        watchGifRequest(xhr, serial, "GifCities search", function() {
             picker.finishGifCitiesRequest(serial, xhr, pageOffset)
-        }
+        })
         xhr.send()
     }
 
@@ -2181,11 +2200,10 @@ Rectangle {
                     "hashtag feed", instance, tag, url)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
+        watchGifRequest(xhr, serial, (isPixelfed ? "Pixelfed " : "Fediverse ") +
+                        instance + " hashtag " + tag, function() {
             picker.finishFediverseRequest(serial, query, instance, tag, xhr)
-        }
+        })
         xhr.send()
     }
 
@@ -2225,12 +2243,11 @@ Rectangle {
         activeXhrs.push(xhr)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
+        watchGifRequest(xhr, serial, (isPieFed ? "PieFed " : "Lemmy ") +
+                        instance + " search", function() {
             picker.finishThreadiverseRequest(serial, query, instance, page,
                                                 communityName, trackPagination, xhr)
-        }
+        })
         xhr.send()
     }
 
@@ -2284,7 +2301,10 @@ Rectangle {
 
                     var mediaUrl = normaliseMediaUrl(post.url || "")
                     var mime = String(post.url_content_type ||
-                                      post.content_type || "").toLowerCase()
+                                      post.content_type ||
+                                      (post.embed && post.embed.content_type) ||
+                                      (post.embed_description &&
+                                       post.embed_description.content_type) || "").toLowerCase()
                     if (mediaUrl === "" ||
                             (!/\.gif(?:[?#].*)?$/i.test(mediaUrl) &&
                              mime.indexOf("image/gif") !== 0)) {
@@ -2548,8 +2568,14 @@ Rectangle {
                         var attachmentMime = String(
                             attachment.mime_type || attachment.content_type ||
                             (attachment.meta && attachment.meta.original
-                             ? attachment.meta.original.mime : "") || ""
+                             ? (attachment.meta.original.mime ||
+                                attachment.meta.original.content_type) : "") ||
+                            (attachment.meta && attachment.meta.small
+                             ? (attachment.meta.small.mime ||
+                                attachment.meta.small.content_type) : "") || ""
                         ).toLowerCase()
+                        if (attachmentMime.indexOf(";") >= 0)
+                            attachmentMime = attachmentMime.split(";")[0].trim()
                         var gifUrl = ""
                         var mediaKind = "gif"
                         for (var k = 0; k < candidates.length; ++k) {
@@ -2620,12 +2646,16 @@ Rectangle {
                         })
                     }
                 }
-                console.log("[AstroGIF] Fediverse", instance, "tag", tag,
+                console.log("[AstroGIF]", instance === "pixelfed.social"
+                            ? "Pixelfed" : "Mastodon/Fediverse",
+                            "instance", instance, "tag", tag,
                             "statuses", statuses.length,
                             "new media results", allResultsModel.count - acceptedBefore,
                             "skipped private", skippedPrivate,
                             "skipped sensitive", skippedSensitive,
-                            "without GIF/GIFV media", skippedNoMedia)
+                            "without GIF/GIFV media", skippedNoMedia,
+                            "next page", fediverseNextCursors[feedKey]
+                                ? (isPixelfed ? "Link header" : "available") : "none")
             } catch (e) {
                 console.error("[AstroGIF] Fediverse response failed for",
                               instance, String(e))
@@ -2800,11 +2830,9 @@ Rectangle {
                   "&extension=gif&page_size=20")
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
+        watchGifRequest(xhr, serial, "Openverse search", function() {
             picker.finishOpenverseRequest(serial, xhr, !!nextUrl)
-        }
+        })
         xhr.send()
     }
 
@@ -2814,11 +2842,9 @@ Rectangle {
         xhr.open("POST", "https://gifs.vikram-gorla.com/mcp")
         xhr.setRequestHeader("Content-Type", "application/json")
         xhr.setRequestHeader("Accept", "application/json, text/event-stream")
-        xhr.onreadystatechange = function() {
-            if (xhr.readyState !== XMLHttpRequest.DONE)
-                return
+        watchGifRequest(xhr, serial, sourceName, function() {
             picker.finishSourceRequest(serial, sourceName, xhr)
-        }
+        })
         xhr.send(JSON.stringify({
             jsonrpc: "2.0",
             id: serial,
@@ -3569,12 +3595,13 @@ Rectangle {
                                 MediaPlayer {
                                     id: videoPlayer
                                     source: picker.selectedVideo ? String(picker.selectedVideo.url || "") : ""
-                                    autoPlay: true; muted: true; volume: 0.0
+                                    // Confirmation loads the player, but playback
+                                    // starts only from the explicit Play button below.
+                                    autoPlay: false; muted: true; volume: 0.0
                                     onStatusChanged: {
-                                        if (status === MediaPlayer.LoadedMedia) {
+                                        if (status === MediaPlayer.LoadedMedia)
                                             picker.videoPlaybackError = ""
-                                            play()
-                                        } else if (status === MediaPlayer.InvalidMedia)
+                                        else if (status === MediaPlayer.InvalidMedia)
                                             picker.videoPlaybackError = "This video could not be opened."
                                     }
                                     onError: {
@@ -3592,11 +3619,8 @@ Rectangle {
                                 Component.onDestruction: videoPlayer.stop()
                             }
                         }
-                        onLoaded: {
-                            if (item && item.mediaPlayer &&
-                                    item.mediaPlayer.status === MediaPlayer.LoadedMedia)
-                                item.mediaPlayer.play()
-                        }
+                        // Do not auto-start here: the Play button is the single
+                        // playback entry point after the user's confirmation.
                     }
                 }
                 Text {
