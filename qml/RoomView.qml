@@ -913,6 +913,7 @@ Item {
         if (root.fullscreenVideoOutput)
             root.closeFullscreenVideo()
 
+        sharedVideoLoopTimer.stop()
         sharedVideoOutputRecreateTimer.stop()
 
         root.pendingSharedVideoKey = ""
