@@ -175,19 +175,27 @@ Rectangle {
         popularLoading = true
         errorText = ""
         popularCandidates = []
-        popularPendingRequests = 3
+        // Trending statuses tend to contain only a handful of GIFs. Mix
+        // them with each instance's public timeline, then rank and deduplicate
+        // the combined candidates so the landing view can fill a useful grid.
         var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
-        for (var i = 0; i < instances.length; ++i)
-            requestPopularInstance(instances[i])
+        popularPendingRequests = instances.length * 2
+        var serial = ++requestSerial
+        for (var i = 0; i < instances.length; ++i) {
+            requestPopularInstance(instances[i], "trends/statuses?limit=40", serial)
+            requestPopularInstance(instances[i], "timelines/public?limit=40", serial)
+        }
     }
 
-    function requestPopularInstance(instance) {
+    function requestPopularInstance(instance, endpoint, serial) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        xhr.open("GET", "https://" + instance + "/api/v1/trends/statuses?limit=20")
+        xhr.open("GET", "https://" + instance + "/api/v1/" + endpoint)
         xhr.setRequestHeader("Accept", "application/json")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE)
+                return
+            if (serial !== picker.requestSerial)
                 return
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
@@ -2376,7 +2384,11 @@ Rectangle {
         // hide the on-screen keyboard here: doing so interrupts typing when
         // a word is committed (for example by entering a space).
         if (q.length === 0) {
+            showingPopular = true
+            showingRecent = false
+            showingFavourites = false
             errorText = ""
+            loadPopularGifs()
             return
         }
         if (q.length < 2) {
@@ -2601,13 +2613,26 @@ Rectangle {
                             // Invalidate older requests and clear stale results
                             // when the query is shortened or erased.
                             picker.requestSerial++
+                            for (var requestIndex = 0;
+                                 requestIndex < picker.activeXhrs.length;
+                                 ++requestIndex) {
+                                try { picker.activeXhrs[requestIndex].abort() }
+                                catch (abortError) {}
+                            }
+                            picker.activeXhrs = []
                             picker.loading = false
+                            picker.popularLoading = false
                             picker.pendingSourceRequests = 0
+                            picker.showingPopular = text.trim().length === 0
+                            picker.showingRecent = false
+                            picker.showingFavourites = false
                             allResultsModel.clear()
                             resultsModel.clear()
                             picker.visibleResultLimit = picker.resultPageSize
                             picker.openverseNextUrl = ""
                             picker.loadingMoreResults = false
+                            if (text.trim().length === 0)
+                                picker.loadPopularGifs()
                         }
                     }
                     Keys.onReturnPressed: {
