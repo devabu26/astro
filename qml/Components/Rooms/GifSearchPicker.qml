@@ -213,7 +213,7 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             communities.push("funny")
-        var threadiverseInstances = ["lemmy.world", "piefed.social"]
+        var threadiverseInstances = picker.allThreadiverseSearchInstances()
         var threadiverseRequests = threadiverseInstances.length * (communities.length + 1)
         popularPendingRequests = instances.length * endpoints.length +
                                  threadiverseRequests
@@ -223,22 +223,25 @@ Rectangle {
                 requestPopularInstance(instances[i], endpoints[j], serial)
         }
         for (var t = 0; t < threadiverseInstances.length; ++t) {
-            requestPopularThreadiverse(threadiverseInstances[t], "", serial)
+            var threadiverseHost = threadiverseInstances[t].host
+            var threadiverseIsPieFed = threadiverseInstances[t].isPieFed
+            requestPopularThreadiverse(threadiverseHost, "", serial,
+                                       threadiverseIsPieFed)
             for (var communityIndex = 0;
                  communityIndex < communities.length; ++communityIndex) {
-                var communityAddress = threadiverseInstances[t] === "piefed.social"
+                var communityAddress = threadiverseIsPieFed
                     ? communities[communityIndex] + "@lemmy.world"
                     : communities[communityIndex]
-                requestPopularThreadiverse(threadiverseInstances[t],
-                                            communityAddress, serial)
+                requestPopularThreadiverse(threadiverseHost, communityAddress,
+                                            serial, threadiverseIsPieFed)
             }
         }
     }
 
-    function requestPopularThreadiverse(instance, communityName, serial) {
+    function requestPopularThreadiverse(instance, communityName, serial, isPieFed) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
-        var isPieFed = instance.indexOf("piefed.") === 0
+        isPieFed = isPieFed === true || picker.isPieFedThreadiverseInstance(instance)
         var apiPath = isPieFed ? "/api/alpha/search" : "/api/v3/search"
         var sort = isPieFed ? "Hot" : "TopAll"
         var url = "https://" + instance + apiPath +
@@ -1873,6 +1876,50 @@ Rectangle {
         return instances
     }
 
+    // Built-in and user-configured Threadiverse instances. Keep the
+    // platform type explicit: custom PieFed domains do not necessarily
+    // contain "piefed" in their hostname.
+    function threadiverseSearchInstances(isPieFed) {
+        var instances = isPieFed ? ["piefed.social"] : ["lemmy.world"]
+        var settingKey = isPieFed
+                ? "gifPieFedCustomInstancesJson"
+                : "gifLemmyCustomInstancesJson"
+        var configured = []
+        try {
+            configured = JSON.parse(mediaPreferences
+                ? String(mediaPreferences[settingKey] || "[]") : "[]")
+        } catch (e) {
+            console.warn("[AstroGIF] Ignoring invalid Threadiverse instance settings:",
+                         String(e))
+        }
+        if (!(configured instanceof Array))
+            configured = []
+        for (var i = 0; i < configured.length && i < 8; ++i) {
+            var host = String(configured[i] || "").trim().toLowerCase()
+            if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(host) ||
+                    host.indexOf(".") < 0 || host.indexOf("..") >= 0)
+                continue
+            if (instances.indexOf(host) < 0)
+                instances.push(host)
+        }
+        return instances
+    }
+
+    function isPieFedThreadiverseInstance(instance) {
+        return threadiverseSearchInstances(true).indexOf(String(instance || "")) >= 0
+    }
+
+    function allThreadiverseSearchInstances() {
+        var result = []
+        var lemmy = threadiverseSearchInstances(false)
+        var piefed = threadiverseSearchInstances(true)
+        for (var i = 0; i < lemmy.length; ++i)
+            result.push({ "host": lemmy[i], "isPieFed": false })
+        for (var j = 0; j < piefed.length; ++j)
+            result.push({ "host": piefed[j], "isPieFed": true })
+        return result
+    }
+
     // Search public hashtag feeds on a small set of Mastodon-compatible
     // servers. The first term is the primary hashtag; remaining terms are
     // supplied as required tags so multi-word searches stay reasonably precise.
@@ -1932,12 +1979,14 @@ Rectangle {
         if (!mediaPreferences ||
                 mediaPreferences.gifFediverseFunnyEnabled !== false)
             memeCommunities.push("funny")
+        var threadiverseInstances = allThreadiverseSearchInstances()
         var threadiverseVariants = threadiverseQueryVariants(query)
-        var threadiverseTargets = memeCommunities.length * 2
+        var threadiverseTargets = memeCommunities.length * threadiverseInstances.length
         // The original query is also paginated; alternate inflections are
         // one-page discovery passes and are merged/deduplicated with it.
         fediversePendingRequests = instances.length * tags.length +
-                                   2 + (threadiverseVariants.length - 1) * 2 +
+                                   threadiverseInstances.length +
+                                   (threadiverseVariants.length - 1) * threadiverseInstances.length +
                                    threadiverseTargets
         fediverseTotalRequests = fediversePendingRequests
         fediverseFailedRequests = 0
@@ -1946,23 +1995,26 @@ Rectangle {
             for (var j = 0; j < tags.length; ++j)
                 requestFediverseInstance(query, serial, instances[i], tags[j], "")
         }
-        requestThreadiverseInstance(query, serial, "lemmy.world", 1)
-        requestThreadiverseInstance(query, serial, "piefed.social", 1)
-        for (var variantIndex = 1;
-             variantIndex < threadiverseVariants.length; ++variantIndex) {
-            requestThreadiverseInstance(threadiverseVariants[variantIndex],
-                                        serial, "lemmy.world", 1, "", false)
-            requestThreadiverseInstance(threadiverseVariants[variantIndex],
-                                        serial, "piefed.social", 1, "", false)
-        }
-
-        for (var communityIndex = 0;
-             communityIndex < memeCommunities.length; ++communityIndex) {
-            requestThreadiverseInstance(query, serial, "lemmy.world", 1,
-                                        memeCommunities[communityIndex], false)
-            requestThreadiverseInstance(query, serial, "piefed.social", 1,
-                                        memeCommunities[communityIndex] + "@lemmy.world",
-                                        false)
+        for (var threadiverseIndex = 0;
+             threadiverseIndex < threadiverseInstances.length; ++threadiverseIndex) {
+            var target = threadiverseInstances[threadiverseIndex]
+            requestThreadiverseInstance(query, serial, target.host, 1, "",
+                                        true, target.isPieFed)
+            for (var variantIndex = 1;
+                 variantIndex < threadiverseVariants.length; ++variantIndex) {
+                requestThreadiverseInstance(threadiverseVariants[variantIndex],
+                                            serial, target.host, 1, "", false,
+                                            target.isPieFed)
+            }
+            for (var communityIndex = 0;
+                 communityIndex < memeCommunities.length; ++communityIndex) {
+                var communityAddress = target.isPieFed
+                    ? memeCommunities[communityIndex] + "@lemmy.world"
+                    : memeCommunities[communityIndex]
+                requestThreadiverseInstance(query, serial, target.host, 1,
+                                            communityAddress, false,
+                                            target.isPieFed)
+            }
         }
     }
 
@@ -2003,7 +2055,7 @@ Rectangle {
     // instance) are accepted; ordinary linked articles and static images are
     // deliberately excluded.
     function requestThreadiverseInstance(query, serial, instance, page,
-                                           communityName, trackPagination) {
+                                           communityName, trackPagination, isPieFedOverride) {
         communityName = String(communityName || "")
         trackPagination = trackPagination !== false
         var cooldownUntil = Number(fediverseCooldownUntil[instance] || 0)
@@ -2017,7 +2069,9 @@ Rectangle {
             return
         }
 
-        var isPieFed = instance.indexOf("piefed.") === 0
+        var isPieFed = isPieFedOverride === true ||
+                       (isPieFedOverride !== false &&
+                        picker.isPieFedThreadiverseInstance(instance))
         var apiPath = isPieFed ? "/api/alpha/search" : "/api/v3/search"
         var sort = isPieFed ? "Relevance" : "TopAll"
         var url = "https://" + instance + apiPath +
