@@ -2826,8 +2826,17 @@ Rectangle {
                             // while allowing direct GIF URLs from Openverse and
                             // Wikimedia to animate too. GIFV/MP4-backed posts remain
                             // static here to avoid creating MediaHub sessions.
+                            // Prefer to let the static poster finish first,
+                            // but do not let a missing or broken thumbnail block a
+                            // valid animated source. This matters especially for
+                            // providers whose poster URL is optional or unreliable.
+                            property bool posterSettled:
+                                stillPreview.status === Image.Ready ||
+                                stillPreview.status === Image.Error ||
+                                (stillPreview.status === Image.Null &&
+                                 stillPreview.source === "")
                             source: gifResult.previewActive &&
-                                    stillPreview.status === Image.Ready &&
+                                    posterSettled &&
                                     mediaKind !== "video" &&
                                     !gifResult.animatedPreviewFailed &&
                                     !picker.previewUrlFailed(gifResult.mediaUrlForTile)
