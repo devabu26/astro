@@ -162,6 +162,8 @@ MainView {
         property bool gifOpenverseEnabled: true
         property bool gifCitiesEnabled: true
         property bool gifFediverseEnabled: true
+        // JSON array of additional public Mastodon-compatible domains.
+        property string gifFediverseCustomInstancesJson: "[]"
         property bool gifFediverseNsfwEnabled: false
         // Specialist Threadiverse community searches are enabled by default
         // to preserve the current broad reaction/meme GIF discovery behaviour.
@@ -577,6 +579,7 @@ MainView {
             mediaPreferences.gifOpenverseEnabled = true
             mediaPreferences.gifCitiesEnabled = true
             mediaPreferences.gifFediverseEnabled = true
+            mediaPreferences.gifFediverseCustomInstancesJson = "[]"
             mediaPreferences.gifFediverseNsfwEnabled = false
             mediaPreferences.gifFediverseReactionGifsEnabled = true
             mediaPreferences.gifFediverseGifsEnabled = true
