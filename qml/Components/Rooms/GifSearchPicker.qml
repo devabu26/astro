@@ -3603,10 +3603,18 @@ Rectangle {
                                     // starts only from the explicit Play button below.
                                     autoPlay: false; muted: true; volume: 0.0
                                     onStatusChanged: {
-                                        if (status === MediaPlayer.LoadedMedia)
+                                        if (status === MediaPlayer.LoadedMedia) {
                                             picker.videoPlaybackError = ""
-                                        else if (status === MediaPlayer.InvalidMedia)
+                                        } else if (status === MediaPlayer.EndOfMedia &&
+                                                   picker.videoPlaybackConfirmed) {
+                                            // Loop only the explicitly opened viewer video.
+                                            // Seeking and restarting here avoids relying on
+                                            // backend-specific MediaPlayer loop support.
+                                            seek(0)
+                                            play()
+                                        } else if (status === MediaPlayer.InvalidMedia) {
                                             picker.videoPlaybackError = "This video could not be opened."
+                                        }
                                     }
                                     onError: {
                                         if (error !== MediaPlayer.NoError) {
