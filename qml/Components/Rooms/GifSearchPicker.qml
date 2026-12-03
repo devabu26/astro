@@ -314,7 +314,7 @@ Rectangle {
                             "license": "Licence not specified",
                             "licenseUrl": "",
                             "pageUrl": pageUrl,
-                            "provider": instance.indexOf("piefed.") === 0
+                            "provider": picker.isPieFedThreadiverseInstance(instance)
                                         ? "PieFed" : "Lemmy",
                             "mediaKind": "gif",
                             "frameCount": 0,
@@ -2197,7 +2197,7 @@ Rectangle {
                         "license": "Licence not specified",
                         "licenseUrl": "",
                         "pageUrl": postPage,
-                        "provider": instance.indexOf("piefed.") === 0
+                        "provider": picker.isPieFedThreadiverseInstance(instance)
                                     ? "PieFed" : "Lemmy",
                         "mediaKind": "gif",
                         "frameCount": 0
