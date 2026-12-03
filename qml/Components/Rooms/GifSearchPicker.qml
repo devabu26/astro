@@ -1278,9 +1278,8 @@ Rectangle {
         return variants
     }
 
-    // Provider tiers are deliberately stronger than relevance scores:
-    // Fediverse results always lead, GifCities follows, and all other sources
-    // compete on relevance without an arbitrary preference between them.
+    // Hybrid search ranking combines query match, engagement, source quality,
+    // preview availability and recency after the relevance filter accepts a hit.
     // Convert provider engagement to a bounded logarithmic score. This keeps
     // large accounts and high-volume communities from overwhelming smaller
     // instances. Missing metrics receive a neutral value, not a penalty.
