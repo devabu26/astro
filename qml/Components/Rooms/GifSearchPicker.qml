@@ -186,15 +186,22 @@ Rectangle {
         popularLoading = true
         errorText = ""
         popularCandidates = []
-        // Trending statuses tend to contain only a handful of GIFs. Mix
-        // them with each instance's public timeline, then rank and deduplicate
-        // the combined candidates so the landing view can fill a useful grid.
+        // Trending and general timelines often contain very few GIFs.
+        // Add GIF-focused hashtag timelines so the landing grid has a larger
+        // pool of actual media candidates before ranking and deduplication.
         var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
-        popularPendingRequests = instances.length * 2
+        var endpoints = [
+            "trends/statuses?limit=40",
+            "timelines/public?limit=40",
+            "timelines/tag/gif?limit=40",
+            "timelines/tag/reactiongif?limit=40",
+            "timelines/tag/memes?limit=40"
+        ]
+        popularPendingRequests = instances.length * endpoints.length
         var serial = ++requestSerial
         for (var i = 0; i < instances.length; ++i) {
-            requestPopularInstance(instances[i], "trends/statuses?limit=40", serial)
-            requestPopularInstance(instances[i], "timelines/public?limit=40", serial)
+            for (var j = 0; j < endpoints.length; ++j)
+                requestPopularInstance(instances[i], endpoints[j], serial)
         }
     }
 
@@ -315,7 +322,8 @@ Rectangle {
         if (ranked.length === 0)
             errorText = "No trending GIFs are available right now. Try searching instead."
         console.log("[AstroGIF] Loaded", resultsModel.count,
-                    "popular Fediverse GIFs from trending statuses")
+                    "popular Fediverse GIFs from", popularCandidates.length,
+                    "unique candidates across trending, public and hashtag timelines")
     }
 
     function loadRecentGifs() {
