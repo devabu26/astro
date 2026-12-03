@@ -3775,15 +3775,43 @@ Rectangle {
                                     id: videoPlayer
                                     source: picker.selectedMedia && String(picker.selectedMedia.mediaKind || "") === "video"
                                              ? String(picker.selectedMedia.url || "") : ""
-                                    // Confirmation loads the player, but playback
-                                    // starts only from the explicit Play button below.
+                                    // Avoid Qt Multimedia's end-of-stream loop restart,
+                                    // which can briefly blank/flicker the VideoOutput.
+                                    // Seek just before EOS so the decoder remains active.
                                     autoPlay: true
                                     muted: false
                                     volume: 1.0
-                                    loops: MediaPlayer.Infinite
+                                    property bool loopSeekInProgress: false
+                                    // Non-seekable streams retain Qt's native looping.
+                                    loops: seekable ? 1 : MediaPlayer.Infinite
+
+                                    function restartVideoLoop() {
+                                        if (loopSeekInProgress)
+                                            return
+                                        loopSeekInProgress = true
+                                        position = 0
+                                        play()
+                                        loopSeekInProgress = false
+                                    }
+
+                                    onPositionChanged: {
+                                        // Qt5 emits position updates periodically; use
+                                        // a generous lead so we seek before the final
+                                        // frame/end-of-stream transition is rendered.
+                                        if (seekable && duration > 0 && position > 0 &&
+                                                position >= duration - 250) {
+                                            restartVideoLoop()
+                                        }
+                                    }
+
                                     onStatusChanged: {
                                         if (status === MediaPlayer.LoadedMedia) {
                                             picker.videoPlaybackError = ""
+                                        } else if (status === MediaPlayer.EndOfMedia) {
+                                            // Fallback for short clips or backends that
+                                            // do not report a position update in time.
+                                            if (seekable)
+                                                restartVideoLoop()
                                         } else if (status === MediaPlayer.InvalidMedia) {
                                             picker.videoPlaybackError = "This video could not be opened."
                                         }
