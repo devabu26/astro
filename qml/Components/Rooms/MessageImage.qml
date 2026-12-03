@@ -26,7 +26,7 @@ Item {
 
                 anchors.fill: parent
                 source: root.source
-                playing: true
+                playing: Qt.application.state === Qt.ApplicationActive
                 // Restart finite-loop remote GIFs while they remain displayed.
                 onCurrentFrameChanged: {
                     if (status === AnimatedImage.Ready &&
