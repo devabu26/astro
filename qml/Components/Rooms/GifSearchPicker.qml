@@ -421,8 +421,12 @@ Rectangle {
                             ]
                             var mediaKind = "gif"
                             var mediaUrl = ""
+                            var attachmentMime = String(attachment.mime_type || attachment.content_type ||
+                                (attachment.meta && attachment.meta.original
+                                 ? attachment.meta.original.mime : "") || "").toLowerCase()
                             for (var k = 0; k < candidates.length; ++k) {
-                                if (/\.gif(?:[?#].*)?$/i.test(candidates[k])) {
+                                if (/\.gif(?:[?#].*)?$/i.test(candidates[k]) ||
+                                        attachmentMime.indexOf("image/gif") === 0) {
                                     mediaUrl = candidates[k]
                                     break
                                 }
@@ -461,7 +465,7 @@ Rectangle {
                                     "license": "Licence not specified",
                                     "licenseUrl": "",
                                     "pageUrl": normaliseMediaUrl(status.url || ""),
-                                    "provider": "Fediverse",
+                                    "provider": instance === "pixelfed.social" ? "Pixelfed" : "Fediverse",
                                     "mediaKind": mediaKind,
                                     "frameCount": 0,
                                     "popularity": score
@@ -510,7 +514,7 @@ Rectangle {
                 break
             }
         }
-        for (var i = 0; i < ranked.length && selected.length < 10; ++i) {
+        for (var i = 0; i < ranked.length && selected.length < 20; ++i) {
             var candidate = ranked[i]
             if (selectedUrls[candidate.url])
                 continue
@@ -1973,7 +1977,9 @@ Rectangle {
     // Mastodon-compatible instances. Pixelfed exposes compatible hashtag feeds.
     // User entries are domain names only.
     function mastodonSearchInstances() {
-        var instances = ["mastodon.social", "mastodon.online", "fosstodon.org", "pixelfed.social"]
+        var instances = ["mastodon.social", "mastodon.online", "fosstodon.org"]
+        if (!mediaPreferences || mediaPreferences.gifPixelfedEnabled !== false)
+            instances.push("pixelfed.social")
         var configured = []
         try {
             configured = JSON.parse(
@@ -2596,7 +2602,7 @@ Rectangle {
                             "license": "Licence not specified",
                             "licenseUrl": "",
                             "pageUrl": postUrl,
-                            "provider": "Fediverse",
+                            "provider": instance === "pixelfed.social" ? "Pixelfed" : "Fediverse",
                             "mediaKind": mediaKind,
                             "frameCount": 0
                         })
