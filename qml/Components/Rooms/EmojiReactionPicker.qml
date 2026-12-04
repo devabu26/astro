@@ -1,5 +1,6 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import Qt.labs.settings 1.0
 import "emoji-data.js" as EmojiData
 
 Rectangle {
@@ -14,6 +15,40 @@ Rectangle {
     property string searchText: ""
     property string selectedCategory: "all"
 
+    // Shared across the reaction and composer pickers, and persisted between
+    // app launches. Re-selecting an emoji moves it to the front.
+    Settings {
+        id: emojiPickerSettings
+        category: "AstroEmojiPicker"
+        property string recentEmojisJson: "[]"
+    }
+
+    readonly property var recentEmojiList: {
+        try {
+            var values = JSON.parse(emojiPickerSettings.recentEmojisJson || "[]")
+            return Array.isArray(values) ? values.slice(0, 10) : []
+        } catch (error) {
+            return []
+        }
+    }
+
+    function recordRecentEmoji(emoji) {
+        if (!emoji)
+            return
+
+        var recent = recentEmojiList.slice(0)
+        var existingIndex = recent.indexOf(emoji)
+        if (existingIndex >= 0)
+            recent.splice(existingIndex, 1)
+
+        recent.unshift(emoji)
+        if (recent.length > 10)
+            recent = recent.slice(0, 10)
+
+        emojiPickerSettings.recentEmojisJson = JSON.stringify(recent)
+        refreshEmojiModel()
+    }
+
     width: Math.min(units.gu(38), parent ? parent.width - units.gu(2) : units.gu(38))
     height: units.gu(32)
 
@@ -24,6 +59,7 @@ Rectangle {
     clip: true
 
     property var categories: [
+        { key: "recent", icon: "🕘", label: "Recent" },
         { key: "all", icon: "✨", label: "All" },
         { key: "faces", icon: "😀", label: "Faces" },
         { key: "people", icon: "🧑", label: "People" },
@@ -49,10 +85,25 @@ Rectangle {
         emojiModel.clear()
 
         var query = searchText.toLowerCase()
-        for (var i = 0; i < emojiList.length; i++) {
-            var item = emojiList[i]
+        var sourceItems = emojiList
+
+        if (selectedCategory === "recent") {
+            sourceItems = []
+            for (var recentIndex = 0; recentIndex < recentEmojiList.length; recentIndex++) {
+                for (var emojiIndex = 0; emojiIndex < emojiList.length; emojiIndex++) {
+                    if (emojiList[emojiIndex].emoji === recentEmojiList[recentIndex]) {
+                        sourceItems.push(emojiList[emojiIndex])
+                        break
+                    }
+                }
+            }
+        }
+
+        for (var i = 0; i < sourceItems.length; i++) {
+            var item = sourceItems[i]
 
             if (selectedCategory !== "all" &&
+                    selectedCategory !== "recent" &&
                     item.category !== selectedCategory)
                 continue
 
@@ -163,8 +214,12 @@ Rectangle {
                     model: picker.categories
 
                     delegate: Rectangle {
-                        width: units.gu(5)
+                        width: modelData.key === "recent" &&
+                               picker.recentEmojiList.length === 0
+                               ? 0 : units.gu(5)
                         height: units.gu(4)
+                        visible: modelData.key !== "recent" ||
+                                 picker.recentEmojiList.length > 0
                         radius: units.gu(1)
                         color: picker.selectedCategory === modelData.key
                                ? (picker.themeManager ? picker.themeManager.values["emoji.selected_background"] : "#315F78") : (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
@@ -216,7 +271,10 @@ Rectangle {
                     id: emojiMouse
                     anchors.fill: parent
 
-                    onClicked: picker.reactionSelected(emoji)
+                    onClicked: {
+                        picker.recordRecentEmoji(emoji)
+                        picker.reactionSelected(emoji)
+                    }
                 }
             }
         }
