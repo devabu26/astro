@@ -76,9 +76,10 @@ impl MatrixClientManager {
                     .await
                     .map_err(|error| format!("Could not mute room notifications: {error}"))
             } else {
-                let is_encrypted = room.is_encrypted().await
-                    .map_err(|error| format!("Could not determine room encryption: {error}"))?;
-                let is_one_to_one = room.is_direct().await
+                let is_encrypted = room.latest_encryption_state().await
+                    .map_err(|error| format!("Could not determine room encryption: {error}"))?
+                    .is_encrypted();
+                let is_one_to_one = room.compute_is_dm().await
                     .map_err(|error| format!("Could not determine whether room is a direct chat: {error}"))?;
                 settings
                     .unmute_room(
