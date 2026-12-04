@@ -3,6 +3,7 @@ use super::*;
 use matrix_sdk::ruma::api::client::room::create_room::v3::{Request as CreateRoomRequest, RoomPreset};
 use matrix_sdk::ruma::events::{room::encryption::RoomEncryptionEventContent, InitialStateEvent};
 use matrix_sdk::ruma::UserId;
+use matrix_sdk::notification_settings::RoomNotificationMode;
 
 impl MatrixClientManager {
     pub fn create_direct_chat(
@@ -55,6 +56,29 @@ impl MatrixClientManager {
         self.runtime.block_on(async {
             room.invite_user_by_id(&parsed_user_id).await
                 .map_err(|error| format!("Could not invite {user_id}: {error}"))
+        })
+    }
+
+    /// Update the account-level Matrix push rule for one room.
+    pub fn set_room_notifications_muted(&self, room_id: &str, muted: bool) -> Result<(), String> {
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id.trim())
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let settings = self.runtime.block_on(client.notification_settings());
+
+        self.runtime.block_on(async {
+            if muted {
+                settings
+                    .set_room_notification_mode(&parsed_room_id, RoomNotificationMode::Mute)
+                    .await
+                    .map_err(|error| format!("Could not mute room notifications: {error}"))
+            } else {
+                settings
+                    .delete_user_defined_room_rules(&parsed_room_id)
+                    .await
+                    .map_err(|error| format!("Could not unmute room notifications: {error}"))
+            }
         })
     }
 
