@@ -501,6 +501,33 @@ Backend::Backend(QObject *parent)
    );
 
    connect(
+       this,
+       &Backend::requestSetRoomNotificationsMuted,
+       m_storageWorker,
+       &StorageWorker::setRoomNotificationsMuted,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomNotificationsMuteFinished,
+       this,
+       [this](const QString &roomId, bool muted, const QString &error) {
+           if (error.isEmpty()) {
+               const QString path = privacySettingsFilePath();
+               if (!path.isEmpty()) {
+                   QSettings settings(path, QSettings::IniFormat);
+                   settings.setValue(QStringLiteral("roomNotificationsMuted/") + roomId, muted);
+                   settings.sync();
+                   if (settings.status() != QSettings::NoError)
+                       qWarning() << "ASTRO_NOTIFICATIONS: could not persist room mute state for" << roomId;
+               }
+           }
+           emit matrixRoomNotificationsMuteFinished(roomId, muted, error);
+       }
+   );
+
+   connect(
         this,
         &Backend::requestPaginateRoomTimeline,
         m_storageWorker,
