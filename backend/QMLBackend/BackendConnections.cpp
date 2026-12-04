@@ -514,13 +514,23 @@ Backend::Backend(QObject *parent)
        this,
        [this](const QString &roomId, bool muted, const QString &error) {
            if (error.isEmpty()) {
-               const QString path = privacySettingsFilePath();
-               if (!path.isEmpty()) {
-                   QSettings settings(path, QSettings::IniFormat);
-                   settings.setValue(QStringLiteral("roomNotificationsMuted/") + roomId, muted);
-                   settings.sync();
-                   if (settings.status() != QSettings::NoError)
-                       qWarning() << "ASTRO_NOTIFICATIONS: could not persist room mute state for" << roomId;
+               const QString configPath =
+                   QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+               if (!configPath.isEmpty()) {
+                   QDir directory(configPath);
+                   if (directory.mkpath(QStringLiteral("."))) {
+                       QSettings settings(
+                           directory.filePath(QStringLiteral("privacy.ini")),
+                           QSettings::IniFormat
+                       );
+                       settings.setValue(
+                           QStringLiteral("roomNotificationsMuted/") + roomId,
+                           muted
+                       );
+                       settings.sync();
+                       if (settings.status() != QSettings::NoError)
+                           qWarning() << "ASTRO_NOTIFICATIONS: could not persist room mute state for" << roomId;
+                   }
                }
            }
            emit matrixRoomNotificationsMuteFinished(roomId, muted, error);
