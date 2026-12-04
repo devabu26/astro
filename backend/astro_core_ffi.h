@@ -268,6 +268,13 @@ char *astro_matrix_refresh_room_timeline_json(
     char **error_out
 );
 
+int32_t astro_matrix_set_room_notifications_muted(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    int32_t muted,
+    char **error_out
+);
+
 int32_t astro_matrix_leave_room(
     AstroMatrixClient *handle,
     const char *room_id,
