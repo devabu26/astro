@@ -158,6 +158,8 @@ public:
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
     Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
     Q_INVOKABLE void inviteUserToRoom(const QString &roomId, const QString &userId);
+    Q_INVOKABLE bool roomNotificationsMuted(const QString &roomId) const;
+    Q_INVOKABLE void setRoomNotificationsMuted(const QString &roomId, bool muted);
     Q_INVOKABLE bool copyTextToClipboard(const QString &text);
     Q_INVOKABLE void requestOlderRoomTimeline(const QString &roomId);
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
@@ -306,6 +308,7 @@ signals:
     void matrixDirectChatCreated(const QString &roomId, const QString &error);
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
     void matrixRoomInviteFinished(const QString &roomId, const QString &userId, const QString &error);
+    void matrixRoomNotificationsMuteFinished(const QString &roomId, bool muted, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
@@ -518,6 +521,7 @@ signals:
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
     void requestInviteUserToRoom(const QString &roomId, const QString &userId);
+    void requestSetRoomNotificationsMuted(const QString &roomId, bool muted);
     void requestPaginateRoomTimeline(const QString &roomId);
     void requestMarkRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void requestSendRoomMessage(const QString &roomId, const QString &message);
