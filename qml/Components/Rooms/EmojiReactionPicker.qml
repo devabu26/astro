@@ -272,8 +272,13 @@ Rectangle {
                     anchors.fill: parent
 
                     onClicked: {
-                        picker.recordRecentEmoji(emoji)
-                        picker.reactionSelected(emoji)
+                        // Deliver the selection before refreshing the ListModel.
+                        // If the picker is showing Recent, recordRecentEmoji()
+                        // rebuilds that model and can destroy this delegate while
+                        // its click handler is still running.
+                        var selectedEmoji = emoji
+                        picker.reactionSelected(selectedEmoji)
+                        picker.recordRecentEmoji(selectedEmoji)
                     }
                 }
             }
