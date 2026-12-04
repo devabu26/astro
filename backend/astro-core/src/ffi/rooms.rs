@@ -133,6 +133,38 @@ pub unsafe extern "C" fn astro_matrix_get_room_timeline_json(
 
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_set_room_notifications_muted(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    muted: i32,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return 0;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = unsafe { read_input(room_id, "Room ID")? };
+        let manager = unsafe { &*handle };
+        manager.set_room_notifications_muted(room_id, muted != 0)
+    }));
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            0
+        }
+        Err(_) => {
+            set_error(error_out, "Unexpected Rust panic while updating room notification settings");
+            0
+        }
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_leave_room(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
