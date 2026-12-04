@@ -3876,7 +3876,9 @@ Rectangle {
                     width: parent.width
                     // Reserve enough room for the title, action buttons and
                     // provider label while giving the media a large display.
-                    height: Math.max(units.gu(12), parent.height - units.gu(20))
+                    // Never let the media preview's minimum height push
+                    // the Cancel/Send row outside the available viewer.
+                    height: Math.max(units.gu(1), parent.height - units.gu(20))
                     AnimatedImage {
                         property bool previewReady: false
                         anchors.fill: parent
@@ -4058,7 +4060,8 @@ Rectangle {
                     }
                 }
                 Text {
-                    width: parent.width; height: units.gu(2.5)
+                    width: parent.width
+                    height: visible ? units.gu(2.5) : 0
                     visible: picker.videoPlaybackError !== ""
                     text: picker.videoPlaybackError
                     color: picker.pickerColor("components.warning", "#E7B45A")
