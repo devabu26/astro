@@ -130,6 +130,7 @@ public slots:
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
     void inviteUserToRoom(const QString &roomId, const QString &userId);
+    void setRoomNotificationsMuted(const QString &roomId, bool muted);
     void paginateRoomTimeline(const QString &roomId);
     void markRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void sendRoomMessage(const QString &roomId, const QString &message);
@@ -323,6 +324,7 @@ signals:
     void matrixSyncResumeFinished(const QString &error);
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
     void matrixRoomInviteFinished(const QString &roomId, const QString &userId, const QString &error);
+    void matrixRoomNotificationsMuteFinished(const QString &roomId, bool muted, const QString &error);
 
     void matrixTimelineUpdated(
         const QString &roomId,
