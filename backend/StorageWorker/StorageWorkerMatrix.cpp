@@ -924,6 +924,42 @@ void StorageWorker::inviteUserToRoom(const QString &roomId, const QString &userI
             message.isEmpty() ? QStringLiteral("Could not invite Matrix user") : message);
 }
 
+void StorageWorker::setRoomNotificationsMuted(const QString &roomId, bool muted)
+{
+    if (!m_matrixClient) {
+        emit matrixRoomNotificationsMuteFinished(
+            roomId, muted, QStringLiteral("No active Matrix session")
+        );
+        return;
+    }
+    const QString id = roomId.trimmed();
+    if (id.isEmpty()) {
+        emit matrixRoomNotificationsMuteFinished(
+            roomId, muted, QStringLiteral("Room ID is empty")
+        );
+        return;
+    }
+
+    const QByteArray roomIdBytes = id.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_set_room_notifications_muted(
+        m_matrixClient, roomIdBytes.constData(), muted ? 1 : 0, &error
+    );
+    QString message;
+    if (error) {
+        message = QString::fromUtf8(error);
+        astro_string_free(error);
+    }
+
+    emit matrixRoomNotificationsMuteFinished(
+        id, muted,
+        result == 1 ? QString()
+                    : (message.isEmpty()
+                        ? QStringLiteral("Could not update room notification settings")
+                        : message)
+    );
+}
+
 void StorageWorker::paginateRoomTimeline(const QString &roomId)
 {
     if (!m_matrixClient) {
