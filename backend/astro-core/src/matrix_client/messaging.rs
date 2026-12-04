@@ -3,7 +3,7 @@ use super::*;
 use matrix_sdk::ruma::api::client::room::create_room::v3::{Request as CreateRoomRequest, RoomPreset};
 use matrix_sdk::ruma::events::{room::encryption::RoomEncryptionEventContent, InitialStateEvent};
 use matrix_sdk::ruma::UserId;
-use matrix_sdk::notification_settings::RoomNotificationMode;
+use matrix_sdk::notification_settings::{IsEncrypted, IsOneToOne, RoomNotificationMode};
 
 impl MatrixClientManager {
     pub fn create_direct_chat(
@@ -65,6 +65,8 @@ impl MatrixClientManager {
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
         let client = self.client.as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         let settings = self.runtime.block_on(client.notification_settings());
 
         self.runtime.block_on(async {
@@ -74,8 +76,16 @@ impl MatrixClientManager {
                     .await
                     .map_err(|error| format!("Could not mute room notifications: {error}"))
             } else {
+                let is_encrypted = room.is_encrypted().await
+                    .map_err(|error| format!("Could not determine room encryption: {error}"))?;
+                let is_one_to_one = room.is_direct().await
+                    .map_err(|error| format!("Could not determine whether room is a direct chat: {error}"))?;
                 settings
-                    .delete_user_defined_room_rules(&parsed_room_id)
+                    .unmute_room(
+                        &parsed_room_id,
+                        IsEncrypted::from(is_encrypted),
+                        IsOneToOne::from(is_one_to_one),
+                    )
                     .await
                     .map_err(|error| format!("Could not unmute room notifications: {error}"))
             }
