@@ -8,6 +8,7 @@
 
 #include <QCoreApplication>
 #include <QStandardPaths>
+#include <QSettings>
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
@@ -492,10 +493,21 @@ bool Backend::roomNotificationsMuted(const QString &roomId) const
 {
     const QString id = roomId.trimmed();
     if (id.isEmpty()) return false;
-    const QString path = privacySettingsFilePath();
-    if (path.isEmpty()) return false;
-    QSettings settings(path, QSettings::IniFormat);
-    return settings.value(QStringLiteral("roomNotificationsMuted/") + id, false).toBool();
+
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty()) return false;
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral("."))) return false;
+
+    QSettings settings(
+        directory.filePath(QStringLiteral("privacy.ini")),
+        QSettings::IniFormat
+    );
+    return settings.value(
+        QStringLiteral("roomNotificationsMuted/") + id, false
+    ).toBool();
 }
 
 void Backend::setRoomNotificationsMuted(const QString &roomId, bool muted)
