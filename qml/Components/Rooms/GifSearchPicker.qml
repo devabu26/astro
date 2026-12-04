@@ -3841,7 +3841,11 @@ Rectangle {
         z: 1000
         visible: picker.selectedMedia !== null
         color: "#CC000000"
-        MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
+        MouseArea {
+            anchors.fill: parent
+            z: -1
+            onClicked: picker.closeVideoPreview()
+        }
         Rectangle {
             anchors.centerIn: parent
             width: Math.max(units.gu(1), parent.width - units.gu(2))
@@ -3850,8 +3854,13 @@ Rectangle {
             color: picker.pickerColor("background.surface_raised", "#182631")
             border.color: picker.pickerColor("border.subtle", "#52616B")
             border.width: units.dp(1)
-            MouseArea { anchors.fill: parent; onClicked: mouse.accepted = true }
+            MouseArea {
+                anchors.fill: parent
+                z: -1
+                onClicked: mouse.accepted = true
+            }
             Column {
+                z: 1
                 anchors.fill: parent
                 anchors.margins: units.gu(1.5)
                 spacing: units.gu(1)
@@ -3869,7 +3878,11 @@ Rectangle {
                         width: units.gu(4); height: parent.height
                         text: "×"; color: "white"; font.pixelSize: units.gu(3)
                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                        MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
+                        MouseArea {
+                            anchors.fill: parent
+                            z: 10
+                            onClicked: picker.closeVideoPreview()
+                        }
                     }
                 }
                 Item {
@@ -4077,7 +4090,11 @@ Rectangle {
                         radius: units.gu(1)
                         color: picker.pickerColor("overlay.control_surface", "#394D5B")
                         Text { anchors.centerIn: parent; text: "Cancel"; color: "white"; font.pixelSize: units.gu(1.5) }
-                        MouseArea { anchors.fill: parent; onClicked: picker.closeVideoPreview() }
+                        MouseArea {
+                            anchors.fill: parent
+                            z: 10
+                            onClicked: picker.closeVideoPreview()
+                        }
                     }
                     Rectangle {
                         width: (parent.width - parent.spacing) / 2
@@ -4087,6 +4104,7 @@ Rectangle {
                         Text { anchors.centerIn: parent; text: "Send"; color: "white"; font.bold: true; font.pixelSize: units.gu(1.5) }
                         MouseArea {
                             anchors.fill: parent
+                            z: 10
                             onClicked: {
                                 if (picker.selectedMedia) {
                                     var itemToSend = picker.selectedMedia
