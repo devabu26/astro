@@ -38,6 +38,8 @@ Rectangle {
     property var wikimediaResolvingUrls: ({})
     property var failedSources: []
     property var selectedMedia: null
+    // Pause animated frame updates before handling viewer actions.
+    property bool viewerAnimationPaused: false
     property bool videoPlaybackConfirmed: false
     property string videoPlaybackError: ""
     signal gifSelected(string url, string title, string attribution, string mediaKind)
@@ -78,12 +80,18 @@ Rectangle {
     }
     function openVideoPreview(video) {
         if (!video || !video.url) return
+        viewerAnimationPaused = false
         videoPlaybackConfirmed = String(video.mediaKind || "") === "video"
         videoPlaybackError = ""
         selectedMedia = video
     }
+    function pauseViewerAnimation() {
+        viewerAnimationPaused = true
+    }
     function closeVideoPreview() {
-        if (videoPlayerLoader.item) videoPlayerLoader.item.mediaPlayer.stop()
+        pauseViewerAnimation()
+        if (videoPlayerLoader.item && videoPlayerLoader.item.activePlayer)
+            videoPlayerLoader.item.activePlayer.stop()
         videoPlaybackConfirmed = false
         videoPlaybackError = ""
         selectedMedia = null
@@ -3881,7 +3889,10 @@ Rectangle {
                         MouseArea {
                             anchors.fill: parent
                             z: 10
-                            onClicked: picker.closeVideoPreview()
+                            onClicked: {
+                                picker.pauseViewerAnimation()
+                                picker.closeVideoPreview()
+                            }
                         }
                     }
                 }
@@ -3904,6 +3915,7 @@ Rectangle {
                         // for reliable playback of remote GIF streams on UT.
                         cache: true
                         playing: visible && previewReady &&
+                                 !picker.viewerAnimationPaused &&
                                  status === AnimatedImage.Ready
                         visible: picker.selectedMedia !== null &&
                                  String(picker.selectedMedia.mediaKind || "gif") !== "video" &&
@@ -4093,7 +4105,10 @@ Rectangle {
                         MouseArea {
                             anchors.fill: parent
                             z: 10
-                            onClicked: picker.closeVideoPreview()
+                            onClicked: {
+                                picker.pauseViewerAnimation()
+                                picker.closeVideoPreview()
+                            }
                         }
                     }
                     Rectangle {
@@ -4106,6 +4121,7 @@ Rectangle {
                             anchors.fill: parent
                             z: 10
                             onClicked: {
+                                picker.pauseViewerAnimation()
                                 if (picker.selectedMedia) {
                                     var itemToSend = picker.selectedMedia
                                     picker.selectGif(itemToSend)
