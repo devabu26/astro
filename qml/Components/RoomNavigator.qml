@@ -24,6 +24,30 @@ Item {
     }
 
     property var roomsModel
+    property var backend
+    property var roomMuteStates: ({})
+    function isRoomMuted(roomId) {
+        var id = String(roomId || "")
+        if (Object.prototype.hasOwnProperty.call(root.roomMuteStates, id))
+            return root.roomMuteStates[id] === true
+        return root.backend ? root.backend.roomNotificationsMuted(id) : false
+    }
+    function setRoomMutedLocally(roomId, muted) {
+        var states = Object.assign({}, root.roomMuteStates)
+        states[String(roomId)] = muted === true
+        root.roomMuteStates = states
+    }
+
+    Connections {
+        target: root.backend
+        ignoreUnknownSignals: true
+        function onMatrixRoomNotificationsMuteFinished(roomId, muted, error) {
+            if (error === "")
+                root.setRoomMutedLocally(roomId, muted)
+            else
+                console.warn("ASTRO_NOTIFICATIONS: room mute update failed:", error)
+        }
+    }
     readonly property bool desktopBuild:
         typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
     property string selectedRoom: ""
@@ -1243,20 +1267,64 @@ Item {
                 anchors.rightMargin: units.gu(1)
                 anchors.top: parent.top
                 anchors.topMargin: units.gu(5.5)
-                width: units.gu(17)
-                height: units.gu(5)
+                width: units.gu(20)
+                height: units.gu(5.5)
                 radius: units.gu(1)
                 visible: entryMenuOpen
                 z: 10
                 color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
                 border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
                 border.width: units.dp(1)
-                Text { anchors.centerIn: parent; text: "Invite…"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.family: root.themeFontFamily; font.pixelSize: units.gu(1.5 * root.themeTextScale) }
-                MouseArea {
+                Row {
                     anchors.fill: parent
-                    onClicked: {
-                        entry.entryMenuOpen = false
-                        root.roomInviteRequested(entryRoomId, entryName)
+                    anchors.margins: units.gu(0.5)
+                    spacing: units.gu(0.5)
+
+                    Rectangle {
+                        width: parent.width * 0.57
+                        height: parent.height
+                        radius: units.gu(0.7)
+                        color: inviteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Invite…"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.family: root.themeFontFamily
+                            font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                        }
+                        MouseArea {
+                            id: inviteMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                entry.entryMenuOpen = false
+                                root.roomInviteRequested(entryRoomId, entryName)
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width - parent.width * 0.57 - parent.spacing
+                        height: parent.height
+                        radius: units.gu(0.7)
+                        color: muteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.isRoomMuted(entryRoomId) ? "🔕" : "🔔"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(2)
+                        }
+                        MouseArea {
+                            id: muteMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                var nextMuted = !root.isRoomMuted(entryRoomId)
+                                if (root.backend)
+                                    root.backend.setRoomNotificationsMuted(entryRoomId, nextMuted)
+                                else
+                                    console.warn("ASTRO_NOTIFICATIONS: backend unavailable")
+                                entry.entryMenuOpen = false
+                            }
+                        }
                     }
                 }
             }
