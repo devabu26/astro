@@ -488,6 +488,34 @@ void Backend::inviteUserToRoom(const QString &roomId, const QString &userId)
     emit requestInviteUserToRoom(roomId.trimmed(), userId.trimmed());
 }
 
+bool Backend::roomNotificationsMuted(const QString &roomId) const
+{
+    const QString id = roomId.trimmed();
+    if (id.isEmpty()) return false;
+    const QString path = privacySettingsFilePath();
+    if (path.isEmpty()) return false;
+    QSettings settings(path, QSettings::IniFormat);
+    return settings.value(QStringLiteral("roomNotificationsMuted/") + id, false).toBool();
+}
+
+void Backend::setRoomNotificationsMuted(const QString &roomId, bool muted)
+{
+    const QString id = roomId.trimmed();
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomNotificationsMuteFinished(
+            id, muted, QStringLiteral("Unlock storage and sign in to Matrix first")
+        );
+        return;
+    }
+    if (id.isEmpty()) {
+        emit matrixRoomNotificationsMuteFinished(
+            id, muted, QStringLiteral("Room ID is empty")
+        );
+        return;
+    }
+    emit requestSetRoomNotificationsMuted(id, muted);
+}
+
 // Request another batch of older messages for an existing room timeline.
 
 void Backend::requestOlderRoomTimeline(const QString &roomId)
