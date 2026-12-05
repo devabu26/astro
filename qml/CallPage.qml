@@ -1672,6 +1672,32 @@ Item {
                                 spacing: units.gu(0.5)
 
                                 Text {
+                                    visible: {
+                                        var status = String(modelData.encryptionStatus || "").toLowerCase()
+                                        return status === "decryptionfailed" ||
+                                               status === "encryptionfailed" ||
+                                               status === "internalerror"
+                                    }
+                                    text: "🔒 Encryption failed"
+                                    color: root.themeManager
+                                        ? root.themeManager.values["call.danger_bright"]
+                                        : "#FF6B6B"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
+                                    text: "🔒 Waiting for encryption key"
+                                    color: root.themeManager
+                                        ? root.themeManager.values["call.warning_bright"]
+                                        : "#FFC66D"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                }
+
+                                Text {
 
                                     font.family: root.themeFontFamily
                                     text: root.participantDisplayName(
