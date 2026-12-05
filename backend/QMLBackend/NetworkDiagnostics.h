@@ -87,6 +87,10 @@ private:
     bool m_flightModeKnown = false;
     bool m_wifiActive = false;
     bool m_cellularActive = false;
+    bool m_lomiriOnlineKnown = false;
+    bool m_lomiriOnline = false;
+    bool m_limitedBandwidthKnown = false;
+    bool m_limitedBandwidth = false;
 
     static QString bearerName(QNetworkConfiguration::BearerType type);
     static bool isCellular(QNetworkConfiguration::BearerType type);
