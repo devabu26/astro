@@ -234,6 +234,47 @@ void NetworkDiagnostics::probeAlternativeApis()
         return false;
     };
 
+    // WhatsUT uses these public NetworkingStatus properties as its
+    // transport-classification fallback. Probe them independently before
+    // deciding whether they are reliable enough to drive Astro's bearer state.
+    bool lomiriOnline = false;
+    bool limitedBandwidth = false;
+    QString onlineError;
+    QString limitedBandwidthError;
+    const bool onlineKnown = readBooleanProperty(
+        QDBusConnection::sessionBus(),
+        QStringLiteral("com.lomiri.connectivity1"),
+        QStringLiteral("/com/lomiri/connectivity1/NetworkingStatus"),
+        QStringLiteral("com.lomiri.connectivity1.NetworkingStatus"),
+        QStringLiteral("Online"), &lomiriOnline, &onlineError);
+    const bool limitedBandwidthKnown = readBooleanProperty(
+        QDBusConnection::sessionBus(),
+        QStringLiteral("com.lomiri.connectivity1"),
+        QStringLiteral("/com/lomiri/connectivity1/NetworkingStatus"),
+        QStringLiteral("com.lomiri.connectivity1.NetworkingStatus"),
+        QStringLiteral("LimitedBandwidth"), &limitedBandwidth, &limitedBandwidthError);
+
+    results << QStringLiteral("Lomiri NetworkingStatus.Online=%1")
+                   .arg(onlineKnown
+                       ? (lomiriOnline ? QStringLiteral("true") : QStringLiteral("false"))
+                       : QStringLiteral("unavailable (%1)").arg(onlineError));
+    results << QStringLiteral("Lomiri NetworkingStatus.LimitedBandwidth=%1")
+                   .arg(limitedBandwidthKnown
+                       ? (limitedBandwidth ? QStringLiteral("true") : QStringLiteral("false"))
+                       : QStringLiteral("unavailable (%1)").arg(limitedBandwidthError));
+
+    QString whatsUtHint = QStringLiteral("unknown (one or both properties unavailable)");
+    if (onlineKnown) {
+        if (!lomiriOnline) {
+            whatsUtHint = QStringLiteral("offline");
+        } else if (limitedBandwidthKnown) {
+            whatsUtHint = limitedBandwidth
+                ? QStringLiteral("mobile-like (heuristic)")
+                : QStringLiteral("Wi-Fi-like (heuristic)");
+        }
+    }
+    results << QStringLiteral("WhatsUT-style connection hint=%1").arg(whatsUtHint);
+
     bool value = false;
     QString error;
     if (readBooleanProperty(
@@ -346,13 +387,23 @@ void NetworkDiagnostics::handlePlatformPropertiesChanged(
     Q_UNUSED(invalidatedProperties)
 
     if (interface == QStringLiteral("com.lomiri.connectivity1.NetworkingStatus")) {
+        const bool whatsUtPropertiesChanged =
+            changedProperties.contains(QStringLiteral("Online"))
+            || changedProperties.contains(QStringLiteral("LimitedBandwidth"))
+            || invalidatedProperties.contains(QStringLiteral("Online"))
+            || invalidatedProperties.contains(QStringLiteral("LimitedBandwidth"));
+
         if (changedProperties.contains(QStringLiteral("Status"))
             || changedProperties.contains(QStringLiteral("WifiEnabled"))
             || changedProperties.contains(QStringLiteral("ModemAvailable"))
             || changedProperties.contains(QStringLiteral("FlightMode"))
+            || whatsUtPropertiesChanged
             || !invalidatedProperties.isEmpty()) {
             refreshPlatformStatus();
         }
+
+        if (whatsUtPropertiesChanged)
+            probeAlternativeApis();
     }
 }
 #endif
