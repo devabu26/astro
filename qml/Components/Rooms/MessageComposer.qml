@@ -97,12 +97,15 @@ Rectangle {
                     message.substr(messageStart, token.text.length) === token.text) {
                 selectedMentions.push({
                     start: messageStart,
+                    length: token.text.length,
                     user_id: token.user_id
                 })
             }
         }
         selectedMentions.sort(function(a, b) { return a.start - b.start })
-        var mentionIds = selectedMentions.map(function(item) { return item.user_id })
+        var mentionIds = selectedMentions.map(function(item) {
+            return item.start + ":" + item.length + ":" + item.user_id
+        })
         root.sendRequested(message, mentionIds)
     }
 
