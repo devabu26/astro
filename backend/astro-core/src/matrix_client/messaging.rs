@@ -5,6 +5,48 @@ use matrix_sdk::ruma::events::{room::encryption::RoomEncryptionEventContent, Ini
 use matrix_sdk::ruma::UserId;
 use matrix_sdk::notification_settings::{IsEncrypted, IsOneToOne, RoomNotificationMode};
 
+
+// Build an HTML fallback containing Matrix-compatible links for selected mentions.
+// The plain-text body remains unchanged for clients that do not render HTML.
+fn escape_matrix_html(value: &str) -> String {
+    value.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace(''', "&#39;")
+}
+
+fn formatted_mention_body(message: &str, mention_links: &[(String, String)]) -> String {
+    let mut links = mention_links.to_vec();
+    links.sort_by(|a, b| a.0.len().cmp(&b.0.len()).reverse());
+
+    let mut output = String::new();
+    let mut cursor = 0usize;
+    while cursor < message.len() {
+        let next = links.iter()
+            .filter_map(|(label, user_id)| {
+                message[cursor..].find(label)
+                    .map(|offset| (cursor + offset, label, user_id))
+            })
+            .min_by_key(|(position, _, _)| *position);
+
+        let Some((position, label, user_id)) = next else {
+            output.push_str(&escape_matrix_html(&message[cursor..]));
+            break;
+        };
+
+        output.push_str(&escape_matrix_html(&message[cursor..position]));
+        let href = format!("https://matrix.to/#/{user_id}");
+        output.push_str(&format!(
+            "<a href=\"{}\">{}</a>",
+            escape_matrix_html(&href),
+            escape_matrix_html(label)
+        ));
+        cursor = position + label.len();
+    }
+    output.replace('\n', "<br />")
+}
+
 impl MatrixClientManager {
     pub fn create_direct_chat(
         &self,
@@ -130,20 +172,40 @@ impl MatrixClientManager {
 
         self.runtime.block_on(async {
             let own_user_id = client.user_id().map(ToString::to_string);
-            let joined_members: std::collections::HashSet<String> = room
+            let joined_members: std::collections::HashMap<String, String> = room
                 .members_no_sync(RoomMemberships::JOIN)
                 .await
                 .unwrap_or_default()
                 .into_iter()
-                .map(|member| member.user_id().to_string())
+                .map(|member| {
+                    let user_id = member.user_id().to_string();
+                    let display_name = member.display_name()
+                        .filter(|name| !name.trim().is_empty())
+                        .unwrap_or(&user_id)
+                        .to_owned();
+                    (user_id, display_name)
+                })
                 .collect();
             let mentioned_users: Vec<_> = mention_user_ids
                 .iter()
                 .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
                 .filter(|user_id| own_user_id.as_deref() != Some(user_id.as_str()))
-                .filter(|user_id| joined_members.contains(user_id.as_str()))
+                .filter(|user_id| joined_members.contains_key(user_id.as_str()))
                 .collect();
-            let mut content = RoomMessageEventContent::text_plain(message.to_owned());
+            let mention_links: Vec<(String, String)> = mentioned_users.iter()
+                .filter_map(|user_id| {
+                    joined_members.get(user_id.as_str())
+                        .map(|name| (format!("@{name}"), user_id.to_string()))
+                })
+                .collect();
+            let mut content = if mention_links.is_empty() {
+                RoomMessageEventContent::text_plain(message.to_owned())
+            } else {
+                RoomMessageEventContent::text_html(
+                    message.to_owned(),
+                    formatted_mention_body(message, &mention_links),
+                )
+            };
             if !mentioned_users.is_empty() {
                 content = content.add_mentions(Mentions::with_user_ids(mentioned_users));
             }
@@ -234,22 +296,41 @@ impl MatrixClientManager {
         self.runtime.block_on(async {
             let own_user_id = self.client.as_ref()
                 .and_then(|client| client.user_id().map(ToString::to_string));
-            let joined_members: std::collections::HashSet<String> = timeline
+            let joined_members: std::collections::HashMap<String, String> = timeline
                 .room()
                 .members_no_sync(RoomMemberships::JOIN)
                 .await
                 .unwrap_or_default()
                 .into_iter()
-                .map(|member| member.user_id().to_string())
+                .map(|member| {
+                    let user_id = member.user_id().to_string();
+                    let display_name = member.display_name()
+                        .filter(|name| !name.trim().is_empty())
+                        .unwrap_or(&user_id)
+                        .to_owned();
+                    (user_id, display_name)
+                })
                 .collect();
             let mentioned_users: Vec<_> = mention_user_ids
                 .iter()
                 .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
                 .filter(|user_id| own_user_id.as_deref() != Some(user_id.as_str()))
-                .filter(|user_id| joined_members.contains(user_id.as_str()))
+                .filter(|user_id| joined_members.contains_key(user_id.as_str()))
                 .collect();
-            let mut content =
-                RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
+            let mention_links: Vec<(String, String)> = mentioned_users.iter()
+                .filter_map(|user_id| {
+                    joined_members.get(user_id.as_str())
+                        .map(|name| (format!("@{name}"), user_id.to_string()))
+                })
+                .collect();
+            let mut content = if mention_links.is_empty() {
+                RoomMessageEventContentWithoutRelation::text_plain(message.to_owned())
+            } else {
+                RoomMessageEventContentWithoutRelation::text_html(
+                    message.to_owned(),
+                    formatted_mention_body(message, &mention_links),
+                )
+            };
             if !mentioned_users.is_empty() {
                 content = content.add_mentions(Mentions::with_user_ids(mentioned_users));
             }
