@@ -145,7 +145,19 @@ public slots:
     void acceptRtcCall(const QString &roomId);
     void joinRtcRoom(const QString &roomId);
     void leaveRtcRoom(const QString &roomId);
-    void startRtcAudio(const QString &roomId);
+    void startRtcAudio(
+        const QString &roomId,
+        bool echoCancellationEnabled = true,
+        bool noiseSuppressionEnabled = true,
+        bool highPassFilterEnabled = true,
+        bool automaticMicrophoneGainEnabled = false
+    );
+    void setRtcAudioProcessingOptions(
+        bool echoCancellationEnabled,
+        bool noiseSuppressionEnabled,
+        bool highPassFilterEnabled,
+        bool automaticMicrophoneGainEnabled
+    );
     void stopRtcAudio(const QString &roomId);
     void setRtcAudioMuted(const QString &roomId, bool muted);
     void setRtcMicrophoneGain(qreal gain);
