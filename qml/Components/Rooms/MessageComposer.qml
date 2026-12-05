@@ -779,9 +779,7 @@ Rectangle {
         anchors.bottomMargin: units.gu(0.5)
         height: Math.min(root.mentionSuggestions.length, 5) * units.gu(5)
         radius: units.gu(1)
-        color: root.themeManager
-               ? root.themeManager.values["chat.composer_background"]
-               : "#263746"
+        color: root.composerBackground
         border.color: root.themeManager
                       ? root.themeManager.values["chat.control_muted"]
                       : "#607080"
