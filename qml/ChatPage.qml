@@ -78,6 +78,9 @@ Item {
     property string inviteStatus: ""
     property bool inviteInProgress: false
 
+    // True while a room's Invite / notification options menu is open.
+    property bool roomOptionsMenuOpen: false
+
     // Keep the room ordering choice across app restarts. Qt.labs.settings
     // stores this in the application's private settings location.
     Settings {
@@ -1710,10 +1713,25 @@ function loadRooms(json, finished) {
                     // Matrix room navigation
                     // =========================================
 
+                    // Dismiss a room's options menu when the user taps
+                    // anywhere outside the menu in the chat page. The
+                    // navigator remains above this layer and owns its menu.
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 0
+                        visible: root.roomOptionsMenuOpen
+                        onClicked: {
+                            roomNavigator.closeEntryMenu()
+                            root.roomOptionsMenuOpen = false
+                        }
+                    }
+
                     RoomNavigator {
                         id: roomNavigator
                         themeManager: root.themeManager
                         backend: root.backend
+                        onHasOpenEntryMenuChanged:
+                            root.roomOptionsMenuOpen = hasOpenEntryMenu
 
                         width: parent.width
 

@@ -26,6 +26,15 @@ Item {
     property var roomsModel
     property var backend
     property var roomMuteStates: ({})
+
+    // One room-options menu may be open at a time. Keeping its delegate
+    // index here lets a transparent outside-click target dismiss it without
+    // each delegate maintaining an independent popup state.
+    property int openEntryMenuIndex: -1
+    readonly property bool hasOpenEntryMenu: openEntryMenuIndex >= 0
+    function closeEntryMenu() {
+        root.openEntryMenuIndex = -1
+    }
     function isRoomMuted(roomId) {
         var id = String(roomId || "")
         if (Object.prototype.hasOwnProperty.call(root.roomMuteStates, id))
@@ -931,7 +940,7 @@ Item {
             property int entryMentionCount: Number(model.mentionCount || 0)
             property int entryDepth: model.depth === undefined ? 0 : model.depth
             property bool entryExpanded: model.expanded === true
-            property bool entryMenuOpen: false
+            readonly property bool entryMenuOpen: root.openEntryMenuIndex === index
 
             width: roomList.width
 
@@ -1313,7 +1322,13 @@ Item {
                 z: 5
                 color: entryMenuOpen ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
                 Text { anchors.centerIn: parent; text: "⋯"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(2.6) }
-                MouseArea { anchors.fill: parent; onClicked: entry.entryMenuOpen = !entry.entryMenuOpen }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        root.openEntryMenuIndex =
+                            entry.entryMenuOpen ? -1 : index
+                    }
+                }
             }
 
             Rectangle {
@@ -1351,7 +1366,7 @@ Item {
                             id: inviteMouse
                             anchors.fill: parent
                             onClicked: {
-                                entry.entryMenuOpen = false
+                                root.closeEntryMenu()
                                 root.roomInviteRequested(entryRoomId, entryName)
                             }
                         }
@@ -1377,7 +1392,7 @@ Item {
                                     root.backend.setRoomNotificationsMuted(entryRoomId, nextMuted)
                                 else
                                     console.warn("ASTRO_NOTIFICATIONS: backend unavailable")
-                                entry.entryMenuOpen = false
+                                root.closeEntryMenu()
                             }
                         }
                     }
@@ -1391,7 +1406,7 @@ Item {
                     anchors.fill: parent
 
                     onClicked: {
-                        entry.entryMenuOpen = false
+                        root.closeEntryMenu()
                         if (entryRowType === "space") {
                             root.toggleSpace(entryRoomId)
                         } else {
