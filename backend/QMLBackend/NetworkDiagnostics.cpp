@@ -105,6 +105,7 @@ void NetworkDiagnostics::refreshDiagnostics()
 {
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     refreshPlatformStatus();
+    refreshWhatsUtConnectivity();
     probeAlternativeApis();
 #endif
     m_manager.updateConfigurations();
