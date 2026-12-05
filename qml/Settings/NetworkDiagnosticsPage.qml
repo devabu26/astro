@@ -100,6 +100,112 @@ Flickable {
 
         Text {
             width: parent.width
+            text: "WI-FI"
+            color: root.accentColor
+            font.family: root.fontFamily
+            font.pixelSize: units.gu(1.35)
+            font.bold: true
+        }
+
+        Rectangle {
+            width: parent.width
+            height: wifiColumn.implicitHeight + units.gu(3)
+            radius: units.gu(1.5)
+            color: root.panelColor
+            border.color: root.borderColor
+            border.width: units.gu(0.1)
+            Column {
+                id: wifiColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: units.gu(1.5)
+                spacing: units.gu(0.8)
+                Text {
+                    text: "Wi-Fi radio"
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(root.smallSize)
+                }
+                Text {
+                    text: !root.diagnostics || !root.diagnostics.wifiEnabledKnown
+                          ? "Status unavailable"
+                          : (root.diagnostics.wifiEnabled ? "Enabled" : "Disabled")
+                    color: root.primaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(root.bodySize)
+                    font.bold: true
+                }
+                Text {
+                    text: "Active Wi-Fi bearer: " +
+                          (!root.diagnostics ? "Unavailable"
+                           : (root.diagnostics.wifiActive ? "Detected" : "Not detected"))
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(root.smallSize)
+                }
+            }
+        }
+
+        Text {
+            width: parent.width
+            text: "MOBILE DATA"
+            color: root.accentColor
+            font.family: root.fontFamily
+            font.pixelSize: units.gu(1.35)
+            font.bold: true
+        }
+
+        Rectangle {
+            width: parent.width
+            height: mobileColumn.implicitHeight + units.gu(3)
+            radius: units.gu(1.5)
+            color: root.panelColor
+            border.color: root.borderColor
+            border.width: units.gu(0.1)
+            Column {
+                id: mobileColumn
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: units.gu(1.5)
+                spacing: units.gu(0.8)
+                Text {
+                    text: "Cellular modem"
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(root.smallSize)
+                }
+                Text {
+                    text: !root.diagnostics || !root.diagnostics.modemAvailableKnown
+                          ? "Availability unavailable"
+                          : (root.diagnostics.modemAvailable ? "Available" : "Not available")
+                    color: root.primaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(root.bodySize)
+                    font.bold: true
+                }
+                Text {
+                    text: "Active mobile-data bearer: " +
+                          (!root.diagnostics ? "Unavailable"
+                           : (root.diagnostics.cellularActive ? "Detected" : "Not detected"))
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(root.smallSize)
+                }
+                Text {
+                    visible: root.diagnostics && root.diagnostics.flightModeKnown
+                    text: "Flight mode: " +
+                          (root.diagnostics && root.diagnostics.flightMode ? "On" : "Off")
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(root.smallSize)
+                }
+            }
+        }
+
+        Text {
+            width: parent.width
             text: "CONNECTION DETAILS"
             color: root.accentColor
             font.family: root.fontFamily
@@ -198,7 +304,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "On Ubuntu Touch, overall Internet connectivity comes from Lomiri's system connectivity service. Qt bearer details are shown separately and may be unavailable on this platform. On desktop Linux, the Qt bearer manager remains the connectivity source."
+            text: "Wi-Fi radio state and cellular modem availability are reported independently. Active bearer detection is supplied by Qt and may be unavailable on some Ubuntu Touch builds. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
             color: root.secondaryText
             font.family: root.fontFamily
             font.pixelSize: units.gu(root.smallSize)
