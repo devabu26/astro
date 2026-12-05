@@ -1367,20 +1367,6 @@ Item {
         }
     }
 
-    // Tapping anywhere else in the room navigator dismisses the open
-    // Invite / notification menu. Propagate the click so the underlying
-    // room, space, or control still receives its normal action.
-    MouseArea {
-        anchors.fill: parent
-        z: 4
-        visible: root.hasOpenEntryMenu
-        propagateComposedEvents: true
-        onClicked: {
-            root.closeEntryMenu()
-            mouse.accepted = false
-        }
-    }
-
     // Desktop mouse wheels and touchpads can deliver large accelerated
     // deltas. Normalise them to a smaller, predictable scroll distance.
     // No mouse buttons are accepted, so room clicks still reach delegates.
