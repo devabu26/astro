@@ -42,6 +42,7 @@ use livekit::e2ee::{
 };
 use livekit::prelude::ParticipantIdentity;
 use livekit::webrtc::audio_frame::AudioFrame;
+use livekit::webrtc::native::apm::AudioProcessingModule;
 use livekit::webrtc::audio_stream::native::NativeAudioStream;
 use livekit::webrtc::audio_source::native::NativeAudioSource;
 use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
@@ -903,9 +904,11 @@ struct LiveKitAudioSession {
     room: LiveKitRoom,
     events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,
     _platform_audio: PlatformAudio,
+    audio_processing: AudioProcessingModule,
     microphone: LocalAudioTrack,
     microphone_sender: tokio::sync::mpsc::Sender<Vec<i16>>,
     microphone_samples_per_channel: u32,
+    microphone_sample_rate: u32,
     microphone_channels: u32,
     muted: bool,
     // Active-speaker updates are event-driven. Keep their latest values so
