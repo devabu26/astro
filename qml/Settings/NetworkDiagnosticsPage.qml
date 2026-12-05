@@ -1,6 +1,5 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
-import Lomiri.SystemInfo 1.0
 
 Flickable {
     id: root
@@ -22,77 +21,6 @@ Flickable {
     contentHeight: contentColumn.implicitHeight + units.gu(2)
     clip: true
     boundsBehavior: Flickable.StopAtBounds
-
-    NetworkInfo {
-        id: lomiriNetworkInfo
-        monitorCurrentNetworkMode: true
-        monitorNetworkStatus: true
-    }
-
-    function modeLabel(mode) {
-        if (mode === NetworkInfo.WlanMode) return "Wi-Fi"
-        if (mode === NetworkInfo.LteMode) return "LTE / mobile"
-        if (mode === NetworkInfo.GsmMode) return "GSM / mobile"
-        if (mode === NetworkInfo.WcdmaMode) return "WCDMA / mobile"
-        if (mode === NetworkInfo.CdmaMode) return "CDMA / mobile"
-        if (mode === NetworkInfo.TdscdmaMode) return "TD-SCDMA / mobile"
-        if (mode === NetworkInfo.EthernetMode) return "Ethernet"
-        if (mode === NetworkInfo.BluetoothMode) return "Bluetooth"
-        if (mode === NetworkInfo.WimaxMode) return "WiMAX"
-        return "Unknown"
-    }
-
-    function networkStatusLabel(status) {
-        if (status === NetworkInfo.HomeNetwork) return "Connected / registered"
-        if (status === NetworkInfo.Roaming) return "Roaming"
-        if (status === NetworkInfo.Searching) return "Searching"
-        if (status === NetworkInfo.EmergencyOnly) return "Emergency calls only"
-        if (status === NetworkInfo.Denied) return "Denied"
-        if (status === NetworkInfo.Busy) return "Busy"
-        if (status === NetworkInfo.NoNetworkAvailable) return "Not connected"
-        return "Unknown"
-    }
-
-    function wifiLinkState() {
-        var count = lomiriNetworkInfo.networkInterfaceCount(NetworkInfo.WlanMode)
-        if (count < 0) return "Unavailable"
-        if (count === 0) return "No Wi-Fi interface"
-        var connected = false
-        var known = false
-        for (var i = 0; i < count; ++i) {
-            var status = lomiriNetworkInfo.networkStatus(NetworkInfo.WlanMode, i)
-            if (status !== NetworkInfo.UnknownStatus) known = true
-            if (status === NetworkInfo.HomeNetwork) connected = true
-        }
-        if (connected) return "Connected (Lomiri NetworkInfo)"
-        return known ? "Not connected" : "Status unavailable"
-    }
-
-    function cellularRegistrationState() {
-        var modes = [NetworkInfo.LteMode, NetworkInfo.WcdmaMode,
-                     NetworkInfo.GsmMode, NetworkInfo.CdmaMode,
-                     NetworkInfo.TdscdmaMode]
-        var foundInterface = false
-        var statuses = []
-        for (var m = 0; m < modes.length; ++m) {
-            var count = lomiriNetworkInfo.networkInterfaceCount(modes[m])
-            if (count <= 0) continue
-            foundInterface = true
-            for (var i = 0; i < count; ++i) {
-                var status = lomiriNetworkInfo.networkStatus(modes[m], i)
-                if (status === NetworkInfo.HomeNetwork ||
-                    status === NetworkInfo.Roaming ||
-                    status === NetworkInfo.Searching ||
-                    status === NetworkInfo.EmergencyOnly ||
-                    status === NetworkInfo.Denied ||
-                    status === NetworkInfo.Busy) {
-                    statuses.push(modeLabel(modes[m]) + ": " + networkStatusLabel(status))
-                }
-            }
-        }
-        if (statuses.length > 0) return statuses.join("; ")
-        return foundInterface ? "No registered cellular network" : "Unavailable"
-    }
 
     function connectionLabel(value) {
         switch (value) {
@@ -209,7 +137,9 @@ Flickable {
                     font.bold: true
                 }
                 Text {
-                    text: "Wi-Fi link: " + root.wifiLinkState()
+                    text: "Active Wi-Fi bearer: " +
+                          (!root.diagnostics ? "Unavailable"
+                           : (root.diagnostics.wifiActive ? "Detected" : "Not detected"))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -256,7 +186,9 @@ Flickable {
                     font.bold: true
                 }
                 Text {
-                    text: "Cellular registration: " + root.cellularRegistrationState()
+                    text: "Active mobile-data bearer: " +
+                          (!root.diagnostics ? "Unavailable"
+                           : (root.diagnostics.cellularActive ? "Detected" : "Not detected"))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -268,54 +200,6 @@ Flickable {
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
-                }
-            }
-        }
-
-        Text {
-            width: parent.width
-            text: "LOMIRI NETWORK INFO"
-            color: root.accentColor
-            font.family: root.fontFamily
-            font.pixelSize: units.gu(1.35)
-            font.bold: true
-        }
-
-        Rectangle {
-            width: parent.width
-            height: lomiriInfoColumn.implicitHeight + units.gu(3)
-            radius: units.gu(1.5)
-            color: root.panelColor
-            border.color: root.borderColor
-            border.width: units.gu(0.1)
-            Column {
-                id: lomiriInfoColumn
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.margins: units.gu(1.5)
-                spacing: units.gu(0.8)
-                Text {
-                    text: "Current network mode: " + root.modeLabel(lomiriNetworkInfo.currentNetworkMode)
-                    color: root.primaryText
-                    font.family: root.fontFamily
-                    font.pixelSize: units.gu(root.bodySize)
-                    font.bold: true
-                    wrapMode: Text.WordWrap
-                }
-                Text {
-                    text: "Wi-Fi interface status: " + root.wifiLinkState()
-                    color: root.secondaryText
-                    font.family: root.fontFamily
-                    font.pixelSize: units.gu(root.smallSize)
-                    wrapMode: Text.WordWrap
-                }
-                Text {
-                    text: "Cellular registration: " + root.cellularRegistrationState()
-                    color: root.secondaryText
-                    font.family: root.fontFamily
-                    font.pixelSize: units.gu(root.smallSize)
-                    wrapMode: Text.WordWrap
                 }
             }
         }
@@ -455,7 +339,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "Wi-Fi radio state and cellular modem availability are reported independently. The Lomiri NetworkInfo readings use the Ubuntu Touch system-information API. Cellular registration does not prove that mobile-data traffic is enabled or active. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
+            text: "Wi-Fi radio state and cellular modem availability are reported independently. Active bearer detection is supplied by Qt and may be unavailable on some Ubuntu Touch builds. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
             color: root.secondaryText
             font.family: root.fontFamily
             font.pixelSize: units.gu(root.smallSize)
