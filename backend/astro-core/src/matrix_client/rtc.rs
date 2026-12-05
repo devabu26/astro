@@ -1,5 +1,55 @@
 use super::*;
 
+// WebRTC APM accepts 10 ms frames. Normalize both capture and render audio to
+// 48 kHz so Fairphone/Ubuntu Touch devices exposing 44.1 kHz PCM use the same
+// processing clock as LiveKit's 48 kHz remote audio.
+fn resample_audio_frames(
+    pcm: &[i16],
+    input_rate: u32,
+    output_rate: u32,
+    channels: u32,
+) -> Result<Vec<i16>, String> {
+    if channels == 0 || channels > 2
+        || input_rate < 8000 || input_rate > 96000 || input_rate % 100 != 0
+        || output_rate < 8000 || output_rate > 96000 || output_rate % 100 != 0
+    {
+        return Err("Unsupported audio-processing PCM format".into());
+    }
+    let input_frame_samples = (input_rate / 100) as usize * channels as usize;
+    let output_frame_samples = (output_rate / 100) as usize * channels as usize;
+    if pcm.is_empty() || pcm.len() % input_frame_samples != 0 {
+        return Err(format!(
+            "Audio-processing input must contain complete 10 ms frames ({} samples per frame)",
+            input_frame_samples
+        ));
+    }
+    if input_rate == output_rate {
+        return Ok(pcm.to_vec());
+    }
+
+    let frame_count = pcm.len() / input_frame_samples;
+    let mut output = Vec::with_capacity(frame_count * output_frame_samples);
+    let input_per_channel = (input_rate / 100) as usize;
+    let output_per_channel = (output_rate / 100) as usize;
+
+    for frame in pcm.chunks_exact(input_frame_samples) {
+        for sample_index in 0..output_per_channel {
+            let source_position =
+                sample_index as f64 * input_per_channel as f64 / output_per_channel as f64;
+            let source_index = source_position.floor() as usize;
+            let fraction = source_position - source_index as f64;
+            let next_index = (source_index + 1).min(input_per_channel - 1);
+            for channel in 0..channels as usize {
+                let first = frame[source_index * channels as usize + channel] as f64;
+                let second = frame[next_index * channels as usize + channel] as f64;
+                let value = first + (second - first) * fraction;
+                output.push(value.round().clamp(-32768.0, 32767.0) as i16);
+            }
+        }
+    }
+    Ok(output)
+}
+
 impl MatrixClientManager {
     pub fn decline_rtc_call(&self, room_id: &str, notification_event_id: &str) -> Result<(), String> {
         let room_id = room_id.trim();
@@ -503,6 +553,10 @@ impl MatrixClientManager {
         room_id: &str,
         sample_rate: u32,
         channels: u32,
+        echo_cancellation_enabled: bool,
+        noise_suppression_enabled: bool,
+        high_pass_filter_enabled: bool,
+        automatic_microphone_gain_enabled: bool,
     ) -> Result<(), String> {
         let room_id = room_id.trim().to_owned();
 
@@ -657,6 +711,19 @@ impl MatrixClientManager {
 
         let platform_audio = PlatformAudio::new()
             .map_err(|error| format!("Could not initialise platform audio: {error}"))?;
+        let audio_processing = AudioProcessingModule::new(
+            echo_cancellation_enabled,
+            automatic_microphone_gain_enabled,
+            high_pass_filter_enabled,
+            noise_suppression_enabled,
+        );
+        eprintln!(
+            "ASTRO RTC AUDIO PROCESSING: AEC={}, NS={}, high-pass={}, AGC={}",
+            echo_cancellation_enabled,
+            noise_suppression_enabled,
+            high_pass_filter_enabled,
+            automatic_microphone_gain_enabled
+        );
 
         let runtime = Arc::clone(&self.runtime);
         let (microphone_source, microphone) = {
@@ -732,9 +799,11 @@ impl MatrixClientManager {
                 room,
                 events,
                 _platform_audio: platform_audio,
+                audio_processing,
                 microphone,
                 microphone_sender,
                 microphone_samples_per_channel,
+                microphone_sample_rate: sample_rate,
                 microphone_channels: channels,
                 muted: false,
                 local_audio_level: 0.0,
@@ -757,6 +826,37 @@ impl MatrixClientManager {
 
         self.rtc_livekit_audio_sessions.insert(room_id, audio_session);
 
+        Ok(())
+    }
+
+    /// Replace the active call's APM configuration. Rebuilding the processor
+    /// resets its adaptive echo model, which then relearns from the next
+    /// speaker-reference and microphone frames.
+    pub fn set_rtc_audio_processing_options(
+        &mut self,
+        room_id: &str,
+        echo_cancellation_enabled: bool,
+        noise_suppression_enabled: bool,
+        high_pass_filter_enabled: bool,
+        automatic_microphone_gain_enabled: bool,
+    ) -> Result<(), String> {
+        let room_id = room_id.trim();
+        let session = self.rtc_livekit_audio_sessions.get_mut(room_id)
+            .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
+        session.audio_processing = AudioProcessingModule::new(
+            echo_cancellation_enabled,
+            automatic_microphone_gain_enabled,
+            high_pass_filter_enabled,
+            noise_suppression_enabled,
+        );
+        eprintln!(
+            "ASTRO RTC AUDIO PROCESSING: updated active call; room={}, AEC={}, NS={}, high-pass={}, AGC={}",
+            room_id,
+            echo_cancellation_enabled,
+            noise_suppression_enabled,
+            high_pass_filter_enabled,
+            automatic_microphone_gain_enabled
+        );
         Ok(())
     }
 
@@ -1174,18 +1274,63 @@ impl MatrixClientManager {
     ) -> Result<(), String> {
         let room_id = room_id.trim();
         if room_id.is_empty() { return Err("Room ID is empty".into()); }
-        let session = self.rtc_livekit_audio_sessions.get(room_id)
+        let session = self.rtc_livekit_audio_sessions.get_mut(room_id)
             .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
         if session.muted { return Ok(()); }
         let expected = session.microphone_samples_per_channel as usize * session.microphone_channels as usize;
         if pcm.len() != expected {
             return Err(format!("Invalid microphone frame: expected {expected} samples, received {}", pcm.len()));
         }
-        match session.microphone_sender.try_send(pcm.to_vec()) {
+
+        let mut processing_frame = resample_audio_frames(
+            pcm,
+            session.microphone_sample_rate,
+            48_000,
+            session.microphone_channels,
+        )?;
+        session.audio_processing
+            .process_stream(&mut processing_frame, 48_000, session.microphone_channels as i32)
+            .map_err(|error| format!("WebRTC microphone processing failed: {error}"))?;
+        let processed_pcm = resample_audio_frames(
+            &processing_frame,
+            48_000,
+            session.microphone_sample_rate,
+            session.microphone_channels,
+        )?;
+
+        match session.microphone_sender.try_send(processed_pcm) {
             Ok(()) => Ok(()),
             Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => Ok(()),
             Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => Err("LiveKit microphone sender has stopped".into()),
         }
+    }
+
+    /// Feed the exact PCM prepared for speaker playback into APM's reverse
+    /// stream. This is the far-end reference used by acoustic echo cancellation.
+    pub fn push_rtc_remote_audio_reference_frame(
+        &mut self,
+        room_id: &str,
+        pcm: &[i16],
+        sample_rate: u32,
+        channels: u32,
+        delay_ms: i32,
+    ) -> Result<(), String> {
+        let room_id = room_id.trim();
+        if room_id.is_empty() {
+            return Err("Room ID is empty".into());
+        }
+        let session = self.rtc_livekit_audio_sessions.get_mut(room_id)
+            .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
+        let mut reference_frame = resample_audio_frames(
+            pcm, sample_rate, 48_000, channels
+        )?;
+        session.audio_processing
+            .set_stream_delay_ms(delay_ms.clamp(0, 500))
+            .map_err(|error| format!("Could not set WebRTC echo-cancellation delay: {error}"))?;
+        session.audio_processing
+            .process_reverse_stream(&mut reference_frame, 48_000, channels as i32)
+            .map_err(|error| format!("WebRTC speaker-reference processing failed: {error}"))?;
+        Ok(())
     }
 
     pub fn push_rtc_screenshare_audio_frame(
