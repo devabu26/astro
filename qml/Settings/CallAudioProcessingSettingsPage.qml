@@ -149,7 +149,7 @@ Flickable {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: units.gu(1.5)
                 width: parent.width - units.gu(3)
-                text: "These preferences are saved on this device. Audio processing will be connected to these controls in a subsequent update; changing them does not yet alter call audio."
+                text: "These preferences are saved on this device and applied to new calls. Changes during a call are applied immediately; the echo canceller may need a short moment to adapt after its settings change."
                 color: root.secondaryText
                 font.family: root.themeFont
                 font.pixelSize: units.gu(1.4)

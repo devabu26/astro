@@ -1357,6 +1357,55 @@ void StorageWorker::pollRtcRemoteAudioFrames()
         m_rtcRemoteAudioPending.constData(), writable
     );
     if (written > 0) {
+        const QAudioFormat outputFormat = m_rtcRemoteAudioOutput->format();
+        const int outputRate = outputFormat.sampleRate();
+        const int outputChannels = outputFormat.channelCount();
+        const int bytesPer10Ms = outputRate >= 8000 && outputRate <= 96000 &&
+            outputRate % 100 == 0
+                ? (outputRate / 100) * outputChannels * static_cast<int>(sizeof(qint16))
+                : 0;
+
+        // AEC must receive the same PCM that Qt accepted for speaker playback.
+        // Preserve partial writes until a complete 10 ms reverse-stream frame exists.
+if (m_rtcEchoCancellationEnabled && !m_rtcAudioRoomId.isEmpty() && bytesPer10Ms > 0) {
+                m_rtcRemoteAudioReferencePending.append(
+                m_rtcRemoteAudioPending.constData(), static_cast<int>(written)
+            );
+            const qint64 bytesPerSecond = static_cast<qint64>(outputRate) *
+                outputChannels * static_cast<int>(sizeof(qint16));
+            const qint64 queuedBytes = qMax<qint64>(
+                0, static_cast<qint64>(m_rtcRemoteAudioOutput->bufferSize()) -
+                    m_rtcRemoteAudioOutput->bytesFree()
+            );
+            const int queuedDelayMs = bytesPerSecond > 0
+                ? qBound(0, static_cast<int>((queuedBytes * 1000 + bytesPerSecond - 1) / bytesPerSecond), 500)
+                : 0;
+            int frameIndex = 0;
+            while (m_rtcRemoteAudioReferencePending.size() >= bytesPer10Ms) {
+                const QByteArray referenceFrame = m_rtcRemoteAudioReferencePending.left(bytesPer10Ms);
+                m_rtcRemoteAudioReferencePending.remove(0, bytesPer10Ms);
+                const QByteArray referenceRoomBytes = m_rtcAudioRoomId.toUtf8();
+                char *referenceError = nullptr;
+                const int32_t referenceResult = astro_matrix_push_rtc_remote_audio_reference_frame(
+                    m_matrixClient, referenceRoomBytes.constData(),
+                    reinterpret_cast<const int16_t *>(referenceFrame.constData()),
+                    static_cast<uint64_t>(referenceFrame.size() / sizeof(qint16)),
+                    static_cast<uint32_t>(outputRate), static_cast<uint32_t>(outputChannels),
+                    qBound(0, queuedDelayMs + frameIndex * 10, 500), &referenceError
+                );
+                if (referenceError || referenceResult < 0) {
+                    const QString message = referenceError ? QString::fromUtf8(referenceError)
+                        : QStringLiteral("WebRTC rejected speaker-reference audio");
+                    if (referenceError) astro_string_free(referenceError);
+                    qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:" << message;
+                    m_rtcRemoteAudioReferencePending.clear();
+                    break;
+                }
+                ++frameIndex;
+            }
+        } else if (!m_rtcEchoCancellationEnabled || m_rtcAudioRoomId.isEmpty()) {
+            m_rtcRemoteAudioReferencePending.clear();
+        }
         m_rtcRemoteAudioPending.remove(0, static_cast<int>(written));
     } else if (written < 0) {
         qWarning() << "ASTRO RTC AUDIO: PCM write failed:"
@@ -1969,7 +2018,13 @@ void StorageWorker::leaveRtcRoom(const QString &roomId)
 }
 
 
-void StorageWorker::startRtcAudio(const QString &roomId)
+void StorageWorker::startRtcAudio(
+    const QString &roomId,
+    bool echoCancellationEnabled,
+    bool noiseSuppressionEnabled,
+    bool highPassFilterEnabled,
+    bool automaticMicrophoneGainEnabled
+)
 {
     if (!m_matrixClient || roomId.isEmpty()) {
         emit matrixRtcAudioActionFinished(
@@ -2029,7 +2084,12 @@ void StorageWorker::startRtcAudio(const QString &roomId)
     const int32_t result = astro_matrix_start_rtc_audio(
         m_matrixClient, roomIdBytes.constData(),
         static_cast<uint32_t>(format.sampleRate()),
-        static_cast<uint32_t>(format.channelCount()), &error
+        static_cast<uint32_t>(format.channelCount()),
+        echoCancellationEnabled ? 1 : 0,
+        noiseSuppressionEnabled ? 1 : 0,
+        highPassFilterEnabled ? 1 : 0,
+        automaticMicrophoneGainEnabled ? 1 : 0,
+        &error
     );
 
     QString errorMessage;
@@ -2065,7 +2125,14 @@ void StorageWorker::startRtcAudio(const QString &roomId)
             connect(m_rtcMicrophoneDevice, &QIODevice::readyRead,
                     this, &StorageWorker::captureRtcMicrophoneAudio);
             m_rtcAudioRoomId = roomId;
-            qInfo() << "ASTRO_MICROPHONE: capture started" << inputDevice.deviceName();
+            m_rtcEchoCancellationEnabled = echoCancellationEnabled;
+            m_rtcAutomaticMicrophoneGainEnabled = automaticMicrophoneGainEnabled;
+            m_rtcRemoteAudioReferencePending.clear();
+            qInfo() << "ASTRO_MICROPHONE: capture started" << inputDevice.deviceName()
+                    << "AEC:" << echoCancellationEnabled
+                    << "NS:" << noiseSuppressionEnabled
+                    << "high-pass:" << highPassFilterEnabled
+                    << "AGC:" << automaticMicrophoneGainEnabled;
         }
     }
 
@@ -2087,6 +2154,50 @@ void StorageWorker::startRtcAudio(const QString &roomId)
     }
 
     emit matrixRtcAudioActionFinished(roomId, errorMessage);
+}
+
+void StorageWorker::setRtcAudioProcessingOptions(
+    const QString &roomId,
+    bool echoCancellationEnabled,
+    bool noiseSuppressionEnabled,
+    bool highPassFilterEnabled,
+    bool automaticMicrophoneGainEnabled
+)
+{
+    if (!m_matrixClient || roomId.isEmpty() || roomId != m_rtcAudioRoomId) {
+        qWarning() << "ASTRO RTC AUDIO PROCESSING: cannot update options for inactive room" << roomId;
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_set_rtc_audio_processing_options(
+        m_matrixClient, roomIdBytes.constData(),
+        echoCancellationEnabled ? 1 : 0,
+        noiseSuppressionEnabled ? 1 : 0,
+        highPassFilterEnabled ? 1 : 0,
+        automaticMicrophoneGainEnabled ? 1 : 0,
+        &error
+    );
+    QString errorMessage;
+    if (error) {
+        errorMessage = QString::fromUtf8(error);
+        astro_string_free(error);
+    }
+    if (result < 0) {
+        qWarning() << "ASTRO RTC AUDIO PROCESSING: update failed"
+                   << (errorMessage.isEmpty() ? QStringLiteral("unknown error") : errorMessage);
+        return;
+    }
+
+    m_rtcEchoCancellationEnabled = echoCancellationEnabled;
+    m_rtcAutomaticMicrophoneGainEnabled = automaticMicrophoneGainEnabled;
+    m_rtcRemoteAudioReferencePending.clear();
+    qInfo() << "ASTRO RTC AUDIO PROCESSING: active call options updated"
+            << "AEC:" << echoCancellationEnabled
+            << "NS:" << noiseSuppressionEnabled
+            << "high-pass:" << highPassFilterEnabled
+            << "AGC:" << automaticMicrophoneGainEnabled;
 }
 
 void StorageWorker::setRtcCameraOpenGLContext(
@@ -2185,13 +2296,13 @@ public:
     QList<QVideoFrame::PixelFormat> supportedPixelFormats(
         QAbstractVideoBuffer::HandleType type =
             QAbstractVideoBuffer::NoHandle
-    ) 
-    
+    )
+
     const override
     {
         qInfo() << "RTC supportedPixelFormats requested handle:"
         << static_cast<int>(type);
-        
+
         if (type == QAbstractVideoBuffer::GLTextureHandle) {
             if (m_allowGlTextureFrames.loadAcquire() == 0) {
                 qInfo() << "RTC camera withholding GL formats during CPU-frame probe";
@@ -5065,6 +5176,9 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         // Drop buffered samples from the call that just ended so they cannot
         // leak into the next call's playback.
         m_rtcRemoteAudioPending.clear();
+        m_rtcRemoteAudioReferencePending.clear();
+        m_rtcEchoCancellationEnabled = true;
+        m_rtcAutomaticMicrophoneGainEnabled = false;
         if (m_rtcRemoteAudioOutput)
             m_rtcRemoteAudioOutput->reset();
 
@@ -5110,7 +5224,7 @@ void StorageWorker::captureRtcMicrophoneAudio()
         QVector<qint16> samples(sampleCount);
         std::memcpy(samples.data(), m_rtcMicrophoneBuffer.constData(), static_cast<size_t>(frameBytes));
         m_rtcMicrophoneBuffer.remove(0, frameBytes);
-        const qreal gain = m_rtcMicrophoneGain;
+        const qreal gain = m_rtcAutomaticMicrophoneGainEnabled ? 1.0 : m_rtcMicrophoneGain;
         if (gain <= 0.0) samples.fill(0);
         else if (!qFuzzyCompare(gain, 1.0)) {
             for (qint16 &sample : samples) {

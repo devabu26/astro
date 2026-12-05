@@ -726,7 +726,13 @@ void Backend::leaveRtcRoom(const QString &roomId)
 }
 
 
-void Backend::startRtcAudio(const QString &roomId)
+void Backend::startRtcAudio(
+    const QString &roomId,
+    bool echoCancellationEnabled,
+    bool noiseSuppressionEnabled,
+    bool highPassFilterEnabled,
+    bool automaticMicrophoneGainEnabled
+)
 {
     
     if (!m_storageReady || roomId.isEmpty()) {
@@ -742,7 +748,33 @@ void Backend::startRtcAudio(const QString &roomId)
     // worker applies it even when the Calls settings page has never been opened.
     emit requestSetRtcMicrophoneGain(rtcMicrophoneGain());
     emit requestSetRtcMicrophoneDevice(rtcMicrophoneDevice());
-    emit requestStartRtcAudio(roomId);
+    emit requestStartRtcAudio(
+        roomId,
+        echoCancellationEnabled,
+        noiseSuppressionEnabled,
+        highPassFilterEnabled,
+        automaticMicrophoneGainEnabled
+    );
+}
+
+void Backend::setRtcAudioProcessingOptions(
+    const QString &roomId,
+    bool echoCancellationEnabled,
+    bool noiseSuppressionEnabled,
+    bool highPassFilterEnabled,
+    bool automaticMicrophoneGainEnabled
+)
+{
+    if (!m_storageReady || roomId.isEmpty())
+        return;
+
+    emit requestSetRtcAudioProcessingOptions(
+        roomId,
+        echoCancellationEnabled,
+        noiseSuppressionEnabled,
+        highPassFilterEnabled,
+        automaticMicrophoneGainEnabled
+    );
 }
 
 void Backend::stopRtcAudio(const QString &roomId)

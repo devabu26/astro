@@ -11,6 +11,7 @@ Item {
 
     property var backend
     property var themeManager
+    property var audioPreferences: null
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
@@ -365,12 +366,41 @@ Item {
         }
     }
 
+    function applyAudioProcessingPreferences() {
+        if (!backend || !roomId || !audioPreferences ||
+                audioState.active !== true)
+            return
+
+        backend.setRtcAudioProcessingOptions(
+            roomId,
+            audioPreferences.echoCancellationEnabled !== false,
+            audioPreferences.noiseSuppressionEnabled !== false,
+            audioPreferences.highPassFilterEnabled !== false,
+            audioPreferences.automaticMicrophoneGainEnabled === true
+        )
+    }
+
     function startAudio() {
         if (!backend || !roomId || pendingOperation.length > 0)
             return
 
         pendingOperation = "start"
-        backend.startRtcAudio(roomId)
+        backend.startRtcAudio(
+            roomId,
+            !audioPreferences || audioPreferences.echoCancellationEnabled !== false,
+            !audioPreferences || audioPreferences.noiseSuppressionEnabled !== false,
+            !audioPreferences || audioPreferences.highPassFilterEnabled !== false,
+            !!audioPreferences && audioPreferences.automaticMicrophoneGainEnabled === true
+        )
+    }
+
+    Connections {
+        target: root.audioPreferences
+        ignoreUnknownSignals: true
+        onEchoCancellationEnabledChanged: root.applyAudioProcessingPreferences()
+        onNoiseSuppressionEnabledChanged: root.applyAudioProcessingPreferences()
+        onHighPassFilterEnabledChanged: root.applyAudioProcessingPreferences()
+        onAutomaticMicrophoneGainEnabledChanged: root.applyAudioProcessingPreferences()
     }
 
     function toggleMute() {

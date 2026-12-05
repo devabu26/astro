@@ -178,7 +178,20 @@ public:
     Q_INVOKABLE void acceptRtcCall(const QString &roomId);
     Q_INVOKABLE void joinRtcRoom(const QString &roomId);
     Q_INVOKABLE void leaveRtcRoom(const QString &roomId);
-    Q_INVOKABLE void startRtcAudio(const QString &roomId);
+    Q_INVOKABLE void startRtcAudio(
+        const QString &roomId,
+        bool echoCancellationEnabled = true,
+        bool noiseSuppressionEnabled = true,
+        bool highPassFilterEnabled = true,
+        bool automaticMicrophoneGainEnabled = false
+    );
+    Q_INVOKABLE void setRtcAudioProcessingOptions(
+        const QString &roomId,
+        bool echoCancellationEnabled,
+        bool noiseSuppressionEnabled,
+        bool highPassFilterEnabled,
+        bool automaticMicrophoneGainEnabled
+    );
     Q_INVOKABLE void stopRtcAudio(const QString &roomId);
     Q_INVOKABLE void setRtcAudioMuted(const QString &roomId, bool muted);
 
@@ -544,7 +557,20 @@ signals:
     void requestAcceptRtcCall(const QString &roomId);
     void requestJoinRtcRoom(const QString &roomId);
     void requestLeaveRtcRoom(const QString &roomId);
-    void requestStartRtcAudio(const QString &roomId);
+    void requestStartRtcAudio(
+        const QString &roomId,
+        bool echoCancellationEnabled,
+        bool noiseSuppressionEnabled,
+        bool highPassFilterEnabled,
+        bool automaticMicrophoneGainEnabled
+    );
+    void requestSetRtcAudioProcessingOptions(
+        const QString &roomId,
+        bool echoCancellationEnabled,
+        bool noiseSuppressionEnabled,
+        bool highPassFilterEnabled,
+        bool automaticMicrophoneGainEnabled
+    );
     void requestStopRtcAudio(const QString &roomId);
     void requestSetRtcAudioMuted(const QString &roomId, bool muted);
     void requestSetRtcMicrophoneGain(qreal gain);

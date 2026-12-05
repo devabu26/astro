@@ -895,6 +895,7 @@ MainView {
 
             backend: astroBackend
             themeManager: astroThemeManager
+            audioPreferences: audioPreferences
             roomId: root.callRoomId
             roomName: root.callRoomName
             roomEncrypted: chatPage.roomIsEncrypted(root.callRoomId)

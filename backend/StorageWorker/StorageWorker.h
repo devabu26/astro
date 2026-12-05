@@ -153,6 +153,7 @@ public slots:
         bool automaticMicrophoneGainEnabled = false
     );
     void setRtcAudioProcessingOptions(
+        const QString &roomId,
         bool echoCancellationEnabled,
         bool noiseSuppressionEnabled,
         bool highPassFilterEnabled,
@@ -611,6 +612,8 @@ private:
     int m_rtcMicrophoneSampleRate = 48000;
     int m_rtcMicrophoneChannels = 2;
     qreal m_rtcMicrophoneGain = 1.0;
+    bool m_rtcEchoCancellationEnabled = true;
+    bool m_rtcAutomaticMicrophoneGainEnabled = false;
     QString m_rtcMicrophoneDeviceName;
     QString m_rtcJoinedRoomId;
     int m_rtcVideoWidth = 0;
@@ -649,6 +652,7 @@ private:
     QAudioOutput *m_rtcRemoteAudioOutput = nullptr;
     QIODevice *m_rtcRemoteAudioDevice = nullptr;
     QByteArray m_rtcRemoteAudioPending;
+    QByteArray m_rtcRemoteAudioReferencePending;
     bool m_loggedFirstRemoteRtcAudioFrame = false;
 
     QAudioInput *m_rtcScreenShareAudioInput = nullptr;
