@@ -129,11 +129,11 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
         self.runtime.block_on(async {
-            let own_user_id = client.user_id();
+            let own_user_id = client.user_id().map(ToString::to_string);
             let mentioned_users: Vec<_> = mention_user_ids
                 .iter()
                 .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
-                .filter(|user_id| own_user_id.as_ref() != Some(user_id))
+                .filter(|user_id| own_user_id.as_deref() != Some(user_id.as_str()))
                 .collect();
             let mut content = RoomMessageEventContent::text_plain(message.to_owned());
             if !mentioned_users.is_empty() {
@@ -224,11 +224,12 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
         self.runtime.block_on(async {
-            let own_user_id = self.client.as_ref().and_then(|client| client.user_id());
+            let own_user_id = self.client.as_ref()
+                .and_then(|client| client.user_id().map(ToString::to_string));
             let mentioned_users: Vec<_> = mention_user_ids
                 .iter()
                 .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
-                .filter(|user_id| own_user_id.as_ref() != Some(user_id))
+                .filter(|user_id| own_user_id.as_deref() != Some(user_id.as_str()))
                 .collect();
             let mut content =
                 RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
