@@ -1,13 +1,11 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 
-Flickable {
+Column {
     id: root
 
-    contentWidth: width
-    contentHeight: contentColumn.implicitHeight
-    clip: true
-    boundsBehavior: Flickable.StopAtBounds
+    width: parent ? parent.width : 0
+    spacing: 0
 
     property var themeManager
     property var audioPreferences

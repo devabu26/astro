@@ -648,15 +648,13 @@ Item {
                                         }
                                     }
                                 }
-                            }
-                        }
 
-                        // CALL AUDIO PROCESSING
-                        Loader {
-                            width: parent.width
-                            height: active ? Math.max(units.gu(10), detailViewport.height - units.gu(9)) : 0
-                            active: root.selectedCategory === "Calls"
-                            sourceComponent: callAudioProcessingComponent
+                                CallAudioProcessingSettingsPage {
+                                    width: parent.width
+                                    themeManager: root.themeManager
+                                    audioPreferences: root.audioPreferences
+                                }
+                            }
                         }
 
                         // MEDIA AND STORAGE

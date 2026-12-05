@@ -210,12 +210,15 @@ Rectangle {
             if (!token || token.start < cursor || token.start < 0 ||
                     message.substr(token.start, token.text.length) !== token.text)
                 continue
-            html += root.escapeMentionHtml(message.substring(cursor, token.start))
+            html += '<font color="' + String(root.composerText) + '">' +
+                    root.escapeMentionHtml(message.substring(cursor, token.start)) +
+                    '</font>'
             html += '<font color="' + accent + '">' +
                     root.escapeMentionHtml(token.text) + '</font>'
             cursor = token.start + token.text.length
         }
-        html += root.escapeMentionHtml(message.substring(cursor))
+        html += '<font color="' + String(root.composerText) + '">' +
+                root.escapeMentionHtml(message.substring(cursor)) + '</font>'
         return html.replace(/\n/g, "<br/>")
     }
 
