@@ -253,8 +253,20 @@ impl MatrixClientManager {
                     (user_id, display_name)
                 })
                 .collect();
-            // Keep one link entry per selected token (including repeated mentions),
-            // while the m.mentions metadata below contains unique Matrix user IDs.
+            // Keep one link entry per selected token (including repeated mentions).
+            // Build notification metadata independently so a display-name mismatch
+            // cannot silently turn a selected mention into ordinary text.
+            let mut mentioned_users = Vec::new();
+            for user_id in mention_user_ids {
+                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
+                    if own_user_id.as_deref() != Some(parsed.as_str())
+                        && joined_members.contains_key(parsed.as_str())
+                        && !mentioned_users.contains(&parsed)
+                    {
+                        mentioned_users.push(parsed);
+                    }
+                }
+            }
             let mention_links: Vec<(String, String)> = mention_user_ids.iter()
                 .filter_map(|user_id| {
                     let parsed = UserId::parse(user_id.as_str()).ok()?;
@@ -265,14 +277,6 @@ impl MatrixClientManager {
                         .map(|name| (format!("@{name}"), parsed.to_string()))
                 })
                 .collect();
-            let mut mentioned_users = Vec::new();
-            for (_, user_id) in &mention_links {
-                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
-                    if !mentioned_users.contains(&parsed) {
-                        mentioned_users.push(parsed);
-                    }
-                }
-            }
             let mut content = if mention_links.is_empty() {
                 RoomMessageEventContent::text_plain(message.to_owned())
             } else {
@@ -386,8 +390,20 @@ impl MatrixClientManager {
                     (user_id, display_name)
                 })
                 .collect();
-            // Keep one link entry per selected token (including repeated mentions),
-            // while the m.mentions metadata below contains unique Matrix user IDs.
+            // Keep one link entry per selected token (including repeated mentions).
+            // Build notification metadata independently so a display-name mismatch
+            // cannot silently turn a selected mention into ordinary text.
+            let mut mentioned_users = Vec::new();
+            for user_id in mention_user_ids {
+                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
+                    if own_user_id.as_deref() != Some(parsed.as_str())
+                        && joined_members.contains_key(parsed.as_str())
+                        && !mentioned_users.contains(&parsed)
+                    {
+                        mentioned_users.push(parsed);
+                    }
+                }
+            }
             let mention_links: Vec<(String, String)> = mention_user_ids.iter()
                 .filter_map(|user_id| {
                     let parsed = UserId::parse(user_id.as_str()).ok()?;
@@ -398,14 +414,6 @@ impl MatrixClientManager {
                         .map(|name| (format!("@{name}"), parsed.to_string()))
                 })
                 .collect();
-            let mut mentioned_users = Vec::new();
-            for (_, user_id) in &mention_links {
-                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
-                    if !mentioned_users.contains(&parsed) {
-                        mentioned_users.push(parsed);
-                    }
-                }
-            }
             let mut content = if mention_links.is_empty() {
                 RoomMessageEventContentWithoutRelation::text_plain(message.to_owned())
             } else {
