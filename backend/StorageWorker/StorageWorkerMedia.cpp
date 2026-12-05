@@ -5,6 +5,7 @@
 #include <QBuffer>
 #include <QIODevice>
 #include <QImage>
+#include <QImageReader>
 #include <QDir>
 #include <QStandardPaths>
 #include <QDebug>
@@ -181,6 +182,11 @@ void StorageWorker::fetchSenderAvatar(
         return;
     }
 
+    qInfo().noquote()
+        << "[AstroAvatarDiag] fetch started"
+        << "requestKey=" << requestKey
+        << "requestedSize=" << QStringLiteral("%1x%2").arg(width).arg(height);
+
     const QByteArray uriBytes = mxcUri.toUtf8();
 
     uint8_t *data = nullptr;
@@ -197,6 +203,13 @@ void StorageWorker::fetchSenderAvatar(
         &error
     );
 
+    qInfo().noquote()
+        << "[AstroAvatarDiag] FFI returned"
+        << "requestKey=" << requestKey
+        << "result=" << result
+        << "dataPresent=" << (data != nullptr)
+        << "length=" << static_cast<qulonglong>(len);
+
     if (result != 1) {
         QString message =
             QStringLiteral("Could not download sender avatar");
@@ -208,6 +221,9 @@ void StorageWorker::fetchSenderAvatar(
 
         if (data) {
             astro_media_bytes_free(data, len);
+            qInfo().noquote()
+                << "[AstroAvatarDiag] failure buffer freed"
+                << "requestKey=" << requestKey;
         }
 
         emit senderAvatarFailed(requestKey, message);
@@ -218,11 +234,17 @@ void StorageWorker::fetchSenderAvatar(
         astro_string_free(error);
     }
 
-    if (!data || len == 0 ||
+    // A thumbnail should be small. Reject unexpectedly large responses before
+    // copying or decoding them, rather than trusting the remote media server.
+    constexpr uintptr_t maximumAvatarBytes = 8U * 1024U * 1024U;
+    if (!data || len == 0 || len > maximumAvatarBytes ||
         len > static_cast<uintptr_t>(INT_MAX)) {
 
         if (data) {
             astro_media_bytes_free(data, len);
+            qInfo().noquote()
+                << "[AstroAvatarDiag] invalid response buffer freed"
+                << "requestKey=" << requestKey;
         }
 
         emit senderAvatarFailed(
@@ -232,16 +254,64 @@ void StorageWorker::fetchSenderAvatar(
         return;
     }
 
+    // Copy Rust-owned memory before releasing the original buffer.
     const QByteArray encoded(
         reinterpret_cast<const char *>(data),
         static_cast<int>(len)
     );
 
+    qInfo().noquote()
+        << "[AstroAvatarDiag] QByteArray copy complete"
+        << "requestKey=" << requestKey
+        << "length=" << static_cast<qulonglong>(len);
+
     astro_media_bytes_free(data, len);
+    data = nullptr;
+
+    qInfo().noquote()
+        << "[AstroAvatarDiag] Rust buffer freed"
+        << "requestKey=" << requestKey;
+
+    // Inspect image dimensions before decoding to avoid oversized image
+    // allocations if the homeserver ignores the requested thumbnail size.
+    QBuffer imageBuffer;
+    imageBuffer.setData(encoded);
+    if (!imageBuffer.open(QIODevice::ReadOnly)) {
+        emit senderAvatarFailed(
+            requestKey,
+            QStringLiteral("Could not inspect downloaded sender avatar")
+        );
+        return;
+    }
+
+    QImageReader imageReader(&imageBuffer);
+    const QSize sourceSize = imageReader.size();
+    constexpr qint64 maximumAvatarPixels = 4LL * 1024LL * 1024LL;
+    if (sourceSize.isValid() &&
+        (sourceSize.width() > 4096 ||
+         sourceSize.height() > 4096 ||
+         static_cast<qint64>(sourceSize.width()) *
+             static_cast<qint64>(sourceSize.height()) >
+                 maximumAvatarPixels)) {
+        emit senderAvatarFailed(
+            requestKey,
+            QStringLiteral("Downloaded sender avatar dimensions are too large")
+        );
+        return;
+    }
+
+    qInfo().noquote()
+        << "[AstroAvatarDiag] image metadata inspected"
+        << "requestKey=" << requestKey
+        << "dimensions=" << (sourceSize.isValid()
+            ? QStringLiteral("%1x%2").arg(sourceSize.width()).arg(sourceSize.height())
+            : QStringLiteral("unknown"));
 
     QImage image;
-
     if (!image.loadFromData(encoded)) {
+        qWarning().noquote()
+            << "[AstroAvatarDiag] image decode failed"
+            << "requestKey=" << requestKey;
         emit senderAvatarFailed(
             requestKey,
             QStringLiteral(
@@ -251,12 +321,21 @@ void StorageWorker::fetchSenderAvatar(
         return;
     }
 
+    qInfo().noquote()
+        << "[AstroAvatarDiag] image decoded"
+        << "requestKey=" << requestKey
+        << "dimensions="
+        << QStringLiteral("%1x%2").arg(image.width()).arg(image.height());
+
     QByteArray pngData;
     QBuffer buffer(&pngData);
 
     if (!buffer.open(QIODevice::WriteOnly) ||
         !image.save(&buffer, "PNG")) {
 
+        qWarning().noquote()
+            << "[AstroAvatarDiag] PNG encoding failed"
+            << "requestKey=" << requestKey;
         emit senderAvatarFailed(
             requestKey,
             QStringLiteral("Could not convert sender avatar to PNG")
@@ -264,9 +343,18 @@ void StorageWorker::fetchSenderAvatar(
         return;
     }
 
+    qInfo().noquote()
+        << "[AstroAvatarDiag] PNG encoded"
+        << "requestKey=" << requestKey
+        << "pngLength=" << pngData.size();
+
     const QString dataUrl =
         QStringLiteral("data:image/png;base64,") +
         QString::fromLatin1(pngData.toBase64());
+
+    qInfo().noquote()
+        << "[AstroAvatarDiag] emitting avatar"
+        << "requestKey=" << requestKey;
 
     emit senderAvatarRetrieved(requestKey, dataUrl);
 }
