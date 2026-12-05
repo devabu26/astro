@@ -89,14 +89,20 @@ Rectangle {
             return
 
         root.stopTypingNotice()
-        var mentionIds = []
+        var selectedMentions = []
         for (var i = 0; i < root.mentionTokens.length; ++i) {
             var token = root.mentionTokens[i]
             var messageStart = token.start - leadingWhitespace.length
             if (messageStart >= 0 &&
-                    message.substr(messageStart, token.text.length) === token.text)
-                mentionIds.push(token.user_id)
+                    message.substr(messageStart, token.text.length) === token.text) {
+                selectedMentions.push({
+                    start: messageStart,
+                    user_id: token.user_id
+                })
+            }
         }
+        selectedMentions.sort(function(a, b) { return a.start - b.start })
+        var mentionIds = selectedMentions.map(function(item) { return item.user_id })
         root.sendRequested(message, mentionIds)
     }
 
