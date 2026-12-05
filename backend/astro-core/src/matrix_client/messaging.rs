@@ -16,38 +16,6 @@ fn escape_matrix_html(value: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn utf16_range_to_byte_range(message: &str, start: usize, length: usize) -> Option<(usize, usize)> {
-    let end = start.checked_add(length)?;
-    let mut units = 0usize;
-    let mut byte_start = None;
-    let mut byte_end = None;
-
-    for (byte_index, ch) in message.char_indices() {
-        if units == start {
-            byte_start = Some(byte_index);
-        }
-        if units == end {
-            byte_end = Some(byte_index);
-            break;
-        }
-        units += ch.len_utf16();
-        if units > start && byte_start.is_none() {
-            return None;
-        }
-        if units > end {
-            return None;
-        }
-    }
-
-    if units == start && byte_start.is_none() {
-        byte_start = Some(message.len());
-    }
-    if units == end && byte_end.is_none() {
-        byte_end = Some(message.len());
-    }
-    Some((byte_start?, byte_end?))
-}
-
 fn parse_mention_token(value: &str) -> Option<(usize, usize, String)> {
     let mut parts = value.splitn(3, ':');
     let start = parts.next()?.parse::<usize>().ok()?;
@@ -123,7 +91,7 @@ mod mention_format_tests {
     #[test]
     fn exact_ranges_link_only_the_selected_occurrence() {
         let message = "literal @Alice then @Alice";
-        let (start, end) = utf16_range_to_byte_range(message, 19, 6).unwrap();
+        let (start, end) = utf16_range_to_byte_range(message, 20, 6).unwrap();
         let html = formatted_mention_body(
             message,
             &[(start, end, "@alice:example.org".to_owned())],
