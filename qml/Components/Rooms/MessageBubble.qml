@@ -51,6 +51,25 @@ Item {
     property bool showAvatar: true
 
     property string body: ""
+    property string formattedBody: ""
+    readonly property color mentionAccentColor: themeManager
+        ? themeManager.values["components.accent"]
+        : "#A78BFA"
+    function highlightedFormattedBody() {
+        if (!root.formattedBody)
+            return ""
+        // Only recolour Matrix permalink anchors; leave other formatted
+        // message markup and its plain-text fallback untouched.
+        var accent = String(root.mentionAccentColor)
+        return root.formattedBody.replace(
+            /<a\\s+href=(["'])https:\\/\\/matrix\\.to\\/#\\/([^"']+)\\1([^>]*)>([\\s\\S]*?)<\\/a>/gi,
+            function(match, quote, target, attributes, label) {
+                return '<a href="https://matrix.to/#/' + target + '"' +
+                    attributes + '><font color="' + accent + '"><b>' +
+                    label + '</b></font></a>'
+            }
+        )
+    }
     property string timestamp: ""
     property string reactionsJson: "[]"
     property string readReceiptsJson: "[]"
@@ -820,7 +839,9 @@ Item {
 
                         text: root.isEncrypted
                               ? "Encrypted message — unable to decrypt"
-                              : root.body
+                              : (root.formattedBody
+                                 ? root.highlightedFormattedBody()
+                                 : root.body)
 
                         color: root.isEncrypted
                                ? (root.themeManager ? root.themeManager.values["chat.encrypted_indicator"] : (root.themeManager ? root.themeManager.values["chat.encryption_accent"] : "#A9D6ED"))
@@ -831,7 +852,7 @@ Item {
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
-                        textFormat: TextEdit.PlainText
+                        textFormat: root.formattedBody ? TextEdit.RichText : TextEdit.PlainText
                         readOnly: true
                         selectByMouse: true
                         persistentSelection: true
