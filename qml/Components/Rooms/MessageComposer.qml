@@ -81,7 +81,9 @@ Rectangle {
     }
 
     function submitMessage() {
-        var message = root.currentMessage().trim()
+        var rawMessage = root.currentMessage()
+        var leadingWhitespace = (rawMessage.match(/^\\s*/) || [""])[0]
+        var message = rawMessage.trim()
 
         if (message === "" || root.sending || root.attachmentBusy)
             return
@@ -90,7 +92,9 @@ Rectangle {
         var mentionIds = []
         for (var i = 0; i < root.mentionTokens.length; ++i) {
             var token = root.mentionTokens[i]
-            if (message.substr(token.start, token.text.length) === token.text &&
+            var messageStart = token.start - leadingWhitespace.length
+            if (messageStart >= 0 &&
+                    message.substr(messageStart, token.text.length) === token.text &&
                     mentionIds.indexOf(token.user_id) < 0)
                 mentionIds.push(token.user_id)
         }
