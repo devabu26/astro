@@ -12,6 +12,7 @@ Item {
     property var loginAnimationPreferences
     property var generalPreferences
     property var mediaPreferences
+    property var audioPreferences
     signal backRequested()
 
     property string selectedCategory: ""
@@ -650,6 +651,14 @@ Item {
                             }
                         }
 
+                        // CALL AUDIO PROCESSING
+                        Loader {
+                            width: parent.width
+                            height: active ? Math.max(units.gu(10), detailViewport.height - units.gu(9)) : 0
+                            active: root.selectedCategory === "Calls"
+                            sourceComponent: callAudioProcessingComponent
+                        }
+
                         // MEDIA AND STORAGE
                         Loader {
                             id: mediaSettingsLoader
@@ -734,6 +743,16 @@ Component {
             themeManager: root.themeManager
             width: parent.width
             backend: root.backend
+        }
+    }
+
+    Component {
+        id: callAudioProcessingComponent
+
+        CallAudioProcessingSettingsPage {
+            width: parent.width
+            themeManager: root.themeManager
+            audioPreferences: root.audioPreferences
         }
     }
 
