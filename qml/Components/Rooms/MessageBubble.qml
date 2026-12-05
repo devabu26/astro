@@ -55,20 +55,42 @@ Item {
     readonly property color mentionAccentColor: themeManager
         ? themeManager.values["components.accent"]
         : "#A78BFA"
+    function escapeMentionHtml(value) {
+        return String(value).replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;")
+    }
+
     function highlightedFormattedBody() {
-        if (!root.formattedBody)
-            return ""
-        // Only recolour Matrix permalink anchors; leave other formatted
-        // message markup and its plain-text fallback untouched.
+        var body = String(root.body || "")
         var accent = String(root.mentionAccentColor)
-        return root.formattedBody.replace(
-            /<a\s+href=(["'])https:\/\/matrix\.to\/#\/([^"']+)\1([^>]*)>([\s\S]*?)<\/a>/gi,
-            function(match, quote, target, attributes, label) {
-                return '<a href="https://matrix.to/#/' + target + '"' +
-                    attributes + '><font color="' + accent + '">' +
-                    label + '</font></a>'
-            }
-        )
+        var linkPattern = /<a\\s+href=(["'])https:\\/\\/matrix\\.to\\/#\\/([^"']+)\\1[^>]*>([\\s\\S]*?)<\\/a>/gi
+        var output = ""
+        var cursor = 0
+        var match
+        while ((match = linkPattern.exec(root.formattedBody)) !== null) {
+            if (match[2].charAt(0) !== "@")
+                continue
+            var label = match[3].replace(/<[^>]*>/g, "")
+                .replace(/&amp;/g, "&")
+                .replace(/&lt;/g, "<")
+                .replace(/&gt;/g, ">")
+                .replace(/&quot;/g, '"')
+                .replace(/&#39;/g, "'")
+            if (!label)
+                continue
+            var position = body.indexOf(label, cursor)
+            if (position < 0)
+                continue
+            output += root.escapeMentionHtml(body.substring(cursor, position))
+            output += '<font color="' + accent + '">' +
+                root.escapeMentionHtml(label) + '</font>'
+            cursor = position + label.length
+        }
+        output += root.escapeMentionHtml(body.substring(cursor))
+        return output.replace(/\\n/g, "<br/>")
     }
     property string timestamp: ""
     property string reactionsJson: "[]"
