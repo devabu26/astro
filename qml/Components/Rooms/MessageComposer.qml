@@ -112,13 +112,32 @@ Rectangle {
         for (var j = 0; j < members.length; ++j) {
             var member = members[j]
             var userId = String(member.user_id || "")
-            var displayName = String(member.display_name || userId)
-            if (!userId || !displayName)
+            var displayName = String(member.display_name || "")
+            if (!userId)
                 continue
-            var label = displayName.charAt(0) === "@" ? displayName : "@" + displayName
-            var key = label.toLowerCase()
-            nameCounts[key] = (nameCounts[key] || 0) + 1
-            candidates.push({ label: label, user_id: userId, key: key })
+
+            var aliases = []
+            if (displayName) {
+                aliases.push(displayName.charAt(0) === "@" ? displayName : "@" + displayName)
+            }
+            // Also recognise the full Matrix ID, e.g. @alice:example.org.
+            aliases.push(userId)
+            for (var a = 0; a < aliases.length; ++a) {
+                var label = aliases[a]
+                var key = label.toLowerCase()
+                var duplicate = false
+                for (var d = 0; d < candidates.length; ++d) {
+                    if (candidates[d].key === key &&
+                            candidates[d].user_id === userId) {
+                        duplicate = true
+                        break
+                    }
+                }
+                if (!duplicate) {
+                    nameCounts[key] = (nameCounts[key] || 0) + 1
+                    candidates.push({ label: label, user_id: userId, key: key })
+                }
+            }
         }
         candidates.sort(function(a, b) {
             return b.label.length - a.label.length
