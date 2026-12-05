@@ -184,6 +184,20 @@ Flickable {
 
     Component.onCompleted: refreshDevices()
 
+    // Keep the registered-device list current while this settings page is
+    // loaded. The Loader in SettingsPage only activates this component for
+    // Privacy & Security, so polling stops automatically when leaving it.
+    Timer {
+        interval: 10000
+        repeat: true
+        running: true
+        onTriggered: {
+            if (!root.matrixDevicesLoading)
+                root.refreshDevices()
+        }
+    }
+
+
     Connections {
         target: root.backend
 
