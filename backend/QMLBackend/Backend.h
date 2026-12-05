@@ -168,7 +168,7 @@ public:
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
     Q_INVOKABLE bool roomSendsReadReceipts(const QString &roomId) const;
     Q_INVOKABLE bool setRoomSendReadReceipts(const QString &roomId, bool enabled);
-    Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message);
+    Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     Q_INVOKABLE void watchRoomTyping(const QString &roomId);
     Q_INVOKABLE void setRoomTyping(const QString &roomId, bool typing);
     Q_INVOKABLE void createDirectChat(const QString &userId, bool encrypted);
@@ -220,7 +220,8 @@ public:
     Q_INVOKABLE void sendRoomReply(
         const QString &roomId,
         const QString &eventId,
-        const QString &message
+        const QString &message,
+        const QStringList &mentionUserIds
     );
     Q_INVOKABLE void editRoomMessage(
         const QString &roomId,
@@ -529,7 +530,7 @@ signals:
     void requestSetRoomNotificationsMuted(const QString &roomId, bool muted);
     void requestPaginateRoomTimeline(const QString &roomId);
     void requestMarkRoomAsRead(const QString &roomId, bool sendPublicReceipt);
-    void requestSendRoomMessage(const QString &roomId, const QString &message);
+    void requestSendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     void requestWatchRoomTyping(const QString &roomId);
     void requestSetRoomTyping(const QString &roomId, bool typing);
     void requestCreateDirectChat(const QString &userId, bool encrypted);
@@ -570,7 +571,8 @@ signals:
     void requestSendRoomReply(
         const QString &roomId,
         const QString &eventId,
-        const QString &message
+        const QString &message,
+        const QStringList &mentionUserIds
     );
     void requestEditRoomMessage(
         const QString &roomId,
