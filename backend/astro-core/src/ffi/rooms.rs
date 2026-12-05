@@ -444,3 +444,35 @@ pub unsafe extern "C" fn astro_matrix_create_space(
         Err(_) => { set_error(error_out, "Unexpected Rust panic while creating Matrix Space"); ptr::null_mut() }
     }
 }
+
+pub unsafe extern "C" fn astro_matrix_create_room(
+    handle: *mut MatrixClientManager,
+    name: *const c_char,
+    topic: *const c_char,
+    parent_space_id: *const c_char,
+    is_public: i32,
+    avatar_path: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let name = unsafe { read_input(name, "Room name")? };
+        let topic = unsafe { read_input(topic, "Room description")? };
+        let parent = unsafe { read_input(parent_space_id, "Parent Space ID")? };
+        let avatar = unsafe { read_input(avatar_path, "Room avatar path")? };
+        let manager = unsafe { &*handle };
+        manager.create_room(name, topic, parent, is_public != 0, avatar)
+    }));
+    match result {
+        Ok(Ok(room_id)) => match CString::new(room_id) {
+            Ok(value) => value.into_raw(),
+            Err(_) => { set_error(error_out, "Created room ID contained an invalid null character"); ptr::null_mut() }
+        },
+        Ok(Err(message)) => { set_error(error_out, &message); ptr::null_mut() },
+        Err(_) => { set_error(error_out, "Unexpected Rust panic while creating Matrix room"); ptr::null_mut() }
+    }
+}
