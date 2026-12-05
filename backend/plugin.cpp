@@ -12,6 +12,7 @@
 #include <QDebug>
 
 #include <execinfo.h>
+#include <malloc.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -57,6 +58,16 @@ void astroNativeCrashSignalHandler(int signalNumber)
 
 void installNativeCrashDiagnostics()
 {
+    // Add allocator perturbation for this diagnostic build. This fills newly
+    // allocated/freed blocks with patterns that make stale/uninitialised reads
+    // easier to expose. M_CHECK_ACTION requests glibc's strongest response
+    // when its consistency checks detect corruption.
+    const int perturbResult = ::mallopt(M_PERTURB, 0xA5);
+    const int checkResult = ::mallopt(M_CHECK_ACTION, 3);
+    qInfo() << "[AstroMallocDiag] allocator diagnostics configured"
+            << "perturb=" << perturbResult
+            << "checkAction=" << checkResult;
+
     // Resolve the unwinder before a possible heap-corruption signal.
     void *warmupFrames[2];
     (void)::backtrace(warmupFrames, 2);
