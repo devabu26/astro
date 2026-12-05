@@ -18,6 +18,7 @@ class NetworkDiagnostics : public QObject
     Q_PROPERTY(QString summary READ summary NOTIFY changed)
     Q_PROPERTY(QString activeBearers READ activeBearers NOTIFY changed)
     Q_PROPERTY(QString platformStatus READ platformStatus NOTIFY changed)
+    Q_PROPERTY(QString platformProbeSummary READ platformProbeSummary NOTIFY changed)
     Q_PROPERTY(bool wifiEnabled READ wifiEnabled NOTIFY changed)
     Q_PROPERTY(bool wifiEnabledKnown READ wifiEnabledKnown NOTIFY changed)
     Q_PROPERTY(bool modemAvailable READ modemAvailable NOTIFY changed)
@@ -35,6 +36,7 @@ public:
     QString summary() const;
     QString activeBearers() const;
     QString platformStatus() const;
+    QString platformProbeSummary() const;
     bool wifiEnabled() const;
     bool wifiEnabledKnown() const;
     bool modemAvailable() const;
@@ -51,6 +53,7 @@ private slots:
     void refresh();
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     void refreshPlatformStatus();
+    void probeAlternativeApis();
     bool readPlatformBoolean(const QString &property, bool *value) const;
     void handlePlatformPropertiesChanged(
         const QString &interface,
@@ -65,6 +68,7 @@ private:
     QDBusServiceWatcher *m_serviceWatcher = nullptr;
 #endif
     QString m_platformStatus = QStringLiteral("not-applicable");
+    QString m_platformProbeSummary = QStringLiteral("Not probed");
     QString m_connectionType = QStringLiteral("unknown");
     QString m_summary = QStringLiteral("Checking network configuration");
     QString m_activeBearers;
