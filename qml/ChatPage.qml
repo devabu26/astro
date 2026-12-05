@@ -1959,9 +1959,25 @@ function loadRooms(json, finished) {
         anchors.fill: parent
         z: 1001
         visible: root.showingCreateSpace
+        backend: root.backend
         themeManager: root.themeManager
 
+        availableSpaces: {
+            var spaces = []
+            for (var i = 0; i < roomModel.count; ++i) {
+                var room = roomModel.get(i)
+                if (room.kind === "space" && room.roomId)
+                    spaces.push({ roomId: room.roomId, name: room.name })
+            }
+            return spaces
+        }
+
         onBackRequested: root.showingCreateSpace = false
+
+        onSpaceCreated: {
+            root.showingCreateSpace = false
+            root.backend.refreshMatrixRooms()
+        }
     }
 
     Rectangle {
