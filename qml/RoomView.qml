@@ -3230,7 +3230,7 @@ Item {
                         clearInput()
                     }
 
-                    onSendRequested: function(message, mentionUserIds) {
+                    onSendRequested: {
                         if (root.roomId === "")
                             return
 
