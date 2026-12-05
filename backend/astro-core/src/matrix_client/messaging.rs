@@ -234,10 +234,19 @@ impl MatrixClientManager {
         self.runtime.block_on(async {
             let own_user_id = self.client.as_ref()
                 .and_then(|client| client.user_id().map(ToString::to_string));
+            let joined_members: std::collections::HashSet<String> = timeline
+                .room()
+                .members_no_sync(RoomMemberships::JOIN)
+                .await
+                .unwrap_or_default()
+                .into_iter()
+                .map(|member| member.user_id().to_string())
+                .collect();
             let mentioned_users: Vec<_> = mention_user_ids
                 .iter()
                 .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
                 .filter(|user_id| own_user_id.as_deref() != Some(user_id.as_str()))
+                .filter(|user_id| joined_members.contains(user_id.as_str()))
                 .collect();
             let mut content =
                 RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
