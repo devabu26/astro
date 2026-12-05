@@ -11,7 +11,71 @@
 #include <QFile>
 #include <QDebug>
 
+#include <execinfo.h>
+#include <signal.h>
+#include <unistd.h>
+
 namespace {
+
+volatile sig_atomic_t g_nativeCrashHandlerActive = 0;
+
+// Best-effort diagnostic only: backtrace() is not guaranteed async-signal-safe,
+// but preloading the unwinder at startup makes it more useful for allocator
+// aborts. The handler avoids Qt and heap-owning C++ objects.
+void astroNativeCrashSignalHandler(int signalNumber)
+{
+    if (g_nativeCrashHandlerActive) {
+        ::_exit(128 + signalNumber);
+    }
+    g_nativeCrashHandlerActive = 1;
+
+    static const char heading[] =
+        "\\nASTRO_NATIVE_CRASH: fatal signal; native backtrace follows\\n";
+    (void)::write(STDERR_FILENO, heading, sizeof(heading) - 1);
+
+    void *frames[64];
+    const int frameCount = ::backtrace(frames, 64);
+    if (frameCount > 0) {
+        ::backtrace_symbols_fd(frames, frameCount, STDERR_FILENO);
+    }
+
+    static const char ending[] =
+        "ASTRO_NATIVE_CRASH: re-raising original signal\\n";
+    (void)::write(STDERR_FILENO, ending, sizeof(ending) - 1);
+
+    // The current signal is blocked while its handler runs. Restore the default
+    // disposition, unblock it, and re-raise so normal termination/core-dump
+    // handling remains available when process limits and filesystem permit it.
+    (void)::signal(signalNumber, SIG_DFL);
+    sigset_t unblockSet;
+    (void)::sigemptyset(&unblockSet);
+    (void)::sigaddset(&unblockSet, signalNumber);
+    (void)::sigprocmask(SIG_UNBLOCK, &unblockSet, nullptr);
+    (void)::raise(signalNumber);
+    ::_exit(128 + signalNumber);
+}
+
+void installNativeCrashDiagnostics()
+{
+    // Resolve the unwinder before a possible heap-corruption signal.
+    void *warmupFrames[2];
+    (void)::backtrace(warmupFrames, 2);
+
+    struct sigaction action {};
+    action.sa_handler = astroNativeCrashSignalHandler;
+    (void)::sigemptyset(&action.sa_mask);
+    action.sa_flags = SA_RESETHAND;
+
+    const int fatalSignals[] = {SIGABRT, SIGSEGV, SIGBUS, SIGILL};
+    for (const int signalNumber : fatalSignals) {
+        if (::sigaction(signalNumber, &action, nullptr) != 0) {
+            qWarning() << "[AstroCrashDiag] could not install handler for signal"
+                       << signalNumber;
+        }
+    }
+
+    qInfo() << "[AstroCrashDiag] native fatal-signal diagnostics installed";
+}
 
 void registerBundledTinosFonts()
 {
@@ -154,6 +218,7 @@ void AstroBackendPlugin::registerTypes(const char *uri)
 {
     Q_ASSERT(QLatin1String(uri) == QLatin1String("Astro.Backend"));
 
+    installNativeCrashDiagnostics();
     registerBundledTinosFonts();
     registerBundledPixelifySansFont();
     registerBundledGrenzeGotischFont();
