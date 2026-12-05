@@ -1466,6 +1466,62 @@ void StorageWorker::markRoomAsRead(const QString &roomId, bool sendPublicReceipt
 }
 
 // =============================================================
+// Matrix Space creation
+// =============================================================
+
+void StorageWorker::createSpace(
+    const QString &name,
+    const QString &topic,
+    const QString &parentSpaceId,
+    bool isPublic,
+    const QString &avatarUrl
+)
+{
+    if (!m_matrixClient) {
+        emit matrixSpaceCreated(QString(), QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    QString avatarPath;
+    if (!avatarUrl.trimmed().isEmpty()) {
+        const QUrl url(avatarUrl);
+        if (!url.isLocalFile()) {
+            emit matrixSpaceCreated(QString(), QStringLiteral("The selected avatar is not a local image"));
+            return;
+        }
+        avatarPath = url.toLocalFile();
+    }
+
+    const QByteArray nameBytes = name.trimmed().toUtf8();
+    const QByteArray topicBytes = topic.trimmed().toUtf8();
+    const QByteArray parentBytes = parentSpaceId.trimmed().toUtf8();
+    const QByteArray avatarBytes = avatarPath.toUtf8();
+    char *error = nullptr;
+    char *roomId = astro_matrix_create_space(
+        m_matrixClient,
+        nameBytes.constData(),
+        topicBytes.constData(),
+        parentBytes.constData(),
+        isPublic ? 1 : 0,
+        avatarBytes.constData(),
+        &error
+    );
+
+    if (!roomId) {
+        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not create Space");
+        if (error) astro_string_free(error);
+        emit matrixSpaceCreated(QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(roomId);
+    astro_string_free(roomId);
+    if (error) astro_string_free(error);
+    emit matrixSpaceCreated(result, QString());
+}
+
+
+// =============================================================
 // Matrix message sending and reactions
 // =============================================================
 

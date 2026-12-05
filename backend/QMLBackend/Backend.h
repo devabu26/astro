@@ -172,6 +172,7 @@ public:
     Q_INVOKABLE void watchRoomTyping(const QString &roomId);
     Q_INVOKABLE void setRoomTyping(const QString &roomId, bool typing);
     Q_INVOKABLE void createDirectChat(const QString &userId, bool encrypted);
+    Q_INVOKABLE void createSpace(const QString &name, const QString &topic, const QString &parentSpaceId, bool isPublic, const QString &avatarUrl);
     Q_INVOKABLE void declineRtcCall(const QString &roomId, const QString &eventId);
     Q_INVOKABLE void acceptRtcCall(const QString &roomId);
     Q_INVOKABLE void joinRtcRoom(const QString &roomId);
@@ -310,6 +311,7 @@ signals:
         const QString &error
     );
     void matrixDirectChatCreated(const QString &roomId, const QString &error);
+    void matrixSpaceCreated(const QString &roomId, const QString &error);
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
     void matrixRoomInviteFinished(const QString &roomId, const QString &userId, const QString &error);
     void matrixRoomNotificationsMuteFinished(const QString &roomId, bool muted, const QString &error);
@@ -534,6 +536,7 @@ signals:
     void requestWatchRoomTyping(const QString &roomId);
     void requestSetRoomTyping(const QString &roomId, bool typing);
     void requestCreateDirectChat(const QString &userId, bool encrypted);
+    void requestCreateSpace(const QString &name, const QString &topic, const QString &parentSpaceId, bool isPublic, const QString &avatarUrl);
     void requestDeclineRtcCall(const QString &roomId, const QString &eventId);
     void requestAcceptRtcCall(const QString &roomId);
     void requestJoinRtcRoom(const QString &roomId);
