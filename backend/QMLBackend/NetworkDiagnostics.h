@@ -46,6 +46,8 @@ public:
     bool wifiActive() const;
     bool cellularActive() const;
 
+    Q_INVOKABLE void refreshDiagnostics();
+
 signals:
     void changed();
 
