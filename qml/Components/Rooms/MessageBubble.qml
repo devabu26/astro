@@ -66,7 +66,7 @@ Item {
     function highlightedFormattedBody() {
         var body = String(root.body || "")
         var accent = String(root.mentionAccentColor)
-        var linkPattern = /<a\\s+href=(["'])https:\\/\\/matrix\\.to\\/#\\/([^"']+)\\1[^>]*>([\\s\\S]*?)<\\/a>/gi
+        var linkPattern = /<a\s+href=(["'])https:\/\/matrix\.to\/#\/([^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi
         var output = ""
         var cursor = 0
         var match
@@ -90,7 +90,7 @@ Item {
             cursor = position + label.length
         }
         output += root.escapeMentionHtml(body.substring(cursor))
-        return output.replace(/\\n/g, "<br/>")
+        return output.replace(/\n/g, "<br/>")
     }
     property string timestamp: ""
     property string reactionsJson: "[]"
