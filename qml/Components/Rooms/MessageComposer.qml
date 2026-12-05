@@ -402,9 +402,9 @@ Rectangle {
                 right: messageInput.right
             }
             height: Math.max(messageInput.height, contentHeight)
-            y: messageInput.contentHeight <= messageInput.height
+            y: messageInput.y + (messageInput.contentHeight <= messageInput.height
                ? (messageInput.height - height) / 2
-               : -messageInput.contentY
+               : -messageInput.contentY)
             text: root.mentionHighlightHtml()
             textFormat: Text.RichText
             font.family: messageInput.font.family
