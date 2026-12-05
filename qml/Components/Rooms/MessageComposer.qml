@@ -46,6 +46,7 @@ Rectangle {
     property int mentionStart: -1
     property int mentionHighlightIndex: 0
     property var mentionTokens: []
+    property string mentionTrackedText: ""
 
     // Expose the plus button so RoomView can position its
     // unclipped attachment-menu overlay relative to it.
@@ -89,11 +90,46 @@ Rectangle {
         var mentionIds = []
         for (var i = 0; i < root.mentionTokens.length; ++i) {
             var token = root.mentionTokens[i]
-            if (message.indexOf(token.text) >= 0 &&
+            if (message.substr(token.start, token.text.length) === token.text &&
                     mentionIds.indexOf(token.user_id) < 0)
                 mentionIds.push(token.user_id)
         }
         root.sendRequested(message, mentionIds)
+    }
+
+    function updateMentionTokens() {
+        var current = messageInput.text
+        var previous = root.mentionTrackedText
+        if (current === previous)
+            return
+
+        var prefix = 0
+        while (prefix < previous.length && prefix < current.length &&
+                previous.charAt(prefix) === current.charAt(prefix))
+            ++prefix
+
+        var suffix = 0
+        while (suffix < previous.length - prefix &&
+                suffix < current.length - prefix &&
+                previous.charAt(previous.length - 1 - suffix) ===
+                    current.charAt(current.length - 1 - suffix))
+            ++suffix
+
+        var oldEnd = previous.length - suffix
+        var newEnd = current.length - suffix
+        var delta = newEnd - oldEnd
+        var retained = []
+        for (var i = 0; i < root.mentionTokens.length; ++i) {
+            var token = root.mentionTokens[i]
+            if (token.start + token.text.length <= prefix) {
+                retained.push(token)
+            } else if (token.start >= oldEnd) {
+                token.start += delta
+                retained.push(token)
+            }
+        }
+        root.mentionTokens = retained
+        root.mentionTrackedText = current
     }
 
     function updateMentionSuggestions() {
@@ -150,8 +186,10 @@ Rectangle {
         messageInput.cursorPosition = start + token.length + 1
         root.mentionTokens.push({
             text: token,
-            user_id: String(member.user_id)
+            user_id: String(member.user_id),
+            start: start
         })
+        root.mentionTrackedText = messageInput.text
         root.mentionSuggestions = []
         root.mentionStart = -1
         root.mentionHighlightIndex = 0
@@ -168,6 +206,7 @@ Rectangle {
         root.mentionStart = -1
         Qt.inputMethod.reset()
         messageInput.text = String(value || "")
+        root.mentionTrackedText = messageInput.text
         messageInput.cursorPosition = messageInput.text.length
         messageInput.deselect()
         messageInput.forceActiveFocus()
@@ -216,6 +255,7 @@ Rectangle {
 
         // Clear the committed text immediately.
         messageInput.text = ""
+        root.mentionTrackedText = ""
         messageInput.cursorPosition = 0
         messageInput.deselect()
 
@@ -339,6 +379,7 @@ Rectangle {
 
             onTextChanged: {
                 root.updateTypingActivity()
+                root.updateMentionTokens()
                 root.updateMentionSuggestions()
             }
             onCursorPositionChanged: root.updateMentionSuggestions()
