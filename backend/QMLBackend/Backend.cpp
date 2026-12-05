@@ -328,6 +328,45 @@ bool Backend::onlySendToVerifiedUsers() const
     return m_onlySendToVerifiedUsers;
 }
 
+bool Backend::allowUnverifiedRtcDevices() const
+{
+    return m_allowUnverifiedRtcDevices;
+}
+
+void Backend::setAllowUnverifiedRtcDevices(bool enabled)
+{
+    if (m_allowUnverifiedRtcDevices == enabled)
+        return;
+
+    const QString path = privacySettingsFilePath();
+    if (path.isEmpty()) {
+        emit storageStatusChanged(
+            QStringLiteral("Could not locate Astro privacy settings")
+        );
+        return;
+    }
+
+    QSettings settings(path, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("rtc/allowUnverifiedDevices"), enabled);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        emit storageStatusChanged(
+            QStringLiteral("Could not save RTC device-trust preference")
+        );
+        return;
+    }
+
+    m_allowUnverifiedRtcDevices = enabled;
+    emit allowUnverifiedRtcDevicesChanged();
+    emit requestSetRtcAllowUnverifiedDevices(enabled);
+    emit storageStatusChanged(
+        enabled
+            ? QStringLiteral("Compatibility enabled. Encrypted calls may exchange media keys with devices that are not owner-cross-signed.")
+            : QStringLiteral("Strict device trust restored for encrypted calls.")
+    );
+    qWarning() << "ASTRO_RTC_E2EE: allow unverified devices set to" << enabled;
+}
+
 void Backend::setOnlySendToVerifiedUsers(bool enabled)
 {
     if (m_onlySendToVerifiedUsers == enabled)
