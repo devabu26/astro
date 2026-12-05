@@ -102,10 +102,7 @@ Item {
                 return
             }
             root.statusMessage = ""
-            if (root.isRoom)
-                root.roomCreated(roomId)
-            else
-                root.spaceCreated(roomId)
+            root.spaceCreated(roomId)
         }
     }
 
