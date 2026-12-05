@@ -304,6 +304,36 @@ Flickable {
 
         Text {
             width: parent.width
+            text: "PLATFORM API PROBES"
+            color: root.accentColor
+            font.family: root.fontFamily
+            font.pixelSize: units.gu(1.35)
+            font.bold: true
+        }
+
+        Rectangle {
+            width: parent.width
+            height: probeText.implicitHeight + units.gu(3)
+            radius: units.gu(1.5)
+            color: root.raisedColor
+            border.color: root.borderColor
+            border.width: units.gu(0.1)
+            Text {
+                id: probeText
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: units.gu(1.5)
+                text: root.diagnostics ? root.diagnostics.platformProbeSummary : "No probe results."
+                color: root.secondaryText
+                font.family: "monospace"
+                font.pixelSize: units.gu(root.smallSize)
+                wrapMode: Text.WrapAnywhere
+            }
+        }
+
+        Text {
+            width: parent.width
             text: "Wi-Fi radio state and cellular modem availability are reported independently. Active bearer detection is supplied by Qt and may be unavailable on some Ubuntu Touch builds. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
             color: root.secondaryText
             font.family: root.fontFamily
