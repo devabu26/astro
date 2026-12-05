@@ -102,6 +102,66 @@ Rectangle {
                 })
             }
         }
+
+        // Recognise a complete @display-name typed directly into the
+        // composer. An exact username at end-of-message must not require
+        // selecting the suggestion or typing a trailing space.
+        var members = root.roomMembers || []
+        var candidates = []
+        var nameCounts = ({})
+        for (var j = 0; j < members.length; ++j) {
+            var member = members[j]
+            var userId = String(member.user_id || "")
+            var displayName = String(member.display_name || userId)
+            if (!userId || !displayName)
+                continue
+            var label = displayName.charAt(0) === "@" ? displayName : "@" + displayName
+            var key = label.toLowerCase()
+            nameCounts[key] = (nameCounts[key] || 0) + 1
+            candidates.push({ label: label, user_id: userId, key: key })
+        }
+        candidates.sort(function(a, b) {
+            return b.label.length - a.label.length
+        })
+
+        for (var c = 0; c < candidates.length; ++c) {
+            var candidate = candidates[c]
+            if (nameCounts[candidate.key] !== 1)
+                continue
+            var searchFrom = 0
+            while (searchFrom < message.length) {
+                var start = message.toLowerCase().indexOf(
+                    candidate.label.toLowerCase(), searchFrom
+                )
+                if (start < 0)
+                    break
+                var end = start + candidate.label.length
+                var beforeOk = start === 0 || /\s/.test(message.charAt(start - 1))
+                var after = end < message.length ? message.charAt(end) : ""
+                var afterOk = end === message.length ||
+                    /[\s.,!?;:)\]]/.test(after)
+                if (beforeOk && afterOk) {
+                    var overlaps = false
+                    for (var k = 0; k < selectedMentions.length; ++k) {
+                        var existing = selectedMentions[k]
+                        if (start < existing.start + existing.length &&
+                                end > existing.start) {
+                            overlaps = true
+                            break
+                        }
+                    }
+                    if (!overlaps) {
+                        selectedMentions.push({
+                            start: start,
+                            length: candidate.label.length,
+                            user_id: candidate.user_id
+                        })
+                    }
+                }
+                searchFrom = Math.max(end, start + 1)
+            }
+        }
+
         selectedMentions.sort(function(a, b) { return a.start - b.start })
         var mentionIds = selectedMentions.map(function(item) {
             return item.start + ":" + item.length + ":" + item.user_id
