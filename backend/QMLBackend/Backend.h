@@ -31,6 +31,7 @@ class Backend : public QObject
         NOTIFY applicationStateChanged
     )
     Q_PROPERTY(bool onlySendToVerifiedUsers READ onlySendToVerifiedUsers NOTIFY onlySendToVerifiedUsersChanged)
+    Q_PROPERTY(bool allowUnverifiedRtcDevices READ allowUnverifiedRtcDevices NOTIFY allowUnverifiedRtcDevicesChanged)
     Q_PROPERTY(QObject *rtcCamera READ rtcCamera NOTIFY rtcCameraChanged)
     Q_PROPERTY(QObject *networkDiagnostics READ networkDiagnostics CONSTANT)
 
@@ -66,6 +67,8 @@ public:
     QObject *networkDiagnostics() const;
     bool onlySendToVerifiedUsers() const;
     Q_INVOKABLE void setOnlySendToVerifiedUsers(bool enabled);
+    bool allowUnverifiedRtcDevices() const;
+    Q_INVOKABLE void setAllowUnverifiedRtcDevices(bool enabled);
 
     // ---------------------------------------------------------
     // Encrypted storage operations
@@ -362,6 +365,7 @@ signals:
     void applicationActiveChanged(bool active);
     void applicationStateChanged(int state);
     void onlySendToVerifiedUsersChanged();
+    void allowUnverifiedRtcDevicesChanged();
     void matrixRtcScreenShareActionFinished(
         const QString &roomId,
         const QString &error
@@ -489,6 +493,7 @@ signals:
     // Encrypted storage requests.
     void requestOpenStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
     void requestCloseStorage();
+    void requestSetRtcAllowUnverifiedDevices(bool enabled);
 
     // Matrix account requests.
     void requestLoginMatrix(
@@ -647,6 +652,7 @@ private:
     bool m_storageOperationInProgress = false;
     bool m_matrixSessionActive = false;
     bool m_onlySendToVerifiedUsers = false;
+    bool m_allowUnverifiedRtcDevices = false;
 
     // ---------------------------------------------------------
     // Worker thread
