@@ -47,6 +47,48 @@ fn formatted_mention_body(message: &str, mention_links: &[(String, String)]) -> 
     output.replace('\n', "<br />")
 }
 
+#[cfg(test)]
+mod mention_format_tests {
+    use super::formatted_mention_body;
+
+    #[test]
+    fn escapes_untrusted_message_text_and_links_mentions() {
+        let html = formatted_mention_body(
+            "Hello @Alice <script>alert(1)</script> & goodbye",
+            &[("@Alice".to_owned(), "@alice:example.org".to_owned())],
+        );
+        assert!(html.contains(
+            "<a href=\"https://matrix.to/#/@alice:example.org\">@Alice</a>"
+        ));
+        assert!(html.contains("&lt;script&gt;"));
+        assert!(html.contains("&amp; goodbye"));
+        assert!(!html.contains("<script>"));
+    }
+
+    #[test]
+    fn links_repeated_identical_display_names_in_order() {
+        let html = formatted_mention_body(
+            "@Alex and @Alex",
+            &[
+                ("@Alex".to_owned(), "@alex1:example.org".to_owned()),
+                ("@Alex".to_owned(), "@alex2:example.org".to_owned()),
+            ],
+        );
+        assert!(html.contains(
+            "<a href=\"https://matrix.to/#/@alex1:example.org\">@Alex</a> and <a href=\"https://matrix.to/#/@alex2:example.org\">@Alex</a>"
+        ));
+    }
+
+    #[test]
+    fn escapes_message_when_mention_label_is_not_present() {
+        let html = formatted_mention_body(
+            "No mention <b>please</b>",
+            &[("@Missing".to_owned(), "@missing:example.org".to_owned())],
+        );
+        assert_eq!(html, "No mention &lt;b&gt;please&lt;/b&gt;");
+    }
+}
+
 impl MatrixClientManager {
     pub fn create_direct_chat(
         &self,
