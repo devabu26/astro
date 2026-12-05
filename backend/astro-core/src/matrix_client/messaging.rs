@@ -253,18 +253,26 @@ impl MatrixClientManager {
                     (user_id, display_name)
                 })
                 .collect();
-            let mentioned_users: Vec<_> = mention_user_ids
-                .iter()
-                .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
-                .filter(|user_id| own_user_id.as_deref() != Some(user_id.as_str()))
-                .filter(|user_id| joined_members.contains_key(user_id.as_str()))
-                .collect();
-            let mention_links: Vec<(String, String)> = mentioned_users.iter()
+            // Keep one link entry per selected token (including repeated mentions),
+            // while the m.mentions metadata below contains unique Matrix user IDs.
+            let mention_links: Vec<(String, String)> = mention_user_ids.iter()
                 .filter_map(|user_id| {
-                    joined_members.get(user_id.as_str())
-                        .map(|name| (format!("@{name}"), user_id.to_string()))
+                    let parsed = UserId::parse(user_id.as_str()).ok()?;
+                    if own_user_id.as_deref() == Some(parsed.as_str()) {
+                        return None;
+                    }
+                    joined_members.get(parsed.as_str())
+                        .map(|name| (format!("@{name}"), parsed.to_string()))
                 })
                 .collect();
+            let mut mentioned_users = Vec::new();
+            for (_, user_id) in &mention_links {
+                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
+                    if !mentioned_users.contains(&parsed) {
+                        mentioned_users.push(parsed);
+                    }
+                }
+            }
             let mut content = if mention_links.is_empty() {
                 RoomMessageEventContent::text_plain(message.to_owned())
             } else {
@@ -378,18 +386,26 @@ impl MatrixClientManager {
                     (user_id, display_name)
                 })
                 .collect();
-            let mentioned_users: Vec<_> = mention_user_ids
-                .iter()
-                .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
-                .filter(|user_id| own_user_id.as_deref() != Some(user_id.as_str()))
-                .filter(|user_id| joined_members.contains_key(user_id.as_str()))
-                .collect();
-            let mention_links: Vec<(String, String)> = mentioned_users.iter()
+            // Keep one link entry per selected token (including repeated mentions),
+            // while the m.mentions metadata below contains unique Matrix user IDs.
+            let mention_links: Vec<(String, String)> = mention_user_ids.iter()
                 .filter_map(|user_id| {
-                    joined_members.get(user_id.as_str())
-                        .map(|name| (format!("@{name}"), user_id.to_string()))
+                    let parsed = UserId::parse(user_id.as_str()).ok()?;
+                    if own_user_id.as_deref() == Some(parsed.as_str()) {
+                        return None;
+                    }
+                    joined_members.get(parsed.as_str())
+                        .map(|name| (format!("@{name}"), parsed.to_string()))
                 })
                 .collect();
+            let mut mentioned_users = Vec::new();
+            for (_, user_id) in &mention_links {
+                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
+                    if !mentioned_users.contains(&parsed) {
+                        mentioned_users.push(parsed);
+                    }
+                }
+            }
             let mut content = if mention_links.is_empty() {
                 RoomMessageEventContentWithoutRelation::text_plain(message.to_owned())
             } else {
