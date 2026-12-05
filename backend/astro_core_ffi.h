@@ -242,6 +242,16 @@ char *astro_matrix_get_devices_json(
     char **error_out
 );
 
+char *astro_matrix_create_space(
+    AstroMatrixClient *handle,
+    const char *name,
+    const char *topic,
+    const char *parent_space_id,
+    int32_t is_public,
+    const char *avatar_path,
+    char **error_out
+);
+
 char *astro_matrix_get_rooms_json(
     AstroMatrixClient *handle,
     char **error_out
