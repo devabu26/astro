@@ -31,7 +31,7 @@ void astroNativeCrashSignalHandler(int signalNumber)
     g_nativeCrashHandlerActive = 1;
 
     static const char heading[] =
-        "\\nASTRO_NATIVE_CRASH: fatal signal; native backtrace follows\\n";
+        "\nASTRO_NATIVE_CRASH: fatal signal; native backtrace follows\n";
     (void)::write(STDERR_FILENO, heading, sizeof(heading) - 1);
 
     void *frames[64];
@@ -41,7 +41,7 @@ void astroNativeCrashSignalHandler(int signalNumber)
     }
 
     static const char ending[] =
-        "ASTRO_NATIVE_CRASH: re-raising original signal\\n";
+        "ASTRO_NATIVE_CRASH: re-raising original signal\n";
     (void)::write(STDERR_FILENO, ending, sizeof(ending) - 1);
 
     // The current signal is blocked while its handler runs. Restore the default
