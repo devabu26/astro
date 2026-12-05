@@ -1,5 +1,8 @@
 use super::*;
 
+use matrix_sdk::ruma::api::client::room::{create_room::v3::{CreationContent, Request as CreateRoomRequest, RoomPreset}, Visibility};
+
+
 impl MatrixClientManager {
     pub fn cached_rooms_json(&self) -> Result<String, String> {
         let client = self
