@@ -302,6 +302,11 @@ Flickable {
             }
         }
 
+        Button {
+            text: "Run network API probes again"
+            onClicked: if (root.diagnostics) root.diagnostics.refreshDiagnostics()
+        }
+
         Text {
             width: parent.width
             text: "PLATFORM API PROBES"
