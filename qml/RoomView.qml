@@ -1707,9 +1707,9 @@ Item {
                                 message.sender_avatar || ""
                             ),
                             body: message.body || "",
-                        formattedBody: message.formatted_body || "",
+                            formattedBody: message.formatted_body || "",
                             timestamp: date.toLocaleTimeString(),
-                        timestampMs: Number(message.timestamp),
+                            timestampMs: Number(message.timestamp),
                             dateKey: dateInfo.key,
                             dateLabel: dateInfo.label,
                             imageUrl: roomMedia.cachedMessageImage(root.roomId, message.event_id || ""),
