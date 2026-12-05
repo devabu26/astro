@@ -4,6 +4,7 @@
 //! per-participant frame cryptor key provider.
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -28,6 +29,15 @@ const RTC_KEY_EVENT: &str = "m.rtc.encryption_key";
 const LEGACY_RTC_KEY_EVENT: &str = "io.element.call.encryption_keys";
 const RTC_KEY_BYTES: usize = 32;
 const RTC_KEY_ACTIVATION_DELAY: Duration = Duration::from_secs(5);
+
+// Compatibility mode is app-wide and can be changed while a call is active.
+// The secure owner-cross-signing policy remains the default.
+static ALLOW_UNVERIFIED_RTC_DEVICES: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn set_allow_unverified_devices(enabled: bool) {
+    ALLOW_UNVERIFIED_RTC_DEVICES.store(enabled, Ordering::Relaxed);
+    eprintln!("ASTRO RTC E2EE trust policy: allow_unverified_devices={}", enabled);
+}
 const RTC_PENDING_KEY_LIMIT: usize = 128;
 
 #[derive(Clone)]
@@ -599,6 +609,14 @@ async fn device_is_cross_signed(
     user_id: &OwnedUserId,
     device_id: &OwnedDeviceId,
 ) -> bool {
+    if ALLOW_UNVERIFIED_RTC_DEVICES.load(Ordering::Relaxed) {
+        eprintln!(
+            "ASTRO RTC E2EE trust diagnostic: compatibility mode accepted device without owner cross-signing; user={}, device={}",
+            user_id, device_id
+        );
+        return true;
+    }
+
     match client.encryption().get_device(user_id, device_id).await {
         Ok(Some(device)) => {
             let owner_cross_signed = device.is_cross_signed_by_owner();
