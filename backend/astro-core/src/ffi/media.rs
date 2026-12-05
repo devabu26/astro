@@ -61,17 +61,14 @@ pub unsafe extern "C" fn astro_matrix_thumbnail(
     }));
 
     match result {
-        Ok(Ok(mut data)) => {
-            let len = data.len();
+        Ok(Ok(data)) => {
+            let (data_ptr, len) = media_bytes_into_raw(data);
 
             if len == 0 {
                 return 0;
             }
 
-            let ptr = data.as_mut_ptr();
-            std::mem::forget(data);
-
-            *data_out = ptr;
+            *data_out = data_ptr;
             *len_out = len;
 
             1
@@ -149,15 +146,12 @@ pub unsafe extern "C" fn astro_matrix_media_thumbnail(
     }));
 
     match result {
-        Ok(Ok(mut data)) => {
-            let len = data.len();
+        Ok(Ok(data)) => {
+            let (data_ptr, len) = media_bytes_into_raw(data);
 
             if len == 0 {
                 return 0;
             }
-
-            let data_ptr = data.as_mut_ptr();
-            std::mem::forget(data);
 
             *data_out = data_ptr;
             *len_out = len;
@@ -230,15 +224,12 @@ pub unsafe extern "C" fn astro_matrix_image(
     }));
 
     match result {
-        Ok(Ok(mut data)) => {
-            let len = data.len();
+        Ok(Ok(data)) => {
+            let (data_ptr, len) = media_bytes_into_raw(data);
 
             if len == 0 {
                 return 0;
             }
-
-            let data_ptr = data.as_mut_ptr();
-            std::mem::forget(data);
 
             *data_out = data_ptr;
             *len_out = len;
@@ -308,15 +299,12 @@ pub unsafe extern "C" fn astro_matrix_video(
     }));
 
     match result {
-        Ok(Ok(mut data)) => {
-            let len = data.len();
+        Ok(Ok(data)) => {
+            let (data_ptr, len) = media_bytes_into_raw(data);
 
             if len == 0 {
                 return 0;
             }
-
-            let data_ptr = data.as_mut_ptr();
-            std::mem::forget(data);
 
             *data_out = data_ptr;
             *len_out = len;
@@ -337,9 +325,52 @@ pub unsafe extern "C" fn astro_matrix_video(
 }
 
 
+/// Transfer a Rust byte vector to the C ABI as an owned pointer/length pair.
+///
+/// Converting to a boxed slice normalizes the allocation to exactly its length,
+/// so the C side does not need to know the Vec's original capacity.
+fn media_bytes_into_raw(data: Vec<u8>) -> (*mut u8, usize) {
+    let boxed = data.into_boxed_slice();
+    let len = boxed.len();
+    (Box::into_raw(boxed) as *mut u8, len)
+}
+
+/// Release a pointer/length pair produced by media_bytes_into_raw.
+///
+/// # Safety
+/// data must be a live pointer returned by media_bytes_into_raw, and len
+/// must be the length returned alongside it. The pair must be freed exactly once.
+unsafe fn media_bytes_free(data: *mut u8, len: usize) {
+    if !data.is_null() {
+        let slice = ptr::slice_from_raw_parts_mut(data, len);
+        drop(Box::from_raw(slice));
+    }
+}
+
 #[no_mangle]
 pub unsafe extern "C" fn astro_media_bytes_free(data: *mut u8, len: usize) {
-    if !data.is_null() {
-        drop(Vec::from_raw_parts(data, len, len));
+    media_bytes_free(data, len);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{media_bytes_free, media_bytes_into_raw};
+
+    #[test]
+    fn media_bytes_round_trip_frees_overallocated_vec() {
+        let mut data = Vec::with_capacity(1024);
+        data.extend(0u8..37);
+        assert!(data.capacity() > data.len());
+
+        let expected = data.clone();
+        let (raw, len) = media_bytes_into_raw(data);
+
+        assert!(!raw.is_null());
+        assert_eq!(len, expected.len());
+        assert_eq!(unsafe { std::slice::from_raw_parts(raw, len) }, expected);
+
+        unsafe {
+            media_bytes_free(raw, len);
+        }
     }
 }
