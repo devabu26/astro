@@ -1587,7 +1587,8 @@ void StorageWorker::pollRoomTyping()
 
 void StorageWorker::sendRoomMessage(
     const QString &roomId,
-    const QString &message
+    const QString &message,
+    const QStringList &mentionUserIds
 )
 {
     if (!m_matrixClient) {
@@ -1619,6 +1620,8 @@ void StorageWorker::sendRoomMessage(
 
     const QByteArray roomIdBytes = roomId.toUtf8();
     const QByteArray messageBytes = message.toUtf8();
+    const QByteArray mentionUserIdsJson =
+        QJsonDocument(QJsonArray::fromStringList(mentionUserIds)).toJson(QJsonDocument::Compact);
 
     char *error = nullptr;
 
@@ -1626,6 +1629,7 @@ void StorageWorker::sendRoomMessage(
         m_matrixClient,
         roomIdBytes.constData(),
         messageBytes.constData(),
+        mentionUserIdsJson.constData(),
         &error
     );
 
@@ -5050,7 +5054,8 @@ void StorageWorker::toggleRoomReaction(
 void StorageWorker::sendRoomReply(
     const QString &roomId,
     const QString &eventId,
-    const QString &message
+    const QString &message,
+    const QStringList &mentionUserIds
 )
 {
     const QString action = QStringLiteral("reply");
@@ -5069,6 +5074,8 @@ void StorageWorker::sendRoomReply(
     const QByteArray roomIdBytes = roomId.toUtf8();
     const QByteArray eventIdBytes = eventId.toUtf8();
     const QByteArray messageBytes = message.toUtf8();
+    const QByteArray mentionUserIdsJson =
+        QJsonDocument(QJsonArray::fromStringList(mentionUserIds)).toJson(QJsonDocument::Compact);
 
     char *error = nullptr;
     const int32_t result = astro_matrix_send_room_reply(
@@ -5076,6 +5083,7 @@ void StorageWorker::sendRoomReply(
         roomIdBytes.constData(),
         eventIdBytes.constData(),
         messageBytes.constData(),
+        mentionUserIdsJson.constData(),
         &error
     );
 
