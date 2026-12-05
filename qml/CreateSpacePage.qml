@@ -8,6 +8,7 @@ Item {
     property var backend
     property var themeManager
     property var availableSpaces: []
+    property bool isRoom: false
     property bool creating: false
     property bool isPublic: false
     property bool parentPickerExpanded: false
@@ -21,6 +22,7 @@ Item {
 
     signal backRequested()
     signal spaceCreated(string roomId)
+    signal roomCreated(string roomId)
 
     readonly property color pageColour: themeManager ? themeManager.values["background.page"] : "#101820"
     readonly property color headerColour: themeManager ? themeManager.values["header.background"] : "#1B2935"
@@ -38,7 +40,7 @@ Item {
             return
         if (nameField.text.trim().length === 0) {
             statusIsError = true
-            statusMessage = "Enter a name for your Space."
+            statusMessage = "Enter a name for your " + (isRoom ? "room." : "Space.")
             return
         }
         if (!backend) {
@@ -48,15 +50,25 @@ Item {
         }
 
         statusIsError = false
-        statusMessage = "Creating Space…"
+        statusMessage = isRoom ? "Creating room…" : "Creating Space…"
         creating = true
-        backend.createSpace(
-            nameField.text.trim(),
+        if (isRoom) {
+            backend.createRoom(
+                nameField.text.trim(),
+                descriptionField.text.trim(),
+                parentSpaceId,
+                isPublic,
+                avatarUrl
+            )
+        } else {
+            backend.createSpace(
+                nameField.text.trim(),
             descriptionField.text.trim(),
             parentSpaceId,
             isPublic,
-            avatarUrl
-        )
+                avatarUrl
+            )
+        }
     }
 
     function chooseParent(spaceId, spaceName) {
@@ -88,7 +100,24 @@ Item {
                 return
             }
             root.statusMessage = ""
-            root.spaceCreated(roomId)
+            if (root.isRoom)
+                root.roomCreated(roomId)
+            else
+                root.spaceCreated(roomId)
+        }
+    }
+
+    Connections {
+        target: root.backend
+        onMatrixRoomCreated: {
+            root.creating = false
+            if (error && error.length > 0) {
+                root.statusIsError = true
+                root.statusMessage = error
+                return
+            }
+            root.statusMessage = ""
+            root.roomCreated(roomId)
         }
     }
 
@@ -162,7 +191,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Create Space"
+                    text: root.isRoom ? "Create Room" : "Create Space"
                     color: root.primaryText
                     font.family: root.headingFont
                     font.pixelSize: units.gu(2.3 * root.textScale)
@@ -230,7 +259,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: "Space avatar"
+                            text: root.isRoom ? "Room avatar" : "Space avatar"
                             color: root.primaryText
                             font.family: root.themeFont
                             font.pixelSize: units.gu(1.8 * root.textScale)
@@ -238,7 +267,7 @@ Item {
                         }
                         Text {
                             width: parent.width
-                            text: "Optional. Choose an image to represent this Space."
+                            text: root.isRoom ? "Optional. Choose an image to represent this room." : "Optional. Choose an image to represent this Space."
                             color: root.secondaryText
                             wrapMode: Text.WordWrap
                             font.family: root.themeFont
@@ -290,7 +319,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Space name"
+                    text: root.isRoom ? "Room name" : "Space name"
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -352,7 +381,7 @@ Item {
                         selectByMouse: true
                         Text {
                             anchors.fill: parent
-                            text: "What is this Space about?"
+                            text: root.isRoom ? "What is this room about?" : "What is this Space about?"
                             color: root.secondaryText
                             font: descriptionField.font
                             visible: descriptionField.text.length === 0 && !descriptionField.inputMethodComposing
@@ -362,7 +391,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Parent Space"
+                    text: "Parent Space (optional)"
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -577,7 +606,7 @@ Item {
                     opacity: nameField.text.trim().length === 0 ? 0.65 : 1
                     Text {
                         anchors.centerIn: parent
-                        text: root.creating ? "Creating…" : "Create Space"
+                        text: root.creating ? "Creating…" : (root.isRoom ? "Create Room" : "Create Space")
                         color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
@@ -610,7 +639,7 @@ Item {
         z: 2000
         visible: root.avatarPickerVisible
         showTitle: true
-        headerText: "Choose Space avatar"
+        headerText: root.isRoom ? "Choose Room avatar" : "Choose Space avatar"
         contentType: ContentType.Pictures
         handler: ContentHandler.Source
         onPeerSelected: {
