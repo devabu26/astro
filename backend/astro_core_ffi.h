@@ -336,6 +336,29 @@ int32_t astro_matrix_start_rtc_audio(
     const char *room_id,
     uint32_t sample_rate,
     uint32_t channels,
+    int32_t echo_cancellation_enabled,
+    int32_t noise_suppression_enabled,
+    int32_t high_pass_filter_enabled,
+    int32_t automatic_microphone_gain_enabled,
+    char **error_out
+);
+int32_t astro_matrix_set_rtc_audio_processing_options(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    int32_t echo_cancellation_enabled,
+    int32_t noise_suppression_enabled,
+    int32_t high_pass_filter_enabled,
+    int32_t automatic_microphone_gain_enabled,
+    char **error_out
+);
+int32_t astro_matrix_push_rtc_remote_audio_reference_frame(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const int16_t *pcm_data,
+    uint64_t pcm_samples,
+    uint32_t sample_rate,
+    uint32_t channels,
+    int32_t delay_ms,
     char **error_out
 );
 int32_t astro_matrix_push_rtc_microphone_audio_frame(
