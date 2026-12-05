@@ -694,6 +694,14 @@ function loadRooms(json, finished) {
                                 encryptionStatus: participant.encryptionStatus || ""
                             }
                         }),
+                        // E2EE notifications may precede participant-connected.
+                        // Keep them separate so they never manufacture a tile.
+                        pendingEncryptionStates: (previous.pendingEncryptionStates || []).map(function(entry) {
+                            return {
+                                identity: entry.identity || "",
+                                encryptionStatus: entry.encryptionStatus || ""
+                            }
+                        }),
                         lastError: previous.lastError || ""
                     }
                 }
@@ -711,6 +719,7 @@ function loadRooms(json, finished) {
                             reconnecting: false,
                             connectionState: "",
                             participants: [],
+                            pendingEncryptionStates: [],
                             lastError: ""
                         }
                     }
@@ -728,6 +737,18 @@ function loadRooms(json, finished) {
 
                     if (event.type === "participant_connected" ||
                             event.type === "participant_active") {
+                        var pendingEncryptionStatus = ""
+                        for (var pendingIndex = 0;
+                             pendingIndex < state.pendingEncryptionStates.length;
+                             pendingIndex++) {
+                            if (state.pendingEncryptionStates[pendingIndex].identity === event.identity) {
+                                pendingEncryptionStatus =
+                                    state.pendingEncryptionStates[pendingIndex].encryptionStatus
+                                state.pendingEncryptionStates.splice(pendingIndex, 1)
+                                break
+                            }
+                        }
+
                         var participant = {
                             identity: event.identity || "",
                             name: root.rtcParticipantDisplayName(
@@ -738,8 +759,9 @@ function loadRooms(json, finished) {
                             hasTrack: participantIndex >= 0 &&
                                       participants[participantIndex].hasTrack === true,
                             encryptionStatus: participantIndex >= 0
-                                ? (participants[participantIndex].encryptionStatus || "")
-                                : ""
+                                ? (participants[participantIndex].encryptionStatus ||
+                                   pendingEncryptionStatus)
+                                : pendingEncryptionStatus
                         }
 
                         if (participantIndex >= 0)
@@ -751,12 +773,31 @@ function loadRooms(json, finished) {
                         if (participantIndex >= 0)
                             participants.splice(participantIndex, 1)
 
+                        // A late E2EE notification must not resurrect a departed
+                        // participant if it is followed by a reconnect.
+                        for (var staleIndex = state.pendingEncryptionStates.length - 1;
+                             staleIndex >= 0; staleIndex--) {
+                            if (state.pendingEncryptionStates[staleIndex].identity === event.identity)
+                                state.pendingEncryptionStates.splice(staleIndex, 1)
+                        }
+
                     } else if (event.type === "track_subscribed") {
                         if (participantIndex >= 0) {
                             participants[participantIndex].hasTrack = true
                         } else if (event.identity) {
-                            // A camera subscription is itself authoritative evidence
-                            // of a participant. Do not depend on event ordering.
+                            // A track subscription is authoritative evidence of a
+                            // participant; apply any E2EE state received beforehand.
+                            var trackEncryptionStatus = ""
+                            for (var trackPendingIndex = 0;
+                                 trackPendingIndex < state.pendingEncryptionStates.length;
+                                 trackPendingIndex++) {
+                                if (state.pendingEncryptionStates[trackPendingIndex].identity === event.identity) {
+                                    trackEncryptionStatus =
+                                        state.pendingEncryptionStates[trackPendingIndex].encryptionStatus
+                                    state.pendingEncryptionStates.splice(trackPendingIndex, 1)
+                                    break
+                                }
+                            }
                             participants.push({
                                 identity: event.identity,
                                 name: root.rtcParticipantDisplayName(
@@ -765,25 +806,39 @@ function loadRooms(json, finished) {
                                 speaking: false,
                                 audioLevel: 0,
                                 hasTrack: true,
-                                encryptionStatus: ""
+                                encryptionStatus: trackEncryptionStatus
                             })
                         }
 
                     } else if (event.type === "e2ee_state_changed") {
+                        var encryptionStatus = String(event.encryption_state || "")
                         if (participantIndex >= 0) {
                             participants[participantIndex].encryptionStatus =
-                                String(event.encryption_state || "")
+                                encryptionStatus
                         } else if (event.identity) {
-                            participants.push({
-                                identity: event.identity,
-                                name: root.rtcParticipantDisplayName(
-                                    event.name, event.identity
-                                ),
-                                speaking: false,
-                                audioLevel: 0,
-                                hasTrack: false,
-                                encryptionStatus: String(event.encryption_state || "")
-                            })
+                            // Frame-cryptor state is not proof of room membership.
+                            // Cache it briefly until an authoritative participant or
+                            // track event arrives; never create a participant tile here.
+                            var pendingFound = false
+                            for (var e2eeIndex = 0;
+                                 e2eeIndex < state.pendingEncryptionStates.length;
+                                 e2eeIndex++) {
+                                if (state.pendingEncryptionStates[e2eeIndex].identity === event.identity) {
+                                    state.pendingEncryptionStates[e2eeIndex].encryptionStatus =
+                                        encryptionStatus
+                                    pendingFound = true
+                                    break
+                                }
+                            }
+                            if (!pendingFound) {
+                                state.pendingEncryptionStates.push({
+                                    identity: event.identity,
+                                    encryptionStatus: encryptionStatus
+                                })
+                                // Bound this queue in case a peer never joins.
+                                if (state.pendingEncryptionStates.length > 32)
+                                    state.pendingEncryptionStates.shift()
+                            }
                         }
 
                     } else if (event.type === "track_unsubscribed") {
@@ -816,6 +871,7 @@ function loadRooms(json, finished) {
                         state.reconnecting = false
                         state.connectionState = "Disconnected"
                         state.participants = []
+                        state.pendingEncryptionStates = []
                     }
                 }
 
