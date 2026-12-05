@@ -612,6 +612,91 @@ Flickable {
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
+                                text: "CALL DEVICE TRUST"
+                                color: root.primaryText
+                                font.pixelSize: units.gu(1.8)
+                                font.bold: true
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: rtcTrustInfo.implicitHeight + units.gu(4)
+                                radius: units.gu(1.5)
+                                color: root.panelColor
+
+                                Column {
+                                    id: rtcTrustInfo
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: units.gu(2)
+                                    spacing: units.gu(1)
+
+                                    Row {
+                                        width: parent.width
+                                        spacing: units.gu(1)
+
+                                        Column {
+                                            width: parent.width - rtcTrustSwitch.width - units.gu(1)
+                                            spacing: units.gu(0.4)
+
+                                            Text {
+                                                width: parent.width
+                                                text: "Allow calls with unverified devices"
+                                                color: root.primaryText
+                                                font.family: root.themeManager
+                                                            ? root.themeManager.values["text.font_family"]
+                                                            : "Ubuntu"
+                                                font.pixelSize: units.gu(1.7)
+                                                font.bold: true
+                                                wrapMode: Text.WordWrap
+                                            }
+
+                                            Text {
+                                                width: parent.width
+                                                text: "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner. This can restore video and audio with some contacts, but reduces device-identity assurance."
+                                                color: root.secondaryText
+                                                font.family: root.themeManager
+                                                            ? root.themeManager.values["text.font_family"]
+                                                            : "Ubuntu"
+                                                font.pixelSize: units.gu(1.35)
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        Switch {
+                                            id: rtcTrustSwitch
+                                            checked: root.backend
+                                                     ? root.backend.allowUnverifiedRtcDevices
+                                                     : false
+
+                                            onCheckedChanged: {
+                                                if (root.backend &&
+                                                        checked !== root.backend.allowUnverifiedRtcDevices) {
+                                                    root.backend.setAllowUnverifiedRtcDevices(checked)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Off by default. Calls remain end-to-end encrypted; this only relaxes the MatrixRTC device cross-signing check. The setting applies immediately to new key exchanges."
+                                        color: root.themeManager
+                                               ? root.themeManager.values["settings.status_info"]
+                                               : "#8ECBFF"
+                                        font.family: root.themeManager
+                                                    ? root.themeManager.values["text.font_family"]
+                                                    : "Ubuntu"
+                                        font.pixelSize: units.gu(1.3)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                            }
+
+                            Text {
+                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                width: parent.width
                                 text: "REGISTERED DEVICES"
                                 color: root.primaryText
                                 font.pixelSize: units.gu(1.8)
