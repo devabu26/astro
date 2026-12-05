@@ -214,6 +214,12 @@ void NetworkDiagnostics::refreshWhatsUtConnectivity()
     const bool limitedBandwidthKnown =
         readPlatformBoolean(QStringLiteral("LimitedBandwidth"), &limitedBandwidth);
 
+    const bool bearerInputsChanged =
+        m_lomiriOnlineKnown != onlineKnown
+        || (onlineKnown && m_lomiriOnline != online)
+        || m_limitedBandwidthKnown != limitedBandwidthKnown
+        || (limitedBandwidthKnown && m_limitedBandwidth != limitedBandwidth);
+
     m_lomiriOnlineKnown = onlineKnown;
     m_lomiriOnline = online;
     m_limitedBandwidthKnown = limitedBandwidthKnown;
@@ -242,6 +248,9 @@ void NetworkDiagnostics::refreshWhatsUtConnectivity()
         qInfo().noquote() << "ASTRO_NETWORK_DIAGNOSTICS: Lomiri bearer hint:" << summary;
         emit changed();
     }
+
+    if (bearerInputsChanged)
+        refresh();
 }
 
 void NetworkDiagnostics::probeAlternativeApis()
