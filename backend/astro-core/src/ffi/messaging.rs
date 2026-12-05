@@ -70,6 +70,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_message(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
     message: *const c_char,
+    mention_user_ids_json: *const c_char,
     error_out: *mut *mut c_char,
 ) -> *mut c_char {
     if !error_out.is_null() {
@@ -84,9 +85,12 @@ pub unsafe extern "C" fn astro_matrix_send_room_message(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         let message = read_input(message, "Message")?;
+        let mentions_json = read_input(mention_user_ids_json, "Mention user IDs")?;
+        let mention_user_ids: Vec<String> = serde_json::from_str(mentions_json)
+            .map_err(|error| format!("Invalid mention user IDs: {error}"))?;
 
         let manager = &*handle;
-        manager.send_room_message(room_id, message)
+        manager.send_room_message(room_id, message, &mention_user_ids)
     }));
 
     match result {
@@ -279,6 +283,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_reply(
     room_id: *const c_char,
     event_id: *const c_char,
     message: *const c_char,
+    mention_user_ids_json: *const c_char,
     error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() {
@@ -294,7 +299,10 @@ pub unsafe extern "C" fn astro_matrix_send_room_reply(
         let room_id = read_input(room_id, "Room ID")?;
         let event_id = read_input(event_id, "Event ID")?;
         let message = read_input(message, "Message")?;
-        (&*handle).send_room_reply(room_id, event_id, message)
+        let mentions_json = read_input(mention_user_ids_json, "Mention user IDs")?;
+        let mention_user_ids: Vec<String> = serde_json::from_str(mentions_json)
+            .map_err(|error| format!("Invalid mention user IDs: {error}"))?;
+        (&*handle).send_room_reply(room_id, event_id, message, &mention_user_ids)
     }));
 
     match result {
