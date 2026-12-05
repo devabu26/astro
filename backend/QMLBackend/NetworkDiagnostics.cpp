@@ -214,6 +214,11 @@ void NetworkDiagnostics::refreshWhatsUtConnectivity()
     const bool limitedBandwidthKnown =
         readPlatformBoolean(QStringLiteral("LimitedBandwidth"), &limitedBandwidth);
 
+    m_lomiriOnlineKnown = onlineKnown;
+    m_lomiriOnline = online;
+    m_limitedBandwidthKnown = limitedBandwidthKnown;
+    m_limitedBandwidth = limitedBandwidth;
+
     QString hint = QStringLiteral("Unknown (property unavailable)");
     if (onlineKnown) {
         if (!online) {
@@ -500,6 +505,25 @@ void NetworkDiagnostics::refresh()
                 candidate.bearerType() == QNetworkConfiguration::BearerEthernet;
         }
     }
+
+    // If Qt's bearer plugin exposes no usable transport, fall back to the
+    // public Lomiri properties used by WhatsUT. LimitedBandwidth is only a
+    // heuristic: an unrestricted Ethernet/VPN connection may look Wi-Fi-like.
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    const bool hasQtTransport = activeCellular || activeWifi || activeEthernet;
+    if (!hasQtTransport && m_platformStatus == QStringLiteral("online")
+        && m_lomiriOnlineKnown && m_lomiriOnline && m_limitedBandwidthKnown) {
+        if (m_limitedBandwidth) {
+            activeCellular = true;
+            bearerSet.insert(QStringLiteral("cellular"));
+            bearerList.append(QStringLiteral("cellular (Lomiri heuristic)"));
+        } else {
+            activeWifi = true;
+            bearerSet.insert(QStringLiteral("wifi"));
+            bearerList.append(QStringLiteral("wifi (Lomiri heuristic)"));
+        }
+    }
+#endif
 
     QString connection = QStringLiteral("unknown");
     QString defaultBearer = QStringLiteral("unknown");
