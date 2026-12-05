@@ -148,6 +148,10 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
     room_id: *const c_char,
     sample_rate: u32,
     channels: u32,
+    echo_cancellation_enabled: i32,
+    noise_suppression_enabled: i32,
+    high_pass_filter_enabled: i32,
+    automatic_microphone_gain_enabled: i32,
     error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() {
@@ -160,7 +164,15 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
-        (&mut *handle).start_rtc_audio(room_id, sample_rate, channels)
+        (&mut *handle).start_rtc_audio(
+            room_id,
+            sample_rate,
+            channels,
+            echo_cancellation_enabled != 0,
+            noise_suppression_enabled != 0,
+            high_pass_filter_enabled != 0,
+            automatic_microphone_gain_enabled != 0,
+        )
     }));
 
     match result {
@@ -176,6 +188,88 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
     }
 }
 
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_set_rtc_audio_processing_options(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    echo_cancellation_enabled: i32,
+    noise_suppression_enabled: i32,
+    high_pass_filter_enabled: i32,
+    automatic_microphone_gain_enabled: i32,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = read_input(room_id, "Room ID")?;
+        (&mut *handle).set_rtc_audio_processing_options(
+            room_id,
+            echo_cancellation_enabled != 0,
+            noise_suppression_enabled != 0,
+            high_pass_filter_enabled != 0,
+            automatic_microphone_gain_enabled != 0,
+        )
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            -1
+        }
+        Err(_) => {
+            set_error(error_out, "Unexpected Rust panic while updating call audio processing");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_push_rtc_remote_audio_reference_frame(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    pcm_data: *const i16,
+    pcm_samples: u64,
+    sample_rate: u32,
+    channels: u32,
+    delay_ms: i32,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+    if pcm_data.is_null() || pcm_samples == 0 || pcm_samples > 192000 {
+        set_error(error_out, "Remote speaker-reference PCM frame is invalid");
+        return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = read_input(room_id, "Room ID")?;
+        let samples = std::slice::from_raw_parts(pcm_data, pcm_samples as usize);
+        (&mut *handle).push_rtc_remote_audio_reference_frame(
+            room_id, samples, sample_rate, channels, delay_ms
+        )
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(message)) => {
+            set_error(error_out, &message);
+            -1
+        }
+        Err(_) => {
+            set_error(error_out, "Unexpected Rust panic while processing speaker-reference audio");
+            -1
+        }
+    }
+}
 
 // ASTRO_RTC_VIDEO_STAGE1
 #[no_mangle]
