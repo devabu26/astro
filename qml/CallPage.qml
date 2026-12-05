@@ -1843,9 +1843,7 @@ Item {
                                     visible: root.muted
                                     anchors.centerIn: parent
                                     text: "╱"
-                                    color: root.themeManager
-                                        ? root.themeManager.values["call.danger_bright"]
-                                        : "#FF8585"
+                                    color: root.themeColor("call.danger_bright", "#FF8585")
                                     font.pixelSize: units.gu(3.2 * root.themeTextScale)
                                     font.bold: true
                                 }
@@ -1858,12 +1856,8 @@ Item {
                                     ? "Muted"
                                     : root.localSpeaking ? "Speaking" : "Mic"
                                 color: root.localSpeaking && !root.muted
-                                    ? (root.themeManager
-                                       ? root.themeManager.values["call.success_bright"]
-                                       : "#8DE0AD")
-                                    : (root.themeManager
-                                       ? root.themeManager.values["text.primary"]
-                                       : "white")
+                                    ? root.themeColor("call.success_bright", "#8DE0AD")
+                                    : root.themeColor("text.primary", "white")
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
