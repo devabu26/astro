@@ -67,7 +67,6 @@ impl RtcE2eeSession {
         client: Client,
         room: Room,
         local_member_id: String,
-        allow_unverified_devices: bool,
     ) -> Result<Self, String> {
         let mut initial_bytes = [0u8; RTC_KEY_BYTES];
         getrandom::getrandom(&mut initial_bytes)
@@ -91,8 +90,6 @@ impl RtcE2eeSession {
         let task_received_keys = Arc::clone(&received_keys);
         let task_client = client.clone();
         let task_room = room.clone();
-        let task_allow_unverified_devices = allow_unverified_devices;
-        let task_allow_unverified_devices = allow_unverified_devices;
 
         let handle = runtime.spawn(async move {
             // Listen to both the current MatrixRTC key event and the legacy
@@ -120,8 +117,7 @@ impl RtcE2eeSession {
                 &task_room,
                 &local_member_id,
                 &task_local_key,
-            
-            task_allow_unverified_devices,).await;
+            ).await;
 
             // Compatibility distribution for clients which still advertise
             // membership through org.matrix.msc3401.call.member. Keep the
@@ -138,8 +134,7 @@ impl RtcE2eeSession {
                     &task_legacy_member_id,
                     &task_local_key,
                     &members,
-                
-                task_allow_unverified_devices,).await;
+                ).await;
             }
 
             loop {
@@ -152,8 +147,7 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &task_received_keys,
                                 &candidate,
-                            
-                            task_allow_unverified_devices,).await {
+                            ).await {
                                 true
                             } else {
                                 try_store_received_key_legacy(
@@ -161,8 +155,7 @@ impl RtcE2eeSession {
                                     &task_room,
                                     &task_received_keys,
                                     &candidate,
-                                
-                                task_allow_unverified_devices,).await
+                                ).await
                             };
 
                             if !stored {
@@ -181,8 +174,7 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &local_member_id,
                                 &task_local_key,
-                            
-                            task_allow_unverified_devices,).await;
+                            ).await;
                         }
                         if !legacy_key_distributed {
                             let members = legacy_memberships(&task_room).await.unwrap_or_default();
@@ -192,8 +184,7 @@ impl RtcE2eeSession {
                                 &task_legacy_member_id,
                                 &task_local_key,
                                 &members,
-                            
-                            task_allow_unverified_devices,).await;
+                            ).await;
                         }
                     }
 
@@ -215,16 +206,14 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &local_member_id,
                                 &task_local_key,
-                            
-                            task_allow_unverified_devices,).await;
+                            ).await;
                             legacy_key_distributed = publish_local_key_legacy(
                                 &task_client,
                                 &task_room,
                                 &task_legacy_member_id,
                                 &task_local_key,
                                 &members,
-                            
-                            task_allow_unverified_devices,).await;
+                            ).await;
                             previous_legacy_members = current_members;
                         }
 
@@ -235,8 +224,7 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &task_received_keys,
                                 &candidate,
-                            
-                            task_allow_unverified_devices,).await {
+                            ).await {
                                 true
                             } else {
                                 try_store_received_key_legacy(
@@ -244,8 +232,7 @@ impl RtcE2eeSession {
                                     &task_room,
                                     &task_received_keys,
                                     &candidate,
-                                
-                                task_allow_unverified_devices,).await
+                                ).await
                             };
                             if !stored {
                                 still_pending.push_back(candidate);
@@ -261,8 +248,7 @@ impl RtcE2eeSession {
                             &task_room,
                             &local_member_id,
                             &task_local_key,
-                        
-                        task_allow_unverified_devices,).await;
+                        ).await;
                         let members = legacy_memberships(&task_room).await.unwrap_or_default();
                         legacy_key_distributed = publish_local_key_legacy(
                             &task_client,
@@ -270,8 +256,7 @@ impl RtcE2eeSession {
                             &task_legacy_member_id,
                             &task_local_key,
                             &members,
-                        
-                        task_allow_unverified_devices,).await;
+                        ).await;
                     }
 
                     update = sticky_updates.recv() => {
@@ -306,8 +291,7 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &local_member_id,
                                 &task_local_key,
-                            
-                            task_allow_unverified_devices,).await;
+                            ).await;
                             let members = legacy_memberships(&task_room).await.unwrap_or_default();
                             legacy_key_distributed = publish_local_key_legacy(
                                 &task_client,
@@ -315,8 +299,7 @@ impl RtcE2eeSession {
                                 &task_legacy_member_id,
                                 &task_local_key,
                                 &members,
-                            
-                            task_allow_unverified_devices,).await;
+                            ).await;
                         }
 
                         let mut still_pending = VecDeque::new();
@@ -326,8 +309,7 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &task_received_keys,
                                 &candidate,
-                            
-                            task_allow_unverified_devices,).await {
+                            ).await {
                                 true
                             } else {
                                 try_store_received_key_legacy(
@@ -335,8 +317,7 @@ impl RtcE2eeSession {
                                     &task_room,
                                     &task_received_keys,
                                     &candidate,
-                                
-                                task_allow_unverified_devices,).await
+                                ).await
                             };
                             if !stored {
                                 still_pending.push_back(candidate);
@@ -366,7 +347,6 @@ impl RtcE2eeSession {
         client: Client,
         room: Room,
         local_member_id: String,
-        allow_unverified_devices: bool,
     ) -> Result<Self, String> {
         let mut initial_bytes = [0u8; RTC_KEY_BYTES];
         getrandom::getrandom(&mut initial_bytes)
@@ -420,8 +400,7 @@ impl RtcE2eeSession {
                     &local_member_id,
                     &task_local_key,
                     &members,
-                
-                task_allow_unverified_devices,).await;
+                ).await;
             }
 
             loop {
@@ -434,8 +413,7 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &task_received_keys,
                                 &candidate,
-                            
-                            task_allow_unverified_devices,).await {
+                            ).await {
                                 true
                             } else {
                                 try_store_received_key_legacy(
@@ -443,8 +421,7 @@ impl RtcE2eeSession {
                                     &task_room,
                                     &task_received_keys,
                                     &candidate,
-                                
-                                task_allow_unverified_devices,).await
+                                ).await
                             };
                             if stored {
                                 continue;
@@ -473,8 +450,7 @@ impl RtcE2eeSession {
                                 &local_member_id,
                                 &task_local_key,
                                 &members,
-                            
-                            task_allow_unverified_devices,).await;
+                            ).await;
                             previous_members = current_members;
                         }
 
@@ -485,8 +461,7 @@ impl RtcE2eeSession {
                                 &task_room,
                                 &task_received_keys,
                                 &candidate,
-                            
-                            task_allow_unverified_devices,).await {
+                            ).await {
                                 true
                             } else {
                                 try_store_received_key_legacy(
@@ -494,8 +469,7 @@ impl RtcE2eeSession {
                                     &task_room,
                                     &task_received_keys,
                                     &candidate,
-                                
-                                task_allow_unverified_devices,).await
+                                ).await
                             };
                             if !stored {
                                 still_pending.push_back(candidate);
@@ -513,8 +487,7 @@ impl RtcE2eeSession {
                             &local_member_id,
                             &task_local_key,
                             &members,
-                        
-                        task_allow_unverified_devices,).await;
+                        ).await;
                     }
                 }
             }
@@ -625,12 +598,7 @@ async fn device_is_cross_signed(
     client: &Client,
     user_id: &OwnedUserId,
     device_id: &OwnedDeviceId,
-    allow_unverified_devices: bool,
 ) -> bool {
-    if allow_unverified_devices {
-        eprintln!("ASTRO RTC E2EE trust policy: allowing media key exchange with non-owner-cross-signed device; user={}, device={}", user_id, device_id);
-        return true;
-    }
     match client.encryption().get_device(user_id, device_id).await {
         Ok(Some(device)) => {
             let owner_cross_signed = device.is_cross_signed_by_owner();
@@ -664,7 +632,6 @@ async fn publish_local_key(
     room: &Room,
     member_id: &str,
     local_key: &Arc<Mutex<MediaKey>>,
-    allow_unverified_devices: bool,
 ) -> bool {
     let key = match local_key.lock() {
         Ok(key) => key.clone(),
@@ -727,7 +694,7 @@ async fn publish_local_key(
             continue;
         }
 
-        if !device_is_cross_signed(client, &info.sender, device_id, allow_unverified_devices).await {
+        if !device_is_cross_signed(client, &info.sender, device_id).await {
             owner_cross_signing_rejected += 1;
             continue;
         }
@@ -986,7 +953,6 @@ async fn try_store_received_key(
     room: &Room,
     received_keys: &Arc<Mutex<BTreeMap<(String, u8), ReceivedMediaKey>>>,
     candidate: &PendingMediaKey,
-    allow_unverified_devices: bool,
 ) -> bool {
     if candidate.room_id != room.room_id().as_str() {
         return true;
@@ -1021,7 +987,7 @@ async fn try_store_received_key(
             continue;
         }
 
-        if !device_is_cross_signed(client, &candidate.sender, &candidate.sender_device, allow_unverified_devices).await {
+        if !device_is_cross_signed(client, &candidate.sender, &candidate.sender_device).await {
             eprintln!(
                 "ASTRO RTC E2EE: rejected incoming MSC4195 key; sender device is not owner-cross-signed; sender={}, device={}, member_id={}",
                 candidate.sender, candidate.sender_device, candidate.member_id
@@ -1175,7 +1141,6 @@ async fn publish_local_key_legacy(
     member_id: &str,
     local_key: &Arc<Mutex<MediaKey>>,
     members: &[LegacyRtcMember],
-    allow_unverified_devices: bool,
 ) -> bool {
     let key = match local_key.lock() {
         Ok(key) => key.clone(),
@@ -1197,7 +1162,7 @@ async fn publish_local_key_legacy(
         if !seen.insert(pair) {
             continue;
         }
-        if !device_is_cross_signed(client, &member.user_id, &member.device_id, allow_unverified_devices).await {
+        if !device_is_cross_signed(client, &member.user_id, &member.device_id).await {
             rejected_not_owner_cross_signed += 1;
             eprintln!(
                 "ASTRO RTC E2EE legacy: excluded member device by owner-cross-signing policy; user={}, device={}, member_id={}, reason=not_owner_cross_signed",
@@ -1283,7 +1248,6 @@ async fn try_store_received_key_legacy(
     room: &Room,
     received_keys: &Arc<Mutex<BTreeMap<(String, u8), ReceivedMediaKey>>>,
     candidate: &PendingMediaKey,
-    allow_unverified_devices: bool,
 ) -> bool {
     if candidate.room_id != room.room_id().as_str() {
         return true;
