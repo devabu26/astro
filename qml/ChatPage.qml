@@ -684,7 +684,16 @@ function loadRooms(json, finished) {
                         active: previous.active === true,
                         reconnecting: previous.reconnecting === true,
                         connectionState: previous.connectionState || "",
-                        participants: (previous.participants || []).slice(0),
+                        participants: (previous.participants || []).map(function(participant) {
+                            return {
+                                identity: participant.identity || "",
+                                name: participant.name || "",
+                                speaking: participant.speaking === true,
+                                audioLevel: Number(participant.audioLevel || 0),
+                                hasTrack: participant.hasTrack === true,
+                                encryptionStatus: participant.encryptionStatus || ""
+                            }
+                        }),
                         lastError: previous.lastError || ""
                     }
                 }
@@ -727,7 +736,10 @@ function loadRooms(json, finished) {
                             speaking: event.speaking === true,
                             audioLevel: Number(event.audio_level || 0),
                             hasTrack: participantIndex >= 0 &&
-                                      participants[participantIndex].hasTrack === true
+                                      participants[participantIndex].hasTrack === true,
+                            encryptionStatus: participantIndex >= 0
+                                ? (participants[participantIndex].encryptionStatus || "")
+                                : ""
                         }
 
                         if (participantIndex >= 0)
@@ -752,7 +764,25 @@ function loadRooms(json, finished) {
                                 ),
                                 speaking: false,
                                 audioLevel: 0,
-                                hasTrack: true
+                                hasTrack: true,
+                                encryptionStatus: ""
+                            })
+                        }
+
+                    } else if (event.type === "e2ee_state_changed") {
+                        if (participantIndex >= 0) {
+                            participants[participantIndex].encryptionStatus =
+                                String(event.encryption_state || "")
+                        } else if (event.identity) {
+                            participants.push({
+                                identity: event.identity,
+                                name: root.rtcParticipantDisplayName(
+                                    event.name, event.identity
+                                ),
+                                speaking: false,
+                                audioLevel: 0,
+                                hasTrack: false,
+                                encryptionStatus: String(event.encryption_state || "")
                             })
                         }
 
