@@ -18,6 +18,7 @@ use matrix_sdk::ruma::events::room::message::{
 use matrix_sdk::room::edit::EditedContent;
 use matrix_sdk::sliding_sync::Version;
 use matrix_sdk::ruma::events::{
+    Mentions,
     key::verification::request::ToDeviceKeyVerificationRequestEvent,
     room::message::{MessageType, OriginalSyncRoomMessageEvent},
 };
