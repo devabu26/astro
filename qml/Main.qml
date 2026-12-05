@@ -193,6 +193,17 @@ MainView {
     }
 
     Settings {
+        id: audioPreferences
+        category: "Calls"
+        // These are frontend preferences for the audio-processing controls.
+        // The RTC processing pipeline will consume them in a separate backend change.
+        property bool echoCancellationEnabled: true
+        property bool noiseSuppressionEnabled: true
+        property bool highPassFilterEnabled: true
+        property bool automaticMicrophoneGainEnabled: false
+    }
+
+    Settings {
         id: notificationPreferences
         category: "Notifications"
         property string privacyLevel: "sender_room"
@@ -839,6 +850,7 @@ MainView {
             loginAnimationPreferences: loginAnimationPreferences
             generalPreferences: generalPreferences
             mediaPreferences: mediaPreferences
+            audioPreferences: audioPreferences
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
