@@ -111,7 +111,7 @@ impl MatrixClientManager {
         Ok(())
     }
 
-    pub fn send_room_message(&self, room_id: &str, message: &str) -> Result<String, String> {
+    pub fn send_room_message(&self, room_id: &str, message: &str, mention_user_ids: &[String]) -> Result<String, String> {
         if message.trim().is_empty() {
             return Err("Message must not be empty".into());
         }
@@ -129,7 +129,16 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
         self.runtime.block_on(async {
-            let content = RoomMessageEventContent::text_plain(message.to_owned());
+            let own_user_id = client.user_id();
+            let mentioned_users: Vec<_> = mention_user_ids
+                .iter()
+                .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
+                .filter(|user_id| own_user_id.as_ref() != Some(user_id))
+                .collect();
+            let mut content = RoomMessageEventContent::text_plain(message.to_owned());
+            if !mentioned_users.is_empty() {
+                content = content.add_mentions(Mentions::with_user_ids(mentioned_users));
+            }
 
             let response = room
                 .send(content)
