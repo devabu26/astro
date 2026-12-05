@@ -209,6 +209,7 @@ impl MatrixClientManager {
         room_id: &str,
         event_id: &str,
         message: &str,
+        mention_user_ids: &[String],
     ) -> Result<(), String> {
         if message.trim().is_empty() {
             return Err("Reply must not be empty".into());
@@ -223,8 +224,17 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
         self.runtime.block_on(async {
-            let content =
+            let own_user_id = self.client.as_ref().and_then(|client| client.user_id());
+            let mentioned_users: Vec<_> = mention_user_ids
+                .iter()
+                .filter_map(|user_id| UserId::parse(user_id.as_str()).ok())
+                .filter(|user_id| own_user_id.as_ref() != Some(user_id))
+                .collect();
+            let mut content =
                 RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
+            if !mentioned_users.is_empty() {
+                content = content.add_mentions(Mentions::with_user_ids(mentioned_users));
+            }
 
             timeline
                 .send_reply(content, parsed_event_id)
