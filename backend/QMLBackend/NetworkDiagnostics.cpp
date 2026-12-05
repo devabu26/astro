@@ -399,8 +399,6 @@ void NetworkDiagnostics::handlePlatformPropertiesChanged(
     const QVariantMap &changedProperties,
     const QStringList &invalidatedProperties)
 {
-    Q_UNUSED(invalidatedProperties)
-
     if (interface == QStringLiteral("com.lomiri.connectivity1.NetworkingStatus")) {
         const bool whatsUtPropertiesChanged =
             changedProperties.contains(QStringLiteral("Online"))
@@ -519,7 +517,13 @@ void NetworkDiagnostics::refresh()
     // public Lomiri properties used by WhatsUT. LimitedBandwidth is only a
     // heuristic: an unrestricted Ethernet/VPN connection may look Wi-Fi-like.
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-    const bool hasQtTransport = activeCellular || activeWifi || activeEthernet;
+    bool hasQtTransport = false;
+    for (const QString &bearer : bearerSet) {
+        if (bearer != QStringLiteral("unknown")) {
+            hasQtTransport = true;
+            break;
+        }
+    }
     if (!hasQtTransport && m_platformStatus == QStringLiteral("online")
         && m_lomiriOnlineKnown && m_lomiriOnline && m_limitedBandwidthKnown) {
         if (m_limitedBandwidth) {
