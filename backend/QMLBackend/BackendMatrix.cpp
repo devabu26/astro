@@ -592,7 +592,8 @@ void Backend::setRoomTyping(const QString &roomId, bool typing)
 
 void Backend::sendRoomMessage(
     const QString &roomId,
-    const QString &message
+    const QString &message,
+    const QStringList &mentionUserIds
 )
 {
     
@@ -623,7 +624,7 @@ void Backend::sendRoomMessage(
         return;
     }
 
-    emit requestSendRoomMessage(roomId, message);
+    emit requestSendRoomMessage(roomId, message, mentionUserIds);
 }
 
 
@@ -1102,7 +1103,8 @@ void Backend::toggleRoomReaction(
 void Backend::sendRoomReply(
     const QString &roomId,
     const QString &eventId,
-    const QString &message
+    const QString &message,
+    const QStringList &mentionUserIds
 )
 {
     
@@ -1117,7 +1119,7 @@ void Backend::sendRoomReply(
         return;
     }
 
-    emit requestSendRoomReply(roomId, eventId, message);
+    emit requestSendRoomReply(roomId, eventId, message, mentionUserIds);
 }
 
 
