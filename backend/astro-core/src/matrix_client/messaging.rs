@@ -13,7 +13,7 @@ fn escape_matrix_html(value: &str) -> String {
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
-        .replace(''', "&#39;")
+        .replace('\'', "&#39;")
 }
 
 fn formatted_mention_body(message: &str, mention_links: &[(String, String)]) -> String {
