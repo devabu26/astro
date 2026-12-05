@@ -94,8 +94,7 @@ Rectangle {
             var token = root.mentionTokens[i]
             var messageStart = token.start - leadingWhitespace.length
             if (messageStart >= 0 &&
-                    message.substr(messageStart, token.text.length) === token.text &&
-                    mentionIds.indexOf(token.user_id) < 0)
+                    message.substr(messageStart, token.text.length) === token.text)
                 mentionIds.push(token.user_id)
         }
         root.sendRequested(message, mentionIds)
