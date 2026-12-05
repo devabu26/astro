@@ -19,6 +19,63 @@
 #include <QDateTime>
 
 #include <climits>
+
+// Own Rust-allocated media buffers immediately after each FFI call. This keeps
+// every early-return path safe and guarantees exactly one release.
+namespace {
+
+class AstroMediaBuffer final
+{
+public:
+    AstroMediaBuffer(uint8_t *&data, uintptr_t length, const char *operation)
+        : m_data(data),
+          m_length(length),
+          m_operation(operation)
+    {
+        if (qEnvironmentVariableIsSet("ASTRO_FFI_DIAGNOSTICS")) {
+            qInfo().noquote()
+                << "[AstroFfiDiag] buffer received"
+                << "operation=" << m_operation
+                << "data=" << static_cast<const void *>(m_data)
+                << "length=" << static_cast<qulonglong>(m_length);
+        }
+    }
+
+    ~AstroMediaBuffer()
+    {
+        reset();
+    }
+
+    AstroMediaBuffer(const AstroMediaBuffer &) = delete;
+    AstroMediaBuffer &operator=(const AstroMediaBuffer &) = delete;
+
+    void reset()
+    {
+        if (!m_data) {
+            return;
+        }
+
+        if (qEnvironmentVariableIsSet("ASTRO_FFI_DIAGNOSTICS")) {
+            qInfo().noquote()
+                << "[AstroFfiDiag] releasing buffer"
+                << "operation=" << m_operation
+                << "data=" << static_cast<const void *>(m_data)
+                << "length=" << static_cast<qulonglong>(m_length);
+        }
+
+        astro_media_bytes_free(m_data, m_length);
+        m_data = nullptr;
+    }
+
+private:
+    uint8_t *&m_data;
+    uintptr_t m_length;
+    const char *m_operation;
+};
+
+} // namespace
+
+
 #include <limits>
 
 // =============================================================
@@ -74,6 +131,8 @@ void StorageWorker::fetchRoomAvatar(
         &error
     );
 
+    AstroMediaBuffer mediaBuffer(data, len, "fetchRoomAvatar");
+
     if (result != 1) {
         QString message =
             QStringLiteral("Could not download room avatar");
@@ -84,7 +143,7 @@ void StorageWorker::fetchRoomAvatar(
         }
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit roomAvatarFailed(roomId, message);
@@ -99,7 +158,7 @@ void StorageWorker::fetchRoomAvatar(
         len > static_cast<uintptr_t>(INT_MAX)) {
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit roomAvatarFailed(
@@ -115,7 +174,7 @@ void StorageWorker::fetchRoomAvatar(
         static_cast<int>(len)
     );
 
-    astro_media_bytes_free(data, len);
+    mediaBuffer.reset();
 
     QImage image;
 
@@ -203,6 +262,8 @@ void StorageWorker::fetchSenderAvatar(
         &error
     );
 
+    AstroMediaBuffer mediaBuffer(data, len, "fetchSenderAvatar");
+
     qInfo().noquote()
         << "[AstroAvatarDiag] FFI returned"
         << "requestKey=" << requestKey
@@ -220,7 +281,7 @@ void StorageWorker::fetchSenderAvatar(
         }
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
             qInfo().noquote()
                 << "[AstroAvatarDiag] failure buffer freed"
                 << "requestKey=" << requestKey;
@@ -241,7 +302,7 @@ void StorageWorker::fetchSenderAvatar(
         len > static_cast<uintptr_t>(INT_MAX)) {
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
             qInfo().noquote()
                 << "[AstroAvatarDiag] invalid response buffer freed"
                 << "requestKey=" << requestKey;
@@ -265,8 +326,7 @@ void StorageWorker::fetchSenderAvatar(
         << "requestKey=" << requestKey
         << "length=" << static_cast<qulonglong>(len);
 
-    astro_media_bytes_free(data, len);
-    data = nullptr;
+    mediaBuffer.reset();
 
     qInfo().noquote()
         << "[AstroAvatarDiag] Rust buffer freed"
@@ -398,6 +458,8 @@ void StorageWorker::fetchMessageImage(
         &error
     );
 
+    AstroMediaBuffer mediaBuffer(data, len, "fetchMessageImage");
+
     if (result != 1) {
         QString message =
             QStringLiteral("Could not download message image");
@@ -408,7 +470,7 @@ void StorageWorker::fetchMessageImage(
         }
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageImageFailed(requestKey, message);
@@ -423,7 +485,7 @@ void StorageWorker::fetchMessageImage(
         len > static_cast<uintptr_t>(INT_MAX)) {
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageImageFailed(
@@ -438,7 +500,7 @@ void StorageWorker::fetchMessageImage(
         static_cast<int>(len)
     );
 
-    astro_media_bytes_free(data, len);
+    mediaBuffer.reset();
 
     // Preserve animated GIFs as files. Qt 5.12's AnimatedImage uses
     // QMovie for decoding; a local file URL is more reliable than feeding it
@@ -657,6 +719,8 @@ void StorageWorker::exportMessageImage(
         &error
     );
 
+    AstroMediaBuffer mediaBuffer(data, len, "exportMessageImage");
+
     if (result != 1) {
         QString message =
             QStringLiteral("Could not download original message image");
@@ -667,7 +731,7 @@ void StorageWorker::exportMessageImage(
         }
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageImageExportFailed(requestKey, message);
@@ -684,7 +748,7 @@ void StorageWorker::exportMessageImage(
         )) {
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageImageExportFailed(
@@ -697,7 +761,7 @@ void StorageWorker::exportMessageImage(
     QSaveFile output(filePath);
 
     if (!output.open(QIODevice::WriteOnly)) {
-        astro_media_bytes_free(data, len);
+        mediaBuffer.reset();
 
         emit messageImageExportFailed(
             requestKey,
@@ -712,7 +776,7 @@ void StorageWorker::exportMessageImage(
         static_cast<qint64>(len)
     );
 
-    astro_media_bytes_free(data, len);
+    mediaBuffer.reset();
 
     if (written != static_cast<qint64>(len)) {
         output.cancelWriting();
@@ -821,6 +885,8 @@ void StorageWorker::fetchMessageThumbnail(
         &error
     );
 
+    AstroMediaBuffer mediaBuffer(data, len, "fetchMessageThumbnail");
+
     if (result != 1) {
         QString message =
             QStringLiteral("Could not download video thumbnail");
@@ -831,7 +897,7 @@ void StorageWorker::fetchMessageThumbnail(
         }
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageThumbnailFailed(requestKey, message);
@@ -846,7 +912,7 @@ void StorageWorker::fetchMessageThumbnail(
         len > static_cast<uintptr_t>(INT_MAX)) {
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageThumbnailFailed(
@@ -861,7 +927,7 @@ void StorageWorker::fetchMessageThumbnail(
         static_cast<int>(len)
     );
 
-    astro_media_bytes_free(data, len);
+    mediaBuffer.reset();
 
     QImage image;
 
@@ -1026,6 +1092,8 @@ void StorageWorker::fetchMessageVideo(
         &error
     );
 
+    AstroMediaBuffer mediaBuffer(data, len, "fetchMessageVideo");
+
     if (result != 1) {
         QString message =
             QStringLiteral("Could not download message video");
@@ -1036,7 +1104,7 @@ void StorageWorker::fetchMessageVideo(
         }
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageVideoFailed(requestKey, message);
@@ -1053,7 +1121,7 @@ void StorageWorker::fetchMessageVideo(
         )) {
 
         if (data) {
-            astro_media_bytes_free(data, len);
+            mediaBuffer.reset();
         }
 
         emit messageVideoFailed(
@@ -1066,7 +1134,7 @@ void StorageWorker::fetchMessageVideo(
     QSaveFile output(filePath);
 
     if (!output.open(QIODevice::WriteOnly)) {
-        astro_media_bytes_free(data, len);
+        mediaBuffer.reset();
 
         emit messageVideoFailed(
             requestKey,
@@ -1081,7 +1149,7 @@ void StorageWorker::fetchMessageVideo(
         static_cast<qint64>(len)
     );
 
-    astro_media_bytes_free(data, len);
+    mediaBuffer.reset();
 
     if (written != static_cast<qint64>(len)) {
         output.cancelWriting();
