@@ -78,9 +78,71 @@ QString NetworkDiagnostics::platformStatus() const
     return m_platformStatus;
 }
 
+bool NetworkDiagnostics::wifiEnabled() const { return m_wifiEnabled; }
+bool NetworkDiagnostics::wifiEnabledKnown() const { return m_wifiEnabledKnown; }
+bool NetworkDiagnostics::modemAvailable() const { return m_modemAvailable; }
+bool NetworkDiagnostics::modemAvailableKnown() const { return m_modemAvailableKnown; }
+bool NetworkDiagnostics::flightMode() const { return m_flightMode; }
+bool NetworkDiagnostics::flightModeKnown() const { return m_flightModeKnown; }
+bool NetworkDiagnostics::wifiActive() const { return m_wifiActive; }
+bool NetworkDiagnostics::cellularActive() const { return m_cellularActive; }
+
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+bool NetworkDiagnostics::readPlatformBoolean(
+    const QString &property, bool *value) const
+{
+    QDBusMessage message = QDBusMessage::createMethodCall(
+        QStringLiteral("com.lomiri.connectivity1"),
+        QStringLiteral("/com/lomiri/connectivity1/NetworkingStatus"),
+        QStringLiteral("org.freedesktop.DBus.Properties"),
+        QStringLiteral("Get")
+    );
+    message << QStringLiteral("com.lomiri.connectivity1.NetworkingStatus")
+            << property;
+
+    const QDBusMessage reply =
+        QDBusConnection::sessionBus().call(message, QDBus::Block, 1000);
+    if (reply.type() != QDBusMessage::ReplyMessage
+        || reply.arguments().isEmpty()) {
+        qWarning().noquote()
+            << "ASTRO_NETWORK_DIAGNOSTICS: Could not read"
+            << property << ":" << reply.errorMessage();
+        return false;
+    }
+
+    *value = qvariant_cast<QDBusVariant>(
+        reply.arguments().constFirst()
+    ).variant().toBool();
+    return true;
+}
+
 void NetworkDiagnostics::refreshPlatformStatus()
 {
+    bool value = false;
+    const bool wifiKnown = readPlatformBoolean(QStringLiteral("WifiEnabled"), &value);
+    const bool wifiEnabled = wifiKnown && value;
+    value = false;
+    const bool modemKnown = readPlatformBoolean(QStringLiteral("ModemAvailable"), &value);
+    const bool modemAvailable = modemKnown && value;
+    value = false;
+    const bool flightKnown = readPlatformBoolean(QStringLiteral("FlightMode"), &value);
+    const bool flightMode = flightKnown && value;
+
+    const bool radioStateChanged =
+        m_wifiEnabledKnown != wifiKnown ||
+        (wifiKnown && m_wifiEnabled != wifiEnabled) ||
+        m_modemAvailableKnown != modemKnown ||
+        (modemKnown && m_modemAvailable != modemAvailable) ||
+        m_flightModeKnown != flightKnown ||
+        (flightKnown && m_flightMode != flightMode);
+
+    m_wifiEnabledKnown = wifiKnown;
+    m_wifiEnabled = wifiEnabled;
+    m_modemAvailableKnown = modemKnown;
+    m_modemAvailable = modemAvailable;
+    m_flightModeKnown = flightKnown;
+    m_flightMode = flightMode;
+
     QDBusMessage message = QDBusMessage::createMethodCall(
         QStringLiteral("com.lomiri.connectivity1"),
         QStringLiteral("/com/lomiri/connectivity1/NetworkingStatus"),
@@ -114,6 +176,8 @@ void NetworkDiagnostics::refreshPlatformStatus()
     if (m_platformStatus != status) {
         m_platformStatus = status;
         refresh();
+    } else if (radioStateChanged) {
+        refresh();
     }
 }
 
@@ -122,11 +186,17 @@ void NetworkDiagnostics::handlePlatformPropertiesChanged(
     const QVariantMap &changedProperties,
     const QStringList &invalidatedProperties)
 {
-    Q_UNUSED(changedProperties)
     Q_UNUSED(invalidatedProperties)
 
-    if (interface == QStringLiteral("com.lomiri.connectivity1.NetworkingStatus"))
-        refreshPlatformStatus();
+    if (interface == QStringLiteral("com.lomiri.connectivity1.NetworkingStatus")) {
+        if (changedProperties.contains(QStringLiteral("Status"))
+            || changedProperties.contains(QStringLiteral("WifiEnabled"))
+            || changedProperties.contains(QStringLiteral("ModemAvailable"))
+            || changedProperties.contains(QStringLiteral("FlightMode"))
+            || !invalidatedProperties.isEmpty()) {
+            refreshPlatformStatus();
+        }
+    }
 }
 #endif
 
@@ -263,6 +333,9 @@ void NetworkDiagnostics::refresh()
         }
     }
 
+    const bool wifiActive = activeWifi;
+    const bool cellularActive = activeCellular;
+
     const QString bearers = bearerList.isEmpty()
         ? QStringLiteral("none")
         : bearerList.join(QStringLiteral(", "));
@@ -283,12 +356,16 @@ void NetworkDiagnostics::refresh()
         m_networkAvailable != online ||
         m_connectionType != connection ||
         m_activeBearers != bearers ||
-        m_summary != summary;
+        m_summary != summary ||
+        m_wifiActive != wifiActive ||
+        m_cellularActive != cellularActive;
 
     m_networkAvailable = online;
     m_connectionType = connection;
     m_activeBearers = bearers;
     m_summary = summary;
+    m_wifiActive = wifiActive;
+    m_cellularActive = cellularActive;
 
     if (changedState) {
         qInfo().noquote() << "ASTRO_NETWORK_DIAGNOSTICS:" << m_summary;
