@@ -19,6 +19,7 @@ class NetworkDiagnostics : public QObject
     Q_PROPERTY(QString activeBearers READ activeBearers NOTIFY changed)
     Q_PROPERTY(QString platformStatus READ platformStatus NOTIFY changed)
     Q_PROPERTY(QString platformProbeSummary READ platformProbeSummary NOTIFY changed)
+    Q_PROPERTY(QString lomiriBearerHint READ lomiriBearerHint NOTIFY changed)
     Q_PROPERTY(bool wifiEnabled READ wifiEnabled NOTIFY changed)
     Q_PROPERTY(bool wifiEnabledKnown READ wifiEnabledKnown NOTIFY changed)
     Q_PROPERTY(bool modemAvailable READ modemAvailable NOTIFY changed)
@@ -37,6 +38,7 @@ public:
     QString activeBearers() const;
     QString platformStatus() const;
     QString platformProbeSummary() const;
+    QString lomiriBearerHint() const;
     bool wifiEnabled() const;
     bool wifiEnabledKnown() const;
     bool modemAvailable() const;
@@ -55,6 +57,7 @@ private slots:
     void refresh();
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     void refreshPlatformStatus();
+    void refreshWhatsUtConnectivity();
     void probeAlternativeApis();
     bool readPlatformBoolean(const QString &property, bool *value) const;
     void handlePlatformPropertiesChanged(
@@ -71,6 +74,7 @@ private:
 #endif
     QString m_platformStatus = QStringLiteral("not-applicable");
     QString m_platformProbeSummary = QStringLiteral("Not probed");
+    QString m_lomiriBearerHint = QStringLiteral("Not checked");
     QString m_connectionType = QStringLiteral("unknown");
     QString m_summary = QStringLiteral("Checking network configuration");
     QString m_activeBearers;
