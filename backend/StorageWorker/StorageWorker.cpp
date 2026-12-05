@@ -315,6 +315,12 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         m_matrixRestorePollTimer->start();
 }
 
+void StorageWorker::setRtcAllowUnverifiedDevices(bool enabled)
+{
+    astro_matrix_set_rtc_allow_unverified_devices(enabled ? 1 : 0);
+    qInfo() << "ASTRO_RTC_E2EE: allow unverified devices" << enabled;
+}
+
 void StorageWorker::pollMatrixSessionRestore()
 {
     if (!m_matrixRestoreInProgress || !m_matrixClient)
