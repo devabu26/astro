@@ -1268,21 +1268,21 @@ Item {
                 anchors.top: parent.top
                 anchors.topMargin: units.gu(5.5)
                 width: units.gu(20)
-                height: units.gu(5.5)
+                height: units.gu(9.5)
                 radius: units.gu(1)
                 visible: entryMenuOpen
                 z: 10
                 color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
                 border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
                 border.width: units.dp(1)
-                Row {
+                Column {
                     anchors.fill: parent
                     anchors.margins: units.gu(0.5)
                     spacing: units.gu(0.5)
 
                     Rectangle {
-                        width: parent.width * 0.57
-                        height: parent.height
+                        width: parent.width
+                        height: (parent.height - parent.spacing) / 2
                         radius: units.gu(0.7)
                         color: inviteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
                         Text {
@@ -1303,8 +1303,8 @@ Item {
                     }
 
                     Rectangle {
-                        width: parent.width - parent.width * 0.57 - parent.spacing
-                        height: parent.height
+                        width: parent.width
+                        height: (parent.height - parent.spacing) / 2
                         radius: units.gu(0.7)
                         color: muteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
                         Text {
