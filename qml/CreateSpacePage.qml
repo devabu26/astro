@@ -320,7 +320,7 @@ Item {
                             text: "Enter a name"
                             color: root.secondaryText
                             font: nameField.font
-                            visible: nameField.text.length === 0
+                            visible: nameField.text.length === 0 && !nameField.inputMethodComposing
                         }
                     }
                 }
@@ -355,7 +355,7 @@ Item {
                             text: "What is this Space about?"
                             color: root.secondaryText
                             font: descriptionField.font
-                            visible: descriptionField.text.length === 0
+                            visible: descriptionField.text.length === 0 && !descriptionField.inputMethodComposing
                         }
                     }
                 }
