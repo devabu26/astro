@@ -896,6 +896,12 @@ function loadRooms(json, finished) {
                     reconnecting: previous.reconnecting === true,
                     connectionState: previous.connectionState || "",
                     participants: (previous.participants || []).slice(0),
+                    pendingEncryptionStates: (previous.pendingEncryptionStates || []).map(function(entry) {
+                        return {
+                            identity: entry.identity || "",
+                            encryptionStatus: entry.encryptionStatus || ""
+                        }
+                    }),
                     lastError: previous.lastError || ""
                 }
             }
@@ -906,6 +912,7 @@ function loadRooms(json, finished) {
                     reconnecting: false,
                     connectionState: "",
                     participants: [],
+                    pendingEncryptionStates: [],
                     lastError: ""
                 }
             }
