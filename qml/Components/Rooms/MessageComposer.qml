@@ -144,7 +144,7 @@ Rectangle {
         var start = root.mentionStart
         var end = messageInput.cursorPosition
         var label = String(member.display_name || member.user_id)
-        var token = "@" + label
+        var token = label.charAt(0) === "@" ? label : "@" + label
         messageInput.remove(start, end)
         messageInput.insert(start, token + " ")
         messageInput.cursorPosition = start + token.length + 1
