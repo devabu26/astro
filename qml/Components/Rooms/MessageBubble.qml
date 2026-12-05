@@ -62,11 +62,11 @@ Item {
         // message markup and its plain-text fallback untouched.
         var accent = String(root.mentionAccentColor)
         return root.formattedBody.replace(
-            /<a\\s+href=(["'])https:\\/\\/matrix\\.to\\/#\\/([^"']+)\\1([^>]*)>([\\s\\S]*?)<\\/a>/gi,
+            /<a\s+href=(["'])https:\/\/matrix\.to\/#\/([^"']+)\1([^>]*)>([\s\S]*?)<\/a>/gi,
             function(match, quote, target, attributes, label) {
                 return '<a href="https://matrix.to/#/' + target + '"' +
-                    attributes + '><font color="' + accent + '"><b>' +
-                    label + '</b></font></a>'
+                    attributes + '><font color="' + accent + '">' +
+                    label + '</font></a>'
             }
         )
     }
