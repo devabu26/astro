@@ -4,6 +4,75 @@ use matrix_sdk::ruma::api::client::room::{create_room::v3::{CreationContent, Req
 
 
 impl MatrixClientManager {
+    /// Create an empty Matrix Space, optionally nesting it under an existing Space
+    /// and uploading a local avatar image.
+    pub fn create_space(
+        &self,
+        name: &str,
+        topic: &str,
+        parent_space_id: &str,
+        is_public: bool,
+        avatar_path: &str,
+    ) -> Result<String, String> {
+        let name = name.trim();
+        if name.is_empty() { return Err("Space name must not be empty".into()); }
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let parent_id = if parent_space_id.trim().is_empty() { None } else {
+            Some(matrix_sdk::ruma::OwnedRoomId::try_from(parent_space_id.trim())
+                .map_err(|error| format!("Invalid parent Space ID: {error}"))?)
+        };
+
+        let mut request = CreateRoomRequest::new();
+        request.name = Some(name.to_owned());
+        let topic = topic.trim();
+        if !topic.is_empty() { request.topic = Some(topic.to_owned()); }
+        request.visibility = if is_public { Visibility::Public } else { Visibility::Private };
+        request.preset = Some(if is_public { RoomPreset::PublicChat } else { RoomPreset::PrivateChat });
+        request.creation_content = Some(
+            serde_json::from_str::<matrix_sdk::ruma::serde::Raw<CreationContent>>(r#"{\"type\":\"m.space\"}"#)
+                .map_err(|error| format!("Could not prepare Space creation: {error}"))?
+        );
+
+        let room = self.runtime.block_on(async {
+            client.create_room(request).await
+                .map_err(|error| format!("Could not create Matrix Space: {error}"))
+        })?;
+        let room_id = room.room_id().to_string();
+
+        if let Some(parent_id) = parent_id {
+            let service = self.runtime.block_on(matrix_sdk_ui::spaces::SpaceService::new(client.clone()));
+            if let Err(error) = self.runtime.block_on(async {
+                service.add_child_to_space(room.room_id().to_owned(), parent_id).await
+            }) {
+                tracing::warn!(room_id = %room_id, error = %error, "Space created but parent relationship could not be established");
+                return Err(format!("Space was created ({room_id}), but it could not be added to the selected parent Space: {error}"));
+            }
+        }
+
+        if !avatar_path.trim().is_empty() {
+            let path = Path::new(avatar_path.trim());
+            let metadata = fs::metadata(path)
+                .map_err(|error| format!("Space was created ({room_id}), but its avatar could not be inspected: {error}"))?;
+            if !metadata.is_file() || metadata.len() == 0 || metadata.len() > 10 * 1024 * 1024 {
+                return Err(format!("Space was created ({room_id}), but its avatar must be a non-empty image no larger than 10 MiB"));
+            }
+            let extension = path.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
+            let mime_value = match extension.as_str() {
+                "jpg" | "jpeg" => "image/jpeg", "png" => "image/png",
+                "gif" => "image/gif", "webp" => "image/webp", "avif" => "image/avif",
+                _ => return Err(format!("Space was created ({room_id}), but the avatar must be JPEG, PNG, GIF, WebP or AVIF")),
+            };
+            let content_type: mime::Mime = mime_value.parse().expect("static image MIME type");
+            let data = fs::read(path)
+                .map_err(|error| format!("Space was created ({room_id}), but its avatar could not be read: {error}"))?;
+            if let Err(error) = self.runtime.block_on(async { room.upload_avatar(&content_type, data, None).await }) {
+                tracing::warn!(room_id = %room_id, error = %error, "Space created but avatar upload failed");
+                return Err(format!("Space was created ({room_id}), but its avatar could not be uploaded: {error}"));
+            }
+        }
+        Ok(room_id)
+    }
+
     pub fn cached_rooms_json(&self) -> Result<String, String> {
         let client = self
             .client
