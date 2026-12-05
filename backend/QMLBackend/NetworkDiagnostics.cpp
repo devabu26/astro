@@ -135,9 +135,17 @@ bool NetworkDiagnostics::readPlatformBoolean(
         return false;
     }
 
-    *value = qvariant_cast<QDBusVariant>(
+    const QVariant unwrapped = qvariant_cast<QDBusVariant>(
         reply.arguments().constFirst()
-    ).variant().toBool();
+    ).variant();
+    if (!unwrapped.isValid() || unwrapped.type() != QVariant::Bool) {
+        qWarning().noquote()
+            << "ASTRO_NETWORK_DIAGNOSTICS: Unexpected type for"
+            << property << ":" << unwrapped.typeName();
+        return false;
+    }
+
+    *value = unwrapped.toBool();
     return true;
 }
 
@@ -472,7 +480,7 @@ void NetworkDiagnostics::refresh()
         : (m_platformStatus == QStringLiteral("offline")
             || m_platformStatus == QStringLiteral("connecting")
             ? false
-            : bearerOnline);
+            : (m_lomiriOnlineKnown ? m_lomiriOnline : bearerOnline));
 #else
     const bool online = bearerOnline;
 #endif
