@@ -1293,3 +1293,30 @@ void Backend::createSpace(
     }
     emit requestCreateSpace(name.trimmed(), topic.trimmed(), parentSpaceId.trimmed(), isPublic, avatarPath);
 }
+
+
+void Backend::createRoom(
+    const QString &name,
+    const QString &topic,
+    const QString &parentSpaceId,
+    bool isPublic,
+    const QString &avatarUrl
+)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixRoomCreated(QString(), QStringLiteral("Unlock storage and sign in to Matrix first"));
+        return;
+    }
+    if (name.trimmed().isEmpty()) {
+        emit matrixRoomCreated(QString(), QStringLiteral("Room name must not be empty"));
+        return;
+    }
+    const QUrl avatarUrlValue(avatarUrl);
+    const QString avatarPath = avatarUrlValue.isLocalFile()
+        ? avatarUrlValue.toLocalFile() : avatarUrl;
+    if (!avatarPath.isEmpty() && !QFileInfo::exists(avatarPath)) {
+        emit matrixRoomCreated(QString(), QStringLiteral("The selected Room avatar could not be found"));
+        return;
+    }
+    emit requestCreateRoom(name.trimmed(), topic.trimmed(), parentSpaceId.trimmed(), isPublic, avatarPath);
+}
