@@ -109,6 +109,7 @@ char *astro_matrix_send_room_message(
     AstroMatrixClient *handle,
     const char *room_id,
     const char *message,
+    const char *mention_user_ids_json,
     char **error_out
 );
 
@@ -143,6 +144,7 @@ int32_t astro_matrix_send_room_reply(
     const char *room_id,
     const char *event_id,
     const char *message,
+    const char *mention_user_ids_json,
     char **error_out
 );
 
