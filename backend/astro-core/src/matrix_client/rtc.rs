@@ -1699,13 +1699,19 @@ impl MatrixClientManager {
                         }))
                     }
                     RoomEvent::E2eeStateChanged { participant, state } => {
+                        let state_name = format!("{state:?}");
                         tracing::warn!(
                             room_id = %room_id,
                             participant = %participant.identity(),
-                            state = ?state,
+                            state = %state_name,
                             "LiveKit frame-cryptor E2EE state changed"
                         );
-                        None
+                        Some(serde_json::json!({
+                            "room_id": room_id,
+                            "type": "e2ee_state_changed",
+                            "identity": participant.identity().to_string(),
+                            "encryption_state": state_name
+                        }))
                     }
                     RoomEvent::TrackPublished { participant, publication } => {
                         tracing::info!(
