@@ -247,7 +247,6 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
         self.runtime.block_on(async {
-            let own_user_id = client.user_id().map(ToString::to_string);
             let joined_members: std::collections::HashMap<String, String> = room
                 .members_no_sync(RoomMemberships::JOIN)
                 .await
@@ -266,9 +265,9 @@ impl MatrixClientManager {
                 .filter_map(|token| {
                     let (start, length, user_id) = parse_mention_token(token)?;
                     let parsed = UserId::parse(user_id).ok()?;
-                    if own_user_id.as_deref() == Some(parsed.as_str())
-                        || !joined_members.contains_key(parsed.as_str())
-                    {
+                    // A room member may mention themselves too. Matrix mention
+                    // metadata is valid for the sender as well as other joined users.
+                    if !joined_members.contains_key(parsed.as_str()) {
                         return None;
                     }
                     Some((start, length, parsed))
