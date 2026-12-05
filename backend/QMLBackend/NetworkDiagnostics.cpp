@@ -95,6 +95,16 @@ bool NetworkDiagnostics::flightModeKnown() const { return m_flightModeKnown; }
 bool NetworkDiagnostics::wifiActive() const { return m_wifiActive; }
 bool NetworkDiagnostics::cellularActive() const { return m_cellularActive; }
 
+void NetworkDiagnostics::refreshDiagnostics()
+{
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    refreshPlatformStatus();
+    probeAlternativeApis();
+#endif
+    m_manager.updateConfigurations();
+    refresh();
+}
+
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 bool NetworkDiagnostics::readPlatformBoolean(
     const QString &property, bool *value) const
