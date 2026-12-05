@@ -82,7 +82,7 @@ Rectangle {
 
     function submitMessage() {
         var rawMessage = root.currentMessage()
-        var leadingWhitespace = (rawMessage.match(/^\\s*/) || [""])[0]
+        var leadingWhitespace = (rawMessage.match(/^\s*/) || [""])[0]
         var message = rawMessage.trim()
 
         if (message === "" || root.sending || root.attachmentBusy)
