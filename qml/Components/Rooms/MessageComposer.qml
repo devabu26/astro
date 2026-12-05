@@ -124,8 +124,8 @@ Rectangle {
                     message.substr(token.start, token.text.length) !== token.text)
                 continue
             html += root.escapeMentionHtml(message.substring(cursor, token.start))
-            html += '<font color="' + accent + '"><b>' +
-                    root.escapeMentionHtml(token.text) + '</b></font>'
+            html += '<font color="' + accent + '">' +
+                    root.escapeMentionHtml(token.text) + '</font>'
             cursor = token.start + token.text.length
         }
         html += root.escapeMentionHtml(message.substring(cursor))
