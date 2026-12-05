@@ -401,8 +401,10 @@ Rectangle {
                 bottom: messageInput.bottom
             }
             anchors.leftMargin: units.gu(0.5)
+            y: messageInput.contentHeight <= messageInput.height
+               ? Math.max(0, (messageInput.height - contentHeight) / 2)
+               : -messageInput.contentY
             text: root.mentionHighlightHtml()
-            visible: messageInput.contentHeight <= messageInput.height
             textFormat: Text.RichText
             font.family: messageInput.font.family
             font.pixelSize: messageInput.font.pixelSize
