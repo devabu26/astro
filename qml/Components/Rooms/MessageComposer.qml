@@ -400,8 +400,6 @@ Rectangle {
             anchors {
                 left: messageInput.left
                 right: messageInput.right
-                top: messageInput.top
-                bottom: messageInput.bottom
             }
             height: Math.max(messageInput.height, contentHeight)
             y: messageInput.contentHeight <= messageInput.height
