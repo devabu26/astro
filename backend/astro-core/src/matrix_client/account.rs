@@ -29,7 +29,7 @@ impl MatrixClientManager {
         request.visibility = if is_public { Visibility::Public } else { Visibility::Private };
         request.preset = Some(if is_public { RoomPreset::PublicChat } else { RoomPreset::PrivateChat });
         request.creation_content = Some(
-            serde_json::from_str::<matrix_sdk::ruma::serde::Raw<CreationContent>>(r#"{\"type\":\"m.space\"}"#)
+            serde_json::from_str::<matrix_sdk::ruma::serde::Raw<CreationContent>>(r#"{"type":"m.space"}"#)
                 .map_err(|error| format!("Could not prepare Space creation: {error}"))?
         );
 
