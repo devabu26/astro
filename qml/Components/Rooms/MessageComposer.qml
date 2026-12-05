@@ -44,6 +44,7 @@ Rectangle {
     property var selectedMentionIds: []
     property string mentionQuery: ""
     property int mentionStart: -1
+    property int mentionHighlightIndex: 0
     property var mentionTokens: []
 
     // Expose the plus button so RoomView can position its
@@ -113,6 +114,7 @@ Rectangle {
         }
 
         root.mentionStart = at
+        root.mentionHighlightIndex = 0
         root.mentionQuery = query.toLowerCase()
         var matches = []
         var members = root.roomMembers || []
@@ -151,6 +153,7 @@ Rectangle {
         })
         root.mentionSuggestions = []
         root.mentionStart = -1
+        root.mentionHighlightIndex = 0
         messageInput.forceActiveFocus()
     }
 
@@ -337,8 +340,23 @@ Rectangle {
             onCursorPositionChanged: root.updateMentionSuggestions()
             onPreeditTextChanged: root.updateTypingActivity()
 
+            Keys.onPressed: {
+                if (root.mentionSuggestions.length > 0 &&
+                        (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+                    var delta = event.key === Qt.Key_Down ? 1 : -1
+                    var count = root.mentionSuggestions.length
+                    root.mentionHighlightIndex =
+                        (root.mentionHighlightIndex + delta + count) % count
+                    event.accepted = true
+                }
+            }
+
             Keys.onReturnPressed: {
-                if (event.modifiers & Qt.ShiftModifier) {
+                if (root.mentionSuggestions.length > 0 && root.mentionStart >= 0) {
+                    root.insertMention(
+                        root.mentionSuggestions[root.mentionHighlightIndex]
+                    )
+                } else if (event.modifiers & Qt.ShiftModifier) {
                     messageInput.insert(
                         messageInput.cursorPosition,
                         "\\n"
@@ -727,9 +745,16 @@ Rectangle {
             anchors.fill: parent
             clip: true
             model: root.mentionSuggestions
+            currentIndex: root.mentionHighlightIndex
             delegate: Item {
                 width: ListView.view.width
                 height: units.gu(5)
+                Rectangle {
+                    anchors.fill: parent
+                    color: index === root.mentionHighlightIndex
+                           ? (root.themeManager ? root.themeManager.values["chat.control_muted"] : "#40596b")
+                           : "transparent"
+                }
                 Row {
                     anchors.fill: parent
                     anchors.leftMargin: units.gu(1.5)
