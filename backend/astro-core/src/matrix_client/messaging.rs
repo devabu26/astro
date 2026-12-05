@@ -262,7 +262,7 @@ impl MatrixClientManager {
                     (user_id, display_name)
                 })
                 .collect();
-            let parsed_mentions: Vec<(usize, usize, matrix_sdk::ruma::UserId)> = mention_user_ids.iter()
+            let parsed_mentions: Vec<_> = mention_user_ids.iter()
                 .filter_map(|token| {
                     let (start, length, user_id) = parse_mention_token(token)?;
                     let parsed = UserId::parse(user_id).ok()?;
