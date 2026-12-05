@@ -77,7 +77,7 @@ Item {
         var body = String(root.body || "")
         var html = String(root.formattedBody || "")
         var accent = String(root.mentionAccentColor)
-        var linkPattern = /<a\\s+href=(["'])https:\\/\\/matrix\\.to\\/#\\/([^"']+)\\1[^>]*>([\\s\\S]*?)<\\/a>/gi
+        var linkPattern = /<a\s+href=(["'])https:\/\/matrix\.to\/#\/([^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi
         var output = ""
         var cursor = 0
         var match
