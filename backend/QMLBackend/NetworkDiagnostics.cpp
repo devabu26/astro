@@ -5,6 +5,8 @@
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <QDBusConnection>
+#include <QDBusArgument>
+#include <QDBusObjectPath>
 #include <QDBusMessage>
 #include <QDBusServiceWatcher>
 #include <QDBusVariant>
@@ -45,6 +47,7 @@ NetworkDiagnostics::NetworkDiagnostics(QObject *parent)
         SLOT(handlePlatformPropertiesChanged(QString,QVariantMap,QStringList))
     );
     refreshPlatformStatus();
+    probeAlternativeApis();
 #endif
 
     refresh();
@@ -76,6 +79,11 @@ QString NetworkDiagnostics::activeBearers() const
 QString NetworkDiagnostics::platformStatus() const
 {
     return m_platformStatus;
+}
+
+QString NetworkDiagnostics::platformProbeSummary() const
+{
+    return m_platformProbeSummary;
 }
 
 bool NetworkDiagnostics::wifiEnabled() const { return m_wifiEnabled; }
@@ -179,6 +187,145 @@ void NetworkDiagnostics::refreshPlatformStatus()
     } else if (radioStateChanged) {
         refresh();
     }
+}
+
+void NetworkDiagnostics::probeAlternativeApis()
+{
+    QStringList results;
+
+    const auto readBooleanProperty = [](const QDBusConnection &bus,
+                                        const QString &service,
+                                        const QString &path,
+                                        const QString &interface,
+                                        const QString &property,
+                                        bool *value,
+                                        QString *error) -> bool {
+        QDBusMessage message = QDBusMessage::createMethodCall(
+            service, path,
+            QStringLiteral("org.freedesktop.DBus.Properties"),
+            QStringLiteral("Get")
+        );
+        message << interface << property;
+        const QDBusMessage reply = bus.call(message, QDBus::Block, 900);
+        if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+            if (error)
+                *error = reply.errorMessage().isEmpty()
+                    ? QStringLiteral("no reply") : reply.errorMessage();
+            return false;
+        }
+        const QVariant wrapped = reply.arguments().constFirst();
+        const QVariant unwrapped = qvariant_cast<QDBusVariant>(wrapped).variant();
+        if (unwrapped.isValid() && unwrapped.canConvert<bool>()) {
+            *value = unwrapped.toBool();
+            return true;
+        }
+        if (error)
+            *error = QStringLiteral("unexpected reply type: %1").arg(QString::fromLatin1(unwrapped.typeName()));
+        return false;
+    };
+
+    bool value = false;
+    QString error;
+    if (readBooleanProperty(
+            QDBusConnection::sessionBus(),
+            QStringLiteral("com.lomiri.connectivity1"),
+            QStringLiteral("/com/lomiri/connectivity1/Private"),
+            QStringLiteral("com.lomiri.connectivity1.Private"),
+            QStringLiteral("MobileDataEnabled"), &value, &error)) {
+        results << QStringLiteral("Lomiri Private.MobileDataEnabled=%1")
+                       .arg(value ? QStringLiteral("true") : QStringLiteral("false"));
+    } else {
+        results << QStringLiteral("Lomiri Private.MobileDataEnabled=unavailable (%1)").arg(error);
+    }
+
+    bool wwanEnabled = false;
+    bool wwanHardwareEnabled = false;
+    QString wwanError;
+    QString hardwareError;
+    const bool wwanKnown = readBooleanProperty(
+        QDBusConnection::systemBus(),
+        QStringLiteral("org.freedesktop.NetworkManager"),
+        QStringLiteral("/org/freedesktop/NetworkManager"),
+        QStringLiteral("org.freedesktop.NetworkManager"),
+        QStringLiteral("WwanEnabled"), &wwanEnabled, &wwanError);
+    const bool hardwareKnown = readBooleanProperty(
+        QDBusConnection::systemBus(),
+        QStringLiteral("org.freedesktop.NetworkManager"),
+        QStringLiteral("/org/freedesktop/NetworkManager"),
+        QStringLiteral("org.freedesktop.NetworkManager"),
+        QStringLiteral("WwanHardwareEnabled"), &wwanHardwareEnabled, &hardwareError);
+    if (wwanKnown) {
+        results << QStringLiteral("NetworkManager.WwanEnabled=%1")
+                       .arg(wwanEnabled ? QStringLiteral("true") : QStringLiteral("false"));
+    } else {
+        results << QStringLiteral("NetworkManager.WwanEnabled=unavailable (%1)").arg(wwanError);
+    }
+    if (hardwareKnown) {
+        results << QStringLiteral("NetworkManager.WwanHardwareEnabled=%1")
+                       .arg(wwanHardwareEnabled ? QStringLiteral("true") : QStringLiteral("false"));
+    } else {
+        results << QStringLiteral("NetworkManager.WwanHardwareEnabled=unavailable (%1)").arg(hardwareError);
+    }
+
+    QString ofonoResult = QStringLiteral("oFono unavailable");
+    QDBusMessage getModems = QDBusMessage::createMethodCall(
+        QStringLiteral("org.ofono"), QStringLiteral("/"),
+        QStringLiteral("org.ofono.Manager"), QStringLiteral("GetModems")
+    );
+    const QDBusMessage modemsReply =
+        QDBusConnection::systemBus().call(getModems, QDBus::Block, 900);
+    if (modemsReply.type() == QDBusMessage::ReplyMessage
+        && !modemsReply.arguments().isEmpty()) {
+        const QDBusArgument array =
+            modemsReply.arguments().constFirst().value<QDBusArgument>();
+        QStringList modemStates;
+        array.beginArray();
+        while (!array.atEnd()) {
+            QDBusObjectPath modemPath;
+            QVariantMap modemProperties;
+            array.beginStructure();
+            array >> modemPath >> modemProperties;
+            array.endStructure();
+
+            QDBusMessage getProperties = QDBusMessage::createMethodCall(
+                QStringLiteral("org.ofono"), modemPath.path(),
+                QStringLiteral("org.ofono.ConnectionManager"),
+                QStringLiteral("GetProperties")
+            );
+            const QDBusMessage propertiesReply =
+                QDBusConnection::systemBus().call(getProperties, QDBus::Block, 900);
+            if (propertiesReply.type() == QDBusMessage::ReplyMessage
+                && !propertiesReply.arguments().isEmpty()) {
+                const QVariantMap properties =
+                    qdbus_cast<QVariantMap>(propertiesReply.arguments().constFirst());
+                const QString powered = properties.contains(QStringLiteral("Powered"))
+                    ? (properties.value(QStringLiteral("Powered")).toBool()
+                        ? QStringLiteral("true") : QStringLiteral("false"))
+                    : QStringLiteral("unknown");
+                const QString attached = properties.contains(QStringLiteral("Attached"))
+                    ? (properties.value(QStringLiteral("Attached")).toBool()
+                        ? QStringLiteral("true") : QStringLiteral("false"))
+                    : QStringLiteral("unknown");
+                modemStates << QStringLiteral("%1 Powered=%2 Attached=%3")
+                                   .arg(modemPath.path(), powered, attached);
+            } else {
+                modemStates << QStringLiteral("%1 ConnectionManager denied/unavailable (%2)")
+                                   .arg(modemPath.path(), propertiesReply.errorMessage());
+            }
+        }
+        ofonoResult = modemStates.isEmpty()
+            ? QStringLiteral("oFono returned no modems")
+            : QStringLiteral("oFono: ") + modemStates.join(QStringLiteral("; "));
+    } else {
+        ofonoResult = QStringLiteral("oFono Manager.GetModems unavailable (%1)")
+                          .arg(modemsReply.errorMessage());
+    }
+    results << ofonoResult;
+
+    m_platformProbeSummary = results.join(QStringLiteral("\n"));
+    qInfo().noquote() << "ASTRO_NETWORK_DIAGNOSTICS: API probes:\n"
+                      << m_platformProbeSummary;
+    emit changed();
 }
 
 void NetworkDiagnostics::handlePlatformPropertiesChanged(
