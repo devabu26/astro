@@ -48,6 +48,45 @@ fn utf16_range_to_byte_range(message: &str, start: usize, length: usize) -> Opti
     Some((byte_start?, byte_end?))
 }
 
+fn parse_mention_token(value: &str) -> Option<(usize, usize, String)> {
+    let mut parts = value.splitn(3, ':');
+    let start = parts.next()?.parse::<usize>().ok()?;
+    let length = parts.next()?.parse::<usize>().ok()?;
+    let user_id = parts.next()?.to_owned();
+    Some((start, length, user_id))
+}
+
+fn utf16_range_to_byte_range(message: &str, start: usize, length: usize) -> Option<(usize, usize)> {
+    let end = start.checked_add(length)?;
+    let mut units = 0usize;
+    let mut byte_start = None;
+    let mut byte_end = None;
+
+    for (byte_index, ch) in message.char_indices() {
+        if units == start {
+            byte_start = Some(byte_index);
+        }
+        if units == end {
+            byte_end = Some(byte_index);
+            break;
+        }
+        units += ch.len_utf16();
+        if units > start && byte_start.is_none() {
+            return None;
+        }
+        if units > end {
+            return None;
+        }
+    }
+    if units == start && byte_start.is_none() {
+        byte_start = Some(message.len());
+    }
+    if units == end && byte_end.is_none() {
+        byte_end = Some(message.len());
+    }
+    Some((byte_start?, byte_end?))
+}
+
 fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)]) -> String {
     let mut links = mention_links.to_vec();
     links.sort_by_key(|(start, _, _)| *start);
@@ -67,55 +106,52 @@ fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)
         output.push_str(&escape_matrix_html(&message[cursor..start]));
         let href = format!("https://matrix.to/#/{user_id}");
         output.push_str(&format!(
-            "<a href=\\\"{}\\\">{}</a>",
+            "<a href=\"{}\">{}</a>",
             escape_matrix_html(&href),
             escape_matrix_html(label)
         ));
         cursor = end;
     }
     output.push_str(&escape_matrix_html(&message[cursor..]));
-    output.replace('\\n', "<br />")
+    output.replace('\n', "<br />")
 }
 
 #[cfg(test)]
 mod mention_format_tests {
-    use super::formatted_mention_body;
+    use super::{formatted_mention_body, parse_mention_token, utf16_range_to_byte_range};
 
     #[test]
-    fn escapes_untrusted_message_text_and_links_mentions() {
+    fn exact_ranges_link_only_the_selected_occurrence() {
+        let message = "literal @Alice then @Alice";
+        let (start, end) = utf16_range_to_byte_range(message, 19, 6).unwrap();
         let html = formatted_mention_body(
-            "Hello @Alice <script>alert(1)</script> & goodbye",
-            &[("@Alice".to_owned(), "@alice:example.org".to_owned())],
+            message,
+            &[(start, end, "@alice:example.org".to_owned())],
         );
-        assert!(html.contains(
-            "<a href=\"https://matrix.to/#/@alice:example.org\">@Alice</a>"
-        ));
-        assert!(html.contains("&lt;script&gt;"));
-        assert!(html.contains("&amp; goodbye"));
-        assert!(!html.contains("<script>"));
+        assert!(html.starts_with("literal @Alice then "));
+        assert!(html.contains("<a href=\"https://matrix.to/#/@alice:example.org\">@Alice</a>"));
     }
 
     #[test]
-    fn links_repeated_identical_display_names_in_order() {
-        let html = formatted_mention_body(
-            "@Alex and @Alex",
-            &[
-                ("@Alex".to_owned(), "@alex1:example.org".to_owned()),
-                ("@Alex".to_owned(), "@alex2:example.org".to_owned()),
-            ],
-        );
-        assert!(html.contains(
-            "<a href=\"https://matrix.to/#/@alex1:example.org\">@Alex</a> and <a href=\"https://matrix.to/#/@alex2:example.org\">@Alex</a>"
-        ));
+    fn converts_utf16_offsets_after_astral_characters() {
+        let message = "😀 @Alice";
+        let (start, end) = utf16_range_to_byte_range(message, 3, 6).unwrap();
+        assert_eq!(&message[start..end], "@Alice");
     }
 
     #[test]
-    fn escapes_message_when_mention_label_is_not_present() {
+    fn parses_encoded_mention_tokens_with_server_colons() {
+        let parsed = parse_mention_token("12:6:@alice:example.org").unwrap();
+        assert_eq!(parsed, (12, 6, "@alice:example.org".to_owned()));
+    }
+
+    #[test]
+    fn escapes_untrusted_message_text() {
         let html = formatted_mention_body(
-            "No mention <b>please</b>",
-            &[("@Missing".to_owned(), "@missing:example.org".to_owned())],
+            "<script>alert(1)</script>",
+            &[],
         );
-        assert_eq!(html, "No mention &lt;b&gt;please&lt;/b&gt;");
+        assert_eq!(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
     }
 }
 
@@ -258,28 +294,29 @@ impl MatrixClientManager {
                     (user_id, display_name)
                 })
                 .collect();
-            // Keep one link entry per selected token (including repeated mentions).
-            // Build notification metadata independently so a display-name mismatch
-            // cannot silently turn a selected mention into ordinary text.
-            let mut mentioned_users = Vec::new();
-            for user_id in mention_user_ids {
-                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
-                    if own_user_id.as_deref() != Some(parsed.as_str())
-                        && joined_members.contains_key(parsed.as_str())
-                        && !mentioned_users.contains(&parsed)
+            let parsed_mentions: Vec<(usize, usize, matrix_sdk::ruma::UserId)> = mention_user_ids.iter()
+                .filter_map(|token| {
+                    let (start, length, user_id) = parse_mention_token(token)?;
+                    let parsed = UserId::parse(user_id).ok()?;
+                    if own_user_id.as_deref() == Some(parsed.as_str())
+                        || !joined_members.contains_key(parsed.as_str())
                     {
-                        mentioned_users.push(parsed);
-                    }
-                }
-            }
-            let mention_links: Vec<(String, String)> = mention_user_ids.iter()
-                .filter_map(|user_id| {
-                    let parsed = UserId::parse(user_id.as_str()).ok()?;
-                    if own_user_id.as_deref() == Some(parsed.as_str()) {
                         return None;
                     }
-                    joined_members.get(parsed.as_str())
-                        .map(|name| (format!("@{name}"), parsed.to_string()))
+                    Some((start, length, parsed))
+                })
+                .collect();
+            let mut mentioned_users = Vec::new();
+            for (_, _, user_id) in &parsed_mentions {
+                if !mentioned_users.contains(user_id) {
+                    mentioned_users.push(user_id.clone());
+                }
+            }
+            let mention_links: Vec<(usize, usize, String)> = parsed_mentions.iter()
+                .filter_map(|(start, length, user_id)| {
+                    let (byte_start, byte_end) =
+                        utf16_range_to_byte_range(message, *start, *length)?;
+                    Some((byte_start, byte_end, user_id.to_string()))
                 })
                 .collect();
             let mut content = if mention_links.is_empty() {
@@ -395,28 +432,29 @@ impl MatrixClientManager {
                     (user_id, display_name)
                 })
                 .collect();
-            // Keep one link entry per selected token (including repeated mentions).
-            // Build notification metadata independently so a display-name mismatch
-            // cannot silently turn a selected mention into ordinary text.
-            let mut mentioned_users = Vec::new();
-            for user_id in mention_user_ids {
-                if let Ok(parsed) = UserId::parse(user_id.as_str()) {
-                    if own_user_id.as_deref() != Some(parsed.as_str())
-                        && joined_members.contains_key(parsed.as_str())
-                        && !mentioned_users.contains(&parsed)
+            let parsed_mentions: Vec<(usize, usize, matrix_sdk::ruma::UserId)> = mention_user_ids.iter()
+                .filter_map(|token| {
+                    let (start, length, user_id) = parse_mention_token(token)?;
+                    let parsed = UserId::parse(user_id).ok()?;
+                    if own_user_id.as_deref() == Some(parsed.as_str())
+                        || !joined_members.contains_key(parsed.as_str())
                     {
-                        mentioned_users.push(parsed);
-                    }
-                }
-            }
-            let mention_links: Vec<(String, String)> = mention_user_ids.iter()
-                .filter_map(|user_id| {
-                    let parsed = UserId::parse(user_id.as_str()).ok()?;
-                    if own_user_id.as_deref() == Some(parsed.as_str()) {
                         return None;
                     }
-                    joined_members.get(parsed.as_str())
-                        .map(|name| (format!("@{name}"), parsed.to_string()))
+                    Some((start, length, parsed))
+                })
+                .collect();
+            let mut mentioned_users = Vec::new();
+            for (_, _, user_id) in &parsed_mentions {
+                if !mentioned_users.contains(user_id) {
+                    mentioned_users.push(user_id.clone());
+                }
+            }
+            let mention_links: Vec<(usize, usize, String)> = parsed_mentions.iter()
+                .filter_map(|(start, length, user_id)| {
+                    let (byte_start, byte_end) =
+                        utf16_range_to_byte_range(message, *start, *length)?;
+                    Some((byte_start, byte_end, user_id.to_string()))
                 })
                 .collect();
             let mut content = if mention_links.is_empty() {
