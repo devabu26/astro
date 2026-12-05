@@ -76,6 +76,7 @@ public slots:
 
     void openStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
     void pollMatrixSessionRestore();
+    void setRtcAllowUnverifiedDevices(bool enabled);
     void closeStorage();
 
     // The implementation must validate the deletion target before
