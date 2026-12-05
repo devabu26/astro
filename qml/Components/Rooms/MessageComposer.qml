@@ -397,6 +397,7 @@ Rectangle {
             }
             anchors.leftMargin: units.gu(0.5)
             text: root.mentionHighlightHtml()
+            visible: messageInput.contentHeight <= messageInput.height
             textFormat: Text.RichText
             font.family: messageInput.font.family
             font.pixelSize: messageInput.font.pixelSize
@@ -422,7 +423,7 @@ Rectangle {
                 bottomMargin: units.gu(1)
             }
 
-            color: "transparent"
+            color: mentionHighlightOverlay.visible ? "transparent" : root.composerText
             cursorDelegate: Rectangle {
                 width: units.dp(1)
                 color: root.composerText
