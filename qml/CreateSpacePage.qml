@@ -370,39 +370,39 @@ Item {
                 }
                 Rectangle {
                     width: parent.width
-                    height: parentPickerExpanded
-                           ? Math.min(parentOptions.implicitHeight + units.gu(2), units.gu(27))
-                           : units.gu(6)
+                    height: units.gu(2) + units.gu(5) + units.gu(2)
+                            + (root.parentPickerExpanded
+                               ? Math.min(parentOptions.implicitHeight, units.gu(18))
+                               : 0)
                     radius: units.gu(1)
                     color: root.surfaceColour
                     border.color: root.borderColour
                     border.width: units.dp(1)
+                    clip: true
 
                     Column {
                         anchors.fill: parent
                         anchors.margins: units.gu(1)
-                        spacing: units.gu(0.7)
+                        spacing: 0
 
-                        Row {
+                        Rectangle {
                             width: parent.width
-                            height: units.gu(4)
+                            height: units.gu(5)
+                            radius: units.gu(0.7)
+                            color: root.surfaceColour
+
                             Text {
-                                width: parent.width - units.gu(4)
-                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.fill: parent
+                                anchors.leftMargin: units.gu(1)
+                                anchors.rightMargin: units.gu(1)
+                                verticalAlignment: Text.AlignVCenter
                                 text: root.parentSpaceName
                                 color: root.primaryText
                                 font.family: root.themeFont
                                 font.pixelSize: units.gu(1.6 * root.textScale)
                                 elide: Text.ElideRight
                             }
-                            Text {
-                                width: units.gu(4)
-                                anchors.verticalCenter: parent.verticalCenter
-                                horizontalAlignment: Text.AlignRight
-                                text: root.parentPickerExpanded ? "⌃" : "⌄"
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(2.2)
-                            }
+
                             MouseArea {
                                 anchors.fill: parent
                                 enabled: !root.creating
@@ -410,53 +410,82 @@ Item {
                             }
                         }
 
-                        Column {
-                            id: parentOptions
+                        Item {
                             width: parent.width
-                            visible: root.parentPickerExpanded
-                            spacing: units.gu(0.4)
+                            height: units.gu(2)
 
-                            Rectangle {
-                                width: parent.width
-                                height: units.gu(4)
-                                radius: units.gu(0.7)
-                                color: root.parentSpaceId.length === 0 ? root.borderColour : "transparent"
-                                Text {
-                                    anchors.fill: parent
-                                    anchors.leftMargin: units.gu(1)
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: "No parent Space"
-                                    color: root.primaryText
-                                    font.family: root.themeFont
-                                    font.pixelSize: units.gu(1.45 * root.textScale)
-                                }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: root.chooseParent("", "No parent Space")
-                                }
+                            Text {
+                                anchors.centerIn: parent
+                                text: root.parentPickerExpanded ? "⌃" : "⌄"
+                                color: root.secondaryText
+                                font.pixelSize: units.gu(2)
                             }
 
-                            Repeater {
-                                model: root.availableSpaces
-                                delegate: Rectangle {
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !root.creating
+                                onClicked: root.parentPickerExpanded = !root.parentPickerExpanded
+                            }
+                        }
+
+                        Flickable {
+                            width: parent.width
+                            height: root.parentPickerExpanded
+                                    ? Math.min(parentOptions.implicitHeight, units.gu(18))
+                                    : 0
+                            contentWidth: width
+                            contentHeight: parentOptions.implicitHeight
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            visible: root.parentPickerExpanded
+
+                            Column {
+                                id: parentOptions
+                                width: parent.width
+                                spacing: units.gu(0.4)
+
+                                Rectangle {
                                     width: parent.width
                                     height: units.gu(4)
                                     radius: units.gu(0.7)
-                                    color: root.parentSpaceId === modelData.roomId ? root.borderColour : "transparent"
+                                    color: root.parentSpaceId.length === 0 ? root.borderColour : "transparent"
                                     Text {
                                         anchors.fill: parent
                                         anchors.leftMargin: units.gu(1)
-                                        anchors.rightMargin: units.gu(1)
                                         verticalAlignment: Text.AlignVCenter
-                                        text: modelData.name
+                                        text: "No parent Space"
                                         color: root.primaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(1.45 * root.textScale)
-                                        elide: Text.ElideRight
                                     }
                                     MouseArea {
                                         anchors.fill: parent
-                                        onClicked: root.chooseParent(modelData.roomId, modelData.name)
+                                        onClicked: root.chooseParent("", "No parent Space")
+                                    }
+                                }
+
+                                Repeater {
+                                    model: root.availableSpaces
+                                    delegate: Rectangle {
+                                        width: parent.width
+                                        height: units.gu(4)
+                                        radius: units.gu(0.7)
+                                        color: root.parentSpaceId === modelData.roomId ? root.borderColour : "transparent"
+                                        Text {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: units.gu(1)
+                                            anchors.rightMargin: units.gu(1)
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: modelData.name
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.45 * root.textScale)
+                                            elide: Text.ElideRight
+                                        }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            onClicked: root.chooseParent(modelData.roomId, modelData.name)
+                                        }
                                     }
                                 }
                             }
@@ -493,16 +522,28 @@ Item {
                             delegate: Row {
                                 width: parent.width
                                 height: units.gu(5)
-                                spacing: units.gu(1)
+                                spacing: units.gu(1.2)
+
+                                Text {
+                                    width: units.gu(2.5)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    horizontalAlignment: Text.AlignLeft
+                                    text: root.isPublic === modelData.value ? "●" : "○"
+                                    color: root.isPublic === modelData.value ? root.accentColour : root.secondaryText
+                                    font.pixelSize: units.gu(2)
+                                }
+
                                 Text {
                                     width: units.gu(3)
                                     anchors.verticalCenter: parent.verticalCenter
+                                    horizontalAlignment: Text.AlignHCenter
                                     text: modelData.icon
                                     color: root.secondaryText
                                     font.pixelSize: units.gu(2.1)
                                 }
+
                                 Column {
-                                    width: parent.width - units.gu(8)
+                                    width: parent.width - units.gu(10)
                                     anchors.verticalCenter: parent.verticalCenter
                                     spacing: 0
                                     Text {
@@ -518,14 +559,7 @@ Item {
                                         font.pixelSize: units.gu(1.25 * root.textScale)
                                     }
                                 }
-                                Text {
-                                    width: units.gu(4)
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    horizontalAlignment: Text.AlignRight
-                                    text: root.isPublic === modelData.value ? "●" : "○"
-                                    color: root.isPublic === modelData.value ? root.accentColour : root.secondaryText
-                                    font.pixelSize: units.gu(2)
-                                }
+
                                 MouseArea {
                                     anchors.fill: parent
                                     onClicked: root.isPublic = modelData.value
