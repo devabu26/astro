@@ -1266,3 +1266,30 @@ void Backend::logoutMatrix()
 
     emit requestLogoutMatrix();
 }
+
+
+void Backend::createSpace(
+    const QString &name,
+    const QString &topic,
+    const QString &parentSpaceId,
+    bool isPublic,
+    const QString &avatarUrl
+)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixSpaceCreated(QString(), QStringLiteral("Unlock storage and sign in to Matrix first"));
+        return;
+    }
+    if (name.trimmed().isEmpty()) {
+        emit matrixSpaceCreated(QString(), QStringLiteral("Space name must not be empty"));
+        return;
+    }
+    const QUrl avatarUrlValue(avatarUrl);
+    const QString avatarPath = avatarUrlValue.isLocalFile()
+        ? avatarUrlValue.toLocalFile() : avatarUrl;
+    if (!avatarPath.isEmpty() && !QFileInfo::exists(avatarPath)) {
+        emit matrixSpaceCreated(QString(), QStringLiteral("The selected Space avatar could not be found"));
+        return;
+    }
+    emit requestCreateSpace(name.trimmed(), topic.trimmed(), parentSpaceId.trimmed(), isPublic, avatarPath);
+}
