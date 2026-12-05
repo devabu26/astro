@@ -2904,6 +2904,11 @@ Item {
                                         ? model.eventId
                                         : "message-" + index
 
+                                    // Repeater delegates can briefly observe a missing
+                                    // previous row while the timeline model is changing.
+                                    property var previousMessage:
+                                        index > 0 ? messageModel.get(index - 1) : null
+
                                     function clearMessageSelection() {
                                         messageBubbleItem.clearTextSelection()
                                     }
@@ -2922,8 +2927,8 @@ Item {
                                             font.family: root.themeFontFamily
                                             width: parent.width
 
-                                            visible: index === 0 ||
-                                                messageModel.get(index - 1).dateKey !== model.dateKey
+                                            visible: !messageDelegate.previousMessage ||
+                                                messageDelegate.previousMessage.dateKey !== model.dateKey
 
                                             text: model.dateLabel
 
@@ -3049,8 +3054,8 @@ Item {
                                             senderDisplayName: model.senderDisplayName
                                             msgtype: model.msgtype
                                             avatarUrl: model.senderAvatarUrl
-                                            showAvatar: index === 0 ||
-                                                messageModel.get(index - 1).sender !== model.sender
+                                            showAvatar: !messageDelegate.previousMessage ||
+                                                messageDelegate.previousMessage.sender !== model.sender
                                             imageUrl: model.imageUrl
                                             isImage: model.msgtype === "m.image" ||
                                                 model.msgtype === "m.sticker"
