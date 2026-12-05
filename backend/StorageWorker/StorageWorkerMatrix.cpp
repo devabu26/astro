@@ -12,8 +12,10 @@
 #include <QCameraViewfinderSettings>
 #include <QStringList>
 #include <QImage>
+#include <QImageReader>
 #include <QFileInfo>
 #include <QDir>
+#include <QTemporaryFile>
 #include <QMimeDatabase>
 #include <QUrl>
 #include <QVideoSurfaceFormat>
@@ -1483,13 +1485,50 @@ void StorageWorker::createSpace(
     }
 
     QString avatarPath;
+    QTemporaryFile normalizedAvatar;
     if (!avatarUrl.trimmed().isEmpty()) {
         const QUrl url(avatarUrl);
         if (!url.isLocalFile()) {
             emit matrixSpaceCreated(QString(), QStringLiteral("The selected avatar is not a local image"));
             return;
         }
-        avatarPath = url.toLocalFile();
+
+        const QString sourcePath = url.toLocalFile();
+        QImageReader imageReader(sourcePath);
+        // Apply EXIF orientation to the actual pixels before upload. Otherwise
+        // camera images whose rotation is stored only in metadata can appear
+        // sideways in Matrix clients that do not apply the EXIF transform.
+        imageReader.setAutoTransform(true);
+        const QImage orientedImage = imageReader.read();
+        if (orientedImage.isNull()) {
+            emit matrixSpaceCreated(
+                QString(),
+                QStringLiteral("The selected Space avatar could not be decoded")
+            );
+            return;
+        }
+
+        normalizedAvatar.setFileTemplate(
+            QDir::tempPath() + QStringLiteral("/astro-space-avatar-XXXXXX.png")
+        );
+        if (!normalizedAvatar.open()) {
+            emit matrixSpaceCreated(
+                QString(),
+                QStringLiteral("Could not prepare the Space avatar for upload")
+            );
+            return;
+        }
+        if (!orientedImage.save(&normalizedAvatar, "PNG") ||
+            !normalizedAvatar.flush()) {
+            emit matrixSpaceCreated(
+                QString(),
+                QStringLiteral("Could not normalize the Space avatar image")
+            );
+            return;
+        }
+
+        avatarPath = normalizedAvatar.fileName();
+        normalizedAvatar.close();
     }
 
     const QByteArray nameBytes = name.trimmed().toUtf8();
