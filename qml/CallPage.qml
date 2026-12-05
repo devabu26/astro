@@ -1563,24 +1563,51 @@ Item {
                             }
                         }
 
-                        Text {
-
-                            font.family: root.themeFontFamily
+                        Column {
                             anchors.left: parent.left
                             anchors.bottom: parent.bottom
                             anchors.margins: units.gu(2)
+                            spacing: units.gu(0.25)
                             visible: remoteVideo.hasFrame ||
                                      remoteScreenVideo.hasFrame
-                            text: remoteScreenVideo.hasFrame
-                                  ? "Screen shared by " + (modelData.name || modelData.identity || "Participant")
-                                  : (modelData.name ||
-                                     modelData.identity ||
-                                     "Participant")
-                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                            font.pixelSize: units.gu(1.8 * root.themeTextScale)
-                            style: Text.Outline
-                            styleColor: (root.themeManager ? root.themeManager.values["call.overlay"] : "#80000000")
                             z: 2
+
+                            Text {
+                                visible: {
+                                    var status = String(modelData.encryptionStatus || "").toLowerCase()
+                                    return status === "decryptionfailed" ||
+                                           status === "encryptionfailed" ||
+                                           status === "internalerror"
+                                }
+                                text: "🔒 Encryption failed"
+                                color: "#FF6B6B"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                                font.bold: true
+                                style: Text.Outline
+                                styleColor: "#80000000"
+                            }
+
+                            Text {
+                                visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
+                                text: "🔒 Waiting for encryption key"
+                                color: "#FFC66D"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                style: Text.Outline
+                                styleColor: "#80000000"
+                            }
+
+                            Text {
+                                font.family: root.themeFontFamily
+                                text: remoteScreenVideo.hasFrame
+                                      ? "Screen shared by " + (modelData.name || modelData.identity || "Participant")
+                                      : (modelData.name || modelData.identity || "Participant")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                                style: Text.Outline
+                                styleColor: (root.themeManager ? root.themeManager.values["call.overlay"] : "#80000000")
+                            }
                         }
 
                         Row {
