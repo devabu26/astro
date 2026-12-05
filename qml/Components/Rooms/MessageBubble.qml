@@ -63,26 +63,34 @@ Item {
             .replace(/'/g, "&#39;")
     }
 
+    function decodeMentionHtml(value) {
+        return String(value).replace(/<br\\s*\\/?\\s*>/gi, "\\n")
+            .replace(/&nbsp;/g, " ")
+            .replace(/&amp;/g, "&")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&quot;/g, '"')
+            .replace(/&#39;/g, "'")
+    }
+
     function highlightedFormattedBody() {
         var body = String(root.body || "")
+        var html = String(root.formattedBody || "")
         var accent = String(root.mentionAccentColor)
-        var linkPattern = /<a\s+href=(["'])https:\/\/matrix\.to\/#\/([^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi
+        var linkPattern = /<a\\s+href=(["'])https:\\/\\/matrix\\.to\\/#\\/([^"']+)\\1[^>]*>([\\s\\S]*?)<\\/a>/gi
         var output = ""
         var cursor = 0
         var match
-        while ((match = linkPattern.exec(root.formattedBody)) !== null) {
+        while ((match = linkPattern.exec(html)) !== null) {
             if (match[2].charAt(0) !== "@")
                 continue
-            var label = match[3].replace(/<[^>]*>/g, "")
-                .replace(/&amp;/g, "&")
-                .replace(/&lt;/g, "<")
-                .replace(/&gt;/g, ">")
-                .replace(/&quot;/g, '"')
-                .replace(/&#39;/g, "'")
+            var label = root.decodeMentionHtml(match[3].replace(/<[^>]*>/g, ""))
             if (!label)
                 continue
-            var position = body.indexOf(label, cursor)
-            if (position < 0)
+            var prefix = root.decodeMentionHtml(html.substring(0, match.index)
+                .replace(/<[^>]*>/g, ""))
+            var position = prefix.length
+            if (position < cursor || body.substr(position, label.length) !== label)
                 continue
             output += root.escapeMentionHtml(body.substring(cursor, position))
             output += '<font color="' + accent + '">' +
@@ -90,7 +98,7 @@ Item {
             cursor = position + label.length
         }
         output += root.escapeMentionHtml(body.substring(cursor))
-        return output.replace(/\n/g, "<br/>")
+        return output.replace(/\\n/g, "<br/>")
     }
     property string timestamp: ""
     property string reactionsJson: "[]"
