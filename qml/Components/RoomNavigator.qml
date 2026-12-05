@@ -61,6 +61,7 @@ Item {
     property string searchText: ""
 
     property var expandedSpaceIds: []
+    property int navigationRebuildGeneration: 0
 
     signal roomSelected(string roomId, string name, string preview)
     signal roomInviteRequested(string roomId, string name)
@@ -344,29 +345,6 @@ Item {
     }
 
     function toggleSpace(spaceId) {
-        // Remember the first visible row and its offset before
-        // rebuilding the model.
-        // ListView.indexAt() and itemAt() take viewport coordinates,
-        // not content coordinates. Using contentY here makes the probe
-        // fall outside the viewport once the list is scrolled, so no anchor
-        // is found and the fallback can reposition the list at its bottom.
-        var probeY = 2
-        var visibleIndex = roomList.indexAt(2, probeY)
-        var anchorRoomId = ""
-        var anchorRowType = ""
-        var anchorOffset = 0
-
-        if (visibleIndex >= 0) {
-            var visibleRow = navigationModel.get(visibleIndex)
-            var visibleItem = roomList.itemAt(2, probeY)
-
-            if (visibleRow && visibleItem) {
-                anchorRoomId = String(visibleRow.roomId || "")
-                anchorRowType = visibleRow.rowType
-                anchorOffset = visibleItem.y - roomList.contentY
-            }
-        }
-
         var updated = expandedSpaceIds.slice()
         var index = updated.indexOf(spaceId)
 
@@ -377,34 +355,6 @@ Item {
 
         expandedSpaceIds = updated
         rebuild()
-
-        // Restore the same row after the rebuilt model has laid out.
-        Qt.callLater(function() {
-            var targetIndex = findNavigationRow(
-                anchorRoomId,
-                anchorRowType
-            )
-
-            // The previous visible row may have disappeared because
-            // the Space containing it was collapsed.
-            if (targetIndex < 0)
-                targetIndex = findNavigationRow(spaceId, "space")
-
-            if (targetIndex < 0)
-                return
-
-            roomList.positionViewAtIndex(
-                targetIndex,
-                ListView.Beginning
-            )
-
-            // Apply the offset immediately to avoid a second
-            // visible repositioning on the next event-loop cycle.
-            roomList.contentY = Math.max(
-                0,
-                roomList.contentY - anchorOffset
-            )
-        })
     }
 
     function expandAllSpaces() {
@@ -618,8 +568,113 @@ Item {
     // Rebuild navigation
     // =========================================================
 
+    function captureNavigationAnchor() {
+        var anchor = {
+            roomId: "",
+            rowType: "",
+            name: "",
+            offset: 0,
+            contentY: roomList.contentY
+        }
+
+        // Find the first visible conversation row rather than a section
+        // heading, which may shift as spaces expand or collapse.
+        for (var y = 2; y < roomList.height; y += 6) {
+            var index = roomList.indexAt(2, y)
+            if (index < 0 || index >= navigationModel.count)
+                continue
+
+            var row = navigationModel.get(index)
+            if (!row || row.rowType === "section")
+                continue
+
+            var item = roomList.itemAt(2, y)
+            if (!item)
+                continue
+
+            anchor.roomId = String(row.roomId || "")
+            anchor.rowType = String(row.rowType || "")
+            anchor.name = String(row.name || "")
+            anchor.offset = item.y - roomList.contentY
+            return anchor
+        }
+
+        return anchor
+    }
+
+    function restoreNavigationAnchor(anchor, generation) {
+        if (!anchor || generation !== navigationRebuildGeneration)
+            return
+
+        var targetIndex = -1
+
+        if (anchor.roomId !== "" && anchor.rowType !== "")
+            targetIndex = findNavigationRow(anchor.roomId, anchor.rowType)
+
+        // If the anchored child disappeared because its Space was
+        // collapsed, keep the nearest visible parent Space in view.
+        if (targetIndex < 0 && anchor.roomId !== "" && root.roomsModel) {
+            for (var i = 0; i < root.roomsModel.count; ++i) {
+                var room = root.roomsModel.get(i)
+                if (String(room.roomId || "") !== anchor.roomId)
+                    continue
+
+                var parents = parentIdsFor(room)
+                for (var p = 0; p < parents.length; ++p) {
+                    targetIndex = findNavigationRow(String(parents[p]), "space")
+                    if (targetIndex >= 0)
+                        break
+                }
+                break
+            }
+        }
+
+        if (targetIndex >= 0) {
+            roomList.positionViewAtIndex(targetIndex, ListView.Beginning)
+            Qt.callLater(function() {
+                if (generation !== navigationRebuildGeneration)
+                    return
+                var targetItem = roomList.itemAt(2, 2)
+                if (!targetItem)
+                    return
+                roomList.contentY = Math.max(
+                    0,
+                    Math.min(
+                        roomList.contentY - anchor.offset,
+                        Math.max(0, roomList.contentHeight - roomList.height)
+                    )
+                )
+            })
+        } else {
+            // If the original item was removed for reasons other than
+            // collapsing a parent, retain the old absolute position,
+            // clamped to the rebuilt list's current bounds.
+            roomList.contentY = Math.max(
+                0,
+                Math.min(
+                    anchor.contentY,
+                    Math.max(0, roomList.contentHeight - roomList.height)
+                )
+            )
+        }
+    }
+
     function rebuild() {
-        navigationModel.clear()
+        var anchor = captureNavigationAnchor()
+        var generation = ++navigationRebuildGeneration
+        rebuildModel()
+
+        // Let ListView process the new ListModel and update its content
+        // height before restoring the viewport position.
+        Qt.callLater(function() {
+            Qt.callLater(function() {
+                restoreNavigationAnchor(anchor, generation)
+            })
+        })
+    }
+
+    function rebuildModel() {
+        navigationModel.clear
 
         if (!root.roomsModel)
             return
