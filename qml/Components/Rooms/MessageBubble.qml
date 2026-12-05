@@ -64,7 +64,7 @@ Item {
     }
 
     function decodeMentionHtml(value) {
-        return String(value).replace(/<br\\s*\\/?\\s*>/gi, "\\n")
+        return String(value).replace(/<br\s*\/?\s*>/gi, "\n")
             .replace(/&nbsp;/g, " ")
             .replace(/&amp;/g, "&")
             .replace(/&lt;/g, "<")
@@ -98,7 +98,7 @@ Item {
             cursor = position + label.length
         }
         output += root.escapeMentionHtml(body.substring(cursor))
-        return output.replace(/\\n/g, "<br/>")
+        return output.replace(/\n/g, "<br/>")
     }
     property string timestamp: ""
     property string reactionsJson: "[]"
