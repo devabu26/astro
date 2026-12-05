@@ -50,7 +50,7 @@ Rectangle {
     property bool popularLoading: false
     property int popularPendingRequests: 0
     property var popularCandidates: []
-    property int resultPageSize: 40
+    property int resultPageSize: 60
     property int visibleResultLimit: 40
     // Keep each pagination round as a separate ranked batch so later pages
     // cannot reorder results that the user has already seen.
@@ -2069,7 +2069,7 @@ Rectangle {
                   encodeURIComponent(searchQuery) +
                   "&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject" +
                   "&fl[]=creator&fl[]=rights&fl[]=licenseurl&fl[]=mediatype" +
-                  "&rows=8&page=" + String(page || 1) + "&output=json"
+                  "&rows=20&page=" + String(page || 1) + "&output=json"
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         xhr.open("GET", url)
@@ -2096,7 +2096,7 @@ Rectangle {
                            ? payload.response.docs : []
                  var totalFound = Number(payload && payload.response ? payload.response.numFound : 0)
                  var currentPage = Number(page || 1)
-                 iaNextPage = docs.length === 8 && currentPage * 8 < totalFound ? currentPage + 1 : 0
+                 iaNextPage = docs.length === 20 && currentPage * 20 < totalFound ? currentPage + 1 : 0
                 console.log("[AstroGIF] Internet Archive found",
                             payload.response ? payload.response.numFound : 0,
                             "items; inspecting", docs.length)
@@ -2245,7 +2245,7 @@ Rectangle {
         var url = "https://gifcities.org/search?q=" +
                   encodeURIComponent(query) +
                   "&offset=" + String(pageOffset) +
-                  "&page_size=25&flavor=semantic&nsfw=moderate"
+                  "&page_size=50&flavor=semantic&nsfw=moderate"
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "text/html")
         watchGifRequest(xhr, serial, "GifCities search", function() {
@@ -2355,12 +2355,12 @@ Rectangle {
         // Search original hashtags first, then singular/plural forms.
         // Keep the set small to avoid excessive requests to every instance.
         var tags = []
-        var tagVariants = searchQueryVariants(query, 3)
+        var tagVariants = searchQueryVariants(query, 4)
         for (var tagVariantIndex = 0;
              tagVariantIndex < tagVariants.length; ++tagVariantIndex) {
             var variantTerms = searchTerms(tagVariants[tagVariantIndex])
             for (var variantTermIndex = 0;
-                 variantTermIndex < variantTerms.length && tags.length < 3;
+                 variantTermIndex < variantTerms.length && tags.length < 4;
                  ++variantTermIndex) {
                 if (tags.indexOf(variantTerms[variantTermIndex]) < 0)
                     tags.push(variantTerms[variantTermIndex])
@@ -2473,7 +2473,7 @@ Rectangle {
                   ? String(maxId)
                   : "https://" + instance +
                     "/api/v1/timelines/tag/" + encodeURIComponent(tag) +
-                    "?only_media=true&limit=20" +
+                    "?only_media=true&limit=40" +
                     extraTags +
                     (maxId ? "&max_id=" + encodeURIComponent(maxId) : "")
         console.log("[AstroGIF] Requesting Mastodon-compatible hashtag feed",
@@ -2516,7 +2516,7 @@ Rectangle {
         var url = "https://" + instance + apiPath +
                   "?q=" + encodeURIComponent(query) +
                   "&type_=Posts&sort=" + sort +
-                  "&listing_type=All&limit=30&page=" + Math.max(1, page)
+                  "&listing_type=All&limit=50&page=" + Math.max(1, page)
         if (communityName !== "")
             url += "&community_name=" + encodeURIComponent(communityName)
         var xhr = new XMLHttpRequest()
@@ -2554,7 +2554,7 @@ Rectangle {
                 // sharing one cursor between them would overwrite pagination.
                 if (trackPagination) {
                     var cursorKey = instance + "|threadiverse"
-                    if (entries.length >= 30)
+                    if (entries.length >= 50)
                         cursorMap[cursorKey] = String(page + 1)
                     else
                         delete cursorMap[cursorKey]
@@ -2789,7 +2789,7 @@ Rectangle {
                 } catch (linkHeaderError) {}
                 if (nextPageUrl !== "")
                     feedCursors[feedKey] = nextPageUrl
-                else if (statuses.length >= 20 &&
+                else if (statuses.length >= 40 &&
                         statuses[statuses.length - 1] && statuses[statuses.length - 1].id)
                     feedCursors[feedKey] = String(statuses[statuses.length - 1].id)
                 else
@@ -3127,7 +3127,7 @@ Rectangle {
         activeXhrs.push(xhr)
         var url = nextUrl || ("https://api.openverse.org/v1/images/?q=" +
                   encodeURIComponent(query) +
-                  "&extension=gif&page_size=20")
+                  "&extension=gif&page_size=50")
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         watchGifRequest(xhr, serial, "Openverse search", function() {
@@ -3236,7 +3236,7 @@ Rectangle {
         currentSearchQuery = q
         var serial = requestSerial
         loading = true
-        var queryVariants = searchQueryVariants(q, 3)
+        var queryVariants = searchQueryVariants(q, 4)
         var variantSourceCount = 0
         for (var sourceCountIndex = 0;
              sourceCountIndex < sources.length; ++sourceCountIndex) {
