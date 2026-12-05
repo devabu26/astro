@@ -1560,6 +1560,95 @@ void StorageWorker::createSpace(
 }
 
 
+void StorageWorker::createRoom(
+    const QString &name,
+    const QString &topic,
+    const QString &parentSpaceId,
+    bool isPublic,
+    const QString &avatarUrl
+)
+{
+    if (!m_matrixClient) {
+        emit matrixRoomCreated(QString(), QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    QString avatarPath;
+    QTemporaryFile normalizedAvatar;
+    if (!avatarUrl.trimmed().isEmpty()) {
+        const QUrl url(avatarUrl);
+        if (!url.isLocalFile()) {
+            emit matrixRoomCreated(QString(), QStringLiteral("The selected avatar is not a local image"));
+            return;
+        }
+
+        const QString sourcePath = url.toLocalFile();
+        QImageReader imageReader(sourcePath);
+        // Apply EXIF orientation to the actual pixels before upload. Otherwise
+        // camera images whose rotation is stored only in metadata can appear
+        // sideways in Matrix clients that do not apply the EXIF transform.
+        imageReader.setAutoTransform(true);
+        const QImage orientedImage = imageReader.read();
+        if (orientedImage.isNull()) {
+            emit matrixRoomCreated(
+                QString(),
+                QStringLiteral("The selected Room avatar could not be decoded")
+            );
+            return;
+        }
+
+        normalizedAvatar.setFileTemplate(
+            QDir::tempPath() + QStringLiteral("/astro-space-avatar-XXXXXX.png")
+        );
+        if (!normalizedAvatar.open()) {
+            emit matrixRoomCreated(
+                QString(),
+                QStringLiteral("Could not prepare the Room avatar for upload")
+            );
+            return;
+        }
+        if (!orientedImage.save(&normalizedAvatar, "PNG") ||
+            !normalizedAvatar.flush()) {
+            emit matrixRoomCreated(
+                QString(),
+                QStringLiteral("Could not normalize the Room avatar image")
+            );
+            return;
+        }
+
+        avatarPath = normalizedAvatar.fileName();
+        normalizedAvatar.close();
+    }
+
+    const QByteArray nameBytes = name.trimmed().toUtf8();
+    const QByteArray topicBytes = topic.trimmed().toUtf8();
+    const QByteArray parentBytes = parentSpaceId.trimmed().toUtf8();
+    const QByteArray avatarBytes = avatarPath.toUtf8();
+    char *error = nullptr;
+    char *roomId = astro_matrix_create_room(
+        m_matrixClient,
+        nameBytes.constData(),
+        topicBytes.constData(),
+        parentBytes.constData(),
+        isPublic ? 1 : 0,
+        avatarBytes.constData(),
+        &error
+    );
+
+    if (!roomId) {
+        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not create room");
+        if (error) astro_string_free(error);
+        emit matrixRoomCreated(QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(roomId);
+    astro_string_free(roomId);
+    if (error) astro_string_free(error);
+    emit matrixRoomCreated(result, QString());
+}
+
+
 // =============================================================
 // Matrix message sending and reactions
 // =============================================================
