@@ -595,6 +595,23 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestCreateSpace,
+        m_storageWorker,
+        &StorageWorker::createSpace,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        m_storageWorker,
+        &StorageWorker::matrixSpaceCreated,
+        this,
+        [this](const QString &roomId, const QString &error) {
+            emit matrixSpaceCreated(roomId, error);
+        }
+    );
+
+    connect(
+        this,
         &Backend::requestSendRoomAttachment,
         m_storageWorker,
         &StorageWorker::sendRoomAttachment,
