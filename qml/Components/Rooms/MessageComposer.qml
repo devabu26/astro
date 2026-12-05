@@ -101,6 +101,37 @@ Rectangle {
         root.sendRequested(message, mentionIds)
     }
 
+    function escapeMentionHtml(value) {
+        return String(value).replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;")
+    }
+
+    function mentionHighlightHtml() {
+        var message = messageInput.text
+        var tokens = (root.mentionTokens || []).slice(0)
+        tokens.sort(function(a, b) { return a.start - b.start })
+        var accent = root.themeManager
+                ? String(root.themeManager.values["components.accent"] || "#A78BFA")
+                : "#A78BFA"
+        var html = ""
+        var cursor = 0
+        for (var i = 0; i < tokens.length; ++i) {
+            var token = tokens[i]
+            if (!token || token.start < cursor || token.start < 0 ||
+                    message.substr(token.start, token.text.length) !== token.text)
+                continue
+            html += root.escapeMentionHtml(message.substring(cursor, token.start))
+            html += '<font color="' + accent + '"><b>' +
+                    root.escapeMentionHtml(token.text) + '</b></font>'
+            cursor = token.start + token.text.length
+        }
+        html += root.escapeMentionHtml(message.substring(cursor))
+        return html.replace(/\n/g, "<br/>")
+    }
+
     function updateMentionTokens() {
         var current = messageInput.text
         var previous = root.mentionTrackedText
@@ -356,6 +387,26 @@ Rectangle {
             }
         }
 
+        Text {
+            id: mentionHighlightOverlay
+            anchors {
+                left: messageInput.left
+                right: messageInput.right
+                top: messageInput.top
+                bottom: messageInput.bottom
+            }
+            anchors.leftMargin: units.gu(0.5)
+            text: root.mentionHighlightHtml()
+            textFormat: Text.RichText
+            font.family: messageInput.font.family
+            font.pixelSize: messageInput.font.pixelSize
+            wrapMode: Text.WordWrap
+            verticalAlignment: Text.AlignVCenter
+            color: root.composerText
+            clip: true
+            enabled: false
+        }
+
         TextEdit {
             id: messageInput
             font.family: root.themeFontFamily
@@ -371,7 +422,11 @@ Rectangle {
                 bottomMargin: units.gu(1)
             }
 
-            color: root.composerText
+            color: "transparent"
+            cursorDelegate: Rectangle {
+                width: units.dp(1)
+                color: root.composerText
+            }
             selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
             font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.message_size"] : 1.8) * root.themeTextScale)
             wrapMode: TextEdit.Wrap
