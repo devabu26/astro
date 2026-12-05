@@ -1548,6 +1548,7 @@ Item {
                             message.sender_avatar || ""
                         ),
                         body: message.body || "",
+                        formattedBody: message.formatted_body || "",
                         timestamp: date.toLocaleTimeString(),
                         timestampMs: Number(message.timestamp),
                         dateKey: dateInfo.key,
@@ -1706,6 +1707,7 @@ Item {
                                 message.sender_avatar || ""
                             ),
                             body: message.body || "",
+                        formattedBody: message.formatted_body || "",
                             timestamp: date.toLocaleTimeString(),
                         timestampMs: Number(message.timestamp),
                             dateKey: dateInfo.key,
@@ -1877,6 +1879,7 @@ Item {
                             message.sender_avatar || ""
                         ),
                         body: message.body || "",
+                        formattedBody: message.formatted_body || "",
                         timestamp: date.toLocaleTimeString(),
                         timestampMs: Number(message.timestamp),
                         dateKey: dateInfo.key,
@@ -3108,6 +3111,7 @@ Item {
                                             }
 
                                             body: model.body
+                                            formattedBody: model.formattedBody || ""
                                             timestamp: model.timestamp
                                             reactionsJson: model.reactionsJson
                                             readReceiptsJson: model.readReceiptsJson
