@@ -309,6 +309,24 @@ Flickable {
 
         Text {
             width: parent.width
+            text: "LOMIRI BEARER HINT (WHATSUT METHOD)"
+            color: root.accentColor
+            font.family: root.fontFamily
+            font.pixelSize: units.gu(1.35)
+            font.bold: true
+        }
+
+        Text {
+            width: parent.width
+            text: root.diagnostics ? root.diagnostics.lomiriBearerHint : "Unavailable"
+            color: root.secondaryText
+            font.family: "monospace"
+            font.pixelSize: units.gu(root.smallSize)
+            wrapMode: Text.WrapAnywhere
+        }
+
+        Text {
+            width: parent.width
             text: "PLATFORM API PROBES"
             color: root.accentColor
             font.family: root.fontFamily
@@ -339,7 +357,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "Wi-Fi radio state and cellular modem availability are reported independently. Active bearer detection is supplied by Qt and may be unavailable on some Ubuntu Touch builds. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
+            text: "Wi-Fi radio state and cellular modem availability are reported independently. Active bearer detection is supplied by Qt and may be unavailable on some Ubuntu Touch builds. The WhatsUT-style bearer hint is only a heuristic: LimitedBandwidth does not prove the physical transport type. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
             color: root.secondaryText
             font.family: root.fontFamily
             font.pixelSize: units.gu(root.smallSize)
