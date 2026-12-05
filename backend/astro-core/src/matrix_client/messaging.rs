@@ -16,60 +16,65 @@ fn escape_matrix_html(value: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-fn formatted_mention_body(message: &str, mention_links: &[(String, String)]) -> String {
-    let mut used = vec![false; mention_links.len()];
+fn utf16_range_to_byte_range(message: &str, start: usize, length: usize) -> Option<(usize, usize)> {
+    let end = start.checked_add(length)?;
+    let mut units = 0usize;
+    let mut byte_start = None;
+    let mut byte_end = None;
+
+    for (byte_index, ch) in message.char_indices() {
+        if units == start {
+            byte_start = Some(byte_index);
+        }
+        if units == end {
+            byte_end = Some(byte_index);
+            break;
+        }
+        units += ch.len_utf16();
+        if units > start && byte_start.is_none() {
+            return None;
+        }
+        if units > end {
+            return None;
+        }
+    }
+
+    if units == start && byte_start.is_none() {
+        byte_start = Some(message.len());
+    }
+    if units == end && byte_end.is_none() {
+        byte_end = Some(message.len());
+    }
+    Some((byte_start?, byte_end?))
+}
+
+fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)]) -> String {
+    let mut links = mention_links.to_vec();
+    links.sort_by_key(|(start, _, _)| *start);
     let mut output = String::new();
     let mut cursor = 0usize;
 
-    while cursor < message.len() {
-        let mut next: Option<(usize, usize)> = None;
-        for (index, (label, _)) in mention_links.iter().enumerate() {
-            if used[index] || label.is_empty() {
-                continue;
-            }
-            let mut search_from = cursor;
-            while search_from <= message.len() {
-                let Some(offset) = message[search_from..].find(label) else {
-                    break;
-                };
-                let position = search_from + offset;
-                let before_ok = position == 0
-                    || message[..position].chars().next_back()
-                        .map(|ch| ch.is_whitespace())
-                        .unwrap_or(true);
-                let after = message[position + label.len()..].chars().next();
-                let after_ok = after.map(|ch| !ch.is_alphanumeric() && ch != '_').unwrap_or(true);
-                if before_ok && after_ok {
-                    if next.map(|(best, _)| position < best).unwrap_or(true) {
-                        next = Some((position, index));
-                    }
-                    break;
-                }
-                search_from = position + label.len();
-            }
+    for (start, end, user_id) in links {
+        if start < cursor || end <= start || end > message.len()
+            || !message.is_char_boundary(start) || !message.is_char_boundary(end)
+        {
+            continue;
         }
-
-        let Some((position, index)) = next else {
-            output.push_str(&escape_matrix_html(&message[cursor..]));
-            cursor = message.len();
-            break;
-        };
-        let (label, user_id) = &mention_links[index];
-        output.push_str(&escape_matrix_html(&message[cursor..position]));
+        let label = &message[start..end];
+        if !label.starts_with('@') {
+            continue;
+        }
+        output.push_str(&escape_matrix_html(&message[cursor..start]));
         let href = format!("https://matrix.to/#/{user_id}");
         output.push_str(&format!(
-            "<a href=\"{}\">{}</a>",
+            "<a href=\\\"{}\\\">{}</a>",
             escape_matrix_html(&href),
             escape_matrix_html(label)
         ));
-        cursor = position + label.len();
-        used[index] = true;
+        cursor = end;
     }
-
-    if cursor == 0 {
-        output.push_str(&escape_matrix_html(message));
-    }
-    output.replace('\n', "<br />")
+    output.push_str(&escape_matrix_html(&message[cursor..]));
+    output.replace('\\n', "<br />")
 }
 
 #[cfg(test)]
