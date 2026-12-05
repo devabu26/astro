@@ -63,6 +63,9 @@ Backend::Backend(QObject *parent)
             m_onlySendToVerifiedUsers = privacySettings.value(
                 QStringLiteral("encryption/onlySendToVerifiedUsers"), false
             ).toBool();
+            m_allowUnverifiedRtcDevices = privacySettings.value(
+                QStringLiteral("rtc/allowUnverifiedDevices"), false
+            ).toBool();
         }
     }
 
@@ -180,6 +183,14 @@ Backend::Backend(QObject *parent)
         &Backend::requestOpenStorage,
         m_storageWorker,
         &StorageWorker::openStorage,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestSetRtcAllowUnverifiedDevices,
+        m_storageWorker,
+        &StorageWorker::setRtcAllowUnverifiedDevices,
         Qt::QueuedConnection
     );
 
@@ -1430,6 +1441,7 @@ Backend::Backend(QObject *parent)
     // ---------------------------------------------------------
 
     m_storageThread->start();
+    emit requestSetRtcAllowUnverifiedDevices(m_allowUnverifiedRtcDevices);
 
     // ---------------------------------------------------------
     // Report the application data directory.
