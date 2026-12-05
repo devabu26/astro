@@ -383,6 +383,15 @@ fn timeline_item_to_json(
 
     let body = room_event_body.as_deref().unwrap_or(fallback_body);
 
+    // Preserve Matrix's formatted HTML body so the QML timeline can render
+    // matrix.to mention links with Astro's theme accent colour.
+    let formatted_body = message.and_then(|message| {
+        match message.msgtype() {
+            MessageType::Text(text) => text.formatted.as_ref().map(|formatted| formatted.body.clone()),
+            _ => None,
+        }
+    });
+
     let mut msgtype = if room_event_body.is_some() {
         "m.room.event"
     } else {
@@ -504,6 +513,7 @@ fn timeline_item_to_json(
         "sender_display_name": sender_display_name,
         "sender_avatar": sender_avatar,
         "body": body,
+        "formatted_body": formatted_body,
         "msgtype": msgtype,
         "media_source": media_source,
         "media_mimetype": media_mimetype,
