@@ -1,5 +1,10 @@
 use super::*;
 
+/// Configure the app-wide MatrixRTC media-key device trust policy.
+#[no_mangle]
+pub extern "C" fn astro_matrix_set_rtc_allow_unverified_devices(enabled: i32) {
+    crate::rtc_e2ee::set_allow_unverified_devices(enabled != 0);
+}
 
 
 #[no_mangle]
