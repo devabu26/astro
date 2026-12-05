@@ -71,6 +71,11 @@ Item {
         }
     }
 
+    onVisibleChanged: {
+        if (visible)
+            resetForm()
+    }
+
     function chooseParent(spaceId, spaceName) {
         parentSpaceId = spaceId
         parentSpaceName = spaceName
