@@ -99,14 +99,14 @@ Rectangle {
         var text = messageInput.text
         var cursor = messageInput.cursorPosition
         var at = text.lastIndexOf("@", cursor - 1)
-        if (at < 0 || (at > 0 && !/\\s/.test(text.charAt(at - 1)))) {
+        if (at < 0 || (at > 0 && !/\s/.test(text.charAt(at - 1)))) {
             root.mentionSuggestions = []
             root.mentionStart = -1
             return
         }
 
         var query = text.substring(at + 1, cursor)
-        if (/[\\s@]/.test(query) || query.length > 40) {
+        if (/[\s@]/.test(query) || query.length > 40) {
             root.mentionSuggestions = []
             root.mentionStart = -1
             return
