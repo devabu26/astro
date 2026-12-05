@@ -1480,7 +1480,13 @@ Item {
             try {
                 var result = JSON.parse(json)
                 var messages = result.messages || []
-                root.roomMembers = result.members || []
+                var members = result.members || []
+                members.sort(function(left, right) {
+                    var leftName = String(left.display_name || left.user_id || "")
+                    var rightName = String(right.display_name || right.user_id || "")
+                    return leftName.localeCompare(rightName)
+                })
+                root.roomMembers = members
 
                 root.timelineLoadError = ""
                 root.stopSharedVideo()
