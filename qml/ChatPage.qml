@@ -45,6 +45,7 @@ Item {
     property bool showConversation: false
     property bool showingCreate: false
     property bool showingCreateSpace: false
+    property bool creatingRoom: false
 
     property string selectedRoomId: ""
     property string selectedRoom: "Welcome to Astro"
@@ -1955,6 +1956,12 @@ function loadRooms(json, finished) {
         onBackRequested: root.showingCreate = false
         onCreateSpaceRequested: {
             root.showingCreate = false
+            root.creatingRoom = false
+            root.showingCreateSpace = true
+        }
+        onCreateRoomRequested: {
+            root.showingCreate = false
+            root.creatingRoom = true
             root.showingCreateSpace = true
         }
 
@@ -1977,6 +1984,7 @@ function loadRooms(json, finished) {
         anchors.fill: parent
         z: 1001
         visible: root.showingCreateSpace
+        isRoom: root.creatingRoom
         backend: root.backend
         themeManager: root.themeManager
 
@@ -1990,10 +1998,20 @@ function loadRooms(json, finished) {
             return spaces
         }
 
-        onBackRequested: root.showingCreateSpace = false
+        onBackRequested: {
+            root.showingCreateSpace = false
+            root.creatingRoom = false
+        }
 
         onSpaceCreated: {
             root.showingCreateSpace = false
+            root.creatingRoom = false
+            root.backend.refreshMatrixRooms()
+        }
+
+        onRoomCreated: {
+            root.showingCreateSpace = false
+            root.creatingRoom = false
             root.backend.refreshMatrixRooms()
         }
     }
