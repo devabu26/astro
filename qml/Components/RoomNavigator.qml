@@ -79,6 +79,13 @@ Item {
         id: navigationModel
     }
 
+    // Build the next visible row set off-screen, then reconcile it with the
+    // live model. This keeps delegates for unchanged rooms alive while a
+    // Space is expanded or collapsed.
+    ListModel {
+        id: navigationBuildModel
+    }
+
     // =========================================================
     // Search
     // =========================================================
@@ -392,7 +399,7 @@ Item {
     // =========================================================
 
     function appendSection(title) {
-        navigationModel.append({
+        navigationBuildModel.append({
             rowType: "section",
             name: title
         })
@@ -401,7 +408,7 @@ Item {
     function appendRoom(index, depth, rowType) {
         var room = root.roomsModel.get(index)
 
-        navigationModel.append({
+        navigationBuildModel.append({
             rowType: rowType,
             roomIndex: index,
             roomId: room.roomId,
@@ -532,7 +539,7 @@ Item {
         var expanded = isExpanded(spaceId)
         var unreadTotals = spaceUnreadCounts(spaceId)
 
-        navigationModel.append({
+        navigationBuildModel.append({
             rowType: "space",
             roomIndex: index,
             roomId: spaceId,
@@ -668,22 +675,65 @@ Item {
         }
     }
 
-    function rebuild() {
-        var anchor = captureNavigationAnchor()
-        var generation = ++navigationRebuildGeneration
-        rebuildModel()
+    function navigationRowKey(row) {
+        if (row.rowType === "section")
+            return "section:" + String(row.name || "")
+        return String(row.rowType || "") + ":" + String(row.roomId || "")
+    }
 
-        // Let ListView process the new ListModel and update its content
-        // height before restoring the viewport position.
-        Qt.callLater(function() {
-            Qt.callLater(function() {
-                restoreNavigationAnchor(anchor, generation)
-            })
-        })
+    function reconcileNavigationModel() {
+        var targetCount = navigationBuildModel.count
+
+        // Keep the existing row/delegate whenever its identity is unchanged.
+        // Move rows into their new sorted positions and update only changed
+        // roles; insert/remove only the rows whose visibility actually changed.
+        for (var targetIndex = 0; targetIndex < targetCount; ++targetIndex) {
+            var targetRow = navigationBuildModel.get(targetIndex)
+            var targetKey = navigationRowKey(targetRow)
+            var existingIndex = -1
+
+            for (var searchIndex = targetIndex;
+                 searchIndex < navigationModel.count; ++searchIndex) {
+                if (navigationRowKey(navigationModel.get(searchIndex)) === targetKey) {
+                    existingIndex = searchIndex
+                    break
+                }
+            }
+
+            if (existingIndex >= 0) {
+                if (existingIndex !== targetIndex)
+                    navigationModel.move(existingIndex, targetIndex, 1)
+                var currentRow = navigationModel.get(targetIndex)
+                var roleNames = Object.keys(targetRow)
+                for (var roleIndex = 0; roleIndex < roleNames.length; ++roleIndex) {
+                    var roleName = roleNames[roleIndex]
+                    if (currentRow[roleName] !== targetRow[roleName])
+                        navigationModel.setProperty(targetIndex, roleName, targetRow[roleName])
+                }
+            } else {
+                navigationModel.insert(targetIndex, targetRow)
+            }
+        }
+
+        while (navigationModel.count > targetCount)
+            navigationModel.remove(navigationModel.count - 1)
     }
 
     function rebuildModel() {
-        navigationModel.clear()
+        buildNavigationModel()
+        reconcileNavigationModel()
+    }
+
+    function rebuild() {
+        ++navigationRebuildGeneration
+        rebuildModel()
+        // Do not force contentY or call positionViewAtIndex here. ListView
+        // maintains the viewport around surviving delegates; forcing a
+        // delayed anchor against a transient contentHeight caused large jumps.
+    }
+
+    function buildNavigationModel() {
+        navigationBuildModel.clear()
 
         if (!root.roomsModel)
             return
