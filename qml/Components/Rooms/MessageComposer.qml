@@ -18,7 +18,7 @@ Rectangle {
             (root.typingText !== "" ? units.gu(2.5) : 0)
     color: root.composerBackground
 
-    signal sendRequested(string message)
+    signal sendRequested(string message, var mentionUserIds)
     signal attachRequested(string caption)
     signal emojiRequested()
     signal gifRequested()
@@ -39,6 +39,12 @@ Rectangle {
     property string contextLabel: ""
     property string typingText: ""
     property bool typingNoticeActive: false
+    property var roomMembers: []
+    property var mentionSuggestions: []
+    property var selectedMentionIds: []
+    property string mentionQuery: ""
+    property int mentionStart: -1
+    property var mentionTokens: []
 
     // Expose the plus button so RoomView can position its
     // unclipped attachment-menu overlay relative to it.
@@ -79,7 +85,73 @@ Rectangle {
             return
 
         root.stopTypingNotice()
-        root.sendRequested(message)
+        var mentionIds = []
+        for (var i = 0; i < root.mentionTokens.length; ++i) {
+            var token = root.mentionTokens[i]
+            if (message.indexOf(token.text) >= 0 &&
+                    mentionIds.indexOf(token.user_id) < 0)
+                mentionIds.push(token.user_id)
+        }
+        root.sendRequested(message, mentionIds)
+    }
+
+    function updateMentionSuggestions() {
+        var text = messageInput.text
+        var cursor = messageInput.cursorPosition
+        var at = text.lastIndexOf("@", cursor - 1)
+        if (at < 0 || (at > 0 && !/\\s/.test(text.charAt(at - 1)))) {
+            root.mentionSuggestions = []
+            root.mentionStart = -1
+            return
+        }
+
+        var query = text.substring(at + 1, cursor)
+        if (/[\\s@]/.test(query) || query.length > 40) {
+            root.mentionSuggestions = []
+            root.mentionStart = -1
+            return
+        }
+
+        root.mentionStart = at
+        root.mentionQuery = query.toLowerCase()
+        var matches = []
+        var members = root.roomMembers || []
+        for (var i = 0; i < members.length; ++i) {
+            var member = members[i]
+            var name = String(member.display_name || member.user_id || "")
+            var userId = String(member.user_id || "")
+            if (!userId)
+                continue
+            if (name.toLowerCase().indexOf(root.mentionQuery) === 0 ||
+                    userId.toLowerCase().indexOf(root.mentionQuery) === 0) {
+                matches.push({
+                    user_id: userId,
+                    display_name: name
+                })
+                if (matches.length >= 8)
+                    break
+            }
+        }
+        root.mentionSuggestions = matches
+    }
+
+    function insertMention(member) {
+        if (!member || root.mentionStart < 0)
+            return
+        var start = root.mentionStart
+        var end = messageInput.cursorPosition
+        var label = String(member.display_name || member.user_id)
+        var token = "@" + label
+        messageInput.remove(start, end)
+        messageInput.insert(start, token + " ")
+        messageInput.cursorPosition = start + token.length + 1
+        root.mentionTokens.push({
+            text: token,
+            user_id: String(member.user_id)
+        })
+        root.mentionSuggestions = []
+        root.mentionStart = -1
+        messageInput.forceActiveFocus()
     }
 
     function dismissKeyboard() {
@@ -128,6 +200,9 @@ Rectangle {
 
     function clearInput() {
         root.stopTypingNotice()
+        root.mentionTokens = []
+        root.mentionSuggestions = []
+        root.mentionStart = -1
 
         // Cancel any active keyboard composition.
         Qt.inputMethod.reset()
@@ -255,7 +330,11 @@ Rectangle {
             selectByMouse: true
             clip: true
 
-            onTextChanged: root.updateTypingActivity()
+            onTextChanged: {
+                root.updateTypingActivity()
+                root.updateMentionSuggestions()
+            }
+            onCursorPositionChanged: root.updateMentionSuggestions()
             onPreeditTextChanged: root.updateTypingActivity()
 
             Keys.onReturnPressed: {
@@ -620,6 +699,52 @@ Rectangle {
                                 messageInput.select(messageInput.text.length, 0)                            }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: mentionSuggestionPopup
+        visible: root.mentionSuggestions.length > 0 &&
+                 root.mentionStart >= 0 &&
+                 !root.sending && !root.attachmentBusy
+        z: 200
+        anchors.left: inputFrame.left
+        anchors.right: inputFrame.right
+        anchors.bottom: inputFrame.top
+        anchors.bottomMargin: units.gu(0.5)
+        height: Math.min(root.mentionSuggestions.length, 5) * units.gu(5)
+        radius: units.gu(1)
+        color: root.themeManager
+               ? root.themeManager.values["chat.composer_background"]
+               : "#263746"
+        border.color: root.themeManager
+                      ? root.themeManager.values["chat.control_muted"]
+                      : "#607080"
+
+        ListView {
+            anchors.fill: parent
+            clip: true
+            model: root.mentionSuggestions
+            delegate: Item {
+                width: ListView.view.width
+                height: units.gu(5)
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.5)
+                    spacing: units.gu(1)
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.display_name
+                        color: root.composerText
+                        elide: Text.ElideRight
+                        width: parent.width - units.gu(3)
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.insertMention(modelData)
                 }
             }
         }
