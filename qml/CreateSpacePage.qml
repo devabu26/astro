@@ -63,9 +63,9 @@ Item {
         } else {
             backend.createSpace(
                 nameField.text.trim(),
-            descriptionField.text.trim(),
-            parentSpaceId,
-            isPublic,
+                descriptionField.text.trim(),
+                parentSpaceId,
+                isPublic,
                 avatarUrl
             )
         }
@@ -93,6 +93,8 @@ Item {
     Connections {
         target: root.backend
         onMatrixSpaceCreated: {
+            if (root.isRoom)
+                return
             root.creating = false
             if (error && error.length > 0) {
                 root.statusIsError = true
@@ -217,7 +219,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Build a place for your community."
+                    text: root.isRoom ? "Start a conversation with your community." : "Build a place for your community."
                     color: root.secondaryText
                     wrapMode: Text.WordWrap
                     font.family: root.themeFont
