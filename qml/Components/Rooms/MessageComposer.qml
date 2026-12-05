@@ -124,8 +124,9 @@ Rectangle {
             var userId = String(member.user_id || "")
             if (!userId)
                 continue
+            var searchableUserId = userId.replace(/^@/, "").toLowerCase()
             if (name.toLowerCase().indexOf(root.mentionQuery) === 0 ||
-                    userId.toLowerCase().indexOf(root.mentionQuery) === 0) {
+                    searchableUserId.indexOf(root.mentionQuery) === 0) {
                 matches.push({
                     user_id: userId,
                     display_name: name
@@ -162,6 +163,9 @@ Rectangle {
     }
 
     function setInputText(value) {
+        root.mentionTokens = []
+        root.mentionSuggestions = []
+        root.mentionStart = -1
         Qt.inputMethod.reset()
         messageInput.text = String(value || "")
         messageInput.cursorPosition = messageInput.text.length
