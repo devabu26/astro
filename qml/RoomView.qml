@@ -28,6 +28,7 @@ Item {
     // Room-scoped Matrix typing state.
     property string typingRoomId: ""
     property var typingUserIds: []
+    property var roomMembers: []
 
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
     onBackendChanged: root.refreshReadReceiptPreference()
@@ -1412,6 +1413,7 @@ Item {
         bottomScrollAnimation.stop()
 
         root.stopSharedVideo()
+        root.roomMembers = []
       messageModel.clear()
         messageComposer.clearInput()
         root.updateRoomTypingSubscription()
@@ -1478,6 +1480,7 @@ Item {
             try {
                 var result = JSON.parse(json)
                 var messages = result.messages || []
+                root.roomMembers = result.members || []
 
                 root.timelineLoadError = ""
                 root.stopSharedVideo()
@@ -3211,6 +3214,7 @@ Item {
                     themeManager: root.themeManager
                     gifSupportEnabled: root.gifSupportEnabled
                     typingText: root.typingIndicatorText()
+                    roomMembers: root.roomMembers
 
                     width: parent.width
 
@@ -3226,7 +3230,7 @@ Item {
                         clearInput()
                     }
 
-                    onSendRequested: {
+                    onSendRequested: function(message, mentionUserIds) {
                         if (root.roomId === "")
                             return
 
@@ -3245,7 +3249,8 @@ Item {
                             root.backend.sendRoomReply(
                                 root.roomId,
                                 root.composerContextEventId,
-                                message
+                                message,
+                                mentionUserIds || []
                             )
                         } else {
                             console.log(
@@ -3255,7 +3260,8 @@ Item {
 
                             root.backend.sendRoomMessage(
                                 root.roomId,
-                                message
+                                message,
+                                mentionUserIds || []
                             )
                         }
                     }
