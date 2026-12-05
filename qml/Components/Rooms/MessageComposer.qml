@@ -481,6 +481,10 @@ Rectangle {
 
         Text {
             id: mentionHighlightOverlay
+            // Keep the rich-text layer out of the normal typing path. TextEdit
+            // paints ordinary input directly; the overlay is only needed to
+            // colour explicitly selected @mentions.
+            visible: root.mentionTokens.length > 0
             anchors {
                 left: messageInput.left
                 right: messageInput.right
