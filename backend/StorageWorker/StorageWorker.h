@@ -134,7 +134,7 @@ public slots:
     void setRoomNotificationsMuted(const QString &roomId, bool muted);
     void paginateRoomTimeline(const QString &roomId);
     void markRoomAsRead(const QString &roomId, bool sendPublicReceipt);
-    void sendRoomMessage(const QString &roomId, const QString &message);
+    void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     void watchRoomTyping(const QString &roomId);
     void setRoomTyping(const QString &roomId, bool typing);
     void pollRoomTyping();
@@ -187,7 +187,8 @@ public slots:
     void sendRoomReply(
         const QString &roomId,
         const QString &eventId,
-        const QString &message
+        const QString &message,
+        const QStringList &mentionUserIds
     );
     void editRoomMessage(
         const QString &roomId,
