@@ -77,12 +77,15 @@ Item {
         var body = String(root.body || "")
         var html = String(root.formattedBody || "")
         var accent = String(root.mentionAccentColor)
-        var linkPattern = /<a\s+href=(["'])https:\/\/matrix\.to\/#\/([^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi
+        // Accept matrix.to links with href in any attribute position and
+        // both literal @ and percent-encoded %40 Matrix user IDs.
+        var linkPattern = /<a\b[^>]*\bhref\s*=\s*(["'])https:\/\/matrix\.to\/#\/([^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi
         var output = ""
         var cursor = 0
         var match
         while ((match = linkPattern.exec(html)) !== null) {
-            if (match[2].charAt(0) !== "@")
+            var target = String(match[2] || "")
+            if (target.indexOf("@") !== 0 && target.toLowerCase().indexOf("%40") !== 0)
                 continue
             var label = root.decodeMentionHtml(match[3].replace(/<[^>]*>/g, ""))
             if (!label)
