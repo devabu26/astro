@@ -1893,7 +1893,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.videoStarted ? "●" : "○"
+                                text: "📷"
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
