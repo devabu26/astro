@@ -445,6 +445,7 @@ pub unsafe extern "C" fn astro_matrix_create_space(
     }
 }
 
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_create_room(
     handle: *mut MatrixClientManager,
     name: *const c_char,
