@@ -918,9 +918,23 @@ impl MatrixClientManager {
                     })
                     .collect();
 
+let members: Vec<serde_json::Value> = receipt_profiles
+                    .iter()
+                    .map(|(user_id, (display_name, _))| {
+                        serde_json::json!({
+                            "user_id": user_id,
+                            "display_name": display_name
+                                .as_deref()
+                                .filter(|name| !name.trim().is_empty())
+                                .unwrap_or(user_id)
+                        })
+                    })
+                    .collect();
+
                 let json = serde_json::json!({
                     "room_id": room_id,
                     "messages": messages,
+                    "members": members,
                     "reached_start": false
                 })
                 .to_string();
@@ -981,9 +995,23 @@ impl MatrixClientManager {
                 .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
 
+            let members: Vec<serde_json::Value> = receipt_profiles
+                .iter()
+                .map(|(user_id, (display_name, _))| {
+                    serde_json::json!({
+                        "user_id": user_id,
+                        "display_name": display_name
+                            .as_deref()
+                            .filter(|name| !name.trim().is_empty())
+                            .unwrap_or(user_id)
+                    })
+                })
+                .collect();
+
             let json = serde_json::json!({
                 "room_id": room_id,
                 "messages": messages,
+                "members": members,
                 "reached_start": reached_start
             })
             .to_string();
