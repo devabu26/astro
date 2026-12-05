@@ -306,11 +306,16 @@ Rectangle {
         messageInput.remove(start, end)
         messageInput.insert(start, token + " ")
         messageInput.cursorPosition = start + token.length + 1
-        root.mentionTokens.push({
+        // Replace the array rather than mutating it in place. QML bindings
+        // watching mentionTokens otherwise do not get notified until the
+        // next text edit (often the trailing space), delaying the highlight.
+        var updatedTokens = (root.mentionTokens || []).slice(0)
+        updatedTokens.push({
             text: token,
             user_id: String(member.user_id),
             start: start
         })
+        root.mentionTokens = updatedTokens
         root.mentionTrackedText = messageInput.text
         root.mentionSuggestions = []
         root.mentionStart = -1
