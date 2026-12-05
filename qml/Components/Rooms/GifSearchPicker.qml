@@ -51,7 +51,7 @@ Rectangle {
     property int popularPendingRequests: 0
     property var popularCandidates: []
     property int resultPageSize: 60
-    property int visibleResultLimit: 40
+    property int visibleResultLimit: 60
     // Keep each pagination round as a separate ranked batch so later pages
     // cannot reorder results that the user has already seen.
     property bool rankingAdditionalBatchActive: false
