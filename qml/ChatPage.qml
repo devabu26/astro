@@ -2035,7 +2035,11 @@ function loadRooms(json, finished) {
 
         anchors.fill: parent
 
+        // The page is hidden while Settings or the call page is open.
+        // Treat that as an interruption so the animation cannot keep running
+        // against a hidden/zero-sized ChatPage and reappear at its origin.
         active: root.roomsLoading &&
+                 root.visible &&
                  Qt.application.state === Qt.ApplicationActive
 
         targetX: units.gu(4)
