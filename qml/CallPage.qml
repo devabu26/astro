@@ -69,6 +69,18 @@ Item {
     readonly property bool callActive:
         audioState.active === true || audioStarted
 
+    // Theme files are user-editable and older themes may not define every
+    // call-specific colour. Never pass an undefined value to Qt's QColor
+    // property conversion; use a valid literal fallback instead.
+    function themeColor(key, fallback) {
+        if (themeManager && themeManager.values) {
+            var value = themeManager.values[key]
+            if (typeof value === "string" && value.length > 0)
+                return value
+        }
+        return fallback
+    }
+
     function participantProfile(identity) {
         identity = String(identity || "")
         if (!identity)
@@ -1706,9 +1718,7 @@ Item {
                                                status === "internalerror"
                                     }
                                     text: "🔒 Encryption failed"
-                                    color: root.themeManager
-                                        ? root.themeManager.values["call.danger_bright"]
-                                        : "#FF6B6B"
+                                    color: root.themeColor("call.danger_bright", "#FF6B6B")
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                     font.bold: true
@@ -1717,9 +1727,7 @@ Item {
                                 Text {
                                     visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
                                     text: "🔒 Waiting for encryption key"
-                                    color: root.themeManager
-                                        ? root.themeManager.values["call.warning_bright"]
-                                        : "#FFC66D"
+                                    color: root.themeColor("call.warning_bright", "#FFC66D")
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.3 * root.themeTextScale)
                                 }
