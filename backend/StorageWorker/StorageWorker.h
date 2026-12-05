@@ -140,6 +140,7 @@ public slots:
     void pollRoomTyping();
     void createDirectChat(const QString &userId, bool encrypted);
     void createSpace(const QString &name, const QString &topic, const QString &parentSpaceId, bool isPublic, const QString &avatarUrl);
+    void createRoom(const QString &name, const QString &topic, const QString &parentSpaceId, bool isPublic, const QString &avatarUrl);
     void declineRtcCall(const QString &roomId, const QString &eventId);
     void acceptRtcCall(const QString &roomId);
     void joinRtcRoom(const QString &roomId);
@@ -350,6 +351,7 @@ signals:
     );
     void matrixDirectChatCreated(const QString &roomId, const QString &error);
     void matrixSpaceCreated(const QString &roomId, const QString &error);
+    void matrixRoomCreated(const QString &roomId, const QString &error);
 
     void matrixAttachmentSent(
         const QString &requestKey,
