@@ -683,7 +683,7 @@ Item {
     }
 
     function rebuildModel() {
-        navigationModel.clear
+        navigationModel.clear()
 
         if (!root.roomsModel)
             return
