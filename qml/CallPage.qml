@@ -1548,15 +1548,127 @@ Item {
                     model: root.participants
 
                     delegate: Rectangle {
-                        width: parent.width
-                        height: units.gu(10)
-                        radius: units.gu(1)
-                        color: "#263B4A"
+                        width: root.participants.length === 1
+                            ? parent.width
+                            : (parent.width -
+                                (parent.columns - 1) * units.gu(1)) /
+                                parent.columns
 
-                        Text {
+                        height: root.participants.length === 1
+                                ? parent.height
+                                : (remoteVideo.hasFrame ||
+                                   remoteScreenVideo.hasFrame
+                                ? width * 9 / 16
+                                : units.gu(10))
+
+                        radius: root.participants.length === 1
+                                ? 0 : units.gu(1)
+
+                        clip: true
+                        color: modelData.speaking === true
+                            ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43") : (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
+
+                        border.width: root.participants.length === 1
+                                    ? 0
+                                    : (modelData.speaking === true
+                                        ? units.gu(0.2) : 0)
+                        border.color: (root.themeManager ? root.themeManager.values["call.video_border"] : "#65D69B")
+
+                        Item {
+                            id: remoteScreenVideo
+                            property bool hasFrame: false
+                            function clearFrame() {}
+                            anchors.fill: parent
+                            z: 1
+                            visible: false
+                        }
+
+                        Item {
+                            id: remoteVideo
+                            property bool hasFrame: false
+                            function clearFrame() {}
+                            anchors.fill: remoteScreenVideo.hasFrame ? null : parent
+                            anchors.right: remoteScreenVideo.hasFrame
+                                           ? parent.right : undefined
+                            anchors.top: remoteScreenVideo.hasFrame
+                                         ? parent.top : undefined
+                            anchors.margins: remoteScreenVideo.hasFrame
+                                               ? units.gu(1) : 0
+                            width: remoteScreenVideo.hasFrame
+                                   ? units.gu(18) : parent.width
+                            height: remoteScreenVideo.hasFrame
+                                    ? width * 4 / 3 : parent.height
+                            z: 2
+                            visible: false
+                        }
+
+                        // Diagnostic isolation: omit per-tile remote-video-cleared Connections.
+
+                        Column {
+                            anchors.left: parent.left
+                            anchors.bottom: parent.bottom
+                            anchors.margins: units.gu(2)
+                            spacing: units.gu(0.25)
+                            visible: remoteVideo.hasFrame ||
+                                     remoteScreenVideo.hasFrame
+                            z: 2
+
+                            Text {
+                                visible: {
+                                    var status = String(modelData.encryptionStatus || "").toLowerCase()
+                                    return status === "decryptionfailed" ||
+                                           status === "encryptionfailed" ||
+                                           status === "internalerror"
+                                }
+                                text: "🔒 Encryption failed"
+                                color: "#FF6B6B"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                                font.bold: true
+                                style: Text.Outline
+                                styleColor: "#80000000"
+                            }
+
+                            Text {
+                                visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
+                                text: "🔒 Waiting for encryption key"
+                                color: "#FFC66D"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                style: Text.Outline
+                                styleColor: "#80000000"
+                            }
+
+                            Text {
+                                font.family: root.themeFontFamily
+                                text: remoteScreenVideo.hasFrame
+                                      ? "Screen shared by " + (modelData.name || modelData.identity || "Participant")
+                                      : (modelData.name || modelData.identity || "Participant")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                                style: Text.Outline
+                                styleColor: (root.themeManager ? root.themeManager.values["call.overlay"] : "#80000000")
+                            }
+                        }
+
+                        Row {
                             anchors.centerIn: parent
-                            text: String(modelData.name || modelData.identity || "Participant")
-                            color: "white"
+                            spacing: units.gu(1)
+                            Text {
+                                text: root.participantInitial(String(modelData.name || modelData.identity || "Participant"))
+                                color: "white"
+                                font.pixelSize: units.gu(4)
+                            }
+                            Column {
+                                Text {
+                                    text: root.participantDisplayName(String(modelData.identity || ""), modelData.name)
+                                    color: "white"
+                                }
+                                Text {
+                                    text: modelData.speaking === true ? "Speaking" : "Connected"
+                                    color: "#A9BAC6"
+                                }
+                            }
                         }
                     }
                 }
