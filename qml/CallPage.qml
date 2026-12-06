@@ -1599,7 +1599,9 @@ Item {
                             height: remoteScreenVideo.hasFrame
                                     ? width * 4 / 3 : parent.height
                             z: 2
-                            backend: root.backend
+                            // Diagnostic isolation: instantiate the native painted item
+                            // without connecting it to the live RTC backend.
+                            backend: null
                             roomId: root.roomId
                             identity: modelData.identity || ""
                             source: "camera"
