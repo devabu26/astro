@@ -618,21 +618,40 @@ Item {
     }
 
     function stopRingback() {
+        console.info("ASTRO_RTC_JOIN_DIAG: stopRingback begin",
+                     "playing:", ringbackAudio.playing, "status:", ringbackAudio.status)
         ringbackRequested = false
         ringbackAudio.stop()
+        console.info("ASTRO_RTC_JOIN_DIAG: stopRingback complete",
+                     "playing:", ringbackAudio.playing)
     }
 
     function playConnectionTone() {
-        if (connectionTonePlayed)
+        console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone begin",
+                     "alreadyPlayed:", connectionTonePlayed,
+                     "ringbackPlaying:", ringbackAudio.playing,
+                     "connectionStatus:", connectionDing.status)
+        if (connectionTonePlayed) {
+            console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone skipped; already played")
             return
+        }
 
         connectionTonePlayed = true
         connectionToneRequested = true
         stopRingback()
+        console.info("ASTRO_RTC_JOIN_DIAG: ringback stop returned",
+                     "connectionStatus:", connectionDing.status)
         if (connectionDing.status === SoundEffect.Ready) {
+            console.info("ASTRO_RTC_JOIN_DIAG: connectionDing.play begin")
             connectionDing.play()
+            console.info("ASTRO_RTC_JOIN_DIAG: connectionDing.play returned",
+                         "playing:", connectionDing.playing)
             connectionToneRequested = false
+        } else {
+            console.info("ASTRO_RTC_JOIN_DIAG: connection tone deferred",
+                         "status:", connectionDing.status)
         }
+        console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone complete")
     }
 
     function startRingback(restartPlayback) {
@@ -1148,12 +1167,20 @@ Item {
 
                     if (event.type === "participant_connected" ||
                             event.type === "participant_active") {
+                        console.info("ASTRO_RTC_JOIN_DIAG: CallPage participant event begin",
+                                     "type:", event.type, "identity:", event.identity,
+                                     "room:", event.room_id, "participantTiles:", root.participants.length)
                         root.remoteAnswered = true
+                        console.info("ASTRO_RTC_JOIN_DIAG: remoteAnswered set")
                         noAnswerTimer.stop()
+                        console.info("ASTRO_RTC_JOIN_DIAG: noAnswerTimer stopped")
                         if (event.type === "participant_connected")
                             root.playConnectionTone()
                         else
                             root.stopRingback()
+                        console.info("ASTRO_RTC_JOIN_DIAG: CallPage participant event complete",
+                                     "identity:", event.identity,
+                                     "participantTiles:", root.participants.length)
                     }
 
                     if (event.type === "track_unsubscribed") {
