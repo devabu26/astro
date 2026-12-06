@@ -22,6 +22,7 @@ class RtcVideoItem : public QQuickPaintedItem
 
 public:
     explicit RtcVideoItem(QQuickItem *parent = nullptr);
+    ~RtcVideoItem() override;
 
     bool hasFrame() const;
     Backend *backend() const { return m_backend; }
@@ -73,4 +74,5 @@ private:
     mutable QMutex m_imageMutex;
     QImage m_image;
     bool m_loggedFirstRemoteFrame = false;
+    bool m_loggedFirstPaint = false;
 };
