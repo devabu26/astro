@@ -1585,10 +1585,8 @@ Item {
                             visible: false
                         }
 
-                        Item {
+                        RtcVideoItem {
                             id: remoteVideo
-                            property bool hasFrame: false
-                            function clearFrame() {}
                             anchors.fill: remoteScreenVideo.hasFrame ? null : parent
                             anchors.right: remoteScreenVideo.hasFrame
                                            ? parent.right : undefined
@@ -1601,7 +1599,11 @@ Item {
                             height: remoteScreenVideo.hasFrame
                                     ? width * 4 / 3 : parent.height
                             z: 2
-                            visible: false
+                            backend: root.backend
+                            roomId: root.roomId
+                            identity: modelData.identity || ""
+                            source: "camera"
+                            visible: hasFrame
                         }
 
                         Connections {
