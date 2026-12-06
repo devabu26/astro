@@ -2133,6 +2133,10 @@ impl MatrixClientManager {
             }
         }
 
+        // Capture diagnostic counts before consuming the task vectors below.
+        let diagnostic_video_task_count = tasks_to_add.len();
+        let diagnostic_audio_task_count = audio_tasks_to_add.len();
+
         for (key, task) in tasks_to_add {
             if let Some(previous) = self.rtc_remote_video_tasks.insert(key, task) {
                 previous.abort();
@@ -2186,7 +2190,7 @@ impl MatrixClientManager {
             .map(str::to_owned)
             .collect();
         if !diagnostic_events.is_empty() {
-            eprintln!("ASTRO_RTC_JOIN_DIAG: Rust poll returning events; count={}, types={:?}, pending_video_tasks={}, pending_audio_tasks={}", diagnostic_events.len(), diagnostic_events, tasks_to_add.len(), audio_tasks_to_add.len());
+            eprintln!("ASTRO_RTC_JOIN_DIAG: Rust poll returning events; count={}, types={:?}, pending_video_tasks={}, pending_audio_tasks={}", diagnostic_events.len(), diagnostic_events, diagnostic_video_task_count, diagnostic_audio_task_count);
         }
         serde_json::json!({ "events": updates }).to_string()
     }
