@@ -1096,7 +1096,10 @@ void StorageWorker::pollRoomTimelineUpdates()
         }
 
         if (rtcAudioResult != QStringLiteral("{\"events\":[]}")) {
+            qInfo() << "ASTRO_RTC_JOIN_DIAG: C++ emitting LiveKit events"
+                    << "jsonBytes:" << rtcAudioResult.size();
             emit matrixRtcAudioEventsUpdated(rtcAudioResult);
+            qInfo() << "ASTRO_RTC_JOIN_DIAG: C++ LiveKit event signal returned";
         }
     }
 
