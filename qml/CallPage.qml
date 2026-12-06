@@ -1587,25 +1587,18 @@ Item {
 
                         RtcVideoItem {
                             id: remoteVideo
-                            anchors.fill: remoteScreenVideo.hasFrame ? null : parent
-                            anchors.right: remoteScreenVideo.hasFrame
-                                           ? parent.right : undefined
-                            anchors.top: remoteScreenVideo.hasFrame
-                                         ? parent.top : undefined
-                            anchors.margins: remoteScreenVideo.hasFrame
-                                               ? units.gu(1) : 0
-                            width: remoteScreenVideo.hasFrame
-                                   ? units.gu(18) : parent.width
-                            height: remoteScreenVideo.hasFrame
-                                    ? width * 4 / 3 : parent.height
+                            // Keep the native item instantiated but out of the
+                            // scene graph's drawable area for this isolation run.
+                            width: 0
+                            height: 0
+                            x: 0
+                            y: 0
                             z: 2
-                            // Diagnostic isolation: instantiate the native painted item
-                            // without connecting it to the live RTC backend.
                             backend: null
                             roomId: root.roomId
                             identity: modelData.identity || ""
                             source: "camera"
-                            visible: hasFrame
+                            visible: false
                         }
 
                         Connections {
