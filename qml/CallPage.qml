@@ -1543,7 +1543,11 @@ Item {
                 spacing: units.gu(1)
 
                 Repeater {
-                    model: root.participants
+                    // Diagnostic isolation: preserve participant state updates
+                    // but do not instantiate remote native video delegates.
+                    // If the join crash persists, the cause is earlier than
+                    // RtcVideoItem creation (RTC event delivery / state update).
+                    model: []
 
                     delegate: Rectangle {
                         width: root.participants.length === 1
