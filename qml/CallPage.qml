@@ -1543,11 +1543,9 @@ Item {
                 spacing: units.gu(1)
 
                 Repeater {
-                    // Diagnostic isolation: preserve participant state updates
-                    // but do not instantiate remote native video delegates.
-                    // If the join crash persists, the cause is earlier than
-                    // RtcVideoItem creation (RTC event delivery / state update).
-                    model: []
+                    // Diagnostic isolation: retain participant tile delegates
+                    // while replacing their native video items with inert QML Items.
+                    model: root.participants
 
                     delegate: Rectangle {
                         width: root.participants.length === 1
@@ -1576,19 +1574,19 @@ Item {
                                         ? units.gu(0.2) : 0)
                         border.color: (root.themeManager ? root.themeManager.values["call.video_border"] : "#65D69B")
 
-                        RtcVideoItem {
+                        Item {
                             id: remoteScreenVideo
+                            property bool hasFrame: false
+                            function clearFrame() {}
                             anchors.fill: parent
                             z: 1
-                            backend: root.backend
-                            roomId: root.roomId
-                            identity: modelData.identity || ""
-                            source: "screenshare"
-                            visible: hasFrame
+                            visible: false
                         }
 
-                        RtcVideoItem {
+                        Item {
                             id: remoteVideo
+                            property bool hasFrame: false
+                            function clearFrame() {}
                             anchors.fill: remoteScreenVideo.hasFrame ? null : parent
                             anchors.right: remoteScreenVideo.hasFrame
                                            ? parent.right : undefined
@@ -1601,11 +1599,7 @@ Item {
                             height: remoteScreenVideo.hasFrame
                                     ? width * 4 / 3 : parent.height
                             z: 2
-                            backend: root.backend
-                            roomId: root.roomId
-                            identity: modelData.identity || ""
-                            source: "camera"
-                            visible: hasFrame
+                            visible: false
                         }
 
                         Connections {
