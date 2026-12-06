@@ -21,8 +21,15 @@ inline int clampByte(int value)
 RtcVideoItem::RtcVideoItem(QQuickItem *parent)
     : QQuickPaintedItem(parent)
 {
+    qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem constructed" << this << "parent:" << parent;
     setAntialiasing(false);
     setOpaquePainting(false);
+}
+
+RtcVideoItem::~RtcVideoItem()
+{
+    qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem destroyed" << this
+            << "room:" << m_roomId << "identity:" << m_identity << "source:" << m_source;
 }
 
 bool RtcVideoItem::hasFrame() const
@@ -62,6 +69,9 @@ void RtcVideoItem::setSource(const QString &source)
 
 void RtcVideoItem::setBackend(Backend *backend)
 {
+    qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem setBackend begin" << this
+            << "old:" << m_backend << "new:" << backend
+            << "room:" << m_roomId << "identity:" << m_identity << "source:" << m_source;
     if (m_backend == backend) {
         return;
     }
@@ -89,6 +99,7 @@ void RtcVideoItem::setBackend(Backend *backend)
     }
 
     emit backendChanged();
+    qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem setBackend complete" << this << "backend:" << m_backend;
 }
 
 void RtcVideoItem::receiveLocalFrame(
@@ -213,6 +224,12 @@ void RtcVideoItem::clearFrame()
 
 void RtcVideoItem::paint(QPainter *painter)
 {
+    const bool logFirstPaint = !m_loggedFirstPaint;
+    if (logFirstPaint) {
+        m_loggedFirstPaint = true;
+        qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem first paint begin" << this
+                << "room:" << m_roomId << "identity:" << m_identity << "source:" << m_source;
+    }
     QImage image;
     {
         QMutexLocker locker(&m_imageMutex);
@@ -241,4 +258,7 @@ void RtcVideoItem::paint(QPainter *painter)
 
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter->drawImage(target, image);
+    if (logFirstPaint)
+        qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem first paint completed" << this
+                << "image:" << image.size() << "target:" << target;
 }
