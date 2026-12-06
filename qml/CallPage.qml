@@ -1602,7 +1602,27 @@ Item {
                             visible: false
                         }
 
-                        // Diagnostic isolation: omit per-tile remote-video-cleared Connections.
+                        // Keep the delegate-local cleanup connection isolated from avatar loading.
+                        Connections {
+                            target: root
+                            onRemoteVideoCleared: {
+                                if (identity !== modelData.identity)
+                                    return
+
+                                if (source === "camera") {
+                                    Qt.callLater(function() {
+                                        if (remoteVideo)
+                                            remoteVideo.clearFrame()
+                                    })
+                                } else if (source === "screenshare") {
+                                    Qt.callLater(function() {
+                                        if (remoteScreenVideo)
+                                            remoteScreenVideo.clearFrame()
+                                    })
+                                }
+                            }
+                        }
+
 
                         Column {
                             anchors.left: parent.left
