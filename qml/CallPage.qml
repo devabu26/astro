@@ -1674,19 +1674,132 @@ Item {
                         Row {
                             anchors.centerIn: parent
                             spacing: units.gu(1)
-                            Text {
-                                text: root.participantInitial(String(modelData.name || modelData.identity || "Participant"))
-                                color: "white"
-                                font.pixelSize: units.gu(4)
+                            visible: !remoteVideo.hasFrame &&
+                                     !remoteScreenVideo.hasFrame
+
+                            // Give a lone participant a proper call-stage
+                            // portrait instead of the small multi-party avatar.
+                            // Keep it proportional on different device sizes.
+                            property real avatarSize:
+                                root.participants.length === 1
+                                ? Math.min(
+                                      Math.min(parent.width, parent.height) * 0.44,
+                                      units.gu(32)
+                                  )
+                                : units.gu(8)
+
+                            property string participantIdentity:
+                                String(modelData.identity || "")
+                            property string participantMxc:
+                                root.participantAvatarMxc(participantIdentity)
+
+                            Component.onCompleted: {
+                                root.requestParticipantAvatar(
+                                    participantIdentity, participantMxc
+                                )
                             }
-                            Column {
+
+                            onParticipantMxcChanged: {
+                                root.requestParticipantAvatar(
+                                    participantIdentity, participantMxc
+                                )
+                            }
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.avatarSize
+                                height: parent.avatarSize
+                                radius: width / 2
+                                color: (root.themeManager ? root.themeManager.values["call.action_background"] : "#426B8A")
+                                clip: true
+
                                 Text {
-                                    text: root.participantDisplayName(String(modelData.identity || ""), modelData.name)
-                                    color: "white"
+
+                                    font.family: root.themeFontFamily
+                                    anchors.centerIn: parent
+                                    text: root.participantInitial(
+                                            root.participantDisplayName(
+                                                parent.parent.participantIdentity,
+                                                modelData.name
+                                            )
+                                        )
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                    font.pixelSize: parent.parent.avatarSize * 0.38
+                                    font.bold: true
+                                    visible: !participantAvatarMask.visible
                                 }
+
+                                Image {
+                                    id: participantAvatarImage
+                                    anchors.fill: parent
+                                    source: root.participantAvatarCache[
+                                        parent.parent.participantIdentity
+                                    ] || ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                }
+
+                                OpacityMask {
+                                    id: participantAvatarMask
+                                    anchors.fill: parent
+                                    source: participantAvatarImage
+                                    maskSource: Rectangle {
+                                        width: participantAvatarMask.width
+                                        height: participantAvatarMask.height
+                                        radius: width / 2
+                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                    }
+                                    cached: true
+                                    visible: participantAvatarImage.status === Image.Ready
+                                }
+                            }
+
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: units.gu(0.5)
+
                                 Text {
-                                    text: modelData.speaking === true ? "Speaking" : "Connected"
-                                    color: "#A9BAC6"
+                                    visible: {
+                                        var status = String(modelData.encryptionStatus || "").toLowerCase()
+                                        return status === "decryptionfailed" ||
+                                               status === "encryptionfailed" ||
+                                               status === "internalerror"
+                                    }
+                                    text: "🔒 Encryption failed"
+                                    color: root.themeColor("call.danger_bright", "#FF6B6B")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
+                                    text: "🔒 Waiting for encryption key"
+                                    color: root.themeColor("call.warning_bright", "#FFC66D")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                }
+
+                                Text {
+
+                                    font.family: root.themeFontFamily
+                                    text: root.participantDisplayName(
+                                        parent.parent.participantIdentity,
+                                        modelData.name
+                                    )
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                    font.pixelSize: units.gu(2 * root.themeTextScale)
+                                }
+
+                                Text {
+
+                                    font.family: root.themeFontFamily
+                                    text: modelData.speaking === true
+                                        ? "Speaking" : "Connected"
+                                    color: modelData.speaking === true
+                                        ? (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8DE0AD") : (root.themeManager ? root.themeManager.values["call.muted_text"] : "#A9BAC6")
+                                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
                                 }
                             }
                         }
