@@ -1574,19 +1574,19 @@ Item {
                                         ? units.gu(0.2) : 0)
                         border.color: (root.themeManager ? root.themeManager.values["call.video_border"] : "#65D69B")
 
-                        Item {
+                        RtcVideoItem {
                             id: remoteScreenVideo
-                            property bool hasFrame: false
-                            function clearFrame() {}
                             anchors.fill: parent
                             z: 1
-                            visible: false
+                            backend: root.backend
+                            roomId: root.roomId
+                            identity: modelData.identity || ""
+                            source: "screenshare"
+                            visible: hasFrame
                         }
 
-                        Item {
+                        RtcVideoItem {
                             id: remoteVideo
-                            property bool hasFrame: false
-                            function clearFrame() {}
                             anchors.fill: remoteScreenVideo.hasFrame ? null : parent
                             anchors.right: remoteScreenVideo.hasFrame
                                            ? parent.right : undefined
@@ -1599,7 +1599,11 @@ Item {
                             height: remoteScreenVideo.hasFrame
                                     ? width * 4 / 3 : parent.height
                             z: 2
-                            visible: false
+                            backend: root.backend
+                            roomId: root.roomId
+                            identity: modelData.identity || ""
+                            source: "camera"
+                            visible: hasFrame
                         }
 
                         // Keep the delegate-local cleanup connection isolated from avatar loading.
