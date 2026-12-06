@@ -741,6 +741,11 @@ function loadRooms(json, finished) {
 
                     if (event.type === "participant_connected" ||
                             event.type === "participant_active") {
+                        console.info("ASTRO_RTC_JOIN_DIAG: ChatPage participant event begin",
+                                     "type:", event.type, "room:", eventRoomId,
+                                     "identity:", event.identity,
+                                     "existingCount:", participants.length,
+                                     "existingIndex:", participantIndex)
                         var pendingEncryptionStatus = ""
                         for (var pendingIndex = 0;
                              pendingIndex < state.pendingEncryptionStates.length;
@@ -772,6 +777,12 @@ function loadRooms(json, finished) {
                             participants[participantIndex] = participant
                         else
                             participants.push(participant)
+
+                        console.info("ASTRO_RTC_JOIN_DIAG: ChatPage participant event applied",
+                                     "identity:", participant.identity,
+                                     "newCount:", participants.length,
+                                     "hasTrack:", participant.hasTrack,
+                                     "encryptionStatus:", participant.encryptionStatus)
 
                     } else if (event.type === "participant_disconnected") {
                         if (participantIndex >= 0)
@@ -879,8 +890,13 @@ function loadRooms(json, finished) {
                     }
                 }
 
-                if (events.length > 0)
+                if (events.length > 0) {
+                    console.info("ASTRO_RTC_JOIN_DIAG: ChatPage publishing RTC state",
+                                 "eventCount:", events.length,
+                                 "roomCount:", Object.keys(updatedStates).length)
                     root.rtcAudioStatesByRoom = updatedStates
+                    console.info("ASTRO_RTC_JOIN_DIAG: ChatPage RTC state published")
+                }
 
             } catch (error) {
                 console.warn(
