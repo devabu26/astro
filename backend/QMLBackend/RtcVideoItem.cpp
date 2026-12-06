@@ -224,12 +224,6 @@ void RtcVideoItem::clearFrame()
 
 void RtcVideoItem::paint(QPainter *painter)
 {
-    const bool logFirstPaint = !m_loggedFirstPaint;
-    if (logFirstPaint) {
-        m_loggedFirstPaint = true;
-        qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem first paint begin" << this
-                << "room:" << m_roomId << "identity:" << m_identity << "source:" << m_source;
-    }
     QImage image;
     {
         QMutexLocker locker(&m_imageMutex);
@@ -244,6 +238,12 @@ void RtcVideoItem::paint(QPainter *painter)
     const QSizeF targetSize = boundingRect().size();
     if (sourceSize.isEmpty() || targetSize.isEmpty()) {
         return;
+    }
+
+    const bool logFirstPaint = !m_loggedFirstPaint;
+    if (logFirstPaint) {
+        qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem first paint begin" << this
+                << "room:" << m_roomId << "identity:" << m_identity << "source:" << m_source;
     }
 
     QSizeF fitted = sourceSize;
