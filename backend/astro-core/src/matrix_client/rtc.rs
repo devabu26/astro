@@ -1704,6 +1704,7 @@ impl MatrixClientManager {
                 let update = match event {
                     RoomEvent::ParticipantConnected(participant) => {
                         let participant_identity = participant.identity().to_string();
+                        eprintln!("ASTRO_RTC_JOIN_DIAG: Rust ParticipantConnected begin; room={}, identity={}, sid={}", room_id, participant_identity, participant.sid());
                         let matching_installed_keys = session.e2ee_installed_keys.keys()
                             .filter(|(identity, _)| identity == &participant_identity)
                             .map(|(_, index)| index.to_string())
@@ -1721,7 +1722,7 @@ impl MatrixClientManager {
                             name = %participant.name(),
                             "LiveKit remote participant connected"
                         );
-                        Some(serde_json::json!({
+                        let event = serde_json::json!({
                             "room_id": room_id,
                             "type": "participant_connected",
                             "identity": participant.identity().to_string(),
@@ -1729,7 +1730,9 @@ impl MatrixClientManager {
                             "metadata": participant.metadata(),
                             "speaking": participant.is_speaking(),
                             "audio_level": participant.audio_level()
-                        }))
+                        });
+                        eprintln!("ASTRO_RTC_JOIN_DIAG: Rust ParticipantConnected event serialized; room={}, identity={}", room_id, participant_identity);
+                        Some(event)
                     }
                     RoomEvent::ParticipantActive(participant) => {
                         tracing::info!(
@@ -1915,7 +1918,9 @@ impl MatrixClientManager {
                             let task_key = key.clone();
                             let task_room_id = room_id.clone();
                             let task_identity = identity.clone();
+                            eprintln!("ASTRO_RTC_JOIN_DIAG: before NativeAudioStream::new; room={}, identity={}, track={}", room_id, identity, track_sid);
                             let mut stream = NativeAudioStream::new(audio_track.rtc_track(), 48_000, 2);
+                            eprintln!("ASTRO_RTC_JOIN_DIAG: after NativeAudioStream::new; room={}, identity={}, track={}", room_id, identity, track_sid);
                             let task_audio_queue = Arc::clone(&audio_frame_queue);
                             let task = runtime.spawn(async move {
                                 let mut logged_first_frame = false;
@@ -1961,6 +1966,7 @@ impl MatrixClientManager {
                                     "LiveKit remote audio stream ended"
                                 );
                             });
+                            eprintln!("ASTRO_RTC_JOIN_DIAG: remote audio stream task spawned; room={}, identity={}, track={}", room_id, identity, track_sid);
                             audio_tasks_to_add.push((key, task.abort_handle()));
                         }
                         if let RemoteTrack::Video(video_track) = track {
@@ -1984,7 +1990,9 @@ impl MatrixClientManager {
                                 let task_room_id = room_id.clone();
                                 let task_identity = identity.clone();
                                 let task_source = track_source.to_string();
+                                eprintln!("ASTRO_RTC_JOIN_DIAG: before NativeVideoStream::new; room={}, identity={}, track={}, source={}", room_id, identity, track_sid, track_source);
                                 let mut stream = NativeVideoStream::new(video_track.rtc_track());
+                                eprintln!("ASTRO_RTC_JOIN_DIAG: after NativeVideoStream::new; room={}, identity={}, track={}, source={}", room_id, identity, track_sid, track_source);
                                 let task_frame_queue = Arc::clone(&frame_queue);
                                 let task = runtime.spawn(async move {
                                     let mut logged_first_frame = false;
@@ -2044,6 +2052,7 @@ impl MatrixClientManager {
                                         }
                                     }
                                 });
+                                eprintln!("ASTRO_RTC_JOIN_DIAG: remote video stream task spawned; room={}, identity={}, track={}, source={}", room_id, identity, track_sid, track_source);
                                 tasks_to_add.push((key, task.abort_handle()));
                             }
                         }
@@ -2171,6 +2180,14 @@ impl MatrixClientManager {
             }
         }
 
+        let diagnostic_events: Vec<String> = updates.iter()
+            .filter_map(|event| event.get("type").and_then(|value| value.as_str()))
+            .filter(|event_type| *event_type != "local_audio_level")
+            .map(str::to_owned)
+            .collect();
+        if !diagnostic_events.is_empty() {
+            eprintln!("ASTRO_RTC_JOIN_DIAG: Rust poll returning events; count={}, types={:?}, pending_video_tasks={}, pending_audio_tasks={}", diagnostic_events.len(), diagnostic_events, tasks_to_add.len(), audio_tasks_to_add.len());
+        }
         serde_json::json!({ "events": updates }).to_string()
     }
 
