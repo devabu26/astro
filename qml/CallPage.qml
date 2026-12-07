@@ -31,8 +31,7 @@ Item {
     property var participantAvatarCache: ({})
     property var participantAvatarCacheUris: ({})
     property var participantAvatarRequests: ({})
-    // Bound native-painted surfaces to keep group calls stable on mobile.
-    property int remoteVideoRendererLimit: 4
+    // Remote video renderers are created only for tiles inside the visible call stage.
 
 
     property string pendingOperation: ""
@@ -1535,18 +1534,31 @@ Item {
                 }
             }
 
-            // Participant tiles
-            Grid {
+            // Keep the participant list scrollable for larger group calls.
+            // Only tiles intersecting the viewport create native video renderers;
+            // scrolling therefore does not create an unbounded set of surfaces.
+            Flickable {
+                id: participantFlickable
                 anchors.fill: parent
-                anchors.margins: root.participants.length === 1
-                                ? 0 : units.gu(2)
+                contentWidth: width
+                contentHeight: participantGrid.height
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
 
-                columns: root.participants.length === 1
-                        ? 1 : (width >= units.gu(65) ? 3 : 2)
+                Grid {
+                    id: participantGrid
+                    width: participantFlickable.width
+                    anchors.margins: root.participants.length === 1
+                                    ? 0 : units.gu(2)
+                    x: anchors.margins
+                    y: anchors.margins
+                    columns: root.participants.length === 1
+                            ? 1 : (width >= units.gu(65) ? 3 : 2)
+                    spacing: units.gu(1)
+                    height: childrenRect.height
 
-                spacing: units.gu(1)
-
-                Repeater {
+                    Repeater {
                     // Diagnostic isolation: retain participant tile delegates
                     // while replacing their native video items with inert QML Items.
                     model: root.participants
@@ -1562,11 +1574,10 @@ Item {
                                 (parent.columns - 1) * units.gu(1)) /
                                 parent.columns
                         height: root.participants.length === 1
-                                ? parent.height
-                                : Math.max(units.gu(12),
-                                    (parent.height -
-                                     (Math.ceil(root.participants.length / parent.columns) - 1) * parent.spacing) /
-                                     Math.ceil(root.participants.length / parent.columns))
+                                ? participantFlickable.height - 2 * participantGrid.anchors.margins
+                                : Math.max(units.gu(14),
+                                    Math.min(participantFlickable.height * 0.48,
+                                             width * 0.72))
                         radius: root.participants.length === 1
                                 ? 0 : units.gu(1)
                         clip: true
@@ -1580,12 +1591,15 @@ Item {
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
                         // Give each visible participant an independently filtered
-                        // renderer, while bounding the number of native-painted items
-                        // to avoid the unstable unbounded Repeater lifecycle seen before.
+                        // renderer. The enclosing Flickable activates only viewport tiles.
                         Loader {
                             id: remoteVideoLoader
                             anchors.fill: parent
-                            active: index < root.remoteVideoRendererLimit && root.callActive
+                            // Activate only while this tile intersects the viewport.
+                            // The renderer is destroyed when scrolled well out of view.
+                            active: root.callActive &&
+                                    y + height > participantFlickable.contentY &&
+                                    y < participantFlickable.contentY + participantFlickable.height
                             visible: status === Loader.Ready
                             sourceComponent: Component {
                                 RtcVideoItem {
@@ -1738,6 +1752,7 @@ Item {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
