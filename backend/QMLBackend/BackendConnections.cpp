@@ -1023,16 +1023,16 @@ Backend::Backend(QObject *parent)
                     ).filePath(QStringLiteral("automatic-storage-unlock.key"));
                     QSaveFile keyFile(keyPath);
                     if (keyFile.open(QIODevice::WriteOnly)) {
-                        keyFile.setPermissions(
+                        const bool ownerOnly = keyFile.setPermissions(
                             QFileDevice::ReadOwner | QFileDevice::WriteOwner
                         );
                         const QByteArray encoded = m_pendingStoragePassphrase.toUtf8();
-                        if (keyFile.write(encoded) == encoded.size()) {
+                        if (ownerOnly && keyFile.write(encoded) == encoded.size()) {
                             if (!keyFile.commit())
                                 qWarning() << "ASTRO_STORAGE: Could not commit startup key";
                         } else {
                             keyFile.cancelWriting();
-                            qWarning() << "ASTRO_STORAGE: Could not write startup key";
+                            qWarning() << "ASTRO_STORAGE: Could not write owner-only startup key";
                         }
                     } else {
                         qWarning() << "ASTRO_STORAGE: Could not open startup key file";
