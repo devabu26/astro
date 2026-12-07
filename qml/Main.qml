@@ -1100,6 +1100,13 @@ MainView {
         }
     }
 
+    Component.onCompleted: {
+        Qt.callLater(function() {
+            if (astroBackend && !astroBackend.requireStoragePasswordAtStartup)
+                astroBackend.tryAutomaticStorageUnlock()
+        })
+    }
+
     DeviceVerificationDialog {
         id: verificationDialog
         themeManager: astroThemeManager
