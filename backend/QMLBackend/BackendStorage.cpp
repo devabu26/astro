@@ -11,6 +11,7 @@
 #include <QFile>
 #include <QSaveFile>
 #include <QSettings>
+#include <QDateTime>
 
 #ifdef __linux__
 #include <fcntl.h>
@@ -192,6 +193,93 @@ bool Backend::tryAutomaticStorageUnlock()
 
     openStorage(passphrase);
     return m_storageOperationInProgress;
+}
+
+bool Backend::storagePinConfigured() const
+{
+    const QString path = QDir(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+    ).filePath(QStringLiteral("storage-pin.json"));
+    return QFileInfo::exists(path);
+}
+
+void Backend::setStoragePin(const QString &currentPassphrase, const QString &pin)
+{
+    if (!m_storageReady || m_storageOperationInProgress) {
+        emit storagePinOperationFinished(false,
+            QStringLiteral("Unlock Astro storage before changing its PIN"));
+        return;
+    }
+    if (pin.size() < 6 || pin.size() > 64) {
+        emit storagePinOperationFinished(false,
+            QStringLiteral("PINs must contain at least six digits"));
+        return;
+    }
+    for (const QChar digit : pin) {
+        if (!digit.isDigit() || digit.unicode() > 0x7f) {
+            emit storagePinOperationFinished(false,
+                QStringLiteral("PINs must contain digits only"));
+            return;
+        }
+    }
+    QMetaObject::invokeMethod(m_storageWorker, [this, currentPassphrase, pin]() {
+        m_storageWorker->createStoragePin(currentPassphrase, pin);
+    }, Qt::QueuedConnection);
+}
+
+void Backend::removeStoragePin(const QString &currentPassphrase)
+{
+    if (!m_storageReady || m_storageOperationInProgress) {
+        emit storagePinOperationFinished(false,
+            QStringLiteral("Unlock Astro storage before changing its PIN"));
+        return;
+    }
+    QMetaObject::invokeMethod(m_storageWorker, [this, currentPassphrase]() {
+        m_storageWorker->removeStoragePin(currentPassphrase);
+    }, Qt::QueuedConnection);
+}
+
+void Backend::openStorageWithPin(const QString &pin)
+{
+    if (!automaticStorageUnlockAvailable() || !hasExistingStorage()
+        || m_storageReady || m_storageOperationInProgress) {
+        emit storageStatusChanged(QStringLiteral("PIN unlock is unavailable"));
+        return;
+    }
+
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    QSettings settings(QDir(configPath).filePath(QStringLiteral("privacy.ini")),
+                       QSettings::IniFormat);
+    const qint64 now = QDateTime::currentSecsSinceEpoch();
+    const qint64 blockedUntil = settings.value(
+        QStringLiteral("storage/pinBlockedUntil"), 0).toLongLong();
+    if (blockedUntil > now) {
+        emit storageStatusChanged(QStringLiteral("PIN unlock is temporarily locked. Try again later or use your storage password."));
+        return;
+    }
+
+    QFile file(QDir(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+    ).filePath(QStringLiteral("storage-pin.json")));
+    if (!file.open(QIODevice::ReadOnly)) {
+        emit storageStatusChanged(QStringLiteral("No storage PIN is configured"));
+        return;
+    }
+    const QByteArray encoded = file.readAll();
+    file.close();
+    if (encoded.isEmpty() || encoded.size() > 16 * 1024) {
+        emit storageStatusChanged(QStringLiteral("The saved PIN credential is invalid"));
+        return;
+    }
+
+    m_storageOperationInProgress = true;
+    emit storageStatusChanged(QStringLiteral("Unlocking encrypted storage with PIN..."));
+    const QString envelope = QString::fromUtf8(encoded);
+    QMetaObject::invokeMethod(m_storageWorker,
+        [this, pin, envelope]() {
+            m_storageWorker->openStorageWithPin(pin, envelope, m_onlySendToVerifiedUsers);
+        }, Qt::QueuedConnection);
 }
 
 // =============================================================
