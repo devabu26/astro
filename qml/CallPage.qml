@@ -31,6 +31,8 @@ Item {
     property var participantAvatarCache: ({})
     property var participantAvatarCacheUris: ({})
     property var participantAvatarRequests: ({})
+    // Bound native-painted surfaces to keep group calls stable on mobile.
+    property int remoteVideoRendererLimit: 4
 
 
     property string pendingOperation: ""
@@ -1560,7 +1562,11 @@ Item {
                                 (parent.columns - 1) * units.gu(1)) /
                                 parent.columns
                         height: root.participants.length === 1
-                                ? parent.height : units.gu(10)
+                                ? parent.height
+                                : Math.max(units.gu(12),
+                                    (parent.height -
+                                     (Math.ceil(root.participants.length / parent.columns) - 1) * parent.spacing) /
+                                     Math.ceil(root.participants.length / parent.columns))
                         radius: root.participants.length === 1
                                 ? 0 : units.gu(1)
                         clip: true
@@ -1573,15 +1579,13 @@ Item {
                                         ? units.gu(0.2) : 0)
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
-                        // Keep exactly one native remote video renderer alive.
-                        // Creating a QQuickPaintedItem in every Repeater delegate
-                        // previously triggered unstable native-item lifecycles as
-                        // participants joined. The first remote participant owns
-                        // the single renderer; other tiles retain their avatars.
+                        // Give each visible participant an independently filtered
+                        // renderer, while bounding the number of native-painted items
+                        // to avoid the unstable unbounded Repeater lifecycle seen before.
                         Loader {
                             id: remoteVideoLoader
                             anchors.fill: parent
-                            active: index === 0 && root.callActive
+                            active: index < root.remoteVideoRendererLimit && root.callActive
                             visible: status === Loader.Ready
                             sourceComponent: Component {
                                 RtcVideoItem {
@@ -1623,12 +1627,14 @@ Item {
                             }
                         }
 
-                        // Stage 2: restore participant avatar lookup and
-                        // image presentation only. Native video, cleanup
-                        // connections and encryption overlays remain disabled.
+                        // Participant avatar and identity remain visible until
+                        // that participant's own video renderer has a decoded frame.
                         Row {
                             anchors.centerIn: parent
                             spacing: units.gu(1)
+                            // Video takes over the tile once its first frame arrives.
+                            visible: !remoteVideoLoader.item ||
+                                     remoteVideoLoader.item.hasFrame !== true
 
                             property real avatarSize: root.participants.length === 1
                                 ? Math.min(Math.min(parent.width, parent.height) * 0.44,
@@ -1690,8 +1696,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: units.gu(0.5)
 
-                                // Stage 3: restore encryption-state labels.
-                                // Keep video items and cleanup Connections absent.
+                                // Encryption-state labels are shown with the
+                                // avatar fallback, never over a live video frame.
                                 Text {
                                     visible: {
                                         var status = String(modelData.encryptionStatus || "").toLowerCase()
