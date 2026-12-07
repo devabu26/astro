@@ -1235,14 +1235,17 @@ Item {
             radius: units.gu(0.8)
         }
 
-        // Diagnostic isolation: remove the local-preview QQuickPaintedItem
-        // while leaving the remote participant item isolated separately.
-        // This determines whether the second native video item/backend
-        // connection is involved in the participant-join crash.
-        Item {
-            id: localCameraPreviewItem
+        // Render the local camera stream in the existing draggable preview.
+        // Keep this item here (rather than creating a second preview container)
+        // so the established geometry, drag handling and unique IDs are reused.
+        RtcVideoItem {
+            id: localCameraPreviewVideo
             anchors.fill: parent
-            visible: false
+            backend: root.backend
+            roomId: root.roomId
+            identity: ""
+            source: "camera"
+            visible: true
         }
 
         // Drag and flick the local camera preview within the call page.
