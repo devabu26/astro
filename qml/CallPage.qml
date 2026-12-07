@@ -251,6 +251,8 @@ Item {
     }
 
     onRoomIdChanged: {
+        recentSpeakerIdentities = []
+        displayModeMenuVisible = false
         localAudioLevel = 0
         localSpeaking = false
         participantAvatarCache = ({})
@@ -2170,7 +2172,7 @@ Item {
         z: 1100
         visible: root.displayModeMenuVisible
         width: Math.min(root.width - units.gu(4), units.gu(34))
-        height: displayModeColumn.height + units.gu(2)
+        height: units.gu(24)
         radius: units.gu(1)
         color: root.themeColor("call.surface_raised", "#172530")
         border.color: root.themeColor("call.border", "#60798C")
