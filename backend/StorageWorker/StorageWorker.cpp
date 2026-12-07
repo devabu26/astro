@@ -229,7 +229,7 @@ void StorageWorker::openStorageWithPin(
         const QString message = error ? QString::fromUtf8(error)
             : QStringLiteral("Incorrect PIN or damaged PIN credential");
         if (recovered)
-            astro_string_free(recovered);
+            astro_storage_pin_secret_free(recovered);
         if (error)
             astro_string_free(error);
         emit storagePinUnlockFailed(message);
