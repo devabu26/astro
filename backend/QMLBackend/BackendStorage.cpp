@@ -235,6 +235,7 @@ void Backend::removeStoragePin(const QString &currentPassphrase)
             QStringLiteral("Unlock Astro storage before changing its PIN"));
         return;
     }
+    m_pendingStoragePassphrase = currentPassphrase;
     QMetaObject::invokeMethod(m_storageWorker, [this, currentPassphrase]() {
         m_storageWorker->removeStoragePin(currentPassphrase);
     }, Qt::QueuedConnection);
