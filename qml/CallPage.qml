@@ -32,7 +32,10 @@ Item {
     property var participantAvatarCacheUris: ({})
     property var participantAvatarRequests: ({})
     // Remote video renderers are created only for tiles inside the visible call stage.
-
+    property string displayMode: "grid"
+    property bool displayModeMenuVisible: false
+    property bool showLocalCamera: true
+    property var recentSpeakerIdentities: []
 
     property string pendingOperation: ""
     property string actionError: ""
@@ -70,6 +73,47 @@ Item {
 
     readonly property bool callActive:
         audioState.active === true || audioStarted
+
+    function participantDisplayList() {
+        var source = participants || []
+        if (displayMode !== "activeSpeaker" || source.length <= 4)
+            return source
+        var ordered = []
+        var seen = ({})
+        for (var h = 0; h < recentSpeakerIdentities.length; ++h) {
+            var identity = String(recentSpeakerIdentities[h] || "")
+            for (var p = 0; p < source.length; ++p) {
+                if (String(source[p].identity || "") === identity && !seen[identity]) {
+                    ordered.push(source[p]); seen[identity] = true; break
+                }
+            }
+            if (ordered.length >= 4) break
+        }
+        for (var i = 0; i < source.length && ordered.length < 4; ++i) {
+            var fallbackIdentity = String(source[i].identity || "")
+            if (!seen[fallbackIdentity]) { ordered.push(source[i]); seen[fallbackIdentity] = true }
+        }
+        return ordered
+    }
+
+    function recordRecentSpeakers() {
+        if (displayMode !== "activeSpeaker" || !callActive) return
+        var next = recentSpeakerIdentities.slice(0)
+        for (var i = 0; i < participants.length; ++i) {
+            var participant = participants[i]
+            if (!participant || participant.speaking !== true) continue
+            var identity = String(participant.identity || "")
+            if (!identity) continue
+            var existing = next.indexOf(identity)
+            if (existing >= 0) next.splice(existing, 1)
+            next.unshift(identity)
+        }
+        var activeIdentities = ({})
+        for (var p = 0; p < participants.length; ++p)
+            activeIdentities[String(participants[p].identity || "")] = true
+        next = next.filter(function(identity) { return activeIdentities[identity] === true })
+        if (next.join("|") !== recentSpeakerIdentities.join("|")) recentSpeakerIdentities = next
+    }
 
     // Theme files are user-editable and older themes may not define every
     // call-specific colour. Never pass an undefined value to Qt's QColor
@@ -1226,7 +1270,7 @@ Item {
         y: units.gu(10)
         width: units.gu(20)
         height: width * 4 / 3
-        visible: root.videoStarted
+        visible: root.videoStarted && root.showLocalCamera
 
         Rectangle {
             anchors.fill: parent
@@ -1427,6 +1471,26 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.8)
 
+                    Rectangle {
+                        width: units.gu(7)
+                        height: units.gu(5)
+                        radius: units.gu(0.8)
+                        color: root.displayModeMenuVisible ? root.themeColor("call.control_active", "#52718A") : root.themeColor("call.surface_alt", "#263B4A")
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 0
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "▦"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.8 * root.themeTextScale) }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Display"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                root.displayModeMenuVisible = !root.displayModeMenuVisible
+                                root.cameraResolutionMenuVisible = false
+                            }
+                        }
+                    }
+
                     Text {
 
                         font.family: root.themeFontFamily
@@ -1546,38 +1610,38 @@ Item {
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
 
-                Grid {
+                Flow {
                     id: participantGrid
-                    anchors.margins: root.participants.length === 1
+                    anchors.margins: root.displayMode === "activeSpeaker" || root.participants.length === 1
                                     ? 0 : units.gu(2)
                     width: participantFlickable.width - 2 * anchors.margins
                     x: anchors.margins
                     y: anchors.margins
-                    columns: root.participants.length === 1
-                            ? 1 : (width >= units.gu(65) ? 3 : 2)
                     spacing: units.gu(1)
                     height: childrenRect.height
 
                     Repeater {
                     // Diagnostic isolation: retain participant tile delegates
                     // while replacing their native video items with inert QML Items.
-                    model: root.participants
+                    model: root.participantDisplayList()
 
                     // Diagnostic isolation: keep the participant model and
                     // Repeater alive, but remove all tile UI and bindings.
                     delegate: Rectangle {
                         // Stage 1: restore tile geometry and speaking-state
                         // styling, but keep the contents to two plain labels.
-                        width: root.participants.length === 1
-                            ? parent.width
-                            : (parent.width -
-                                (parent.columns - 1) * units.gu(1)) /
-                                parent.columns
-                        height: root.participants.length === 1
-                                ? participantFlickable.height - 2 * participantGrid.anchors.margins
-                                : Math.max(units.gu(14),
-                                    Math.min(participantFlickable.height * 0.48,
-                                             width * 0.72))
+                        property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
+                        width: activeSpeakerLayout
+                            ? (index === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
+                            : (root.participants.length === 1 ? parent.width
+                               : (parent.width - ((parent.width >= units.gu(65) ? 3 : 2) - 1) * parent.spacing) /
+                                 (parent.width >= units.gu(65) ? 3 : 2))
+                        height: activeSpeakerLayout
+                                ? (index === 0 ? Math.max(units.gu(22), participantFlickable.height * 0.62)
+                                               : Math.max(units.gu(10), participantFlickable.height * 0.25))
+                                : (root.participants.length === 1
+                                   ? participantFlickable.height - 2 * participantGrid.anchors.margins
+                                   : Math.max(units.gu(14), Math.min(participantFlickable.height * 0.48, width * 0.72)))
                         radius: root.participants.length === 1
                                 ? 0 : units.gu(1)
                         clip: true
@@ -2100,6 +2164,72 @@ Item {
             }
         }
     }
+    // Display-mode menu: layout selection and local camera preview visibility.
+    Rectangle {
+        id: displayModeMenu
+        z: 1100
+        visible: root.displayModeMenuVisible
+        width: Math.min(root.width - units.gu(4), units.gu(34))
+        height: displayModeColumn.height + units.gu(2)
+        radius: units.gu(1)
+        color: root.themeColor("call.surface_raised", "#172530")
+        border.color: root.themeColor("call.border", "#60798C")
+        border.width: 1
+        x: Math.max(units.gu(2), root.width - width - units.gu(2))
+        y: units.gu(9)
+        Column {
+            id: displayModeColumn
+            anchors.fill: parent
+            anchors.margins: units.gu(1)
+            spacing: units.gu(0.7)
+            Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
+            Repeater {
+                model: [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
+                delegate: Rectangle {
+                    width: displayModeColumn.width
+                    height: units.gu(6)
+                    radius: units.gu(0.6)
+                    color: root.displayMode === modelData.value ? root.themeColor("call.action_joined", "#294C43") : root.themeColor("call.surface_alt", "#263B4A")
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: units.gu(1)
+                        spacing: units.gu(0.2)
+                        Text { text: modelData.label + (root.displayMode === modelData.value ? "  ✓" : ""); color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.4 * root.themeTextScale) }
+                        Text { text: modelData.detail; color: root.themeColor("text.secondary", "#B8C8D4"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.1 * root.themeTextScale) }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: { root.displayMode = modelData.value; root.displayModeMenuVisible = false; root.recordRecentSpeakers() } }
+                }
+            }
+            Rectangle {
+                width: parent.width
+                height: units.gu(5)
+                radius: units.gu(0.6)
+                color: root.themeColor("call.surface_alt", "#263B4A")
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1)
+                    anchors.rightMargin: units.gu(1)
+                    spacing: units.gu(1)
+                    Text { width: parent.width - units.gu(5); anchors.verticalCenter: parent.verticalCenter; text: "Show local camera"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.3 * root.themeTextScale) }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: units.gu(3.5); height: units.gu(2); radius: units.gu(1)
+                        color: root.showLocalCamera ? root.themeColor("call.action_success", "#315D48") : root.themeColor("call.control_idle", "#40596D")
+                        Rectangle { width: units.gu(1.5); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; x: root.showLocalCamera ? parent.width - width - units.gu(0.25) : units.gu(0.25); color: "white" }
+                    }
+                }
+                MouseArea { anchors.fill: parent; onClicked: root.showLocalCamera = !root.showLocalCamera }
+            }
+        }
+    }
+    Timer {
+        interval: 350
+        repeat: true
+        running: root.callActive && root.displayMode === "activeSpeaker"
+        onTriggered: root.recordRecentSpeakers()
+    }
+
     // Camera resolution picker, populated from the selected camera's
     // native libhybris preview-size enumeration.
     Rectangle {
