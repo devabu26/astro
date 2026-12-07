@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QSaveFile>
 #include <QSettings>
 
 #ifdef __linux__
@@ -91,7 +92,43 @@ void Backend::setRequireStoragePasswordAtStartup(bool required)
 
     settings.setValue(key, required);
     settings.sync();
+    if (required) {
+        const QString keyPath = QDir(
+            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+        ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+        if (!QFile::remove(keyPath) && QFile::exists(keyPath))
+            qWarning() << "ASTRO_STORAGE: Could not remove saved startup key";
+    }
     emit requireStoragePasswordAtStartupChanged();
+}
+
+bool Backend::tryAutomaticStorageUnlock()
+{
+    if (!automaticStorageUnlockAvailable()
+        || requireStoragePasswordAtStartup()
+        || !hasExistingStorage()
+        || m_storageReady
+        || m_storageOperationInProgress)
+        return false;
+
+    const QString keyPath = QDir(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+    ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+    QFile keyFile(keyPath);
+    if (!keyFile.open(QIODevice::ReadOnly))
+        return false;
+
+    const QByteArray encoded = keyFile.readAll();
+    keyFile.close();
+    if (encoded.isEmpty() || encoded.size() > 1024 * 1024)
+        return false;
+
+    const QString passphrase = QString::fromUtf8(encoded.constData(), encoded.size());
+    if (passphrase.isEmpty())
+        return false;
+
+    openStorage(passphrase);
+    return m_storageOperationInProgress;
 }
 
 // =============================================================
@@ -128,6 +165,8 @@ void Backend::openStorage(const QString &passphrase)
 
         return;
     }
+
+    m_pendingStoragePassphrase = passphrase;
 
     m_storageOperationInProgress = true;
 
