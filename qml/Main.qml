@@ -417,6 +417,15 @@ MainView {
             notificationPreferences.pushNotificationsEnabled
         )
         root.handleLaunchArguments()
+
+        // Attempt automatic storage unlock after the backend and launch
+        // arguments have been initialised. Keep this in the existing root
+        // completion handler: QML permits only one Component.onCompleted
+        // assignment per object.
+        Qt.callLater(function() {
+            if (!astroBackend.requireStoragePasswordAtStartup)
+                astroBackend.tryAutomaticStorageUnlock()
+        })
     }
 
     Connections {
@@ -1098,13 +1107,6 @@ MainView {
                 }
             }
         }
-    }
-
-    Component.onCompleted: {
-        Qt.callLater(function() {
-            if (astroBackend && !astroBackend.requireStoragePasswordAtStartup)
-                astroBackend.tryAutomaticStorageUnlock()
-        })
     }
 
     DeviceVerificationDialog {
