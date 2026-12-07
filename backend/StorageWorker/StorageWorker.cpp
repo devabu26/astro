@@ -158,6 +158,94 @@ StorageWorker::~StorageWorker()
 // Encrypted storage operations
 // =============================================================
 
+void StorageWorker::createStoragePin(const QString &currentPassphrase, const QString &pin)
+{
+    if (m_storagePassphrase.isEmpty()) {
+        emit storagePinEnvelopeReady(QString(), QStringLiteral("Unlock Astro storage before setting a PIN"));
+        return;
+    }
+
+    QByteArray supplied = currentPassphrase.toUtf8();
+    if (supplied != m_storagePassphrase) {
+        supplied.fill('\0');
+        emit storagePinEnvelopeReady(QString(), QStringLiteral("The current storage passphrase is incorrect"));
+        return;
+    }
+    supplied.fill('\0');
+
+    QByteArray pinBytes = pin.toUtf8();
+    char *envelope = nullptr;
+    char *error = nullptr;
+    const int result = astro_storage_pin_wrap(
+        m_storagePassphrase.constData(), pinBytes.constData(), &envelope, &error
+    );
+    pinBytes.fill('\0');
+
+    QString message;
+    if (result < 0 || !envelope) {
+        message = error ? QString::fromUtf8(error)
+                        : QStringLiteral("Could not protect the storage passphrase with this PIN");
+    }
+    if (envelope)
+        astro_string_free(envelope);
+    if (error)
+        astro_string_free(error);
+    emit storagePinEnvelopeReady(
+        result > 0 && envelope ? QString::fromUtf8(envelope) : QString(),
+        message
+    );
+}
+
+void StorageWorker::removeStoragePin(const QString &currentPassphrase)
+{
+    QByteArray supplied = currentPassphrase.toUtf8();
+    const bool matches = !m_storagePassphrase.isEmpty() && supplied == m_storagePassphrase;
+    supplied.fill('\0');
+    emit storagePinRemoved(matches ? QString() :
+        QStringLiteral("The current storage passphrase is incorrect"));
+}
+
+void StorageWorker::openStorageWithPin(
+    const QString &pin,
+    const QString &envelope,
+    bool onlySendToVerifiedUsers
+)
+{
+    if (m_matrixClient || m_matrixRestoreInProgress || !m_storagePassphrase.isEmpty()) {
+        emit storagePinUnlockFailed(QStringLiteral("Encrypted storage is already open"));
+        return;
+    }
+
+    QByteArray pinBytes = pin.toUtf8();
+    QByteArray envelopeBytes = envelope.toUtf8();
+    char *recovered = nullptr;
+    char *error = nullptr;
+    const int result = astro_storage_pin_unwrap(
+        pinBytes.constData(), envelopeBytes.constData(), &recovered, &error
+    );
+    pinBytes.fill('\0');
+    envelopeBytes.fill('\0');
+
+    if (result < 0 || !recovered) {
+        const QString message = error ? QString::fromUtf8(error)
+            : QStringLiteral("Incorrect PIN or damaged PIN credential");
+        if (recovered)
+            astro_string_free(recovered);
+        if (error)
+            astro_string_free(error);
+        emit storagePinUnlockFailed(message);
+        return;
+    }
+
+    QString passphrase = QString::fromUtf8(recovered);
+    astro_string_free(recovered);
+    if (error)
+        astro_string_free(error);
+
+    openStorage(passphrase, onlySendToVerifiedUsers);
+    passphrase.fill(QChar(0));
+}
+
 void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifiedUsers)
 {
     if (m_matrixClient || m_matrixRestoreInProgress || !m_storagePassphrase.isEmpty()) {
