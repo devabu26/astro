@@ -1030,7 +1030,8 @@ Backend::Backend(QObject *parent)
 
             if (!m_pendingStoragePassphrase.isEmpty()) {
                 if (automaticStorageUnlockAvailable()
-                    && !requireStoragePasswordAtStartup()) {
+                    && !requireStoragePasswordAtStartup()
+                    && !storagePinConfigured()) {
                     const QString keyPath = QDir(
                         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
                     ).filePath(QStringLiteral("automatic-storage-unlock.key"));
