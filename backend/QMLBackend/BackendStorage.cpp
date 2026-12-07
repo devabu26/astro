@@ -98,10 +98,24 @@ bool Backend::requireStoragePasswordAtStartup() const
     if (path.isEmpty())
         return true;
 
+    const QString key = QStringLiteral("storage/requirePasswordAtStartup");
     QSettings settings(path, QSettings::IniFormat);
-    return settings.value(
-        QStringLiteral("storage/requirePasswordAtStartup"), false
-    ).toBool();
+    if (settings.contains(key))
+        return settings.value(key).toBool();
+
+    // Migrate the preference written by earlier builds before this setting
+    // was consolidated into privacy.ini. Do not silently reset an enabled
+    // password requirement during an app update.
+    const QString legacyPath = QDir(
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+    ).filePath(QStringLiteral("security.ini"));
+    if (QFile::exists(legacyPath)) {
+        QSettings legacySettings(legacyPath, QSettings::IniFormat);
+        if (legacySettings.contains(key))
+            return legacySettings.value(key).toBool();
+    }
+
+    return false;
 }
 
 void Backend::setRequireStoragePasswordAtStartup(bool required)
@@ -120,7 +134,8 @@ void Backend::setRequireStoragePasswordAtStartup(bool required)
 
     QSettings settings(path, QSettings::IniFormat);
     const QString key = QStringLiteral("storage/requirePasswordAtStartup");
-    if (settings.value(key, false).toBool() == required)
+    if (requireStoragePasswordAtStartup() == required
+        && settings.contains(key))
         return;
 
     settings.setValue(key, required);
