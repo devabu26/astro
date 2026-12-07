@@ -1730,7 +1730,7 @@ Item {
                     }
                 }
             }
-
+        }
 
         // Controls
         Rectangle {
@@ -2253,5 +2253,4 @@ Item {
         }
     }
 
-}
 }
