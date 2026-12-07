@@ -1087,6 +1087,17 @@ Backend::Backend(QObject *parent)
                     QStringLiteral("Could not securely save the storage PIN"));
                 return;
             }
+            // A configured PIN must be the startup credential; remove any
+            // previously saved automatic key so it cannot bypass the PIN prompt.
+            const QString automaticKeyPath = QDir(
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+            ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+            if (!QFile::remove(automaticKeyPath) && QFile::exists(automaticKeyPath)) {
+                QFile::remove(path);
+                emit storagePinOperationFinished(false,
+                    QStringLiteral("Could not disable automatic unlock for PIN protection"));
+                return;
+            }
             emit storagePinConfiguredChanged();
             emit storagePinOperationFinished(true,
                 QStringLiteral("Storage PIN saved. You can use it the next time Astro starts."));
