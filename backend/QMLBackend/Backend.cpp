@@ -938,22 +938,17 @@ bool Backend::hasExistingStorage() const
         return false;
     }
 
+    // Current Matrix SDK sessions keep their session envelope and
+    // encrypted room snapshot in the application data root. Version-3
+    // SDK stores live below matrix-stores/<store_id>, so checking only the
+    // legacy root-level SQLite files misses current installations.
     return
-        QFileInfo::exists(
-            directory.filePath("matrix-sdk-state.sqlite3")
-        )
-        ||
-        QFileInfo::exists(
-            directory.filePath("matrix-sdk-event-cache.sqlite3")
-        )
-        ||
-        QFileInfo::exists(
-            directory.filePath("matrix-sdk-media.sqlite3")
-        )
-        ||
-        QFileInfo::exists(
-            directory.filePath("matrix-sdk-crypto.sqlite3")
-        );
+        QFileInfo::exists(directory.filePath(QStringLiteral("astro-session.bin")))
+        || QFileInfo::exists(directory.filePath(QStringLiteral("astro-room-cache.bin")))
+        || QFileInfo::exists(directory.filePath(QStringLiteral("matrix-sdk-state.sqlite3")))
+        || QFileInfo::exists(directory.filePath(QStringLiteral("matrix-sdk-event-cache.sqlite3")))
+        || QFileInfo::exists(directory.filePath(QStringLiteral("matrix-sdk-media.sqlite3")))
+        || QFileInfo::exists(directory.filePath(QStringLiteral("matrix-sdk-crypto.sqlite3")));
 }
 
 // =============================================================
