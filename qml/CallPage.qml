@@ -1585,19 +1585,15 @@ Item {
                             visible: false
                         }
 
-                        RtcVideoItem {
+                        // Diagnostic isolation: no native video QObject
+                        // is created for a remote participant in this run.
+                        Item {
                             id: remoteVideo
-                            // Keep the native item instantiated but out of the
-                            // scene graph's drawable area for this isolation run.
+                            property bool hasFrame: false
+                            function clearFrame() {}
                             width: 0
                             height: 0
-                            x: 0
-                            y: 0
                             z: 2
-                            backend: null
-                            roomId: root.roomId
-                            identity: modelData.identity || ""
-                            source: "camera"
                             visible: false
                         }
 
