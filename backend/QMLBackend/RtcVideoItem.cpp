@@ -24,6 +24,12 @@ RtcVideoItem::RtcVideoItem(QQuickItem *parent)
     qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem constructed" << this << "parent:" << parent;
     setAntialiasing(false);
     setOpaquePainting(false);
+
+    // Ubuntu Touch's Qt Quick/Mir renderer can be sensitive to the
+    // framebuffer-backed QQuickPaintedItem path. Render through a QImage
+    // instead; this keeps painting in the Qt Quick scene graph without
+    // allocating a per-item framebuffer object.
+    setRenderTarget(QQuickPaintedItem::Image);
 }
 
 RtcVideoItem::~RtcVideoItem()
@@ -258,7 +264,9 @@ void RtcVideoItem::paint(QPainter *painter)
 
     painter->setRenderHint(QPainter::SmoothPixmapTransform, true);
     painter->drawImage(target, image);
-    if (logFirstPaint)
+    if (logFirstPaint) {
         qInfo() << "ASTRO_RTC_JOIN_DIAG: RtcVideoItem first paint completed" << this
                 << "image:" << image.size() << "target:" << target;
+        m_loggedFirstPaint = true;
+    }
 }
