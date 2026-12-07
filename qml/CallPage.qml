@@ -639,18 +639,17 @@ Item {
         connectionTonePlayed = true
         connectionToneRequested = true
         stopRingback()
-        console.info("ASTRO_RTC_JOIN_DIAG: ringback stop returned",
-                     "connectionStatus:", connectionDing.status)
-        // Diagnostic isolation: the participant-connected path previously
-        // stopped ringback and immediately started a second SoundEffect. The
-        // device aborts at that transition, so suppress only the connection
-        // chime while retaining ringback shutdown. This tests the Qt media
-        // playback hand-off without changing LiveKit or participant handling.
-        console.info("ASTRO_RTC_JOIN_DIAG: connection chime suppressed for media isolation",
-                     "status:", connectionDing.status,
-                     "ringbackStopped:", !ringbackAudio.playing)
-        connectionToneRequested = false
-        console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone complete")
+
+        // Play immediately when the WAV is already loaded. Otherwise the
+        // SoundEffect status handler below starts it once loading completes.
+        if (connectionDing.status === SoundEffect.Ready) {
+            connectionDing.play()
+            connectionToneRequested = false
+        }
+
+        console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone complete",
+                     "playing:", connectionDing.playing,
+                     "status:", connectionDing.status)
     }
 
     function startRingback(restartPlayback) {
