@@ -347,11 +347,12 @@ impl MatrixClientManager {
             ).await
                 .map_err(|error| format!("Could not publish MatrixRTC call presence: {error}"))?;
 
-            // MatrixRTC membership only advertises that this device has joined.
-            // Match the event formats used by Element Call / matrix-js-sdk 39:
-            // MSC4075's then-current event name plus the legacy m.call.notify
-            // event for clients that still consume the compatibility format.
+            // The MSC4075 RTC notification targets a modern MatrixRTC slot.
+            // Keep the legacy membership event ID as its reference for older
+            // notification parsers, but provide slot_id explicitly so current
+            // matrix-js-sdk does not try to derive the slot from call_id="".
             let notification_event_id = membership_response.event_id;
+            let has_modern_slot = member_id.is_some();
             let recipients = room.human_member_ids(RoomMemberships::JOIN).await
                 .map_err(|error| format!("Could not load joined room members for call notification: {error}"))?
                 .into_iter()
@@ -366,64 +367,74 @@ impl MatrixClientManager {
                     .unwrap_or_default()
                     .as_millis() as u64;
 
-                // Cinny's incoming-call listener currently recognises
-                // org.matrix.msc4075.rtc.notification (not the later stable
-                // m.rtc.notification event name).
-                let notification_content = serde_json::json!({
-                    "sender_ts": sender_ts,
-                    "lifetime": 30_000,
-                    "notification_type": "ring",
-                    "m.call.intent": "audio",
-                    "m.mentions": {
-                        "user_ids": recipients
-                    },
-                    "m.relates_to": {
-                        "rel_type": "m.reference",
-                        "event_id": notification_event_id
-                    }
-                });
+                if has_modern_slot {
+                    // Current Element Call / matrix-js-sdk validates that the
+                    // notification's slot exists and is open. Explicit slot_id
+                    // is essential: the compatibility MSC3401 membership has
+                    // call_id="" and therefore cannot identify m.call#room.
+                    let notification_content = serde_json::json!({
+                        "slot_id": "m.call#room",
+                        "sender_ts": sender_ts,
+                        "lifetime": 30_000,
+                        "notification_type": "ring",
+                        "m.call.intent": "audio",
+                        "m.mentions": {
+                            "user_ids": recipients
+                        },
+                        "m.relates_to": {
+                            "rel_type": "m.reference",
+                            "event_id": notification_event_id
+                        }
+                    });
 
-                match room.send_raw(
-                    "org.matrix.msc4075.rtc.notification",
-                    notification_content
-                ).await {
-                    Ok(response) => {
-                        outgoing_notification = Some((
-                            response.response.event_id.to_string(),
-                            recipients.iter().map(ToString::to_string).collect()
-                        ));
-                        eprintln!(
-                            "ASTRO RTC CALL: sent MSC4075 incoming-call notification {} to {} other room member(s)",
-                            response.response.event_id,
-                            recipients.len()
-                        );
-                    },
-                    Err(error) => eprintln!(
-                        "ASTRO RTC CALL: failed to send MSC4075 incoming-call notification: {error}"
-                    ),
+                    match room.send_raw(
+                        "org.matrix.msc4075.rtc.notification",
+                        notification_content
+                    ).await {
+                        Ok(response) => {
+                            outgoing_notification = Some((
+                                response.response.event_id.to_string(),
+                                recipients.iter().map(ToString::to_string).collect()
+                            ));
+                            eprintln!(
+                                "ASTRO RTC CALL: sent MSC4075 notification for m.call#room {} to {} other room member(s)",
+                                response.response.event_id,
+                                recipients.len()
+                            );
+                        },
+                        Err(error) => eprintln!(
+                            "ASTRO RTC CALL: failed to send MSC4075 incoming-call notification: {error}"
+                        ),
+                    }
+                } else {
+                    eprintln!(
+                        "ASTRO RTC CALL: skipping MSC4075 slot notification because this call uses legacy-only membership"
+                    );
                 }
 
-                // Keep the legacy event in sync with matrix-js-sdk's
-                // compatibility sender. Older clients expect notify_type
-                // ("ring" / "notify") and call_id rather than the MSC4075
-                // notification_type and membership relation fields.
+                // The deprecated MSC4075 compatibility event has its own
+                // namespaced event type. Its call_id identifies the room-wide
+                // session (the room ID), not an empty call ID.
                 let legacy_content = serde_json::json!({
                     "application": "m.call",
                     "m.mentions": {
                         "user_ids": recipients
                     },
                     "notify_type": "ring",
-                    "call_id": ""
+                    "call_id": room.room_id().as_str()
                 });
 
-                match room.send_raw("m.call.notify", legacy_content).await {
+                match room.send_raw(
+                    "org.matrix.msc4075.call.notify",
+                    legacy_content
+                ).await {
                     Ok(response) => eprintln!(
-                        "ASTRO RTC CALL: sent legacy call notification {} to {} other room member(s)",
+                        "ASTRO RTC CALL: sent deprecated MSC4075 call.notify {} to {} other room member(s)",
                         response.response.event_id,
                         recipients.len()
                     ),
                     Err(error) => eprintln!(
-                        "ASTRO RTC CALL: failed to send legacy call notification: {error}"
+                        "ASTRO RTC CALL: failed to send deprecated MSC4075 call.notify: {error}"
                     ),
                 }
             } else {
