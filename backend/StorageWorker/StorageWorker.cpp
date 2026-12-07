@@ -182,6 +182,8 @@ void StorageWorker::createStoragePin(const QString &currentPassphrase, const QSt
     pinBytes.fill('\0');
 
     QString message;
+    const QString encoded = result > 0 && envelope
+        ? QString::fromUtf8(envelope) : QString();
     if (result < 0 || !envelope) {
         message = error ? QString::fromUtf8(error)
                         : QStringLiteral("Could not protect the storage passphrase with this PIN");
@@ -190,10 +192,7 @@ void StorageWorker::createStoragePin(const QString &currentPassphrase, const QSt
         astro_string_free(envelope);
     if (error)
         astro_string_free(error);
-    emit storagePinEnvelopeReady(
-        result > 0 && envelope ? QString::fromUtf8(envelope) : QString(),
-        message
-    );
+    emit storagePinEnvelopeReady(encoded, message);
 }
 
 void StorageWorker::removeStoragePin(const QString &currentPassphrase)
