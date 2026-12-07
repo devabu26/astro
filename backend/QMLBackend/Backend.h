@@ -25,6 +25,8 @@ class Backend : public QObject
         READ storageReady
         NOTIFY storageReadyChanged
     )
+    Q_PROPERTY(bool automaticStorageUnlockAvailable READ automaticStorageUnlockAvailable CONSTANT)
+    Q_PROPERTY(bool requireStoragePasswordAtStartup READ requireStoragePasswordAtStartup NOTIFY requireStoragePasswordAtStartupChanged)
     Q_PROPERTY(
         int applicationState
         READ applicationState
@@ -57,6 +59,9 @@ public:
     Q_INVOKABLE void setRtcMicrophoneDevice(const QString &deviceName);
     Q_INVOKABLE QString prepareDataDirectory() const;
     Q_INVOKABLE bool hasExistingStorage() const;
+    bool automaticStorageUnlockAvailable() const;
+    bool requireStoragePasswordAtStartup() const;
+    Q_INVOKABLE void setRequireStoragePasswordAtStartup(bool required);
     Q_INVOKABLE QString secretServiceStatus() const;
 
     Q_INVOKABLE void testSecretService();
@@ -269,6 +274,7 @@ signals:
     // ---------------------------------------------------------
 
     void storageReadyChanged();
+    void requireStoragePasswordAtStartupChanged();
     void rtcCameraChanged();
     void storageStatusChanged(const QString &status);
     void secretServiceTestFinished(const QString &result);
