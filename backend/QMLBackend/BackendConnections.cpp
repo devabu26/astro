@@ -1170,10 +1170,11 @@ Backend::Backend(QObject *parent)
             settings.setValue(QStringLiteral("storage/pinBlockedUntil"),
                               QDateTime::currentSecsSinceEpoch() + delaySeconds);
             settings.sync();
-            emit storagePinOperationFinished(false,
-                error + QStringLiteral(". Try again in ") +
-                QString::number(delaySeconds) + QStringLiteral(" seconds, or use your password."));
-            emit storageStatusChanged(error);
+            const QString userMessage = error + QStringLiteral(". Try again in ")
+                + QString::number(delaySeconds)
+                + QStringLiteral(" seconds, or use your password.");
+            emit storagePinOperationFinished(false, userMessage);
+            emit storageStatusChanged(userMessage);
         },
         Qt::QueuedConnection
     );
