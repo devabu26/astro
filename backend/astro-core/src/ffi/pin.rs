@@ -107,12 +107,16 @@ fn unwrap_passphrase(pin: &str, encoded: &str) -> Result<String, String> {
     let cipher = XChaCha20Poly1305::new((&key).into());
     let plaintext = cipher.decrypt(XNonce::from_slice(&nonce), ciphertext.as_ref());
     key.zeroize();
-    let mut plaintext = plaintext
+    let plaintext = plaintext
         .map_err(|_| "Incorrect PIN or damaged PIN credential".to_string())?;
-    let decoded = String::from_utf8(plaintext.clone());
-    plaintext.zeroize();
-    let passphrase = decoded
-        .map_err(|_| "Recovered storage credential is not valid UTF-8".to_string())?;
+    let passphrase = match String::from_utf8(plaintext) {
+        Ok(value) => value,
+        Err(error) => {
+            let mut bytes = error.into_bytes();
+            bytes.zeroize();
+            return Err("Recovered storage credential is not valid UTF-8".to_string());
+        }
+    };
     if passphrase.is_empty() {
         return Err("Recovered storage credential is empty".to_string());
     }
