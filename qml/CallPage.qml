@@ -1571,6 +1571,28 @@ Item {
                                         ? units.gu(0.2) : 0)
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
+                        // Restore the per-tile video cleanup listener.
+                        // The video placeholders remain inert and hidden.
+                        Connections {
+                            target: root
+                            onRemoteVideoCleared: {
+                                if (identity !== modelData.identity)
+                                    return
+
+                                if (source === "camera") {
+                                    Qt.callLater(function() {
+                                        if (remoteVideo)
+                                            remoteVideo.clearFrame()
+                                    })
+                                } else if (source === "screenshare") {
+                                    Qt.callLater(function() {
+                                        if (remoteScreenVideo)
+                                            remoteScreenVideo.clearFrame()
+                                    })
+                                }
+                            }
+                        }
+
                         // Stage 2: restore participant avatar lookup and
                         // image presentation only. Native video, cleanup
                         // connections and encryption overlays remain disabled.
