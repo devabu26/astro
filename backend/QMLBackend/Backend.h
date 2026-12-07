@@ -62,6 +62,7 @@ public:
     bool automaticStorageUnlockAvailable() const;
     bool requireStoragePasswordAtStartup() const;
     Q_INVOKABLE void setRequireStoragePasswordAtStartup(bool required);
+    Q_INVOKABLE bool tryAutomaticStorageUnlock();
     Q_INVOKABLE QString secretServiceStatus() const;
 
     Q_INVOKABLE void testSecretService();
@@ -693,6 +694,7 @@ private:
     bool m_matrixSessionActive = false;
     bool m_onlySendToVerifiedUsers = false;
     bool m_allowUnverifiedRtcDevices = false;
+    QString m_pendingStoragePassphrase;
 
     // ---------------------------------------------------------
     // Worker thread
