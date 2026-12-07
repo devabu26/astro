@@ -74,6 +74,12 @@ Item {
     readonly property bool callActive:
         audioState.active === true || audioStarted
 
+    // Active-speaker layout only adds value when there are multiple remote
+    // participants to arrange. A single participant always uses the normal
+    // full-stage grid tile.
+    readonly property bool activeSpeakerAvailable:
+        participants.length > 1
+
     function participantDisplayList() {
         var source = participants || []
         if (displayMode !== "activeSpeaker")
@@ -241,7 +247,11 @@ Item {
     }
 
     onMembershipsChanged: requestVisibleParticipantAvatars()
-    onParticipantsChanged: requestVisibleParticipantAvatars()
+    onParticipantsChanged: {
+        requestVisibleParticipantAvatars()
+        if (!activeSpeakerAvailable && displayMode === "activeSpeaker")
+            displayMode = "grid"
+    }
 
     onMutedChanged: {
         if (muted) {
@@ -2186,7 +2196,9 @@ Item {
             spacing: units.gu(0.7)
             Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
             Repeater {
-                model: [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
+                model: root.activeSpeakerAvailable
+                       ? [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
+                       : [ { value: "grid", label: "Grid view", detail: "Show the participant" } ]
                 delegate: Rectangle {
                     width: displayModeColumn.width
                     height: units.gu(6)
