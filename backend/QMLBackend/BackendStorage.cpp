@@ -170,6 +170,7 @@ bool Backend::tryAutomaticStorageUnlock()
 {
     if (!automaticStorageUnlockAvailable()
         || requireStoragePasswordAtStartup()
+        || storagePinConfigured()
         || !hasExistingStorage()
         || m_storageReady
         || m_storageOperationInProgress)
@@ -200,12 +201,12 @@ bool Backend::storagePinConfigured() const
     const QString path = QDir(
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
     ).filePath(QStringLiteral("storage-pin.json"));
-    return QFileInfo::exists(path);
+    return automaticStorageUnlockAvailable() && QFileInfo::exists(path);
 }
 
 void Backend::setStoragePin(const QString &currentPassphrase, const QString &pin)
 {
-    if (!m_storageReady || m_storageOperationInProgress) {
+    if (!automaticStorageUnlockAvailable() || !m_storageReady || m_storageOperationInProgress) {
         emit storagePinOperationFinished(false,
             QStringLiteral("Unlock Astro storage before changing its PIN"));
         return;
@@ -229,7 +230,7 @@ void Backend::setStoragePin(const QString &currentPassphrase, const QString &pin
 
 void Backend::removeStoragePin(const QString &currentPassphrase)
 {
-    if (!m_storageReady || m_storageOperationInProgress) {
+    if (!automaticStorageUnlockAvailable() || !m_storageReady || m_storageOperationInProgress) {
         emit storagePinOperationFinished(false,
             QStringLiteral("Unlock Astro storage before changing its PIN"));
         return;
@@ -242,7 +243,7 @@ void Backend::removeStoragePin(const QString &currentPassphrase)
 void Backend::openStorageWithPin(const QString &pin)
 {
     if (!automaticStorageUnlockAvailable() || !hasExistingStorage()
-        || m_storageReady || m_storageOperationInProgress) {
+        || !storagePinConfigured() || m_storageReady || m_storageOperationInProgress) {
         emit storageStatusChanged(QStringLiteral("PIN unlock is unavailable"));
         return;
     }
