@@ -1111,6 +1111,8 @@ Backend::Backend(QObject *parent)
         this,
         [this](const QString &error) {
             if (!error.isEmpty()) {
+                m_pendingStoragePassphrase.fill(QChar(0));
+                m_pendingStoragePassphrase.clear();
                 emit storagePinOperationFinished(false, error);
                 return;
             }
@@ -1118,10 +1120,32 @@ Backend::Backend(QObject *parent)
                 QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
             ).filePath(QStringLiteral("storage-pin.json"));
             if (!QFile::remove(path) && QFile::exists(path)) {
+                m_pendingStoragePassphrase.fill(QChar(0));
+                m_pendingStoragePassphrase.clear();
                 emit storagePinOperationFinished(false,
                     QStringLiteral("Could not remove the saved storage PIN"));
                 return;
             }
+
+            if (automaticStorageUnlockAvailable()
+                && !requireStoragePasswordAtStartup()
+                && !m_pendingStoragePassphrase.isEmpty()) {
+                const QString keyPath = QDir(
+                    QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+                QSaveFile keyFile(keyPath);
+                const QByteArray encoded = m_pendingStoragePassphrase.toUtf8();
+                if (keyFile.open(QIODevice::WriteOnly)
+                    && keyFile.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
+                    && keyFile.write(encoded) == encoded.size()) {
+                    keyFile.commit();
+                } else {
+                    keyFile.cancelWriting();
+                    qWarning() << "ASTRO_STORAGE: Could not restore automatic unlock after PIN removal";
+                }
+            }
+            m_pendingStoragePassphrase.fill(QChar(0));
+            m_pendingStoragePassphrase.clear();
             emit storagePinConfiguredChanged();
             emit storagePinOperationFinished(true, QStringLiteral("Storage PIN removed"));
         },
