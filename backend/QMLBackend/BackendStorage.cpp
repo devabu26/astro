@@ -84,7 +84,7 @@ QString storageSecuritySettingsFilePath()
     if (!directory.mkpath(QStringLiteral(".")))
         return QString();
 
-    return directory.filePath(QStringLiteral("security.ini"));
+    return directory.filePath(QStringLiteral("privacy.ini"));
 }
 
 } // namespace
@@ -125,14 +125,19 @@ void Backend::setRequireStoragePasswordAtStartup(bool required)
 
     settings.setValue(key, required);
     settings.sync();
-    if (settings.status() != QSettings::NoError) {
-        qWarning() << "ASTRO_STORAGE: Could not save startup password preference:"
-                   << settings.status();
+    if (settings.status() != QSettings::NoError
+        || settings.value(key).toBool() != required) {
+        qWarning() << "ASTRO_STORAGE: Could not persist startup password preference:"
+                   << "status:" << settings.status()
+                   << "path:" << path;
         emit storageStatusChanged(
             QStringLiteral("Could not save the startup password preference")
         );
         return;
     }
+
+    qInfo() << "ASTRO_STORAGE: Startup password preference saved:"
+            << required;
 
     if (required) {
         const QString keyPath = QDir(
