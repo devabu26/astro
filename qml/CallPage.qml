@@ -1571,26 +1571,89 @@ Item {
                                         ? units.gu(0.2) : 0)
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
-                        Column {
+                        // Stage 2: restore participant avatar lookup and
+                        // image presentation only. Native video, cleanup
+                        // connections and encryption overlays remain disabled.
+                        Row {
                             anchors.centerIn: parent
-                            spacing: units.gu(0.5)
+                            spacing: units.gu(1)
 
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: String(modelData.name || modelData.identity || "Participant")
-                                color: root.themeColor("text.primary", "white")
-                                font.family: root.themeFontFamily
-                                font.pixelSize: units.gu(2 * root.themeTextScale)
+                            property real avatarSize: root.participants.length === 1
+                                ? Math.min(Math.min(parent.width, parent.height) * 0.44,
+                                           units.gu(32))
+                                : units.gu(8)
+                            property string participantIdentity: String(modelData.identity || "")
+                            property string participantMxc: root.participantAvatarMxc(participantIdentity)
+
+                            Component.onCompleted: root.requestParticipantAvatar(
+                                participantIdentity, participantMxc)
+                            onParticipantMxcChanged: root.requestParticipantAvatar(
+                                participantIdentity, participantMxc)
+
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.avatarSize
+                                height: parent.avatarSize
+                                radius: width / 2
+                                color: root.themeColor("call.action_background", "#426B8A")
+                                clip: true
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: root.participantInitial(
+                                        root.participantDisplayName(
+                                            parent.parent.participantIdentity, modelData.name))
+                                    color: root.themeColor("text.primary", "white")
+                                    font.pixelSize: parent.parent.avatarSize * 0.38
+                                    font.bold: true
+                                    visible: !participantAvatarMask.visible
+                                }
+
+                                Image {
+                                    id: participantAvatarImage
+                                    anchors.fill: parent
+                                    source: root.participantAvatarCache[
+                                        parent.parent.participantIdentity] || ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                }
+
+                                OpacityMask {
+                                    id: participantAvatarMask
+                                    anchors.fill: parent
+                                    source: participantAvatarImage
+                                    maskSource: Rectangle {
+                                        width: participantAvatarMask.width
+                                        height: participantAvatarMask.height
+                                        radius: width / 2
+                                        color: root.themeColor("text.primary", "white")
+                                    }
+                                    cached: true
+                                    visible: participantAvatarImage.status === Image.Ready
+                                }
                             }
 
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: modelData.speaking === true ? "Speaking" : "Connected"
-                                color: modelData.speaking === true
-                                    ? root.themeColor("call.success_bright", "#8DE0AD")
-                                    : root.themeColor("call.muted_text", "#A9BAC6")
-                                font.family: root.themeFontFamily
-                                font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                spacing: units.gu(0.5)
+
+                                Text {
+                                    text: root.participantDisplayName(
+                                        parent.parent.participantIdentity, modelData.name)
+                                    color: root.themeColor("text.primary", "white")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(2 * root.themeTextScale)
+                                }
+
+                                Text {
+                                    text: modelData.speaking === true ? "Speaking" : "Connected"
+                                    color: modelData.speaking === true
+                                        ? root.themeColor("call.success_bright", "#8DE0AD")
+                                        : root.themeColor("call.muted_text", "#A9BAC6")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                                }
                             }
                         }
                     }
