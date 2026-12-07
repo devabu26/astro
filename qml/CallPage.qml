@@ -2176,6 +2176,20 @@ Item {
             }
         }
     }
+    // Dismiss the display menu when the user taps elsewhere. Keep this
+    // below the menu itself and propagate the click so underlying call
+    // controls remain usable on the same tap.
+    MouseArea {
+        anchors.fill: parent
+        z: 1099
+        visible: root.displayModeMenuVisible
+        propagateComposedEvents: true
+        onClicked: {
+            root.displayModeMenuVisible = false
+            mouse.accepted = false
+        }
+    }
+
     // Display-mode menu: layout selection and local camera preview visibility.
     Rectangle {
         id: displayModeMenu
