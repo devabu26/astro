@@ -444,7 +444,7 @@ Flickable {
                                     Text {
                                         width: parent.width
                                         text: root.backend && root.backend.automaticStorageUnlockAvailable
-                                            ? "When off, Astro can use an automatically unlocked storage key on this encrypted device. When on, Astro asks for your storage password each time."
+                                            ? "When off, Astro can use an automatically unlocked storage key on this encrypted device. When on, Astro asks for an unlock credential each time (your storage password or configured PIN)."
                                             : "Automatic storage unlock is unavailable because Astro could not confirm fscrypt protection for its data directory. A password is always required."
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.35)
@@ -472,6 +472,7 @@ Flickable {
 
                             Column {
                                 width: parent.width
+                                visible: root.backend && root.backend.automaticStorageUnlockAvailable
                                 spacing: units.gu(1)
 
                                 Text {
@@ -506,7 +507,6 @@ Flickable {
                                     echoMode: TextInput.Password
                                     inputMethodHints: Qt.ImhDigitsOnly
                                     validator: RegExpValidator { regExp: /^[0-9]{6,64}$/ }
-                                    visible: !root.backend || !root.backend.storagePinConfigured || true
                                 }
 
                                 TextField {
@@ -569,6 +569,15 @@ Flickable {
                             Item {
                                 width: 1
                                 height: units.gu(1)
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: root.backend && !root.backend.automaticStorageUnlockAvailable
+                                text: "PIN unlock is unavailable because Astro cannot confirm fscrypt protection for its application data. Use your storage passphrase instead."
+                                color: root.secondaryText
+                                font.pixelSize: units.gu(1.35)
+                                wrapMode: Text.WordWrap
                             }
 
                             Button {
