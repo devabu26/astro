@@ -1165,7 +1165,7 @@ Backend::Backend(QObject *parent)
             const int attempts = settings.value(
                 QStringLiteral("storage/pinFailedAttempts"), 0).toInt() + 1;
             const int exponent = qMin(attempts - 1, 6);
-            const qint64 delaySeconds = qMin<qint64>(3600, 60LL * (1LL << exponent));
+            const qint64 delaySeconds = qMin<qint64>(3600, 5LL * (1LL << exponent));
             settings.setValue(QStringLiteral("storage/pinFailedAttempts"), attempts);
             settings.setValue(QStringLiteral("storage/pinBlockedUntil"),
                               QDateTime::currentSecsSinceEpoch() + delaySeconds);
