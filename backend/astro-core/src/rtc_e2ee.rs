@@ -1278,22 +1278,26 @@ async fn try_store_received_key_legacy(
         );
         return false;
     };
-    let matching = members.iter().any(|member| {
-        member.member_id == candidate.member_id
-            && member.user_id == candidate.sender
+    // Element Call may use a UUID membershipID in its to-device key event,
+    // while the legacy /sfu/get transport identifies the same participant as
+    // "$user_id:$device_id". Authenticate the sender/device against an active
+    // room-state membership, then map the key to that membership's LiveKit
+    // identity. Do not require the transport-specific membership IDs to match.
+    let matching_member = members.iter().find(|member| {
+        member.user_id == candidate.sender
             && member.device_id == candidate.sender_device
     });
-    if !matching {
+    let Some(matching_member) = matching_member else {
         let observed_members = members.iter()
             .map(|member| format!("{}|{}|{}", member.user_id, member.device_id, member.member_id))
             .collect::<Vec<_>>()
             .join(",");
         eprintln!(
-            "ASTRO RTC E2EE legacy: incoming key does not match an active legacy member; sender={}, device={}, member_id={}, index={}, active_members=[{}]",
+            "ASTRO RTC E2EE legacy: incoming key sender/device is not an active legacy member; sender={}, device={}, key_member_id={}, index={}, active_members=[{}]",
             candidate.sender, candidate.sender_device, candidate.member_id, candidate.index, observed_members
         );
         return false;
-    }
+    };
 
     if !device_is_cross_signed(client, &candidate.sender, &candidate.sender_device).await {
         eprintln!(
@@ -1303,19 +1307,21 @@ async fn try_store_received_key_legacy(
         return true;
     }
 
+    let livekit_identity = format!("{}:{}", matching_member.user_id, matching_member.device_id);
     if let Ok(mut keys) = received_keys.lock() {
         keys.insert(
             (candidate.member_id.clone(), candidate.index),
             ReceivedMediaKey {
-                livekit_identity: candidate.member_id.clone(),
+                livekit_identity: livekit_identity.clone(),
                 bytes: candidate.bytes.clone(),
                 activate_at: Instant::now() + RTC_KEY_ACTIVATION_DELAY,
             },
         );
     }
     eprintln!(
-        "ASTRO RTC E2EE legacy: accepted key index {}; sender={}, device={}, member_id={}",
-        candidate.index, candidate.sender, candidate.sender_device, candidate.member_id
+        "ASTRO RTC E2EE legacy: accepted key index {}; sender={}, device={}, key_member_id={}, active_room_member_id={}, livekit_identity={}",
+        candidate.index, candidate.sender, candidate.sender_device, candidate.member_id,
+        matching_member.member_id, livekit_identity
     );
     true
 }

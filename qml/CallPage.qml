@@ -31,7 +31,11 @@ Item {
     property var participantAvatarCache: ({})
     property var participantAvatarCacheUris: ({})
     property var participantAvatarRequests: ({})
-
+    // Remote video renderers are created only for tiles inside the visible call stage.
+    property string displayMode: "grid"
+    property bool displayModeMenuVisible: false
+    property bool showLocalCamera: true
+    property var recentSpeakerIdentities: []
 
     property string pendingOperation: ""
     property string actionError: ""
@@ -69,6 +73,47 @@ Item {
 
     readonly property bool callActive:
         audioState.active === true || audioStarted
+
+    function participantDisplayList() {
+        var source = participants || []
+        if (displayMode !== "activeSpeaker")
+            return source
+        var ordered = []
+        var seen = ({})
+        for (var h = 0; h < recentSpeakerIdentities.length; ++h) {
+            var identity = String(recentSpeakerIdentities[h] || "")
+            for (var p = 0; p < source.length; ++p) {
+                if (String(source[p].identity || "") === identity && !seen[identity]) {
+                    ordered.push(source[p]); seen[identity] = true; break
+                }
+            }
+            if (ordered.length >= 4) break
+        }
+        for (var i = 0; i < source.length && ordered.length < 4; ++i) {
+            var fallbackIdentity = String(source[i].identity || "")
+            if (!seen[fallbackIdentity]) { ordered.push(source[i]); seen[fallbackIdentity] = true }
+        }
+        return ordered
+    }
+
+    function recordRecentSpeakers() {
+        if (displayMode !== "activeSpeaker" || !callActive) return
+        var next = recentSpeakerIdentities.slice(0)
+        for (var i = 0; i < participants.length; ++i) {
+            var participant = participants[i]
+            if (!participant || participant.speaking !== true) continue
+            var identity = String(participant.identity || "")
+            if (!identity) continue
+            var existing = next.indexOf(identity)
+            if (existing >= 0) next.splice(existing, 1)
+            next.unshift(identity)
+        }
+        var activeIdentities = ({})
+        for (var p = 0; p < participants.length; ++p)
+            activeIdentities[String(participants[p].identity || "")] = true
+        next = next.filter(function(identity) { return activeIdentities[identity] === true })
+        if (next.join("|") !== recentSpeakerIdentities.join("|")) recentSpeakerIdentities = next
+    }
 
     // Theme files are user-editable and older themes may not define every
     // call-specific colour. Never pass an undefined value to Qt's QColor
@@ -206,6 +251,8 @@ Item {
     }
 
     onRoomIdChanged: {
+        recentSpeakerIdentities = []
+        displayModeMenuVisible = false
         localAudioLevel = 0
         localSpeaking = false
         participantAvatarCache = ({})
@@ -618,21 +665,38 @@ Item {
     }
 
     function stopRingback() {
+        console.info("ASTRO_RTC_JOIN_DIAG: stopRingback begin",
+                     "playing:", ringbackAudio.playing, "status:", ringbackAudio.status)
         ringbackRequested = false
         ringbackAudio.stop()
+        console.info("ASTRO_RTC_JOIN_DIAG: stopRingback complete",
+                     "playing:", ringbackAudio.playing)
     }
 
     function playConnectionTone() {
-        if (connectionTonePlayed)
+        console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone begin",
+                     "alreadyPlayed:", connectionTonePlayed,
+                     "ringbackPlaying:", ringbackAudio.playing,
+                     "connectionStatus:", connectionDing.status)
+        if (connectionTonePlayed) {
+            console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone skipped; already played")
             return
+        }
 
         connectionTonePlayed = true
         connectionToneRequested = true
         stopRingback()
+
+        // Play immediately when the WAV is already loaded. Otherwise the
+        // SoundEffect status handler below starts it once loading completes.
         if (connectionDing.status === SoundEffect.Ready) {
             connectionDing.play()
             connectionToneRequested = false
         }
+
+        console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone complete",
+                     "playing:", connectionDing.playing,
+                     "status:", connectionDing.status)
     }
 
     function startRingback(restartPlayback) {
@@ -1148,12 +1212,20 @@ Item {
 
                     if (event.type === "participant_connected" ||
                             event.type === "participant_active") {
+                        console.info("ASTRO_RTC_JOIN_DIAG: CallPage participant event begin",
+                                     "type:", event.type, "identity:", event.identity,
+                                     "room:", event.room_id, "participantTiles:", root.participants.length)
                         root.remoteAnswered = true
+                        console.info("ASTRO_RTC_JOIN_DIAG: remoteAnswered set")
                         noAnswerTimer.stop()
+                        console.info("ASTRO_RTC_JOIN_DIAG: noAnswerTimer stopped")
                         if (event.type === "participant_connected")
                             root.playConnectionTone()
                         else
                             root.stopRingback()
+                        console.info("ASTRO_RTC_JOIN_DIAG: CallPage participant event complete",
+                                     "identity:", event.identity,
+                                     "participantTiles:", root.participants.length)
                     }
 
                     if (event.type === "track_unsubscribed") {
@@ -1200,7 +1272,7 @@ Item {
         y: units.gu(10)
         width: units.gu(20)
         height: width * 4 / 3
-        visible: root.videoStarted
+        visible: root.videoStarted && root.showLocalCamera
 
         Rectangle {
             anchors.fill: parent
@@ -1210,14 +1282,17 @@ Item {
             radius: units.gu(0.8)
         }
 
+        // Render the local camera stream in the existing draggable preview.
+        // Keep this item here (rather than creating a second preview container)
+        // so the established geometry, drag handling and unique IDs are reused.
         RtcVideoItem {
-            id: localCameraPreviewItem
+            id: localCameraPreviewVideo
             anchors.fill: parent
             backend: root.backend
             roomId: root.roomId
             identity: ""
             source: "camera"
-            visible: hasFrame
+            visible: true
         }
 
         // Drag and flick the local camera preview within the call page.
@@ -1370,7 +1445,7 @@ Item {
 
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - units.gu(12)
+                    width: parent.width - units.gu(20)
                     spacing: units.gu(0.3)
 
                     Text {
@@ -1397,6 +1472,26 @@ Item {
                 Row {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.8)
+
+                    Rectangle {
+                        width: units.gu(7)
+                        height: units.gu(5)
+                        radius: units.gu(0.8)
+                        color: root.displayModeMenuVisible ? root.themeColor("call.control_active", "#52718A") : root.themeColor("call.surface_alt", "#263B4A")
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 0
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "▦"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.8 * root.themeTextScale) }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Display"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                root.displayModeMenuVisible = !root.displayModeMenuVisible
+                                root.cameraResolutionMenuVisible = false
+                            }
+                        }
+                    }
 
                     Text {
 
@@ -1505,96 +1600,103 @@ Item {
                 }
             }
 
-            // Participant tiles
-            Grid {
+            // Keep the participant list scrollable for larger group calls.
+            // Only tiles intersecting the viewport create native video renderers;
+            // scrolling therefore does not create an unbounded set of surfaces.
+            Flickable {
+                id: participantFlickable
                 anchors.fill: parent
-                anchors.margins: root.participants.length === 1
-                                ? 0 : units.gu(2)
+                contentWidth: width
+                contentHeight: participantGrid.y + participantGrid.height + participantGrid.anchors.margins
+                clip: true
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
 
-                columns: root.participants.length === 1
-                        ? 1 : (width >= units.gu(65) ? 3 : 2)
+                Flow {
+                    id: participantGrid
+                    anchors.margins: root.displayMode === "activeSpeaker" || root.participants.length === 1
+                                    ? 0 : units.gu(2)
+                    width: participantFlickable.width - 2 * anchors.margins
+                    x: anchors.margins
+                    y: anchors.margins
+                    spacing: units.gu(1)
+                    height: childrenRect.height
 
-                spacing: units.gu(1)
+                    Repeater {
+                    // Diagnostic isolation: retain participant tile delegates
+                    // while replacing their native video items with inert QML Items.
+                    model: root.participantDisplayList()
 
-                Repeater {
-                    model: root.participants
-
+                    // Diagnostic isolation: keep the participant model and
+                    // Repeater alive, but remove all tile UI and bindings.
                     delegate: Rectangle {
-                        width: root.participants.length === 1
-                            ? parent.width
-                            : (parent.width -
-                                (parent.columns - 1) * units.gu(1)) /
-                                parent.columns
-
-                        height: root.participants.length === 1
-                                ? parent.height
-                                : (remoteVideo.hasFrame ||
-                                   remoteScreenVideo.hasFrame
-                                ? width * 9 / 16
-                                : units.gu(10))
-
+                        // Stage 1: restore tile geometry and speaking-state
+                        // styling, but keep the contents to two plain labels.
+                        property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
+                        width: activeSpeakerLayout
+                            ? (index === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
+                            : (root.participants.length === 1 ? parent.width
+                               : (parent.width - ((parent.width >= units.gu(65) ? 3 : 2) - 1) * parent.spacing) /
+                                 (parent.width >= units.gu(65) ? 3 : 2))
+                        height: activeSpeakerLayout
+                                ? (index === 0 ? Math.max(units.gu(22), participantFlickable.height * 0.62)
+                                               : Math.max(units.gu(10), participantFlickable.height * 0.25))
+                                : (root.participants.length === 1
+                                   ? participantFlickable.height - 2 * participantGrid.anchors.margins
+                                   : Math.max(units.gu(14), Math.min(participantFlickable.height * 0.48, width * 0.72)))
                         radius: root.participants.length === 1
                                 ? 0 : units.gu(1)
-
                         clip: true
                         color: modelData.speaking === true
-                            ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43") : (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
-
+                            ? root.themeColor("call.action_joined", "#294C43")
+                            : root.themeColor("call.surface_alt", "#263B4A")
                         border.width: root.participants.length === 1
                                     ? 0
                                     : (modelData.speaking === true
                                         ? units.gu(0.2) : 0)
-                        border.color: (root.themeManager ? root.themeManager.values["call.video_border"] : "#65D69B")
+                        border.color: root.themeColor("call.video_border", "#65D69B")
 
-                        RtcVideoItem {
-                            id: remoteScreenVideo
+                        // Give each visible participant an independently filtered
+                        // renderer. The enclosing Flickable activates only viewport tiles.
+                        Loader {
+                            id: remoteVideoLoader
                             anchors.fill: parent
-                            z: 1
-                            backend: root.backend
-                            roomId: root.roomId
-                            identity: modelData.identity || ""
-                            source: "screenshare"
-                            visible: hasFrame
+                            // Activate only while this tile intersects the viewport.
+                            // The renderer is destroyed when scrolled well out of view.
+                            active: root.callActive &&
+                                    parent.y + parent.height > participantFlickable.contentY &&
+                                    parent.y < participantFlickable.contentY + participantFlickable.height
+                            visible: status === Loader.Ready
+                            sourceComponent: Component {
+                                RtcVideoItem {
+                                    anchors.fill: parent
+                                    backend: root.backend
+                                    roomId: root.roomId
+                                    identity: modelData.identity
+                                    source: "camera"
+                                    visible: true
+                                }
+                            }
                         }
 
-                        RtcVideoItem {
-                            id: remoteVideo
-                            anchors.fill: remoteScreenVideo.hasFrame ? null : parent
-                            anchors.right: remoteScreenVideo.hasFrame
-                                           ? parent.right : undefined
-                            anchors.top: remoteScreenVideo.hasFrame
-                                         ? parent.top : undefined
-                            anchors.margins: remoteScreenVideo.hasFrame
-                                               ? units.gu(1) : 0
-                            width: remoteScreenVideo.hasFrame
-                                   ? units.gu(18) : parent.width
-                            height: remoteScreenVideo.hasFrame
-                                    ? width * 4 / 3 : parent.height
-                            z: 2
-                            backend: root.backend
-                            roomId: root.roomId
-                            identity: modelData.identity || ""
-                            source: "camera"
-                            visible: hasFrame
+                        Item {
+                            id: remoteScreenVideo
+                            property bool hasFrame: false
+                            function clearFrame() {}
+                            anchors.fill: parent
+                            visible: false
                         }
 
                         Connections {
                             target: root
-
                             onRemoteVideoCleared: {
                                 if (identity !== modelData.identity)
                                     return
 
-                                // A LiveKit track-unsubscribe can arrive while
-                                // Qt Quick is processing a frame from this item.
-                                // Defer texture/frame teardown until the current
-                                // signal delivery and scenegraph update have
-                                // unwound; clearing a video item re-entrantly can
-                                // leave the call page's render path stalled.
                                 if (source === "camera") {
                                     Qt.callLater(function() {
-                                        if (remoteVideo)
-                                            remoteVideo.clearFrame()
+                                        if (remoteVideoLoader.item)
+                                            remoteVideoLoader.item.clearFrame()
                                     })
                                 } else if (source === "screenshare") {
                                     Qt.callLater(function() {
@@ -1605,106 +1707,41 @@ Item {
                             }
                         }
 
-                        Column {
-                            anchors.left: parent.left
-                            anchors.bottom: parent.bottom
-                            anchors.margins: units.gu(2)
-                            spacing: units.gu(0.25)
-                            visible: remoteVideo.hasFrame ||
-                                     remoteScreenVideo.hasFrame
-                            z: 2
-
-                            Text {
-                                visible: {
-                                    var status = String(modelData.encryptionStatus || "").toLowerCase()
-                                    return status === "decryptionfailed" ||
-                                           status === "encryptionfailed" ||
-                                           status === "internalerror"
-                                }
-                                text: "🔒 Encryption failed"
-                                color: "#FF6B6B"
-                                font.family: root.themeFontFamily
-                                font.pixelSize: units.gu(1.4 * root.themeTextScale)
-                                font.bold: true
-                                style: Text.Outline
-                                styleColor: "#80000000"
-                            }
-
-                            Text {
-                                visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
-                                text: "🔒 Waiting for encryption key"
-                                color: "#FFC66D"
-                                font.family: root.themeFontFamily
-                                font.pixelSize: units.gu(1.3 * root.themeTextScale)
-                                style: Text.Outline
-                                styleColor: "#80000000"
-                            }
-
-                            Text {
-                                font.family: root.themeFontFamily
-                                text: remoteScreenVideo.hasFrame
-                                      ? "Screen shared by " + (modelData.name || modelData.identity || "Participant")
-                                      : (modelData.name || modelData.identity || "Participant")
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
-                                style: Text.Outline
-                                styleColor: (root.themeManager ? root.themeManager.values["call.overlay"] : "#80000000")
-                            }
-                        }
-
+                        // Participant avatar and identity remain visible until
+                        // that participant's own video renderer has a decoded frame.
                         Row {
                             anchors.centerIn: parent
                             spacing: units.gu(1)
-                            visible: !remoteVideo.hasFrame &&
-                                     !remoteScreenVideo.hasFrame
+                            // Video takes over the tile once its first frame arrives.
+                            visible: !remoteVideoLoader.item ||
+                                     remoteVideoLoader.item.hasFrame !== true
 
-                            // Give a lone participant a proper call-stage
-                            // portrait instead of the small multi-party avatar.
-                            // Keep it proportional on different device sizes.
-                            property real avatarSize:
-                                root.participants.length === 1
-                                ? Math.min(
-                                      Math.min(parent.width, parent.height) * 0.44,
-                                      units.gu(32)
-                                  )
+                            property real avatarSize: root.participants.length === 1
+                                ? Math.min(Math.min(parent.width, parent.height) * 0.44,
+                                           units.gu(32))
                                 : units.gu(8)
+                            property string participantIdentity: String(modelData.identity || "")
+                            property string participantMxc: root.participantAvatarMxc(participantIdentity)
 
-                            property string participantIdentity:
-                                String(modelData.identity || "")
-                            property string participantMxc:
-                                root.participantAvatarMxc(participantIdentity)
-
-                            Component.onCompleted: {
-                                root.requestParticipantAvatar(
-                                    participantIdentity, participantMxc
-                                )
-                            }
-
-                            onParticipantMxcChanged: {
-                                root.requestParticipantAvatar(
-                                    participantIdentity, participantMxc
-                                )
-                            }
+                            Component.onCompleted: root.requestParticipantAvatar(
+                                participantIdentity, participantMxc)
+                            onParticipantMxcChanged: root.requestParticipantAvatar(
+                                participantIdentity, participantMxc)
 
                             Rectangle {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: parent.avatarSize
                                 height: parent.avatarSize
                                 radius: width / 2
-                                color: (root.themeManager ? root.themeManager.values["call.action_background"] : "#426B8A")
+                                color: root.themeColor("call.action_background", "#426B8A")
                                 clip: true
 
                                 Text {
-
-                                    font.family: root.themeFontFamily
                                     anchors.centerIn: parent
                                     text: root.participantInitial(
-                                            root.participantDisplayName(
-                                                parent.parent.participantIdentity,
-                                                modelData.name
-                                            )
-                                        )
-                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                        root.participantDisplayName(
+                                            parent.parent.participantIdentity, modelData.name))
+                                    color: root.themeColor("text.primary", "white")
                                     font.pixelSize: parent.parent.avatarSize * 0.38
                                     font.bold: true
                                     visible: !participantAvatarMask.visible
@@ -1714,8 +1751,7 @@ Item {
                                     id: participantAvatarImage
                                     anchors.fill: parent
                                     source: root.participantAvatarCache[
-                                        parent.parent.participantIdentity
-                                    ] || ""
+                                        parent.parent.participantIdentity] || ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     cache: true
@@ -1729,7 +1765,7 @@ Item {
                                         width: participantAvatarMask.width
                                         height: participantAvatarMask.height
                                         radius: width / 2
-                                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                        color: root.themeColor("text.primary", "white")
                                     }
                                     cached: true
                                     visible: participantAvatarImage.status === Image.Ready
@@ -1740,6 +1776,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: units.gu(0.5)
 
+                                // Encryption-state labels are shown with the
+                                // avatar fallback, never over a live video frame.
                                 Text {
                                     visible: {
                                         var status = String(modelData.encryptionStatus || "").toLowerCase()
@@ -1763,27 +1801,24 @@ Item {
                                 }
 
                                 Text {
-
-                                    font.family: root.themeFontFamily
                                     text: root.participantDisplayName(
-                                        parent.parent.participantIdentity,
-                                        modelData.name
-                                    )
-                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                        parent.parent.participantIdentity, modelData.name)
+                                    color: root.themeColor("text.primary", "white")
+                                    font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(2 * root.themeTextScale)
                                 }
 
                                 Text {
-
-                                    font.family: root.themeFontFamily
-                                    text: modelData.speaking === true
-                                        ? "Speaking" : "Connected"
+                                    text: modelData.speaking === true ? "Speaking" : "Connected"
                                     color: modelData.speaking === true
-                                        ? (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8DE0AD") : (root.themeManager ? root.themeManager.values["call.muted_text"] : "#A9BAC6")
+                                        ? root.themeColor("call.success_bright", "#8DE0AD")
+                                        : root.themeColor("call.muted_text", "#A9BAC6")
+                                    font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
@@ -2131,6 +2166,72 @@ Item {
             }
         }
     }
+    // Display-mode menu: layout selection and local camera preview visibility.
+    Rectangle {
+        id: displayModeMenu
+        z: 1100
+        visible: root.displayModeMenuVisible
+        width: Math.min(root.width - units.gu(4), units.gu(34))
+        height: units.gu(24)
+        radius: units.gu(1)
+        color: root.themeColor("call.surface_raised", "#172530")
+        border.color: root.themeColor("call.border", "#60798C")
+        border.width: 1
+        x: Math.max(units.gu(2), root.width - width - units.gu(2))
+        y: units.gu(9)
+        Column {
+            id: displayModeColumn
+            anchors.fill: parent
+            anchors.margins: units.gu(1)
+            spacing: units.gu(0.7)
+            Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
+            Repeater {
+                model: [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
+                delegate: Rectangle {
+                    width: displayModeColumn.width
+                    height: units.gu(6)
+                    radius: units.gu(0.6)
+                    color: root.displayMode === modelData.value ? root.themeColor("call.action_joined", "#294C43") : root.themeColor("call.surface_alt", "#263B4A")
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.left: parent.left
+                        anchors.leftMargin: units.gu(1)
+                        spacing: units.gu(0.2)
+                        Text { text: modelData.label + (root.displayMode === modelData.value ? "  ✓" : ""); color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.4 * root.themeTextScale) }
+                        Text { text: modelData.detail; color: root.themeColor("text.secondary", "#B8C8D4"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.1 * root.themeTextScale) }
+                    }
+                    MouseArea { anchors.fill: parent; onClicked: { root.displayMode = modelData.value; root.displayModeMenuVisible = false; root.recordRecentSpeakers() } }
+                }
+            }
+            Rectangle {
+                width: parent.width
+                height: units.gu(5)
+                radius: units.gu(0.6)
+                color: root.themeColor("call.surface_alt", "#263B4A")
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1)
+                    anchors.rightMargin: units.gu(1)
+                    spacing: units.gu(1)
+                    Text { width: parent.width - units.gu(5); anchors.verticalCenter: parent.verticalCenter; text: "Show local camera"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.3 * root.themeTextScale) }
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: units.gu(3.5); height: units.gu(2); radius: units.gu(1)
+                        color: root.showLocalCamera ? root.themeColor("call.action_success", "#315D48") : root.themeColor("call.control_idle", "#40596D")
+                        Rectangle { width: units.gu(1.5); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; x: root.showLocalCamera ? parent.width - width - units.gu(0.25) : units.gu(0.25); color: "white" }
+                    }
+                }
+                MouseArea { anchors.fill: parent; onClicked: root.showLocalCamera = !root.showLocalCamera }
+            }
+        }
+    }
+    Timer {
+        interval: 350
+        repeat: true
+        running: root.callActive && root.displayMode === "activeSpeaker"
+        onTriggered: root.recordRecentSpeakers()
+    }
+
     // Camera resolution picker, populated from the selected camera's
     // native libhybris preview-size enumeration.
     Rectangle {

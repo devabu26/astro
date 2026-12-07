@@ -195,8 +195,8 @@ MainView {
     Settings {
         id: audioPreferences
         category: "Calls"
-        // These are frontend preferences for the audio-processing controls.
-        // The RTC processing pipeline will consume them in a separate backend change.
+        // Persisted call-processing preferences consumed by CallPage and the
+        // native LiveKit/WebRTC APM pipeline (including the speaker echo reference).
         property bool echoCancellationEnabled: true
         property bool noiseSuppressionEnabled: true
         property bool highPassFilterEnabled: true
