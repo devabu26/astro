@@ -1573,9 +1573,28 @@ Item {
                                         ? units.gu(0.2) : 0)
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
-                        // Diagnostic: restore only the remote camera
-                        // QQuickPaintedItem. Keep it detached from the backend,
-                        // zero-sized and hidden to isolate native item lifecycle.
+                        // Keep exactly one native remote video renderer alive.
+                        // Creating a QQuickPaintedItem in every Repeater delegate
+                        // previously triggered unstable native-item lifecycles as
+                        // participants joined. The first remote participant owns
+                        // the single renderer; other tiles retain their avatars.
+                        Loader {
+                            id: remoteVideoLoader
+                            anchors.fill: parent
+                            active: index === 0 && root.callActive
+                            visible: status === Loader.Ready
+                            sourceComponent: Component {
+                                RtcVideoItem {
+                                    anchors.fill: parent
+                                    backend: root.backend
+                                    roomId: root.roomId
+                                    identity: modelData.identity
+                                    source: "camera"
+                                    visible: true
+                                }
+                            }
+                        }
+
                         Item {
                             id: remoteScreenVideo
                             property bool hasFrame: false
@@ -1584,20 +1603,6 @@ Item {
                             visible: false
                         }
 
-                        RtcVideoItem {
-                            id: remoteVideo
-                            width: 0
-                            height: 0
-                            z: 2
-                            backend: null
-                            roomId: root.roomId
-                            identity: modelData.identity
-                            source: "camera"
-                            visible: false
-                        }
-
-                        // Restore the per-tile video cleanup listener.
-                        // The video placeholders remain inert and hidden.
                         Connections {
                             target: root
                             onRemoteVideoCleared: {
@@ -1606,8 +1611,8 @@ Item {
 
                                 if (source === "camera") {
                                     Qt.callLater(function() {
-                                        if (remoteVideo)
-                                            remoteVideo.clearFrame()
+                                        if (remoteVideoLoader.item)
+                                            remoteVideoLoader.item.clearFrame()
                                     })
                                 } else if (source === "screenshare") {
                                     Qt.callLater(function() {
