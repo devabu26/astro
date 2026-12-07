@@ -1541,16 +1541,16 @@ Item {
                 id: participantFlickable
                 anchors.fill: parent
                 contentWidth: width
-                contentHeight: participantGrid.height
+                contentHeight: participantGrid.y + participantGrid.height + participantGrid.anchors.margins
                 clip: true
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
 
                 Grid {
                     id: participantGrid
-                    width: participantFlickable.width
                     anchors.margins: root.participants.length === 1
                                     ? 0 : units.gu(2)
+                    width: participantFlickable.width - 2 * anchors.margins
                     x: anchors.margins
                     y: anchors.margins
                     columns: root.participants.length === 1
@@ -1598,8 +1598,8 @@ Item {
                             // Activate only while this tile intersects the viewport.
                             // The renderer is destroyed when scrolled well out of view.
                             active: root.callActive &&
-                                    y + height > participantFlickable.contentY &&
-                                    y < participantFlickable.contentY + participantFlickable.height
+                                    parent.y + parent.height > participantFlickable.contentY &&
+                                    parent.y < participantFlickable.contentY + participantFlickable.height
                             visible: status === Loader.Ready
                             sourceComponent: Component {
                                 RtcVideoItem {
