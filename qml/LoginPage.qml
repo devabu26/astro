@@ -37,6 +37,16 @@ Item {
         passphrase = ""
     }
 
+    function openAstroStorageWithPin() {
+        if (!root.backend || !root.existingStorage || unlockPin.text.length < 6)
+            return
+        var pin = unlockPin.text
+        unlockPin.text = ""
+        root.storageResult = "Unlocking encrypted storage with PIN..."
+        root.backend.openStorageWithPin(pin)
+        pin = ""
+    }
+
     // Require HTTPS for remote homeservers. Plain HTTP is allowed only
     // for loopback development servers.
     function isAllowedHomeserverUrl(value) {
@@ -122,6 +132,7 @@ Item {
 
             unlockPassphrase.text = ""
             confirmPassphrase.text = ""
+            unlockPin.text = ""
             homeserverField.text = "https://matrix.org"
             matrixUsername.text = ""
             matrixPassword.text = ""
@@ -348,6 +359,38 @@ Item {
 
                     anchors.horizontalCenter: parent.horizontalCenter
                     spacing: units.gu(1.5)
+
+                    Column {
+                        width: parent.width
+                        visible: root.existingStorage && root.backend && root.backend.storagePinConfigured
+                        spacing: units.gu(0.8)
+
+                        Text {
+                            width: parent.width
+                            text: "STORAGE PIN"
+                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91A4B5"
+                            font.bold: true
+                            font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                        }
+
+                        ThemedTextField {
+                            themeManager: root.themeManager
+                            id: unlockPin
+                            width: parent.width
+                            placeholderText: "Enter your PIN (6+ digits)"
+                            echoMode: TextInput.Password
+                            inputMethodHints: Qt.ImhDigitsOnly
+                            validator: RegExpValidator { regExp: /^[0-9]{6,64}$/ }
+                            onAccepted: root.openAstroStorageWithPin()
+                        }
+
+                        Button {
+                            width: parent.width
+                            text: "Unlock with PIN"
+                            enabled: unlockPin.text.length >= 6 && !root.deletingData
+                            onClicked: root.openAstroStorageWithPin()
+                        }
+                    }
 
                     Text {
 

@@ -15,6 +15,7 @@ Flickable {
     property var backend
 
     property bool dangerZoneExpanded: false
+    property string storagePinMessage: ""
 
     readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
     readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
@@ -183,6 +184,18 @@ Flickable {
 
 
     Component.onCompleted: refreshDevices()
+
+    Connections {
+        target: root.backend
+        onStoragePinOperationFinished: {
+            root.storagePinMessage = message
+            if (success) {
+                storagePinCurrentPassphrase.text = ""
+                storagePinNewValue.text = ""
+                storagePinConfirmation.text = ""
+            }
+        }
+    }
 
     // Keep the registered-device list current while this settings page is
     // loaded. The Loader in SettingsPage only activates this component for
@@ -431,7 +444,7 @@ Flickable {
                                     Text {
                                         width: parent.width
                                         text: root.backend && root.backend.automaticStorageUnlockAvailable
-                                            ? "When off, Astro can use an automatically unlocked storage key on this encrypted device. When on, Astro asks for your storage password each time."
+                                            ? "When off, Astro can use an automatically unlocked storage key on this encrypted device. When on, Astro asks for an unlock credential each time (your storage password or configured PIN)."
                                             : "Automatic storage unlock is unavailable because Astro could not confirm fscrypt protection for its data directory. A password is always required."
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.35)
@@ -455,6 +468,116 @@ Flickable {
                             Item {
                                 width: 1
                                 height: units.gu(1)
+                            }
+
+                            Column {
+                                width: parent.width
+                                visible: root.backend && root.backend.automaticStorageUnlockAvailable
+                                spacing: units.gu(1)
+
+                                Text {
+                                    width: parent.width
+                                    text: root.backend && root.backend.storagePinConfigured
+                                        ? "Change or remove storage PIN"
+                                        : "Set up PIN unlock"
+                                    color: root.primaryText
+                                    font.pixelSize: units.gu(1.7)
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    text: "A PIN lets you unlock Astro without typing your full storage passphrase. Use at least six digits; a longer PIN is recommended. Your existing storage encryption passphrase is retained and protected by the PIN."
+                                    color: root.secondaryText
+                                    font.pixelSize: units.gu(1.35)
+                                    wrapMode: Text.WordWrap
+                                }
+
+                                TextField {
+                                    id: storagePinCurrentPassphrase
+                                    width: parent.width
+                                    placeholderText: "Current storage passphrase"
+                                    echoMode: TextInput.Password
+                                }
+
+                                TextField {
+                                    id: storagePinNewValue
+                                    width: parent.width
+                                    placeholderText: "New PIN (6 or more digits)"
+                                    echoMode: TextInput.Password
+                                    inputMethodHints: Qt.ImhDigitsOnly
+                                    validator: RegExpValidator { regExp: /^[0-9]{6,64}$/ }
+                                }
+
+                                TextField {
+                                    id: storagePinConfirmation
+                                    width: parent.width
+                                    placeholderText: "Confirm new PIN"
+                                    echoMode: TextInput.Password
+                                    inputMethodHints: Qt.ImhDigitsOnly
+                                    validator: RegExpValidator { regExp: /^[0-9]{6,64}$/ }
+                                }
+
+                                Button {
+                                    width: parent.width
+                                    text: root.backend && root.backend.storagePinConfigured
+                                        ? "Change storage PIN" : "Set storage PIN"
+                                    color: root.primaryButtonColor
+                                    enabled: storagePinCurrentPassphrase.text.length > 0
+                                        && storagePinNewValue.text.length >= 6
+                                        && storagePinNewValue.text === storagePinConfirmation.text
+                                    onClicked: {
+                                        var current = storagePinCurrentPassphrase.text
+                                        var pin = storagePinNewValue.text
+                                        storagePinCurrentPassphrase.text = ""
+                                        storagePinNewValue.text = ""
+                                        storagePinConfirmation.text = ""
+                                        root.storagePinMessage = "Saving PIN..."
+                                        root.backend.setStoragePin(current, pin)
+                                        current = ""
+                                        pin = ""
+                                    }
+                                }
+
+                                Button {
+                                    width: parent.width
+                                    visible: root.backend && root.backend.storagePinConfigured
+                                    text: "Remove storage PIN"
+                                    color: root.cancelButtonColor
+                                    enabled: storagePinCurrentPassphrase.text.length > 0
+                                    onClicked: {
+                                        var current = storagePinCurrentPassphrase.text
+                                        storagePinCurrentPassphrase.text = ""
+                                        storagePinNewValue.text = ""
+                                        storagePinConfirmation.text = ""
+                                        root.storagePinMessage = "Removing PIN..."
+                                        root.backend.removeStoragePin(current)
+                                        current = ""
+                                    }
+                                }
+
+                                Text {
+                                    width: parent.width
+                                    visible: root.storagePinMessage.length > 0
+                                    text: root.storagePinMessage
+                                    color: root.secondaryText
+                                    font.pixelSize: units.gu(1.35)
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+
+                            Item {
+                                width: 1
+                                height: units.gu(1)
+                            }
+
+                            Text {
+                                width: parent.width
+                                visible: root.backend && !root.backend.automaticStorageUnlockAvailable
+                                text: "PIN unlock is unavailable because Astro cannot confirm fscrypt protection for its application data. Use your storage passphrase instead."
+                                color: root.secondaryText
+                                font.pixelSize: units.gu(1.35)
+                                wrapMode: Text.WordWrap
                             }
 
                             Button {

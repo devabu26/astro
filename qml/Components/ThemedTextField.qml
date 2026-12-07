@@ -7,6 +7,7 @@ Item {
     property alias text: input.text
     property alias echoMode: input.echoMode
     property alias inputMethodHints: input.inputMethodHints
+    property alias validator: input.validator
     property string placeholderText: ""
     property color fieldBackground: themeManager
         ? themeManager.values["login.input_background"] : "#F5F7F9"

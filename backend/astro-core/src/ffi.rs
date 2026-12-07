@@ -41,6 +41,7 @@ mod rooms;
 mod media;
 mod utility;
 mod key_export;
+mod pin;
 
 pub use storage::*;
 pub use room_cache::*;
@@ -55,3 +56,4 @@ pub use rooms::*;
 pub use media::*;
 pub use utility::*;
 pub use key_export::*;
+pub use pin::*;

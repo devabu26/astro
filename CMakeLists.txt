@@ -284,6 +284,7 @@ add_custom_command(
         backend/astro-core/src/ffi/storage.rs
         backend/astro-core/src/ffi/utility.rs
         backend/astro-core/src/ffi/key_export.rs
+        backend/astro-core/src/ffi/pin.rs
         backend/astro-core/src/ffi/verification.rs
         backend/astro-core/src/matrix_client.rs
         backend/astro-core/src/matrix_client/account.rs

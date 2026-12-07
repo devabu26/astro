@@ -75,6 +75,9 @@ public slots:
     // ---------------------------------------------------------
 
     void openStorage(const QString &passphrase, bool onlySendToVerifiedUsers);
+    void createStoragePin(const QString &currentPassphrase, const QString &pin);
+    void removeStoragePin(const QString &currentPassphrase);
+    void openStorageWithPin(const QString &pin, const QString &envelope, bool onlySendToVerifiedUsers);
     void pollMatrixSessionRestore();
     void setRtcAllowUnverifiedDevices(bool enabled);
     void closeStorage();
@@ -303,6 +306,9 @@ signals:
     void sessionRestoreStarted();
     void storageClosed();
     void storageFailed(const QString &error);
+    void storagePinEnvelopeReady(const QString &envelope, const QString &error);
+    void storagePinRemoved(const QString &error);
+    void storagePinUnlockFailed(const QString &error);
     void sessionRestored(bool restored);
 
     void dataDeletionFinished(
