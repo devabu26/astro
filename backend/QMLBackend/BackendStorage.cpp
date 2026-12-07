@@ -71,13 +71,37 @@ bool Backend::automaticStorageUnlockAvailable() const
 #endif
 }
 
+namespace {
+
+QString storageSecuritySettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("security.ini"));
+}
+
+} // namespace
+
 bool Backend::requireStoragePasswordAtStartup() const
 {
     if (!automaticStorageUnlockAvailable())
         return true;
 
-    QSettings settings(QStringLiteral("Astro"), QStringLiteral("astro.madabu"));
-    return settings.value(QStringLiteral("Security/requireStoragePasswordAtStartup"), false).toBool();
+    const QString path = storageSecuritySettingsFilePath();
+    if (path.isEmpty())
+        return true;
+
+    QSettings settings(path, QSettings::IniFormat);
+    return settings.value(
+        QStringLiteral("storage/requirePasswordAtStartup"), false
+    ).toBool();
 }
 
 void Backend::setRequireStoragePasswordAtStartup(bool required)
@@ -85,13 +109,31 @@ void Backend::setRequireStoragePasswordAtStartup(bool required)
     if (!automaticStorageUnlockAvailable())
         return;
 
-    QSettings settings(QStringLiteral("Astro"), QStringLiteral("astro.madabu"));
-    const QString key = QStringLiteral("Security/requireStoragePasswordAtStartup");
+    const QString path = storageSecuritySettingsFilePath();
+    if (path.isEmpty()) {
+        qWarning() << "ASTRO_STORAGE: Could not locate security settings file";
+        emit storageStatusChanged(
+            QStringLiteral("Could not locate Astro security settings")
+        );
+        return;
+    }
+
+    QSettings settings(path, QSettings::IniFormat);
+    const QString key = QStringLiteral("storage/requirePasswordAtStartup");
     if (settings.value(key, false).toBool() == required)
         return;
 
     settings.setValue(key, required);
     settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_STORAGE: Could not save startup password preference:"
+                   << settings.status();
+        emit storageStatusChanged(
+            QStringLiteral("Could not save the startup password preference")
+        );
+        return;
+    }
+
     if (required) {
         const QString keyPath = QDir(
             QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
@@ -99,6 +141,7 @@ void Backend::setRequireStoragePasswordAtStartup(bool required)
         if (!QFile::remove(keyPath) && QFile::exists(keyPath))
             qWarning() << "ASTRO_STORAGE: Could not remove saved startup key";
     }
+
     emit requireStoragePasswordAtStartupChanged();
 }
 
