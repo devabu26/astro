@@ -1638,6 +1638,30 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: units.gu(0.5)
 
+                                // Stage 3: restore encryption-state labels.
+                                // Keep video items and cleanup Connections absent.
+                                Text {
+                                    visible: {
+                                        var status = String(modelData.encryptionStatus || "").toLowerCase()
+                                        return status === "decryptionfailed" ||
+                                               status === "encryptionfailed" ||
+                                               status === "internalerror"
+                                    }
+                                    text: "🔒 Encryption failed"
+                                    color: root.themeColor("call.danger_bright", "#FF6B6B")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                                    font.bold: true
+                                }
+
+                                Text {
+                                    visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
+                                    text: "🔒 Waiting for encryption key"
+                                    color: root.themeColor("call.warning_bright", "#FFC66D")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                                }
+
                                 Text {
                                     text: root.participantDisplayName(
                                         parent.parent.participantIdentity, modelData.name)
