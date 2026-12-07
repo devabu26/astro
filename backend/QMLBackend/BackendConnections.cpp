@@ -37,6 +37,7 @@
 #include <QDBusArgument>
 #include <QDBusMetaType>
 #include <QSettings>
+#include <QDateTime>
 
 
 // =============================================================
@@ -1015,6 +1016,18 @@ Backend::Backend(QObject *parent)
 
             setStorageReady(true);
 
+            // A successful password or PIN unlock clears the persisted PIN backoff.
+            const QString privacyPath =
+                QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+            QSettings pinSettings(
+                QDir(privacyPath).filePath(QStringLiteral("privacy.ini")),
+                QSettings::IniFormat
+            );
+            pinSettings.remove(QStringLiteral("storage/pinFailedAttempts"));
+            pinSettings.remove(QStringLiteral("storage/pinBlockedUntil"));
+            pinSettings.sync();
+
+
             if (!m_pendingStoragePassphrase.isEmpty()) {
                 if (automaticStorageUnlockAvailable()
                     && !requireStoragePasswordAtStartup()) {
@@ -1048,6 +1061,86 @@ Backend::Backend(QObject *parent)
                 )
             );
         }
+    );
+
+    connect(
+        m_storageWorker,
+        &StorageWorker::storagePinEnvelopeReady,
+        this,
+        [this](const QString &envelope, const QString &error) {
+            if (!error.isEmpty() || envelope.isEmpty()) {
+                emit storagePinOperationFinished(false,
+                    error.isEmpty() ? QStringLiteral("Could not create PIN credential") : error);
+                return;
+            }
+            const QString path = QDir(
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+            ).filePath(QStringLiteral("storage-pin.json"));
+            QSaveFile file(path);
+            const QByteArray bytes = envelope.toUtf8();
+            if (!file.open(QIODevice::WriteOnly)
+                || !file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner)
+                || file.write(bytes) != bytes.size()
+                || !file.commit()) {
+                file.cancelWriting();
+                emit storagePinOperationFinished(false,
+                    QStringLiteral("Could not securely save the storage PIN"));
+                return;
+            }
+            emit storagePinConfiguredChanged();
+            emit storagePinOperationFinished(true,
+                QStringLiteral("Storage PIN saved. You can use it the next time Astro starts."));
+        },
+        Qt::QueuedConnection
+    );
+
+    connect(
+        m_storageWorker,
+        &StorageWorker::storagePinRemoved,
+        this,
+        [this](const QString &error) {
+            if (!error.isEmpty()) {
+                emit storagePinOperationFinished(false, error);
+                return;
+            }
+            const QString path = QDir(
+                QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+            ).filePath(QStringLiteral("storage-pin.json"));
+            if (!QFile::remove(path) && QFile::exists(path)) {
+                emit storagePinOperationFinished(false,
+                    QStringLiteral("Could not remove the saved storage PIN"));
+                return;
+            }
+            emit storagePinConfiguredChanged();
+            emit storagePinOperationFinished(true, QStringLiteral("Storage PIN removed"));
+        },
+        Qt::QueuedConnection
+    );
+
+    connect(
+        m_storageWorker,
+        &StorageWorker::storagePinUnlockFailed,
+        this,
+        [this](const QString &error) {
+            m_storageOperationInProgress = false;
+            const QString configPath =
+                QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+            QSettings settings(QDir(configPath).filePath(QStringLiteral("privacy.ini")),
+                               QSettings::IniFormat);
+            const int attempts = settings.value(
+                QStringLiteral("storage/pinFailedAttempts"), 0).toInt() + 1;
+            const int exponent = qMin(attempts - 1, 6);
+            const qint64 delaySeconds = qMin<qint64>(3600, 60LL * (1LL << exponent));
+            settings.setValue(QStringLiteral("storage/pinFailedAttempts"), attempts);
+            settings.setValue(QStringLiteral("storage/pinBlockedUntil"),
+                              QDateTime::currentSecsSinceEpoch() + delaySeconds);
+            settings.sync();
+            emit storagePinOperationFinished(false,
+                error + QStringLiteral(". Try again in ") +
+                QString::number(delaySeconds) + QStringLiteral(" seconds, or use your password."));
+            emit storageStatusChanged(error);
+        },
+        Qt::QueuedConnection
     );
 
     // ---------------------------------------------------------
