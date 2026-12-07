@@ -167,6 +167,17 @@ pub unsafe extern "C" fn astro_storage_pin_unwrap(
     }
 }
 
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_storage_pin_secret_free(value: *mut c_char) {
+    if value.is_null() {
+        return;
+    }
+    let value = CString::from_raw(value);
+    let mut bytes = value.into_bytes_with_nul();
+    bytes.zeroize();
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
