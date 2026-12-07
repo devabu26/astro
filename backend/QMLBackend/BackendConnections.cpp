@@ -1014,6 +1014,33 @@ Backend::Backend(QObject *parent)
 
             setStorageReady(true);
 
+            if (!m_pendingStoragePassphrase.isEmpty()) {
+                if (automaticStorageUnlockAvailable()
+                    && !requireStoragePasswordAtStartup()) {
+                    const QString keyPath = QDir(
+                        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                    ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+                    QSaveFile keyFile(keyPath);
+                    if (keyFile.open(QIODevice::WriteOnly)) {
+                        keyFile.setPermissions(
+                            QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                        );
+                        const QByteArray encoded = m_pendingStoragePassphrase.toUtf8();
+                        if (keyFile.write(encoded) == encoded.size()) {
+                            if (!keyFile.commit())
+                                qWarning() << "ASTRO_STORAGE: Could not commit startup key";
+                        } else {
+                            keyFile.cancelWriting();
+                            qWarning() << "ASTRO_STORAGE: Could not write startup key";
+                        }
+                    } else {
+                        qWarning() << "ASTRO_STORAGE: Could not open startup key file";
+                    }
+                }
+                m_pendingStoragePassphrase.fill(QChar(0));
+                m_pendingStoragePassphrase.clear();
+            }
+
             emit storageStatusChanged(
                 QStringLiteral(
                     "Encrypted storage opened successfully"
@@ -1054,6 +1081,8 @@ Backend::Backend(QObject *parent)
         [this](const QString &error)
         {
             m_storageOperationInProgress = false;
+            m_pendingStoragePassphrase.fill(QChar(0));
+            m_pendingStoragePassphrase.clear();
 
             emit storageStatusChanged(error);
         }
