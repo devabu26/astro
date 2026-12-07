@@ -1727,6 +1727,34 @@ Item {
                     }
                 }
             }
+
+            // Local camera preview. This is intentionally the only active
+            // native video item while remote rendering remains isolated.
+            Rectangle {
+                id: localCameraPreviewFrame
+                width: Math.min(parent.width * 0.32, units.gu(18))
+                height: Math.min(parent.height * 0.42, units.gu(24))
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.rightMargin: units.gu(2)
+                anchors.bottomMargin: units.gu(2)
+                radius: units.gu(1)
+                color: root.themeColor("call.surface_alt", "#263B4A")
+                border.width: units.gu(0.2)
+                border.color: root.themeColor("call.video_border", "#65D69B")
+                clip: true
+                visible: root.videoStarted
+                z: 10
+
+                RtcVideoItem {
+                    id: localCameraPreview
+                    anchors.fill: parent
+                    backend: root.backend
+                    roomId: root.roomId
+                    identity: ""
+                    source: "camera"
+                }
+            }
         }
 
         // Controls
