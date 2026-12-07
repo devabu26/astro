@@ -26,6 +26,19 @@ AstroStorageManager *astro_storage_open(
 
 void astro_storage_close(AstroStorageManager *handle);
 
+/* Wrap/recover the existing storage passphrase using a user PIN.
+ * Returned strings are owned by Rust and must be released with astro_string_free().
+ * PINs must contain at least six ASCII digits.
+ */
+int32_t astro_storage_pin_wrap(
+    const char *passphrase, const char *pin,
+    char **envelope_out, char **error_out
+);
+int32_t astro_storage_pin_unwrap(
+    const char *pin, const char *envelope,
+    char **passphrase_out, char **error_out
+);
+
 /* Encrypted, display-only room-list snapshot. */
 int32_t astro_room_cache_load(
     const char *path,
