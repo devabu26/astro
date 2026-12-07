@@ -76,7 +76,7 @@ Item {
 
     function participantDisplayList() {
         var source = participants || []
-        if (displayMode !== "activeSpeaker" || source.length <= 4)
+        if (displayMode !== "activeSpeaker")
             return source
         var ordered = []
         var seen = ({})
@@ -1443,7 +1443,7 @@ Item {
 
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - units.gu(12)
+                    width: parent.width - units.gu(20)
                     spacing: units.gu(0.3)
 
                     Text {
