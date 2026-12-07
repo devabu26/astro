@@ -1550,14 +1550,48 @@ Item {
                     // Diagnostic isolation: keep the participant model and
                     // Repeater alive, but remove all tile UI and bindings.
                     delegate: Rectangle {
-                        width: parent.width
-                        height: units.gu(10)
-                        color: "#263B4A"
+                        // Stage 1: restore tile geometry and speaking-state
+                        // styling, but keep the contents to two plain labels.
+                        width: root.participants.length === 1
+                            ? parent.width
+                            : (parent.width -
+                                (parent.columns - 1) * units.gu(1)) /
+                                parent.columns
+                        height: root.participants.length === 1
+                                ? parent.height : units.gu(10)
+                        radius: root.participants.length === 1
+                                ? 0 : units.gu(1)
+                        clip: true
+                        color: modelData.speaking === true
+                            ? root.themeColor("call.action_joined", "#294C43")
+                            : root.themeColor("call.surface_alt", "#263B4A")
+                        border.width: root.participants.length === 1
+                                    ? 0
+                                    : (modelData.speaking === true
+                                        ? units.gu(0.2) : 0)
+                        border.color: root.themeColor("call.video_border", "#65D69B")
 
-                        Text {
+                        Column {
                             anchors.centerIn: parent
-                            text: String(modelData.name || modelData.identity || "Participant")
-                            color: "white"
+                            spacing: units.gu(0.5)
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: String(modelData.name || modelData.identity || "Participant")
+                                color: root.themeColor("text.primary", "white")
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(2 * root.themeTextScale)
+                            }
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: modelData.speaking === true ? "Speaking" : "Connected"
+                                color: modelData.speaking === true
+                                    ? root.themeColor("call.success_bright", "#8DE0AD")
+                                    : root.themeColor("call.muted_text", "#A9BAC6")
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                            }
                         }
                     }
                 }
