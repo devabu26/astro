@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QSaveFile>
 #include <QDebug>
 #include <QUuid>
 #include <QMap>
