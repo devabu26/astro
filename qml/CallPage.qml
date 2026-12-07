@@ -1571,6 +1571,29 @@ Item {
                                         ? units.gu(0.2) : 0)
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
+                        // Diagnostic: restore only the remote camera
+                        // QQuickPaintedItem. Keep it detached from the backend,
+                        // zero-sized and hidden to isolate native item lifecycle.
+                        Item {
+                            id: remoteScreenVideo
+                            property bool hasFrame: false
+                            function clearFrame() {}
+                            anchors.fill: parent
+                            visible: false
+                        }
+
+                        RtcVideoItem {
+                            id: remoteVideo
+                            width: 0
+                            height: 0
+                            z: 2
+                            backend: null
+                            roomId: root.roomId
+                            identity: modelData.identity
+                            source: "camera"
+                            visible: false
+                        }
+
                         // Restore the per-tile video cleanup listener.
                         // The video placeholders remain inert and hidden.
                         Connections {
