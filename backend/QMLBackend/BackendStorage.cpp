@@ -9,6 +9,14 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QSettings>
+
+#ifdef __linux__
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/ioctl.h>
+#include <linux/fscrypt.h>
+#endif
 #include <QDebug>
 #include <QUuid>
 #include <QMap>
@@ -29,6 +37,62 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
+
+// =============================================================
+// Startup password policy and fscrypt capability
+// =============================================================
+
+bool Backend::automaticStorageUnlockAvailable() const
+{
+#ifdef __linux__
+#ifdef FS_IOC_GET_ENCRYPTION_POLICY_EX
+    const QString path =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (path.isEmpty() || !QDir().mkpath(path))
+        return false;
+
+    const QByteArray nativePath = QFile::encodeName(path);
+    const int fd = ::open(nativePath.constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+
+    fscrypt_get_policy_ex_arg policy = {};
+    policy.policy_size = sizeof(policy.policy);
+    const bool encrypted =
+        (::ioctl(fd, FS_IOC_GET_ENCRYPTION_POLICY_EX, &policy) == 0);
+    ::close(fd);
+    return encrypted;
+#else
+    return false;
+#endif
+#else
+    return false;
+#endif
+}
+
+bool Backend::requireStoragePasswordAtStartup() const
+{
+    if (!automaticStorageUnlockAvailable())
+        return true;
+
+    QSettings settings(QStringLiteral("Astro"), QStringLiteral("astro.madabu"));
+    return settings.value(QStringLiteral("Security/requireStoragePasswordAtStartup"), false).toBool();
+}
+
+void Backend::setRequireStoragePasswordAtStartup(bool required)
+{
+    if (!automaticStorageUnlockAvailable())
+        return;
+
+    QSettings settings(QStringLiteral("Astro"), QStringLiteral("astro.madabu"));
+    const QString key = QStringLiteral("Security/requireStoragePasswordAtStartup");
+    if (settings.value(key, false).toBool() == required)
+        return;
+
+    settings.setValue(key, required);
+    settings.sync();
+    emit requireStoragePasswordAtStartupChanged();
+}
 
 // =============================================================
 
