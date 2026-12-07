@@ -74,9 +74,10 @@ fn wrap_passphrase(passphrase: &str, pin: &str) -> Result<String, String> {
 
     let mut key = pin_kdf(pin, &salt)?;
     let cipher = XChaCha20Poly1305::new((&key).into());
-    let encrypted = cipher.encrypt(XNonce::from_slice(&nonce), passphrase.as_bytes())
-        .map_err(|_| "Could not protect the storage passphrase".to_string())?;
+    let encrypted = cipher.encrypt(XNonce::from_slice(&nonce), passphrase.as_bytes());
     key.zeroize();
+    let encrypted = encrypted
+        .map_err(|_| "Could not protect the storage passphrase".to_string())?;
 
     let envelope = PinEnvelope {
         version: 1,
