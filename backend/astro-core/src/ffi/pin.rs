@@ -109,9 +109,10 @@ fn unwrap_passphrase(pin: &str, encoded: &str) -> Result<String, String> {
     key.zeroize();
     let mut plaintext = plaintext
         .map_err(|_| "Incorrect PIN or damaged PIN credential".to_string())?;
-    let passphrase = String::from_utf8(plaintext.clone())
-        .map_err(|_| "Recovered storage credential is not valid UTF-8".to_string())?;
+    let decoded = String::from_utf8(plaintext.clone());
     plaintext.zeroize();
+    let passphrase = decoded
+        .map_err(|_| "Recovered storage credential is not valid UTF-8".to_string())?;
     if passphrase.is_empty() {
         return Err("Recovered storage credential is empty".to_string());
     }
@@ -187,7 +188,8 @@ mod tests {
         let envelope = wrap_passphrase("secret", "123456").unwrap();
         assert!(unwrap_passphrase("654321", &envelope).is_err());
         let mut parsed: PinEnvelope = serde_json::from_str(&envelope).unwrap();
-        parsed.ciphertext.replace_range(0..2, "00");
+        let replacement = if parsed.ciphertext.starts_with('0') { "1" } else { "0" };
+        parsed.ciphertext.replace_range(0..1, replacement);
         assert!(unwrap_passphrase("123456", &serde_json::to_string(&parsed).unwrap()).is_err());
     }
 }
