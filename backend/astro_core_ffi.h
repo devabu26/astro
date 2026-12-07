@@ -38,6 +38,7 @@ int32_t astro_storage_pin_unwrap(
     const char *pin, const char *envelope,
     char **passphrase_out, char **error_out
 );
+void astro_storage_pin_secret_free(char *value);
 
 /* Encrypted, display-only room-list snapshot. */
 int32_t astro_room_cache_load(
