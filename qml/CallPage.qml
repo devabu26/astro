@@ -844,6 +844,11 @@ Item {
         }
     }
 
+    // Observe actual Qt Quick rendering and window exposure while a call is active.
+    RenderLifecycleMonitor {
+        monitoringEnabled: root.visible && root.callActive
+    }
+
     // Keep the QML event-loop heartbeat for the whole call, including after
     // the stop callback. This distinguishes a blocked QML thread from a
     // stalled Qt Quick scenegraph/render thread.
