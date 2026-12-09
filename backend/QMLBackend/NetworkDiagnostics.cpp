@@ -1,7 +1,9 @@
 #include "NetworkDiagnostics.h"
 
 #include <QDebug>
+#include <QNetworkInterface>
 #include <QSet>
+#include <QTimer>
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <QDBusConnection>
@@ -15,16 +17,12 @@
 NetworkDiagnostics::NetworkDiagnostics(QObject *parent)
     : QObject(parent)
 {
-    connect(&m_manager, &QNetworkConfigurationManager::configurationAdded,
+    connect(&m_refreshTimer, &QTimer::timeout,
             this, &NetworkDiagnostics::refresh);
-    connect(&m_manager, &QNetworkConfigurationManager::configurationChanged,
-            this, &NetworkDiagnostics::refresh);
-    connect(&m_manager, &QNetworkConfigurationManager::configurationRemoved,
-            this, &NetworkDiagnostics::refresh);
-    connect(&m_manager, &QNetworkConfigurationManager::onlineStateChanged,
-            this, &NetworkDiagnostics::refresh);
-    connect(&m_manager, &QNetworkConfigurationManager::updateCompleted,
-            this, &NetworkDiagnostics::refresh);
+#ifndef ASTRO_PLATFORM_UBUNTU_TOUCH
+    // Desktop builds have no Lomiri connectivity signal to notify us of link changes.
+    m_refreshTimer.start(5000);
+#endif
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     // Lomiri exposes authoritative system connectivity on the session bus.
@@ -52,9 +50,6 @@ NetworkDiagnostics::NetworkDiagnostics(QObject *parent)
 #endif
 
     refresh();
-    // Ask the platform bearer backend for a fresh configuration snapshot.
-    // This is diagnostic only: it does not open a network session.
-    m_manager.updateConfigurations();
 }
 
 QString NetworkDiagnostics::connectionType() const
@@ -108,7 +103,6 @@ void NetworkDiagnostics::refreshDiagnostics()
     refreshWhatsUtConnectivity();
     probeAlternativeApis();
 #endif
-    m_manager.updateConfigurations();
     refresh();
 }
 
@@ -429,111 +423,76 @@ void NetworkDiagnostics::handlePlatformPropertiesChanged(
 }
 #endif
 
-bool NetworkDiagnostics::isCellular(QNetworkConfiguration::BearerType type)
-{
-    switch (type) {
-    case QNetworkConfiguration::Bearer2G:
-    case QNetworkConfiguration::BearerCDMA2000:
-    case QNetworkConfiguration::BearerWCDMA:
-    case QNetworkConfiguration::BearerHSPA:
-    case QNetworkConfiguration::BearerEVDO:
-    case QNetworkConfiguration::BearerLTE:
-    case QNetworkConfiguration::Bearer3G:
-    case QNetworkConfiguration::Bearer4G:
-        return true;
-    default:
-        return false;
-    }
-}
-
-QString NetworkDiagnostics::bearerName(QNetworkConfiguration::BearerType type)
-{
-    switch (type) {
-    case QNetworkConfiguration::BearerEthernet:
-        return QStringLiteral("ethernet");
-    case QNetworkConfiguration::BearerWLAN:
-        return QStringLiteral("wifi");
-    case QNetworkConfiguration::Bearer2G:
-    case QNetworkConfiguration::BearerCDMA2000:
-    case QNetworkConfiguration::BearerWCDMA:
-    case QNetworkConfiguration::BearerHSPA:
-    case QNetworkConfiguration::BearerEVDO:
-    case QNetworkConfiguration::BearerLTE:
-    case QNetworkConfiguration::Bearer3G:
-    case QNetworkConfiguration::Bearer4G:
-        return QStringLiteral("cellular");
-    case QNetworkConfiguration::BearerBluetooth:
-        return QStringLiteral("bluetooth");
-    case QNetworkConfiguration::BearerWiMAX:
-        return QStringLiteral("wimax");
-    default:
-        return QStringLiteral("unknown");
-    }
-}
-
 void NetworkDiagnostics::refresh()
 {
-    const bool bearerOnline = m_manager.isOnline();
+    const QList<QNetworkInterface> interfaces = QNetworkInterface::allInterfaces();
+
+    QSet<QString> bearerSet;
+    QStringList bearerList;
+    QStringList activeInterfaceNames;
+    bool activeCellular = false;
+    bool activeWifi = false;
+    bool activeEthernet = false;
+    int activeInterfaceCount = 0;
+
+    for (const QNetworkInterface &interface : interfaces) {
+        const QNetworkInterface::InterfaceFlags flags = interface.flags();
+        if (!flags.testFlag(QNetworkInterface::IsUp)
+            || !flags.testFlag(QNetworkInterface::IsRunning)
+            || flags.testFlag(QNetworkInterface::IsLoopBack)
+            || interface.addressEntries().isEmpty()) {
+            continue;
+        }
+
+        ++activeInterfaceCount;
+        const QString name = interface.name().toLower();
+        activeInterfaceNames.append(interface.name());
+
+        QString bearer = QStringLiteral("unknown");
+        if (interface.type() == QNetworkInterface::Wifi
+            || name.startsWith(QStringLiteral("wlan"))
+            || name.startsWith(QStringLiteral("wl"))) {
+            bearer = QStringLiteral("wifi");
+            activeWifi = true;
+        } else if (name.startsWith(QStringLiteral("rmnet"))
+                   || name.startsWith(QStringLiteral("wwan"))
+                   || name.startsWith(QStringLiteral("ccmni"))
+                   || name.startsWith(QStringLiteral("pdp"))
+                   || name.startsWith(QStringLiteral("ppp"))) {
+            // Linux cellular data interfaces commonly use one of these prefixes.
+            bearer = QStringLiteral("cellular");
+            activeCellular = true;
+        } else if (interface.type() == QNetworkInterface::Ethernet
+                   || name.startsWith(QStringLiteral("eth"))
+                   || name.startsWith(QStringLiteral("en"))) {
+            bearer = QStringLiteral("ethernet");
+            activeEthernet = true;
+        }
+
+        if (bearer == QStringLiteral("unknown")) {
+            bearerList.append(QStringLiteral("unknown (%1)").arg(interface.name()));
+        } else if (!bearerSet.contains(bearer)) {
+            bearerSet.insert(bearer);
+            bearerList.append(bearer);
+        }
+    }
+
+    const bool interfaceOnline = activeInterfaceCount > 0;
+
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    // Lomiri provides the system connectivity state. Interface enumeration is
+    // used for transport details, not as a substitute for internet reachability.
     const bool online = m_platformStatus == QStringLiteral("online")
         ? true
         : (m_platformStatus == QStringLiteral("offline")
             || m_platformStatus == QStringLiteral("connecting")
             ? false
-            : (m_lomiriOnlineKnown ? m_lomiriOnline : bearerOnline));
-#else
-    const bool online = bearerOnline;
-#endif
-    const QNetworkConfiguration defaultConfig = m_manager.defaultConfiguration();
-    const QList<QNetworkConfiguration> active =
-        m_manager.allConfigurations(QNetworkConfiguration::Active);
+            : (m_lomiriOnlineKnown ? m_lomiriOnline : interfaceOnline));
 
-    QSet<QString> bearerSet;
-    QStringList bearerList;
-    bool activeCellular = false;
-    bool activeWifi = false;
-    bool activeEthernet = false;
-
-    for (const QNetworkConfiguration &config : active) {
-        if (!config.isValid())
-            continue;
-
-        // Service networks group their actual access points. Inspect the
-        // children too, rather than treating the group as an unknown bearer.
-        const QList<QNetworkConfiguration> candidates =
-            config.type() == QNetworkConfiguration::ServiceNetwork
-                ? config.children()
-                : QList<QNetworkConfiguration>{config};
-
-        for (const QNetworkConfiguration &candidate : candidates) {
-            if (!candidate.isValid())
-                continue;
-            const QString bearer = bearerName(candidate.bearerType());
-            if (!bearerSet.contains(bearer)) {
-                bearerSet.insert(bearer);
-                bearerList.append(bearer);
-            }
-            activeCellular = activeCellular || isCellular(candidate.bearerType());
-            activeWifi = activeWifi ||
-                candidate.bearerType() == QNetworkConfiguration::BearerWLAN;
-            activeEthernet = activeEthernet ||
-                candidate.bearerType() == QNetworkConfiguration::BearerEthernet;
-        }
-    }
-
-    // If Qt's bearer plugin exposes no usable transport, fall back to the
-    // public Lomiri properties used by WhatsUT. LimitedBandwidth is only a
-    // heuristic: an unrestricted Ethernet/VPN connection may look Wi-Fi-like.
-#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-    bool hasQtTransport = false;
-    for (const QString &bearer : bearerSet) {
-        if (bearer != QStringLiteral("unknown")) {
-            hasQtTransport = true;
-            break;
-        }
-    }
-    if (!hasQtTransport && m_platformStatus == QStringLiteral("online")
-        && m_lomiriOnlineKnown && m_lomiriOnline && m_limitedBandwidthKnown) {
+    // LimitedBandwidth is only a fallback hint when no physical transport
+    // could be identified; it does not prove that the link is Wi-Fi or cellular.
+    if (bearerSet.isEmpty() && online && m_lomiriOnlineKnown
+        && m_lomiriOnline && m_limitedBandwidthKnown) {
         if (m_limitedBandwidth) {
             activeCellular = true;
             bearerSet.insert(QStringLiteral("cellular"));
@@ -544,66 +503,48 @@ void NetworkDiagnostics::refresh()
             bearerList.append(QStringLiteral("wifi (Lomiri heuristic)"));
         }
     }
+#else
+    // Without a platform connectivity service, this is link availability,
+    // not a guarantee that the interface can reach the public internet.
+    const bool online = interfaceOnline;
 #endif
 
     QString connection = QStringLiteral("unknown");
-    QString defaultBearer = QStringLiteral("unknown");
-    if (defaultConfig.isValid()) {
-        const QList<QNetworkConfiguration> candidates =
-            defaultConfig.type() == QNetworkConfiguration::ServiceNetwork
-                ? defaultConfig.children()
-                : QList<QNetworkConfiguration>{defaultConfig};
-
-        // For a service network, the first child is the platform's highest
-        // priority access point.
-        for (const QNetworkConfiguration &candidate : candidates) {
-            if (!candidate.isValid())
-                continue;
-            const QString bearer = bearerName(candidate.bearerType());
-            if (bearer != QStringLiteral("unknown")) {
-                defaultBearer = bearer;
-                break;
-            }
-        }
-        if (defaultConfig.state().testFlag(QNetworkConfiguration::Active))
-            connection = defaultBearer;
-    }
-
-    // Some bearer plugins do not expose a default configuration. In that
-    // case report the only active transport, but remain conservative when
-    // multiple transports are active and the default cannot be identified.
-    if (connection == QStringLiteral("unknown")) {
-        const int knownCount =
-            (activeCellular ? 1 : 0) +
-            (activeWifi ? 1 : 0) +
-            (activeEthernet ? 1 : 0);
-        if (knownCount == 1) {
-            if (activeCellular)
-                connection = QStringLiteral("cellular");
-            else if (activeWifi)
-                connection = QStringLiteral("wifi");
-            else if (activeEthernet)
-                connection = QStringLiteral("ethernet");
-        }
+    const int knownTransportCount =
+        (activeCellular ? 1 : 0) +
+        (activeWifi ? 1 : 0) +
+        (activeEthernet ? 1 : 0);
+    if (knownTransportCount == 1) {
+        if (activeCellular)
+            connection = QStringLiteral("cellular");
+        else if (activeWifi)
+            connection = QStringLiteral("wifi");
+        else
+            connection = QStringLiteral("ethernet");
     }
 
     const bool wifiActive = activeWifi;
     const bool cellularActive = activeCellular;
-
     const QString bearers = bearerList.isEmpty()
         ? QStringLiteral("none")
         : bearerList.join(QStringLiteral(", "));
+    const QString interfaceSummary = activeInterfaceNames.isEmpty()
+        ? QStringLiteral("none")
+        : activeInterfaceNames.join(QStringLiteral(", "));
+
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     const QString summary = QStringLiteral(
-        "Lomiri connectivity: status=%1; Qt bearer manager: bearerOnline=%2, default=%3, active=%4, configurations=%5"
+        "Lomiri connectivity: status=%1; active interfaces=%2; interfaces=%3; detected bearers=%4"
     ).arg(m_platformStatus,
-          bearerOnline ? QStringLiteral("yes") : QStringLiteral("no"),
-          defaultBearer, bearers, QString::number(active.size()));
+          QString::number(activeInterfaceCount),
+          interfaceSummary,
+          bearers);
 #else
     const QString summary = QStringLiteral(
-        "Qt bearer manager: bearerOnline=%1, default=%2, active=%3, configurations=%4"
-    ).arg(bearerOnline ? QStringLiteral("yes") : QStringLiteral("no"),
-          defaultBearer, bearers, QString::number(active.size()));
+        "Active network interfaces=%1; interfaces=%2; detected bearers=%3"
+    ).arg(QString::number(activeInterfaceCount),
+          interfaceSummary,
+          bearers);
 #endif
 
     const bool changedState =
