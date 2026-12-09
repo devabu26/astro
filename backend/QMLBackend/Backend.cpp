@@ -417,38 +417,76 @@ Backend::~Backend()
 // =============================================================
 
 
-int Backend::rtcCameraResolutionWidth() const
-{
-    QSettings settings(rtcCameraSettingsFilePath(), QSettings::IniFormat);
-    const int width = settings.value(QStringLiteral("camera/resolutionWidth"), 480).toInt();
-    const int height = settings.value(QStringLiteral("camera/resolutionHeight"), 640).toInt();
-    return validRtcCameraResolution(width, height) ? width : 480;
-}
 
-int Backend::rtcCameraResolutionHeight() const
-{
-    QSettings settings(rtcCameraSettingsFilePath(), QSettings::IniFormat);
-    const int width = settings.value(QStringLiteral("camera/resolutionWidth"), 480).toInt();
-    const int height = settings.value(QStringLiteral("camera/resolutionHeight"), 640).toInt();
-    return validRtcCameraResolution(width, height) ? height : 640;
-}
 
-void Backend::setRtcCameraResolution(int width, int height)
-{
-    if (!validRtcCameraResolution(width, height)) {
-        qWarning() << "ASTRO_RTC_CAMERA: refusing invalid saved resolution"
-                   << width << "xtC<uoDwLpectedFileSize = 44 + pcmBytes;
 
-    QFile existing(filePath);
-    if (existing.open(QIODevice::ReadOnly)) {
-        const bool valid = existing.size() == expectedFileSize &&
-            existing.read(12).mid(0, 4) == QByteArrayLiteral("RIFF");
-        existing.close();
-        if (valid)
-            return QUrl::fromLocalFile(filePath).toString();
+
+
+
+
+
+QString Backend::status() const
+{
+    const char *rustStatus = astro_get_status();
+
+    if (!rustStatus) {
+        return QStringLiteral(
+            "Astro Rust backend returned no status!"
+        );
     }
 
-    QByteArray pcm(static_cast<int>(pcmBytes), '\0'return false;
+    return QString::fromUtf8(rustStatus);
+}
+
+// =============================================================
+// RTC connection tone
+// =============================================================
+
+
+// =============================================================
+// Application data directory
+// =============================================================
+
+QString Backend::prepareDataDirectory() const
+{
+    const QString path =
+        QStandardPaths::writableLocation(
+            QStandardPaths::AppDataLocation
+        );
+
+    if (path.isEmpty()) {
+        return QString();
+    }
+
+    QDir directory;
+
+    if (!directory.mkpath(path)) {
+        return QString();
+    }
+
+    const QFileInfo info(path);
+
+    if (!info.isDir() || !info.isWritable()) {
+        return QString();
+    }
+
+    return path;
+}
+
+// =============================================================
+// Existing encrypted storage detection
+// =============================================================
+
+
+bool Backend::hasExistingStorage() const
+{
+    const QString path =
+        QStandardPaths::writableLocation(
+            QStandardPaths::AppDataLocation
+        );
+
+    if (path.isEmpty()) {
+        return false;
     }
 
     const QDir directory(path);
@@ -501,31 +539,8 @@ void Backend::setStorageReady(bool ready)
     emit storageReadyChanged();
 }
 
-QString Backend::rtcHangupToneUrl() const
+
+QObject *Backend::networkDiagnostics() const
 {
-    const QString cachePath =
-        QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
-    if (cachePath.isEmpty())
-        return QString();
-
-    QDir directory(cachePath);
-    if (!directory.mkpath(QStringLiteral(".")))
-        return QString();
-
-    const QString filePath =
-        directory.filePath(QStringLiteral("rtc-hangup-v1.wav"));
-    constexpr quint32 sampleRate = 48000;
-    constexpr quint32 sampleCount = sampleRate * 35 / 100;
-    constexpr quint32 pcmBytes = sampleCount * 2;
-    constexpr qint64 expectedFileSize = 44 + pcmBytes;
-
-    QFile existing(filePath);
-    if (existing.open(QIODevice::ReadOnly)) {
-        const bool valid = existing.size() == expectedFileSize &&
-            existing.read(12).mid(0, 4) == QByteArrayLiteral("RIFF");
-        existing.close();
-        if (valid)
-            return QUrl::fromLocalFile(filePath).toString();
-    }
-
-    QByteArray pcm(static_cast<int>(pcmBytes), '\0'
+    return m_networkDiagnostics;
+}
