@@ -48,10 +48,21 @@
 
 
 // Temporary diagnostics for the Ubuntu Touch screen-share rendering issue.
-// Counts GUI update requests separately from actual Qt Quick frame swaps.
+// Monitor every QQuickWindow independently: call UI may use a different window.
 namespace {
 class AstroWindowLifecycleDiagnostics final : public QObject
 {
+    struct WindowCounters {
+        QPointer<QQuickWindow> window;
+        std::atomic<int> beforeSynchronizing{0};
+        std::atomic<int> afterSynchronizing{0};
+        std::atomic<int> beforeRendering{0};
+        std::atomic<int> afterRendering{0};
+        std::atomic<int> frameSwaps{0};
+        std::atomic<int> sceneGraphInitialized{0};
+        std::atomic<int> sceneGraphInvalidated{0};
+    };
+
 public:
     explicit AstroWindowLifecycleDiagnostics(QObject *parent = nullptr)
         : QObject(parent)
@@ -59,37 +70,37 @@ public:
         m_timer.setInterval(1000);
         connect(&m_timer, &QTimer::timeout, this, [this]() {
             if (qGuiApp) {
-                for (QWindow *window : qGuiApp->allWindows())
-                    attachQuickWindow(window);
+                const auto windows = qGuiApp->allWindows();
+                for (QWindow *window : windows)
+                    attachWindow(window);
+                qInfo() << "ASTRO_WINDOW_DIAG: window inventory"
+                        << "count:" << windows.size();
             }
 
-            const int updates = m_updateRequests;
-            m_updateRequests = 0;
-            const int swaps = m_frameSwaps.exchange(0);
-            const int beforeSync = m_beforeSynchronizing.exchange(0);
-            const int afterSync = m_afterSynchronizing.exchange(0);
-            const int beforeRender = m_beforeRendering.exchange(0);
-            const int afterRender = m_afterRendering.exchange(0);
-            const int sceneInit = m_sceneGraphInitialized.exchange(0);
-            const int sceneInvalid = m_sceneGraphInvalidated.exchange(0);
-            if (m_window) {
+            for (auto it = m_monitors.begin(); it != m_monitors.end(); ++it) {
+                WindowCounters *c = it.value();
+                QQuickWindow *w = c->window;
+                if (!w)
+                    continue;
                 qInfo() << "ASTRO_WINDOW_DIAG: 1s"
-                        << "updateRequests:" << updates
-                        << "beforeSync:" << beforeSync
-                        << "afterSync:" << afterSync
-                        << "beforeRender:" << beforeRender
-                        << "afterRender:" << afterRender
-                        << "frameSwaps:" << swaps
-                        << "sceneGraphInit:" << sceneInit
-                        << "sceneGraphInvalidated:" << sceneInvalid
-                        << "visible:" << m_window->isVisible()
-                        << "exposed:" << m_window->isExposed()
-                        << "active:" << m_window->isActive()
-                        << "visibility:" << static_cast<int>(m_window->visibility())
-                        << "size:" << m_window->size()
-                        << "thread:" << QThread::currentThreadId();
-            } else {
-                qInfo() << "ASTRO_WINDOW_DIAG: no QQuickWindow found";
+                        << "window:" << static_cast<const void *>(w)
+                        << "objectName:" << w->objectName()
+                        << "title:" << w->title()
+                        << "type:" << static_cast<int>(w->type())
+                        << "visible:" << w->isVisible()
+                        << "exposed:" << w->isExposed()
+                        << "active:" << w->isActive()
+                        << "visibility:" << static_cast<int>(w->visibility())
+                        << "size:" << w->size()
+                        << "sceneGraphReady:" << w->isSceneGraphInitialized()
+                        << "beforeSync:" << c->beforeSynchronizing.exchange(0)
+                        << "afterSync:" << c->afterSynchronizing.exchange(0)
+                        << "beforeRender:" << c->beforeRendering.exchange(0)
+                        << "afterRender:" << c->afterRendering.exchange(0)
+                        << "frameSwaps:" << c->frameSwaps.exchange(0)
+                        << "sceneGraphInit:" << c->sceneGraphInitialized.exchange(0)
+                        << "sceneGraphInvalidated:" << c->sceneGraphInvalidated.exchange(0)
+                        << "guiThread:" << QThread::currentThreadId();
             }
         });
         m_timer.start();
@@ -102,20 +113,12 @@ protected:
         if (!window)
             return QObject::eventFilter(watched, event);
 
-        attachQuickWindow(window);
-
+        attachWindow(window);
         switch (event->type()) {
         case QEvent::PlatformSurface: {
-            const auto *surfaceEvent =
-                static_cast<const QPlatformSurfaceEvent *>(event);
-            qInfo() << "ASTRO_WINDOW_DIAG: platform surface"
-                    << "event:" << static_cast<int>(surfaceEvent->surfaceEventType())
-                    << "visible:" << window->isVisible()
-                    << "exposed:" << window->isExposed()
-                    << "active:" << window->isActive()
-                    << "visibility:" << static_cast<int>(window->visibility())
-                    << "size:" << window->size()
-                    << "thread:" << QThread::currentThreadId();
+            const auto *surfaceEvent = static_cast<const QPlatformSurfaceEvent *>(event);
+            logWindowEvent("platformSurface", window,
+                           static_cast<int>(surfaceEvent->surfaceEventType()));
             break;
         }
         case QEvent::Expose:
@@ -123,114 +126,102 @@ protected:
         case QEvent::Hide:
         case QEvent::WindowStateChange: {
             const int eventType = static_cast<int>(event->type());
-            qInfo() << "ASTRO_WINDOW_DIAG: window event pre-dispatch"
-                    << "event:" << eventType
-                    << "visible:" << window->isVisible()
-                    << "exposed:" << window->isExposed()
-                    << "active:" << window->isActive()
-                    << "visibility:" << static_cast<int>(window->visibility())
-                    << "size:" << window->size()
-                    << "thread:" << QThread::currentThreadId();
+            logWindowEvent("preDispatch", window, eventType);
             QPointer<QWindow> guardedWindow(window);
-            QTimer::singleShot(0, this, [this, guardedWindow, eventType]() {
-                if (!guardedWindow)
-                    return;
-                qInfo() << "ASTRO_WINDOW_DIAG: window event post-dispatch"
-                        << "event:" << eventType
-                        << "visible:" << guardedWindow->isVisible()
-                        << "exposed:" << guardedWindow->isExposed()
-                        << "active:" << guardedWindow->isActive()
-                        << "visibility:" << static_cast<int>(guardedWindow->visibility())
-                        << "size:" << guardedWindow->size()
-                        << "thread:" << QThread::currentThreadId();
+            QTimer::singleShot(0, this, [guardedWindow, eventType]() {
+                if (guardedWindow)
+                    logWindowEvent("postDispatch", guardedWindow, eventType);
             });
             break;
         }
-        case QEvent::UpdateRequest:
-            ++m_updateRequests;
-            break;
         default:
             break;
         }
-
         return QObject::eventFilter(watched, event);
     }
 
 private:
-    void attachQuickWindow(QWindow *window)
+    static void logWindowEvent(const char *stage, QWindow *w, int eventType)
     {
-        auto *quickWindow = qobject_cast<QQuickWindow *>(window);
-        if (!quickWindow || quickWindow == m_window)
-            return;
-
-        m_window = quickWindow;
-        // Render-loop callbacks are emitted from Qt Quick's render thread.
-        // Keep these handlers atomic-only and log the counters from the GUI timer.
-        connect(quickWindow, &QQuickWindow::beforeSynchronizing, this,
-                [this]() { m_beforeSynchronizing.fetch_add(1); },
-                Qt::DirectConnection);
-        connect(quickWindow, &QQuickWindow::afterSynchronizing, this,
-                [this]() { m_afterSynchronizing.fetch_add(1); },
-                Qt::DirectConnection);
-        connect(quickWindow, &QQuickWindow::beforeRendering, this,
-                [this]() { m_beforeRendering.fetch_add(1); },
-                Qt::DirectConnection);
-        connect(quickWindow, &QQuickWindow::afterRendering, this,
-                [this]() { m_afterRendering.fetch_add(1); },
-                Qt::DirectConnection);
-        connect(quickWindow, &QQuickWindow::frameSwapped, this,
-                [this]() { m_frameSwaps.fetch_add(1); },
-                Qt::DirectConnection);
-        connect(quickWindow, &QQuickWindow::sceneGraphInitialized, this,
-                [this]() {
-                    m_sceneGraphInitialized.fetch_add(1);
-                    qInfo() << "ASTRO_WINDOW_DIAG: sceneGraphInitialized"
-                            << "thread:" << QThread::currentThreadId();
-                },
-                Qt::DirectConnection);
-        connect(quickWindow, &QQuickWindow::sceneGraphInvalidated, this,
-                [this]() {
-                    m_sceneGraphInvalidated.fetch_add(1);
-                    qWarning() << "ASTRO_WINDOW_DIAG: sceneGraphInvalidated"
-                               << "thread:" << QThread::currentThreadId();
-                },
-                Qt::DirectConnection);
-        connect(quickWindow, &QQuickWindow::sceneGraphError, this,
-                [](QQuickWindow::SceneGraphError error, const QString &message) {
-                    qCritical() << "ASTRO_WINDOW_DIAG: sceneGraphError"
-                                << "error:" << static_cast<int>(error)
-                                << "message:" << message
-                                << "thread:" << QThread::currentThreadId();
-                },
-                Qt::DirectConnection);
-        connect(quickWindow, &QWindow::visibilityChanged, this,
-                [this](QWindow::Visibility visibility) {
-                    qInfo() << "ASTRO_WINDOW_DIAG: visibilityChanged"
-                            << "visibility:" << static_cast<int>(visibility)
-                            << "thread:" << QThread::currentThreadId();
-                });
-        connect(quickWindow, &QWindow::activeChanged, this,
-                [this]() {
-                    qInfo() << "ASTRO_WINDOW_DIAG: activeChanged"
-                            << "active:" << m_window->isActive()
-                            << "thread:" << QThread::currentThreadId();
-                });
-        qInfo() << "ASTRO_WINDOW_DIAG: attached render-loop monitor"
-                << "window:" << quickWindow
-                << "size:" << quickWindow->size()
+        qInfo() << "ASTRO_WINDOW_DIAG:" << stage
+                << "event:" << eventType
+                << "window:" << static_cast<const void *>(w)
+                << "objectName:" << w->objectName()
+                << "title:" << w->title()
+                << "visible:" << w->isVisible()
+                << "exposed:" << w->isExposed()
+                << "active:" << w->isActive()
+                << "visibility:" << static_cast<int>(w->visibility())
+                << "size:" << w->size()
                 << "thread:" << QThread::currentThreadId();
     }
 
+    void attachWindow(QWindow *window)
+    {
+        if (!window || m_seenWindows.contains(window))
+            return;
+        m_seenWindows.insert(window);
+
+        qInfo() << "ASTRO_WINDOW_DIAG: window discovered"
+                << "window:" << static_cast<const void *>(window)
+                << "class:" << window->metaObject()->className()
+                << "objectName:" << window->objectName()
+                << "title:" << window->title()
+                << "type:" << static_cast<int>(window->type())
+                << "visible:" << window->isVisible()
+                << "exposed:" << window->isExposed()
+                << "size:" << window->size();
+
+        connect(window, &QObject::destroyed, this, [this, window]() {
+            m_seenWindows.remove(window);
+            m_monitors.remove(static_cast<QQuickWindow *>(window));
+            qInfo() << "ASTRO_WINDOW_DIAG: window destroyed"
+                    << "window:" << static_cast<const void *>(window);
+        });
+
+        auto *quickWindow = qobject_cast<QQuickWindow *>(window);
+        if (!quickWindow)
+            return;
+
+        auto *c = new WindowCounters;
+        c->window = quickWindow;
+        m_monitors.insert(quickWindow, c);
+
+        connect(quickWindow, &QQuickWindow::beforeSynchronizing, this,
+                [c]() { c->beforeSynchronizing.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::afterSynchronizing, this,
+                [c]() { c->afterSynchronizing.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::beforeRendering, this,
+                [c]() { c->beforeRendering.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::afterRendering, this,
+                [c]() { c->afterRendering.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::frameSwapped, this,
+                [c]() { c->frameSwaps.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::sceneGraphInitialized, this, [c, quickWindow]() {
+            c->sceneGraphInitialized.fetch_add(1);
+            qInfo() << "ASTRO_WINDOW_DIAG: sceneGraphInitialized"
+                    << "window:" << static_cast<const void *>(quickWindow)
+                    << "thread:" << QThread::currentThreadId();
+        }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::sceneGraphInvalidated, this, [c, quickWindow]() {
+            c->sceneGraphInvalidated.fetch_add(1);
+            qWarning() << "ASTRO_WINDOW_DIAG: sceneGraphInvalidated"
+                       << "window:" << static_cast<const void *>(quickWindow)
+                       << "thread:" << QThread::currentThreadId();
+        }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::sceneGraphError, this,
+                [quickWindow](QQuickWindow::SceneGraphError error, const QString &message) {
+            qCritical() << "ASTRO_WINDOW_DIAG: sceneGraphError"
+                        << "window:" << static_cast<const void *>(quickWindow)
+                        << "error:" << static_cast<int>(error)
+                        << "message:" << message
+                        << "thread:" << QThread::currentThreadId();
+        }, Qt::DirectConnection);
+    }
+
     QTimer m_timer;
-    QPointer<QQuickWindow> m_window;
-    int m_updateRequests = 0;
-    std::atomic<int> m_beforeSynchronizing{0};
-    std::atomic<int> m_afterSynchronizing{0};
-    std::atomic<int> m_beforeRendering{0};
-    std::atomic<int> m_afterRendering{0};
-    std::atomic<int> m_frameSwaps{0};
-    std::atomic<int> m_sceneGraphInitialized{0};
-    std::atomic<int> m_sceneGraphInvalidated{0};
+    QSet<QWindow *> m_seenWindows;
+    QHash<QQuickWindow *, WindowCounters *> m_monitors;
 };
 } // namespace
 
