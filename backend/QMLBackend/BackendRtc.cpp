@@ -21,6 +21,46 @@
 #include <cmath>
 #include <algorithm>
 
+namespace {
+
+QString rtcCameraSettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("camera.ini"));
+}
+
+bool validRtcCameraResolution(int width, int height)
+{
+    return width >= 2 && height >= 2 &&
+        width <= 1920 && height <= 1920 &&
+        (width & 1) == 0 && (height & 1) == 0 &&
+        qint64(width) * height <= 1920LL * 1920LL;
+}
+
+QString rtcAudioSettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("audio.ini"));
+}
+
+} // namespace
+
 // MatrixRTC call, audio, video, camera and screen-share controls.
 
 
@@ -486,45 +526,7 @@ void Backend::processRtcCameraImage(
 
 // RTC settings helpers.
 
-namespace {
 
-QString rtcCameraSettingsFilePath()
-{
-    const QString configPath =
-        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    if (configPath.isEmpty())
-        return QString();
-
-    QDir directory(configPath);
-    if (!directory.mkpath(QStringLiteral(".")))
-        return QString();
-
-    return directory.filePath(QStringLiteral("camera.ini"));
-}
-
-bool validRtcCameraResolution(int width, int height)
-{
-    return width >= 2 && height >= 2 &&
-        width <= 1920 && height <= 1920 &&
-        (width & 1) == 0 && (height & 1) == 0 &&
-        qint64(width) * height <= 1920LL * 1920LL;
-}
-
-QString rtcAudioSettingsFilePath()
-{
-    const QString configPath =
-        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
-    if (configPath.isEmpty())
-        return QString();
-
-    QDir directory(configPath);
-    if (!directory.mkpath(QStringLiteral(".")))
-        return QString();
-
-    return directory.filePath(QStringLiteral("audio.ini"));
-}
-
-} // namespace
 
 
 
