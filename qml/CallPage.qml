@@ -844,9 +844,10 @@ Item {
         }
     }
 
-    // Observe actual Qt Quick rendering and window exposure while a call is active.
+    // Keep observing the native window after calls and screen sharing stop:
+    // Mir exposure loss can outlive the RTC operation that triggered it.
     RenderLifecycleMonitor {
-        monitoringEnabled: root.visible && root.callActive
+        monitoringEnabled: root.visible
     }
 
     // Keep the QML event-loop heartbeat for the whole call, including after
