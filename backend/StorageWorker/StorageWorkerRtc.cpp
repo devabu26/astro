@@ -3014,9 +3014,8 @@ void StorageWorker::startRtcScreenShare(
             roomId, QStringLiteral("Screen sharing is already running"));
         return;
     }
-    // A previous Mir release may still be blocked inside the client
-    // library. Never reuse its handles until the background release confirms
-    // completion; once complete, clear the stale borrowed pointers here.
+    // A previous Mir release must have returned before these handles can
+    // be reused. Clear the stale borrowed pointers after synchronous teardown.
     if (m_rtcScreenShareMirReleaseComplete) {
         if (!m_rtcScreenShareMirReleaseComplete->load(std::memory_order_acquire)) {
             emit matrixRtcScreenShareActionFinished(
