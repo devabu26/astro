@@ -1,6 +1,6 @@
 [Desktop Entry]
 _Name=Astro
-Exec=env QSG_RENDER_LOOP=basic "QT_LOGGING_RULES=qt.scenegraph.general=true;qt.scenegraph.renderloop=true;qt.qpa.mirclient.*=true" qmlscene %U qml/Main.qml
+Exec=env "QT_LOGGING_RULES=qt.scenegraph.general=true;qt.scenegraph.renderloop=true;qt.qpa.mirclient.*=true" qmlscene %U qml/Main.qml
 Icon=assets/launcher-icon.svg
 Terminal=false
 Type=Application
