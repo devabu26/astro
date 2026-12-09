@@ -30,9 +30,6 @@ tracing-subscriber = "=0.3.23"
 tracing = "=0.1.44"
 
 
-[dev-dependencies]
-livekit = "=0.9.7"
-tokio = { version = "=1.54.1", features = ["macros"] }
 
 [patch.crates-io]
 async-compat = { git = "https://github.com/element-hq/async-compat", rev = "5a27c8b290f1f1dcfc0c4ec22c464e38528aa591" }
