@@ -43,6 +43,8 @@
 #include <QPlatformSurfaceEvent>
 #include <QPointer>
 #include <atomic>
+#include <chrono>
+#include <thread>
 
 
 
@@ -67,8 +69,34 @@ public:
     explicit AstroWindowLifecycleDiagnostics(QObject *parent = nullptr)
         : QObject(parent)
     {
+        m_guiHeartbeatNs.store(steadyNowNs(), std::memory_order_release);
+        m_watchdogThread = std::thread([this]() {
+            bool stallReported = false;
+            qint64 stallStartNs = 0;
+            while (!m_watchdogStop.load(std::memory_order_acquire)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                const qint64 now = steadyNowNs();
+                const qint64 lastBeat =
+                    m_guiHeartbeatNs.load(std::memory_order_acquire);
+                const qint64 gapMs = (now - lastBeat) / 1000000;
+                if (gapMs >= 1500 && !stallReported) {
+                    stallReported = true;
+                    stallStartNs = lastBeat;
+                    qWarning() << "ASTRO_GUI_WATCHDOG: GUI heartbeat stalled"
+                               << "gapMs:" << gapMs
+                               << "watchdogThread:" << QThread::currentThreadId();
+                } else if (gapMs < 750 && stallReported) {
+                    qWarning() << "ASTRO_GUI_WATCHDOG: GUI heartbeat recovered"
+                               << "stallMs:" << (now - stallStartNs) / 1000000
+                               << "watchdogThread:" << QThread::currentThreadId();
+                    stallReported = false;
+                }
+            }
+        });
+
         m_timer.setInterval(1000);
         connect(&m_timer, &QTimer::timeout, this, [this]() {
+            m_guiHeartbeatNs.store(steadyNowNs(), std::memory_order_release);
             if (qGuiApp) {
                 const auto windows = qGuiApp->allWindows();
                 for (QWindow *window : windows)
@@ -106,6 +134,13 @@ public:
         m_timer.start();
     }
 
+    ~AstroWindowLifecycleDiagnostics() override
+    {
+        m_watchdogStop.store(true, std::memory_order_release);
+        if (m_watchdogThread.joinable())
+            m_watchdogThread.join();
+    }
+
 protected:
     bool eventFilter(QObject *watched, QEvent *event) override
     {
@@ -141,6 +176,13 @@ protected:
     }
 
 private:
+    static qint64 steadyNowNs()
+    {
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()
+        ).count();
+    }
+
     static void logWindowEvent(const char *stage, QWindow *w, int eventType)
     {
         qInfo() << "ASTRO_WINDOW_DIAG:" << stage
@@ -220,6 +262,9 @@ private:
     }
 
     QTimer m_timer;
+    std::atomic<qint64> m_guiHeartbeatNs{0};
+    std::atomic<bool> m_watchdogStop{false};
+    std::thread m_watchdogThread;
     QSet<QWindow *> m_seenWindows;
     QHash<QQuickWindow *, WindowCounters *> m_monitors;
 };
