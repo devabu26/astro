@@ -19,10 +19,8 @@ NetworkDiagnostics::NetworkDiagnostics(QObject *parent)
 {
     connect(&m_refreshTimer, &QTimer::timeout,
             this, &NetworkDiagnostics::refresh);
-#ifndef ASTRO_PLATFORM_UBUNTU_TOUCH
-    // Desktop builds have no Lomiri connectivity signal to notify us of link changes.
+    // QNetworkInterface has no change signal, so refresh its lightweight snapshot periodically.
     m_refreshTimer.start(5000);
-#endif
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     // Lomiri exposes authoritative system connectivity on the session bus.
