@@ -1059,3 +1059,8 @@ QString Backend::rtcHangupToneUrl() const
     }
     return QUrl::fromLocalFile(filePath).toString();
 }
+
+QObject *Backend::networkDiagnostics() const
+{
+    return m_networkDiagnostics;
+}

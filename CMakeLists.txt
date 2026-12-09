@@ -126,6 +126,7 @@ add_library(AstroBackend MODULE
     backend/QMLBackend/BackendStorage.cpp
     backend/QMLBackend/BackendMatrix.cpp
     backend/QMLBackend/BackendMedia.cpp
+    backend/QMLBackend/BackendRtc.cpp
     backend/QMLBackend/RtcVideoItem.cpp
     backend/QMLBackend/RtcVideoItem.h
     backend/QMLBackend/RtcCameraVideoFilter.cpp
@@ -139,6 +140,7 @@ add_library(AstroBackend MODULE
     backend/StorageWorker/StorageWorker.h
     backend/StorageWorker/StorageWorkerNotifications.cpp
     backend/StorageWorker/StorageWorkerMatrix.cpp
+    backend/StorageWorker/StorageWorkerRtc.cpp
     backend/StorageWorker/StorageWorkerDevices.cpp
     backend/StorageWorker/StorageWorkerKeys.cpp
     backend/StorageWorker/StorageWorkerMedia.cpp
