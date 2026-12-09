@@ -4211,9 +4211,9 @@ void StorageWorker::startRtcScreenShare(
             << "socket:" << mirSocketPath
             << "threadName:" << currentThread->objectName()
             << "threadId:" << quintptr(QThread::currentThreadId());
-    // Give each screen-share session its own Mir connection. Disconnecting
-    // this connection on stop lets Mir tear down the screencast without
-    // touching any other Astro or Lomiri client connection.
+    // Give each screen-share session its own Mir connection. Releasing this
+    // connection after its screencast keeps teardown isolated from other
+    // Astro or Lomiri client connections.
     m_rtcScreenShareConnection = mir_connect_sync(
         mirSocketPath.constData(), "Astro Screen Share");
     const bool mirConnectionValid =
@@ -4634,8 +4634,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
 
-    // Mir resources have already been released synchronously on this
-    // dedicated StorageWorker thread. Only LiveKit unpublish remains pending.
+    // Mir resources have already been released synchronously on the
+    // StorageWorker thread. Only LiveKit unpublish remains pending.
     beginRtcScreenShareUnpublish(roomId, QString());
 }
 
@@ -5034,13 +5034,14 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     Q_UNUSED(roomId);
 
-    // captureRtcScreenShareFrame() and all teardown requests execute on the
-    // dedicated StorageWorker thread. Qt processes stop requests only after
-    // the current frame callback returns, so the Mir buffer is no longer in
-    // use when we release its parent screencast.
+    // The capture timer and worker slots run on the StorageWorker thread.
+    // Queued stop requests therefore cannot run concurrently with a frame
+    // callback. Capture error paths release the current buffer before calling
+    // this function, so no frame is using the stream during teardown.
     //
-    // MirBufferStream is owned by MirScreencast; clear our borrowed pointer
-    // before releasing the screencast, then release the connection last.
+    // The stream is obtained from the screencast and must not be used after
+    // that screencast is released. Clear our non-owning pointer first, then
+    // release the screencast before its associated Mir connection.
     m_rtcScreenShareStream = nullptr;
 
     QElapsedTimer releaseTimer;
