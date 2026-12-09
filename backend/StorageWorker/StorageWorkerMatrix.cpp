@@ -2745,9 +2745,9 @@ public:
                             const int chromaIndex =
                                 (row / 2) * (width / 2) + col / 2;
 
-                            // The Ubuntu Touch camera buffer's channel order differs from standard RGB.
-                            // Keep the U/V conversion assignments below in this order
-                            // to avoid the blue cast observed on remote clients.
+                            // This U/V ordering is intentionally reversed from the standard conversion.
+                            // It avoids the blue cast observed on remote clients using
+                            // the Ubuntu Touch camera path.
                             vOut[chromaIndex] = clamp(
                                 ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128
                             );

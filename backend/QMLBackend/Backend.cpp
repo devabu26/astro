@@ -48,8 +48,6 @@ bool Backend::copyTextToClipboard(const QString &text)
     return true;
 }
 
-// =============================================================
-
 #ifndef ASTRO_PLATFORM_UBUNTU_TOUCH
 namespace {
 const QString kDesktopPortalService =
@@ -808,10 +806,8 @@ QString Backend::status() const
 }
 
 // =============================================================
-// Application data directory
+// RTC connection tone
 // =============================================================
-
-
 
 QString Backend::rtcConnectionToneUrl() const
 {
@@ -889,6 +885,10 @@ QString Backend::rtcConnectionToneUrl() const
     }
     return QUrl::fromLocalFile(filePath).toString();
 }
+
+// =============================================================
+// Application data directory
+// =============================================================
 
 QString Backend::prepareDataDirectory() const
 {
