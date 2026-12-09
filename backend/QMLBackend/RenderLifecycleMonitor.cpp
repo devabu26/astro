@@ -1,6 +1,7 @@
 #include "RenderLifecycleMonitor.h"
 
 #include <QDebug>
+#include <QEvent>
 #include <QQuickWindow>
 #include <QTimer>
 #include <QWindow>
@@ -46,12 +47,18 @@ void RenderLifecycleMonitor::attachToWindow(QQuickWindow *window)
     for (const QMetaObject::Connection &connection : m_windowConnections)
         disconnect(connection);
     m_windowConnections.clear();
+    if (m_window)
+        m_window->removeEventFilter(this);
     m_window = window;
 
     if (!m_window) {
         qInfo() << "ASTRO_RENDER_DIAG: detached from Quick window";
         return;
     }
+
+    // Observe native surface/exposure transitions on the GUI thread. These
+    // events reveal whether Mir changes the app's own surface during RTC teardown.
+    m_window->installEventFilter(this);
 
     // Render-thread callbacks only increment atomics. All logging and window
     // state inspection happens later on this item's GUI thread.
@@ -94,6 +101,24 @@ void RenderLifecycleMonitor::attachToWindow(QQuickWindow *window)
             << "exposed:" << window->isExposed()
             << "active:" << window->isActive()
             << "visibility:" << static_cast<int>(window->visibility());
+}
+
+bool RenderLifecycleMonitor::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == m_window && event) {
+        if (event->type() == QEvent::Expose) {
+            qInfo() << "ASTRO_RENDER_DIAG: native expose event"
+                    << "exposed:" << m_window->isExposed()
+                    << "visible:" << m_window->isVisible();
+        } else if (event->type() == QEvent::PlatformSurface) {
+            qInfo() << "ASTRO_RENDER_DIAG: native platform surface event"
+                    << "eventType:" << static_cast<int>(event->type())
+                    << "exposed:" << m_window->isExposed()
+                    << "visible:" << m_window->isVisible();
+        }
+    }
+
+    return QQuickItem::eventFilter(watched, event);
 }
 
 void RenderLifecycleMonitor::reportRenderLifecycle()
