@@ -3487,7 +3487,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     }
 
     releaseRtcScreenShareMirConnection(roomId);
-    // Mir resources have been released synchronously on this worker thread.
+    // Mir resources are now owned by the background cleanup thread.
     m_rtcScreenShareRoomId.clear();
     m_rtcScreenShareWidth = 0;
     m_rtcScreenShareHeight = 0;
@@ -3495,9 +3495,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
 
-    // LiveKit unpublish is asynchronous. Mir resource release above has
-    // already completed on this worker thread; timestamped stage diagnostics
-    // let us correlate it with native window/surface events on the UI thread.
+    // LiveKit unpublish and Mir cleanup proceed independently; neither
+    // synchronous Mir release call blocks this worker's event loop.
     beginRtcScreenShareUnpublish(roomId, QString());
 }
 
@@ -3921,36 +3920,57 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
 
     auto releaseComplete = std::make_shared<std::atomic_bool>(false);
     m_rtcScreenShareMirReleaseComplete = releaseComplete;
-    QElapsedTimer releaseTimer;
-    releaseTimer.start();
-    qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir release sequence started"
+    // Transfer ownership to a detached cleanup thread. The worker event
+    // loop and UI remain responsive even if either synchronous Mir release
+    // waits indefinitely for its server-side completion callback.
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: handing Mir resources to cleanup thread"
             << "room:" << roomId
-            << "thread:" << quintptr(QThread::currentThreadId())
             << "screencast:" << (screenCast != nullptr)
             << "connection:" << (connection != nullptr);
 
-    if (screenCast) {
-        // Diagnostic isolation: explicitly releasing the screencast has been
-        // observed to invalidate the app's native window surface.
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir screencast"
-                   << "room:" << roomId
-                   << "screencast:" << static_cast<const void *>(screenCast);
-    }
-    if (connection) {
-        // Releasing the dedicated connection independently reproduces the
-        // same UI freeze, so retain it during this isolation build as well.
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir connection"
-                   << "room:" << roomId
-                   << "connection:" << static_cast<const void *>(connection);
-    }
+    std::thread releaseThread(
+        [screenCast, connection, releaseComplete, roomId]() {
+            QElapsedTimer releaseTimer;
+            releaseTimer.start();
+            if (screenCast) {
+                qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir screencast"
+                        << "room:" << roomId;
+                mir_screencast_release_sync(screenCast);
+                qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir screencast release returned"
+                        << "room:" << roomId
+                        << "elapsedMs:" << releaseTimer.elapsed();
+            }
+            if (connection) {
+                qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir connection"
+                        << "room:" << roomId;
+                mir_connection_release(connection);
+                qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir connection release returned"
+                        << "room:" << roomId
+                        << "elapsedMs:" << releaseTimer.elapsed();
+            }
+            releaseComplete->store(true, std::memory_order_release);
+            qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir cleanup completed"
+                    << "room:" << roomId
+                    << "elapsedMs:" << releaseTimer.elapsed();
+        }
+    );
 
+    // The detached thread now exclusively owns these handles. Clear every
+    // worker-side alias before another queued operation can run.
     m_rtcScreenShareStream = nullptr;
     m_rtcScreenCast = nullptr;
     m_rtcScreenShareConnection = nullptr;
-    releaseComplete->store(true, std::memory_order_release);
-    qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir release sequence completed"
-            << "room:" << roomId
-            << "elapsedMs:" << releaseTimer.elapsed();
+    releaseThread.detach();
+
+    // This is a watchdog, not cancellation: Mir's synchronous API cannot
+    // safely interrupt a release already in progress.
+    QTimer::singleShot(5000, this, [releaseComplete, roomId]() {
+        if (!releaseComplete->load(std::memory_order_acquire)) {
+            qWarning() << "ASTRO_SCREEN_SHARE_STOP: Mir cleanup still blocked after 5 seconds"
+                       << "room:" << roomId
+                       << "cleanup continues in background";
+        }
+    });
 #else
     Q_UNUSED(roomId);
 #endif
