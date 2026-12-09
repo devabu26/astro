@@ -3,6 +3,7 @@
 #include <QList>
 #include <QMetaObject>
 #include <QPointer>
+#include <QEvent>
 #include <QQuickItem>
 #include <atomic>
 
