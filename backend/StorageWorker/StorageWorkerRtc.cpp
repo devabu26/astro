@@ -3939,17 +3939,18 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
                 << "elapsedMs:" << stageTimer.elapsed();
     }
     if (connection) {
-        QElapsedTimer stageTimer;
-        stageTimer.start();
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: connection release started"
-                << "room:" << roomId;
-        mir_connection_release(connection);
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: connection release completed"
-                << "elapsedMs:" << stageTimer.elapsed();
+        // Diagnostic isolation test: deliberately retain the dedicated Mir
+        // connection for this process lifetime to determine whether releasing
+        // it invalidates the app's Qt surface through Lomiri/Mir.
+        // Remove this bypass after the test; it intentionally leaks one handle.
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir connection"
+                   << "room:" << roomId
+                   << "connection:" << static_cast<const void *>(connection);
     }
 
     m_rtcScreenShareStream = nullptr;
     m_rtcScreenCast = nullptr;
+    // Do not release or reuse this handle during the diagnostic test.
     m_rtcScreenShareConnection = nullptr;
     releaseComplete->store(true, std::memory_order_release);
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir release sequence completed"
