@@ -856,7 +856,7 @@ Item {
     Timer {
         interval: 2000
         repeat: true
-        running: root.visible && root.callActive
+        running: root.visible
         onTriggered: console.info(
             "ASTRO_SCREEN_SHARE_DIAG: QML heartbeat",
             "operation:", root.pendingOperation,
