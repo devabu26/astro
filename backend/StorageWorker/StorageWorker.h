@@ -621,6 +621,9 @@ private:
     MirConnection *m_rtcScreenShareConnection = nullptr;
     MirScreencast *m_rtcScreenCast = nullptr;
     MirBufferStream *m_rtcScreenShareStream = nullptr;
+    // Set while a dedicated background thread releases the previous Mir
+    // session. The shared completion flag outlives StorageWorker safely.
+    std::shared_ptr<std::atomic_bool> m_rtcScreenShareMirReleaseComplete;
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
