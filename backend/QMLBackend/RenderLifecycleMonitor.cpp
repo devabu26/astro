@@ -83,10 +83,6 @@ void RenderLifecycleMonitor::attachToWindow(QQuickWindow *window)
                         << m_window->isActive();
         }, Qt::QueuedConnection));
     m_windowConnections.append(connect(
-        window, &QWindow::exposedChanged, this, [this](bool exposed) {
-            qInfo() << "ASTRO_RENDER_DIAG: window exposed changed" << exposed;
-        }, Qt::QueuedConnection));
-    m_windowConnections.append(connect(
         window, &QWindow::visibilityChanged, this,
         [this](QWindow::Visibility visibility) {
             qInfo() << "ASTRO_RENDER_DIAG: window visibility changed"
