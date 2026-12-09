@@ -624,15 +624,12 @@ private:
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
-    // Covers the complete stop operation, including both LiveKit
-    // unpublish and asynchronous Mir screencast release.
+    // Covers the asynchronous LiveKit unpublish stage. Mir resources are
+    // released synchronously on this worker before unpublish is requested.
     QString m_rtcScreenShareStopPendingRoomId;
     QString m_rtcScreenShareStopCompletionError;
     bool m_rtcScreenShareUnpublishStarted = false;
     bool m_rtcScreenShareUnpublishFinished = false;
-    QString m_rtcMirReleasePendingRoomId;
-    QString m_rtcMirReleasePendingError;
-    std::shared_ptr<std::atomic_bool> m_rtcMirReleaseComplete;
     int m_rtcScreenShareWidth = 0;
     int m_rtcScreenShareHeight = 0;
     bool m_rtcScreenShareStartPending = false;

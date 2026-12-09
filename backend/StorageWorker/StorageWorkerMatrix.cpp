@@ -4149,8 +4149,7 @@ void StorageWorker::startRtcScreenShare(
             << "matrixClient:" << (m_matrixClient != nullptr)
             << "roomIdEmpty:" << roomId.isEmpty()
             << "size:" << width << "x" << height;
-    if (!m_rtcScreenShareStopPendingRoomId.isEmpty() ||
-        !m_rtcMirReleasePendingRoomId.isEmpty()) {
+    if (!m_rtcScreenShareStopPendingRoomId.isEmpty()) {
         emit matrixRtcScreenShareActionFinished(
             roomId,
             QStringLiteral("Screen-share teardown is still in progress")
@@ -4172,7 +4171,7 @@ void StorageWorker::startRtcScreenShare(
         m_rtcScreenShareStream) {
         emit matrixRtcScreenShareActionFinished(
             roomId,
-            QStringLiteral("The previous Mir screen-share session is retained to avoid the UI freeze; restart Astro before sharing again")
+            QStringLiteral("The previous Mir screen-share session was not fully released; refusing to start another capture")
         );
         return;
     }
@@ -4566,12 +4565,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
             << "captureActive:" << (m_rtcScreenShareTimer != nullptr)
             << "mirCastActive:" << (m_rtcScreenCast != nullptr);
 
-    if (!m_rtcScreenShareStopPendingRoomId.isEmpty() ||
-        !m_rtcMirReleasePendingRoomId.isEmpty()) {
-        const QString pendingRoom = !m_rtcMirReleasePendingRoomId.isEmpty()
-            ? m_rtcMirReleasePendingRoomId
-            : m_rtcScreenShareStopPendingRoomId;
-        if (pendingRoom == roomId)
+    if (!m_rtcScreenShareStopPendingRoomId.isEmpty()) {
+        if (m_rtcScreenShareStopPendingRoomId == roomId)
             return;
         emit matrixRtcScreenShareActionFinished(
             roomId,
@@ -4639,9 +4634,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
 
-    // Mir teardown runs on a dedicated connection in a background thread.
-    // The public C API only provides synchronous screencast destruction, so
-    // this diagnostic test disconnects the whole session instead.
+    // Mir resources have already been released synchronously on this
+    // dedicated StorageWorker thread. Only LiveKit unpublish remains pending.
     beginRtcScreenShareUnpublish(roomId, QString());
 }
 
@@ -4734,24 +4728,11 @@ void StorageWorker::beginRtcScreenShareUnpublish(
 
 void StorageWorker::pollRtcScreenShareStop()
 {
-    // Keep the stop operation pending until both independent resources have
-    // actually finished: LiveKit must unpublish its tracks and the dedicated
-    // Mir connection must disconnect before another session can start.
-    if (!m_rtcMirReleasePendingRoomId.isEmpty() &&
-        m_rtcMirReleaseComplete &&
-        m_rtcMirReleaseComplete->load(std::memory_order_acquire)) {
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: dedicated Mir connection disconnected"
-                << "room:" << m_rtcMirReleasePendingRoomId;
-        m_rtcMirReleasePendingRoomId.clear();
-        m_rtcMirReleasePendingError.clear();
-        m_rtcMirReleaseComplete.reset();
-    }
-
+    // Mir capture resources are released synchronously before this
+    // poller is started. The remaining asynchronous stage is LiveKit unpublish.
     if (m_rtcScreenShareStopPendingRoomId.isEmpty()) {
-        if (m_rtcMirReleasePendingRoomId.isEmpty() &&
-            m_rtcScreenShareStopPollTimer) {
+        if (m_rtcScreenShareStopPollTimer)
             m_rtcScreenShareStopPollTimer->stop();
-        }
         return;
     }
 
@@ -4795,8 +4776,7 @@ void StorageWorker::pollRtcScreenShareStop()
         }
     }
 
-    if (!m_rtcScreenShareUnpublishFinished ||
-        !m_rtcMirReleasePendingRoomId.isEmpty()) {
+    if (!m_rtcScreenShareUnpublishFinished) {
         return;
     }
 
@@ -5053,10 +5033,32 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
 {
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     Q_UNUSED(roomId);
-    // The current Ubuntu Touch diagnostic build intentionally retains the
-    // Mir session until process exit while investigating compositor teardown.
-    if (m_rtcScreenShareConnection || m_rtcScreenCast) {
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir session until process exit";
+
+    // captureRtcScreenShareFrame() and all teardown requests execute on the
+    // dedicated StorageWorker thread. Qt processes stop requests only after
+    // the current frame callback returns, so the Mir buffer is no longer in
+    // use when we release its parent screencast.
+    //
+    // MirBufferStream is owned by MirScreencast; clear our borrowed pointer
+    // before releasing the screencast, then release the connection last.
+    m_rtcScreenShareStream = nullptr;
+
+    QElapsedTimer releaseTimer;
+    releaseTimer.start();
+    if (m_rtcScreenCast) {
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir screencast";
+        mir_screencast_release_sync(m_rtcScreenCast);
+        m_rtcScreenCast = nullptr;
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir screencast released"
+                << "elapsedMs:" << releaseTimer.restart();
+    }
+
+    if (m_rtcScreenShareConnection) {
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir connection";
+        mir_connection_release(m_rtcScreenShareConnection);
+        m_rtcScreenShareConnection = nullptr;
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir connection released"
+                << "elapsedMs:" << releaseTimer.elapsed();
     }
 #else
     Q_UNUSED(roomId);
