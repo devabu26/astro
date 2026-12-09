@@ -125,6 +125,7 @@ add_library(AstroBackend MODULE
     backend/QMLBackend/BackendSecretService.cpp
     backend/QMLBackend/BackendStorage.cpp
     backend/QMLBackend/BackendMatrix.cpp
+    backend/QMLBackend/BackendNotifications.cpp
     backend/QMLBackend/BackendMedia.cpp
     backend/QMLBackend/BackendRtc.cpp
     backend/QMLBackend/RtcVideoItem.cpp
