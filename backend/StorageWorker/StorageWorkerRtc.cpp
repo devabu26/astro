@@ -2984,6 +2984,7 @@ void StorageWorker::pushRtcVideoFrame(
     }
 }
 
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 void StorageWorker::startRtcScreenShare(
     const QString &roomId,
     int width,
@@ -3229,6 +3230,7 @@ void StorageWorker::startRtcScreenShare(
     qInfo() << "In-process Mir screen capture started:" << width << "x" << height;
 }
 
+#else
 void StorageWorker::startRtcScreenShare(
     const QString &roomId,
     int width,
@@ -3244,6 +3246,7 @@ void StorageWorker::startRtcScreenShare(
         QStringLiteral("Screen sharing is not available in this desktop build")
     );
 }
+#endif
 
 void StorageWorker::captureRtcScreenShareFrame()
 {
@@ -3398,6 +3401,7 @@ void StorageWorker::captureRtcScreenShareFrame()
     }
 }
 
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 void StorageWorker::stopRtcScreenShare(const QString &roomId)
 {
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: worker received request"
@@ -3479,6 +3483,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     beginRtcScreenShareUnpublish(roomId, QString());
 }
 
+#else
 void StorageWorker::stopRtcScreenShare(const QString &roomId)
 {
     emit matrixRtcScreenShareActionFinished(
@@ -3486,6 +3491,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
         QStringLiteral("Screen sharing is not available in this desktop build")
     );
 }
+#endif
 
 
 void StorageWorker::beginRtcScreenShareUnpublish(
