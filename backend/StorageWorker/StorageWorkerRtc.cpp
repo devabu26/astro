@@ -3930,25 +3930,20 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
             << "connection:" << (connection != nullptr);
 
     if (screenCast) {
-        // Diagnostic isolation test: do not explicitly release the screencast.
-        // Check whether releasing its owning connection tears it down without
-        // triggering the Qt/Lomiri window lifecycle failure.
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: relying on Mir connection teardown for screencast"
+        // Diagnostic isolation: explicitly releasing the screencast has been
+        // observed to invalidate the app's native window surface.
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir screencast"
                    << "room:" << roomId
                    << "screencast:" << static_cast<const void *>(screenCast);
     }
     if (connection) {
-        mir_connection_release(connection);
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir connection released without explicit screencast release"
-                << "room:" << roomId;
-    } else if (screenCast) {
-        // A screencast without its owning connection is unexpected. Keep the
-        // handle rather than invoking the known problematic release call.
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: screencast has no owning connection; retaining handle"
-                   << "room:" << roomId;
+        // Releasing the dedicated connection independently reproduces the
+        // same UI freeze, so retain it during this isolation build as well.
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir connection"
+                   << "room:" << roomId
+                   << "connection:" << static_cast<const void *>(connection);
     }
 
-    // The stream and screencast are owned by the released connection.
     m_rtcScreenShareStream = nullptr;
     m_rtcScreenCast = nullptr;
     m_rtcScreenShareConnection = nullptr;
