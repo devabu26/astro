@@ -3883,32 +3883,25 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     Q_UNUSED(roomId);
 
-    // The capture timer and worker slots run on the StorageWorker thread.
-    // Queued stop requests therefore cannot run concurrently with a frame
-    // callback. Capture error paths release the current buffer before calling
-    // this function, so no frame is using the stream during teardown.
+    // Do not synchronously destroy Mir screencast resources while stopping a
+    // live capture. On Ubuntu Touch the compositor can still be completing a
+    // screencast operation when this worker receives the stop request;
+    // mir_screencast_release_sync() can then stall the application (and, on
+    // some devices, the compositor-facing client path).
     //
-    // The stream is obtained from the screencast and must not be used after
-    // that screencast is released. Clear our non-owning pointer first, then
-    // release the screencast before its associated Mir connection.
+    // Keep the Mir objects alive for the remainder of the process instead.
+    // The stream is no longer used after the capture timer is stopped, and
+    // startRtcScreenShare() refuses to create a second session while these
+    // handles remain set. The OS reclaims them when Astro exits. This trades
+    // repeated screen-share sessions in one process for reliable teardown;
+    // replace this with a compositor-confirmed asynchronous release once the
+    // Ubuntu Touch Mir client API provides a safe completion path.
     m_rtcScreenShareStream = nullptr;
 
-    QElapsedTimer releaseTimer;
-    releaseTimer.start();
-    if (m_rtcScreenCast) {
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir screencast";
-        mir_screencast_release_sync(m_rtcScreenCast);
-        m_rtcScreenCast = nullptr;
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir screencast released"
-                << "elapsedMs:" << releaseTimer.restart();
-    }
-
-    if (m_rtcScreenShareConnection) {
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir connection";
-        mir_connection_release(m_rtcScreenShareConnection);
-        m_rtcScreenShareConnection = nullptr;
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir connection released"
-                << "elapsedMs:" << releaseTimer.elapsed();
+    if (m_rtcScreenCast || m_rtcScreenShareConnection) {
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir resources until app exit"
+                   << "screencast:" << (m_rtcScreenCast != nullptr)
+                   << "connection:" << (m_rtcScreenShareConnection != nullptr);
     }
 #else
     Q_UNUSED(roomId);
