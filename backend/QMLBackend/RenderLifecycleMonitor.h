@@ -26,6 +26,9 @@ public:
 signals:
     void monitoringEnabledChanged();
 
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private:
     void attachToWindow(QQuickWindow *window);
     void reportRenderLifecycle();
