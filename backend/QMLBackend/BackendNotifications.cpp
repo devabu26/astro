@@ -1,5 +1,7 @@
 #include "Backend.h"
 
+#include <QDebug>
+
 // Push-notification settings forwarded to the StorageWorker.
 
 void Backend::setPushToken(const QString &token)
