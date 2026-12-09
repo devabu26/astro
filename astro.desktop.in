@@ -1,6 +1,6 @@
 [Desktop Entry]
 _Name=Astro
-Exec=qmlscene %U qml/Main.qml
+Exec=env QSG_RENDER_LOOP=basic qmlscene %U qml/Main.qml
 Icon=assets/launcher-icon.svg
 Terminal=false
 Type=Application
