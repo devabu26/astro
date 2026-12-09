@@ -627,8 +627,8 @@ private:
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
-    // Covers the asynchronous LiveKit unpublish stage. Mir resources are
-    // released synchronously on this worker before unpublish is requested.
+    // LiveKit unpublish and Mir resource release run independently;
+    // a new capture waits for both teardown stages to complete.
     QString m_rtcScreenShareStopPendingRoomId;
     QString m_rtcScreenShareStopCompletionError;
     bool m_rtcScreenShareUnpublishStarted = false;
