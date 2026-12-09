@@ -3930,27 +3930,27 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
             << "connection:" << (connection != nullptr);
 
     if (screenCast) {
-        // Diagnostic isolation test: retain the screencast as well as the
-        // dedicated Mir connection. The previous test still froze with
-        // connection release disabled, so isolate screencast release next.
-        // This intentionally leaks the Mir screencast until process exit.
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir screencast"
+        // Diagnostic isolation test: do not explicitly release the screencast.
+        // Check whether releasing its owning connection tears it down without
+        // triggering the Qt/Lomiri window lifecycle failure.
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: relying on Mir connection teardown for screencast"
                    << "room:" << roomId
                    << "screencast:" << static_cast<const void *>(screenCast);
     }
     if (connection) {
-        // Diagnostic isolation test: deliberately retain the dedicated Mir
-        // connection for this process lifetime to determine whether releasing
-        // it invalidates the app's Qt surface through Lomiri/Mir.
-        // Remove this bypass after the test; it intentionally leaks one handle.
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir connection"
-                   << "room:" << roomId
-                   << "connection:" << static_cast<const void *>(connection);
+        mir_connection_release(connection);
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir connection released without explicit screencast release"
+                << "room:" << roomId;
+    } else if (screenCast) {
+        // A screencast without its owning connection is unexpected. Keep the
+        // handle rather than invoking the known problematic release call.
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: screencast has no owning connection; retaining handle"
+                   << "room:" << roomId;
     }
 
+    // The stream and screencast are owned by the released connection.
     m_rtcScreenShareStream = nullptr;
     m_rtcScreenCast = nullptr;
-    // Do not release or reuse this handle during the diagnostic test.
     m_rtcScreenShareConnection = nullptr;
     releaseComplete->store(true, std::memory_order_release);
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir release sequence completed"
