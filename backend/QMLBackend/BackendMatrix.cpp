@@ -641,50 +641,6 @@ void Backend::sendRoomAttachment(
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-QStringList Backend::rtcCameraResolutions()
-{
-    if (!m_nativeRtcCamera)
-        return {};
-
-    int cameraId = -1;
-    if (m_nativeRtcCamera->isRunning()) {
-        // The running camera's cached list belongs to the actual selected
-        // device, including after the user flips between front and rear.
-        return m_nativeRtcCamera->supportedPreviewResolutions(-1);
-    }
-
-    QCameraInfo selected = QCameraInfo::defaultCamera();
-    if (selected.deviceName().isEmpty()) {
-        const QList<QCameraInfo> cameras = QCameraInfo::availableCameras();
-        if (!cameras.isEmpty())
-            selected = cameras.first();
-    }
-    if (selected.deviceName().isEmpty())
-        return {};
-
-    bool ok = false;
-    cameraId = selected.deviceName().toInt(&ok);
-    if (!ok)
-        return {};
-
-    return m_nativeRtcCamera->supportedPreviewResolutions(cameraId);
-}
-
-
 void Backend::toggleRoomReaction(
     const QString &roomId,
     const QString &eventId,

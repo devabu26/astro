@@ -4162,3 +4162,10 @@ void StorageWorker::stopRtcCamera()
 
     releaseRtcCameraOpenGLContext();
 }
+
+
+void StorageWorker::setRtcAllowUnverifiedDevices(bool enabled)
+{
+    astro_matrix_set_rtc_allow_unverified_devices(enabled ? 1 : 0);
+    qInfo() << "ASTRO_RTC_E2EE: allow unverified devices" << enabled;
+}
