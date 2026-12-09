@@ -678,8 +678,3 @@ void StorageWorker::deleteAllData(const QString &path)
     );
 }
 
-// =============================================================
-// Matrix account operations
-// =============================================================
-
-
