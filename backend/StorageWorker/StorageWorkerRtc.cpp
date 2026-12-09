@@ -3014,11 +3014,28 @@ void StorageWorker::startRtcScreenShare(
             roomId, QStringLiteral("Screen sharing is already running"));
         return;
     }
+    // A previous Mir release may still be blocked inside the client
+    // library. Never reuse its handles until the background release confirms
+    // completion; once complete, clear the stale borrowed pointers here.
+    if (m_rtcScreenShareMirReleaseComplete) {
+        if (!m_rtcScreenShareMirReleaseComplete->load(std::memory_order_acquire)) {
+            emit matrixRtcScreenShareActionFinished(
+                roomId,
+                QStringLiteral("The previous Mir screen-share session is still being released")
+            );
+            return;
+        }
+        m_rtcScreenShareStream = nullptr;
+        m_rtcScreenCast = nullptr;
+        m_rtcScreenShareConnection = nullptr;
+        m_rtcScreenShareMirReleaseComplete.reset();
+        qInfo() << "ASTRO_SCREEN_SHARE: previous Mir session release confirmed";
+    }
     if (m_rtcScreenShareConnection || m_rtcScreenCast ||
         m_rtcScreenShareStream) {
         emit matrixRtcScreenShareActionFinished(
             roomId,
-            QStringLiteral("The previous Mir screen-share session was not fully released; refusing to start another capture")
+            QStringLiteral("The previous Mir screen-share session still owns capture resources")
         );
         return;
     }
@@ -3470,7 +3487,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     }
 
     releaseRtcScreenShareMirConnection(roomId);
-    m_rtcScreenShareStream = nullptr;
+    // Keep Mir handles intact until the background release thread confirms
+    // that the screencast and its owning connection have both been released.
     m_rtcScreenShareRoomId.clear();
     m_rtcScreenShareWidth = 0;
     m_rtcScreenShareHeight = 0;
@@ -3478,8 +3496,9 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
 
-    // Mir resources have already been released synchronously on the
-    // StorageWorker thread. Only LiveKit unpublish remains pending.
+    // Mir resource release runs independently so a blocked Mir client
+    // call cannot stall this worker or the application UI. LiveKit unpublish
+    // and Mir release may now complete independently.
     beginRtcScreenShareUnpublish(roomId, QString());
 }
 
@@ -3574,8 +3593,9 @@ void StorageWorker::beginRtcScreenShareUnpublish(
 
 void StorageWorker::pollRtcScreenShareStop()
 {
-    // Mir capture resources are released synchronously before this
-    // poller is started. The remaining asynchronous stage is LiveKit unpublish.
+    // LiveKit unpublish and Mir resource release are independent
+    // asynchronous stages; the Mir completion flag is checked before a new
+    // capture can reuse its handles.
     if (m_rtcScreenShareStopPendingRoomId.isEmpty()) {
         if (m_rtcScreenShareStopPollTimer)
             m_rtcScreenShareStopPollTimer->stop();
@@ -3883,26 +3903,46 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     Q_UNUSED(roomId);
 
-    // Do not synchronously destroy Mir screencast resources while stopping a
-    // live capture. On Ubuntu Touch the compositor can still be completing a
-    // screencast operation when this worker receives the stop request;
-    // mir_screencast_release_sync() can then stall the application (and, on
-    // some devices, the compositor-facing client path).
-    //
-    // Keep the Mir objects alive for the remainder of the process instead.
-    // The stream is no longer used after the capture timer is stopped, and
-    // startRtcScreenShare() refuses to create a second session while these
-    // handles remain set. The OS reclaims them when Astro exits. This trades
-    // repeated screen-share sessions in one process for reliable teardown;
-    // replace this with a compositor-confirmed asynchronous release once the
-    // Ubuntu Touch Mir client API provides a safe completion path.
-    m_rtcScreenShareStream = nullptr;
+    // The Mir client API exposes synchronous release calls. Run them on a
+    // detached, dedicated thread so a compositor stall cannot block the
+    // StorageWorker event loop (or the UI). Keep the handles and a shared
+    // completion flag until both releases have returned.
+    if (m_rtcScreenShareMirReleaseComplete) {
+        if (!m_rtcScreenShareMirReleaseComplete->load(std::memory_order_acquire))
+            return;
 
-    if (m_rtcScreenCast || m_rtcScreenShareConnection) {
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir resources until app exit"
-                   << "screencast:" << (m_rtcScreenCast != nullptr)
-                   << "connection:" << (m_rtcScreenShareConnection != nullptr);
+        m_rtcScreenShareStream = nullptr;
+        m_rtcScreenCast = nullptr;
+        m_rtcScreenShareConnection = nullptr;
+        m_rtcScreenShareMirReleaseComplete.reset();
     }
+
+    MirScreencast *screenCast = m_rtcScreenCast;
+    MirConnection *connection = m_rtcScreenShareConnection;
+    if (!screenCast && !connection) {
+        m_rtcScreenShareStream = nullptr;
+        return;
+    }
+
+    auto releaseComplete = std::make_shared<std::atomic_bool>(false);
+    m_rtcScreenShareMirReleaseComplete = releaseComplete;
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: starting background Mir release"
+            << "screencast:" << (screenCast != nullptr)
+            << "connection:" << (connection != nullptr);
+
+    std::thread([screenCast, connection, releaseComplete]() {
+        if (screenCast) {
+            qInfo() << "ASTRO_SCREEN_SHARE_STOP: background screencast release started";
+            mir_screencast_release_sync(screenCast);
+            qInfo() << "ASTRO_SCREEN_SHARE_STOP: background screencast release completed";
+        }
+        if (connection) {
+            qInfo() << "ASTRO_SCREEN_SHARE_STOP: background connection release started";
+            mir_connection_release(connection);
+            qInfo() << "ASTRO_SCREEN_SHARE_STOP: background connection release completed";
+        }
+        releaseComplete->store(true, std::memory_order_release);
+    }).detach();
 #else
     Q_UNUSED(roomId);
 #endif
