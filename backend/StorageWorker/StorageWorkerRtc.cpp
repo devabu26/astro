@@ -45,6 +45,8 @@
 
 #include <QDebug>
 
+// MatrixRTC camera, audio, video and screen-share capture implementation.
+
 namespace {
 
 #if defined(__aarch64__) || defined(__ARM_NEON)
