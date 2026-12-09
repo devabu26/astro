@@ -3930,13 +3930,13 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
             << "connection:" << (connection != nullptr);
 
     if (screenCast) {
-        QElapsedTimer stageTimer;
-        stageTimer.start();
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: screencast release started"
-                << "room:" << roomId;
-        mir_screencast_release_sync(screenCast);
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: screencast release completed"
-                << "elapsedMs:" << stageTimer.elapsed();
+        // Diagnostic isolation test: retain the screencast as well as the
+        // dedicated Mir connection. The previous test still froze with
+        // connection release disabled, so isolate screencast release next.
+        // This intentionally leaks the Mir screencast until process exit.
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: diagnostic test retaining Mir screencast"
+                   << "room:" << roomId
+                   << "screencast:" << static_cast<const void *>(screenCast);
     }
     if (connection) {
         // Diagnostic isolation test: deliberately retain the dedicated Mir
