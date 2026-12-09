@@ -40,16 +40,8 @@
 
 
 // =============================================================
-
-
-
-
-
-
-
-
-
-
+// Matrix account and session operations
+// =============================================================
 
 void Backend::loginMatrix(
     const QString &homeserver,
