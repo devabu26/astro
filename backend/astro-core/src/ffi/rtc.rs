@@ -926,7 +926,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
                     return ptr::null_mut();
                 }
             };
-            let mut data = data.into_boxed_slice();
+            let data = data.into_boxed_slice();
             let len = data.len();
             let data_ptr = Box::into_raw(data) as *mut u8;
             Box::into_raw(Box::new(AstroRtcAudioFrame {
@@ -1026,7 +1026,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
                     return ptr::null_mut();
                 }
             };
-            let mut data = data.into_boxed_slice();
+            let data = data.into_boxed_slice();
             let len = data.len();
             let data_ptr = Box::into_raw(data) as *mut u8;
             Box::into_raw(Box::new(AstroRtcVideoFrame {
