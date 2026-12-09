@@ -3,6 +3,7 @@
 #include <QDebug>
 #include <QEvent>
 #include <QQuickWindow>
+#include <QPlatformSurfaceEvent>
 #include <QTimer>
 #include <QWindow>
 
@@ -106,15 +107,50 @@ void RenderLifecycleMonitor::attachToWindow(QQuickWindow *window)
 bool RenderLifecycleMonitor::eventFilter(QObject *watched, QEvent *event)
 {
     if (watched == m_window && event) {
-        if (event->type() == QEvent::Expose) {
+        switch (event->type()) {
+        case QEvent::Expose:
             qInfo() << "ASTRO_RENDER_DIAG: native expose event"
                     << "exposed:" << m_window->isExposed()
-                    << "visible:" << m_window->isVisible();
-        } else if (event->type() == QEvent::PlatformSurface) {
+                    << "visible:" << m_window->isVisible()
+                    << "active:" << m_window->isActive();
+            break;
+        case QEvent::PlatformSurface: {
+            const auto *surfaceEvent =
+                static_cast<const QPlatformSurfaceEvent *>(event);
+            const auto surfaceType = surfaceEvent->surfaceEventType();
+            const char *surfaceTypeName = "unknown";
+            switch (surfaceType) {
+            case QPlatformSurfaceEvent::SurfaceCreated:
+                surfaceTypeName = "SurfaceCreated";
+                break;
+            case QPlatformSurfaceEvent::SurfaceAboutToBeDestroyed:
+                surfaceTypeName = "SurfaceAboutToBeDestroyed";
+                break;
+            }
             qInfo() << "ASTRO_RENDER_DIAG: native platform surface event"
-                    << "eventType:" << static_cast<int>(event->type())
+                    << "surfaceEvent:" << surfaceTypeName
+                    << "surfaceEventType:" << static_cast<int>(surfaceType)
                     << "exposed:" << m_window->isExposed()
-                    << "visible:" << m_window->isVisible();
+                    << "visible:" << m_window->isVisible()
+                    << "active:" << m_window->isActive();
+            break;
+        }
+        case QEvent::Show:
+        case QEvent::Hide:
+        case QEvent::WindowStateChange:
+            qInfo() << "ASTRO_RENDER_DIAG: native window state event"
+                    << "event:" << (event->type() == QEvent::Show
+                        ? "Show"
+                        : event->type() == QEvent::Hide
+                            ? "Hide" : "WindowStateChange")
+                    << "exposed:" << m_window->isExposed()
+                    << "visible:" << m_window->isVisible()
+                    << "active:" << m_window->isActive()
+                    << "visibility:" << static_cast<int>(m_window->visibility())
+                    << "windowState:" << static_cast<int>(m_window->windowState());
+            break;
+        default:
+            break;
         }
     }
 
