@@ -37,7 +37,124 @@
 #include <QDBusArgument>
 #include <QDBusMetaType>
 #include <QSettings>
+#include <QTimer>
+#include <QWindow>
+#include <QQuickWindow>
+#include <QPlatformSurfaceEvent>
+#include <QPointer>
+#include <atomic>
 
+
+
+
+// Temporary diagnostics for the Ubuntu Touch screen-share rendering issue.
+// Counts GUI update requests separately from actual Qt Quick frame swaps.
+namespace {
+class AstroWindowLifecycleDiagnostics final : public QObject
+{
+public:
+    explicit AstroWindowLifecycleDiagnostics(QObject *parent = nullptr)
+        : QObject(parent)
+    {
+        m_timer.setInterval(1000);
+        connect(&m_timer, &QTimer::timeout, this, [this]() {
+            if (qGuiApp) {
+                for (QWindow *window : qGuiApp->allWindows())
+                    attachQuickWindow(window);
+            }
+
+            const int updates = m_updateRequests;
+            m_updateRequests = 0;
+            const int frames = m_frameSwaps.exchange(0);
+            if (m_window) {
+                qInfo() << "ASTRO_WINDOW_DIAG: 1s"
+                        << "updateRequests:" << updates
+                        << "frameSwaps:" << frames
+                        << "visible:" << m_window->isVisible()
+                        << "exposed:" << m_window->isExposed()
+                        << "active:" << m_window->isActive()
+                        << "visibility:" << static_cast<int>(m_window->visibility())
+                        << "size:" << m_window->size()
+                        << "thread:" << QThread::currentThreadId();
+            } else {
+                qInfo() << "ASTRO_WINDOW_DIAG: no QQuickWindow found";
+            }
+        });
+        m_timer.start();
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        auto *window = qobject_cast<QWindow *>(watched);
+        if (!window)
+            return QObject::eventFilter(watched, event);
+
+        attachQuickWindow(window);
+
+        switch (event->type()) {
+        case QEvent::PlatformSurface: {
+            const auto *surfaceEvent =
+                static_cast<const QPlatformSurfaceEvent *>(event);
+            qInfo() << "ASTRO_WINDOW_DIAG: platform surface"
+                    << "event:" << static_cast<int>(surfaceEvent->surfaceEventType())
+                    << "visible:" << window->isVisible()
+                    << "exposed:" << window->isExposed()
+                    << "active:" << window->isActive()
+                    << "visibility:" << static_cast<int>(window->visibility())
+                    << "size:" << window->size()
+                    << "thread:" << QThread::currentThreadId();
+            break;
+        }
+        case QEvent::Expose:
+        case QEvent::Show:
+        case QEvent::Hide:
+        case QEvent::WindowStateChange:
+            qInfo() << "ASTRO_WINDOW_DIAG: window event"
+                    << "event:" << static_cast<int>(event->type())
+                    << "visible:" << window->isVisible()
+                    << "exposed:" << window->isExposed()
+                    << "active:" << window->isActive()
+                    << "visibility:" << static_cast<int>(window->visibility())
+                    << "size:" << window->size()
+                    << "thread:" << QThread::currentThreadId();
+            break;
+        case QEvent::UpdateRequest:
+            ++m_updateRequests;
+            break;
+        default:
+            break;
+        }
+
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    void attachQuickWindow(QWindow *window)
+    {
+        auto *quickWindow = qobject_cast<QQuickWindow *>(window);
+        if (!quickWindow || quickWindow == m_window)
+            return;
+
+        m_window = quickWindow;
+        connect(
+            quickWindow,
+            &QQuickWindow::frameSwapped,
+            this,
+            [this]() { m_frameSwaps.fetch_add(1); },
+            Qt::DirectConnection
+        );
+        qInfo() << "ASTRO_WINDOW_DIAG: attached frameSwapped monitor"
+                << "window:" << quickWindow
+                << "size:" << quickWindow->size();
+    }
+
+    QTimer m_timer;
+    QPointer<QQuickWindow> m_window;
+    int m_updateRequests = 0;
+    std::atomic<int> m_frameSwaps{0};
+};
+} // namespace
 
 // =============================================================
 // Backend construction and worker-thread setup
@@ -84,6 +201,13 @@ Backend::Backend(QObject *parent)
         },
         Qt::QueuedConnection
     );
+
+    if (qGuiApp) {
+        auto *windowDiagnostics =
+            new AstroWindowLifecycleDiagnostics(qGuiApp);
+        qGuiApp->installEventFilter(windowDiagnostics);
+        qInfo() << "ASTRO_WINDOW_DIAG: lifecycle monitor installed";
+    }
 
     if (qGuiApp) {
         m_applicationState = static_cast<int>(qGuiApp->applicationState());
