@@ -1044,6 +1044,14 @@ Item {
             if (operation === "start") {
                 root.audioStarted = true
                 root.muted = false
+
+                // Group calls do not necessarily receive a new remote
+                // participant_connected event when the local user joins.
+                // Confirm the successful local LiveKit start instead. Direct
+                // calls keep their existing remote-participant connection cue.
+                if (!root.directCall)
+                    root.playConnectionTone()
+
                 // Do not restart ringback here: the timeout must never turn a
                 // successfully established local LiveKit session into hangup.
 
