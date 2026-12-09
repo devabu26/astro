@@ -243,11 +243,8 @@ void Backend::requestMessageVideo(
 }
 
 // =============================================================
-// Matrix logout
+// RTC camera frame forwarding
 // =============================================================
-
-// Request a room's initial message timeline.
-
 
 void Backend::processRtcCameraFrame(
     const QString &roomId,

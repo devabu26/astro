@@ -1633,15 +1633,9 @@ Item {
                     height: childrenRect.height
 
                     Repeater {
-                    // Diagnostic isolation: retain participant tile delegates
-                    // while replacing their native video items with inert QML Items.
                     model: root.participantDisplayList()
 
-                    // Diagnostic isolation: keep the participant model and
-                    // Repeater alive, but remove all tile UI and bindings.
                     delegate: Rectangle {
-                        // Stage 1: restore tile geometry and speaking-state
-                        // styling, but keep the contents to two plain labels.
                         property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
                         width: activeSpeakerLayout
                             ? (index === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)

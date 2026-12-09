@@ -683,8 +683,6 @@ Backend::Backend(QObject *parent)
        &StorageWorker::setRtcAudioProcessingOptions,
        Qt::QueuedConnection
    );
-
-    // ASTRO_RTC_VIDEO_STAGE3
     connect(
         this,
         &Backend::requestStartRtcVideo,

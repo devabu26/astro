@@ -271,7 +271,6 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_remote_audio_reference_frame(
     }
 }
 
-// ASTRO_RTC_VIDEO_STAGE1
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_start_rtc_video(
     handle: *mut MatrixClientManager,
@@ -343,7 +342,6 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_screenshare(
 }
 
 
-// ASTRO_RTC_VIDEO_STAGE2
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
     handle: *mut MatrixClientManager,

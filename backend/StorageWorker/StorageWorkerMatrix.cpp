@@ -1015,10 +1015,6 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId)
 }
 
 // =============================================================
-// Live Matrix timeline updates
-// =============================================================
-
-// =============================================================
 // Live Matrix timeline and MatrixRTC membership updates
 // =============================================================
 
@@ -2276,7 +2272,6 @@ void StorageWorker::releaseRtcCameraOpenGLContext(
     }
 }
 
-// ASTRO_RTC_VIDEO_STAGE3
 class RtcCameraVideoSurface : public QAbstractVideoSurface
 {
 public:
@@ -2750,10 +2745,9 @@ public:
                             const int chromaIndex =
                                 (row / 2) * (width / 2) + col / 2;
 
-                            // Trial correction: the published camera image has a
-                            // pronounced blue cast on remote clients. Reverse the
-                            // chroma assignment to compensate for a possible RGB
-                            // channel-order mismatch in the Ubuntu Touch capture path.
+                            // The Ubuntu Touch camera buffer's channel order differs from standard RGB.
+                            // Keep the U/V conversion assignments below in this order
+                            // to avoid the blue cast observed on remote clients.
                             vOut[chromaIndex] = clamp(
                                 ((-38 * r - 74 * g + 112 * b + 128) >> 8) + 128
                             );

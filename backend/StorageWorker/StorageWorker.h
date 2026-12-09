@@ -164,8 +164,6 @@ public slots:
     void setRtcMicrophoneGain(qreal gain);
     void setRtcMicrophoneDevice(const QString &deviceName);
     void captureRtcMicrophoneAudio();
-
-    // ASTRO_RTC_VIDEO_STAGE3
     void startRtcVideo(const QString &roomId, int width, int height);
     void startRtcBackgroundCamera(const QString &roomId, const QString &deviceId);
     void stopRtcBackgroundCamera(const QString &roomId);

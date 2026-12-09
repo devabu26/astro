@@ -368,7 +368,6 @@ int32_t astro_matrix_push_rtc_microphone_audio_frame(
     uint64_t pcm_samples,
     char **error_out
 );
-/* ASTRO_RTC_VIDEO_STAGE1 */
 int32_t astro_matrix_start_rtc_video(
     AstroMatrixClient *handle,
     const char *room_id,
@@ -376,7 +375,6 @@ int32_t astro_matrix_start_rtc_video(
     uint32_t height,
     char **error_out
 );
-/* ASTRO_RTC_VIDEO_STAGE2 */
 int32_t astro_matrix_push_rtc_video_frame(
     AstroMatrixClient *handle,
     const char *room_id,

@@ -185,12 +185,9 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         return;
     }
 
-    // Do not open and immediately close a second set of encrypted SQLite
-    // stores here. MatrixClientManager opens the correct persistent store
-    // during session restoration (or login). This preflight used to open four
-    // SQLite databases in the application data root even for version-3
-    // sessions whose actual store lives under matrix-stores/<store_id>, adding
-    // avoidable work before the cached room list could be displayed.
+    // MatrixClientManager opens the persistent SDK stores during session
+    // restoration or login. Read Astro's separate encrypted display snapshot
+    // below without opening a second set of SQLite databases here.
 
     // Load Astro's encrypted display-only room snapshot before Matrix SDK
     // restoration. The snapshot is independent of the SDK's SQLite store.

@@ -582,8 +582,6 @@ signals:
     void requestSetRtcAudioMuted(const QString &roomId, bool muted);
     void requestSetRtcMicrophoneGain(qreal gain);
     void requestSetRtcMicrophoneDevice(const QString &deviceName);
-
-   // ASTRO_RTC_VIDEO_STAGE3
    void requestStartRtcVideo(const QString &roomId, int width, int height);
    void requestStopRtcVideo(const QString &roomId);
    void requestStartRtcBackgroundCamera(
