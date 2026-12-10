@@ -3800,14 +3800,11 @@ void StorageWorker::releaseRtcScreenShareMirConnection(
     m_rtcScreenShareHelperBuffer.clear();
     m_rtcScreenShareHelperHeaderReady = false;
 
-    // Terminating the helper closes its Mir connection in a different
-    // process. No Mir release API is ever called from the QtUbuntu process.
     if (!m_rtcScreenShareHelper) {
         m_rtcScreenShareStopping = false;
         emit rtcScreenShareMirCleanupFinished();
         return;
     }
-    m_rtcScreenShareStopping = true;
     if (m_rtcScreenShareHelper->state() == QProcess::NotRunning) {
         QProcess *finished = m_rtcScreenShareHelper;
         m_rtcScreenShareHelper = nullptr;
@@ -3816,22 +3813,40 @@ void StorageWorker::releaseRtcScreenShareMirConnection(
         emit rtcScreenShareMirCleanupFinished();
         return;
     }
-    qInfo() << "ASTRO_SCREEN_SHARE_STOP: requesting graceful Mir helper shutdown";
-    const qint64 commandBytes = m_rtcScreenShareHelper->write("stop\n", 5);
-    m_rtcScreenShareHelper->closeWriteChannel();
-    if (commandBytes != 5) {
-        qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not send helper stop command"
-                   << "writtenBytes:" << commandBytes;
-        m_rtcScreenShareHelper->kill();
+
+    if (force) {
+        m_rtcScreenShareStopping = true;
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: final helper shutdown requested";
+        const qint64 commandBytes = m_rtcScreenShareHelper->write("stop\n", 5);
+        m_rtcScreenShareHelper->closeWriteChannel();
+        if (commandBytes != 5) {
+            qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not send helper stop command"
+                       << "writtenBytes:" << commandBytes;
+            m_rtcScreenShareHelper->kill();
+            return;
+        }
+        QTimer::singleShot(5000, this, [this]() {
+            if (m_rtcScreenShareStopping && m_rtcScreenShareHelper &&
+                m_rtcScreenShareHelper->state() != QProcess::NotRunning) {
+                qWarning() << "ASTRO_SCREEN_SHARE_STOP: graceful helper shutdown timed out; killing it";
+                m_rtcScreenShareHelper->kill();
+            }
+        });
         return;
     }
-    QTimer::singleShot(5000, this, [this]() {
-        if (m_rtcScreenShareStopping && m_rtcScreenShareHelper &&
-            m_rtcScreenShareHelper->state() != QProcess::NotRunning) {
-            qWarning() << "ASTRO_SCREEN_SHARE_STOP: graceful helper shutdown timed out; killing it";
-            m_rtcScreenShareHelper->kill();
-        }
-    });
+
+    // Normal Stop: halt capture and LiveKit publication, but keep Mir's
+    // screencast/connection alive. Prior device tests showed releasing these
+    // handles during the foreground transition can stop QtUbuntu rendering.
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: pausing helper capture; retaining Mir handles";
+    const qint64 commandBytes = m_rtcScreenShareHelper->write("pause\n", 6);
+    if (commandBytes != 6) {
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not pause helper capture"
+                   << "writtenBytes:" << commandBytes;
+        return;
+    }
+    m_rtcScreenShareStopping = false;
+    emit rtcScreenShareMirCleanupFinished();
 #endif
 }
 
