@@ -3486,11 +3486,10 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
         m_rtcScreenShareTimer = nullptr;
     }
 
-    // Experimental recovery path: release Mir resources immediately, then
-    // notify the GUI thread so it can recreate the QtUbuntu window surface.
-    qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir resources before window refresh"
+    // Stop capture now; Mir resource release is deferred until Astro backgrounds.
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: stopping capture; Mir cleanup may be deferred"
             << "room:" << roomId;
-    releaseRtcScreenShareMirConnection(roomId, forceMirRelease);
+    releaseRtcScreenShareMirConnection(roomId);
     m_rtcScreenShareRoomId.clear();
     m_rtcScreenShareWidth = 0;
     m_rtcScreenShareHeight = 0;
@@ -4062,7 +4061,7 @@ void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId, bool
     }
     const QString roomId = !releaseRoomId.isEmpty()
         ? releaseRoomId : m_rtcScreenShareRoomId;
-    releaseRtcScreenShareMirConnection(roomId);
+    releaseRtcScreenShareMirConnection(roomId, forceMirRelease);
     m_rtcScreenShareRoomId.clear();
     m_rtcScreenShareWidth = 0;
     m_rtcScreenShareHeight = 0;
