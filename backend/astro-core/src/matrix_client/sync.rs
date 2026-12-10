@@ -803,16 +803,14 @@ impl MatrixClientManager {
 
     /// Resume Matrix syncing after the application returns to the foreground.
     ///
-    /// Stop the previous sync task, perform a bounded catch-up sync, and
-    /// restart continuous syncing even if the catch-up request fails.
+    /// Restart continuous syncing directly. Its saved sync position allows
+    /// Matrix to deliver missed events without blocking the StorageWorker
+    /// on a separate foreground catch-up request.
 
     pub fn resume_sync(&mut self) -> Result<(), String> {
-        let client = self
-            .client
-            .as_ref()
-            .ok_or_else(|| "No active Matrix session".to_string())?
-            .clone();
-
+        if self.client.is_none() {
+            return Err("No active Matrix session".to_string());
+        }
 
         if let Some(task) = self.rtc_sticky_task.take() {
             task.stop();
@@ -822,34 +820,20 @@ impl MatrixClientManager {
             task.stop();
         }
 
-        let catch_up_result = self.runtime.block_on(async {
-            client
-                .sync_once(SyncSettings::default().timeout(Duration::from_secs(10)))
-                .await
-                .map_err(|error| format!("Matrix foreground catch-up sync failed: {error}"))
-                .map(|_| ())
-        });
-
-        // Always try to restore continuous syncing after the catch-up attempt.
+        // Start continuous syncing without a synchronous sync_once().
+        // This keeps the StorageWorker available for RTC operations.
         let start_result = self.start_sync_task();
 
         // Restart optional MatrixRTC sticky-event syncing independently.
         if let Err(error) = self.start_rtc_sticky_task() {
-            eprintln!("ASTRO DEBUG: Could not restart MatrixRTC sticky-event syncing: {error}");
+            eprintln!(
+                "ASTRO DEBUG: Could not restart MatrixRTC sticky-event syncing: {error}"
+            );
         }
 
-        match (catch_up_result, start_result) {
-            (Ok(()), Ok(())) => {}
-            (Err(catch_up_error), Ok(())) => return Err(catch_up_error),
-            (Ok(()), Err(start_error)) => return Err(start_error),
-            (Err(catch_up_error), Err(start_error)) => {
-                return Err(format!(
-                    "{catch_up_error}; additionally, {start_error}"
-                ));
-            }
-        }
+        start_result?;
 
-        // Rebuild the active room's timeline snapshot after successful catch-up.
+        // Rebuild the active room's timeline after syncing resumes.
         let active_room = self
             .active_timeline_room
             .lock()

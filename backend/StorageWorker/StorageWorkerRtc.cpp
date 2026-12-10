@@ -39,6 +39,10 @@
 #include <QThread>
 #include <QVector>
 #include <QSharedPointer>
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QProcess>
+#include <QtEndian>
 #include <limits>
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <unistd.h>
@@ -3015,29 +3019,10 @@ void StorageWorker::startRtcScreenShare(
             roomId, QStringLiteral("Screen sharing is already running"));
         return;
     }
-    // A previous Mir release must have returned before these handles can
-    // be reused. Clear the stale borrowed pointers after synchronous teardown.
-    if (m_rtcScreenShareMirReleaseComplete) {
-        if (!m_rtcScreenShareMirReleaseComplete->load(std::memory_order_acquire)) {
-            emit matrixRtcScreenShareActionFinished(
-                roomId,
-                QStringLiteral("The previous Mir screen-share session is still being released")
-            );
-            return;
-        }
-        m_rtcScreenShareStream = nullptr;
-        m_rtcScreenCast = nullptr;
-        m_rtcScreenShareConnection = nullptr;
-        m_rtcScreenShareMirReleaseComplete.reset();
-        qInfo() << "ASTRO_SCREEN_SHARE: previous Mir session release confirmed";
-    }
-    if (m_rtcScreenShareConnection || m_rtcScreenCast ||
-        m_rtcScreenShareStream) {
-        emit matrixRtcScreenShareActionFinished(
-            roomId,
-            QStringLiteral("The previous Mir screen-share session still owns capture resources")
-        );
-        return;
+    if (m_rtcScreenShareHelper &&
+        m_rtcScreenShareHelper->state() != QProcess::Running) {
+        m_rtcScreenShareHelper->deleteLater();
+        m_rtcScreenShareHelper = nullptr;
     }
 
     // Each accepted start owns a unique generation. Any delayed callbacks
@@ -3065,186 +3050,149 @@ void StorageWorker::startRtcScreenShare(
         }
     }
 
-    // Lomiri exposes the app-facing Mir socket under the user's runtime
-    // directory. The system socket at /run/mir_socket is not accessible to
-    // confined applications.
-    const QByteArray mirSocketPath = QStringLiteral("/run/user/%1/mir_socket")
-        .arg(static_cast<qulonglong>(getuid())).toLocal8Bit();
-    QThread *currentThread = QThread::currentThread();
-    qInfo() << "ASTRO_SCREEN_SHARE: connecting to Mir"
-            << "socket:" << mirSocketPath
-            << "threadName:" << currentThread->objectName()
-            << "threadId:" << quintptr(QThread::currentThreadId());
-    // Give each screen-share session its own Mir connection. Releasing this
-    // connection after its screencast keeps teardown isolated from other
-    // Astro or Lomiri client connections.
-    m_rtcScreenShareConnection = mir_connect_sync(
-        mirSocketPath.constData(), "Astro Screen Share");
-    const bool mirConnectionValid =
-        m_rtcScreenShareConnection &&
-        mir_connection_is_valid(m_rtcScreenShareConnection);
-    qInfo() << "ASTRO_SCREEN_SHARE: Mir connect returned"
-            << "connection:" << static_cast<const void *>(m_rtcScreenShareConnection)
-            << "valid:" << mirConnectionValid;
-    if (!mirConnectionValid) {
-        const QString message = m_rtcScreenShareConnection
-            ? QString::fromLocal8Bit(mir_connection_get_error_message(m_rtcScreenShareConnection))
-            : QStringLiteral("Could not connect to the Mir display server");
-        qWarning() << "ASTRO_SCREEN_SHARE: Mir connection failed"
-                   << "error:" << message;
-        failStart(message.isEmpty()
-            ? QStringLiteral("Could not connect to the Mir display server") : message);
-        return;
-    }
-
-    MirDisplayConfig *displayConfig =
-        mir_connection_create_display_configuration(m_rtcScreenShareConnection);
-    if (!displayConfig || mir_display_config_get_num_outputs(displayConfig) == 0) {
-        if (displayConfig) mir_display_config_release(displayConfig);
-        failStart(QStringLiteral("Mir did not report an active display"));
-        return;
-    }
-    const MirOutput *output = mir_display_config_get_output(displayConfig, 0);
-    const MirOutputMode *mode = output ? mir_output_get_current_mode(output) : nullptr;
-    if (!output || !mode) {
-        mir_display_config_release(displayConfig);
-        failStart(QStringLiteral("Could not determine the active display size"));
-        return;
-    }
-    const MirRectangle captureRegion{
-        mir_output_get_position_x(output),
-        mir_output_get_position_y(output),
-        static_cast<unsigned int>(mir_output_mode_get_width(mode)),
-        static_cast<unsigned int>(mir_output_mode_get_height(mode))
-    };
-    mir_display_config_release(displayConfig);
-
-    const int displayWidth = static_cast<int>(captureRegion.width);
-    const int displayHeight = static_cast<int>(captureRegion.height);
-    if (displayWidth < 2 || displayHeight < 2 ||
-        (displayWidth & 1) || (displayHeight & 1)) {
-        failStart(QStringLiteral("Mir reported unsupported display dimensions"));
-        return;
-    }
-
-    // Keep text readable while reducing the CPU-bound conversion workload:
-    // cap the long edge at 1280 pixels and the frame at roughly 0.9 megapixels.
-    const double displayPixels =
-        static_cast<double>(displayWidth) * displayHeight;
-    const double scale = std::min(
-        1.0,
-        std::min(
-            1280.0 / std::max(displayWidth, displayHeight),
-            std::sqrt(921600.0 / displayPixels)
-        )
-    );
-    width = std::max(2, static_cast<int>(displayWidth * scale) & ~1);
-    height = std::max(2, static_cast<int>(displayHeight * scale) & ~1);
-
-    qInfo() << "ASTRO_SCREEN_SHARE: selected capture resolution"
-            << width << "x" << height
-            << "from display" << displayWidth << "x" << displayHeight
-            << "caller hint" << "480x854";
-
-    qInfo() << "ASTRO_SCREEN_SHARE: publishing LiveKit screen-share track";
-    char *publishError = nullptr;
-    const int32_t publishResult = astro_matrix_start_rtc_screenshare(
-        m_matrixClient, roomIdBytes.constData(),
-        static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-        includeDeviceAudio ? 1 : 0, &publishError);
-    QString publishErrorMessage;
-    if (publishError) {
-        publishErrorMessage = QString::fromUtf8(publishError);
-        astro_string_free(publishError);
-    }
-    if (publishResult < 0) {
-        if (publishErrorMessage.isEmpty())
-            publishErrorMessage = QStringLiteral("Could not publish LiveKit screen-share track");
-        failStart(publishErrorMessage);
-        return;
-    }
-
-    const MirPixelFormat pixelFormat = mir_pixel_format_abgr_8888;
-    MirScreencastSpec *spec = mir_create_screencast_spec(m_rtcScreenShareConnection);
-    if (!spec) {
-        failStart(QStringLiteral("Could not create a Mir screencast specification"));
-        return;
-    }
-    mir_screencast_spec_set_width(spec, static_cast<unsigned int>(width));
-    mir_screencast_spec_set_height(spec, static_cast<unsigned int>(height));
-    mir_screencast_spec_set_pixel_format(spec, pixelFormat);
-    mir_screencast_spec_set_capture_region(spec, &captureRegion);
-    // Keep Mir's server-allocated screencast buffers. The CPU-only buffers
-    // from mir_connection_allocate_buffer_sync() cannot be used as GL targets.
-    m_rtcScreenCast = mir_screencast_create_sync(spec);
-    mir_screencast_spec_release(spec);
-    if (!mir_screencast_is_valid(m_rtcScreenCast)) {
-        const QString message = m_rtcScreenCast
-            ? QString::fromLocal8Bit(mir_screencast_get_error_message(m_rtcScreenCast))
-            : QStringLiteral("Mir rejected the screen-capture request");
-        failStart(message.isEmpty()
-            ? QStringLiteral("Mir rejected the screen-capture request") : message);
-        return;
-    }
-
-    // Use the screencast's server-allocated buffer stream, as mirscreencast
-    // does. These buffers support the compositor's GL render-target path.
-    m_rtcScreenShareStream = mir_screencast_get_buffer_stream(m_rtcScreenCast);
-    if (!m_rtcScreenShareStream ||
-        !mir_buffer_stream_is_valid(m_rtcScreenShareStream)) {
-        const QString message = m_rtcScreenShareStream
-            ? QString::fromLocal8Bit(
-                mir_buffer_stream_get_error_message(m_rtcScreenShareStream))
-            : QStringLiteral("Mir did not provide a screencast buffer stream");
-        failStart(message.isEmpty()
-            ? QStringLiteral("Could not obtain a Mir screencast buffer stream")
-            : message);
-        return;
-    }
-    qInfo() << "ASTRO_SCREEN_SHARE: Mir screencast buffer stream ready";
-
+    // Start the isolated capture process. It alone connects to Mir and owns
+    // the screencast; this worker only consumes its framed stdout stream.
     m_rtcScreenShareRoomId = roomId;
-    m_rtcScreenShareWidth = width;
-    m_rtcScreenShareHeight = height;
     m_rtcScreenShareLastFrame.clear();
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = true;
-    m_rtcScreenSharePerfWindow.start();
-    m_rtcScreenSharePerfFrames = 0;
-    m_rtcScreenSharePerfMapUs = 0;
-    m_rtcScreenSharePerfCompareUs = 0;
-    m_rtcScreenSharePerfCopyConvertUs = 0;
-    m_rtcScreenSharePerfSubmitUs = 0;
-    m_rtcScreenShareTimer = new QTimer(this);
-    m_rtcScreenShareTimer->setInterval(33);
-    connect(m_rtcScreenShareTimer, &QTimer::timeout,
-            this, [this, generation]() {
-        if (generation != m_rtcScreenShareGeneration)
+    m_rtcScreenShareResumePending = false;
+    m_rtcScreenShareHelperHeaderReady = false;
+    m_rtcScreenShareHelperBuffer.clear();
+    m_rtcScreenShareIncludeDeviceAudio = includeDeviceAudio;
+    m_rtcScreenShareStopping = false;
+    m_rtcScreenShareTimer = new QTimer(this); // active-session marker
+
+    // Reuse the paused helper and its existing Mir screencast. Re-publish the
+    // LiveKit track with the dimensions negotiated by the original helper.
+    if (m_rtcScreenShareHelper &&
+        m_rtcScreenShareHelper->state() == QProcess::Running) {
+        const bool retainedDimensionsValid =
+            m_rtcScreenShareWidth >= 2 && m_rtcScreenShareHeight >= 2;
+        if (retainedDimensionsValid) {
+            char *publishError = nullptr;
+            const int32_t publishResult = astro_matrix_start_rtc_screenshare(
+                m_matrixClient, roomIdBytes.constData(),
+                static_cast<uint32_t>(m_rtcScreenShareWidth),
+                static_cast<uint32_t>(m_rtcScreenShareHeight),
+                includeDeviceAudio ? 1 : 0, &publishError);
+            QString error;
+            if (publishError) {
+                error = QString::fromUtf8(publishError);
+                astro_string_free(publishError);
+            }
+            if (publishResult < 0) {
+                if (error.isEmpty())
+                    error = QStringLiteral("Could not republish the LiveKit screen-share track");
+                failStart(error);
+                return;
+            }
+            m_rtcScreenShareStartPending = false;
+            m_rtcScreenShareResumePending = true;
+        } else {
+            // Recover from an earlier interrupted/malformed stream by letting
+            // the fresh helper header provide dimensions and publish the track.
+            qWarning() << "ASTRO_SCREEN_SHARE: retained dimensions unavailable; renegotiating from helper header";
+        }
+
+        // The helper emits a fresh header on resume. The parser will
+        // resynchronise past any final bytes queued by the previous session.
+        m_rtcScreenShareHelperHeaderReady = false;
+        m_rtcScreenSharePerfWindow.start();
+        m_rtcScreenSharePerfFrames = 0;
+        m_rtcScreenSharePerfMapUs = 0;
+        m_rtcScreenSharePerfCompareUs = 0;
+        m_rtcScreenSharePerfCopyConvertUs = 0;
+        m_rtcScreenSharePerfSubmitUs = 0;
+
+        const qint64 commandBytes = m_rtcScreenShareHelper->write("resume\n", 7);
+        if (commandBytes != 7) {
+            failStart(QStringLiteral("Could not resume the retained Mir capture helper"));
             return;
-        captureRtcScreenShareFrame();
+        }
+        qInfo() << "ASTRO_SCREEN_SHARE: reused retained Mir helper"
+                << "resolution:" << m_rtcScreenShareWidth << "x" << m_rtcScreenShareHeight
+                << "room:" << roomId;
+        QTimer::singleShot(5000, this, [this, roomId, generation]() {
+            if (generation != m_rtcScreenShareGeneration ||
+                (!m_rtcScreenShareStartPending &&
+                 !m_rtcScreenShareResumePending) ||
+                m_rtcScreenShareRoomId != roomId)
+                return;
+            qWarning() << "ASTRO_SCREEN_SHARE: retained helper resume timed out"
+                       << "helperState:" << (m_rtcScreenShareHelper
+                           ? static_cast<int>(m_rtcScreenShareHelper->state()) : -1)
+                       << "bufferedBytes:" << m_rtcScreenShareHelperBuffer.size();
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("Retained Mir helper did not deliver a resumed frame within 5 seconds"));
+        });
+        return;
+    }
+
+    m_rtcScreenShareHelper = new QProcess(this);
+    m_rtcScreenShareHelper->setProcessChannelMode(QProcess::SeparateChannels);
+    connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardOutput,
+            this, &StorageWorker::captureRtcScreenShareFrame);
+    connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardError,
+            this, [this]() {
+        const QByteArray diagnostic = m_rtcScreenShareHelper
+            ? m_rtcScreenShareHelper->readAllStandardError() : QByteArray();
+        if (!diagnostic.isEmpty())
+            qInfo().noquote() << "ASTRO_SCREEN_SHARE_HELPER:" << QString::fromLocal8Bit(diagnostic).trimmed();
     });
-    m_rtcScreenShareTimer->start();
-    QTimer::singleShot(0, this, [this, generation]() {
-        if (generation != m_rtcScreenShareGeneration)
+    connect(m_rtcScreenShareHelper, &QProcess::errorOccurred,
+            this, [this, roomId](QProcess::ProcessError error) {
+        qWarning() << "ASTRO_SCREEN_SHARE_HELPER: process error"
+                   << error
+                   << (m_rtcScreenShareHelper
+                       ? m_rtcScreenShareHelper->errorString() : QString());
+        if (error == QProcess::FailedToStart &&
+            m_rtcScreenShareRoomId == roomId) {
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("Could not start the isolated Mir capture helper"));
+        }
+    });
+    connect(m_rtcScreenShareHelper,
+            QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, roomId](int exitCode, QProcess::ExitStatus status) {
+        QProcess *finished = m_rtcScreenShareHelper;
+        m_rtcScreenShareHelper = nullptr;
+        if (finished)
+            finished->deleteLater();
+        qInfo() << "ASTRO_SCREEN_SHARE_HELPER: exited"
+                << "code:" << exitCode << "status:" << status;
+        if (m_rtcScreenShareStopping) {
+            m_rtcScreenShareStopping = false;
+            emit rtcScreenShareMirCleanupFinished();
             return;
-        captureRtcScreenShareFrame();
+        }
+        if (m_rtcScreenShareRoomId == roomId) {
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("The isolated Mir screen-capture process exited"));
+        }
     });
+    QString helperPath = QStringLiteral(
+        "/opt/click.ubuntu.com/astro.madabu/current/astro-screenshare-helper");
+    if (!QFileInfo::exists(helperPath))
+        helperPath = QCoreApplication::applicationDirPath() +
+            QStringLiteral("/astro-screenshare-helper");
+    qInfo() << "ASTRO_SCREEN_SHARE: launching isolated Mir helper" << helperPath;
+    m_rtcScreenShareHelper->start(helperPath, QStringList());
+
     QTimer::singleShot(5000, this, [this, roomId, generation]() {
         if (generation != m_rtcScreenShareGeneration ||
             !m_rtcScreenShareStartPending ||
             m_rtcScreenShareRoomId != roomId)
             return;
-
-        qWarning() << "ASTRO_SCREEN_SHARE: capture startup timed out"
-                   << "generation:" << generation
-                   << "room:" << roomId;
-        stopRtcScreenShareCapture();
+        qWarning() << "ASTRO_SCREEN_SHARE: helper startup timed out";
+        stopRtcScreenShareCapture(roomId);
         beginRtcScreenShareUnpublish(
-            roomId,
-            QStringLiteral("Mir connected, but no screen frame was delivered within 5 seconds")
-        );
+            roomId, QStringLiteral("Mir helper did not deliver a screen frame within 5 seconds"));
     });
-    qInfo() << "In-process Mir screen capture started:" << width << "x" << height;
+    qInfo() << "ASTRO_SCREEN_SHARE: isolated Mir helper startup requested";
 }
 
 #else
@@ -3267,155 +3215,166 @@ void StorageWorker::startRtcScreenShare(
 
 void StorageWorker::captureRtcScreenShareFrame()
 {
-    if (!m_rtcScreenShareConnection || !m_rtcScreenCast ||
-        !m_rtcScreenShareStream || m_rtcScreenShareRoomId.isEmpty())
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    if (!m_rtcScreenShareHelper || m_rtcScreenShareRoomId.isEmpty())
         return;
+    m_rtcScreenShareHelperBuffer.append(
+        m_rtcScreenShareHelper->readAllStandardOutput());
 
-    QElapsedTimer stageClock;
-    stageClock.start();
+    // The helper starts with a 12-byte big-endian header: magic, width, height.
+    if (!m_rtcScreenShareHelperHeaderReady) {
+        if (m_rtcScreenShareHelperBuffer.size() < 12)
+            return;
+        // A paused helper may still have the tail of an old frame queued
+        // in the pipe. Search for the fresh ASCR header sent on resume instead
+        // of interpreting those stale bytes as a frame length.
+        static const char headerMagic[] = {'A', 'S', 'C', 'R'};
+        const int headerOffset = m_rtcScreenShareHelperBuffer.indexOf(
+            QByteArray(headerMagic, sizeof(headerMagic)));
+        if (headerOffset < 0) {
+            if (m_rtcScreenShareHelperBuffer.size() > 3)
+                m_rtcScreenShareHelperBuffer.remove(
+                    0, m_rtcScreenShareHelperBuffer.size() - 3);
+            return;
+        }
+        if (headerOffset > 0)
+            m_rtcScreenShareHelperBuffer.remove(0, headerOffset);
+        if (m_rtcScreenShareHelperBuffer.size() < 12)
+            return;
+        const auto *header = reinterpret_cast<const uchar *>(
+            m_rtcScreenShareHelperBuffer.constData());
+        const quint32 magic = qFromBigEndian<quint32>(header);
+        const quint32 width = qFromBigEndian<quint32>(header + 4);
+        const quint32 height = qFromBigEndian<quint32>(header + 8);
+        m_rtcScreenShareHelperBuffer.remove(0, 12);
+        if (magic != 0x41534352 || width < 2 || height < 2 ||
+            (width & 1) || (height & 1) ||
+            quint64(width) * height * 4 > 16 * 1024 * 1024) {
+            const QString roomId = m_rtcScreenShareRoomId;
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("The Mir helper returned an invalid frame format"));
+            return;
+        }
 
-    const QString roomId = m_rtcScreenShareRoomId;
-    const int width = m_rtcScreenShareWidth;
-    const int height = m_rtcScreenShareHeight;
-
-    MirGraphicsRegion region{};
-    const bool mapped =
-        mir_buffer_stream_get_graphics_region(m_rtcScreenShareStream, &region);
-    const qint64 mapUs = stageClock.nsecsElapsed() / 1000;
-    stageClock.restart();
-    const bool validRegion = mapped && region.vaddr &&
-        region.width >= static_cast<unsigned int>(width) &&
-        region.height >= static_cast<unsigned int>(height) &&
-        region.stride >= width * 4;
-    if (!validRegion) {
-        if (mapped)
-            mir_buffer_stream_swap_buffers_sync(m_rtcScreenShareStream);
-        stopRtcScreenShareCapture();
-        beginRtcScreenShareUnpublish(
-            roomId,
-            QStringLiteral("Could not access the Mir screencast buffer stream")
-        );
-        return;
-    }
-
-    // Mir's buffer-stream screencast is vertically inverted. Compare its
-    // rows directly against the previous top-down frame before allocating or
-    // copying a full RGBA image; static screens are common on mobile calls.
-    const int frameBytes = width * height * 4;
-    bool unchanged = m_rtcScreenShareLastFrame.size() == frameBytes &&
-        m_rtcScreenShareLastFrameSent.isValid() &&
-        m_rtcScreenShareLastFrameSent.elapsed() < 1000;
-    if (unchanged) {
-        for (int row = 0; row < height; ++row) {
-            const int sourceRow = height - 1 - row;
-            if (std::memcmp(
-                    m_rtcScreenShareLastFrame.constData() + row * width * 4,
-                    region.vaddr + sourceRow * region.stride,
-                    static_cast<size_t>(width * 4)) != 0) {
-                unchanged = false;
-                break;
+        m_rtcScreenShareWidth = static_cast<int>(width);
+        m_rtcScreenShareHeight = static_cast<int>(height);
+        if (m_rtcScreenShareStartPending) {
+            const QByteArray roomBytes = m_rtcScreenShareRoomId.toUtf8();
+            char *publishError = nullptr;
+            const int32_t publishResult = astro_matrix_start_rtc_screenshare(
+                m_matrixClient, roomBytes.constData(), width, height,
+                m_rtcScreenShareIncludeDeviceAudio ? 1 : 0, &publishError);
+            QString error;
+            if (publishError) {
+                error = QString::fromUtf8(publishError);
+                astro_string_free(publishError);
+            }
+            if (publishResult < 0) {
+                if (error.isEmpty())
+                    error = QStringLiteral("Could not publish the LiveKit screen-share track");
+                const QString roomId = m_rtcScreenShareRoomId;
+                stopRtcScreenShareCapture(roomId);
+                beginRtcScreenShareUnpublish(roomId, error);
+                return;
             }
         }
-    }
-    const qint64 compareUs = stageClock.nsecsElapsed() / 1000;
-    if (unchanged) {
-        mir_buffer_stream_swap_buffers_sync(m_rtcScreenShareStream);
-        return;
-    }
-    stageClock.restart();
-
-    const QByteArray roomBytes = roomId.toUtf8();
-    AstroRtcI420Frame *i420Frame = nullptr;
-    uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;
-    uint32_t strideY = 0, strideU = 0, strideV = 0;
-    char *frameError = nullptr;
-    const int32_t createResult = astro_matrix_create_rtc_screenshare_frame(
-        static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-        &i420Frame, &planeY, &strideY, &planeU, &strideU,
-        &planeV, &strideV, &frameError);
-    QString failure;
-    if (frameError) {
-        failure = QString::fromUtf8(frameError);
-        astro_string_free(frameError);
-        frameError = nullptr;
-    } else if (createResult < 0 || !i420Frame || !planeY || !planeU || !planeV) {
-        failure = QStringLiteral("Could not allocate a LiveKit I420 screen frame");
-    }
-    if (!failure.isEmpty()) {
-        if (i420Frame)
-            astro_matrix_free_rtc_screenshare_frame(i420Frame);
-        mir_buffer_stream_swap_buffers_sync(m_rtcScreenShareStream);
-        stopRtcScreenShareCapture();
-        beginRtcScreenShareUnpublish(roomId, failure);
-        return;
-    }
-
-    stageClock.restart();
-    const bool converted = mirRgbaFrameToI420AndCopy(
-        reinterpret_cast<const uchar *>(region.vaddr),
-        static_cast<int>(region.stride), width, height,
-        m_rtcScreenShareLastFrame,
-        planeY, static_cast<int>(strideY),
-        planeU, static_cast<int>(strideU),
-        planeV, static_cast<int>(strideV));
-    mir_buffer_stream_swap_buffers_sync(m_rtcScreenShareStream);
-    const qint64 copyConvertUs = stageClock.nsecsElapsed() / 1000;
-    if (!converted) {
-        astro_matrix_free_rtc_screenshare_frame(i420Frame);
-        stopRtcScreenShareCapture();
-        beginRtcScreenShareUnpublish(
-            roomId, QStringLiteral("Could not convert the Mir screen frame to I420"));
-        return;
-    }
-
-    stageClock.restart();
-    const int32_t pushResult = astro_matrix_submit_rtc_screenshare_frame(
-        m_matrixClient, roomBytes.constData(), i420Frame, &frameError);
-    QString submitFailure;
-    if (frameError) {
-        submitFailure = QString::fromUtf8(frameError);
-        astro_string_free(frameError);
-    } else if (pushResult < 0) {
-        submitFailure = QStringLiteral("LiveKit rejected the screen-share frame");
-    }
-    if (!submitFailure.isEmpty()) {
-        stopRtcScreenShareCapture();
-        beginRtcScreenShareUnpublish(roomId, submitFailure);
-        return;
-    }
-
-    const qint64 submitUs = stageClock.nsecsElapsed() / 1000;
-    ++m_rtcScreenSharePerfFrames;
-    m_rtcScreenSharePerfMapUs += mapUs;
-    m_rtcScreenSharePerfCompareUs += compareUs;
-    m_rtcScreenSharePerfCopyConvertUs += copyConvertUs;
-    m_rtcScreenSharePerfSubmitUs += submitUs;
-
-    if (m_rtcScreenSharePerfWindow.elapsed() >= 5000) {
-        const double count = static_cast<double>(m_rtcScreenSharePerfFrames);
-        if (count > 0.0) {
-            qInfo() << "ASTRO_SCREEN_SHARE_PERF:"
-                    << "resolution:" << width << "x" << height
-                    << "changedFrames:" << m_rtcScreenSharePerfFrames
-                    << "avgMapMs:" << (m_rtcScreenSharePerfMapUs / count / 1000.0)
-                    << "avgCompareMs:" << (m_rtcScreenSharePerfCompareUs / count / 1000.0)
-                    << "avgCopyConvertMs:" << (m_rtcScreenSharePerfCopyConvertUs / count / 1000.0)
-                    << "avgLiveKitSubmitMs:" << (m_rtcScreenSharePerfSubmitUs / count / 1000.0);
-        }
+        m_rtcScreenShareHelperHeaderReady = true;
+        m_rtcScreenSharePerfWindow.start();
         m_rtcScreenSharePerfFrames = 0;
         m_rtcScreenSharePerfMapUs = 0;
         m_rtcScreenSharePerfCompareUs = 0;
         m_rtcScreenSharePerfCopyConvertUs = 0;
         m_rtcScreenSharePerfSubmitUs = 0;
-        m_rtcScreenSharePerfWindow.restart();
+        qInfo() << "ASTRO_SCREEN_SHARE: helper connected"
+                << "resolution:" << width << "x" << height;
     }
 
-    m_rtcScreenShareLastFrameSent.restart();
+    const int width = m_rtcScreenShareWidth;
+    const int height = m_rtcScreenShareHeight;
+    const quint32 expectedBytes = static_cast<quint32>(width * height * 4);
+    while (m_rtcScreenShareHelperBuffer.size() >= 4) {
+        const quint32 frameBytes = qFromBigEndian<quint32>(
+            reinterpret_cast<const uchar *>(m_rtcScreenShareHelperBuffer.constData()));
+        if (frameBytes != expectedBytes) {
+            const QString roomId = m_rtcScreenShareRoomId;
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("The Mir helper sent a malformed frame"));
+            return;
+        }
+        if (m_rtcScreenShareHelperBuffer.size() < 4 + static_cast<int>(frameBytes))
+            return;
+        const QByteArray frame = m_rtcScreenShareHelperBuffer.mid(
+            4, static_cast<int>(frameBytes));
+        m_rtcScreenShareHelperBuffer.remove(0, 4 + static_cast<int>(frameBytes));
 
-    if (m_rtcScreenShareStartPending) {
-        m_rtcScreenShareStartPending = false;
-        emit matrixRtcScreenShareActionFinished(roomId, QString());
+        const QByteArray roomBytes = m_rtcScreenShareRoomId.toUtf8();
+        AstroRtcI420Frame *i420Frame = nullptr;
+        uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;
+        uint32_t strideY = 0, strideU = 0, strideV = 0;
+        char *frameError = nullptr;
+        const int32_t createResult = astro_matrix_create_rtc_screenshare_frame(
+            static_cast<uint32_t>(width), static_cast<uint32_t>(height),
+            &i420Frame, &planeY, &strideY, &planeU, &strideU,
+            &planeV, &strideV, &frameError);
+        QString failure;
+        if (frameError) {
+            failure = QString::fromUtf8(frameError);
+            astro_string_free(frameError);
+        } else if (createResult < 0 || !i420Frame ||
+                   !planeY || !planeU || !planeV) {
+            failure = QStringLiteral("Could not allocate a LiveKit I420 screen frame");
+        }
+        if (!failure.isEmpty()) {
+            if (i420Frame)
+                astro_matrix_free_rtc_screenshare_frame(i420Frame);
+            const QString roomId = m_rtcScreenShareRoomId;
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(roomId, failure);
+            return;
+        }
+
+        const bool converted = mirRgbaFrameToI420AndCopy(
+            reinterpret_cast<const uchar *>(frame.constData()),
+            width * 4, width, height, m_rtcScreenShareLastFrame,
+            planeY, static_cast<int>(strideY),
+            planeU, static_cast<int>(strideU),
+            planeV, static_cast<int>(strideV));
+        if (!converted) {
+            astro_matrix_free_rtc_screenshare_frame(i420Frame);
+            const QString roomId = m_rtcScreenShareRoomId;
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("Could not convert the Mir frame to I420"));
+            return;
+        }
+
+        const int32_t pushResult = astro_matrix_submit_rtc_screenshare_frame(
+            m_matrixClient, roomBytes.constData(), i420Frame, &frameError);
+        if (frameError) {
+            failure = QString::fromUtf8(frameError);
+            astro_string_free(frameError);
+        } else if (pushResult < 0) {
+            failure = QStringLiteral("LiveKit rejected the screen-share frame");
+        }
+        if (!failure.isEmpty()) {
+            const QString roomId = m_rtcScreenShareRoomId;
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(roomId, failure);
+            return;
+        }
+        ++m_rtcScreenSharePerfFrames;
+        m_rtcScreenShareLastFrameSent.restart();
+        if (m_rtcScreenShareStartPending ||
+            m_rtcScreenShareResumePending) {
+            m_rtcScreenShareStartPending = false;
+            m_rtcScreenShareResumePending = false;
+            emit matrixRtcScreenShareActionFinished(
+                m_rtcScreenShareRoomId, QString());
+        }
     }
+#endif
 }
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
@@ -3424,7 +3383,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: worker received request"
             << "thread:" << quintptr(QThread::currentThreadId())
             << "captureActive:" << (m_rtcScreenShareTimer != nullptr)
-            << "mirCastActive:" << (m_rtcScreenCast != nullptr);
+            << "helperActive:" << (m_rtcScreenShareHelper != nullptr);
 
     if (!m_rtcScreenShareStopPendingRoomId.isEmpty()) {
         if (m_rtcScreenShareStopPendingRoomId == roomId)
@@ -3491,8 +3450,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
             << "room:" << roomId;
     releaseRtcScreenShareMirConnection(roomId);
     m_rtcScreenShareRoomId.clear();
-    m_rtcScreenShareWidth = 0;
-    m_rtcScreenShareHeight = 0;
+    // Keep the negotiated dimensions with the retained Mir helper so a later
+    // share can republish without creating or releasing another Mir session.
     m_rtcScreenShareLastFrame.clear();
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
@@ -3917,125 +3876,86 @@ void StorageWorker::setApplicationActive(bool active)
     }
 }
 
-void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId, bool force)
+void StorageWorker::releaseRtcScreenShareMirConnection(
+    const QString &roomId, bool force)
 {
+    Q_UNUSED(roomId);
+    Q_UNUSED(force);
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-    if (!force && m_applicationActive) {
-        m_rtcScreenShareDeferredReleaseRoomId = roomId;
-        if (!m_rtcScreenShareDeferredReleaseTimer) {
-            m_rtcScreenShareDeferredReleaseTimer = new QTimer(this);
-            m_rtcScreenShareDeferredReleaseTimer->setSingleShot(true);
-            connect(m_rtcScreenShareDeferredReleaseTimer, &QTimer::timeout,
-                    this, [this]() {
-                if (m_applicationActive || m_rtcScreenShareDeferredReleaseRoomId.isEmpty())
-                    return;
-                const QString deferredRoom = m_rtcScreenShareDeferredReleaseRoomId;
-                m_rtcScreenShareDeferredReleaseRoomId.clear();
-                qInfo() << "ASTRO_SCREEN_SHARE_STOP: deferred Mir cleanup starting"
-                        << "room:" << deferredRoom;
-                releaseRtcScreenShareMirConnection(deferredRoom, true);
-            });
-        }
-        m_rtcScreenShareDeferredReleaseTimer->stop();
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir resources until app is backgrounded"
-                << "room:" << roomId;
-        return;
-    }
     if (m_rtcScreenShareDeferredReleaseTimer)
         m_rtcScreenShareDeferredReleaseTimer->stop();
     m_rtcScreenShareDeferredReleaseRoomId.clear();
-    if (m_rtcScreenShareMirReleaseComplete) {
-        if (!m_rtcScreenShareMirReleaseComplete->load(std::memory_order_acquire))
-            return;
+    m_rtcScreenShareHelperBuffer.clear();
+    m_rtcScreenShareHelperHeaderReady = false;
 
-        m_rtcScreenShareStream = nullptr;
-        m_rtcScreenCast = nullptr;
-        m_rtcScreenShareConnection = nullptr;
-        m_rtcScreenShareMirReleaseComplete.reset();
+    if (!m_rtcScreenShareHelper) {
+        m_rtcScreenShareStopping = false;
+        emit rtcScreenShareMirCleanupFinished();
+        return;
     }
-
-    MirScreencast *screenCast = m_rtcScreenCast;
-    MirConnection *connection = m_rtcScreenShareConnection;
-    if (!screenCast && !connection) {
-        m_rtcScreenShareStream = nullptr;
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: no Mir resources to release"
-                << "room:" << roomId;
+    if (m_rtcScreenShareHelper->state() == QProcess::NotRunning) {
+        QProcess *finished = m_rtcScreenShareHelper;
+        m_rtcScreenShareHelper = nullptr;
+        finished->deleteLater();
+        m_rtcScreenShareStopping = false;
+        emit rtcScreenShareMirCleanupFinished();
         return;
     }
 
-    auto releaseComplete = std::make_shared<std::atomic_bool>(false);
-    m_rtcScreenShareMirReleaseComplete = releaseComplete;
-    // Transfer ownership to a detached cleanup thread. The worker event
-    // loop and UI remain responsive even if either synchronous Mir release
-    // waits indefinitely for its server-side completion callback.
-    qInfo() << "ASTRO_SCREEN_SHARE_STOP: handing Mir resources to cleanup thread"
-            << "room:" << roomId
-            << "screencast:" << (screenCast != nullptr)
-            << "connection:" << (connection != nullptr);
+    if (force) {
+        // This path is reserved for final application/worker teardown. Unlike
+        // normal Stop, it is safe to let the helper release its Mir handles.
+        // Disconnect callbacks before the blocking wait so they cannot mutate
+        // the worker's helper pointer while this shutdown path is in progress.
+        QProcess *helper = m_rtcScreenShareHelper;
+        m_rtcScreenShareStopping = true;
+        QObject::disconnect(helper, nullptr, this, nullptr);
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: final helper shutdown requested";
 
-    std::thread releaseThread(
-        [screenCast, connection, releaseComplete, roomId]() {
-            QElapsedTimer releaseTimer;
-            releaseTimer.start();
-            if (screenCast) {
-                qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir screencast"
-                        << "room:" << roomId;
-                mir_screencast_release_sync(screenCast);
-                qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir screencast release returned"
-                        << "room:" << roomId
-                        << "elapsedMs:" << releaseTimer.elapsed();
-            }
-            if (connection) {
-                qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir connection"
-                        << "room:" << roomId;
-                mir_connection_release(connection);
-                qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir connection release returned"
-                        << "room:" << roomId
-                        << "elapsedMs:" << releaseTimer.elapsed();
-            }
-            releaseComplete->store(true, std::memory_order_release);
-            qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir cleanup completed"
-                    << "room:" << roomId
-                    << "elapsedMs:" << releaseTimer.elapsed();
+        const qint64 commandBytes = helper->write("stop\n", 5);
+        helper->closeWriteChannel();
+        if (commandBytes != 5) {
+            qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not queue helper stop command"
+                       << "writtenBytes:" << commandBytes;
         }
-    );
 
-    // The detached thread now exclusively owns these handles. Clear every
-    // worker-side alias before another queued operation can run.
-    m_rtcScreenShareStream = nullptr;
-    m_rtcScreenCast = nullptr;
-    m_rtcScreenShareConnection = nullptr;
-    releaseThread.detach();
+        // Wait for the helper's event loop to process "stop", then for its
+        // explicit Mir release calls to complete before destroying QProcess.
+        if (commandBytes == 5 && helper->waitForFinished(5000)) {
+            qInfo() << "ASTRO_SCREEN_SHARE_STOP: helper exited gracefully; Mir cleanup completed"
+                    << "exitCode:" << helper->exitCode()
+                    << "exitStatus:" << helper->exitStatus();
+        } else {
+            qWarning() << "ASTRO_SCREEN_SHARE_STOP: graceful helper shutdown timed out or failed; forcing termination";
+            helper->kill();
+            if (!helper->waitForFinished(1500)) {
+                qCritical() << "ASTRO_SCREEN_SHARE_STOP: helper did not confirm termination";
+            } else {
+                qWarning() << "ASTRO_SCREEN_SHARE_STOP: helper was force-terminated; OS will reclaim its Mir resources";
+            }
+        }
 
-    // Poll completion from the worker's own event loop. The detached thread
-    // never dereferences this QObject, so shutdown cannot leave it with a
-    // dangling StorageWorker pointer.
-    auto *completionPoll = new QTimer(this);
-    completionPoll->setInterval(50);
-    connect(completionPoll, &QTimer::timeout, this,
-            [this, completionPoll, releaseComplete]() {
-        if (!releaseComplete->load(std::memory_order_acquire))
-            return;
-        completionPoll->stop();
-        completionPoll->deleteLater();
+        m_rtcScreenShareHelper = nullptr;
+        m_rtcScreenShareStopping = false;
+        delete helper;
         emit rtcScreenShareMirCleanupFinished();
-    });
-    completionPoll->start();
+        return;
+    }
 
-    // This is a watchdog, not cancellation: Mir's synchronous API cannot
-    // safely interrupt a release already in progress.
-    QTimer::singleShot(5000, this, [releaseComplete, roomId]() {
-        if (!releaseComplete->load(std::memory_order_acquire)) {
-            qWarning() << "ASTRO_SCREEN_SHARE_STOP: Mir cleanup still blocked after 5 seconds"
-                       << "room:" << roomId
-                       << "cleanup continues in background";
-        }
-    });
-#else
-    Q_UNUSED(roomId);
+    // Normal Stop: halt capture and LiveKit publication, but keep Mir's
+    // screencast/connection alive. Prior device tests showed releasing these
+    // handles during the foreground transition can stop QtUbuntu rendering.
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: pausing helper capture; retaining Mir handles";
+    const qint64 commandBytes = m_rtcScreenShareHelper->write("pause\n", 6);
+    if (commandBytes != 6) {
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not pause helper capture"
+                   << "writtenBytes:" << commandBytes;
+        return;
+    }
+    m_rtcScreenShareStopping = false;
+    emit rtcScreenShareMirCleanupFinished();
 #endif
 }
-
 
 void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId, bool forceMirRelease)
 {
@@ -4068,6 +3988,7 @@ void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId, bool
     m_rtcScreenShareLastFrame.clear();
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
+    m_rtcScreenShareResumePending = false;
 }
 
 

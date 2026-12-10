@@ -409,6 +409,16 @@ MainView {
         id: astroBackend
     }
 
+    // Keep native Qt Quick window/exposure diagnostics attached while testing
+    // screen-share teardown. This item has no visual content or hit area.
+    RenderLifecycleMonitor {
+        id: renderLifecycleMonitor
+        width: 0
+        height: 0
+        visible: false
+        monitoringEnabled: true
+    }
+
     Component.onCompleted: {
         astroBackend.setPushPrivacyLevel(
             notificationPreferences.privacyLevel

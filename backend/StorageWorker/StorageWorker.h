@@ -19,6 +19,9 @@
 #include <QAudioDeviceInfo>
 #include <QAudioFormat>
 #include <QIODevice>
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include <QProcess>
+#endif
 #include <cstdint>
 
 class RtcCameraVideoSurface;
@@ -30,11 +33,6 @@ class QSurface;
 
 #include "../astro_core_ffi.h"
 
-#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-#include <mir_toolkit/mir_client_library.h>
-#include <mir_toolkit/mir_screencast.h>
-#include <mir_toolkit/mir_buffer_stream.h>
-#endif
 
 /*
  * Background worker responsible for encrypted storage, Matrix operations,
@@ -620,12 +618,13 @@ private:
     int m_rtcVideoHeight = 0;
     QString m_rtcScreenShareRoomId;
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-    MirConnection *m_rtcScreenShareConnection = nullptr;
-    MirScreencast *m_rtcScreenCast = nullptr;
-    MirBufferStream *m_rtcScreenShareStream = nullptr;
-    // Set while a dedicated background thread releases the previous Mir
-    // session. The shared completion flag outlives StorageWorker safely.
-    std::shared_ptr<std::atomic_bool> m_rtcScreenShareMirReleaseComplete;
+    // Mir is deliberately owned by this child process, never by QtUbuntu's
+    // application process. stdout carries a framed RGBA stream.
+    QProcess *m_rtcScreenShareHelper = nullptr;
+    QByteArray m_rtcScreenShareHelperBuffer;
+    bool m_rtcScreenShareHelperHeaderReady = false;
+    bool m_rtcScreenShareIncludeDeviceAudio = false;
+    bool m_rtcScreenShareStopping = false;
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
@@ -641,6 +640,7 @@ private:
     int m_rtcScreenShareWidth = 0;
     int m_rtcScreenShareHeight = 0;
     bool m_rtcScreenShareStartPending = false;
+    bool m_rtcScreenShareResumePending = false;
     // Invalidates queued timer/timeout callbacks from an older capture session.
     quint64 m_rtcScreenShareGeneration = 0;
     QByteArray m_rtcScreenShareLastFrame;
