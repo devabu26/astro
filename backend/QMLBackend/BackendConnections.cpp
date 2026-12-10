@@ -406,6 +406,15 @@ Backend::Backend(QObject *parent)
     // surface remains GUI-thread-owned, as required by Qt.
     m_storageWorker->moveToThread(m_storageThread);
 
+    // Forward foreground/background state to the worker that owns Mir handles.
+    connect(
+        this,
+        &Backend::applicationActiveChanged,
+        m_storageWorker,
+        &StorageWorker::setApplicationActive,
+        Qt::QueuedConnection
+    );
+
     connect(
         m_storageThread,
         &QThread::finished,
@@ -1749,6 +1758,12 @@ Backend::Backend(QObject *parent)
     // ---------------------------------------------------------
 
     m_storageThread->start();
+    QMetaObject::invokeMethod(
+        m_storageWorker,
+        "setApplicationActive",
+        Qt::QueuedConnection,
+        Q_ARG(bool, m_applicationActive)
+    );
     emit requestSetRtcAllowUnverifiedDevices(m_allowUnverifiedRtcDevices);
 
     // ---------------------------------------------------------
