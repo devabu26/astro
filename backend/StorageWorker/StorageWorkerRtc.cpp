@@ -3816,12 +3816,19 @@ void StorageWorker::releaseRtcScreenShareMirConnection(
         emit rtcScreenShareMirCleanupFinished();
         return;
     }
-    qInfo() << "ASTRO_SCREEN_SHARE_STOP: terminating isolated Mir helper";
-    m_rtcScreenShareHelper->terminate();
-    QTimer::singleShot(1500, this, [this]() {
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: requesting graceful Mir helper shutdown";
+    const qint64 commandBytes = m_rtcScreenShareHelper->write("stop\n", 5);
+    m_rtcScreenShareHelper->closeWriteChannel();
+    if (commandBytes != 5) {
+        qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not send helper stop command"
+                   << "writtenBytes:" << commandBytes;
+        m_rtcScreenShareHelper->kill();
+        return;
+    }
+    QTimer::singleShot(5000, this, [this]() {
         if (m_rtcScreenShareStopping && m_rtcScreenShareHelper &&
             m_rtcScreenShareHelper->state() != QProcess::NotRunning) {
-            qWarning() << "ASTRO_SCREEN_SHARE_STOP: helper did not exit; killing it";
+            qWarning() << "ASTRO_SCREEN_SHARE_STOP: graceful helper shutdown timed out; killing it";
             m_rtcScreenShareHelper->kill();
         }
     });
