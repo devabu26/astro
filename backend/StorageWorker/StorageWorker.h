@@ -170,7 +170,6 @@ public slots:
     void startRtcScreenShare(const QString &roomId, int width, int height, bool includeDeviceAudio);
     void stopRtcScreenShare(const QString &roomId);
     void pollRtcScreenShareStop();
-    void setApplicationActive(bool active);
     // Called directly by the Qt Quick video-filter render thread while its GL context is current.
     void processRtcCameraFrame(const QVideoFrame &frame);
     void processRtcCameraImage(const QString &roomId, const QImage &image);
@@ -292,6 +291,7 @@ public slots:
 
 
 signals:
+    void rtcScreenShareMirCleanupFinished();
 
     // ---------------------------------------------------------
     // Encrypted storage results
@@ -625,8 +625,6 @@ private:
     // Set while a dedicated background thread releases the previous Mir
     // session. The shared completion flag outlives StorageWorker safely.
     std::shared_ptr<std::atomic_bool> m_rtcScreenShareMirReleaseComplete;
-    bool m_rtcScreenShareAppActive = true;
-    quint64 m_rtcScreenShareDeferredCleanupGeneration = 0;
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;

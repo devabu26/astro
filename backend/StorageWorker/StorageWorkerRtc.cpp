@@ -3486,13 +3486,11 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
         m_rtcScreenShareTimer = nullptr;
     }
 
-    // Mir teardown is deferred until Astro has remained in the background.
-    // Releasing either handle while the app is foregrounded can leave the
-    // QtUbuntu window unexposed with no scene-graph frames.
-    qInfo() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir resources for deferred background cleanup"
-            << "room:" << roomId
-            << "screencast:" << (m_rtcScreenCast != nullptr)
-            << "connection:" << (m_rtcScreenShareConnection != nullptr);
+    // Experimental recovery path: release Mir resources immediately, then
+    // notify the GUI thread so it can recreate the QtUbuntu window surface.
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir resources before window refresh"
+            << "room:" << roomId;
+    releaseRtcScreenShareMirConnection(roomId);
     m_rtcScreenShareRoomId.clear();
     m_rtcScreenShareWidth = 0;
     m_rtcScreenShareHeight = 0;
@@ -3500,8 +3498,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
 
-    // Unpublish LiveKit now; Mir handles remain alive until a safe lifecycle
-    // point (background or process shutdown).
+    // LiveKit unpublish proceeds independently of Mir cleanup.
     beginRtcScreenShareUnpublish(roomId, QString());
 }
 
@@ -3516,56 +3513,6 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
 #endif
 
 
-void StorageWorker::setApplicationActive(bool active)
-{
-#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-    m_rtcScreenShareAppActive = active;
-    const quint64 generation = ++m_rtcScreenShareDeferredCleanupGeneration;
-
-    if (active) {
-        qInfo() << "ASTRO_SCREEN_SHARE_CLEANUP: foreground returned; deferred release cancelled"
-                << "generation:" << generation;
-        return;
-    }
-
-    qInfo() << "ASTRO_SCREEN_SHARE_CLEANUP: app backgrounded; scheduling Mir release"
-            << "delayMs:" << 5000
-            << "generation:" << generation;
-
-    QTimer::singleShot(5000, this, [this, generation]() {
-        if (m_rtcScreenShareAppActive ||
-            generation != m_rtcScreenShareDeferredCleanupGeneration) {
-            qInfo() << "ASTRO_SCREEN_SHARE_CLEANUP: stale background cleanup cancelled"
-                    << "generation:" << generation;
-            return;
-        }
-
-        if (m_rtcScreenShareTimer) {
-            qInfo() << "ASTRO_SCREEN_SHARE_CLEANUP: capture still active; not releasing Mir handles";
-            return;
-        }
-
-        if (!m_rtcScreenShareStopPendingRoomId.isEmpty()) {
-            qInfo() << "ASTRO_SCREEN_SHARE_CLEANUP: LiveKit unpublish still pending; retrying";
-            setApplicationActive(false);
-            return;
-        }
-
-        if (!m_rtcScreenShareConnection && !m_rtcScreenCast) {
-            qInfo() << "ASTRO_SCREEN_SHARE_CLEANUP: no retained Mir handles";
-            return;
-        }
-
-        qWarning() << "ASTRO_SCREEN_SHARE_CLEANUP: releasing retained Mir resources while app is backgrounded"
-                   << "generation:" << generation
-                   << "screencast:" << (m_rtcScreenCast != nullptr)
-                   << "connection:" << (m_rtcScreenShareConnection != nullptr);
-        releaseRtcScreenShareMirConnection(QStringLiteral("background-deferred"));
-    });
-#else
-    Q_UNUSED(active);
-#endif
-}
 
 void StorageWorker::beginRtcScreenShareUnpublish(
     const QString &roomId,
@@ -4008,6 +3955,14 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
             qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir cleanup completed"
                     << "room:" << roomId
                     << "elapsedMs:" << releaseTimer.elapsed();
+            // Queue surface recovery on the GUI thread only after both Mir
+            // releases have returned. Qt removes queued calls if the worker
+            // is destroyed during application shutdown.
+            QMetaObject::invokeMethod(
+                this,
+                [this]() { emit rtcScreenShareMirCleanupFinished(); },
+                Qt::QueuedConnection
+            );
         }
     );
 

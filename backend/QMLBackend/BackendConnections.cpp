@@ -406,12 +406,48 @@ Backend::Backend(QObject *parent)
     // surface remains GUI-thread-owned, as required by Qt.
     m_storageWorker->moveToThread(m_storageThread);
 
-    // Forward foreground/background state to the worker that owns Mir handles.
+    // A completed Mir teardown can unexpose QtUbuntu's native window.
+    // Recreate the visible Quick window surface from the GUI thread.
     connect(
-        this,
-        &Backend::applicationActiveChanged,
         m_storageWorker,
-        &StorageWorker::setApplicationActive,
+        &StorageWorker::rtcScreenShareMirCleanupFinished,
+        this,
+        [this]() {
+            if (!qGuiApp)
+                return;
+
+            QQuickWindow *window = nullptr;
+            for (QWindow *candidate : qGuiApp->allWindows()) {
+                auto *quickWindow = qobject_cast<QQuickWindow *>(candidate);
+                if (quickWindow && quickWindow->isVisible()) {
+                    window = quickWindow;
+                    break;
+                }
+            }
+
+            if (!window) {
+                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: no visible Quick window found";
+                return;
+            }
+
+            QPointer<QQuickWindow> guardedWindow(window);
+            qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating visible window surface"
+                       << "window:" << static_cast<const void *>(window)
+                       << "exposedBefore:" << window->isExposed();
+
+            // Briefly hide/show the existing window to force QtUbuntu/Mir to
+            // rebuild its platform surface. Keep the interval short.
+            window->setVisible(false);
+            QTimer::singleShot(150, this, [guardedWindow]() {
+                if (!guardedWindow)
+                    return;
+                guardedWindow->setVisible(true);
+                guardedWindow->requestUpdate();
+                guardedWindow->update();
+                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: window shown again"
+                           << "exposed:" << guardedWindow->isExposed();
+            });
+        },
         Qt::QueuedConnection
     );
 
@@ -1758,12 +1794,6 @@ Backend::Backend(QObject *parent)
     // ---------------------------------------------------------
 
     m_storageThread->start();
-    QMetaObject::invokeMethod(
-        m_storageWorker,
-        "setApplicationActive",
-        Qt::QueuedConnection,
-        Q_ARG(bool, m_applicationActive)
-    );
     emit requestSetRtcAllowUnverifiedDevices(m_allowUnverifiedRtcDevices);
 
     // ---------------------------------------------------------
