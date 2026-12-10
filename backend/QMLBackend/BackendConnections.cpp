@@ -1064,6 +1064,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestSetRtcScreenShareAudioGain,
+       m_storageWorker,
+       &StorageWorker::setRtcScreenShareAudioGain,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestSetRtcMicrophoneDevice,
        m_storageWorker,
        &StorageWorker::setRtcMicrophoneDevice,
