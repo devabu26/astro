@@ -528,29 +528,35 @@ Backend::Backend(QObject *parent)
                     qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: snapshot cover removed";
                 };
 
-                // Recreate the native platform surface without toggling the
-                // QQuickWindow's visibility. This avoids the visible
-                // minimize/restore transition caused by setVisible(false/true).
-                // The independent raster cover remains above the app while
-                // Qt Quick rebuilds its scene graph for the new surface.
-                connect(windowGuard, &QQuickWindow::frameSwapped,
-                        this, finishRefresh);
-                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating native surface under snapshot"
+                // QtUbuntu has proved unstable when a live QQuickWindow's
+                // native surface is destroyed and recreated directly. Use the
+                // previously tested hide/show refresh instead, with the raster
+                // snapshot covering the transition.
+                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: refreshing window under snapshot"
                            << "window:" << static_cast<const void *>(windowGuard.data())
                            << "visible:" << windowGuard->isVisible()
                            << "exposedBefore:" << windowGuard->isExposed();
 
-                windowGuard->destroy();
-                windowGuard->create();
-                windowGuard->requestUpdate();
-                windowGuard->update();
+                windowGuard->hide();
+                QTimer::singleShot(150, this, [this, windowGuard, finishRefresh]() {
+                    if (!windowGuard) {
+                        finishRefresh();
+                        return;
+                    }
 
-                qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: native surface recreated"
-                        << "visible:" << windowGuard->isVisible()
-                        << "exposed:" << windowGuard->isExposed();
+                    connect(windowGuard, &QQuickWindow::frameSwapped,
+                            this, finishRefresh);
+                    windowGuard->show();
+                    windowGuard->requestUpdate();
+                    windowGuard->update();
+
+                    qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: window shown for fresh frame"
+                            << "visible:" << windowGuard->isVisible()
+                            << "exposed:" << windowGuard->isExposed();
+                });
 
                 // Never leave a stale cover indefinitely if the platform
-                // fails to deliver frameSwapped after surface recreation.
+                // fails to deliver frameSwapped after the refresh.
                 QTimer::singleShot(2000, this, finishRefresh);
             };
 
