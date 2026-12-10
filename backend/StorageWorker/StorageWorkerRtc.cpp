@@ -3019,28 +3019,9 @@ void StorageWorker::startRtcScreenShare(
             roomId, QStringLiteral("Screen sharing is already running"));
         return;
     }
-    // A previous Mir release must have returned before these handles can
-    // be reused. Clear the stale borrowed pointers after synchronous teardown.
-    if (m_rtcScreenShareMirReleaseComplete) {
-        if (!m_rtcScreenShareMirReleaseComplete->load(std::memory_order_acquire)) {
-            emit matrixRtcScreenShareActionFinished(
-                roomId,
-                QStringLiteral("The previous Mir screen-share session is still being released")
-            );
-            return;
-        }
-        m_rtcScreenShareStream = nullptr;
-        m_rtcScreenCast = nullptr;
-        m_rtcScreenShareConnection = nullptr;
-        m_rtcScreenShareMirReleaseComplete.reset();
-        qInfo() << "ASTRO_SCREEN_SHARE: previous Mir session release confirmed";
-    }
-    if (m_rtcScreenShareConnection || m_rtcScreenCast ||
-        m_rtcScreenShareStream) {
+    if (m_rtcScreenShareHelper) {
         emit matrixRtcScreenShareActionFinished(
-            roomId,
-            QStringLiteral("The previous Mir screen-share session still owns capture resources")
-        );
+            roomId, QStringLiteral("The previous Mir helper is still shutting down"));
         return;
     }
 
