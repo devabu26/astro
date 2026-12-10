@@ -3115,7 +3115,8 @@ void StorageWorker::startRtcScreenShare(
                 << "room:" << roomId;
         QTimer::singleShot(5000, this, [this, roomId, generation]() {
             if (generation != m_rtcScreenShareGeneration ||
-                !m_rtcScreenShareResumePending ||
+                (!m_rtcScreenShareStartPending &&
+                 !m_rtcScreenShareResumePending) ||
                 m_rtcScreenShareRoomId != roomId)
                 return;
             qWarning() << "ASTRO_SCREEN_SHARE: retained helper resume timed out"
