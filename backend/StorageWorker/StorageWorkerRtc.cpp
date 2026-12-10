@@ -3861,23 +3861,42 @@ void StorageWorker::releaseRtcScreenShareMirConnection(
     }
 
     if (force) {
+        // This path is reserved for final application/worker teardown. Unlike
+        // normal Stop, it is safe to let the helper release its Mir handles.
+        // Disconnect callbacks before the blocking wait so they cannot mutate
+        // the worker's helper pointer while this shutdown path is in progress.
+        QProcess *helper = m_rtcScreenShareHelper;
         m_rtcScreenShareStopping = true;
+        QObject::disconnect(helper, nullptr, this, nullptr);
         qInfo() << "ASTRO_SCREEN_SHARE_STOP: final helper shutdown requested";
-        const qint64 commandBytes = m_rtcScreenShareHelper->write("stop\n", 5);
-        m_rtcScreenShareHelper->closeWriteChannel();
+
+        const qint64 commandBytes = helper->write("stop\\n", 5);
+        helper->closeWriteChannel();
         if (commandBytes != 5) {
-            qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not send helper stop command"
+            qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not queue helper stop command"
                        << "writtenBytes:" << commandBytes;
-            m_rtcScreenShareHelper->kill();
-            return;
         }
-        QTimer::singleShot(5000, this, [this]() {
-            if (m_rtcScreenShareStopping && m_rtcScreenShareHelper &&
-                m_rtcScreenShareHelper->state() != QProcess::NotRunning) {
-                qWarning() << "ASTRO_SCREEN_SHARE_STOP: graceful helper shutdown timed out; killing it";
-                m_rtcScreenShareHelper->kill();
+
+        // Wait for the helper's event loop to process "stop", then for its
+        // explicit Mir release calls to complete before destroying QProcess.
+        if (commandBytes == 5 && helper->waitForFinished(5000)) {
+            qInfo() << "ASTRO_SCREEN_SHARE_STOP: helper exited gracefully; Mir cleanup completed"
+                    << "exitCode:" << helper->exitCode()
+                    << "exitStatus:" << helper->exitStatus();
+        } else {
+            qWarning() << "ASTRO_SCREEN_SHARE_STOP: graceful helper shutdown timed out or failed; forcing termination";
+            helper->kill();
+            if (!helper->waitForFinished(1500)) {
+                qCritical() << "ASTRO_SCREEN_SHARE_STOP: helper did not confirm termination";
+            } else {
+                qWarning() << "ASTRO_SCREEN_SHARE_STOP: helper was force-terminated; OS will reclaim its Mir resources";
             }
-        });
+        }
+
+        m_rtcScreenShareHelper = nullptr;
+        m_rtcScreenShareStopping = false;
+        delete helper;
+        emit rtcScreenShareMirCleanupFinished();
         return;
     }
 
