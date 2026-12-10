@@ -3793,6 +3793,19 @@ void StorageWorker::captureRtcScreenShareAudio()
             }
         }
         m_rtcScreenShareAudioBuffer.remove(0, frameBytes);
+
+        // Apply gain only to the playback-monitor track. Saturate to signed
+        // 16-bit PCM so boosting cannot wrap samples or corrupt the stream.
+        const qreal gain = m_rtcScreenShareAudioGain;
+        if (!qFuzzyCompare(gain, 1.0)) {
+            for (qint16 &sample : samples) {
+                const qreal amplified = std::round(static_cast<qreal>(sample) * gain);
+                sample = static_cast<qint16>(
+                    qBound<qreal>(-32768.0, amplified, 32767.0)
+                );
+            }
+        }
+
         long double frameSquares = 0.0L;
         for (int i = 0; i < outputSampleCount; ++i) {
             const long double sample = samples[i];
@@ -4106,6 +4119,15 @@ void StorageWorker::setRtcMicrophoneGain(qreal gain)
     if (!std::isfinite(gain)) return;
     m_rtcMicrophoneGain = qBound<qreal>(0.0, gain, 1.5);
     qInfo() << "ASTRO_MICROPHONE: input gain updated" << m_rtcMicrophoneGain;
+}
+
+void StorageWorker::setRtcScreenShareAudioGain(qreal gain)
+{
+    if (!std::isfinite(gain))
+        return;
+    m_rtcScreenShareAudioGain = qBound<qreal>(1.0, gain, 3.0);
+    qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: outgoing gain updated"
+            << m_rtcScreenShareAudioGain;
 }
 
 
