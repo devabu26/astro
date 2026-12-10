@@ -59,14 +59,6 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/manifest.json DESTINATION ${CMAKE_INSTALL_PREFIX})
     install(FILES ${PROJECT_NAME}.apparmor DESTINATION ${DATA_DIR})
 
-    # Isolate Mir screencast ownership from QtUbuntu's application process.
-    add_executable(astro-screenshare-helper
-        backend/StorageWorker/ScreenShareCaptureHelper.cpp
-    )
-    target_include_directories(astro-screenshare-helper PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
-    target_link_libraries(astro-screenshare-helper PRIVATE Qt5::Core ${MIR1CLIENT_LIBRARIES})
-    install(TARGETS astro-screenshare-helper RUNTIME DESTINATION ${DATA_DIR})
-
     # Ubuntu Touch push notification helper
     install(PROGRAMS backend/notifications/pushexec DESTINATION ${DATA_DIR})
     install(FILES backend/notifications/push.json DESTINATION ${DATA_DIR})
@@ -121,6 +113,17 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 
 # Astro C++ QML backend
 find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia Network)
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    # Keep all Mir client calls in a short-lived child process. QtUbuntu's
+    # application process only receives raw frames over the helper's pipe.
+    add_executable(astro-screenshare-helper
+        backend/StorageWorker/ScreenShareCaptureHelper.cpp
+    )
+    target_include_directories(astro-screenshare-helper PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
+    target_link_libraries(astro-screenshare-helper PRIVATE Qt5::Core ${MIR1CLIENT_LIBRARIES})
+    install(TARGETS astro-screenshare-helper RUNTIME DESTINATION ${DATA_DIR})
+endif()
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
     backend/QMLBackend/NetworkDiagnostics.cpp
