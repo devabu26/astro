@@ -516,7 +516,11 @@ Backend::Backend(QObject *parent)
                 }
 
                 QPointer<QQuickWindow> windowGuard = guardedWindow;
-                auto finishRefresh = [cover]() {
+                auto refreshFinished = std::make_shared<bool>(false);
+                auto finishRefresh = [cover, refreshFinished]() {
+                    if (*refreshFinished)
+                        return;
+                    *refreshFinished = true;
                     if (cover) {
                         cover->hide();
                         cover->deleteLater();
@@ -525,7 +529,7 @@ Backend::Backend(QObject *parent)
                 };
 
                 connect(windowGuard, &QQuickWindow::frameSwapped,
-                        this, finishRefresh, Qt::SingleShotConnection);
+                        this, finishRefresh);
 
                 qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating window under snapshot"
                            << "window:" << static_cast<const void *>(windowGuard.data())
@@ -546,7 +550,7 @@ Backend::Backend(QObject *parent)
                             << "exposed:" << windowGuard->isExposed();
                     // Never leave a stale cover indefinitely if the platform
                     // fails to deliver frameSwapped after re-exposure.
-                    QTimer::singleShot(2000, windowGuard, finishRefresh);
+                    QTimer::singleShot(2000, this, finishRefresh);
                 });
             };
 
