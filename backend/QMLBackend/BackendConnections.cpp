@@ -528,29 +528,30 @@ Backend::Backend(QObject *parent)
                     qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: snapshot cover removed";
                 };
 
-                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating window under snapshot"
+                // Recreate the native platform surface without toggling the
+                // QQuickWindow's visibility. This avoids the visible
+                // minimize/restore transition caused by setVisible(false/true).
+                // The independent raster cover remains above the app while
+                // Qt Quick rebuilds its scene graph for the new surface.
+                connect(windowGuard, &QQuickWindow::frameSwapped,
+                        this, finishRefresh);
+                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating native surface under snapshot"
                            << "window:" << static_cast<const void *>(windowGuard.data())
+                           << "visible:" << windowGuard->isVisible()
                            << "exposedBefore:" << windowGuard->isExposed();
-                windowGuard->setVisible(false);
-                QTimer::singleShot(150, this, [this, windowGuard, cover, finishRefresh]() {
-                    if (!windowGuard) {
-                        if (cover) {
-                            cover->hide();
-                            cover->deleteLater();
-                        }
-                        return;
-                    }
-                    windowGuard->setVisible(true);
-                    windowGuard->requestUpdate();
-                    windowGuard->update();
-                    connect(windowGuard, &QQuickWindow::frameSwapped,
-                            this, finishRefresh);
-                    qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: window shown under snapshot"
-                            << "exposed:" << windowGuard->isExposed();
-                    // Never leave a stale cover indefinitely if the platform
-                    // fails to deliver frameSwapped after re-exposure.
-                    QTimer::singleShot(2000, this, finishRefresh);
-                });
+
+                windowGuard->destroy();
+                windowGuard->create();
+                windowGuard->requestUpdate();
+                windowGuard->update();
+
+                qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: native surface recreated"
+                        << "visible:" << windowGuard->isVisible()
+                        << "exposed:" << windowGuard->isExposed();
+
+                // Never leave a stale cover indefinitely if the platform
+                // fails to deliver frameSwapped after surface recreation.
+                QTimer::singleShot(2000, this, finishRefresh);
             };
 
             // Give the independent raster surface a chance to become visible
