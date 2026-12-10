@@ -120,7 +120,7 @@ StorageWorker::~StorageWorker()
         m_matrixRestorePollTimer->stop();
     if (m_rtcScreenShareStopPollTimer)
         m_rtcScreenShareStopPollTimer->stop();
-    stopRtcScreenShareCapture();
+    stopRtcScreenShareCapture(QString(), true);
     if (m_rtcMicrophoneInput) {
         m_rtcMicrophoneInput->stop();
         m_rtcMicrophoneInput->deleteLater();
@@ -383,7 +383,7 @@ void StorageWorker::closeStorage()
         m_matrixRestorePollTimer->stop();
     m_matrixRestoreInProgress = false;
 
-    stopRtcScreenShareCapture();
+    stopRtcScreenShareCapture(QString(), true);
     if (m_rtcMicrophoneInput) {
         m_rtcMicrophoneInput->stop();
         m_rtcMicrophoneInput->deleteLater();

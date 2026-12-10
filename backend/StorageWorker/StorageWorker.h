@@ -78,6 +78,7 @@ public slots:
     void pollMatrixSessionRestore();
     void setRtcAllowUnverifiedDevices(bool enabled);
     void closeStorage();
+    void setApplicationActive(bool active);
 
     // The implementation must validate the deletion target before
     // performing recursive filesystem operations.
@@ -533,8 +534,8 @@ private:
         quint64 cameraGeneration
     );
     void finishRtcCameraSwitch(const QString &roomId, const QString &deviceId);
-    void stopRtcScreenShareCapture(const QString &releaseRoomId = QString());
-    void releaseRtcScreenShareMirConnection(const QString &roomId);
+    void stopRtcScreenShareCapture(const QString &releaseRoomId = QString(), bool forceMirRelease = false);
+    void releaseRtcScreenShareMirConnection(const QString &roomId, bool force = false);
     void beginRtcScreenShareUnpublish(const QString &roomId, const QString &completionError);
     bool startRtcScreenShareAudioCapture(const QString &roomId, QString *error);
     void captureRtcScreenShareAudio();
@@ -628,6 +629,9 @@ private:
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
+    QTimer *m_rtcScreenShareDeferredReleaseTimer = nullptr;
+    bool m_applicationActive = true;
+    QString m_rtcScreenShareDeferredReleaseRoomId;
     // LiveKit unpublish and Mir resource release run independently;
     // a new capture waits for both teardown stages to complete.
     QString m_rtcScreenShareStopPendingRoomId;

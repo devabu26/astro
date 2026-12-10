@@ -3490,7 +3490,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     // notify the GUI thread so it can recreate the QtUbuntu window surface.
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: releasing Mir resources before window refresh"
             << "room:" << roomId;
-    releaseRtcScreenShareMirConnection(roomId);
+    releaseRtcScreenShareMirConnection(roomId, forceMirRelease);
     m_rtcScreenShareRoomId.clear();
     m_rtcScreenShareWidth = 0;
     m_rtcScreenShareHeight = 0;
@@ -3899,9 +3899,52 @@ void StorageWorker::captureRtcScreenShareAudio()
 
 
 
-void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
+void StorageWorker::setApplicationActive(bool active)
+{
+    if (m_applicationActive == active)
+        return;
+    m_applicationActive = active;
+    qInfo() << "ASTRO_SCREEN_SHARE_STOP: application active state changed"
+            << "active:" << active;
+    if (!m_rtcScreenShareDeferredReleaseTimer ||
+        m_rtcScreenShareDeferredReleaseRoomId.isEmpty())
+        return;
+    m_rtcScreenShareDeferredReleaseTimer->stop();
+    if (!active) {
+        // Wait for Lomiri's background transition to finish before releasing
+        // Mir's screencast and connection handles.
+        m_rtcScreenShareDeferredReleaseTimer->start(5000);
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir cleanup scheduled in 5 seconds";
+    }
+}
+
+void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId, bool force)
 {
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    if (!force && m_applicationActive) {
+        m_rtcScreenShareDeferredReleaseRoomId = roomId;
+        if (!m_rtcScreenShareDeferredReleaseTimer) {
+            m_rtcScreenShareDeferredReleaseTimer = new QTimer(this);
+            m_rtcScreenShareDeferredReleaseTimer->setSingleShot(true);
+            connect(m_rtcScreenShareDeferredReleaseTimer, &QTimer::timeout,
+                    this, [this]() {
+                if (m_applicationActive || m_rtcScreenShareDeferredReleaseRoomId.isEmpty())
+                    return;
+                const QString deferredRoom = m_rtcScreenShareDeferredReleaseRoomId;
+                m_rtcScreenShareDeferredReleaseRoomId.clear();
+                qInfo() << "ASTRO_SCREEN_SHARE_STOP: deferred Mir cleanup starting"
+                        << "room:" << deferredRoom;
+                releaseRtcScreenShareMirConnection(deferredRoom, true);
+            });
+        }
+        m_rtcScreenShareDeferredReleaseTimer->stop();
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir resources until app is backgrounded"
+                << "room:" << roomId;
+        return;
+    }
+    if (m_rtcScreenShareDeferredReleaseTimer)
+        m_rtcScreenShareDeferredReleaseTimer->stop();
+    m_rtcScreenShareDeferredReleaseRoomId.clear();
     if (m_rtcScreenShareMirReleaseComplete) {
         if (!m_rtcScreenShareMirReleaseComplete->load(std::memory_order_acquire))
             return;
@@ -3995,7 +4038,7 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
 }
 
 
-void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId)
+void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId, bool forceMirRelease)
 {
     // Also invalidate the startup timeout and any already-queued frame tick.
     ++m_rtcScreenShareGeneration;
