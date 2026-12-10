@@ -161,6 +161,7 @@ public slots:
     void stopRtcAudio(const QString &roomId);
     void setRtcAudioMuted(const QString &roomId, bool muted);
     void setRtcMicrophoneGain(qreal gain);
+    void setRtcScreenShareAudioGain(qreal gain);
     void setRtcMicrophoneDevice(const QString &deviceName);
     void captureRtcMicrophoneAudio();
     void startRtcVideo(const QString &roomId, int width, int height);
@@ -668,6 +669,7 @@ private:
     quint64 m_rtcScreenShareAudioDiagnosticFrames = 0;
     long double m_rtcScreenShareAudioDiagnosticSquares = 0.0L;
     quint64 m_rtcScreenShareAudioDiagnosticSamples = 0;
+    qreal m_rtcScreenShareAudioGain = 1.0;
 
     // Retained push notification configuration.
     QByteArray m_pushToken;
