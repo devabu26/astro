@@ -532,7 +532,7 @@ Backend::Backend(QObject *parent)
                            << "window:" << static_cast<const void *>(windowGuard.data())
                            << "exposedBefore:" << windowGuard->isExposed();
                 windowGuard->setVisible(false);
-                QTimer::singleShot(150, this, [windowGuard, cover, finishRefresh]() {
+                QTimer::singleShot(150, this, [this, windowGuard, cover, finishRefresh]() {
                     if (!windowGuard) {
                         if (cover) {
                             cover->hide();
