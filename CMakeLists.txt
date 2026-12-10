@@ -59,6 +59,14 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     install(FILES ${CMAKE_CURRENT_BINARY_DIR}/manifest.json DESTINATION ${CMAKE_INSTALL_PREFIX})
     install(FILES ${PROJECT_NAME}.apparmor DESTINATION ${DATA_DIR})
 
+    # Isolate Mir screencast ownership from QtUbuntu's application process.
+    add_executable(astro-screenshare-helper
+        backend/StorageWorker/ScreenShareCaptureHelper.cpp
+    )
+    target_include_directories(astro-screenshare-helper PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
+    target_link_libraries(astro-screenshare-helper PRIVATE Qt5::Core ${MIR1CLIENT_LIBRARIES})
+    install(TARGETS astro-screenshare-helper RUNTIME DESTINATION ${DATA_DIR})
+
     # Ubuntu Touch push notification helper
     install(PROGRAMS backend/notifications/pushexec DESTINATION ${DATA_DIR})
     install(FILES backend/notifications/push.json DESTINATION ${DATA_DIR})
