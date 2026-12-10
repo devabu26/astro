@@ -3097,7 +3097,7 @@ void StorageWorker::startRtcScreenShare(
         m_rtcScreenSharePerfCopyConvertUs = 0;
         m_rtcScreenSharePerfSubmitUs = 0;
 
-        const qint64 commandBytes = m_rtcScreenShareHelper->write("resume\\n", 7);
+        const qint64 commandBytes = m_rtcScreenShareHelper->write("resume\n", 7);
         if (commandBytes != 7) {
             failStart(QStringLiteral("Could not resume the retained Mir capture helper"));
             return;
