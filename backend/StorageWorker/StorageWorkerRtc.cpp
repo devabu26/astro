@@ -3061,7 +3061,6 @@ void StorageWorker::startRtcScreenShare(
     m_rtcScreenShareIncludeDeviceAudio = includeDeviceAudio;
     m_rtcScreenShareStopping = false;
     m_rtcScreenShareTimer = new QTimer(this); // active-session marker
-    m_rtcScreenShareTimer->start();
 
     m_rtcScreenShareHelper = new QProcess(this);
     m_rtcScreenShareHelper->setProcessChannelMode(QProcess::SeparateChannels);
