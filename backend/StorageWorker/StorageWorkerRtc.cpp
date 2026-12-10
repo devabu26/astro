@@ -3074,6 +3074,19 @@ void StorageWorker::startRtcScreenShare(
         if (!diagnostic.isEmpty())
             qInfo().noquote() << "ASTRO_SCREEN_SHARE_HELPER:" << QString::fromLocal8Bit(diagnostic).trimmed();
     });
+    connect(m_rtcScreenShareHelper, &QProcess::errorOccurred,
+            this, [this, roomId](QProcess::ProcessError error) {
+        qWarning() << "ASTRO_SCREEN_SHARE_HELPER: process error"
+                   << error
+                   << (m_rtcScreenShareHelper
+                       ? m_rtcScreenShareHelper->errorString() : QString());
+        if (error == QProcess::FailedToStart &&
+            m_rtcScreenShareRoomId == roomId) {
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("Could not start the isolated Mir capture helper"));
+        }
+    });
     connect(m_rtcScreenShareHelper,
             QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
             this, [this, roomId](int exitCode, QProcess::ExitStatus status) {
@@ -3283,7 +3296,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: worker received request"
             << "thread:" << quintptr(QThread::currentThreadId())
             << "captureActive:" << (m_rtcScreenShareTimer != nullptr)
-            << "mirCastActive:" << (m_rtcScreenCast != nullptr);
+            << "helperActive:" << (m_rtcScreenShareHelper != nullptr);
 
     if (!m_rtcScreenShareStopPendingRoomId.isEmpty()) {
         if (m_rtcScreenShareStopPendingRoomId == roomId)
