@@ -108,7 +108,10 @@ int main(int argc, char **argv)
         if (request.contains("pause")) {
             timer.stop();
             qInfo() << "ASTRO_SCREEN_SHARE_HELPER: capture paused; Mir handles retained";
-        } else if (request.contains("resume")) {
+        }
+        // Process both commands if QProcess coalesces a fast Stop/Start pair
+        // into one stdin read. Their order in the request is pause then resume.
+        if (request.contains("resume")) {
             if (!writeAll(header, sizeof(header))) {
                 qWarning() << "ASTRO_SCREEN_SHARE_HELPER: could not write resume header";
                 app.quit();
@@ -116,9 +119,9 @@ int main(int argc, char **argv)
             }
             timer.start();
             qInfo() << "ASTRO_SCREEN_SHARE_HELPER: capture resumed; Mir handles reused";
-        } else if (count <= 0 || request.contains("stop")) {
-            app.quit();
         }
+        if (count <= 0 || request.contains("stop"))
+            app.quit();
     });
     QObject::connect(&timer, &QTimer::timeout, &app, [&]() {
         MirGraphicsRegion mapped{};
