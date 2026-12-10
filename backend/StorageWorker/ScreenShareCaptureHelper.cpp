@@ -1,6 +1,7 @@
 #include <QCoreApplication>
 #include <QTimer>
 #include <QDebug>
+#include <QtEndian>
 #include <QByteArray>
 #include <algorithm>
 #include <cmath>
@@ -106,7 +107,7 @@ int main(int argc, char **argv)
         }
         for (int y = 0; y < height; ++y) {
             const char *src = reinterpret_cast<const char *>(mapped.vaddr) +
-                (height - 1 - y) * mapped.stride;
+                y * mapped.stride;
             std::memcpy(frame.data() + y * rowBytes, src, rowBytes);
         }
         mir_buffer_stream_swap_buffers_sync(stream);
