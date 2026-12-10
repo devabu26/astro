@@ -3870,7 +3870,7 @@ void StorageWorker::releaseRtcScreenShareMirConnection(
         QObject::disconnect(helper, nullptr, this, nullptr);
         qInfo() << "ASTRO_SCREEN_SHARE_STOP: final helper shutdown requested";
 
-        const qint64 commandBytes = helper->write("stop\\n", 5);
+        const qint64 commandBytes = helper->write("stop\n", 5);
         helper->closeWriteChannel();
         if (commandBytes != 5) {
             qWarning() << "ASTRO_SCREEN_SHARE_STOP: could not queue helper stop command"
