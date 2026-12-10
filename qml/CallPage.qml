@@ -49,6 +49,8 @@ Item {
     property bool localSpeaking: false
     property bool videoStarted: false
     property bool cameraResolutionMenuVisible: false
+    property bool screenShareAudioGainMenuVisible: false
+    property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
     property int cameraResolutionWidth: 480
     property int cameraResolutionHeight: 640
     property var cameraResolutions: []
@@ -73,6 +75,12 @@ Item {
 
     readonly property bool callActive:
         audioState.active === true || audioStarted
+
+    // Active-speaker layout only adds value when there are multiple remote
+    // participants to arrange. A single participant always uses the normal
+    // full-stage grid tile.
+    readonly property bool activeSpeakerAvailable:
+        participants.length > 1
 
     function participantDisplayList() {
         var source = participants || []
@@ -241,7 +249,11 @@ Item {
     }
 
     onMembershipsChanged: requestVisibleParticipantAvatars()
-    onParticipantsChanged: requestVisibleParticipantAvatars()
+    onParticipantsChanged: {
+        requestVisibleParticipantAvatars()
+        if (!activeSpeakerAvailable && displayMode === "activeSpeaker")
+            displayMode = "grid"
+    }
 
     onMutedChanged: {
         if (muted) {
@@ -502,6 +514,18 @@ Item {
         }
     }
 
+
+    function toggleScreenShareAudioGainMenu() {
+        screenShareAudioGainMenuVisible = !screenShareAudioGainMenuVisible
+        if (screenShareAudioGainMenuVisible && backend)
+            screenShareAudioGain = backend.rtcScreenShareAudioGain()
+    }
+
+    function setScreenShareAudioGain(gain) {
+        screenShareAudioGain = Math.max(1.0, Math.min(3.0, Number(gain)))
+        if (backend)
+            backend.setRtcScreenShareAudioGain(screenShareAudioGain)
+    }
 
     function toggleCamera() {
         if (!backend || !roomId ||
@@ -834,13 +858,19 @@ Item {
         }
     }
 
+    // Keep observing the native window after calls and screen sharing stop:
+    // Mir exposure loss can outlive the RTC operation that triggered it.
+    RenderLifecycleMonitor {
+        monitoringEnabled: root.visible
+    }
+
     // Keep the QML event-loop heartbeat for the whole call, including after
     // the stop callback. This distinguishes a blocked QML thread from a
     // stalled Qt Quick scenegraph/render thread.
     Timer {
         interval: 2000
         repeat: true
-        running: root.visible && root.callActive
+        running: root.visible
         onTriggered: console.info(
             "ASTRO_SCREEN_SHARE_DIAG: QML heartbeat",
             "operation:", root.pendingOperation,
@@ -1034,6 +1064,14 @@ Item {
             if (operation === "start") {
                 root.audioStarted = true
                 root.muted = false
+
+                // Group calls do not necessarily receive a new remote
+                // participant_connected event when the local user joins.
+                // Confirm the successful local LiveKit start instead. Direct
+                // calls keep their existing remote-participant connection cue.
+                if (!root.directCall)
+                    root.playConnectionTone()
+
                 // Do not restart ringback here: the timeout must never turn a
                 // successfully established local LiveKit session into hangup.
 
@@ -1473,7 +1511,19 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.8)
 
+                    Text {
+                        font.family: root.themeFontFamily
+                        // Encrypted rooms fail closed: an active call can only
+                        // start after its local LiveKit E2EE key provider is installed.
+                        visible: root.callActive && root.roomEncrypted
+                        text: "🔒"
+                        color: root.themeColor("call.accent", "#B9D8F2")
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
                     Rectangle {
+                        id: displayModeButton
                         width: units.gu(7)
                         height: units.gu(5)
                         radius: units.gu(0.8)
@@ -1491,18 +1541,6 @@ Item {
                                 root.cameraResolutionMenuVisible = false
                             }
                         }
-                    }
-
-                    Text {
-
-                        font.family: root.themeFontFamily
-                        // Encrypted rooms fail closed: an active call can only
-                        // start after its local LiveKit E2EE key provider is installed.
-                        visible: root.callActive && root.roomEncrypted
-                        text: "🔒"
-                        color: (root.themeManager ? root.themeManager.values["call.accent"] : "#B9D8F2")
-                        font.pixelSize: units.gu(2 * root.themeTextScale)
-                        verticalAlignment: Text.AlignVCenter
                     }
 
                     Rectangle {
@@ -1623,15 +1661,9 @@ Item {
                     height: childrenRect.height
 
                     Repeater {
-                    // Diagnostic isolation: retain participant tile delegates
-                    // while replacing their native video items with inert QML Items.
                     model: root.participantDisplayList()
 
-                    // Diagnostic isolation: keep the participant model and
-                    // Repeater alive, but remove all tile UI and bindings.
                     delegate: Rectangle {
-                        // Stage 1: restore tile geometry and speaking-state
-                        // styling, but keep the contents to two plain labels.
                         property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
                         width: activeSpeakerLayout
                             ? (index === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
@@ -2010,6 +2042,7 @@ Item {
 
                     // Share the Ubuntu Touch display
                     Rectangle {
+                        id: screenShareControl
                         width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
@@ -2044,6 +2077,31 @@ Item {
                             enabled: root.callActive &&
                                      root.pendingOperation.length === 0
                             onClicked: root.toggleScreenShare()
+                        }
+
+                        Rectangle {
+                            width: units.gu(2.5)
+                            height: units.gu(2.5)
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            radius: units.gu(0.5)
+                            visible: root.screenShareStarted && root.screenShareAudioRequested
+                            color: root.screenShareAudioGainMenuVisible
+                                   ? root.themeColor("call.control_active", "#52718A")
+                                   : root.themeColor("call.control_idle", "#40596D")
+                            z: 2
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⌃"
+                                color: root.themeColor("text.primary", "white")
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: root.toggleScreenShareAudioGainMenu()
+                            }
                         }
                     }
 
@@ -2166,6 +2224,30 @@ Item {
             }
         }
     }
+    // Dismiss the display menu when the user taps elsewhere. Keep this
+    // below the menu itself and propagate the click so underlying call
+    // controls remain usable on the same tap.
+    MouseArea {
+        anchors.fill: parent
+        z: 1099
+        visible: root.displayModeMenuVisible
+        propagateComposedEvents: true
+        onClicked: {
+            // The Display button sits beneath this outside-tap layer. Let its
+            // own MouseArea receive the tap so it can toggle the menu closed;
+            // otherwise this handler closes it first and the button reopens it.
+            var buttonPoint = displayModeButton.mapFromItem(root, mouse.x, mouse.y)
+            if (buttonPoint.x >= 0 && buttonPoint.y >= 0 &&
+                    buttonPoint.x < displayModeButton.width &&
+                    buttonPoint.y < displayModeButton.height) {
+                mouse.accepted = false
+                return
+            }
+            root.displayModeMenuVisible = false
+            mouse.accepted = false
+        }
+    }
+
     // Display-mode menu: layout selection and local camera preview visibility.
     Rectangle {
         id: displayModeMenu
@@ -2186,7 +2268,9 @@ Item {
             spacing: units.gu(0.7)
             Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
             Repeater {
-                model: [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
+                model: root.activeSpeakerAvailable
+                       ? [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
+                       : [ { value: "grid", label: "Grid view", detail: "Show the participant" } ]
                 delegate: Rectangle {
                     width: displayModeColumn.width
                     height: units.gu(6)
@@ -2244,9 +2328,14 @@ Item {
         color: root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530"
         border.color: (root.themeManager ? root.themeManager.values["call.border"] : "#60798C")
         border.width: 1
+        // Centre the picker over the camera control rather than aligning
+        // its left edge with the button. Keep it immediately above the button.
         x: Math.max(0, Math.min(root.width - width,
-                                cameraControl.mapToItem(root, 0, 0).x))
-        y: Math.max(0, cameraControl.mapToItem(root, 0, 0).y - height - units.gu(1))
+                                cameraControl.mapToItem(root,
+                                                       cameraControl.width / 2, 0).x
+                                - width / 2))
+        y: Math.max(0, cameraControl.mapToItem(root, 0, 0).y
+                       - height - units.gu(0.4))
 
         Column {
             anchors.fill: parent
@@ -2334,6 +2423,98 @@ Item {
             }
         }
     }
+    // Live gain control for audio captured from the device playback monitor.
+    Rectangle {
+        id: screenShareAudioGainMenu
+        z: 1001
+        visible: root.screenShareAudioGainMenuVisible &&
+                 root.screenShareStarted && root.screenShareAudioRequested
+        width: units.gu(29)
+        height: units.gu(16)
+        radius: units.gu(1)
+        color: root.themeColor("call.surface_raised", "#172530")
+        border.color: root.themeColor("call.border", "#60798C")
+        border.width: 1
+        x: Math.max(0, Math.min(root.width - width,
+                                screenShareControl.mapToItem(root,
+                                    screenShareControl.width / 2, 0).x - width / 2))
+        y: Math.max(0, screenShareControl.mapToItem(root, 0, 0).y
+                       - height - units.gu(0.4))
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: units.gu(1)
+            spacing: units.gu(0.8)
+
+            Text {
+                width: parent.width
+                text: "Shared device audio"
+                color: root.themeColor("text.primary", "white")
+                font.family: root.themeFontFamily
+                font.bold: true
+                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+            }
+
+            Row {
+                width: parent.width
+                Text {
+                    width: parent.width * 0.65
+                    text: "Outgoing level"
+                    color: root.themeColor("text.secondary", "#b8c8d4")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                }
+                Text {
+                    width: parent.width * 0.35
+                    horizontalAlignment: Text.AlignRight
+                    text: Math.round(root.screenShareAudioGain * 100) + "%"
+                    color: root.themeColor("call.accent", "#B9D8F2")
+                    font.family: root.themeFontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                }
+            }
+
+            Slider {
+                width: parent.width
+                minimumValue: 1.0
+                maximumValue: 3.0
+                stepSize: 0.05
+                live: true
+                value: root.screenShareAudioGain
+                onValueChanged: root.setScreenShareAudioGain(value)
+            }
+
+            Row {
+                width: parent.width
+                Text {
+                    width: parent.width / 2
+                    text: "100% Normal"
+                    color: root.themeColor("text.secondary", "#b8c8d4")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.1 * root.themeTextScale)
+                }
+                Text {
+                    width: parent.width / 2
+                    text: "300% Boost"
+                    horizontalAlignment: Text.AlignRight
+                    color: root.themeColor("text.secondary", "#b8c8d4")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.1 * root.themeTextScale)
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: "Boosting can cause clipping when the source is already loud."
+                color: root.themeColor("text.secondary", "#b8c8d4")
+                wrapMode: Text.WordWrap
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(1.05 * root.themeTextScale)
+            }
+        }
+    }
+
     // Ask before starting display capture so device playback is never shared implicitly.
     Item {
         anchors.fill: parent

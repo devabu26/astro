@@ -19,6 +19,9 @@
 #include <QAudioDeviceInfo>
 #include <QAudioFormat>
 #include <QIODevice>
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include <QProcess>
+#endif
 #include <cstdint>
 
 class RtcCameraVideoSurface;
@@ -30,11 +33,6 @@ class QSurface;
 
 #include "../astro_core_ffi.h"
 
-#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-#include <mir_toolkit/mir_client_library.h>
-#include <mir_toolkit/mir_screencast.h>
-#include <mir_toolkit/mir_buffer_stream.h>
-#endif
 
 /*
  * Background worker responsible for encrypted storage, Matrix operations,
@@ -78,6 +76,7 @@ public slots:
     void pollMatrixSessionRestore();
     void setRtcAllowUnverifiedDevices(bool enabled);
     void closeStorage();
+    void setApplicationActive(bool active);
 
     // The implementation must validate the deletion target before
     // performing recursive filesystem operations.
@@ -162,10 +161,9 @@ public slots:
     void stopRtcAudio(const QString &roomId);
     void setRtcAudioMuted(const QString &roomId, bool muted);
     void setRtcMicrophoneGain(qreal gain);
+    void setRtcScreenShareAudioGain(qreal gain);
     void setRtcMicrophoneDevice(const QString &deviceName);
     void captureRtcMicrophoneAudio();
-
-    // ASTRO_RTC_VIDEO_STAGE3
     void startRtcVideo(const QString &roomId, int width, int height);
     void startRtcBackgroundCamera(const QString &roomId, const QString &deviceId);
     void stopRtcBackgroundCamera(const QString &roomId);
@@ -293,6 +291,7 @@ public slots:
 
 
 signals:
+    void rtcScreenShareMirCleanupFinished();
 
     // ---------------------------------------------------------
     // Encrypted storage results
@@ -534,8 +533,8 @@ private:
         quint64 cameraGeneration
     );
     void finishRtcCameraSwitch(const QString &roomId, const QString &deviceId);
-    void stopRtcScreenShareCapture(const QString &releaseRoomId = QString());
-    void releaseRtcScreenShareMirConnection(const QString &roomId);
+    void stopRtcScreenShareCapture(const QString &releaseRoomId = QString(), bool forceMirRelease = false);
+    void releaseRtcScreenShareMirConnection(const QString &roomId, bool force = false);
     void beginRtcScreenShareUnpublish(const QString &roomId, const QString &completionError);
     bool startRtcScreenShareAudioCapture(const QString &roomId, QString *error);
     void captureRtcScreenShareAudio();
@@ -620,24 +619,29 @@ private:
     int m_rtcVideoHeight = 0;
     QString m_rtcScreenShareRoomId;
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
-    MirConnection *m_rtcScreenShareConnection = nullptr;
-    MirScreencast *m_rtcScreenCast = nullptr;
-    MirBufferStream *m_rtcScreenShareStream = nullptr;
+    // Mir is deliberately owned by this child process, never by QtUbuntu's
+    // application process. stdout carries a framed RGBA stream.
+    QProcess *m_rtcScreenShareHelper = nullptr;
+    QByteArray m_rtcScreenShareHelperBuffer;
+    bool m_rtcScreenShareHelperHeaderReady = false;
+    bool m_rtcScreenShareIncludeDeviceAudio = false;
+    bool m_rtcScreenShareStopping = false;
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
     QTimer *m_rtcScreenShareStopPollTimer = nullptr;
-    // Covers the complete stop operation, including both LiveKit
-    // unpublish and asynchronous Mir screencast release.
+    QTimer *m_rtcScreenShareDeferredReleaseTimer = nullptr;
+    bool m_applicationActive = true;
+    QString m_rtcScreenShareDeferredReleaseRoomId;
+    // LiveKit unpublish and Mir resource release run independently;
+    // a new capture waits for both teardown stages to complete.
     QString m_rtcScreenShareStopPendingRoomId;
     QString m_rtcScreenShareStopCompletionError;
     bool m_rtcScreenShareUnpublishStarted = false;
     bool m_rtcScreenShareUnpublishFinished = false;
-    QString m_rtcMirReleasePendingRoomId;
-    QString m_rtcMirReleasePendingError;
-    std::shared_ptr<std::atomic_bool> m_rtcMirReleaseComplete;
     int m_rtcScreenShareWidth = 0;
     int m_rtcScreenShareHeight = 0;
     bool m_rtcScreenShareStartPending = false;
+    bool m_rtcScreenShareResumePending = false;
     // Invalidates queued timer/timeout callbacks from an older capture session.
     quint64 m_rtcScreenShareGeneration = 0;
     QByteArray m_rtcScreenShareLastFrame;
@@ -665,6 +669,7 @@ private:
     quint64 m_rtcScreenShareAudioDiagnosticFrames = 0;
     long double m_rtcScreenShareAudioDiagnosticSquares = 0.0L;
     quint64 m_rtcScreenShareAudioDiagnosticSamples = 0;
+    qreal m_rtcScreenShareAudioGain = 1.0;
 
     // Retained push notification configuration.
     QByteArray m_pushToken;

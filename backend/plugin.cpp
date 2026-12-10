@@ -4,6 +4,7 @@
 #include "RtcCameraVideoFilter.h"
 #include "ThemeManager.h"
 #include "GlobalClickMonitor.h"
+#include "RenderLifecycleMonitor.h"
 
 #include <QtQml/qqml.h>
 #include <QtCore/QtGlobal>
@@ -165,6 +166,13 @@ void AstroBackendPlugin::registerTypes(const char *uri)
         1,
         0,
         "GlobalClickMonitor"
+    );
+
+    qmlRegisterType<RenderLifecycleMonitor>(
+        uri,
+        1,
+        0,
+        "RenderLifecycleMonitor"
     );
 
     qmlRegisterType<ThemeManager>(

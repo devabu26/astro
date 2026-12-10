@@ -3,8 +3,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
-#include <QNetworkConfiguration>
-#include <QNetworkConfigurationManager>
+#include <QTimer>
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <QDBusServiceWatcher>
@@ -68,7 +67,7 @@ private slots:
 #endif
 
 private:
-    QNetworkConfigurationManager m_manager;
+    QTimer m_refreshTimer;
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     QDBusServiceWatcher *m_serviceWatcher = nullptr;
 #endif
@@ -92,6 +91,4 @@ private:
     bool m_limitedBandwidthKnown = false;
     bool m_limitedBandwidth = false;
 
-    static QString bearerName(QNetworkConfiguration::BearerType type);
-    static bool isCellular(QNetworkConfiguration::BearerType type);
 };

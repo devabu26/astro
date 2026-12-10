@@ -25,6 +25,8 @@ class Backend : public QObject
         READ storageReady
         NOTIFY storageReadyChanged
     )
+    Q_PROPERTY(bool automaticStorageUnlockAvailable READ automaticStorageUnlockAvailable CONSTANT)
+    Q_PROPERTY(bool requireStoragePasswordAtStartup READ requireStoragePasswordAtStartup NOTIFY requireStoragePasswordAtStartupChanged)
     Q_PROPERTY(
         int applicationState
         READ applicationState
@@ -52,11 +54,17 @@ public:
     Q_INVOKABLE void setRtcCameraResolution(int width, int height);
     Q_INVOKABLE qreal rtcMicrophoneGain() const;
     Q_INVOKABLE void setRtcMicrophoneGain(qreal gain);
+    Q_INVOKABLE qreal rtcScreenShareAudioGain() const;
+    Q_INVOKABLE void setRtcScreenShareAudioGain(qreal gain);
     Q_INVOKABLE QStringList rtcMicrophoneDevices() const;
     Q_INVOKABLE QString rtcMicrophoneDevice() const;
     Q_INVOKABLE void setRtcMicrophoneDevice(const QString &deviceName);
     Q_INVOKABLE QString prepareDataDirectory() const;
     Q_INVOKABLE bool hasExistingStorage() const;
+    bool automaticStorageUnlockAvailable() const;
+    bool requireStoragePasswordAtStartup() const;
+    Q_INVOKABLE void setRequireStoragePasswordAtStartup(bool required);
+    Q_INVOKABLE bool tryAutomaticStorageUnlock();
     Q_INVOKABLE QString secretServiceStatus() const;
 
     Q_INVOKABLE void testSecretService();
@@ -269,6 +277,7 @@ signals:
     // ---------------------------------------------------------
 
     void storageReadyChanged();
+    void requireStoragePasswordAtStartupChanged();
     void rtcCameraChanged();
     void storageStatusChanged(const QString &status);
     void secretServiceTestFinished(const QString &result);
@@ -574,9 +583,8 @@ signals:
     void requestStopRtcAudio(const QString &roomId);
     void requestSetRtcAudioMuted(const QString &roomId, bool muted);
     void requestSetRtcMicrophoneGain(qreal gain);
+    void requestSetRtcScreenShareAudioGain(qreal gain);
     void requestSetRtcMicrophoneDevice(const QString &deviceName);
-
-   // ASTRO_RTC_VIDEO_STAGE3
    void requestStartRtcVideo(const QString &roomId, int width, int height);
    void requestStopRtcVideo(const QString &roomId);
    void requestStartRtcBackgroundCamera(
@@ -687,6 +695,7 @@ private:
     bool m_matrixSessionActive = false;
     bool m_onlySendToVerifiedUsers = false;
     bool m_allowUnverifiedRtcDevices = false;
+    QString m_pendingStoragePassphrase;
 
     // ---------------------------------------------------------
     // Worker thread

@@ -1,13 +1,12 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.3.3 LANGUAGES C CXX)
+project(astro VERSION 1.3.5 LANGUAGES C CXX)
 
 # Automatically create moc files
-find_package(PkgConfig REQUIRED)
-
 # Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
 # builds deliberately avoid the Mir client development dependency.
 if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
     set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
+    find_package(PkgConfig REQUIRED)
     pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
 else()
     set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
@@ -19,8 +18,6 @@ endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-set(PROJECT_NAME "astro")
-set(FULL_PROJECT_NAME "astro.madabu")
 set(DESKTOP_FILE_NAME ${PROJECT_NAME}.desktop)
 
 # Expose the selected platform to QML components.
@@ -115,20 +112,35 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 
 
 # Astro C++ QML backend
-find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 DBus Multimedia Network)
+find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia Network)
+
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    # Keep all Mir client calls in a short-lived child process. QtUbuntu's
+    # application process only receives raw frames over the helper's pipe.
+    add_executable(astro-screenshare-helper
+        backend/StorageWorker/ScreenShareCaptureHelper.cpp
+    )
+    target_include_directories(astro-screenshare-helper PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
+    target_link_libraries(astro-screenshare-helper PRIVATE Qt5::Core ${MIR1CLIENT_LIBRARIES})
+    install(TARGETS astro-screenshare-helper RUNTIME DESTINATION ${DATA_DIR})
+endif()
 add_library(AstroBackend MODULE
     backend/QMLBackend/Backend.cpp
     backend/QMLBackend/NetworkDiagnostics.cpp
     backend/QMLBackend/NetworkDiagnostics.h
     backend/QMLBackend/ThemeManager.cpp
     backend/QMLBackend/GlobalClickMonitor.cpp
+    backend/QMLBackend/RenderLifecycleMonitor.cpp
+    backend/QMLBackend/RenderLifecycleMonitor.h
     backend/QMLBackend/GlobalClickMonitor.h
     backend/QMLBackend/ThemeManager.h
     backend/QMLBackend/BackendConnections.cpp
     backend/QMLBackend/BackendSecretService.cpp
     backend/QMLBackend/BackendStorage.cpp
     backend/QMLBackend/BackendMatrix.cpp
+    backend/QMLBackend/BackendNotifications.cpp
     backend/QMLBackend/BackendMedia.cpp
+    backend/QMLBackend/BackendRtc.cpp
     backend/QMLBackend/RtcVideoItem.cpp
     backend/QMLBackend/RtcVideoItem.h
     backend/QMLBackend/RtcCameraVideoFilter.cpp
@@ -142,6 +154,7 @@ add_library(AstroBackend MODULE
     backend/StorageWorker/StorageWorker.h
     backend/StorageWorker/StorageWorkerNotifications.cpp
     backend/StorageWorker/StorageWorkerMatrix.cpp
+    backend/StorageWorker/StorageWorkerRtc.cpp
     backend/StorageWorker/StorageWorkerDevices.cpp
     backend/StorageWorker/StorageWorkerKeys.cpp
     backend/StorageWorker/StorageWorkerMedia.cpp
@@ -191,6 +204,7 @@ install(
 )
 
 if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
+    find_package(Qt5 5.12 REQUIRED COMPONENTS QuickControls2)
     configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/desktop/main.cpp"
         "${CMAKE_CURRENT_BINARY_DIR}/desktop-main.cpp"

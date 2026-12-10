@@ -120,7 +120,7 @@ StorageWorker::~StorageWorker()
         m_matrixRestorePollTimer->stop();
     if (m_rtcScreenShareStopPollTimer)
         m_rtcScreenShareStopPollTimer->stop();
-    stopRtcScreenShareCapture();
+    stopRtcScreenShareCapture(QString(), true);
     if (m_rtcMicrophoneInput) {
         m_rtcMicrophoneInput->stop();
         m_rtcMicrophoneInput->deleteLater();
@@ -185,12 +185,9 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         return;
     }
 
-    // Do not open and immediately close a second set of encrypted SQLite
-    // stores here. MatrixClientManager opens the correct persistent store
-    // during session restoration (or login). This preflight used to open four
-    // SQLite databases in the application data root even for version-3
-    // sessions whose actual store lives under matrix-stores/<store_id>, adding
-    // avoidable work before the cached room list could be displayed.
+    // MatrixClientManager opens the persistent SDK stores during session
+    // restoration or login. Read Astro's separate encrypted display snapshot
+    // below without opening a second set of SQLite databases here.
 
     // Load Astro's encrypted display-only room snapshot before Matrix SDK
     // restoration. The snapshot is independent of the SDK's SQLite store.
@@ -315,11 +312,6 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         m_matrixRestorePollTimer->start();
 }
 
-void StorageWorker::setRtcAllowUnverifiedDevices(bool enabled)
-{
-    astro_matrix_set_rtc_allow_unverified_devices(enabled ? 1 : 0);
-    qInfo() << "ASTRO_RTC_E2EE: allow unverified devices" << enabled;
-}
 
 void StorageWorker::pollMatrixSessionRestore()
 {
@@ -391,7 +383,7 @@ void StorageWorker::closeStorage()
         m_matrixRestorePollTimer->stop();
     m_matrixRestoreInProgress = false;
 
-    stopRtcScreenShareCapture();
+    stopRtcScreenShareCapture(QString(), true);
     if (m_rtcMicrophoneInput) {
         m_rtcMicrophoneInput->stop();
         m_rtcMicrophoneInput->deleteLater();
@@ -686,173 +678,3 @@ void StorageWorker::deleteAllData(const QString &path)
     );
 }
 
-// =============================================================
-// Matrix account operations
-// =============================================================
-
-void StorageWorker::loginMatrix(
-    const QString &homeserver,
-    const QString &username,
-    const QString &password,
-    bool onlySendToVerifiedUsers
-)
-{
-    if (m_storagePassphrase.isEmpty()) {
-        emit storageFailed(
-            QStringLiteral("Encrypted storage is not unlocked")
-        );
-        return;
-    }
-
-    if (m_matrixClient) {
-        emit storageFailed(
-            QStringLiteral("A Matrix session is already active")
-        );
-        return;
-    }
-
-    const QString dataPath =
-        QStandardPaths::writableLocation(
-            QStandardPaths::AppDataLocation
-        );
-
-    if (dataPath.isEmpty()) {
-        emit storageFailed(
-            QStringLiteral(
-                "Could not determine the application data directory"
-            )
-        );
-        return;
-    }
-
-    const QByteArray pathBytes = dataPath.toUtf8();
-    const QByteArray homeserverBytes = homeserver.toUtf8();
-    const QByteArray usernameBytes = username.toUtf8();
-
-    QByteArray passwordBytes = password.toUtf8();
-
-    if (homeserverBytes.isEmpty() ||
-        usernameBytes.isEmpty() ||
-        passwordBytes.isEmpty()) {
-
-        passwordBytes.fill('\0');
-
-        emit storageFailed(
-            QStringLiteral(
-                "Enter your homeserver, username and password"
-            )
-        );
-        return;
-    }
-
-    // Authenticate through the Rust Matrix backend.
-    char *error = nullptr;
-
-    AstroMatrixClient *client = astro_matrix_login(
-        pathBytes.constData(),
-        m_storagePassphrase.constData(),
-        homeserverBytes.constData(),
-        usernameBytes.constData(),
-        passwordBytes.constData(),
-        onlySendToVerifiedUsers ? 1 : 0,
-        &error
-    );
-
-    // The password is no longer needed after the FFI call.
-    passwordBytes.fill('\0');
-
-    if (!client) {
-        QString message =
-            QStringLiteral("Matrix login failed");
-
-        if (error) {
-            message = QString::fromUtf8(error);
-        }
-
-        if (error) {
-            astro_string_free(error);
-        }
-
-        emit storageFailed(message);
-        return;
-    }
-
-    if (error) {
-        astro_string_free(error);
-    }
-
-    m_matrixClient = client;
-    m_matrixSessionActive = true;
-
-    registerPushTokenIfReady();
-
-    if (m_timelinePollTimer) {
-        m_timelinePollTimer->start();
-    }
-
-    emit matrixLoginSucceeded();
-}
-
-void StorageWorker::logoutMatrix()
-{
-    if (!m_typingRoomId.isEmpty()) { setRoomTyping(m_typingRoomId, false); watchRoomTyping(QString()); }
-    if (!m_matrixClient) {
-        emit storageFailed(
-            QStringLiteral("No Matrix session is active")
-        );
-        return;
-    }
-
-    char *error = nullptr;
-
-    const int result = astro_matrix_logout(
-        m_matrixClient,
-        &error
-    );
-
-    if (result != 0) {
-        QString message =
-            QStringLiteral("Matrix logout failed");
-
-        if (error) {
-            message = QString::fromUtf8(error);
-        }
-
-        if (error) {
-            astro_string_free(error);
-        }
-
-        emit storageFailed(message);
-        return;
-    }
-
-    if (error) {
-        astro_string_free(error);
-    }
-
-    // Stop screen capture before releasing the LiveKit client.
-    stopRtcScreenShareCapture();
-
-    // Stop polling before releasing the logged-out client.
-    if (m_timelinePollTimer) {
-        m_timelinePollTimer->stop();
-    }
-
-    astro_matrix_close(m_matrixClient);
-    m_matrixClient = nullptr;
-    m_matrixSessionActive = false;
-
-    // Do not show a previous account's room list after logout.
-    if (!m_storagePath.isEmpty()) {
-        const QByteArray pathBytes = m_storagePath.toUtf8();
-        char *cacheError = nullptr;
-        if (astro_room_cache_delete(pathBytes.constData(), &cacheError) < 0) {
-            qWarning() << "ASTRO_STARTUP_CACHE: could not remove room snapshot:"
-                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
-        }
-        if (cacheError)
-            astro_string_free(cacheError);
-    }
-
-    emit matrixLogoutSucceeded();
-}

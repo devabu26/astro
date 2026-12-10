@@ -15,6 +15,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QSaveFile>
 #include <QDebug>
 #include <QUuid>
 #include <QMap>
@@ -36,7 +37,293 @@
 #include <QDBusArgument>
 #include <QDBusMetaType>
 #include <QSettings>
+#include <QTimer>
+#include <QWindow>
+#include <QQuickWindow>
+#include <QPlatformSurfaceEvent>
+#include <QPointer>
+#include <QBackingStore>
+#include <QPainter>
+#include <QPixmap>
+#include <QRegion>
+#include <atomic>
+#include <chrono>
+#include <thread>
 
+
+
+
+// A short-lived raster window that holds the last rendered frame while
+// QtUbuntu recreates the application's native surface.
+class AstroWindowSnapshotCover final : public QWindow
+{
+public:
+    AstroWindowSnapshotCover(QWindow *parentWindow, const QPixmap &snapshot)
+        : m_snapshot(snapshot)
+    {
+        setSurfaceType(QWindow::RasterSurface);
+        setFlags(Qt::Tool | Qt::FramelessWindowHint |
+                 Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus);
+        setTransientParent(parentWindow);
+        setScreen(parentWindow->screen());
+        setGeometry(parentWindow->geometry());
+        m_backingStore = new QBackingStore(this);
+    }
+
+protected:
+    bool event(QEvent *event) override
+    {
+        const bool handled = QWindow::event(event);
+        if (event->type() == QEvent::Expose ||
+            event->type() == QEvent::Resize) {
+            if (isExposed())
+                paintSnapshot();
+        }
+        return handled;
+    }
+
+private:
+    void paintSnapshot()
+    {
+        if (!m_backingStore || !isExposed() || m_snapshot.isNull())
+            return;
+
+        const QSize pixelSize = size() * devicePixelRatio();
+        m_backingStore->resize(pixelSize);
+        const QRegion region(QRect(QPoint(0, 0), pixelSize));
+        m_backingStore->beginPaint(region);
+        QPainter painter(m_backingStore->paintDevice());
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        painter.drawPixmap(QRect(QPoint(0, 0), pixelSize), m_snapshot);
+        painter.end();
+        m_backingStore->endPaint();
+        m_backingStore->flush(region, this);
+    }
+
+    QPixmap m_snapshot;
+    QBackingStore *m_backingStore = nullptr;
+};
+
+// Temporary diagnostics for the Ubuntu Touch screen-share rendering issue.
+// Monitor every QQuickWindow independently: call UI may use a different window.
+namespace {
+class AstroWindowLifecycleDiagnostics final : public QObject
+{
+    struct WindowCounters {
+        QPointer<QQuickWindow> window;
+        std::atomic<int> beforeSynchronizing{0};
+        std::atomic<int> afterSynchronizing{0};
+        std::atomic<int> beforeRendering{0};
+        std::atomic<int> afterRendering{0};
+        std::atomic<int> frameSwaps{0};
+        std::atomic<int> sceneGraphInitialized{0};
+        std::atomic<int> sceneGraphInvalidated{0};
+    };
+
+public:
+    explicit AstroWindowLifecycleDiagnostics(QObject *parent = nullptr)
+        : QObject(parent)
+    {
+        m_guiHeartbeatNs.store(steadyNowNs(), std::memory_order_release);
+        m_watchdogThread = std::thread([this]() {
+            bool stallReported = false;
+            qint64 stallStartNs = 0;
+            while (!m_watchdogStop.load(std::memory_order_acquire)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                const qint64 now = steadyNowNs();
+                const qint64 lastBeat =
+                    m_guiHeartbeatNs.load(std::memory_order_acquire);
+                const qint64 gapMs = (now - lastBeat) / 1000000;
+                if (gapMs >= 1500 && !stallReported) {
+                    stallReported = true;
+                    stallStartNs = lastBeat;
+                    qWarning() << "ASTRO_GUI_WATCHDOG: GUI heartbeat stalled"
+                               << "gapMs:" << gapMs
+                               << "watchdogThread:" << QThread::currentThreadId();
+                } else if (gapMs < 750 && stallReported) {
+                    qWarning() << "ASTRO_GUI_WATCHDOG: GUI heartbeat recovered"
+                               << "stallMs:" << (now - stallStartNs) / 1000000
+                               << "watchdogThread:" << QThread::currentThreadId();
+                    stallReported = false;
+                }
+            }
+        });
+
+        m_timer.setInterval(1000);
+        connect(&m_timer, &QTimer::timeout, this, [this]() {
+            m_guiHeartbeatNs.store(steadyNowNs(), std::memory_order_release);
+            if (qGuiApp) {
+                const auto windows = qGuiApp->allWindows();
+                for (QWindow *window : windows)
+                    attachWindow(window);
+                qInfo() << "ASTRO_WINDOW_DIAG: window inventory"
+                        << "count:" << windows.size();
+            }
+
+            for (auto it = m_monitors.begin(); it != m_monitors.end(); ++it) {
+                WindowCounters *c = it.value();
+                QQuickWindow *w = c->window;
+                if (!w)
+                    continue;
+                qInfo() << "ASTRO_WINDOW_DIAG: 1s"
+                        << "window:" << static_cast<const void *>(w)
+                        << "objectName:" << w->objectName()
+                        << "title:" << w->title()
+                        << "type:" << static_cast<int>(w->type())
+                        << "visible:" << w->isVisible()
+                        << "exposed:" << w->isExposed()
+                        << "active:" << w->isActive()
+                        << "visibility:" << static_cast<int>(w->visibility())
+                        << "size:" << w->size()
+                        << "sceneGraphReady:" << w->isSceneGraphInitialized()
+                        << "beforeSync:" << c->beforeSynchronizing.exchange(0)
+                        << "afterSync:" << c->afterSynchronizing.exchange(0)
+                        << "beforeRender:" << c->beforeRendering.exchange(0)
+                        << "afterRender:" << c->afterRendering.exchange(0)
+                        << "frameSwaps:" << c->frameSwaps.exchange(0)
+                        << "sceneGraphInit:" << c->sceneGraphInitialized.exchange(0)
+                        << "sceneGraphInvalidated:" << c->sceneGraphInvalidated.exchange(0)
+                        << "guiThread:" << QThread::currentThreadId();
+            }
+        });
+        m_timer.start();
+    }
+
+    ~AstroWindowLifecycleDiagnostics() override
+    {
+        m_watchdogStop.store(true, std::memory_order_release);
+        if (m_watchdogThread.joinable())
+            m_watchdogThread.join();
+    }
+
+protected:
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        auto *window = qobject_cast<QWindow *>(watched);
+        if (!window)
+            return QObject::eventFilter(watched, event);
+
+        attachWindow(window);
+        switch (event->type()) {
+        case QEvent::PlatformSurface: {
+            const auto *surfaceEvent = static_cast<const QPlatformSurfaceEvent *>(event);
+            logWindowEvent("platformSurface", window,
+                           static_cast<int>(surfaceEvent->surfaceEventType()));
+            break;
+        }
+        case QEvent::Expose:
+        case QEvent::Show:
+        case QEvent::Hide:
+        case QEvent::WindowStateChange: {
+            const int eventType = static_cast<int>(event->type());
+            logWindowEvent("preDispatch", window, eventType);
+            QPointer<QWindow> guardedWindow(window);
+            QTimer::singleShot(0, this, [guardedWindow, eventType]() {
+                if (guardedWindow)
+                    logWindowEvent("postDispatch", guardedWindow, eventType);
+            });
+            break;
+        }
+        default:
+            break;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+
+private:
+    static qint64 steadyNowNs()
+    {
+        return std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()
+        ).count();
+    }
+
+    static void logWindowEvent(const char *stage, QWindow *w, int eventType)
+    {
+        qInfo() << "ASTRO_WINDOW_DIAG:" << stage
+                << "event:" << eventType
+                << "window:" << static_cast<const void *>(w)
+                << "objectName:" << w->objectName()
+                << "title:" << w->title()
+                << "visible:" << w->isVisible()
+                << "exposed:" << w->isExposed()
+                << "active:" << w->isActive()
+                << "visibility:" << static_cast<int>(w->visibility())
+                << "size:" << w->size()
+                << "thread:" << QThread::currentThreadId();
+    }
+
+    void attachWindow(QWindow *window)
+    {
+        if (!window || m_seenWindows.contains(window))
+            return;
+        m_seenWindows.insert(window);
+
+        qInfo() << "ASTRO_WINDOW_DIAG: window discovered"
+                << "window:" << static_cast<const void *>(window)
+                << "class:" << window->metaObject()->className()
+                << "objectName:" << window->objectName()
+                << "title:" << window->title()
+                << "type:" << static_cast<int>(window->type())
+                << "visible:" << window->isVisible()
+                << "exposed:" << window->isExposed()
+                << "size:" << window->size();
+
+        connect(window, &QObject::destroyed, this, [this, window]() {
+            m_seenWindows.remove(window);
+            m_monitors.remove(static_cast<QQuickWindow *>(window));
+            qInfo() << "ASTRO_WINDOW_DIAG: window destroyed"
+                    << "window:" << static_cast<const void *>(window);
+        });
+
+        auto *quickWindow = qobject_cast<QQuickWindow *>(window);
+        if (!quickWindow)
+            return;
+
+        auto *c = new WindowCounters;
+        c->window = quickWindow;
+        m_monitors.insert(quickWindow, c);
+
+        connect(quickWindow, &QQuickWindow::beforeSynchronizing, this,
+                [c]() { c->beforeSynchronizing.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::afterSynchronizing, this,
+                [c]() { c->afterSynchronizing.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::beforeRendering, this,
+                [c]() { c->beforeRendering.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::afterRendering, this,
+                [c]() { c->afterRendering.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::frameSwapped, this,
+                [c]() { c->frameSwaps.fetch_add(1); }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::sceneGraphInitialized, this, [c, quickWindow]() {
+            c->sceneGraphInitialized.fetch_add(1);
+            qInfo() << "ASTRO_WINDOW_DIAG: sceneGraphInitialized"
+                    << "window:" << static_cast<const void *>(quickWindow)
+                    << "thread:" << QThread::currentThreadId();
+        }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::sceneGraphInvalidated, this, [c, quickWindow]() {
+            c->sceneGraphInvalidated.fetch_add(1);
+            qWarning() << "ASTRO_WINDOW_DIAG: sceneGraphInvalidated"
+                       << "window:" << static_cast<const void *>(quickWindow)
+                       << "thread:" << QThread::currentThreadId();
+        }, Qt::DirectConnection);
+        connect(quickWindow, &QQuickWindow::sceneGraphError, this,
+                [quickWindow](QQuickWindow::SceneGraphError error, const QString &message) {
+            qCritical() << "ASTRO_WINDOW_DIAG: sceneGraphError"
+                        << "window:" << static_cast<const void *>(quickWindow)
+                        << "error:" << static_cast<int>(error)
+                        << "message:" << message
+                        << "thread:" << QThread::currentThreadId();
+        }, Qt::DirectConnection);
+    }
+
+    QTimer m_timer;
+    std::atomic<qint64> m_guiHeartbeatNs{0};
+    std::atomic<bool> m_watchdogStop{false};
+    std::thread m_watchdogThread;
+    QSet<QWindow *> m_seenWindows;
+    QHash<QQuickWindow *, WindowCounters *> m_monitors;
+};
+} // namespace
 
 // =============================================================
 // Backend construction and worker-thread setup
@@ -83,6 +370,13 @@ Backend::Backend(QObject *parent)
         },
         Qt::QueuedConnection
     );
+
+    if (qGuiApp) {
+        auto *windowDiagnostics =
+            new AstroWindowLifecycleDiagnostics(qGuiApp);
+        qGuiApp->installEventFilter(windowDiagnostics);
+        qInfo() << "ASTRO_WINDOW_DIAG: lifecycle monitor installed";
+    }
 
     if (qGuiApp) {
         m_applicationState = static_cast<int>(qGuiApp->applicationState());
@@ -166,6 +460,12 @@ Backend::Backend(QObject *parent)
     // Moving the worker also moves its child OpenGL context. The offscreen
     // surface remains GUI-thread-owned, as required by Qt.
     m_storageWorker->moveToThread(m_storageThread);
+
+    // Defer Mir teardown until Astro is backgrounded. No main-window
+    // visibility or native-surface manipulation is needed on Stop.
+    connect(this, &Backend::applicationActiveChanged,
+            m_storageWorker, &StorageWorker::setApplicationActive,
+            Qt::QueuedConnection);
 
     connect(
         m_storageThread,
@@ -682,8 +982,6 @@ Backend::Backend(QObject *parent)
        &StorageWorker::setRtcAudioProcessingOptions,
        Qt::QueuedConnection
    );
-
-    // ASTRO_RTC_VIDEO_STAGE3
     connect(
         this,
         &Backend::requestStartRtcVideo,
@@ -761,6 +1059,14 @@ Backend::Backend(QObject *parent)
        &Backend::requestSetRtcMicrophoneGain,
        m_storageWorker,
        &StorageWorker::setRtcMicrophoneGain,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
+       &Backend::requestSetRtcScreenShareAudioGain,
+       m_storageWorker,
+       &StorageWorker::setRtcScreenShareAudioGain,
        Qt::QueuedConnection
    );
 
@@ -1014,6 +1320,33 @@ Backend::Backend(QObject *parent)
 
             setStorageReady(true);
 
+            if (!m_pendingStoragePassphrase.isEmpty()) {
+                if (automaticStorageUnlockAvailable()
+                    && !requireStoragePasswordAtStartup()) {
+                    const QString keyPath = QDir(
+                        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+                    ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+                    QSaveFile keyFile(keyPath);
+                    if (keyFile.open(QIODevice::WriteOnly)) {
+                        const bool ownerOnly = keyFile.setPermissions(
+                            QFileDevice::ReadOwner | QFileDevice::WriteOwner
+                        );
+                        const QByteArray encoded = m_pendingStoragePassphrase.toUtf8();
+                        if (ownerOnly && keyFile.write(encoded) == encoded.size()) {
+                            if (!keyFile.commit())
+                                qWarning() << "ASTRO_STORAGE: Could not commit startup key";
+                        } else {
+                            keyFile.cancelWriting();
+                            qWarning() << "ASTRO_STORAGE: Could not write owner-only startup key";
+                        }
+                    } else {
+                        qWarning() << "ASTRO_STORAGE: Could not open startup key file";
+                    }
+                }
+                m_pendingStoragePassphrase.fill(QChar(0));
+                m_pendingStoragePassphrase.clear();
+            }
+
             emit storageStatusChanged(
                 QStringLiteral(
                     "Encrypted storage opened successfully"
@@ -1054,6 +1387,8 @@ Backend::Backend(QObject *parent)
         [this](const QString &error)
         {
             m_storageOperationInProgress = false;
+            m_pendingStoragePassphrase.fill(QChar(0));
+            m_pendingStoragePassphrase.clear();
 
             emit storageStatusChanged(error);
         }

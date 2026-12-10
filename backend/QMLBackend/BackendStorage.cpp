@@ -9,6 +9,15 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QSaveFile>
+#include <QSettings>
+
+#ifdef __linux__
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/ioctl.h>
+#include <linux/fscrypt.h>
+#endif
 #include <QDebug>
 #include <QUuid>
 #include <QMap>
@@ -29,6 +38,161 @@
 #include <QDBusVariant>
 #include <QDBusArgument>
 #include <QDBusMetaType>
+
+// =============================================================
+// Startup password policy and fscrypt capability
+// =============================================================
+
+bool Backend::automaticStorageUnlockAvailable() const
+{
+#ifdef __linux__
+#ifdef FS_IOC_GET_ENCRYPTION_POLICY_EX
+    const QString path =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (path.isEmpty() || !QDir().mkpath(path))
+        return false;
+
+    const QByteArray nativePath = QFile::encodeName(path);
+    const int fd = ::open(nativePath.constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
+    if (fd < 0)
+        return false;
+
+    fscrypt_get_policy_ex_arg policy = {};
+    policy.policy_size = sizeof(policy.policy);
+    const bool encrypted =
+        (::ioctl(fd, FS_IOC_GET_ENCRYPTION_POLICY_EX, &policy) == 0);
+    ::close(fd);
+    return encrypted;
+#else
+    return false;
+#endif
+#else
+    return false;
+#endif
+}
+
+namespace {
+
+QString storageSecuritySettingsFilePath()
+{
+    const QString configPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
+    if (configPath.isEmpty())
+        return QString();
+
+    QDir directory(configPath);
+    if (!directory.mkpath(QStringLiteral(".")))
+        return QString();
+
+    return directory.filePath(QStringLiteral("privacy.ini"));
+}
+
+} // namespace
+
+bool Backend::requireStoragePasswordAtStartup() const
+{
+    if (!automaticStorageUnlockAvailable())
+        return true;
+
+    const QString path = storageSecuritySettingsFilePath();
+    if (path.isEmpty())
+        return true;
+
+    const QString key = QStringLiteral("storage/requirePasswordAtStartup");
+    QSettings settings(path, QSettings::IniFormat);
+    if (settings.contains(key))
+        return settings.value(key).toBool();
+
+    // Migrate the preference written by earlier builds before this setting
+    // was consolidated into privacy.ini. Do not silently reset an enabled
+    // password requirement during an app update.
+    const QString legacyPath = QDir(
+        QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation)
+    ).filePath(QStringLiteral("security.ini"));
+    if (QFile::exists(legacyPath)) {
+        QSettings legacySettings(legacyPath, QSettings::IniFormat);
+        if (legacySettings.contains(key))
+            return legacySettings.value(key).toBool();
+    }
+
+    return false;
+}
+
+void Backend::setRequireStoragePasswordAtStartup(bool required)
+{
+    if (!automaticStorageUnlockAvailable())
+        return;
+
+    const QString path = storageSecuritySettingsFilePath();
+    if (path.isEmpty()) {
+        qWarning() << "ASTRO_STORAGE: Could not locate security settings file";
+        emit storageStatusChanged(
+            QStringLiteral("Could not locate Astro security settings")
+        );
+        return;
+    }
+
+    QSettings settings(path, QSettings::IniFormat);
+    const QString key = QStringLiteral("storage/requirePasswordAtStartup");
+    if (requireStoragePasswordAtStartup() == required
+        && settings.contains(key))
+        return;
+
+    settings.setValue(key, required);
+    settings.sync();
+    if (settings.status() != QSettings::NoError
+        || settings.value(key).toBool() != required) {
+        qWarning() << "ASTRO_STORAGE: Could not persist startup password preference:"
+                   << "status:" << settings.status()
+                   << "path:" << path;
+        emit storageStatusChanged(
+            QStringLiteral("Could not save the startup password preference")
+        );
+        return;
+    }
+
+    qInfo() << "ASTRO_STORAGE: Startup password preference saved:"
+            << required;
+
+    if (required) {
+        const QString keyPath = QDir(
+            QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+        ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+        if (!QFile::remove(keyPath) && QFile::exists(keyPath))
+            qWarning() << "ASTRO_STORAGE: Could not remove saved startup key";
+    }
+
+    emit requireStoragePasswordAtStartupChanged();
+}
+
+bool Backend::tryAutomaticStorageUnlock()
+{
+    if (!automaticStorageUnlockAvailable()
+        || requireStoragePasswordAtStartup()
+        || !hasExistingStorage()
+        || m_storageReady
+        || m_storageOperationInProgress)
+        return false;
+
+    const QString keyPath = QDir(
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation)
+    ).filePath(QStringLiteral("automatic-storage-unlock.key"));
+    QFile keyFile(keyPath);
+    if (!keyFile.open(QIODevice::ReadOnly))
+        return false;
+
+    const QByteArray encoded = keyFile.readAll();
+    keyFile.close();
+    if (encoded.isEmpty() || encoded.size() > 1024 * 1024)
+        return false;
+
+    const QString passphrase = QString::fromUtf8(encoded.constData(), encoded.size());
+    if (passphrase.isEmpty())
+        return false;
+
+    openStorage(passphrase);
+    return m_storageOperationInProgress;
+}
 
 // =============================================================
 
@@ -64,6 +228,8 @@ void Backend::openStorage(const QString &passphrase)
 
         return;
     }
+
+    m_pendingStoragePassphrase = passphrase;
 
     m_storageOperationInProgress = true;
 

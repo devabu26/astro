@@ -357,7 +357,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "Wi-Fi radio state and cellular modem availability are reported independently. Active bearer detection is supplied by Qt and may be unavailable on some Ubuntu Touch builds. The WhatsUT-style bearer hint is only a heuristic: LimitedBandwidth does not prove the physical transport type. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
+            text: "Wi-Fi radio state and cellular modem availability are reported independently. Active link detection uses Qt network-interface enumeration. Wi-Fi and cellular classification depends on operating-system interface metadata and Linux cellular interface naming; unrecognised interfaces remain unknown. The WhatsUT-style bearer hint is only a fallback heuristic: LimitedBandwidth does not prove the physical transport type. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
             color: root.secondaryText
             font.family: root.fontFamily
             font.pixelSize: units.gu(root.smallSize)

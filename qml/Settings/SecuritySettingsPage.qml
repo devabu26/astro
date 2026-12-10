@@ -412,6 +412,51 @@ Flickable {
                                 }
                             }
 
+                            Row {
+                                width: parent.width
+                                spacing: units.gu(2)
+
+                                Column {
+                                    width: parent.width - passwordStartupSwitch.width - units.gu(2)
+                                    spacing: units.gu(0.5)
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Require password at startup"
+                                        color: root.primaryText
+                                        font.pixelSize: units.gu(1.7)
+                                        wrapMode: Text.WordWrap
+                                    }
+
+                                    Text {
+                                        width: parent.width
+                                        text: root.backend && root.backend.automaticStorageUnlockAvailable
+                                            ? "When off, Astro can use an automatically unlocked storage key on this encrypted device. When on, Astro asks for your storage password each time."
+                                            : "Automatic storage unlock is unavailable because Astro could not confirm fscrypt protection for its data directory. A password is always required."
+                                        color: root.secondaryText
+                                        font.pixelSize: units.gu(1.35)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+
+                                Switch {
+                                    id: passwordStartupSwitch
+                                    enabled: root.backend && root.backend.automaticStorageUnlockAvailable
+                                    checked: !root.backend || root.backend.requireStoragePasswordAtStartup
+
+                                    onCheckedChanged: {
+                                        if (enabled && root.backend
+                                            && checked !== root.backend.requireStoragePasswordAtStartup)
+                                            root.backend.setRequireStoragePasswordAtStartup(checked)
+                                    }
+                                }
+                            }
+
+                            Item {
+                                width: 1
+                                height: units.gu(1)
+                            }
+
                             Button {
                                 width: parent.width
                                 text: "Lock Astro"
