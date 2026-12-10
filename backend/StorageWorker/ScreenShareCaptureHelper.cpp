@@ -1,5 +1,6 @@
 #include <QCoreApplication>
 #include <QTimer>
+#include <QSocketNotifier>
 #include <QDebug>
 #include <QtEndian>
 #include <QByteArray>
@@ -93,6 +94,18 @@ int main(int argc, char **argv)
     if (!writeAll(header, sizeof(header))) return 9;
     const int rowBytes = width * 4;
     QByteArray frame(rowBytes * height, Qt::Uninitialized);
+    // The parent requests shutdown through stdin. Exit the event loop normally
+    // so Mir resources are released in this helper process instead of relying
+    // on SIGTERM/disconnect cleanup in the compositor.
+    QSocketNotifier stopNotifier(STDIN_FILENO, QSocketNotifier::Read);
+    QObject::connect(&stopNotifier, &QSocketNotifier::activated, &app,
+                     [&app]() {
+        char command[32];
+        const ssize_t count = ::read(STDIN_FILENO, command, sizeof(command));
+        if (count <= 0 || QByteArray(command, static_cast<int>(count)).contains("stop"))
+            app.quit();
+    });
+
     QTimer timer;
     timer.setInterval(33);
     QObject::connect(&timer, &QTimer::timeout, &app, [&]() {
