@@ -1497,6 +1497,17 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.8)
 
+                    Text {
+                        font.family: root.themeFontFamily
+                        // Encrypted rooms fail closed: an active call can only
+                        // start after its local LiveKit E2EE key provider is installed.
+                        visible: root.callActive && root.roomEncrypted
+                        text: "🔒"
+                        color: root.themeColor("call.accent", "#B9D8F2")
+                        font.pixelSize: units.gu(2 * root.themeTextScale)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
                     Rectangle {
                         id: displayModeButton
                         width: units.gu(7)
@@ -1516,18 +1527,6 @@ Item {
                                 root.cameraResolutionMenuVisible = false
                             }
                         }
-                    }
-
-                    Text {
-
-                        font.family: root.themeFontFamily
-                        // Encrypted rooms fail closed: an active call can only
-                        // start after its local LiveKit E2EE key provider is installed.
-                        visible: root.callActive && root.roomEncrypted
-                        text: "🔒"
-                        color: (root.themeManager ? root.themeManager.values["call.accent"] : "#B9D8F2")
-                        font.pixelSize: units.gu(2 * root.themeTextScale)
-                        verticalAlignment: Text.AlignVCenter
                     }
 
                     Rectangle {
