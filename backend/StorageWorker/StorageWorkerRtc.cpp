@@ -3955,14 +3955,6 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
             qInfo() << "ASTRO_SCREEN_SHARE_STOP: Mir cleanup completed"
                     << "room:" << roomId
                     << "elapsedMs:" << releaseTimer.elapsed();
-            // Queue surface recovery on the GUI thread only after both Mir
-            // releases have returned. Qt removes queued calls if the worker
-            // is destroyed during application shutdown.
-            QMetaObject::invokeMethod(
-                this,
-                [this]() { emit rtcScreenShareMirCleanupFinished(); },
-                Qt::QueuedConnection
-            );
         }
     );
 
@@ -3972,6 +3964,21 @@ void StorageWorker::releaseRtcScreenShareMirConnection(const QString &roomId)
     m_rtcScreenCast = nullptr;
     m_rtcScreenShareConnection = nullptr;
     releaseThread.detach();
+
+    // Poll completion from the worker's own event loop. The detached thread
+    // never dereferences this QObject, so shutdown cannot leave it with a
+    // dangling StorageWorker pointer.
+    auto *completionPoll = new QTimer(this);
+    completionPoll->setInterval(50);
+    connect(completionPoll, &QTimer::timeout, this,
+            [this, completionPoll, releaseComplete]() {
+        if (!releaseComplete->load(std::memory_order_acquire))
+            return;
+        completionPoll->stop();
+        completionPoll->deleteLater();
+        emit rtcScreenShareMirCleanupFinished();
+    });
+    completionPoll->start();
 
     // This is a watchdog, not cancellation: Mir's synchronous API cannot
     // safely interrupt a release already in progress.
