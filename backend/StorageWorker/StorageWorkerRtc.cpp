@@ -3088,7 +3088,9 @@ void StorageWorker::startRtcScreenShare(
             return;
         }
 
-        m_rtcScreenShareHelperHeaderReady = true;
+        // The helper emits a fresh header on resume. The parser will
+        // resynchronise past any final bytes queued by the previous session.
+        m_rtcScreenShareHelperHeaderReady = false;
         m_rtcScreenShareStartPending = false;
         m_rtcScreenSharePerfWindow.start();
         m_rtcScreenSharePerfFrames = 0;
@@ -3203,6 +3205,22 @@ void StorageWorker::captureRtcScreenShareFrame()
     if (!m_rtcScreenShareHelperHeaderReady) {
         if (m_rtcScreenShareHelperBuffer.size() < 12)
             return;
+        // A paused helper may still have the tail of an old frame queued
+        // in the pipe. Search for the fresh ASCR header sent on resume instead
+        // of interpreting those stale bytes as a frame length.
+        static const char headerMagic[] = {'A', 'S', 'C', 'R'};
+        const int headerOffset = m_rtcScreenShareHelperBuffer.indexOf(
+            QByteArray(headerMagic, sizeof(headerMagic)));
+        if (headerOffset < 0) {
+            if (m_rtcScreenShareHelperBuffer.size() > 3)
+                m_rtcScreenShareHelperBuffer.remove(
+                    0, m_rtcScreenShareHelperBuffer.size() - 3);
+            return;
+        }
+        if (headerOffset > 0)
+            m_rtcScreenShareHelperBuffer.remove(0, headerOffset);
+        if (m_rtcScreenShareHelperBuffer.size() < 12)
+            return;
         const auto *header = reinterpret_cast<const uchar *>(
             m_rtcScreenShareHelperBuffer.constData());
         const quint32 magic = qFromBigEndian<quint32>(header);
@@ -3221,23 +3239,25 @@ void StorageWorker::captureRtcScreenShareFrame()
 
         m_rtcScreenShareWidth = static_cast<int>(width);
         m_rtcScreenShareHeight = static_cast<int>(height);
-        const QByteArray roomBytes = m_rtcScreenShareRoomId.toUtf8();
-        char *publishError = nullptr;
-        const int32_t publishResult = astro_matrix_start_rtc_screenshare(
-            m_matrixClient, roomBytes.constData(), width, height,
-            m_rtcScreenShareIncludeDeviceAudio ? 1 : 0, &publishError);
-        QString error;
-        if (publishError) {
-            error = QString::fromUtf8(publishError);
-            astro_string_free(publishError);
-        }
-        if (publishResult < 0) {
-            if (error.isEmpty())
-                error = QStringLiteral("Could not publish the LiveKit screen-share track");
-            const QString roomId = m_rtcScreenShareRoomId;
-            stopRtcScreenShareCapture(roomId);
-            beginRtcScreenShareUnpublish(roomId, error);
-            return;
+        if (m_rtcScreenShareStartPending) {
+            const QByteArray roomBytes = m_rtcScreenShareRoomId.toUtf8();
+            char *publishError = nullptr;
+            const int32_t publishResult = astro_matrix_start_rtc_screenshare(
+                m_matrixClient, roomBytes.constData(), width, height,
+                m_rtcScreenShareIncludeDeviceAudio ? 1 : 0, &publishError);
+            QString error;
+            if (publishError) {
+                error = QString::fromUtf8(publishError);
+                astro_string_free(publishError);
+            }
+            if (publishResult < 0) {
+                if (error.isEmpty())
+                    error = QStringLiteral("Could not publish the LiveKit screen-share track");
+                const QString roomId = m_rtcScreenShareRoomId;
+                stopRtcScreenShareCapture(roomId);
+                beginRtcScreenShareUnpublish(roomId, error);
+                return;
+            }
         }
         m_rtcScreenShareHelperHeaderReady = true;
         m_rtcScreenSharePerfWindow.start();
