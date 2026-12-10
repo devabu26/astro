@@ -3486,8 +3486,16 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
         m_rtcScreenShareTimer = nullptr;
     }
 
-    releaseRtcScreenShareMirConnection(roomId);
-    // Mir resources are now owned by the background cleanup thread.
+    // TEMPORARY UBUNTU TOUCH WORKAROUND / DIAGNOSTIC:
+    // Keep the Mir connection and screencast alive after Stop. Releasing
+    // either handle appears to make QtUbuntu unexpose the app window, leaving
+    // its scene graph alive but no longer rendering. The worker destructor
+    // still releases these handles during application shutdown. A new share
+    // is intentionally refused while the retained handles exist.
+    qWarning() << "ASTRO_SCREEN_SHARE_STOP: retaining Mir resources until app shutdown"
+               << "room:" << roomId
+               << "screencast:" << (m_rtcScreenCast != nullptr)
+               << "connection:" << (m_rtcScreenShareConnection != nullptr);
     m_rtcScreenShareRoomId.clear();
     m_rtcScreenShareWidth = 0;
     m_rtcScreenShareHeight = 0;
