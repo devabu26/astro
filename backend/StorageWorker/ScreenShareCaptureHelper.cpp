@@ -108,6 +108,9 @@ int main(int argc, char **argv)
         if (request.contains("pause")) {
             timer.stop();
             qInfo() << "ASTRO_SCREEN_SHARE_HELPER: capture paused; Mir handles retained";
+        } else if (request.contains("resume")) {
+            timer.start();
+            qInfo() << "ASTRO_SCREEN_SHARE_HELPER: capture resumed; Mir handles reused";
         } else if (count <= 0 || request.contains("stop")) {
             app.quit();
         }
