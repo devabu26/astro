@@ -3019,10 +3019,10 @@ void StorageWorker::startRtcScreenShare(
             roomId, QStringLiteral("Screen sharing is already running"));
         return;
     }
-    if (m_rtcScreenShareHelper) {
-        emit matrixRtcScreenShareActionFinished(
-            roomId, QStringLiteral("The previous Mir helper is still shutting down"));
-        return;
+    if (m_rtcScreenShareHelper &&
+        m_rtcScreenShareHelper->state() != QProcess::Running) {
+        m_rtcScreenShareHelper->deleteLater();
+        m_rtcScreenShareHelper = nullptr;
     }
 
     // Each accepted start owns a unique generation. Any delayed callbacks
@@ -3061,6 +3061,52 @@ void StorageWorker::startRtcScreenShare(
     m_rtcScreenShareIncludeDeviceAudio = includeDeviceAudio;
     m_rtcScreenShareStopping = false;
     m_rtcScreenShareTimer = new QTimer(this); // active-session marker
+
+    // Reuse the paused helper and its existing Mir screencast. Re-publish the
+    // LiveKit track with the dimensions negotiated by the original helper.
+    if (m_rtcScreenShareHelper &&
+        m_rtcScreenShareHelper->state() == QProcess::Running) {
+        if (m_rtcScreenShareWidth < 2 || m_rtcScreenShareHeight < 2) {
+            failStart(QStringLiteral("The retained Mir helper has no valid capture dimensions"));
+            return;
+        }
+        char *publishError = nullptr;
+        const int32_t publishResult = astro_matrix_start_rtc_screenshare(
+            m_matrixClient, roomIdBytes.constData(),
+            static_cast<uint32_t>(m_rtcScreenShareWidth),
+            static_cast<uint32_t>(m_rtcScreenShareHeight),
+            includeDeviceAudio ? 1 : 0, &publishError);
+        QString error;
+        if (publishError) {
+            error = QString::fromUtf8(publishError);
+            astro_string_free(publishError);
+        }
+        if (publishResult < 0) {
+            if (error.isEmpty())
+                error = QStringLiteral("Could not republish the LiveKit screen-share track");
+            failStart(error);
+            return;
+        }
+
+        m_rtcScreenShareHelperHeaderReady = true;
+        m_rtcScreenShareStartPending = false;
+        m_rtcScreenSharePerfWindow.start();
+        m_rtcScreenSharePerfFrames = 0;
+        m_rtcScreenSharePerfMapUs = 0;
+        m_rtcScreenSharePerfCompareUs = 0;
+        m_rtcScreenSharePerfCopyConvertUs = 0;
+        m_rtcScreenSharePerfSubmitUs = 0;
+
+        const qint64 commandBytes = m_rtcScreenShareHelper->write("resume\\n", 7);
+        if (commandBytes != 7) {
+            failStart(QStringLiteral("Could not resume the retained Mir capture helper"));
+            return;
+        }
+        qInfo() << "ASTRO_SCREEN_SHARE: reused retained Mir helper"
+                << "resolution:" << m_rtcScreenShareWidth << "x" << m_rtcScreenShareHeight
+                << "room:" << roomId;
+        return;
+    }
 
     m_rtcScreenShareHelper = new QProcess(this);
     m_rtcScreenShareHelper->setProcessChannelMode(QProcess::SeparateChannels);
@@ -3362,8 +3408,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
             << "room:" << roomId;
     releaseRtcScreenShareMirConnection(roomId);
     m_rtcScreenShareRoomId.clear();
-    m_rtcScreenShareWidth = 0;
-    m_rtcScreenShareHeight = 0;
+    // Keep the negotiated dimensions with the retained Mir helper so a later
+    // share can republish without creating or releasing another Mir session.
     m_rtcScreenShareLastFrame.clear();
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
