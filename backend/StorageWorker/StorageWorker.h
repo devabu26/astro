@@ -623,6 +623,7 @@ private:
     QProcess *m_rtcScreenShareHelper = nullptr;
     QByteArray m_rtcScreenShareHelperBuffer;
     bool m_rtcScreenShareHelperHeaderReady = false;
+    bool m_rtcScreenShareIncludeDeviceAudio = false;
     bool m_rtcScreenShareStopping = false;
 #endif
     QTimer *m_rtcScreenShareTimer = nullptr;
