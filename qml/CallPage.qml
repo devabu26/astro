@@ -2289,9 +2289,14 @@ Item {
         color: root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530"
         border.color: (root.themeManager ? root.themeManager.values["call.border"] : "#60798C")
         border.width: 1
+        // Centre the picker over the camera control rather than aligning
+        // its left edge with the button. Keep it immediately above the button.
         x: Math.max(0, Math.min(root.width - width,
-                                cameraControl.mapToItem(root, 0, 0).x))
-        y: Math.max(0, cameraControl.mapToItem(root, 0, 0).y - height - units.gu(1))
+                                cameraControl.mapToItem(root,
+                                                       cameraControl.width / 2, 0).x
+                                - width / 2))
+        y: Math.max(0, cameraControl.mapToItem(root, 0, 0).y
+                       - height - units.gu(0.4))
 
         Column {
             anchors.fill: parent
