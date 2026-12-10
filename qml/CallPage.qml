@@ -49,6 +49,8 @@ Item {
     property bool localSpeaking: false
     property bool videoStarted: false
     property bool cameraResolutionMenuVisible: false
+    property bool screenShareAudioGainMenuVisible: false
+    property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
     property int cameraResolutionWidth: 480
     property int cameraResolutionHeight: 640
     property var cameraResolutions: []
@@ -512,6 +514,18 @@ Item {
         }
     }
 
+
+    function toggleScreenShareAudioGainMenu() {
+        screenShareAudioGainMenuVisible = !screenShareAudioGainMenuVisible
+        if (screenShareAudioGainMenuVisible && backend)
+            screenShareAudioGain = backend.rtcScreenShareAudioGain()
+    }
+
+    function setScreenShareAudioGain(gain) {
+        screenShareAudioGain = Math.max(1.0, Math.min(3.0, Number(gain)))
+        if (backend)
+            backend.setRtcScreenShareAudioGain(screenShareAudioGain)
+    }
 
     function toggleCamera() {
         if (!backend || !roomId ||
@@ -2028,6 +2042,7 @@ Item {
 
                     // Share the Ubuntu Touch display
                     Rectangle {
+                        id: screenShareControl
                         width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
@@ -2062,6 +2077,31 @@ Item {
                             enabled: root.callActive &&
                                      root.pendingOperation.length === 0
                             onClicked: root.toggleScreenShare()
+                        }
+
+                        Rectangle {
+                            width: units.gu(2.5)
+                            height: units.gu(2.5)
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            radius: units.gu(0.5)
+                            visible: root.screenShareStarted && root.screenShareAudioRequested
+                            color: root.screenShareAudioGainMenuVisible
+                                   ? root.themeColor("call.control_active", "#52718A")
+                                   : root.themeColor("call.control_idle", "#40596D")
+                            z: 2
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⌃"
+                                color: root.themeColor("text.primary", "white")
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: root.toggleScreenShareAudioGainMenu()
+                            }
                         }
                     }
 
@@ -2383,6 +2423,98 @@ Item {
             }
         }
     }
+    // Live gain control for audio captured from the device playback monitor.
+    Rectangle {
+        id: screenShareAudioGainMenu
+        z: 1001
+        visible: root.screenShareAudioGainMenuVisible &&
+                 root.screenShareStarted && root.screenShareAudioRequested
+        width: units.gu(29)
+        height: units.gu(16)
+        radius: units.gu(1)
+        color: root.themeColor("call.surface_raised", "#172530")
+        border.color: root.themeColor("call.border", "#60798C")
+        border.width: 1
+        x: Math.max(0, Math.min(root.width - width,
+                                screenShareControl.mapToItem(root,
+                                    screenShareControl.width / 2, 0).x - width / 2))
+        y: Math.max(0, screenShareControl.mapToItem(root, 0, 0).y
+                       - height - units.gu(0.4))
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: units.gu(1)
+            spacing: units.gu(0.8)
+
+            Text {
+                width: parent.width
+                text: "Shared device audio"
+                color: root.themeColor("text.primary", "white")
+                font.family: root.themeFontFamily
+                font.bold: true
+                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+            }
+
+            Row {
+                width: parent.width
+                Text {
+                    width: parent.width * 0.65
+                    text: "Outgoing level"
+                    color: root.themeColor("text.secondary", "#b8c8d4")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                }
+                Text {
+                    width: parent.width * 0.35
+                    horizontalAlignment: Text.AlignRight
+                    text: Math.round(root.screenShareAudioGain * 100) + "%"
+                    color: root.themeColor("call.accent", "#B9D8F2")
+                    font.family: root.themeFontFamily
+                    font.bold: true
+                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                }
+            }
+
+            Slider {
+                width: parent.width
+                minimumValue: 1.0
+                maximumValue: 3.0
+                stepSize: 0.05
+                live: true
+                value: root.screenShareAudioGain
+                onValueChanged: root.setScreenShareAudioGain(value)
+            }
+
+            Row {
+                width: parent.width
+                Text {
+                    width: parent.width / 2
+                    text: "100% Normal"
+                    color: root.themeColor("text.secondary", "#b8c8d4")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.1 * root.themeTextScale)
+                }
+                Text {
+                    width: parent.width / 2
+                    text: "300% Boost"
+                    horizontalAlignment: Text.AlignRight
+                    color: root.themeColor("text.secondary", "#b8c8d4")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.1 * root.themeTextScale)
+                }
+            }
+
+            Text {
+                width: parent.width
+                text: "Boosting can cause clipping when the source is already loud."
+                color: root.themeColor("text.secondary", "#b8c8d4")
+                wrapMode: Text.WordWrap
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(1.05 * root.themeTextScale)
+            }
+        }
+    }
+
     // Ask before starting display capture so device playback is never shared implicitly.
     Item {
         anchors.fill: parent
