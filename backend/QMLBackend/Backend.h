@@ -54,6 +54,8 @@ public:
     Q_INVOKABLE void setRtcCameraResolution(int width, int height);
     Q_INVOKABLE qreal rtcMicrophoneGain() const;
     Q_INVOKABLE void setRtcMicrophoneGain(qreal gain);
+    Q_INVOKABLE qreal rtcScreenShareAudioGain() const;
+    Q_INVOKABLE void setRtcScreenShareAudioGain(qreal gain);
     Q_INVOKABLE QStringList rtcMicrophoneDevices() const;
     Q_INVOKABLE QString rtcMicrophoneDevice() const;
     Q_INVOKABLE void setRtcMicrophoneDevice(const QString &deviceName);
@@ -581,6 +583,7 @@ signals:
     void requestStopRtcAudio(const QString &roomId);
     void requestSetRtcAudioMuted(const QString &roomId, bool muted);
     void requestSetRtcMicrophoneGain(qreal gain);
+    void requestSetRtcScreenShareAudioGain(qreal gain);
     void requestSetRtcMicrophoneDevice(const QString &deviceName);
    void requestStartRtcVideo(const QString &roomId, int width, int height);
    void requestStopRtcVideo(const QString &roomId);
