@@ -3056,6 +3056,7 @@ void StorageWorker::startRtcScreenShare(
     m_rtcScreenShareLastFrame.clear();
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = true;
+    m_rtcScreenShareResumePending = false;
     m_rtcScreenShareHelperHeaderReady = false;
     m_rtcScreenShareHelperBuffer.clear();
     m_rtcScreenShareIncludeDeviceAudio = includeDeviceAudio;
@@ -3087,6 +3088,7 @@ void StorageWorker::startRtcScreenShare(
                 return;
             }
             m_rtcScreenShareStartPending = false;
+            m_rtcScreenShareResumePending = true;
         } else {
             // Recover from an earlier interrupted/malformed stream by letting
             // the fresh helper header provide dimensions and publish the track.
@@ -3111,6 +3113,19 @@ void StorageWorker::startRtcScreenShare(
         qInfo() << "ASTRO_SCREEN_SHARE: reused retained Mir helper"
                 << "resolution:" << m_rtcScreenShareWidth << "x" << m_rtcScreenShareHeight
                 << "room:" << roomId;
+        QTimer::singleShot(5000, this, [this, roomId, generation]() {
+            if (generation != m_rtcScreenShareGeneration ||
+                !m_rtcScreenShareResumePending ||
+                m_rtcScreenShareRoomId != roomId)
+                return;
+            qWarning() << "ASTRO_SCREEN_SHARE: retained helper resume timed out"
+                       << "helperState:" << (m_rtcScreenShareHelper
+                           ? static_cast<int>(m_rtcScreenShareHelper->state()) : -1)
+                       << "bufferedBytes:" << m_rtcScreenShareHelperBuffer.size();
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("Retained Mir helper did not deliver a resumed frame within 5 seconds"));
+        });
         return;
     }
 
@@ -3350,8 +3365,10 @@ void StorageWorker::captureRtcScreenShareFrame()
         }
         ++m_rtcScreenSharePerfFrames;
         m_rtcScreenShareLastFrameSent.restart();
-        if (m_rtcScreenShareStartPending) {
+        if (m_rtcScreenShareStartPending ||
+            m_rtcScreenShareResumePending) {
             m_rtcScreenShareStartPending = false;
+            m_rtcScreenShareResumePending = false;
             emit matrixRtcScreenShareActionFinished(
                 m_rtcScreenShareRoomId, QString());
         }
@@ -3970,6 +3987,7 @@ void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId, bool
     m_rtcScreenShareLastFrame.clear();
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = false;
+    m_rtcScreenShareResumePending = false;
 }
 
 
