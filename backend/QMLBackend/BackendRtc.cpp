@@ -276,6 +276,8 @@ void Backend::startRtcScreenShare(
         return;
     }
 
+    // Queue the saved gain before playback-monitor capture starts.
+    emit requestSetRtcScreenShareAudioGain(rtcScreenShareAudioGain());
     emit requestStartRtcScreenShare(roomId, width, height, includeDeviceAudio);
 }
 
@@ -606,6 +608,37 @@ void Backend::setRtcMicrophoneGain(qreal gain)
     }
     emit requestSetRtcMicrophoneGain(gain);
     qInfo() << "ASTRO_MICROPHONE_GAIN: saved outgoing gain" << gain;
+}
+
+qreal Backend::rtcScreenShareAudioGain() const
+{
+    QSettings settings(rtcAudioSettingsFilePath(), QSettings::IniFormat);
+    const qreal gain = settings.value(QStringLiteral("screenShare/audioGain"), 1.0).toReal();
+    return std::isfinite(gain) ? qBound<qreal>(1.0, gain, 3.0) : 1.0;
+}
+
+
+void Backend::setRtcScreenShareAudioGain(qreal gain)
+{
+    if (!std::isfinite(gain))
+        return;
+    gain = qBound<qreal>(1.0, gain, 3.0);
+    const QString settingsPath = rtcAudioSettingsFilePath();
+    if (settingsPath.isEmpty()) {
+        qWarning() << "ASTRO_SCREEN_SHARE_AUDIO: could not locate audio settings";
+        return;
+    }
+
+    QSettings settings(settingsPath, QSettings::IniFormat);
+    settings.setValue(QStringLiteral("screenShare/audioGain"), gain);
+    settings.sync();
+    if (settings.status() != QSettings::NoError) {
+        qWarning() << "ASTRO_SCREEN_SHARE_AUDIO: failed to persist gain" << gain;
+        return;
+    }
+
+    emit requestSetRtcScreenShareAudioGain(gain);
+    qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: saved outgoing gain" << gain;
 }
 
 
