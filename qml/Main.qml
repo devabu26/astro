@@ -48,6 +48,10 @@ MainView {
         "Enter your storage passphrase to continue."
 
     property bool existingStorage: astroBackend.hasExistingStorage()
+    // Keep the login page unloaded while a passwordless startup unlock is
+    // actually in progress. It is loaded immediately if the attempt cannot
+    // start or if storage/session restoration fails.
+    property bool startupUnlockPending: false
     property bool matrixAuthenticated: false
     property bool matrixRestoring: false
     property bool applicationWasBackgrounded: false
@@ -433,8 +437,13 @@ MainView {
         // completion handler: QML permits only one Component.onCompleted
         // assignment per object.
         Qt.callLater(function() {
-            if (!astroBackend.requireStoragePasswordAtStartup)
-                astroBackend.tryAutomaticStorageUnlock()
+            if (!astroBackend.requireStoragePasswordAtStartup
+                && astroBackend.automaticStorageUnlockAvailable
+                && astroBackend.hasExistingStorage()) {
+                root.startupUnlockPending = true
+                if (!astroBackend.tryAutomaticStorageUnlock())
+                    root.startupUnlockPending = false
+            }
         })
     }
 
@@ -475,6 +484,15 @@ MainView {
             root.storageResult = status
             root.existingStorage = astroBackend.hasExistingStorage()
 
+            // A failed automatic unlock must reveal the normal unlock page.
+            // Keep it unloaded for the initial "Opening..." status and while
+            // a successful storage open proceeds into Matrix session restore.
+            if (root.startupUnlockPending
+                && !astroBackend.storageReady
+                && status !== "Opening encrypted storage...") {
+                root.startupUnlockPending = false
+            }
+
             chatPage.storageResult = status
 
             // A failed network room sync has no final rooms response.
@@ -501,6 +519,7 @@ MainView {
         // -----------------------------------------------------
 
         onMatrixRoomCacheLoaded: {
+            root.startupUnlockPending = false
             chatPage.initialRoomPopulationComplete = false
             console.log("ASTRO_STARTUP_CACHE: showing cached rooms while restoring Matrix")
             root.showingSettings = false
@@ -519,6 +538,7 @@ MainView {
         // -----------------------------------------------------
 
         onMatrixSessionRestored: {
+            root.startupUnlockPending = false
             root.matrixRestoring = false
             root.showingSettings = false
             root.showingCallPage = false
@@ -547,6 +567,7 @@ MainView {
         // -----------------------------------------------------
 
         onMatrixLoginSucceeded: {
+            root.startupUnlockPending = false
             console.log(
                 "ASTRO: Matrix login success signal received"
             )
@@ -836,22 +857,27 @@ MainView {
         // Login page
         // =====================================================
 
-        LoginPage {
-            id: loginPage
-
+        Loader {
+            id: loginPageLoader
             anchors.fill: parent
-            anchors.leftMargin: root.sideBannerDisplay === "login-page"
-                ? units.gu(root.sideBannerWidth) : 0
-            anchors.rightMargin: root.sideBannerDisplay === "login-page"
-                ? units.gu(root.sideBannerWidth) : 0
+            active: !root.matrixAuthenticated && !root.startupUnlockPending
+            visible: active
 
-            backend: astroBackend
-            themeManager: astroThemeManager
-            loginAnimationsEnabled: loginAnimationPreferences.loginAnimationsEnabled
-            existingStorage: root.existingStorage
-            storageResult: root.storageResult
+            sourceComponent: Component {
+                LoginPage {
+                    anchors.fill: parent
+                    anchors.leftMargin: root.sideBannerDisplay === "login-page"
+                        ? units.gu(root.sideBannerWidth) : 0
+                    anchors.rightMargin: root.sideBannerDisplay === "login-page"
+                        ? units.gu(root.sideBannerWidth) : 0
 
-            visible: !root.matrixAuthenticated
+                    backend: astroBackend
+                    themeManager: astroThemeManager
+                    loginAnimationsEnabled: loginAnimationPreferences.loginAnimationsEnabled
+                    existingStorage: root.existingStorage
+                    storageResult: root.storageResult
+                }
+            }
         }
 
         // =====================================================
