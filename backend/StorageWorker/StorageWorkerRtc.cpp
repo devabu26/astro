@@ -39,6 +39,10 @@
 #include <QThread>
 #include <QVector>
 #include <QSharedPointer>
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QProcess>
+#include <QtEndian>
 #include <limits>
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <unistd.h>
@@ -3065,186 +3069,69 @@ void StorageWorker::startRtcScreenShare(
         }
     }
 
-    // Lomiri exposes the app-facing Mir socket under the user's runtime
-    // directory. The system socket at /run/mir_socket is not accessible to
-    // confined applications.
-    const QByteArray mirSocketPath = QStringLiteral("/run/user/%1/mir_socket")
-        .arg(static_cast<qulonglong>(getuid())).toLocal8Bit();
-    QThread *currentThread = QThread::currentThread();
-    qInfo() << "ASTRO_SCREEN_SHARE: connecting to Mir"
-            << "socket:" << mirSocketPath
-            << "threadName:" << currentThread->objectName()
-            << "threadId:" << quintptr(QThread::currentThreadId());
-    // Give each screen-share session its own Mir connection. Releasing this
-    // connection after its screencast keeps teardown isolated from other
-    // Astro or Lomiri client connections.
-    m_rtcScreenShareConnection = mir_connect_sync(
-        mirSocketPath.constData(), "Astro Screen Share");
-    const bool mirConnectionValid =
-        m_rtcScreenShareConnection &&
-        mir_connection_is_valid(m_rtcScreenShareConnection);
-    qInfo() << "ASTRO_SCREEN_SHARE: Mir connect returned"
-            << "connection:" << static_cast<const void *>(m_rtcScreenShareConnection)
-            << "valid:" << mirConnectionValid;
-    if (!mirConnectionValid) {
-        const QString message = m_rtcScreenShareConnection
-            ? QString::fromLocal8Bit(mir_connection_get_error_message(m_rtcScreenShareConnection))
-            : QStringLiteral("Could not connect to the Mir display server");
-        qWarning() << "ASTRO_SCREEN_SHARE: Mir connection failed"
-                   << "error:" << message;
-        failStart(message.isEmpty()
-            ? QStringLiteral("Could not connect to the Mir display server") : message);
-        return;
-    }
-
-    MirDisplayConfig *displayConfig =
-        mir_connection_create_display_configuration(m_rtcScreenShareConnection);
-    if (!displayConfig || mir_display_config_get_num_outputs(displayConfig) == 0) {
-        if (displayConfig) mir_display_config_release(displayConfig);
-        failStart(QStringLiteral("Mir did not report an active display"));
-        return;
-    }
-    const MirOutput *output = mir_display_config_get_output(displayConfig, 0);
-    const MirOutputMode *mode = output ? mir_output_get_current_mode(output) : nullptr;
-    if (!output || !mode) {
-        mir_display_config_release(displayConfig);
-        failStart(QStringLiteral("Could not determine the active display size"));
-        return;
-    }
-    const MirRectangle captureRegion{
-        mir_output_get_position_x(output),
-        mir_output_get_position_y(output),
-        static_cast<unsigned int>(mir_output_mode_get_width(mode)),
-        static_cast<unsigned int>(mir_output_mode_get_height(mode))
-    };
-    mir_display_config_release(displayConfig);
-
-    const int displayWidth = static_cast<int>(captureRegion.width);
-    const int displayHeight = static_cast<int>(captureRegion.height);
-    if (displayWidth < 2 || displayHeight < 2 ||
-        (displayWidth & 1) || (displayHeight & 1)) {
-        failStart(QStringLiteral("Mir reported unsupported display dimensions"));
-        return;
-    }
-
-    // Keep text readable while reducing the CPU-bound conversion workload:
-    // cap the long edge at 1280 pixels and the frame at roughly 0.9 megapixels.
-    const double displayPixels =
-        static_cast<double>(displayWidth) * displayHeight;
-    const double scale = std::min(
-        1.0,
-        std::min(
-            1280.0 / std::max(displayWidth, displayHeight),
-            std::sqrt(921600.0 / displayPixels)
-        )
-    );
-    width = std::max(2, static_cast<int>(displayWidth * scale) & ~1);
-    height = std::max(2, static_cast<int>(displayHeight * scale) & ~1);
-
-    qInfo() << "ASTRO_SCREEN_SHARE: selected capture resolution"
-            << width << "x" << height
-            << "from display" << displayWidth << "x" << displayHeight
-            << "caller hint" << "480x854";
-
-    qInfo() << "ASTRO_SCREEN_SHARE: publishing LiveKit screen-share track";
-    char *publishError = nullptr;
-    const int32_t publishResult = astro_matrix_start_rtc_screenshare(
-        m_matrixClient, roomIdBytes.constData(),
-        static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-        includeDeviceAudio ? 1 : 0, &publishError);
-    QString publishErrorMessage;
-    if (publishError) {
-        publishErrorMessage = QString::fromUtf8(publishError);
-        astro_string_free(publishError);
-    }
-    if (publishResult < 0) {
-        if (publishErrorMessage.isEmpty())
-            publishErrorMessage = QStringLiteral("Could not publish LiveKit screen-share track");
-        failStart(publishErrorMessage);
-        return;
-    }
-
-    const MirPixelFormat pixelFormat = mir_pixel_format_abgr_8888;
-    MirScreencastSpec *spec = mir_create_screencast_spec(m_rtcScreenShareConnection);
-    if (!spec) {
-        failStart(QStringLiteral("Could not create a Mir screencast specification"));
-        return;
-    }
-    mir_screencast_spec_set_width(spec, static_cast<unsigned int>(width));
-    mir_screencast_spec_set_height(spec, static_cast<unsigned int>(height));
-    mir_screencast_spec_set_pixel_format(spec, pixelFormat);
-    mir_screencast_spec_set_capture_region(spec, &captureRegion);
-    // Keep Mir's server-allocated screencast buffers. The CPU-only buffers
-    // from mir_connection_allocate_buffer_sync() cannot be used as GL targets.
-    m_rtcScreenCast = mir_screencast_create_sync(spec);
-    mir_screencast_spec_release(spec);
-    if (!mir_screencast_is_valid(m_rtcScreenCast)) {
-        const QString message = m_rtcScreenCast
-            ? QString::fromLocal8Bit(mir_screencast_get_error_message(m_rtcScreenCast))
-            : QStringLiteral("Mir rejected the screen-capture request");
-        failStart(message.isEmpty()
-            ? QStringLiteral("Mir rejected the screen-capture request") : message);
-        return;
-    }
-
-    // Use the screencast's server-allocated buffer stream, as mirscreencast
-    // does. These buffers support the compositor's GL render-target path.
-    m_rtcScreenShareStream = mir_screencast_get_buffer_stream(m_rtcScreenCast);
-    if (!m_rtcScreenShareStream ||
-        !mir_buffer_stream_is_valid(m_rtcScreenShareStream)) {
-        const QString message = m_rtcScreenShareStream
-            ? QString::fromLocal8Bit(
-                mir_buffer_stream_get_error_message(m_rtcScreenShareStream))
-            : QStringLiteral("Mir did not provide a screencast buffer stream");
-        failStart(message.isEmpty()
-            ? QStringLiteral("Could not obtain a Mir screencast buffer stream")
-            : message);
-        return;
-    }
-    qInfo() << "ASTRO_SCREEN_SHARE: Mir screencast buffer stream ready";
-
+    // Start the isolated capture process. It alone connects to Mir and owns
+    // the screencast; this worker only consumes its framed stdout stream.
     m_rtcScreenShareRoomId = roomId;
-    m_rtcScreenShareWidth = width;
-    m_rtcScreenShareHeight = height;
     m_rtcScreenShareLastFrame.clear();
     m_rtcScreenShareLastFrameSent.invalidate();
     m_rtcScreenShareStartPending = true;
-    m_rtcScreenSharePerfWindow.start();
-    m_rtcScreenSharePerfFrames = 0;
-    m_rtcScreenSharePerfMapUs = 0;
-    m_rtcScreenSharePerfCompareUs = 0;
-    m_rtcScreenSharePerfCopyConvertUs = 0;
-    m_rtcScreenSharePerfSubmitUs = 0;
-    m_rtcScreenShareTimer = new QTimer(this);
-    m_rtcScreenShareTimer->setInterval(33);
-    connect(m_rtcScreenShareTimer, &QTimer::timeout,
-            this, [this, generation]() {
-        if (generation != m_rtcScreenShareGeneration)
-            return;
-        captureRtcScreenShareFrame();
-    });
+    m_rtcScreenShareHelperHeaderReady = false;
+    m_rtcScreenShareHelperBuffer.clear();
+    m_rtcScreenShareIncludeDeviceAudio = includeDeviceAudio;
+    m_rtcScreenShareStopping = false;
+    m_rtcScreenShareTimer = new QTimer(this); // active-session marker
     m_rtcScreenShareTimer->start();
-    QTimer::singleShot(0, this, [this, generation]() {
-        if (generation != m_rtcScreenShareGeneration)
-            return;
-        captureRtcScreenShareFrame();
+
+    m_rtcScreenShareHelper = new QProcess(this);
+    m_rtcScreenShareHelper->setProcessChannelMode(QProcess::SeparateChannels);
+    connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardOutput,
+            this, &StorageWorker::captureRtcScreenShareFrame);
+    connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardError,
+            this, [this]() {
+        const QByteArray diagnostic = m_rtcScreenShareHelper
+            ? m_rtcScreenShareHelper->readAllStandardError() : QByteArray();
+        if (!diagnostic.isEmpty())
+            qInfo().noquote() << "ASTRO_SCREEN_SHARE_HELPER:" << QString::fromLocal8Bit(diagnostic).trimmed();
     });
+    connect(m_rtcScreenShareHelper,
+            QOverload<int, QProcess::ExitStatus>::of(&QProcess::finished),
+            this, [this, roomId](int exitCode, QProcess::ExitStatus status) {
+        QProcess *finished = m_rtcScreenShareHelper;
+        m_rtcScreenShareHelper = nullptr;
+        if (finished)
+            finished->deleteLater();
+        qInfo() << "ASTRO_SCREEN_SHARE_HELPER: exited"
+                << "code:" << exitCode << "status:" << status;
+        if (m_rtcScreenShareStopping) {
+            m_rtcScreenShareStopping = false;
+            emit rtcScreenShareMirCleanupFinished();
+            return;
+        }
+        if (m_rtcScreenShareRoomId == roomId) {
+            stopRtcScreenShareCapture(roomId);
+            beginRtcScreenShareUnpublish(
+                roomId, QStringLiteral("The isolated Mir screen-capture process exited"));
+        }
+    });
+    QString helperPath = QStringLiteral(
+        "/opt/click.ubuntu.com/astro.madabu/current/astro-screenshare-helper");
+    if (!QFileInfo::exists(helperPath))
+        helperPath = QCoreApplication::applicationDirPath() +
+            QStringLiteral("/astro-screenshare-helper");
+    qInfo() << "ASTRO_SCREEN_SHARE: launching isolated Mir helper" << helperPath;
+    m_rtcScreenShareHelper->start(helperPath, QStringList());
+
     QTimer::singleShot(5000, this, [this, roomId, generation]() {
         if (generation != m_rtcScreenShareGeneration ||
             !m_rtcScreenShareStartPending ||
             m_rtcScreenShareRoomId != roomId)
             return;
-
-        qWarning() << "ASTRO_SCREEN_SHARE: capture startup timed out"
-                   << "generation:" << generation
-                   << "room:" << roomId;
-        stopRtcScreenShareCapture();
+        qWarning() << "ASTRO_SCREEN_SHARE: helper startup timed out";
+        stopRtcScreenShareCapture(roomId);
         beginRtcScreenShareUnpublish(
-            roomId,
-            QStringLiteral("Mir connected, but no screen frame was delivered within 5 seconds")
-        );
+            roomId, QStringLiteral("Mir helper did not deliver a screen frame within 5 seconds"));
     });
-    qInfo() << "In-process Mir screen capture started:" << width << "x" << height;
+    qInfo() << "ASTRO_SCREEN_SHARE: isolated Mir helper startup requested";
 }
 
 #else
