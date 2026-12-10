@@ -640,6 +640,7 @@ private:
     int m_rtcScreenShareWidth = 0;
     int m_rtcScreenShareHeight = 0;
     bool m_rtcScreenShareStartPending = false;
+    bool m_rtcScreenShareResumePending = false;
     // Invalidates queued timer/timeout callbacks from an older capture session.
     quint64 m_rtcScreenShareGeneration = 0;
     QByteArray m_rtcScreenShareLastFrame;
