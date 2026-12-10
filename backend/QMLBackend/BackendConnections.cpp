@@ -42,12 +42,67 @@
 #include <QQuickWindow>
 #include <QPlatformSurfaceEvent>
 #include <QPointer>
+#include <QBackingStore>
+#include <QPainter>
+#include <QPixmap>
+#include <QRegion>
 #include <atomic>
 #include <chrono>
 #include <thread>
 
 
 
+
+// A short-lived raster window that holds the last rendered frame while
+// QtUbuntu recreates the application's native surface.
+class AstroWindowSnapshotCover final : public QWindow
+{
+public:
+    AstroWindowSnapshotCover(QWindow *parentWindow, const QPixmap &snapshot)
+        : m_snapshot(snapshot)
+    {
+        setSurfaceType(QWindow::RasterSurface);
+        setFlags(Qt::Tool | Qt::FramelessWindowHint |
+                 Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus);
+        setTransientParent(parentWindow);
+        setScreen(parentWindow->screen());
+        setGeometry(parentWindow->geometry());
+        m_backingStore = new QBackingStore(this);
+    }
+
+protected:
+    bool event(QEvent *event) override
+    {
+        const bool handled = QWindow::event(event);
+        if (event->type() == QEvent::Expose ||
+            event->type() == QEvent::Resize) {
+            if (isExposed())
+                paintSnapshot();
+        }
+        return handled;
+    }
+
+private:
+    void paintSnapshot()
+    {
+        if (!m_backingStore || !isExposed() || m_snapshot.isNull())
+            return;
+
+        const QSize pixelSize = size() * devicePixelRatio();
+        m_backingStore->resize(pixelSize);
+        const QRegion region(QRect(QPoint(0, 0), pixelSize));
+        m_backingStore->beginPaint(region);
+        QPainter painter(m_backingStore->paintDevice());
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, false);
+        painter.drawPixmap(QRect(QPoint(0, 0), pixelSize), m_snapshot);
+        painter.end();
+        m_backingStore->endPaint();
+        m_backingStore->flush(region, this);
+    }
+
+    QPixmap m_snapshot;
+    QBackingStore *m_backingStore = nullptr;
+};
 
 // Temporary diagnostics for the Ubuntu Touch screen-share rendering issue.
 // Monitor every QQuickWindow independently: call UI may use a different window.
@@ -406,8 +461,9 @@ Backend::Backend(QObject *parent)
     // surface remains GUI-thread-owned, as required by Qt.
     m_storageWorker->moveToThread(m_storageThread);
 
-    // A completed Mir teardown can unexpose QtUbuntu's native window.
-    // Recreate the visible Quick window surface from the GUI thread.
+    // Hold the last frame in a separate raster surface while the main
+    // QtQuick surface is recreated. This is best-effort: some Ubuntu Touch
+    // platform-plugin versions may not expose secondary top-level windows.
     connect(
         m_storageWorker,
         &StorageWorker::rtcScreenShareMirCleanupFinished,
@@ -431,22 +487,72 @@ Backend::Backend(QObject *parent)
             }
 
             QPointer<QQuickWindow> guardedWindow(window);
-            qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating visible window surface"
-                       << "window:" << static_cast<const void *>(window)
-                       << "exposedBefore:" << window->isExposed();
+            const QImage capturedFrame = window->grabWindow();
+            if (capturedFrame.isNull()) {
+                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: snapshot capture failed; using plain refresh";
+            }
 
-            // Briefly hide/show the existing window to force QtUbuntu/Mir to
-            // rebuild its platform surface. Keep the interval short.
-            window->setVisible(false);
-            QTimer::singleShot(150, this, [guardedWindow]() {
-                if (!guardedWindow)
+            QPointer<AstroWindowSnapshotCover> cover;
+            if (!capturedFrame.isNull()) {
+                auto *snapshotCover = new AstroWindowSnapshotCover(
+                    window, QPixmap::fromImage(capturedFrame)
+                );
+                cover = snapshotCover;
+                snapshotCover->show();
+                snapshotCover->raise();
+                snapshotCover->requestUpdate();
+                qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: snapshot cover shown"
+                        << "exposed:" << snapshotCover->isExposed()
+                        << "size:" << snapshotCover->size();
+            }
+
+            auto refreshWindow = [this, guardedWindow, cover]() {
+                if (!guardedWindow) {
+                    if (cover) {
+                        cover->hide();
+                        cover->deleteLater();
+                    }
                     return;
-                guardedWindow->setVisible(true);
-                guardedWindow->requestUpdate();
-                guardedWindow->update();
-                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: window shown again"
-                           << "exposed:" << guardedWindow->isExposed();
-            });
+                }
+
+                QPointer<QQuickWindow> windowGuard = guardedWindow;
+                auto finishRefresh = [cover]() {
+                    if (cover) {
+                        cover->hide();
+                        cover->deleteLater();
+                    }
+                    qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: snapshot cover removed";
+                };
+
+                connect(windowGuard, &QQuickWindow::frameSwapped,
+                        this, finishRefresh, Qt::SingleShotConnection);
+
+                qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating window under snapshot"
+                           << "window:" << static_cast<const void *>(windowGuard.data())
+                           << "exposedBefore:" << windowGuard->isExposed();
+                windowGuard->setVisible(false);
+                QTimer::singleShot(150, this, [windowGuard, cover, finishRefresh]() {
+                    if (!windowGuard) {
+                        if (cover) {
+                            cover->hide();
+                            cover->deleteLater();
+                        }
+                        return;
+                    }
+                    windowGuard->setVisible(true);
+                    windowGuard->requestUpdate();
+                    windowGuard->update();
+                    qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: window shown under snapshot"
+                            << "exposed:" << windowGuard->isExposed();
+                    // Never leave a stale cover indefinitely if the platform
+                    // fails to deliver frameSwapped after re-exposure.
+                    QTimer::singleShot(2000, windowGuard, finishRefresh);
+                });
+            };
+
+            // Give the independent raster surface a chance to become visible
+            // before hiding the main window.
+            QTimer::singleShot(60, this, refreshWindow);
         },
         Qt::QueuedConnection
     );
