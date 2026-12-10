@@ -52,6 +52,7 @@ MainView {
     // actually in progress. It is loaded immediately if the attempt cannot
     // start or if storage/session restoration fails.
     property bool startupUnlockPending: false
+    property bool startupRoutingDecided: false
     property bool matrixAuthenticated: false
     property bool matrixRestoring: false
     property bool applicationWasBackgrounded: false
@@ -444,6 +445,8 @@ MainView {
                 if (!astroBackend.tryAutomaticStorageUnlock())
                     root.startupUnlockPending = false
             }
+            // Do not instantiate LoginPage until this startup decision is made.
+            root.startupRoutingDecided = true
         })
     }
 
@@ -860,7 +863,9 @@ MainView {
         Loader {
             id: loginPageLoader
             anchors.fill: parent
-            active: !root.matrixAuthenticated && !root.startupUnlockPending
+            active: root.startupRoutingDecided
+                    && !root.matrixAuthenticated
+                    && !root.startupUnlockPending
             visible: active
 
             sourceComponent: Component {
