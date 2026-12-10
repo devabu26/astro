@@ -101,7 +101,7 @@ int main(int argc, char **argv)
     // screencast and connection. "stop" is reserved for final process cleanup.
     QSocketNotifier stopNotifier(STDIN_FILENO, QSocketNotifier::Read);
     QObject::connect(&stopNotifier, &QSocketNotifier::activated, &app,
-                     [&app, &timer]() {
+                     [&app, &timer, &header]() {
         char command[32] = {};
         const ssize_t count = ::read(STDIN_FILENO, command, sizeof(command));
         const QByteArray request(command, static_cast<int>(count > 0 ? count : 0));
@@ -109,6 +109,11 @@ int main(int argc, char **argv)
             timer.stop();
             qInfo() << "ASTRO_SCREEN_SHARE_HELPER: capture paused; Mir handles retained";
         } else if (request.contains("resume")) {
+            if (!writeAll(header, sizeof(header))) {
+                qWarning() << "ASTRO_SCREEN_SHARE_HELPER: could not write resume header";
+                app.quit();
+                return;
+            }
             timer.start();
             qInfo() << "ASTRO_SCREEN_SHARE_HELPER: capture resumed; Mir handles reused";
         } else if (count <= 0 || request.contains("stop")) {
