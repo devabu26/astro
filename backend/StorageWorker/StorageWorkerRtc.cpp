@@ -3066,32 +3066,36 @@ void StorageWorker::startRtcScreenShare(
     // LiveKit track with the dimensions negotiated by the original helper.
     if (m_rtcScreenShareHelper &&
         m_rtcScreenShareHelper->state() == QProcess::Running) {
-        if (m_rtcScreenShareWidth < 2 || m_rtcScreenShareHeight < 2) {
-            failStart(QStringLiteral("The retained Mir helper has no valid capture dimensions"));
-            return;
-        }
-        char *publishError = nullptr;
-        const int32_t publishResult = astro_matrix_start_rtc_screenshare(
-            m_matrixClient, roomIdBytes.constData(),
-            static_cast<uint32_t>(m_rtcScreenShareWidth),
-            static_cast<uint32_t>(m_rtcScreenShareHeight),
-            includeDeviceAudio ? 1 : 0, &publishError);
-        QString error;
-        if (publishError) {
-            error = QString::fromUtf8(publishError);
-            astro_string_free(publishError);
-        }
-        if (publishResult < 0) {
-            if (error.isEmpty())
-                error = QStringLiteral("Could not republish the LiveKit screen-share track");
-            failStart(error);
-            return;
+        const bool retainedDimensionsValid =
+            m_rtcScreenShareWidth >= 2 && m_rtcScreenShareHeight >= 2;
+        if (retainedDimensionsValid) {
+            char *publishError = nullptr;
+            const int32_t publishResult = astro_matrix_start_rtc_screenshare(
+                m_matrixClient, roomIdBytes.constData(),
+                static_cast<uint32_t>(m_rtcScreenShareWidth),
+                static_cast<uint32_t>(m_rtcScreenShareHeight),
+                includeDeviceAudio ? 1 : 0, &publishError);
+            QString error;
+            if (publishError) {
+                error = QString::fromUtf8(publishError);
+                astro_string_free(publishError);
+            }
+            if (publishResult < 0) {
+                if (error.isEmpty())
+                    error = QStringLiteral("Could not republish the LiveKit screen-share track");
+                failStart(error);
+                return;
+            }
+            m_rtcScreenShareStartPending = false;
+        } else {
+            // Recover from an earlier interrupted/malformed stream by letting
+            // the fresh helper header provide dimensions and publish the track.
+            qWarning() << "ASTRO_SCREEN_SHARE: retained dimensions unavailable; renegotiating from helper header";
         }
 
         // The helper emits a fresh header on resume. The parser will
         // resynchronise past any final bytes queued by the previous session.
         m_rtcScreenShareHelperHeaderReady = false;
-        m_rtcScreenShareStartPending = false;
         m_rtcScreenSharePerfWindow.start();
         m_rtcScreenSharePerfFrames = 0;
         m_rtcScreenSharePerfMapUs = 0;
