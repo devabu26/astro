@@ -528,9 +528,6 @@ Backend::Backend(QObject *parent)
                     qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: snapshot cover removed";
                 };
 
-                connect(windowGuard, &QQuickWindow::frameSwapped,
-                        this, finishRefresh);
-
                 qWarning() << "ASTRO_SCREEN_SHARE_RECOVERY: recreating window under snapshot"
                            << "window:" << static_cast<const void *>(windowGuard.data())
                            << "exposedBefore:" << windowGuard->isExposed();
@@ -546,6 +543,8 @@ Backend::Backend(QObject *parent)
                     windowGuard->setVisible(true);
                     windowGuard->requestUpdate();
                     windowGuard->update();
+                    connect(windowGuard, &QQuickWindow::frameSwapped,
+                            this, finishRefresh);
                     qInfo() << "ASTRO_SCREEN_SHARE_RECOVERY: window shown under snapshot"
                             << "exposed:" << windowGuard->isExposed();
                     // Never leave a stale cover indefinitely if the platform
