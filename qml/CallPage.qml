@@ -1498,6 +1498,7 @@ Item {
                     spacing: units.gu(0.8)
 
                     Rectangle {
+                        id: displayModeButton
                         width: units.gu(7)
                         height: units.gu(5)
                         radius: units.gu(0.8)
@@ -2193,6 +2194,16 @@ Item {
         visible: root.displayModeMenuVisible
         propagateComposedEvents: true
         onClicked: {
+            // The Display button sits beneath this outside-tap layer. Let its
+            // own MouseArea receive the tap so it can toggle the menu closed;
+            // otherwise this handler closes it first and the button reopens it.
+            var buttonPoint = displayModeButton.mapFromItem(root, mouse.x, mouse.y)
+            if (buttonPoint.x >= 0 && buttonPoint.y >= 0 &&
+                    buttonPoint.x < displayModeButton.width &&
+                    buttonPoint.y < displayModeButton.height) {
+                mouse.accepted = false
+                return
+            }
             root.displayModeMenuVisible = false
             mouse.accepted = false
         }
