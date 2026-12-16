@@ -1664,6 +1664,13 @@ Item {
                             asynchronous: true
                             cache: true
                             visible: status === Image.Ready
+
+                            // Apply grayscale as an item layer effect so the
+                            // circular parent remains responsible for clipping.
+                            layer.enabled: !root.remoteAnswered
+                            layer.effect: Desaturate {
+                                desaturation: 1.0
+                            }
                         }
                     }
                 }
