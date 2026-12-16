@@ -387,7 +387,6 @@ function roomDataForModel(room) {
 
     return {
         name: roomName,
-        topic: String(room.topic || ""),
         preview: preview,
         avatar: roomName.length > 0
                 ? roomName.charAt(0).toUpperCase() : "#",
