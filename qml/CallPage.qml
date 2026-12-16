@@ -1594,7 +1594,10 @@ Item {
                         border.color: "#299BFF"
                         opacity: 0
                         scale: 1.0
-                        visible: root.directCall && !root.incomingCall &&\n                                 (root.pendingOperation === "join" ||\n                                  root.pendingOperation === "start" || root.callActive) &&\n                                 !root.remoteAnswered
+                        visible: root.directCall && !root.incomingCall &&
+                                 (root.pendingOperation === "join" ||
+                                  root.pendingOperation === "start" || root.callActive) &&
+                                 !root.remoteAnswered
 
                         SequentialAnimation {
                             running: outgoingCallPulse.visible
