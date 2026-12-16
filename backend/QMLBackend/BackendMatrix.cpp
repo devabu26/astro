@@ -401,6 +401,14 @@ void Backend::requestRoomTimeline(const QString &roomId)
     emit requestFetchRoomTimeline(roomId);
 }
 
+void Backend::releaseRoomTimeline(const QString &roomId)
+{
+    if (!m_storageReady || roomId.trimmed().isEmpty())
+        return;
+
+    emit requestReleaseRoomTimeline(roomId.trimmed());
+}
+
 // Explicitly purge and reload one room's Matrix SDK event cache.
 
 void Backend::requestRefreshRoomTimeline(const QString &roomId)
