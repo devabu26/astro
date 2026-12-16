@@ -83,6 +83,19 @@ Item {
         root.rtcTimelineEventsByRoom = updated
     }
 
+    function rtcParticipantMap(memberships) {
+        var result = ({})
+        for (var memberIndex = 0;
+             memberIndex < memberships.length;
+             memberIndex++) {
+            var member = memberships[memberIndex]
+            var sender = String(member.sender || "")
+            if (sender && !result[sender])
+                result[sender] = String(member.display_name || sender)
+        }
+        return result
+    }
+
     // LiveKit audio state and participants, indexed by room ID.
     property var rtcAudioStatesByRoom: ({})
 
@@ -695,38 +708,20 @@ function loadRooms(json, finished) {
                         var baselineEstablished =
                             root.rtcMembershipBaselineRooms[item.room_id] === true
 
-                        function participantMap(memberships) {
-                            var result = ({})
-                            for (var memberIndex = 0;
-                                 memberIndex < memberships.length;
-                                 memberIndex++) {
-                                var member = memberships[memberIndex]
-                                var sender = String(member.sender || "")
-                                if (sender && !result[sender]) {
-                                    result[sender] = String(
-                                        member.display_name || sender
-                                    )
-                                }
-                            }
-                            return result
-                        }
-
                         if (baselineEstablished) {
                             var previousParticipants =
-                                participantMap(previousMemberships)
+                                root.rtcParticipantMap(previousMemberships)
                             var currentParticipants =
-                                participantMap(currentMemberships)
+                                root.rtcParticipantMap(currentMemberships)
                             var previousSenders = Object.keys(previousParticipants)
                             var currentSenders = Object.keys(currentParticipants)
 
                             if (previousSenders.length === 0 &&
                                     currentSenders.length > 0) {
-                                var starter = currentSenders[0]
                                 root.recordRtcTimelineEvent(
-                                    item.room_id, "started",
-                                    currentParticipants[starter] + " started a call"
+                                    item.room_id, "started", "Call started"
                                 )
-                                for (var joinIndex = 1;
+                                for (var joinIndex = 0;
                                      joinIndex < currentSenders.length;
                                      joinIndex++) {
                                     var joiningSender = currentSenders[joinIndex]
