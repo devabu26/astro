@@ -1594,7 +1594,7 @@ Item {
                         border.color: "#299BFF"
                         opacity: 0
                         scale: 1.0
-                        visible: root.directCall && !root.remoteAnswered
+                        visible: root.directCall && !root.incomingCall &&\n                                 (root.pendingOperation === "join" ||\n                                  root.pendingOperation === "start" || root.callActive) &&\n                                 !root.remoteAnswered
 
                         SequentialAnimation {
                             running: outgoingCallPulse.visible
@@ -1641,7 +1641,7 @@ Item {
                         font.family: root.themeFontFamily
                         font.pixelSize: units.gu(6 * root.themeTextScale)
                         font.bold: true
-                        visible: !callPeerAvatarMask.visible
+                        visible: callPeerAvatarImage.status !== Image.Ready
                     }
 
                     Image {
@@ -1651,20 +1651,16 @@ Item {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
-                    }
-
-                    OpacityMask {
-                        id: callPeerAvatarMask
-                        anchors.fill: parent
-                        source: callPeerAvatarImage
-                        maskSource: Rectangle {
-                            width: callPeerAvatarMask.width
-                            height: callPeerAvatarMask.height
-                            radius: width / 2
-                            color: "white"
+                        layer.enabled: true
+                        layer.effect: OpacityMask {
+                            id: callPeerAvatarMask
+                            maskSource: Rectangle {
+                                width: callPeerAvatarImage.width
+                                height: callPeerAvatarImage.height
+                                radius: width / 2
+                                color: "white"
+                            }
                         }
-                        cached: true
-                        visible: callPeerAvatarImage.status === Image.Ready
                     }
 
                     // Keep the contact recognisable but visibly unavailable
@@ -1673,9 +1669,9 @@ Item {
                     // grey circle over the masked avatar.
                     Desaturate {
                         anchors.fill: parent
-                        source: callPeerAvatarMask
+                        source: callPeerAvatarImage
                         desaturation: 1.0
-                        visible: !root.remoteAnswered && callPeerAvatarMask.visible
+                        visible: !root.remoteAnswered && callPeerAvatarImage.status === Image.Ready
                     }
                 }
 
@@ -1869,7 +1865,7 @@ Item {
                                     color: root.themeColor("text.primary", "white")
                                     font.pixelSize: parent.parent.avatarSize * 0.38
                                     font.bold: true
-                                    visible: !participantAvatarMask.visible
+                                    visible: participantAvatarImage.status !== Image.Ready
                                 }
 
                                 Image {
@@ -1880,20 +1876,15 @@ Item {
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     cache: true
-                                }
-
-                                OpacityMask {
-                                    id: participantAvatarMask
-                                    anchors.fill: parent
-                                    source: participantAvatarImage
-                                    maskSource: Rectangle {
-                                        width: participantAvatarMask.width
-                                        height: participantAvatarMask.height
-                                        radius: width / 2
-                                        color: root.themeColor("text.primary", "white")
+                                    layer.enabled: true
+                                    layer.effect: OpacityMask {
+                                        maskSource: Rectangle {
+                                            width: participantAvatarImage.width
+                                            height: participantAvatarImage.height
+                                            radius: width / 2
+                                            color: "white"
+                                        }
                                     }
-                                    cached: true
-                                    visible: participantAvatarImage.status === Image.Ready
                                 }
                             }
 
