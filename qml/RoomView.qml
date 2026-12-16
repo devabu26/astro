@@ -505,6 +505,7 @@ Item {
     property bool roomSearchVisible: false
     property string roomSearchQuery: ""
     property var roomSearchResults: []
+    property int roomSearchCurrentIndex: -1
     property var roomSearchScannedEventIds: ({})
     property bool roomSearchScanning: false
     property string roomSearchStatus: ""
@@ -512,6 +513,7 @@ Item {
     function clearRoomSearch() {
         roomSearchQuery = ""
         roomSearchResults = []
+        roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
         roomSearchScanning = false
         roomSearchStatus = ""
@@ -521,7 +523,9 @@ Item {
         var cleaned = String(query || "").trim()
         roomSearchQuery = cleaned
         roomSearchResults = []
+        roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
+        selectedMessageEventId = ""
         roomSearchScanning = cleaned.length > 0
 
         if (cleaned.length === 0) {
@@ -567,6 +571,17 @@ Item {
             return
         }
 
+        var timestampByEventId = ({})
+        for (var sortIndex = 0; sortIndex < messageModel.count; sortIndex++) {
+            var sortMessage = messageModel.get(sortIndex)
+            timestampByEventId[String(sortMessage.eventId || "")] =
+                Number(sortMessage.timestampMs) || 0
+        }
+        matches.sort(function(left, right) {
+            return (timestampByEventId[left] || 0) -
+                   (timestampByEventId[right] || 0)
+        })
+        roomSearchResults = matches
         roomSearchScanning = false
         roomSearchStatus = matches.length +
             (matches.length === 1 ? " match found" : " matches found")
@@ -579,6 +594,7 @@ Item {
             return
 
         var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResults.length - 1))
+        roomSearchCurrentIndex = safeIndex
         var eventId = roomSearchResults[safeIndex]
         for (var i = 0; i < messageModel.count; i++) {
             if (messageModel.get(i).eventId !== eventId)
@@ -590,7 +606,6 @@ Item {
                     0,
                     delegate.y - messageList.height / 3
                 )
-                selectedMessageEventId = eventId
             }
             return
         }
@@ -600,14 +615,7 @@ Item {
         if (roomSearchResults.length === 0)
             return
 
-        var current = -1
-        for (var i = 0; i < roomSearchResults.length; i++) {
-            if (roomSearchResults[i] === selectedMessageEventId) {
-                current = i
-                break
-            }
-        }
-        var next = current + direction
+        var next = roomSearchCurrentIndex + direction
         if (next < 0)
             next = roomSearchResults.length - 1
         else if (next >= roomSearchResults.length)
@@ -2822,14 +2830,17 @@ Item {
                             color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
                             border.color: root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184"
 
-                            TextInput {
+                            QQC2.TextField {
                                 id: roomSearchInput
                                 anchors {
                                     fill: parent
-                                    leftMargin: units.gu(1.5)
-                                    rightMargin: units.gu(1.5)
                                 }
                                 verticalAlignment: TextInput.AlignVCenter
+                                leftPadding: units.gu(1.5)
+                                rightPadding: units.gu(1.5)
+                                topPadding: 0
+                                bottomPadding: 0
+                                background: Item {}
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 selectedTextColor: "white"
                                 selectionColor: root.themeManager ? root.themeManager.values["accent"] : "#3978B8"
@@ -2861,7 +2872,6 @@ Item {
                                 id: searchGoMouse
                                 anchors.fill: parent
                                 onClicked: {
-                                    root.selectedMessageEventId = ""
                                     root.startRoomSearch(roomSearchInput.text)
                                     roomSearchInput.focus = true
                                 }
