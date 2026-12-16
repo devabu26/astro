@@ -23,6 +23,7 @@ Item {
     // Current MatrixRTC memberships and LiveKit state for this room.
     property var rtcMemberships: []
     property var rtcCallState: ({})
+    property var rtcTimelineEvents: []
     property var rtcAudioState: ({})
 
     // Room-scoped Matrix typing state.
@@ -1569,6 +1570,68 @@ Item {
         id: messageModel
     }
 
+    function applyRtcTimelineEvents() {
+        var events = root.rtcTimelineEvents || []
+        for (var eventIndex = 0; eventIndex < events.length; eventIndex++) {
+            var rtcEvent = events[eventIndex]
+            var eventId = String(rtcEvent.eventId || "")
+            if (eventId === "")
+                continue
+
+            var alreadyPresent = false
+            for (var existingIndex = 0;
+                 existingIndex < messageModel.count;
+                 existingIndex++) {
+                if (messageModel.get(existingIndex).eventId === eventId) {
+                    alreadyPresent = true
+                    break
+                }
+            }
+            if (alreadyPresent)
+                continue
+
+            var timestampMs = Number(rtcEvent.timestamp) || Date.now()
+            var date = new Date(timestampMs)
+            var dateInfo = root.messageDateInfo(date)
+            var messageData = {
+                eventId: eventId,
+                sender: "",
+                senderDisplayName: "",
+                senderAvatarUri: "",
+                senderAvatarUrl: "",
+                body: String(rtcEvent.body || ""),
+                formattedBody: "",
+                timestamp: date.toLocaleTimeString(),
+                timestampMs: timestampMs,
+                dateKey: dateInfo.key,
+                dateLabel: dateInfo.label,
+                imageUrl: "",
+                mediaSourceJson: "",
+                mediaMimetype: "",
+                mediaThumbnailSourceJson: "",
+                mediaThumbnailWidth: 0,
+                mediaThumbnailHeight: 0,
+                videoThumbnailUrl: "",
+                msgtype: "m.room.event",
+                isOwn: false,
+                isEncrypted: false,
+                reactionsJson: "[]",
+                readReceiptsJson: "[]"
+            }
+
+            var insertionIndex = messageModel.count
+            for (var position = 0; position < messageModel.count; position++) {
+                if (Number(messageModel.get(position).timestampMs) > timestampMs) {
+                    insertionIndex = position
+                    break
+                }
+            }
+            messageModel.insert(insertionIndex, messageData)
+        }
+    }
+
+    onRtcTimelineEventsChanged: root.applyRtcTimelineEvents()
+
     // =====================================
     // Room switching
     // =====================================
@@ -1789,6 +1852,7 @@ Item {
                     "messages for",
                     roomId
                 )
+                root.applyRtcTimelineEvents()
 
                 // Allow the Flickable and delegates to finish
                 // their initial layout before scrolling.
