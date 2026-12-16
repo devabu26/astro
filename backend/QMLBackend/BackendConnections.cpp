@@ -771,6 +771,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestReleaseRoomTimeline,
+       m_storageWorker,
+       &StorageWorker::deactivateRoomTimeline,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestRefreshRoomTimelineWorker,
        m_storageWorker,
        &StorageWorker::refreshRoomTimeline,
