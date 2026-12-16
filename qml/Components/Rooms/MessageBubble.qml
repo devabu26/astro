@@ -54,7 +54,7 @@ Item {
     property string formattedBody: ""
 
     function webLinks(value) {
-        var matches = String(value || "").match(/https?:\\/\\/[^\\s<>"']+/ig) || []
+        var matches = String(value || "").match(/https?:\/\/[^\s<>"']+/ig) || []
         var results = []
         for (var i = 0; i < matches.length && results.length < 3; i++) {
             var candidate = matches[i].replace(/[),.!?;:]+$/, "")
