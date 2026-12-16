@@ -823,7 +823,7 @@ Item {
 
     Timer {
         id: noAnswerTimer
-        interval: 30000
+        interval: 90000
         repeat: false
         onTriggered: {
             if (!root.directCall || root.remoteAnswered)
