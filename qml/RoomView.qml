@@ -3291,9 +3291,15 @@ Item {
                                 Qt.callLater(function() {
                                     root.finishInitialScroll()
                                 })
-                            } else if (wasAtBottom) {
-                                // Keep the viewport anchored immediately
-                                // when media changes the timeline height.
+                            } else if (wasAtBottom &&
+                                       !root.roomSearchScanning &&
+                                       !root.isLoadingOlder) {
+                                // Only follow the newest message during normal
+                                // chat activity. Search deliberately prepends
+                                // older pages while the viewport must remain
+                                // anchored to the message the user was viewing;
+                                // forcing the bottom here fights the pagination
+                                // anchor and causes visible jumps.
                                 messageList.contentY = Math.max(
                                     0,
                                     messageList.contentHeight -
@@ -3301,6 +3307,10 @@ Item {
                                 )
                                 root.updateBottomState()
                             } else {
+                                // During history search/pagination, let the
+                                // event-ID anchor in the older-page handler
+                                // preserve the viewport instead of following
+                                // transient content-height changes.
                                 root.updateBottomState()
                             }
                         }
