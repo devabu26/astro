@@ -12,6 +12,7 @@ Item {
     property string imageUrl: ""
     property int maximumHtmlLength: 524288
     property string lastRequestedUrl: ""
+    property var activeRequest: null
 
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#FFFFFF"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
@@ -79,6 +80,11 @@ Item {
     function loadPreview() {
         if (url === lastRequestedUrl)
             return
+        if (activeRequest) {
+            activeRequest.abort()
+            activeRequest = null
+        }
+        requestTimeout.stop()
         lastRequestedUrl = url
         title = ""
         description = ""
@@ -90,11 +96,16 @@ Item {
         var requestedUrl = url
         var request = new XMLHttpRequest()
         request.open("GET", requestedUrl)
-        request.timeout = 6000
         request.setRequestHeader("Accept", "text/html,application/xhtml+xml")
+        activeRequest = request
+        requestTimeout.start()
         request.onreadystatechange = function() {
             if (request.readyState !== XMLHttpRequest.DONE)
                 return
+            if (root.activeRequest === request) {
+                root.activeRequest = null
+                requestTimeout.stop()
+            }
             if (requestedUrl !== root.url)
                 return
             if (request.status < 200 || request.status >= 300 ||
@@ -128,6 +139,18 @@ Item {
 
     onUrlChanged: loadPreview()
     Component.onCompleted: loadPreview()
+
+    Timer {
+        id: requestTimeout
+        interval: 6000
+        repeat: false
+        onTriggered: {
+            if (root.activeRequest) {
+                root.activeRequest.abort()
+                root.activeRequest = null
+            }
+        }
+    }
 
     visible: title !== "" || imageUrl !== ""
     height: visible ? (previewImage.status === Image.Ready ? units.gu(31) : units.gu(13)) : 0
