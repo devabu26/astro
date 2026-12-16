@@ -3363,6 +3363,7 @@ Item {
                                         MessageBubble {
                                             id: messageBubbleItem
                                             themeManager: root.themeManager
+                                            mediaPreferences: root.mediaPreferences
 
                                             collapsed: model.msgtype === "m.room.event"
 

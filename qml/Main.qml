@@ -165,6 +165,7 @@ MainView {
         id: mediaPreferences
         category: "Media"
         property bool gifSupportEnabled: true
+        property bool linkPreviewsEnabled: true
         property bool gifWikimediaEnabled: true
         property bool gifOpenverseEnabled: true
         property bool gifCitiesEnabled: true
@@ -645,6 +646,7 @@ MainView {
             notificationPreferences.pushNotificationsEnabled = true
             notificationPreferences.bannerNotificationsEnabled = true
             mediaPreferences.gifSupportEnabled = true
+            mediaPreferences.linkPreviewsEnabled = true
             mediaPreferences.gifWikimediaEnabled = true
             mediaPreferences.gifOpenverseEnabled = true
             mediaPreferences.gifCitiesEnabled = true

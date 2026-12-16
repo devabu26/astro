@@ -143,6 +143,83 @@ Item {
 
                         Text {
                             width: parent.width
+                            text: "LINK PREVIEWS"
+                            color: root.accentColor
+                            font.family: root.themeFont
+                            font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                            font.bold: true
+                        }
+
+                        Rectangle {
+                            width: parent.width
+                            height: units.gu(8)
+                            radius: units.gu(1.2)
+                            color: root.themeManager
+                                ? root.themeManager.values["background.surface"] : "#1B2935"
+                            border.color: root.themeManager
+                                ? root.themeManager.values["components.border"] : "#30414E"
+                            border.width: units.gu(0.1)
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.margins: units.gu(1.5)
+                                spacing: units.gu(1)
+
+                                Column {
+                                    width: parent.width - units.gu(9)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: units.gu(0.3)
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Show link previews"
+                                        color: root.primaryText
+                                        font.family: root.themeFont
+                                        font.pixelSize: units.gu(root.bodyTextSize)
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        text: "Automatically show webpage titles, descriptions and images for links shared in chats."
+                                        color: root.secondaryText
+                                        font.family: root.themeFont
+                                        font.pixelSize: units.gu(root.smallTextSize)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: units.gu(5)
+                                    height: units.gu(3)
+                                    radius: units.gu(1.5)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: root.mediaPreferences && root.mediaPreferences.linkPreviewsEnabled
+                                        ? root.accentColor : root.raisedColor
+
+                                    Rectangle {
+                                        width: units.gu(2.2)
+                                        height: units.gu(2.2)
+                                        radius: width / 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        x: root.mediaPreferences && root.mediaPreferences.linkPreviewsEnabled
+                                            ? parent.width - width - units.gu(0.4) : units.gu(0.4)
+                                        color: "#FFFFFF"
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: {
+                                            if (root.mediaPreferences)
+                                                root.mediaPreferences.linkPreviewsEnabled =
+                                                    !root.mediaPreferences.linkPreviewsEnabled
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
                             text: "GIF SUPPORT"
                             color: root.accentColor
                             font.family: root.themeFont

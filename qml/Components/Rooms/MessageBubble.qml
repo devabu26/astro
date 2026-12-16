@@ -9,6 +9,7 @@ Item {
     id: root
 
     property var themeManager
+    property var mediaPreferences
     readonly property bool desktopBuild:
         BuildInfo.isDesktop
     readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
@@ -63,8 +64,10 @@ Item {
         }
         return results
     }
-    readonly property var linkPreviewUrls: root.isEncrypted
-        ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
+    readonly property var linkPreviewUrls:
+        root.isEncrypted || !root.mediaPreferences ||
+        !root.mediaPreferences.linkPreviewsEnabled
+            ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
 
     property string searchHighlight: ""
     readonly property color mentionAccentColor: themeManager
