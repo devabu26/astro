@@ -1609,7 +1609,7 @@ Item {
                                     property: "scale"
                                     from: 1.0
                                     to: 1.42
-                                    duration: 1500
+                                    duration: 3000
                                     easing.type: Easing.OutCubic
                                 }
                                 NumberAnimation {
@@ -1617,7 +1617,7 @@ Item {
                                     property: "opacity"
                                     from: 0.9
                                     to: 0.0
-                                    duration: 1500
+                                    duration: 3000
                                     easing.type: Easing.OutCubic
                                 }
                             }
