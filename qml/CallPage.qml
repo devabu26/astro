@@ -1647,30 +1647,25 @@ Item {
                         visible: callPeerAvatarSource.status !== Image.Ready
                     }
 
-                    // Render one image through the desaturation effect. The
-                    // effect is applied directly to its source image, then
-                    // the resulting item is circularly masked. This avoids
-                    // stacking independently rendered colour/grayscale
-                    // images, which could leave only the avatar background
-                    // visible on some QtGraphicalEffects backends.
-                    Desaturate {
+                    // Keep the image square and crop it without changing its
+                    // aspect ratio. The circular Rectangle clips the rendered
+                    // result directly, avoiding a second mask render target.
+                    Rectangle {
                         anchors.fill: parent
-                        desaturation: root.remoteAnswered ? 0.0 : 1.0
-                        source: Image {
-                            id: callPeerAvatarSource
+                        radius: width / 2
+                        color: "transparent"
+                        clip: true
+
+                        Desaturate {
                             anchors.fill: parent
-                            source: root.peerAvatarUrl
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                        }
-                        layer.enabled: true
-                        layer.effect: OpacityMask {
-                            maskSource: Rectangle {
-                                width: callPeerAvatar.width
-                                height: callPeerAvatar.height
-                                radius: width / 2
-                                color: "white"
+                            desaturation: root.remoteAnswered ? 0.0 : 1.0
+                            source: Image {
+                                id: callPeerAvatarSource
+                                anchors.fill: parent
+                                source: root.peerAvatarUrl
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
                             }
                         }
                     }
@@ -1869,22 +1864,17 @@ Item {
                                     visible: participantAvatarImage.status !== Image.Ready
                                 }
 
-                                Image {
-                                    id: participantAvatarImage
+                                Desaturate {
                                     anchors.fill: parent
-                                    source: root.participantAvatarCache[
-                                        parent.parent.participantIdentity] || ""
-                                    fillMode: Image.PreserveAspectCrop
-                                    asynchronous: true
-                                    cache: true
-                                    layer.enabled: true
-                                    layer.effect: OpacityMask {
-                                        maskSource: Rectangle {
-                                            width: participantAvatarImage.width
-                                            height: participantAvatarImage.height
-                                            radius: width / 2
-                                            color: "white"
-                                        }
+                                    desaturation: 0.0
+                                    source: Image {
+                                        id: participantAvatarImage
+                                        anchors.fill: parent
+                                        source: root.participantAvatarCache[
+                                            parent.parent.participantIdentity] || ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        cache: true
                                     }
                                 }
                             }
