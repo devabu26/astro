@@ -469,6 +469,8 @@ Item {
     property real reactionPickerY: 0
     property bool reactionPickerVisible: false
     property string roomId: ""
+    property string timelineRoomId: ""
+    property bool conversationActive: true
     property string roomName: "Welcome to Astro"
     property bool isEncrypted: false
     property string avatarUrl: ""
@@ -509,6 +511,30 @@ Item {
     property var roomSearchScannedEventIds: ({})
     property bool roomSearchScanning: false
     property string roomSearchStatus: ""
+
+    function releaseTimelineForNavigation() {
+        var inactiveRoomId = root.roomId
+        if (inactiveRoomId === "")
+            return
+
+        root.clearRoomSearch()
+        root.roomSearchVisible = false
+        root.selectedMessageEventId = ""
+        root.openMessageActionsId = ""
+        root.reactionPickerVisible = false
+        root.reactionPickerEventId = ""
+        root.isLoadingOlder = false
+        root.isLoadingInitial = false
+        root.pendingTargetEventId = ""
+        root.targetPaginationStartCount = -1
+
+        // Keep only the newest 60 visible events while the room is inactive.
+        if (messageModel.count > 60)
+            messageModel.remove(0, messageModel.count - 60)
+
+        if (root.backend)
+            root.backend.releaseRoomTimeline(inactiveRoomId)
+    }
 
     function clearRoomSearch() {
         roomSearchQuery = ""
@@ -1568,7 +1594,24 @@ Item {
         }
     }
 
+    onConversationActiveChanged: {
+        if (root.conversationActive && root.roomId !== "") {
+            root.isLoadingInitial = true
+            root.isLoadingOlder = false
+        } else if (!root.conversationActive) {
+            root.isLoadingInitial = false
+            root.isLoadingOlder = false
+        }
+    }
+
     onRoomIdChanged: {
+        var previousTimelineRoomId = root.timelineRoomId
+        if (previousTimelineRoomId !== "" && previousTimelineRoomId !== root.roomId
+            && root.backend) {
+            root.backend.releaseRoomTimeline(previousTimelineRoomId)
+        }
+        root.timelineRoomId = root.roomId
+
         root.refreshReadReceiptPreference()
         root.collapseRtcParticipants()
         root.requestRtcParticipantAvatars()
@@ -1628,7 +1671,7 @@ Item {
         }
 
         onMatrixTimelineRetrieved: {
-            if (roomId !== root.roomId)
+            if (roomId !== root.roomId || !root.conversationActive)
                 return
 
             if (error !== "") {
@@ -1775,7 +1818,7 @@ Item {
         // =====================================
 
         onMatrixOlderTimelineRetrieved: {
-            if (roomId !== root.roomId)
+            if (roomId !== root.roomId || !root.conversationActive || root.isLoadingInitial)
                 return
 
             if (error !== "") {
@@ -2010,7 +2053,7 @@ Item {
         // =====================================
 
         onMatrixLiveTimelineUpdated: {
-            if (root.roomId === "")
+            if (root.roomId === "" || !root.conversationActive)
                 return
 
             try {
