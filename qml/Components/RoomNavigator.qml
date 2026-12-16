@@ -102,7 +102,6 @@ Item {
         var roomId = String(room.roomId || "").toLowerCase()
 
         return name.indexOf(query) !== -1 ||
-               topic.indexOf(query) !== -1 ||
                preview.indexOf(query) !== -1 ||
                roomId.indexOf(query) !== -1
     }
@@ -768,7 +767,6 @@ Item {
                 appendRoom(
                     i,
                     0,
-                    room.kind === "space" ? "space" :
                     room.kind === "dm" ? "dm" : "room"
                 )
 
