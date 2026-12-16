@@ -2805,7 +2805,7 @@ Item {
                 Rectangle {
                     id: roomSearchPanel
                     width: parent.width
-                    height: root.roomSearchVisible ? units.gu(7) : 0
+                    height: root.roomSearchVisible ? units.gu(10) : 0
                     visible: root.roomSearchVisible
                     clip: true
                     color: root.themeManager ? root.themeManager.values["background.surface"] : "#172530"
@@ -2890,6 +2890,79 @@ Item {
                                     root.selectedMessageEventId = ""
                                 }
                             }
+                        }
+                    }
+
+                    Text {
+                        anchors {
+                            left: parent.left
+                            leftMargin: units.gu(1.5)
+                            right: roomSearchNextButton.left
+                            rightMargin: units.gu(1)
+                            bottom: parent.bottom
+                            bottomMargin: units.gu(0.4)
+                        }
+                        height: units.gu(3)
+                        verticalAlignment: Text.AlignVCenter
+                        text: root.roomSearchStatus
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                        elide: Text.ElideRight
+                    }
+
+                    Rectangle {
+                        id: roomSearchPreviousButton
+                        anchors {
+                            right: roomSearchNextButton.left
+                            rightMargin: units.gu(0.5)
+                            bottom: parent.bottom
+                            bottomMargin: units.gu(0.5)
+                        }
+                        width: units.gu(4)
+                        height: units.gu(3)
+                        radius: units.gu(0.7)
+                        color: roomSearchPreviousMouse.pressed
+                               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                               : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "↑"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(1.8)
+                        }
+                        MouseArea {
+                            id: roomSearchPreviousMouse
+                            anchors.fill: parent
+                            enabled: root.roomSearchResults.length > 0
+                            onClicked: root.moveRoomSearchResult(-1)
+                        }
+                    }
+
+                    Rectangle {
+                        id: roomSearchNextButton
+                        anchors {
+                            right: parent.right
+                            rightMargin: units.gu(1)
+                            bottom: parent.bottom
+                            bottomMargin: units.gu(0.5)
+                        }
+                        width: units.gu(4)
+                        height: units.gu(3)
+                        radius: units.gu(0.7)
+                        color: roomSearchNextMouse.pressed
+                               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                               : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "↓"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(1.8)
+                        }
+                        MouseArea {
+                            id: roomSearchNextMouse
+                            anchors.fill: parent
+                            enabled: root.roomSearchResults.length > 0
+                            onClicked: root.moveRoomSearchResult(1)
                         }
                     }
                 }
