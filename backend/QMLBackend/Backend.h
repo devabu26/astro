@@ -166,6 +166,7 @@ public:
     );
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
+    Q_INVOKABLE void releaseRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
     Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
     Q_INVOKABLE void inviteUserToRoom(const QString &roomId, const QString &userId);
@@ -550,6 +551,7 @@ signals:
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
     void requestFetchRoomTimeline(const QString &roomId);
+    void requestReleaseRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
     void requestInviteUserToRoom(const QString &roomId, const QString &userId);
