@@ -499,6 +499,122 @@ Item {
     property string roomLeaveError: ""
     property string timelineLoadError: ""
 
+    // In-room message search. Search walks the decrypted timeline backwards
+    // in normal pagination batches, rather than relying on server-side search
+    // (which cannot reliably index end-to-end encrypted message bodies).
+    property bool roomSearchVisible: false
+    property string roomSearchQuery: ""
+    property var roomSearchResults: []
+    property var roomSearchScannedEventIds: ({})
+    property bool roomSearchScanning: false
+    property string roomSearchStatus: ""
+
+    function clearRoomSearch() {
+        roomSearchQuery = ""
+        roomSearchResults = []
+        roomSearchScannedEventIds = ({})
+        roomSearchScanning = false
+        roomSearchStatus = ""
+    }
+
+    function startRoomSearch(query) {
+        var cleaned = String(query || "").trim()
+        roomSearchQuery = cleaned
+        roomSearchResults = []
+        roomSearchScannedEventIds = ({})
+        roomSearchScanning = cleaned.length > 0
+
+        if (cleaned.length === 0) {
+            roomSearchStatus = ""
+            return
+        }
+
+        roomSearchStatus = "Searching message history…"
+        continueRoomSearch()
+    }
+
+    function continueRoomSearch() {
+        if (!roomSearchScanning || roomSearchQuery.length === 0)
+            return
+
+        var needle = roomSearchQuery.toLocaleLowerCase()
+        var scanned = Object.assign({}, roomSearchScannedEventIds)
+        var matches = roomSearchResults.slice()
+
+        for (var i = 0; i < messageModel.count; i++) {
+            var message = messageModel.get(i)
+            var eventId = String(message.eventId || "")
+            if (eventId === "" || scanned[eventId] === true)
+                continue
+
+            scanned[eventId] = true
+            var body = String(message.body || "").toLocaleLowerCase()
+            if (body.indexOf(needle) !== -1)
+                matches.push(eventId)
+        }
+
+        roomSearchScannedEventIds = scanned
+        roomSearchResults = matches
+
+        if (hasMoreHistory) {
+            if (!isLoadingOlder && backend && roomId !== "") {
+                isLoadingOlder = true
+                backend.requestOlderRoomTimeline(roomId)
+            }
+            roomSearchStatus = matches.length +
+                (matches.length === 1 ? " match · searching older history…" :
+                                         " matches · searching older history…")
+            return
+        }
+
+        roomSearchScanning = false
+        roomSearchStatus = matches.length +
+            (matches.length === 1 ? " match found" : " matches found")
+        if (matches.length > 0)
+            navigateRoomSearchResult(0)
+    }
+
+    function navigateRoomSearchResult(resultIndex) {
+        if (roomSearchResults.length === 0)
+            return
+
+        var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResults.length - 1))
+        var eventId = roomSearchResults[safeIndex]
+        for (var i = 0; i < messageModel.count; i++) {
+            if (messageModel.get(i).eventId !== eventId)
+                continue
+
+            var delegate = messageRepeater.itemAt(i)
+            if (delegate) {
+                messageList.contentY = Math.max(
+                    0,
+                    delegate.y - messageList.height / 3
+                )
+                selectedMessageEventId = eventId
+            }
+            return
+        }
+    }
+
+    function moveRoomSearchResult(direction) {
+        if (roomSearchResults.length === 0)
+            return
+
+        var current = -1
+        for (var i = 0; i < roomSearchResults.length; i++) {
+            if (roomSearchResults[i] === selectedMessageEventId) {
+                current = i
+                break
+            }
+        }
+        var next = current + direction
+        if (next < 0)
+            next = roomSearchResults.length - 1
+        else if (next >= roomSearchResults.length)
+            next = 0
+        navigateRoomSearchResult(next)
+    }
+
     // Scroll state.
     property bool isAtBottom: true
     property real previousMessageContentHeight: 0
@@ -556,6 +672,7 @@ Item {
     }
 
     function refreshTimeline() {
+        root.clearRoomSearch()
         if (
             !root.backend ||
             root.roomId === "" ||
@@ -1614,6 +1731,10 @@ Item {
                 root.isLoadingOlder = false
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
+                if (root.roomSearchScanning) {
+                    root.roomSearchScanning = false
+                    root.roomSearchStatus = "Search stopped: could not load older history"
+                }
 
                 console.log(
                     "ASTRO: Older timeline retrieval failed:",
@@ -1776,6 +1897,8 @@ Item {
 
                         root.updateBottomState()
                         root.tryNavigateToPendingEvent()
+                        if (root.roomSearchScanning)
+                            root.continueRoomSearch()
                     })
                 })
 
@@ -2410,6 +2533,38 @@ Item {
                         z: 9
                     }
 
+                    // Open message search for this room.
+                    Rectangle {
+                        id: roomSearchButton
+                        anchors {
+                            right: roomSearchButton.left
+                            rightMargin: units.gu(1)
+                            verticalCenter: parent.verticalCenter
+                        }
+                        width: units.gu(5)
+                        height: units.gu(5)
+                        radius: root.avatarRadius(width)
+                        color: roomSearchMouse.pressed
+                               ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B")
+                               : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "⌕"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(3.2 * root.themeTextScale)
+                        }
+                        MouseArea {
+                            id: roomSearchMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                root.roomMenuVisible = false
+                                root.roomSearchVisible = !root.roomSearchVisible
+                                if (!root.roomSearchVisible)
+                                    root.clearRoomSearch()
+                            }
+                        }
+                    }
+
                     // Open the dedicated audio call page.
                     Rectangle {
                         id: callButton
@@ -2646,6 +2801,99 @@ Item {
                     }
                 }
 
+                // Search controls stay within the room, above its timeline.
+                Rectangle {
+                    id: roomSearchPanel
+                    width: parent.width
+                    height: root.roomSearchVisible ? units.gu(7) : 0
+                    visible: root.roomSearchVisible
+                    clip: true
+                    color: root.themeManager ? root.themeManager.values["background.surface"] : "#172530"
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        spacing: units.gu(1)
+
+                        Rectangle {
+                            width: parent.width - units.gu(18)
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+                            border.color: root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184"
+
+                            TextInput {
+                                id: roomSearchInput
+                                anchors {
+                                    fill: parent
+                                    leftMargin: units.gu(1.5)
+                                    rightMargin: units.gu(1.5)
+                                }
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                selectedTextColor: "white"
+                                selectionColor: root.themeManager ? root.themeManager.values["accent"] : "#3978B8"
+                                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                font.family: root.themeFontFamily
+                                clip: true
+                                focus: root.roomSearchVisible
+                                selectByMouse: true
+                                placeholderText: "Search messages"
+                                placeholderTextColor: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                                onAccepted: root.startRoomSearch(text)
+                            }
+                        }
+
+                        Rectangle {
+                            width: units.gu(5)
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: searchGoMouse.pressed
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342")
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⌕"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(2.4)
+                            }
+                            MouseArea {
+                                id: searchGoMouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.selectedMessageEventId = ""
+                                    root.startRoomSearch(roomSearchInput.text)
+                                    roomSearchInput.focus = true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: units.gu(5)
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: searchCloseMouse.pressed
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "×"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(2.5)
+                            }
+                            MouseArea {
+                                id: searchCloseMouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.roomSearchVisible = false
+                                    root.clearRoomSearch()
+                                    root.selectedMessageEventId = ""
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // MatrixRTC participant strip and expandable list.
                 RtcParticipants {
                     id: rtcParticipants
@@ -2670,6 +2918,7 @@ Item {
 
                     height: parent.height -
                             units.gu(8) -
+                            roomSearchPanel.height -
                             rtcParticipants.height -
                             messageComposer.height
 
