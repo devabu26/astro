@@ -57,13 +57,14 @@ Item {
         var matches = String(value || "").match(/https?:\/\/[^\s<>"']+/ig) || []
         var results = []
         for (var i = 0; i < matches.length && results.length < 3; i++) {
-            var candidate = matches[i].replace(/[),.!?;:]+$/, "")
+            var candidate = matches[i].replace(/&amp;/gi, "&").replace(/[),.!?;:]+$/, "")
             if (candidate && results.indexOf(candidate) === -1)
                 results.push(candidate)
         }
         return results
     }
-    readonly property var linkPreviewUrls: root.isEncrypted ? [] : root.webLinks(root.body)
+    readonly property var linkPreviewUrls: root.isEncrypted
+        ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
 
     property string searchHighlight: ""
     readonly property color mentionAccentColor: themeManager
