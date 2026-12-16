@@ -508,6 +508,7 @@ Item {
     property int roomSearchCurrentIndex: -1
     property var roomSearchScannedEventIds: ({})
     property bool roomSearchScanning: false
+    property int roomSearchPaginationStartCount: -1
     property string roomSearchStatus: ""
 
     function clearRoomSearch() {
@@ -562,6 +563,7 @@ Item {
 
         if (hasMoreHistory) {
             if (!isLoadingOlder && backend && roomId !== "") {
+                roomSearchPaginationStartCount = messageModel.count
                 isLoadingOlder = true
                 backend.requestOlderRoomTimeline(roomId)
             }
@@ -1533,6 +1535,8 @@ Item {
         root.requestRtcParticipantAvatars()
 
         root.roomMenuVisible = false
+        root.roomSearchVisible = false
+        root.clearRoomSearch()
         root.timelineLoadError = ""
         root.selectedMessageEventId = ""
         bottomScrollAnimation.stop()
@@ -1905,8 +1909,15 @@ Item {
 
                         root.updateBottomState()
                         root.tryNavigateToPendingEvent()
-                        if (root.roomSearchScanning)
-                            root.continueRoomSearch()
+                        if (root.roomSearchScanning) {
+                            if (messageModel.count <= root.roomSearchPaginationStartCount) {
+                                root.roomSearchScanning = false
+                                root.roomSearchStatus =
+                                    "Search stopped: no additional history was returned"
+                            } else {
+                                root.continueRoomSearch()
+                            }
+                        }
                     })
                 })
 
