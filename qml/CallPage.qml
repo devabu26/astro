@@ -1670,11 +1670,24 @@ Item {
                     // until the remote participant actually joins the call.
                     // Desaturate the image itself instead of painting a solid
                     // grey circle over the masked avatar.
-                    Desaturate {
+                    // Desaturate the pre-answer avatar without losing its
+                    // circular crop. Desaturate renders a rectangular effect
+                    // surface, so mask the effect output as well as the source.
+                    OpacityMask {
                         anchors.fill: parent
-                        source: callPeerAvatarImage
-                        desaturation: 1.0
-                        visible: !root.remoteAnswered && callPeerAvatarImage.status === Image.Ready
+                        visible: !root.remoteAnswered &&
+                                 callPeerAvatarImage.status === Image.Ready
+                        source: Desaturate {
+                            anchors.fill: parent
+                            source: callPeerAvatarImage
+                            desaturation: 1.0
+                        }
+                        maskSource: Rectangle {
+                            width: callPeerAvatar.width
+                            height: callPeerAvatar.height
+                            radius: width / 2
+                            color: "white"
+                        }
                     }
                 }
 
