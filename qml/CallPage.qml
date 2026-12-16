@@ -1654,9 +1654,9 @@ Item {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
+                        visible: root.remoteAnswered
                         layer.enabled: true
                         layer.effect: OpacityMask {
-                            id: callPeerAvatarMask
                             maskSource: Rectangle {
                                 width: callPeerAvatarImage.width
                                 height: callPeerAvatarImage.height
@@ -1666,20 +1666,25 @@ Item {
                         }
                     }
 
-                    // Keep the contact recognisable but visibly unavailable
-                    // until the remote participant actually joins the call.
-                    // Desaturate the image itself instead of painting a solid
-                    // grey circle over the masked avatar.
-                    // Desaturate the pre-answer avatar without losing its
-                    // circular crop. Desaturate renders a rectangular effect
-                    // surface, so mask the effect output as well as the source.
+                    // Use a separate image source for the pre-answer
+                    // effect. Reusing the visible colour Image as an effect
+                    // source can leave its original colour layer showing
+                    // through on some QtGraphicalEffects render paths.
+                    // The effect output is masked independently to preserve
+                    // the circular avatar crop.
                     OpacityMask {
                         anchors.fill: parent
                         visible: !root.remoteAnswered &&
                                  callPeerAvatarImage.status === Image.Ready
                         source: Desaturate {
                             anchors.fill: parent
-                            source: callPeerAvatarImage
+                            source: Image {
+                                anchors.fill: parent
+                                source: root.peerAvatarUrl
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                            }
                             desaturation: 1.0
                         }
                         maskSource: Rectangle {
