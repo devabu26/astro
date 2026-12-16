@@ -508,7 +508,6 @@ Item {
     property int roomSearchCurrentIndex: -1
     property var roomSearchScannedEventIds: ({})
     property bool roomSearchScanning: false
-    property int roomSearchPaginationStartCount: -1
     property string roomSearchStatus: ""
 
     function clearRoomSearch() {
@@ -563,7 +562,6 @@ Item {
 
         if (hasMoreHistory) {
             if (!isLoadingOlder && backend && roomId !== "") {
-                roomSearchPaginationStartCount = messageModel.count
                 isLoadingOlder = true
                 backend.requestOlderRoomTimeline(roomId)
             }
