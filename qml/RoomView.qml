@@ -1844,6 +1844,34 @@ Item {
                 var oldContentHeight = messageList.contentHeight
                 var oldContentY = messageList.contentY
 
+                // Anchor the first visible message by event ID and its
+                // exact viewport offset before prepending older events. A raw
+                // contentHeight delta is unreliable here: the loading row,
+                // delegate relayout and asynchronous media sizing can each
+                // change the height in separate layout passes.
+                var scrollAnchorEventId = ""
+                var scrollAnchorOffset = 0
+
+                for (var anchorIndex = 0;
+                     anchorIndex < messageModel.count;
+                     anchorIndex++) {
+                    var anchorDelegate = messageRepeater.itemAt(anchorIndex)
+                    if (!anchorDelegate)
+                        continue
+
+                    var anchorPosition = anchorDelegate.mapToItem(
+                        messageList.contentItem, 0, 0
+                    )
+                    if (anchorPosition.y + anchorDelegate.height <= oldContentY)
+                        continue
+
+                    scrollAnchorEventId = String(
+                        messageModel.get(anchorIndex).eventId || ""
+                    )
+                    scrollAnchorOffset = anchorPosition.y - oldContentY
+                    break
+                }
+
                 // Record all currently displayed event IDs.
                 var seenEventIds = ({})
 
@@ -2013,17 +2041,55 @@ Item {
                         if (root.roomId !== roomId)
                             return
 
-                        // Account for the newly inserted messages
-                        // and the disappearing loading indicator.
-                        var heightDifference =
-                            messageList.contentHeight -
-                            oldContentHeight
+                        // Restore the same message to the same viewport
+                        // coordinate after both the prepended delegates and
+                        // the loading row have completed layout.
+                        var restoredAnchor = false
+                        if (scrollAnchorEventId !== "") {
+                            for (var restoreIndex = 0;
+                                 restoreIndex < messageModel.count;
+                                 restoreIndex++) {
+                                if (String(
+                                        messageModel.get(restoreIndex).eventId || ""
+                                    ) !== scrollAnchorEventId)
+                                    continue
 
-                        // Preserve the visible reading position.
-                        messageList.contentY = Math.max(
-                            0,
-                            oldContentY + heightDifference
-                        )
+                                var restoreDelegate =
+                                    messageRepeater.itemAt(restoreIndex)
+                                if (restoreDelegate) {
+                                    var restorePosition =
+                                        restoreDelegate.mapToItem(
+                                            messageList.contentItem, 0, 0
+                                        )
+                                    var maximumY = Math.max(
+                                        0,
+                                        messageList.contentHeight -
+                                            messageList.height
+                                    )
+                                    messageList.contentY = Math.max(
+                                        0,
+                                        Math.min(
+                                            maximumY,
+                                            restorePosition.y - scrollAnchorOffset
+                                        )
+                                    )
+                                    restoredAnchor = true
+                                }
+                                break
+                            }
+                        }
+
+                        // Fall back to the previous height-delta approach
+                        // only if the original visible message is unavailable.
+                        if (!restoredAnchor) {
+                            var heightDifference =
+                                messageList.contentHeight -
+                                oldContentHeight
+                            messageList.contentY = Math.max(
+                                0,
+                                oldContentY + heightDifference
+                            )
+                        }
 
                         root.updateBottomState()
                         root.tryNavigateToPendingEvent()
