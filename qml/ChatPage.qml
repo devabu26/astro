@@ -57,6 +57,31 @@ Item {
     // MatrixRTC membership snapshots, indexed by room ID.
     property var rtcMembershipsByRoom: ({})
     property var rtcCallStatesByRoom: ({})
+    // Locally observed MatrixRTC lifecycle entries; not protocol-persisted history.
+    property var rtcPreviousMembershipsByRoom: ({})
+    property var rtcMembershipBaselineRooms: ({})
+    property var rtcTimelineEventsByRoom: ({})
+    property int rtcTimelineEventSerial: 0
+
+    function recordRtcTimelineEvent(roomId, eventType, body) {
+        if (!roomId || !body)
+            return
+        var updated = ({})
+        for (var key in root.rtcTimelineEventsByRoom)
+            updated[key] = root.rtcTimelineEventsByRoom[key]
+        var events = (updated[roomId] || []).slice(0)
+        root.rtcTimelineEventSerial += 1
+        events.push({
+            eventId: "rtc-local:" + roomId + ":" + root.rtcTimelineEventSerial,
+            body: body,
+            timestamp: Date.now(),
+            type: eventType
+        })
+        if (events.length > 100)
+            events.splice(0, events.length - 100)
+        updated[roomId] = events
+        root.rtcTimelineEventsByRoom = updated
+    }
 
     // LiveKit audio state and participants, indexed by room ID.
     property var rtcAudioStatesByRoom: ({})
@@ -663,8 +688,100 @@ function loadRooms(json, finished) {
                     if (!item.room_id)
                         continue
 
-                    if (Array.isArray(item.memberships))
-                        updatedMemberships[item.room_id] = item.memberships
+                    if (Array.isArray(item.memberships)) {
+                        var previousMemberships =
+                            root.rtcMembershipsByRoom[item.room_id] || []
+                        var currentMemberships = item.memberships
+                        var baselineEstablished =
+                            root.rtcMembershipBaselineRooms[item.room_id] === true
+
+                        function participantMap(memberships) {
+                            var result = ({})
+                            for (var memberIndex = 0;
+                                 memberIndex < memberships.length;
+                                 memberIndex++) {
+                                var member = memberships[memberIndex]
+                                var sender = String(member.sender || "")
+                                if (sender && !result[sender]) {
+                                    result[sender] = String(
+                                        member.display_name || sender
+                                    )
+                                }
+                            }
+                            return result
+                        }
+
+                        if (baselineEstablished) {
+                            var previousParticipants =
+                                participantMap(previousMemberships)
+                            var currentParticipants =
+                                participantMap(currentMemberships)
+                            var previousSenders = Object.keys(previousParticipants)
+                            var currentSenders = Object.keys(currentParticipants)
+
+                            if (previousSenders.length === 0 &&
+                                    currentSenders.length > 0) {
+                                var starter = currentSenders[0]
+                                root.recordRtcTimelineEvent(
+                                    item.room_id, "started",
+                                    currentParticipants[starter] + " started a call"
+                                )
+                                for (var joinIndex = 1;
+                                     joinIndex < currentSenders.length;
+                                     joinIndex++) {
+                                    var joiningSender = currentSenders[joinIndex]
+                                    root.recordRtcTimelineEvent(
+                                        item.room_id, "joined",
+                                        currentParticipants[joiningSender] + " joined the call"
+                                    )
+                                }
+                            } else if (previousSenders.length > 0 &&
+                                       currentSenders.length === 0) {
+                                for (var leaveIndex = 0;
+                                     leaveIndex < previousSenders.length;
+                                     leaveIndex++) {
+                                    var leavingSender = previousSenders[leaveIndex]
+                                    root.recordRtcTimelineEvent(
+                                        item.room_id, "left",
+                                        previousParticipants[leavingSender] + " left the call"
+                                    )
+                                }
+                                root.recordRtcTimelineEvent(
+                                    item.room_id, "ended", "Call ended"
+                                )
+                            } else {
+                                for (var newIndex = 0;
+                                     newIndex < currentSenders.length;
+                                     newIndex++) {
+                                    var newSender = currentSenders[newIndex]
+                                    if (!previousParticipants[newSender]) {
+                                        root.recordRtcTimelineEvent(
+                                            item.room_id, "joined",
+                                            currentParticipants[newSender] + " joined the call"
+                                        )
+                                    }
+                                }
+                                for (var oldIndex = 0;
+                                     oldIndex < previousSenders.length;
+                                     oldIndex++) {
+                                    var oldSender = previousSenders[oldIndex]
+                                    if (!currentParticipants[oldSender]) {
+                                        root.recordRtcTimelineEvent(
+                                            item.room_id, "left",
+                                            previousParticipants[oldSender] + " left the call"
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        updatedMemberships[item.room_id] = currentMemberships
+                        var baselines = ({})
+                        for (var baselineRoom in root.rtcMembershipBaselineRooms)
+                            baselines[baselineRoom] = true
+                        baselines[item.room_id] = true
+                        root.rtcMembershipBaselineRooms = baselines
+                    }
 
                     updatedCallStates[item.room_id] = {
                         slotAvailable: item.slot_available === true,
