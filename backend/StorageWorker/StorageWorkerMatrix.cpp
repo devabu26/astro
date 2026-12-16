@@ -479,6 +479,30 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId)
     emit matrixTimelineUpdated(roomId, result, QString());
 }
 
+void StorageWorker::deactivateRoomTimeline(const QString &roomId)
+{
+    if (!m_matrixClient || roomId.isEmpty())
+        return;
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_deactivate_room_timeline(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        &error
+    );
+
+    if (result != 1) {
+        const QString message = error
+            ? QString::fromUtf8(error)
+            : QStringLiteral("Could not release inactive room timeline");
+        qWarning() << "ASTRO: Timeline release failed for" << roomId << message;
+    }
+
+    if (error)
+        astro_string_free(error);
+}
+
 void StorageWorker::refreshRoomTimeline(const QString &roomId)
 {
     if (!m_matrixClient) {
