@@ -810,7 +810,7 @@ Item {
                     model: root.linkPreviewUrls
 
                     delegate: LinkPreview {
-                        width: messageContent.width - units.gu(2)
+                        width: messageContent.width
                         url: modelData
                         themeManager: root.themeManager
                     }
