@@ -1618,10 +1618,12 @@ Item {
 
                     // Keep the contact recognisable but visibly unavailable
                     // until the remote participant actually joins the call.
-                    ColorOverlay {
+                    // Desaturate the image itself instead of painting a solid
+                    // grey circle over the masked avatar.
+                    Desaturate {
                         anchors.fill: parent
                         source: callPeerAvatarMask
-                        color: "#777777"
+                        desaturation: 1.0
                         visible: !root.remoteAnswered && callPeerAvatarMask.visible
                     }
                 }
