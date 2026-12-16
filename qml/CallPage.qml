@@ -1578,8 +1578,59 @@ Item {
                     color: root.remoteAnswered
                            ? root.themeColor("call.video_surface_alt", "#263F52")
                            : "#59636B"
-                    clip: true
+                    // The avatar itself is circular, but must not clip the
+                    // expanding call ring drawn just outside its edge.
+                    clip: false
                     visible: root.participants.length === 0
+
+                    Rectangle {
+                        id: outgoingCallPulse
+                        anchors.centerIn: parent
+                        width: parent.width
+                        height: parent.height
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: units.dp(2)
+                        border.color: "#299BFF"
+                        opacity: 0
+                        scale: 1.0
+                        visible: root.directCall && !root.remoteAnswered
+
+                        SequentialAnimation {
+                            running: outgoingCallPulse.visible
+                            loops: Animation.Infinite
+
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    target: outgoingCallPulse
+                                    property: "scale"
+                                    from: 1.0
+                                    to: 1.42
+                                    duration: 1500
+                                    easing.type: Easing.OutCubic
+                                }
+                                NumberAnimation {
+                                    target: outgoingCallPulse
+                                    property: "opacity"
+                                    from: 0.9
+                                    to: 0.0
+                                    duration: 1500
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+
+                            PropertyAction {
+                                target: outgoingCallPulse
+                                property: "scale"
+                                value: 1.0
+                            }
+                            PropertyAction {
+                                target: outgoingCallPulse
+                                property: "opacity"
+                                value: 0.0
+                            }
+                        }
+                    }
 
                     Text {
                         anchors.centerIn: parent
