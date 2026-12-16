@@ -590,25 +590,66 @@ Item {
     }
 
     function navigateRoomSearchResult(resultIndex) {
-        if (roomSearchResults.length === 0)
+        if (roomSearchResults.length === 0 || roomSearchScanning)
             return
 
         var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResults.length - 1))
-        roomSearchCurrentIndex = safeIndex
         var eventId = roomSearchResults[safeIndex]
-        for (var i = 0; i < messageModel.count; i++) {
-            if (messageModel.get(i).eventId !== eventId)
-                continue
+        var messageIndex = -1
 
-            var delegate = messageRepeater.itemAt(i)
-            if (delegate) {
-                messageList.contentY = Math.max(
-                    0,
-                    delegate.y - messageList.height / 3
-                )
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") === eventId) {
+                messageIndex = i
+                break
             }
+        }
+
+        if (messageIndex < 0)
+            return
+
+        var delegate = messageRepeater.itemAt(messageIndex)
+        if (!delegate) {
+            // Repeater delegates may not exist until the next layout pass.
+            roomSearchCurrentIndex = safeIndex
+            selectedMessageEventId = eventId
+            Qt.callLater(function() {
+                root.scrollToRoomSearchResult(eventId, safeIndex)
+            })
             return
         }
+
+        roomSearchCurrentIndex = safeIndex
+        selectedMessageEventId = eventId
+        root.scrollToRoomSearchResult(eventId, safeIndex)
+    }
+
+    function scrollToRoomSearchResult(eventId, resultIndex) {
+        if (roomSearchCurrentIndex !== resultIndex ||
+                roomSearchResults[resultIndex] !== eventId)
+            return
+
+        var messageIndex = -1
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") === eventId) {
+                messageIndex = i
+                break
+            }
+        }
+        if (messageIndex < 0)
+            return
+
+        var delegate = messageRepeater.itemAt(messageIndex)
+        if (!delegate) {
+            Qt.callLater(function() {
+                root.scrollToRoomSearchResult(eventId, resultIndex)
+            })
+            return
+        }
+
+        var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+        var desiredY = position.y - (messageList.height - delegate.height) / 2
+        var maximumY = Math.max(0, messageList.contentHeight - messageList.height)
+        messageList.contentY = Math.max(0, Math.min(maximumY, desiredY))
     }
 
     function moveRoomSearchResult(direction) {
@@ -2956,7 +2997,11 @@ Item {
                         }
                         height: units.gu(3)
                         verticalAlignment: Text.AlignVCenter
-                        text: root.roomSearchStatus
+                        text: root.roomSearchCurrentIndex >= 0 &&
+                              root.roomSearchResults.length > 0
+                              ? (root.roomSearchCurrentIndex + 1) + " of " +
+                                root.roomSearchResults.length
+                              : root.roomSearchStatus
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                         font.pixelSize: units.gu(1.3 * root.themeTextScale)
                         elide: Text.ElideRight
@@ -2985,7 +3030,7 @@ Item {
                         MouseArea {
                             id: roomSearchPreviousMouse
                             anchors.fill: parent
-                            enabled: root.roomSearchResults.length > 0
+                            enabled: root.roomSearchResults.length > 0 && !root.roomSearchScanning
                             onClicked: root.moveRoomSearchResult(-1)
                         }
                     }
@@ -3013,7 +3058,7 @@ Item {
                         MouseArea {
                             id: roomSearchNextMouse
                             anchors.fill: parent
-                            enabled: root.roomSearchResults.length > 0
+                            enabled: root.roomSearchResults.length > 0 && !root.roomSearchScanning
                             onClicked: root.moveRoomSearchResult(1)
                         }
                     }
