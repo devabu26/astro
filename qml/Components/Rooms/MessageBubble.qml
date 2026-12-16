@@ -53,13 +53,18 @@ Item {
     property string body: ""
     property string formattedBody: ""
 
-    function firstWebLink(value) {
-        var match = String(value || "").match(/https?:\/\/[^\s<>"']+/i)
-        if (!match)
-            return ""
-        return match[0].replace(/[),.!?;:]+$/, "")
+    function webLinks(value) {
+        var matches = String(value || "").match(/https?:\\/\\/[^\\s<>"']+/ig) || []
+        var results = []
+        for (var i = 0; i < matches.length && results.length < 3; i++) {
+            var candidate = matches[i].replace(/[),.!?;:]+$/, "")
+            if (candidate && results.indexOf(candidate) === -1)
+                results.push(candidate)
+        }
+        return results
     }
-    readonly property string linkPreviewUrl: root.isEncrypted ? "" : root.firstWebLink(root.body)
+    readonly property var linkPreviewUrls: root.isEncrypted ? [] : root.webLinks(root.body)
+
     property string searchHighlight: ""
     readonly property color mentionAccentColor: themeManager
         ? themeManager.values["components.accent"]
@@ -801,10 +806,14 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                LinkPreview {
-                    width: parent.width
-                    url: root.linkPreviewUrl
-                    themeManager: root.themeManager
+                Repeater {
+                    model: root.linkPreviewUrls
+
+                    delegate: LinkPreview {
+                        width: messageContent.width - units.gu(2)
+                        url: modelData
+                        themeManager: root.themeManager
+                    }
                 }
 
                 MessageImage {
