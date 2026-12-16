@@ -54,7 +54,7 @@ Item {
     property string formattedBody: ""
 
     function firstWebLink(value) {
-        var match = String(value || "").match(/https?:\\/\\/[^\\s<>"']+/i)
+        var match = String(value || "").match(/https?:\/\/[^\\s<>"']+/i)
         if (!match)
             return ""
         return match[0].replace(/[),.!?;:]+$/, "")
