@@ -3455,6 +3455,7 @@ Item {
 
                                             body: model.body
                                             formattedBody: model.formattedBody || ""
+                                            searchHighlight: root.roomSearchQuery
                                             timestamp: model.timestamp
                                             reactionsJson: model.reactionsJson
                                             readReceiptsJson: model.readReceiptsJson
