@@ -25,8 +25,12 @@ Item {
         var match = candidate.match(/^https:\/\/([^\/?#]+)/i)
         if (!match || match[1].indexOf("@") !== -1)
             return false
-        var host = match[1].split(":")[0].toLowerCase()
-        return host !== "localhost" && host.indexOf(".") !== -1 &&
+        var authority = match[1].toLowerCase()
+        var host = authority.split(":")[0]
+        return authority.charAt(0) !== "[" &&
+               host !== "localhost" && host.indexOf(".") !== -1 &&
+               host.indexOf(".local") === -1 &&
+               host.indexOf(".internal") === -1 &&
                !/^\d+(\.\d+){3}$/.test(host)
     }
 
@@ -60,11 +64,14 @@ Item {
 
     function absoluteImageUrl(value) {
         var candidate = String(value || "").trim()
+        if (candidate.indexOf("//") === 0)
+            candidate = "https:" + candidate
         if (/^https:\/\//i.test(candidate))
-            return candidate.length <= 4096 ? candidate : ""
+            return root.safePageUrl(candidate) ? candidate : ""
         if (candidate.indexOf("/") === 0 && candidate.indexOf("//") !== 0) {
             var origin = root.url.match(/^https:\/\/[^\/?#]+/i)
-            return origin ? origin[0] + candidate : ""
+            var resolved = origin ? origin[0] + candidate : ""
+            return root.safePageUrl(resolved) ? resolved : ""
         }
         return ""
     }
