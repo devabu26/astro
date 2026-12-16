@@ -1946,14 +1946,10 @@ Item {
                         root.updateBottomState()
                         root.tryNavigateToPendingEvent()
                         if (root.roomSearchScanning) {
-                            // The SDK's reached_start flag is authoritative.
-                            // A page can advance through filtered/non-message
-                            // events without increasing the visible message count.
-                            if (root.hasMoreHistory) {
-                                root.continueRoomSearch()
-                            } else {
-                                root.continueRoomSearch()
-                            }
+                            // Continue even when this page added no visible
+                            // messages: the SDK may have paginated past
+                            // filtered or non-message timeline events.
+                            root.continueRoomSearch()
                         }
                     })
                 })
