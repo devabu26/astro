@@ -17,6 +17,8 @@ Item {
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
     property string roomId: ""
     property string roomName: ""
+    // Cached room avatar for the other person in a direct call.
+    property string peerAvatarUrl: ""
     property bool directCall: false
     // Only one-to-one DMs should automatically end when the other side leaves
     // or fails to answer. Group DMs remain active for their other participants.
@@ -1568,21 +1570,59 @@ Item {
                 spacing: units.gu(2)
 
                 Rectangle {
+                    id: callPeerAvatar
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: units.gu(15)
                     height: units.gu(15)
                     radius: width / 2
-                    color: (root.themeManager ? root.themeManager.values["call.video_surface_alt"] : "#263F52")
+                    color: root.remoteAnswered
+                           ? root.themeColor("call.video_surface_alt", "#263F52")
+                           : "#59636B"
+                    clip: true
                     visible: root.participants.length === 0
 
                     Text {
-
-                        font.family: root.themeFontFamily
                         anchors.centerIn: parent
-                        text: "A"
-                        color: (root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1")
+                        text: root.participantInitial(root.roomName || "A")
+                        color: root.remoteAnswered
+                               ? root.themeColor("call.video_text", "#D8E7F1")
+                               : "#D0D3D5"
+                        font.family: root.themeFontFamily
                         font.pixelSize: units.gu(6 * root.themeTextScale)
                         font.bold: true
+                        visible: !callPeerAvatarMask.visible
+                    }
+
+                    Image {
+                        id: callPeerAvatarImage
+                        anchors.fill: parent
+                        source: root.peerAvatarUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                    }
+
+                    OpacityMask {
+                        id: callPeerAvatarMask
+                        anchors.fill: parent
+                        source: callPeerAvatarImage
+                        maskSource: Rectangle {
+                            width: callPeerAvatarMask.width
+                            height: callPeerAvatarMask.height
+                            radius: width / 2
+                            color: "white"
+                        }
+                        cached: true
+                        visible: callPeerAvatarImage.status === Image.Ready
+                    }
+
+                    // Keep the contact recognisable but visibly unavailable
+                    // until the remote participant actually joins the call.
+                    ColorOverlay {
+                        anchors.fill: parent
+                        source: callPeerAvatarMask
+                        color: "#777777"
+                        visible: !root.remoteAnswered && callPeerAvatarMask.visible
                     }
                 }
 
