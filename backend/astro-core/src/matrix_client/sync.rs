@@ -957,9 +957,10 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 .await
                 .map_err(|error| format!("Could not build room timeline: {error}"))?;
 
-            // Load the latest 20 historical events before subscribing.
+            // Keep a bounded recent window when opening a room. Older history
+            // is fetched on demand through paginate_room_timeline_json().
             let reached_start = timeline
-                .paginate_backwards(20)
+                .paginate_backwards(60)
                 .await
                 .map_err(|error| format!("Could not load room history: {error}"))?;
 
@@ -1015,6 +1016,36 @@ let members: Vec<serde_json::Value> = receipt_profiles
         }
 
         Ok(json)
+    }
+
+    /// Release an inactive room's in-memory timeline and update subscription.
+    /// Matrix history remains in the persistent SDK store and is reloaded on demand.
+    pub fn deactivate_room_timeline(&mut self, room_id: &str) -> Result<(), String> {
+        if room_id.trim().is_empty() {
+            return Err("Room ID is empty".to_string());
+        }
+
+        self.timeline_update_streams.remove(room_id);
+        self.timelines.remove(room_id);
+        self.timeline_member_profiles.remove(room_id);
+
+        let mut active_room = self
+            .active_timeline_room
+            .lock()
+            .map_err(|_| "Could not update active Matrix timeline room".to_string())?;
+        if active_room.as_deref() == Some(room_id) {
+            *active_room = None;
+        }
+        drop(active_room);
+
+        let mut pending = self
+            .pending_timeline_recovery
+            .lock()
+            .map_err(|_| "Could not update pending Matrix timeline recovery".to_string())?;
+        pending.retain(|pending_room| pending_room != room_id);
+
+        eprintln!("ASTRO: Released inactive room timeline: {room_id}");
+        Ok(())
     }
 
     /// Purge one room's SDK event cache and reload its existing timeline.
