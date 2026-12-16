@@ -52,6 +52,7 @@ Item {
 
     property string body: ""
     property string formattedBody: ""
+    property string searchHighlight: ""
     readonly property color mentionAccentColor: themeManager
         ? themeManager.values["components.accent"]
         : "#A78BFA"
@@ -71,6 +72,35 @@ Item {
             .replace(/&gt;/g, ">")
             .replace(/&quot;/g, '"')
             .replace(/&#39;/g, "'")
+    }
+
+    function highlightedSearchText(value) {
+        var text = String(value || "")
+        var needle = String(root.searchHighlight || "")
+        if (needle.length === 0)
+            return root.escapeMentionHtml(text)
+
+        var lowerText = text.toLocaleLowerCase()
+        var lowerNeedle = needle.toLocaleLowerCase()
+        var output = ""
+        var cursor = 0
+        var position = lowerText.indexOf(lowerNeedle)
+
+        while (position !== -1) {
+            output += root.escapeMentionHtml(text.substring(cursor, position))
+            output += '<span style="background-color:#F5D76E; color:#202020;">' +
+                root.escapeMentionHtml(text.substring(position, position + needle.length)) +
+                '</span>'
+            cursor = position + needle.length
+            position = lowerText.indexOf(lowerNeedle, cursor)
+        }
+
+        output += root.escapeMentionHtml(text.substring(cursor))
+        return output
+    }
+
+    function highlightedPlainBody() {
+        return root.highlightedSearchText(root.body).replace(/\n/g, "<br/>")
     }
 
     function highlightedFormattedBody() {
@@ -95,12 +125,12 @@ Item {
             var position = prefix.length
             if (position < cursor || body.substr(position, label.length) !== label)
                 continue
-            output += root.escapeMentionHtml(body.substring(cursor, position))
+            output += root.highlightedSearchText(body.substring(cursor, position))
             output += '<font color="' + accent + '">' +
-                root.escapeMentionHtml(label) + '</font>'
+                root.highlightedSearchText(label) + '</font>'
             cursor = position + label.length
         }
-        output += root.escapeMentionHtml(body.substring(cursor))
+        output += root.highlightedSearchText(body.substring(cursor))
         return output.replace(/\n/g, "<br/>")
     }
     property string timestamp: ""
@@ -874,7 +904,9 @@ Item {
                               ? "Encrypted message — unable to decrypt"
                               : (root.formattedBody
                                  ? root.highlightedFormattedBody()
-                                 : root.body)
+                                 : (root.searchHighlight.length > 0
+                                    ? root.highlightedPlainBody()
+                                    : root.body))
 
                         color: root.isEncrypted
                                ? (root.themeManager ? root.themeManager.values["chat.encrypted_indicator"] : (root.themeManager ? root.themeManager.values["chat.encryption_accent"] : "#A9D6ED"))
@@ -885,7 +917,7 @@ Item {
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
-                        textFormat: root.formattedBody ? TextEdit.RichText : TextEdit.PlainText
+                        textFormat: (root.formattedBody || root.searchHighlight.length > 0) ? TextEdit.RichText : TextEdit.PlainText
                         readOnly: true
                         selectByMouse: true
                         persistentSelection: true
