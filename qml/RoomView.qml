@@ -3254,10 +3254,15 @@ Item {
                         }
 
                         onHeightChanged: {
-                            var shouldStayAtBottom = root.isAtBottom
+                            var shouldStayAtBottom =
+                                root.isAtBottom &&
+                                !root.roomSearchScanning &&
+                                !root.isLoadingOlder
 
                             Qt.callLater(function() {
-                                if (shouldStayAtBottom) {
+                                if (shouldStayAtBottom &&
+                                    !root.roomSearchScanning &&
+                                    !root.isLoadingOlder) {
                                     messageList.contentY = Math.max(
                                         0,
                                         messageList.contentHeight -
