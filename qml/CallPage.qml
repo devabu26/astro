@@ -1591,7 +1591,7 @@ Item {
                         radius: width / 2
                         color: "transparent"
                         border.width: units.dp(2)
-                        border.color: "#299BFF"
+                        border.color: root.themeColor("call.accent", "#299BFF")
                         opacity: 0
                         scale: 1.0
                         visible: root.directCall && !root.incomingCall &&
