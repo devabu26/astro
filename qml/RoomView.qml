@@ -2556,7 +2556,7 @@ Item {
                     Rectangle {
                         id: roomSearchButton
                         anchors {
-                            right: roomSearchButton.left
+                            right: roomMenuButton.left
                             rightMargin: units.gu(1)
                             verticalCenter: parent.verticalCenter
                         }
@@ -2589,7 +2589,7 @@ Item {
                         id: callButton
 
                         anchors {
-                            right: roomMenuButton.left
+                            right: roomSearchButton.left
                             rightMargin: units.gu(1)
                             verticalCenter: parent.verticalCenter
                         }
