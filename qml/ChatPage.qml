@@ -2039,6 +2039,8 @@ function loadRooms(json, finished) {
                 isEncrypted: root.selectedRoomEncrypted
                 rtcMemberships:
                     root.rtcMembershipsByRoom[root.selectedRoomId] || []
+                rtcTimelineEvents:
+                    root.rtcTimelineEventsByRoom[root.selectedRoomId] || []
                 rtcCallState:
                     root.rtcCallStatesByRoom[root.selectedRoomId] || ({})
                 rtcAudioState:
