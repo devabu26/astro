@@ -948,6 +948,7 @@ MainView {
             audioPreferences: audioPreferences
             roomId: root.callRoomId
             roomName: root.callRoomName
+            peerAvatarUrl: chatPage.roomAvatarForId(root.callRoomId)
             roomEncrypted: chatPage.roomIsEncrypted(root.callRoomId)
             directCall: chatPage.roomIsDirect(root.callRoomId)
             autoHangup: chatPage.roomIsDirect(root.callRoomId) &&
