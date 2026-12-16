@@ -52,6 +52,14 @@ Item {
 
     property string body: ""
     property string formattedBody: ""
+
+    function firstWebLink(value) {
+        var match = String(value || "").match(/https?:\\/\\/[^\\s<>"']+/i)
+        if (!match)
+            return ""
+        return match[0].replace(/[),.!?;:]+$/, "")
+    }
+    readonly property string linkPreviewUrl: root.isEncrypted ? "" : root.firstWebLink(root.body)
     property string searchHighlight: ""
     readonly property color mentionAccentColor: themeManager
         ? themeManager.values["components.accent"]
@@ -791,6 +799,12 @@ Item {
                     font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.username_size"] : 1.5) * root.themeTextScale)
 
                     elide: Text.ElideRight
+                }
+
+                LinkPreview {
+                    width: parent.width
+                    url: root.linkPreviewUrl
+                    themeManager: root.themeManager
                 }
 
                 MessageImage {
