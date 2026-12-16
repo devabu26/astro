@@ -58,7 +58,6 @@ Item {
     property var rtcMembershipsByRoom: ({})
     property var rtcCallStatesByRoom: ({})
     // Locally observed MatrixRTC lifecycle entries; not protocol-persisted history.
-    property var rtcPreviousMembershipsByRoom: ({})
     property var rtcMembershipBaselineRooms: ({})
     property var rtcTimelineEventsByRoom: ({})
     property int rtcTimelineEventSerial: 0
