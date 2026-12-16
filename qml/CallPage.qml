@@ -1644,54 +1644,34 @@ Item {
                         font.family: root.themeFontFamily
                         font.pixelSize: units.gu(6 * root.themeTextScale)
                         font.bold: true
-                        visible: callPeerAvatarImage.status !== Image.Ready
+                        visible: callPeerAvatarSource.status !== Image.Ready
                     }
 
-                    Image {
-                        id: callPeerAvatarImage
+                    // Render one image through the desaturation effect. The
+                    // effect is applied directly to its source image, then
+                    // the resulting item is circularly masked. This avoids
+                    // stacking independently rendered colour/grayscale
+                    // images, which could leave only the avatar background
+                    // visible on some QtGraphicalEffects backends.
+                    Desaturate {
                         anchors.fill: parent
-                        source: root.peerAvatarUrl
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        visible: root.remoteAnswered
+                        desaturation: root.remoteAnswered ? 0.0 : 1.0
+                        source: Image {
+                            id: callPeerAvatarSource
+                            anchors.fill: parent
+                            source: root.peerAvatarUrl
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                        }
                         layer.enabled: true
                         layer.effect: OpacityMask {
                             maskSource: Rectangle {
-                                width: callPeerAvatarImage.width
-                                height: callPeerAvatarImage.height
+                                width: callPeerAvatar.width
+                                height: callPeerAvatar.height
                                 radius: width / 2
                                 color: "white"
                             }
-                        }
-                    }
-
-                    // Use a separate image source for the pre-answer
-                    // effect. Reusing the visible colour Image as an effect
-                    // source can leave its original colour layer showing
-                    // through on some QtGraphicalEffects render paths.
-                    // The effect output is masked independently to preserve
-                    // the circular avatar crop.
-                    OpacityMask {
-                        anchors.fill: parent
-                        visible: !root.remoteAnswered &&
-                                 callPeerAvatarImage.status === Image.Ready
-                        source: Desaturate {
-                            anchors.fill: parent
-                            source: Image {
-                                anchors.fill: parent
-                                source: root.peerAvatarUrl
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: true
-                            }
-                            desaturation: 1.0
-                        }
-                        maskSource: Rectangle {
-                            width: callPeerAvatar.width
-                            height: callPeerAvatar.height
-                            radius: width / 2
-                            color: "white"
                         }
                     }
                 }
