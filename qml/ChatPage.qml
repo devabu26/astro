@@ -1916,6 +1916,7 @@ function loadRooms(json, finished) {
                 themeManager: root.themeManager
                 mediaPreferences: root.mediaPreferences
                 roomId: root.selectedRoomId
+                conversationActive: root.showConversation
                 roomName: root.selectedRoom
                 avatarUrl: root.selectedRoomAvatarUrl
                 isEncrypted: root.selectedRoomEncrypted
@@ -1941,6 +1942,7 @@ function loadRooms(json, finished) {
 
                 onBackRequested: {
                     roomView.collapseRtcParticipants()
+                    roomView.releaseTimelineForNavigation()
                     root.showConversation = false
                 }
 
