@@ -1042,7 +1042,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
             .pending_timeline_recovery
             .lock()
             .map_err(|_| "Could not update pending Matrix timeline recovery".to_string())?;
-        pending.retain(|pending_room| pending_room != room_id);
+        pending.retain(|pending_room| pending_room.as_str() != room_id);
 
         eprintln!("ASTRO: Released inactive room timeline: {room_id}");
         Ok(())
