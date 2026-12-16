@@ -272,6 +272,19 @@ function roomNameForId(id) {
     return id
 }
 
+function roomAvatarForId(id) {
+    if (!id)
+        return ""
+
+    for (var i = 0; i < roomModel.count; i++) {
+        var room = roomModel.get(i)
+        if (room.roomId === id)
+            return String(room.avatarUrl || "")
+    }
+
+    return ""
+}
+
 function roomIsEncrypted(id) {
     if (!id)
         return false
