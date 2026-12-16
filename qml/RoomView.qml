@@ -1791,6 +1791,42 @@ Item {
 
                 var insertedCount = 0
 
+                if (firstLoadedIndex < 0) {
+                    // Some timeline items are omitted by the JSON serializer,
+                    // so an event-ID overlap is not guaranteed in every batch.
+                    // Fall back to the oldest loaded message timestamp to find
+                    // the older portion of this chronological timeline snapshot.
+                    var oldestLoadedTimestamp = Number.MAX_VALUE
+                    for (var loadedIndex = 0;
+                         loadedIndex < messageModel.count;
+                         loadedIndex++) {
+                        var loadedTimestamp =
+                            Number(messageModel.get(loadedIndex).timestampMs) || 0
+                        if (loadedTimestamp > 0 &&
+                            loadedTimestamp < oldestLoadedTimestamp) {
+                            oldestLoadedTimestamp = loadedTimestamp
+                        }
+                    }
+
+                    if (oldestLoadedTimestamp !== Number.MAX_VALUE) {
+                        firstLoadedIndex = messages.length
+                        for (var fallbackIndex = 0;
+                             fallbackIndex < messages.length;
+                             fallbackIndex++) {
+                            var fallbackTimestamp =
+                                Number(messages[fallbackIndex].timestamp) || 0
+                            if (fallbackTimestamp >= oldestLoadedTimestamp) {
+                                firstLoadedIndex = fallbackIndex
+                                break
+                            }
+                        }
+                    }
+
+                    console.log(
+                        "ASTRO: No event-ID overlap in older timeline batch; using timestamp boundary"
+                    )
+                }
+
                 if (firstLoadedIndex >= 0) {
                     // Insert older events in chronological order.
                     for (var k = 0; k < firstLoadedIndex; k++) {
@@ -1910,10 +1946,11 @@ Item {
                         root.updateBottomState()
                         root.tryNavigateToPendingEvent()
                         if (root.roomSearchScanning) {
-                            if (messageModel.count <= root.roomSearchPaginationStartCount) {
-                                root.roomSearchScanning = false
-                                root.roomSearchStatus =
-                                    "Search stopped: no additional history was returned"
+                            // The SDK's reached_start flag is authoritative.
+                            // A page can advance through filtered/non-message
+                            // events without increasing the visible message count.
+                            if (root.hasMoreHistory) {
+                                root.continueRoomSearch()
                             } else {
                                 root.continueRoomSearch()
                             }
