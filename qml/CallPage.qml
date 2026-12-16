@@ -1647,26 +1647,23 @@ Item {
                         visible: callPeerAvatarSource.status !== Image.Ready
                     }
 
-                    // Keep the image square and crop it without changing its
-                    // aspect ratio. The circular Rectangle clips the rendered
-                    // result directly, avoiding a second mask render target.
+                    // Match the conversation avatar: clip the Image itself
+                    // inside a circular square. Keep the pulse ring outside
+                    // this clipped child so its animation remains visible.
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
                         color: "transparent"
                         clip: true
 
-                        Desaturate {
+                        Image {
+                            id: callPeerAvatarSource
                             anchors.fill: parent
-                            desaturation: root.remoteAnswered ? 0.0 : 1.0
-                            source: Image {
-                                id: callPeerAvatarSource
-                                anchors.fill: parent
-                                source: root.peerAvatarUrl
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: true
-                            }
+                            source: root.peerAvatarUrl
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            visible: status === Image.Ready
                         }
                     }
                 }
@@ -1864,18 +1861,15 @@ Item {
                                     visible: participantAvatarImage.status !== Image.Ready
                                 }
 
-                                Desaturate {
+                                Image {
+                                    id: participantAvatarImage
                                     anchors.fill: parent
-                                    desaturation: 0.0
-                                    source: Image {
-                                        id: participantAvatarImage
-                                        anchors.fill: parent
-                                        source: root.participantAvatarCache[
-                                            parent.parent.participantIdentity] || ""
-                                        fillMode: Image.PreserveAspectCrop
-                                        asynchronous: true
-                                        cache: true
-                                    }
+                                    source: root.participantAvatarCache[
+                                        parent.parent.participantIdentity] || ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: true
+                                    visible: status === Image.Ready
                                 }
                             }
 
