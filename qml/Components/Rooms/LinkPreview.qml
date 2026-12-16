@@ -11,6 +11,7 @@ Item {
     property string siteName: ""
     property string imageUrl: ""
     property int maximumHtmlLength: 524288
+    property string lastRequestedUrl: ""
 
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#FFFFFF"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
@@ -69,6 +70,9 @@ Item {
     }
 
     function loadPreview() {
+        if (url === lastRequestedUrl)
+            return
+        lastRequestedUrl = url
         title = ""
         description = ""
         siteName = ""
