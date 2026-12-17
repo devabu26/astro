@@ -527,6 +527,11 @@ Item {
     property bool roomSearchOlderRequestPending: false
     // Search-only pages are retained as role maps for later normal pagination.
     property var roomSearchHistoryCache: []
+    // Search work is sliced across event-loop turns to keep scrolling and input responsive.
+    property var roomSearchPendingRows: []
+    property int roomSearchPendingRowIndex: 0
+    property var roomSearchPendingMatches: []
+    property string roomSearchPendingNeedle: ""
 
     function releaseTimelineForNavigation() {
         var inactiveRoomId = root.roomId
@@ -647,6 +652,12 @@ Item {
         roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
         roomSearchScanning = false
+        roomSearchWorkTimer.stop()
+        roomSearchNextPageTimer.stop()
+        roomSearchOlderRequestPending = false
+        roomSearchPendingRows = []
+        roomSearchPendingMatches = []
+        roomSearchPendingRowIndex = 0
         roomSearchStatus = ""
     }
 
@@ -810,22 +821,66 @@ Item {
     }
 
     function continueRoomSearch(pageRows) {
-        if (!roomSearchScanning || roomSearchQuery.length === 0)
+        if (!roomSearchScanning || roomSearchQuery.length === 0 ||
+                roomSearchWorkTimer.running)
             return
-        var needle = roomSearchQuery.toLocaleLowerCase()
-        var pageMatches = []
+
+        var rows = []
         if (typeof pageRows === "undefined") {
-            // Build discovery order newest-to-oldest. Reversing this flat
-            // array gives chronological navigation in O(1), even as pages
-            // are appended during the scan.
+            // Preserve newest-to-oldest discovery order, but process only a
+            // small slice per event-loop turn rather than monopolising QML.
             for (var modelIndex = messageModel.count - 1; modelIndex >= 0; modelIndex--)
-                scanRoomSearchRow(messageModel.get(modelIndex), needle, pageMatches)
-            scanRoomSearchRows(roomSearchHistoryCache, needle, pageMatches, true)
-            for (var pageIndex = 0; pageIndex < roomSearchHistoryPages.length; pageIndex++)
-                scanRoomSearchRows(roomSearchHistoryPages[pageIndex], needle, pageMatches, true)
+                rows.push(messageModel.get(modelIndex))
+            for (var cacheIndex = roomSearchHistoryCache.length - 1; cacheIndex >= 0; cacheIndex--)
+                rows.push(roomSearchHistoryCache[cacheIndex])
+            for (var pageIndex = 0; pageIndex < roomSearchHistoryPages.length; pageIndex++) {
+                var page = roomSearchHistoryPages[pageIndex]
+                for (var rowIndex = page.length - 1; rowIndex >= 0; rowIndex--)
+                    rows.push(page[rowIndex])
+            }
         } else {
-            scanRoomSearchRows(pageRows, needle, pageMatches, true)
+            for (var pageRowIndex = pageRows.length - 1; pageRowIndex >= 0; pageRowIndex--)
+                rows.push(pageRows[pageRowIndex])
         }
+
+        roomSearchPendingRows = rows
+        roomSearchPendingRowIndex = 0
+        roomSearchPendingMatches = []
+        roomSearchPendingNeedle = roomSearchQuery.toLocaleLowerCase()
+        roomSearchWorkTimer.start()
+    }
+
+    function processRoomSearchBatch() {
+        if (!roomSearchScanning || roomSearchQuery.length === 0) {
+            roomSearchPendingRows = []
+            roomSearchPendingMatches = []
+            return
+        }
+
+        // A dozen rows per frame keeps the UI responsive on lower-powered
+        // devices while still making steady progress through large rooms.
+        var batchEnd = Math.min(
+            roomSearchPendingRowIndex + 12,
+            roomSearchPendingRows.length
+        )
+        while (roomSearchPendingRowIndex < batchEnd) {
+            scanRoomSearchRow(
+                roomSearchPendingRows[roomSearchPendingRowIndex],
+                roomSearchPendingNeedle,
+                roomSearchPendingMatches
+            )
+            roomSearchPendingRowIndex++
+        }
+
+        if (roomSearchPendingRowIndex < roomSearchPendingRows.length) {
+            roomSearchWorkTimer.start()
+            return
+        }
+
+        var pageMatches = roomSearchPendingMatches
+        roomSearchPendingRows = []
+        roomSearchPendingMatches = []
+        roomSearchPendingRowIndex = 0
 
         for (var matchIndex = 0; matchIndex < pageMatches.length; matchIndex++) {
             var matchId = pageMatches[matchIndex]
@@ -841,19 +896,20 @@ Item {
             navigateRoomSearchResult(0)
 
         if (hasMoreHistory) {
-            if (!isLoadingOlder && backend && roomId !== "") {
-                isLoadingOlder = true
-                roomSearchOlderRequestPending = true
-                backend.requestOlderRoomTimeline(roomId)
-            }
             roomSearchStatus = roomSearchResultCount +
                 (roomSearchResultCount === 1 ? " match · searching older history…" :
                                                 " matches · searching older history…")
+            if (!isLoadingOlder && backend && roomId !== "") {
+                isLoadingOlder = true
+                roomSearchOlderRequestPending = true
+                // Give rendering/input another frame before requesting the next
+                // SDK page; this prevents continuous search work starving UI.
+                roomSearchNextPageTimer.start()
+            }
             return
         }
 
         roomSearchScanning = false
-        // The scan de-duplication set is no longer needed once pagination ends.
         roomSearchScannedEventIds = ({})
         roomSearchStatus = roomSearchResultCount +
             (roomSearchResultCount === 1 ? " match found" : " matches found")
@@ -862,6 +918,27 @@ Item {
             roomSearchCurrentIndex = finalSelectedIndex
         else if (roomSearchResultCount > 0)
             navigateRoomSearchResult(0)
+    }
+
+    Timer {
+        id: roomSearchWorkTimer
+        interval: 16
+        repeat: false
+        onTriggered: root.processRoomSearchBatch()
+    }
+
+    Timer {
+        id: roomSearchNextPageTimer
+        interval: 120
+        repeat: false
+        onTriggered: {
+            if (!root.roomSearchScanning || !root.roomSearchSessionActive ||
+                    !root.roomSearchOlderRequestPending || root.isLoadingOlder ||
+                    !root.backend || root.roomId === "")
+                return
+            root.isLoadingOlder = true
+            root.backend.requestOlderRoomTimeline(root.roomId)
+        }
     }
 
     function navigateRoomSearchResult(resultIndex) {
