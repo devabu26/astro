@@ -1652,26 +1652,25 @@ Item {
                             visible: false
                         }
 
-                        // Desaturate the source first, then apply the circular
-                        // alpha mask to the processed output. This keeps the
-                        // grayscale state independent from the shape mask.
-                        Desaturate {
-                            id: callPeerAvatarDesaturated
+                        ShaderEffect {
                             anchors.fill: parent
-                            source: callPeerAvatarSource
-                            desaturation: root.remoteAnswered ? 0.0 : 1.0
-                        }
-
-                        OpacityMask {
-                            anchors.fill: parent
-                            source: callPeerAvatarDesaturated
-                            maskSource: Rectangle {
-                                width: callPeerAvatarClip.width
-                                height: callPeerAvatarClip.height
-                                radius: width / 2
-                                color: "white"
-                            }
+                            property variant source: callPeerAvatarSource
+                            property real grayscaleAmount: root.remoteAnswered ? 0.0 : 1.0
                             visible: callPeerAvatarSource.status === Image.Ready
+                            fragmentShader: "
+                                varying highp vec2 qt_TexCoord0;
+                                uniform sampler2D source;
+                                uniform lowp float grayscaleAmount;
+                                void main() {
+                                    highp vec2 p = qt_TexCoord0 - vec2(0.5);
+                                    highp float r = length(p);
+                                    lowp vec4 pixel = texture2D(source, qt_TexCoord0);
+                                    lowp float luma = dot(pixel.rgb, vec3(0.299, 0.587, 0.114));
+                                    pixel.rgb = mix(pixel.rgb, vec3(luma), grayscaleAmount);
+                                    pixel.a *= 1.0 - smoothstep(0.495, 0.5, r);
+                                    gl_FragColor = pixel;
+                                }
+                            "
                         }
                     }
                 }
