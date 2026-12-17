@@ -1649,11 +1649,26 @@ Item {
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
-                            visible: status === Image.Ready
+                            visible: false
                             layer.enabled: !root.remoteAnswered
                             layer.effect: Desaturate {
                                 desaturation: 1.0
                             }
+                        }
+
+                        // OpacityMask applies an actual alpha circle after
+                        // the source image (and optional grayscale layer) has
+                        // been rendered. Rectangle.clip alone is rectangular.
+                        OpacityMask {
+                            anchors.fill: parent
+                            source: callPeerAvatarSource
+                            maskSource: Rectangle {
+                                width: callPeerAvatarClip.width
+                                height: callPeerAvatarClip.height
+                                radius: width / 2
+                                color: "white"
+                            }
+                            visible: callPeerAvatarSource.status === Image.Ready
                         }
                     }
                 }
