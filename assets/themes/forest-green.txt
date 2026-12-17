@@ -57,6 +57,7 @@ message_received_text=#EAE7DE
 composer_background=#222720
 composer_text=#EAE7DE
 link=#C49A6C
+mention=#D77B7B
 reply_background=#30332B
 quote_background=#30332B
 code_background=#171A17
