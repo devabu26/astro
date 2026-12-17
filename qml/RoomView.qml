@@ -840,6 +840,8 @@ Item {
         }
 
         roomSearchScanning = false
+        // The scan de-duplication set is no longer needed once pagination ends.
+        roomSearchScannedEventIds = ({})
         roomSearchStatus = roomSearchResultCount +
             (roomSearchResultCount === 1 ? " match found" : " matches found")
         var finalSelectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
