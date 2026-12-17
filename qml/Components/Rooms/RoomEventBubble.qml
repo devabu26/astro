@@ -7,6 +7,7 @@ Item {
     property var themeManager
 
     property string body: ""
+    property string timestamp: ""
 
     width: parent ? parent.width : 0
     height: eventText.implicitHeight + units.gu(1.5)
@@ -21,7 +22,8 @@ Item {
             verticalCenter: parent.verticalCenter
         }
 
-        text: "[" + root.body + "]"
+        text: "[" + root.body + "]" +
+              (root.timestamp !== "" ? " · " + root.timestamp : "")
         color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a3af"
         font.pixelSize: units.gu(1.5 * (root.themeManager ? root.themeManager.values["text.body_size"] / 1.8 : 1.0))
         horizontalAlignment: Text.AlignHCenter
