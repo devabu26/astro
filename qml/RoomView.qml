@@ -3934,10 +3934,13 @@ Item {
                             var shouldStayAtBottom = root.followLatestMessages &&
                                 root.isAtBottom && !messageList.moving &&
                                 !root.roomSearchScanning && !root.isLoadingOlder
+                            var scrollSerialAtSchedule = root.userScrollSerial
                             Qt.callLater(function() {
                                 if (root.roomSearchScanning && root.roomSearchAnchorActive) {
                                     root.scheduleRoomSearchAnchorRestore()
                                 } else if (shouldStayAtBottom &&
+                                           root.userScrollSerial === scrollSerialAtSchedule &&
+                                           root.followLatestMessages &&
                                            !messageList.moving &&
                                            !root.roomSearchScanning && !root.isLoadingOlder) {
                                     messageList.positionViewAtEnd()
