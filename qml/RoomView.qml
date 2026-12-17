@@ -2500,7 +2500,9 @@ Item {
                                 messageList.contentItem, 0, 0
                             )
                             if (anchorPosition.y + anchorDelegate.height
-                                    <= messageList.contentY)
+                                    <= messageList.contentY
+                                    || anchorPosition.y >= messageList.contentY
+                                        + messageList.height)
                                 continue
                             var candidateAnchorId = String(
                                 messageModel.get(anchorIndex).eventId || ""
