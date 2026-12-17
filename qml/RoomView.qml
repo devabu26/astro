@@ -3860,17 +3860,6 @@ Item {
                             }
                         }
 
-                        background: MouseArea {
-                            onClicked: {
-                                for (var i = 0; i < messageModel.count; i++) {
-                                    var delegate = messageList.itemAtIndex(i)
-                                    if (delegate)
-                                        delegate.clearMessageSelection()
-                                }
-                                messageComposer.dismissKeyboard()
-                            }
-                        }
-
                         onContentYChanged: {
                             root.updateBottomState()
                             root.maybeLoadOlderMessages()
