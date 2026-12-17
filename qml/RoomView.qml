@@ -1954,7 +1954,6 @@ Item {
         root.roomMembers = []
       messageModel.clear()
         root.roomSearchHistoryCache = []
-        root.roomSearchInsertedEventIds = ({})
         root.roomSearchSessionActive = false
         root.roomSearchOlderRequestPending = false
         messageComposer.clearInput()
@@ -2433,45 +2432,53 @@ Item {
                         }
                         roomSearchHistoryCache = retainedSearchHistory
 
-                        var trackedSearchEvents = Object.assign(
-                            {}, roomSearchInsertedEventIds
-                        )
-                        delete trackedSearchEvents[redactedEventId]
-                        roomSearchInsertedEventIds = trackedSearchEvents
+                        var retainedSearchPages = []
+                        for (var searchPageIndex = 0;
+                             searchPageIndex < root.roomSearchHistoryPages.length;
+                             searchPageIndex++) {
+                            var retainedPage = []
+                            var sourcePage = root.roomSearchHistoryPages[searchPageIndex]
+                            for (var sourceRowIndex = 0;
+                                 sourceRowIndex < sourcePage.length;
+                                 sourceRowIndex++) {
+                                if (String(sourcePage[sourceRowIndex].eventId || "") !== redactedEventId)
+                                    retainedPage.push(sourcePage[sourceRowIndex])
+                            }
+                            retainedSearchPages.push(retainedPage)
+                        }
+                        root.roomSearchHistoryPages = retainedSearchPages
+                        delete root.roomSearchResultRows[redactedEventId]
+
+                        var retainedSearchHistory = []
+                        for (var cachedSearchIndex = 0;
+                             cachedSearchIndex < root.roomSearchHistoryCache.length;
+                             cachedSearchIndex++) {
+                            var cachedSearchRow = root.roomSearchHistoryCache[cachedSearchIndex]
+                            if (String(cachedSearchRow.eventId || "") !== redactedEventId)
+                                retainedSearchHistory.push(cachedSearchRow)
+                        }
+                        root.roomSearchHistoryCache = retainedSearchHistory
 
                         if (root.roomSearchSessionActive) {
                             var selectedSearchEventId = root.selectedMessageEventId
                             var retainedSearchMatches = []
-                            var refreshedSearchIndices = ({})
                             for (var matchIndex = 0;
                                  matchIndex < root.roomSearchResults.length;
                                  matchIndex++) {
                                 var matchId = root.roomSearchResults[matchIndex]
-                                if (matchId === redactedEventId)
-                                    continue
-                                retainedSearchMatches.push(matchId)
-                                var rowIndex = -1
-                                for (var searchRowIndex = 0;
-                                     searchRowIndex < messageModel.count;
-                                     searchRowIndex++) {
-                                    if (String(messageModel.get(searchRowIndex).eventId || "") === matchId) {
-                                        rowIndex = searchRowIndex
-                                        break
-                                    }
-                                }
-                                if (rowIndex >= 0)
-                                    refreshedSearchIndices[matchId] = rowIndex
+                                if (matchId !== redactedEventId)
+                                    retainedSearchMatches.push(matchId)
                             }
                             root.roomSearchResults = retainedSearchMatches
-                            root.roomSearchModelIndices = refreshedSearchIndices
                             var retainedSelectedIndex =
                                 retainedSearchMatches.indexOf(selectedSearchEventId)
                             if (retainedSelectedIndex >= 0)
                                 root.roomSearchCurrentIndex = retainedSelectedIndex
-                            else if (root.roomSearchCurrentIndex >= root.roomSearchResults.length)
-                                root.roomSearchCurrentIndex = root.roomSearchResults.length - 1
+                            else if (root.roomSearchCurrentIndex >= retainedSearchMatches.length)
+                                root.roomSearchCurrentIndex = retainedSearchMatches.length - 1
                         }
-                        delete root.roomSearchModelIndices[redactedEventId]
+                        if (root.roomSearchNavigatedEventId === redactedEventId)
+                            root.roomSearchNavigatedEventId = ""
                         if (root.selectedMessageEventId === redactedEventId)
                             root.selectedMessageEventId = ""
                         if (root.openMessageActionsId === redactedEventId)
