@@ -1,11 +1,13 @@
 import QtQuick 2.7
+import QtGraphicalEffects 1.0
 import Lomiri.Components 1.3
 
 Item {
     id: root
 
     property string source: ""
-    property real imageHeightLimit: units.gu(40)
+    property real imageHeightLimit: units.gu(32)
+    property real cornerRadius: units.gu(1.5)
     property bool inViewport: true
 
     signal imageClicked(string imageUrl)
@@ -38,6 +40,14 @@ Item {
                 fillMode: Image.PreserveAspectFit
                 asynchronous: true
                 cache: true
+                layer.enabled: root.cornerRadius > 0
+                layer.effect: OpacityMask {
+                    maskSource: Rectangle {
+                        width: messageImage.width
+                        height: messageImage.height
+                        radius: root.cornerRadius
+                    }
+                }
 
                 MouseArea {
                     anchors.fill: parent
