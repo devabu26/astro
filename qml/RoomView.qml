@@ -2479,12 +2479,46 @@ Item {
                     if (update.room_id !== root.roomId)
                         continue
 
-                    if (
-                        update.operation !== "upsert" ||
-                        !update.message
-                    ) {
+                    if (update.operation === "remove") {
+                        var redactedEventId = String(update.event_id || "")
+                        if (redactedEventId === "")
+                            continue
+
+                        // A redaction is an event-level deletion, unlike an
+                        // SDK live-window eviction. Remove it from the visible
+                        // model and any search-only history cached for restore.
+                        for (var removeIndex = messageModel.count - 1;
+                             removeIndex >= 0; removeIndex--) {
+                            if (String(messageModel.get(removeIndex).eventId || "")
+                                    === redactedEventId) {
+                                messageModel.remove(removeIndex)
+                            }
+                        }
+
+                        var retainedSearchHistory = []
+                        for (var historyIndex = 0;
+                             historyIndex < roomSearchHistoryCache.length;
+                             historyIndex++) {
+                            var cachedRow = roomSearchHistoryCache[historyIndex]
+                            if (String(cachedRow.eventId || "") !== redactedEventId)
+                                retainedSearchHistory.push(cachedRow)
+                        }
+                        roomSearchHistoryCache = retainedSearchHistory
+
+                        var trackedSearchEvents = Object.assign(
+                            {}, roomSearchInsertedEventIds
+                        )
+                        delete trackedSearchEvents[redactedEventId]
+                        roomSearchInsertedEventIds = trackedSearchEvents
+
+                        if (root.selectedMessageEventId === redactedEventId)
+                            root.selectedMessageEventId = ""
+
                         continue
                     }
+
+                    if (update.operation !== "upsert" || !update.message)
+                        continue
 
                     var message = update.message
                     var eventId = message.event_id || ""
