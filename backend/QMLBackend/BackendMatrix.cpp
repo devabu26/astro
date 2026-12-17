@@ -379,11 +379,14 @@ void Backend::importMatrixRoomKeys(
 
 void Backend::requestRoomTimeline(const QString &roomId)
 {
-    
+    quint64 requestId = ++m_nextTimelineRequestId;
+    if (requestId == 0)
+        requestId = ++m_nextTimelineRequestId;
+    m_timelineRequestIds.insert(roomId, requestId);
+
     if (!m_storageReady) {
         emit matrixTimelineRetrieved(
-            roomId,
-            QString(),
+            roomId, requestId, QString(),
             QStringLiteral("Encrypted storage is not open")
         );
         return;
@@ -391,22 +394,30 @@ void Backend::requestRoomTimeline(const QString &roomId)
 
     if (roomId.isEmpty()) {
         emit matrixTimelineRetrieved(
-            roomId,
-            QString(),
+            roomId, requestId, QString(),
             QStringLiteral("Room ID is empty")
         );
         return;
     }
 
-    emit requestFetchRoomTimeline(roomId);
+    emit requestFetchRoomTimeline(roomId, requestId);
 }
 
 void Backend::releaseRoomTimeline(const QString &roomId)
 {
-    if (!m_storageReady || roomId.trimmed().isEmpty())
+    const QString id = roomId.trimmed();
+    if (id.isEmpty())
         return;
 
-    emit requestReleaseRoomTimeline(roomId.trimmed());
+    // Invalidate any queued initial or pagination response for this room.
+    quint64 requestId = ++m_nextTimelineRequestId;
+    if (requestId == 0)
+        requestId = ++m_nextTimelineRequestId;
+    m_timelineRequestIds.insert(id, requestId);
+
+    if (!m_storageReady)
+        return;
+    emit requestReleaseRoomTimeline(id);
 }
 
 // Explicitly purge and reload one room's Matrix SDK event cache.
@@ -509,11 +520,14 @@ void Backend::setRoomNotificationsMuted(const QString &roomId, bool muted)
 
 void Backend::requestOlderRoomTimeline(const QString &roomId)
 {
-    
+    quint64 requestId = ++m_nextTimelineRequestId;
+    if (requestId == 0)
+        requestId = ++m_nextTimelineRequestId;
+    m_timelineRequestIds.insert(roomId, requestId);
+
     if (!m_storageReady) {
         emit matrixOlderTimelineRetrieved(
-            roomId,
-            QString(),
+            roomId, requestId, QString(),
             QStringLiteral("Encrypted storage is not open")
         );
         return;
@@ -521,14 +535,13 @@ void Backend::requestOlderRoomTimeline(const QString &roomId)
 
     if (roomId.isEmpty()) {
         emit matrixOlderTimelineRetrieved(
-            roomId,
-            QString(),
+            roomId, requestId, QString(),
             QStringLiteral("Room ID is empty")
         );
         return;
     }
 
-    emit requestPaginateRoomTimeline(roomId);
+    emit requestPaginateRoomTimeline(roomId, requestId);
 }
 
 
