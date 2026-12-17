@@ -931,7 +931,9 @@ Item {
                         text: root.isEncrypted
                               ? "Encrypted message — unable to decrypt"
                               : (root.formattedBody
-                                 ? root.highlightedFormattedBody()
+                                 ? (root.searchHighlight.length > 0
+                                    ? root.highlightedFormattedBody()
+                                    : root.formattedBody)
                                  : (root.searchHighlight.length > 0
                                     ? root.highlightedPlainBody()
                                     : root.body))
