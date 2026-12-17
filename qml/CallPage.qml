@@ -1657,7 +1657,10 @@ Item {
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
-                        visible: false
+                        // ShaderEffectSource must be able to render this item
+                        // into its texture. hideSource below prevents the
+                        // unmasked square image from being painted separately.
+                        visible: true
                     }
 
                     ShaderEffectSource {
@@ -1665,7 +1668,7 @@ Item {
                         sourceItem: callPeerAvatarSource
                         hideSource: true
                         live: true
-                        visible: false
+                        visible: true
                     }
 
                     ShaderEffect {
