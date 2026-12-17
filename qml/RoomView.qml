@@ -565,22 +565,11 @@ Item {
         if (availableRows.length === 0)
             return 0
 
-        var anchorEventId = ""
-        var anchorOffset = 0
-        for (var visibleIndex = 0; visibleIndex < messageModel.count; visibleIndex++) {
-            var visibleDelegate = messageList.itemAtIndex(visibleIndex)
-            if (!visibleDelegate)
-                continue
-            var visiblePosition = visibleDelegate.mapToItem(messageList.contentItem, 0, 0)
-            if (visiblePosition.y + visibleDelegate.height <= messageList.contentY)
-                continue
-            anchorEventId = String(messageModel.get(visibleIndex).eventId || "")
-            anchorOffset = visiblePosition.y - messageList.contentY
-            if (anchorEventId !== "")
-                break
-        }
-
-        var scrollSerialAtRestore = root.userScrollSerial
+        var timelineAnchor = root.captureTimelineAnchor()
+        var anchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
+        var anchorOffset = timelineAnchor ? timelineAnchor.offset : 0
+        var scrollSerialAtRestore = timelineAnchor
+            ? timelineAnchor.scrollSerial : root.userScrollSerial
         var count = limit > 0 ? Math.min(limit, availableRows.length) : availableRows.length
         var batch = availableRows.slice(0, count)
         roomSearchHistoryPages = []
@@ -883,37 +872,43 @@ Item {
         if (!eventId)
             return
 
+        // Search pages are fetched strictly before the normal timeline
+        // boundary. Keep at most one search-only row, at the front of the
+        // model; timestamps are not a reliable ordering key for Matrix events.
+        if (roomSearchNavigatedEventId !== "" &&
+                roomSearchNavigatedEventId !== eventId) {
+            var oldTransientIndex = findRoomMessageIndex(roomSearchNavigatedEventId)
+            if (oldTransientIndex >= 0)
+                messageModel.remove(oldTransientIndex)
+            var retainedTransientIds = []
+            for (var transientIndex = 0;
+                 transientIndex < roomSearchTransientEventIds.length;
+                 transientIndex++) {
+                if (String(roomSearchTransientEventIds[transientIndex]) !==
+                        roomSearchNavigatedEventId)
+                    retainedTransientIds.push(roomSearchTransientEventIds[transientIndex])
+            }
+            roomSearchTransientEventIds = retainedTransientIds
+            roomSearchNavigatedEventId = ""
+        }
+
         var messageIndex = findRoomMessageIndex(eventId)
         if (messageIndex < 0) {
             var row = roomSearchResultRows[eventId]
             if (!row)
                 return
 
-            // Insert at the chronological position rather than index zero.
-            // Keep previously visited transient results until search closes:
-            // removing the old row on every match navigation shifts the entire
-            // virtualised model and causes large, avoidable scroll corrections.
-            var rowTimestamp = Number(row.timestampMs) || 0
-            var insertAt = messageModel.count
-            for (var insertIndex = 0; insertIndex < messageModel.count; insertIndex++) {
-                var existingTimestamp =
-                    Number(messageModel.get(insertIndex).timestampMs) || 0
-                if (existingTimestamp > rowTimestamp) {
-                    insertAt = insertIndex
-                    break
-                }
-            }
-            messageModel.insert(insertAt, row)
+            messageIndex = 0
+            messageModel.insert(messageIndex, row)
             roomSearchTransientEventIds.push(eventId)
             roomSearchNavigatedEventId = eventId
             requestRoomMessageRichContent(row)
-            messageIndex = insertAt
         }
 
         roomSearchCurrentIndex = safeIndex
         selectedMessageEventId = eventId
-        // Let ListView process the single model mutation before positioning.
-        // Do not issue a second competing positionViewAtIndex call.
+        // The temporary row is inserted at the historical boundary. Wait for
+        // ListView to process the mutation, then position exactly once.
         Qt.callLater(function() {
             if (root.selectedMessageEventId !== eventId)
                 return
