@@ -4082,6 +4082,8 @@ Item {
                                             body: model.body
                                             formattedBody: model.formattedBody || ""
                                             searchHighlight: root.roomSearchQuery
+                                            searchResultSelected: root.roomSearchCurrentIndex >= 0 &&
+                                                model.eventId === root.roomSearchResultAt(root.roomSearchCurrentIndex)
                                             timestamp: model.timestamp
                                             reactionsJson: model.reactionsJson
                                             readReceiptsJson: root.displayedReadReceiptsJson(index)
