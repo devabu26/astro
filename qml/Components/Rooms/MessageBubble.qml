@@ -63,7 +63,7 @@ Item {
             // Matrix user mentions are identity links, not web pages. Previewing
             // matrix.to/#/@user:server can expose an irrelevant homeserver card.
             var isMatrixUserMention =
-                /^https?:\\/\\/matrix\\.to\\/#\\/(?:%40|@)[^/?#]+/i.test(candidate)
+                /^https?:\/\/matrix\.to\/#\/(?:%40|@)[^/?#]+/i.test(candidate)
             if (candidate && !isMatrixUserMention &&
                     results.indexOf(candidate) === -1)
                 results.push(candidate)
