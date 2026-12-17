@@ -169,6 +169,38 @@ Item {
     property bool isImage: false
     property bool isSticker: false
     property bool isVideo: false
+    property bool isFile: false
+    property string fileName: ""
+    property string fileMimeType: ""
+    property double fileSize: 0
+    readonly property real mediaCornerRadius: units.gu(
+        root.themeManager
+            ? root.themeManager.values["components.message_corner_radius"]
+            : 1.5
+    )
+
+    function fileTypeLabel() {
+        var mime = String(root.fileMimeType || "").toLowerCase()
+        if (mime.length > 0 && mime.indexOf("/") >= 0)
+            return mime.split("/")[1].toUpperCase()
+        var name = String(root.fileName || root.body || "")
+        var dot = name.lastIndexOf(".")
+        return dot >= 0 && dot < name.length - 1
+            ? name.substring(dot + 1).toUpperCase() : "FILE"
+    }
+
+    function formattedFileSize() {
+        var size = Number(root.fileSize || 0)
+        if (!isFinite(size) || size <= 0)
+            return ""
+        if (size >= 1073741824)
+            return (size / 1073741824).toFixed(1) + " GB"
+        if (size >= 1048576)
+            return (size / 1048576).toFixed(1) + " MB"
+        if (size >= 1024)
+            return (size / 1024).toFixed(1) + " KB"
+        return Math.round(size) + " B"
+    }
 
     property var backend
     property var fullscreenHost
@@ -826,11 +858,12 @@ Item {
                 MessageImage {
                     width: root.isSticker
                         ? Math.min(parent.width, root.actionTrayRevealDistance)
-                        : parent.width
+                        : Math.min(parent.width, units.gu(42))
 
                     imageHeightLimit: root.isSticker
                         ? root.actionTrayRevealDistance
-                        : units.gu(40)
+                        : units.gu(32)
+                    cornerRadius: root.mediaCornerRadius
 
                     source: root.imageUrl
                     inViewport: root.imageInViewport
@@ -844,15 +877,16 @@ Item {
 
                 Loader {
                     width: parent.width
-                    height: root.isVideo ? units.gu(25) : 0
+                    height: root.isVideo ? Math.min(parent.width * 9 / 16, units.gu(25)) : 0
                     active: root.isVideo
                     visible: root.isVideo
 
                     sourceComponent: Component {
                     MessageVideo {
                         themeManager: root.themeManager
-                        width: parent.width
-                        height: units.gu(25)
+                        width: Math.min(parent.width, units.gu(42))
+                        height: parent.height
+                        cornerRadius: root.mediaCornerRadius
 
                         backend: root.backend
                         requestKey: root.videoRequestKey
@@ -898,12 +932,85 @@ Item {
                     }
                 }
 
+                Rectangle {
+                    id: fileAttachmentCard
+                    width: Math.min(parent.width, units.gu(42))
+                    height: units.gu(9)
+                    radius: root.mediaCornerRadius
+                    visible: root.isFile
+                    color: root.themeManager
+                        ? root.themeManager.values["media.background"]
+                        : "#182631"
+                    border.width: units.gu(0.15)
+                    border.color: root.themeManager
+                        ? root.themeManager.values["components.border"]
+                        : "#40515D"
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        spacing: units.gu(1)
+
+                        Rectangle {
+                            width: units.gu(7)
+                            height: width
+                            radius: Math.max(units.gu(0.8), root.mediaCornerRadius * 0.65)
+                            color: root.themeManager
+                                ? root.themeManager.values["media.control_background"]
+                                : "#304653"
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "📄"
+                                font.pixelSize: units.gu(3.2)
+                            }
+                        }
+
+                        Column {
+                            width: parent.width - units.gu(9)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: units.gu(0.35)
+
+                            Text {
+                                width: parent.width
+                                text: root.fileName || root.body || "Attachment"
+                                color: root.themeManager
+                                    ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.65 * root.themeTextScale)
+                                font.bold: true
+                                elide: Text.ElideMiddle
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: root.fileTypeLabel() +
+                                    (root.formattedFileSize() !== ""
+                                        ? " · " + root.formattedFileSize() : "")
+                                color: root.themeManager
+                                    ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: (root.isImage || root.isVideo || root.isFile) &&
+                            bodyTextContainer.visible ? units.gu(1.25) : 0
+                }
+
                 Item {
                     id: bodyTextContainer
 
                     width: parent.width
                     height: bodyText.height
-                    visible: !root.isSticker
+                    visible: !root.isSticker &&
+                             !(root.isFile && root.body === root.fileName)
                     Text {
                         font.family: root.themeFontFamily
                         id: encryptionLock
