@@ -900,7 +900,6 @@ Item {
                 (roomSearchResultCount === 1 ? " match · searching older history…" :
                                                 " matches · searching older history…")
             if (!isLoadingOlder && backend && roomId !== "") {
-                isLoadingOlder = true
                 roomSearchOlderRequestPending = true
                 // Give rendering/input another frame before requesting the next
                 // SDK page; this prevents continuous search work starving UI.
