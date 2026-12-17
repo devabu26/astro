@@ -569,8 +569,14 @@ Item {
                     break
                 }
             }
-            if (!exists)
+            if (!exists) {
                 messageModel.insert(0, row)
+                if (roomSearchSessionActive) {
+                    var tracked = Object.assign({}, roomSearchInsertedEventIds)
+                    tracked[eventId] = true
+                    roomSearchInsertedEventIds = tracked
+                }
+            }
         }
         return batch.length
     }
@@ -674,6 +680,9 @@ Item {
     }
 
     function startRoomSearch(query) {
+        // A new query supersedes the previous scan and reuses its cached pages.
+        if (roomSearchSessionActive)
+            clearRoomSearch()
         var cleaned = String(query || "").trim()
         roomSearchQuery = cleaned
         roomSearchResults = []
@@ -685,14 +694,7 @@ Item {
         roomSearchInsertedEventIds = ({})
         if (roomSearchScanning) {
             // Rehydrate prior search pages so they remain searchable/navigable.
-            var restoredSearchRows = restoreCachedRoomHistory(0)
-            for (var restoredIndex = 0;
-                 restoredIndex < messageModel.count && restoredSearchRows > 0;
-                 restoredIndex++) {
-                var restoredId = String(messageModel.get(restoredIndex).eventId || "")
-                if (restoredId !== "")
-                    roomSearchInsertedEventIds[restoredId] = true
-            }
+            restoreCachedRoomHistory(0)
             captureRoomSearchViewportAnchor()
         }
 
@@ -1589,7 +1591,8 @@ Item {
         if (root.isLoadingOlder)
             return
 
-        if (!root.hasMoreHistory || messageModel.count === 0)
+        if ((!root.hasMoreHistory && root.roomSearchHistoryCache.length === 0) ||
+            messageModel.count === 0)
             return
 
         if (root.roomSearchScanning)
@@ -1867,6 +1870,10 @@ Item {
         root.stopSharedVideo()
         root.roomMembers = []
       messageModel.clear()
+        root.roomSearchHistoryCache = []
+        root.roomSearchInsertedEventIds = ({})
+        root.roomSearchSessionActive = false
+        root.roomSearchOlderRequestPending = false
         messageComposer.clearInput()
         root.updateRoomTypingSubscription()
         messageComposer.sending = false
@@ -1943,6 +1950,10 @@ Item {
                 root.timelineLoadError = ""
                 root.stopSharedVideo()
       messageModel.clear()
+                root.roomSearchHistoryCache = []
+                root.roomSearchInsertedEventIds = ({})
+                root.roomSearchSessionActive = false
+                root.roomSearchOlderRequestPending = false
 
                 root.hasMoreHistory =
                     result.reached_start !== true
