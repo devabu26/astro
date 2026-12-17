@@ -422,11 +422,12 @@ void StorageWorker::resumeMatrixSync()
 // Room timeline retrieval
 // =============================================================
 
-void StorageWorker::fetchRoomTimeline(const QString &roomId)
+void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
 {
     if (!m_matrixClient) {
         emit matrixTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("No active Matrix session")
         );
@@ -436,6 +437,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId)
     if (roomId.isEmpty()) {
         emit matrixTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("Room ID is empty")
         );
@@ -460,7 +462,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId)
             astro_string_free(error);
         }
 
-        emit matrixTimelineUpdated(roomId, QString(), message);
+        emit matrixTimelineUpdated(roomId, requestId, QString(), message);
         return;
     }
 
@@ -476,7 +478,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId)
         m_timelinePollTimer->start();
     }
 
-    emit matrixTimelineUpdated(roomId, result, QString());
+    emit matrixTimelineUpdated(roomId, requestId, result, QString());
 }
 
 void StorageWorker::deactivateRoomTimeline(const QString &roomId)
@@ -661,11 +663,12 @@ void StorageWorker::setRoomNotificationsMuted(const QString &roomId, bool muted)
     );
 }
 
-void StorageWorker::paginateRoomTimeline(const QString &roomId)
+void StorageWorker::paginateRoomTimeline(const QString &roomId, quint64 requestId)
 {
     if (!m_matrixClient) {
         emit matrixOlderTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("No active Matrix session")
         );
@@ -675,6 +678,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId)
     if (roomId.isEmpty()) {
         emit matrixOlderTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("Room ID is empty")
         );
@@ -699,7 +703,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId)
             astro_string_free(error);
         }
 
-        emit matrixOlderTimelineUpdated(roomId, QString(), message);
+        emit matrixOlderTimelineUpdated(roomId, requestId, QString(), message);
         return;
     }
 
@@ -710,7 +714,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId)
         astro_string_free(error);
     }
 
-    emit matrixOlderTimelineUpdated(roomId, result, QString());
+    emit matrixOlderTimelineUpdated(roomId, requestId, result, QString());
 }
 
 // =============================================================
