@@ -1106,7 +1106,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
         // Timeline and its observer. The SDK resets the existing room state
         // and notifies live observers; building another Timeline here would
         // attempt to register a duplicate room cache state.
-        let (json, update_stream) = self.runtime.block_on(async {
+        let (json, update_stream, reached_start) = self.runtime.block_on(async {
             client
                 .event_cache()
                 .ok_or_else(|| "Matrix event cache is unavailable".to_string())?
@@ -1155,8 +1155,10 @@ let members: Vec<serde_json::Value> = receipt_profiles
             })
             .to_string();
 
-            Ok::<_, String>((json, Box::pin(updates) as TimelineUpdateStream))
+            Ok::<_, String>((json, Box::pin(updates) as TimelineUpdateStream, reached_start))
         })?;
+
+        self.timeline_reached_start.insert(room_id.to_owned(), reached_start);
 
         // Replace only Astro's subscription. The SDK Timeline itself remains
         // in self.timelines and continues owning the existing cache state.
