@@ -514,9 +514,7 @@ Item {
     property var roomSearchResultRows: ({})
     property bool roomSearchScanning: false
     property string roomSearchStatus: ""
-    // Keep the same visible message fixed while search prepends older pages
-    // and asynchronous media/layout work changes message heights.
-    // Track older rows added by search so closing it restores the prior model.
+    // Search history is held outside the virtualised visible timeline.
     property bool roomSearchSessionActive: false
     property string roomSearchNavigatedEventId: ""
     property var roomSearchHistoryPages: []
@@ -581,6 +579,17 @@ Item {
         var batch = availableRows.slice(0, count)
         roomSearchHistoryPages = []
         roomSearchHistoryCache = availableRows.slice(count)
+
+        // If normal pagination is now restoring the selected search result,
+        // it becomes a regular timeline row and must survive search cleanup.
+        if (roomSearchNavigatedEventId !== "") {
+            for (var restoredIndex = 0; restoredIndex < batch.length; restoredIndex++) {
+                if (String(batch[restoredIndex].eventId || "") === roomSearchNavigatedEventId) {
+                    roomSearchNavigatedEventId = ""
+                    break
+                }
+            }
+        }
 
         var insertedCount = 0
         var existingIds = ({})
