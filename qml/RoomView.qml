@@ -518,6 +518,11 @@ Item {
     property real roomSearchAnchorOffset: 0
     property bool roomSearchAnchorActive: false
     property bool roomSearchAnchorRestoreScheduled: false
+    // Track older rows added by search so closing it restores the prior model.
+    property bool roomSearchSessionActive: false
+    property var roomSearchInsertedEventIds: ({})
+    property bool roomSearchOlderRequestPending: false
+    property bool roomSearchDiscardPendingResponse: false
 
     function releaseTimelineForNavigation() {
         var inactiveRoomId = root.roomId
@@ -544,6 +549,20 @@ Item {
     }
 
     function clearRoomSearch() {
+        // Remove only history rows introduced by this search session.
+        var insertedIds = roomSearchInsertedEventIds
+        for (var removeIndex = messageModel.count - 1;
+             removeIndex >= 0;
+             removeIndex--) {
+            var removeId = String(messageModel.get(removeIndex).eventId || "")
+            if (removeId !== "" && insertedIds[removeId] === true)
+                messageModel.remove(removeIndex)
+        }
+        if (roomSearchOlderRequestPending)
+            roomSearchDiscardPendingResponse = true
+        roomSearchOlderRequestPending = false
+        roomSearchSessionActive = false
+        roomSearchInsertedEventIds = ({})
         roomSearchQuery = ""
         roomSearchResults = []
         roomSearchCurrentIndex = -1
@@ -627,6 +646,10 @@ Item {
         roomSearchScannedEventIds = ({})
         selectedMessageEventId = ""
         roomSearchScanning = cleaned.length > 0
+        roomSearchSessionActive = roomSearchScanning
+        roomSearchInsertedEventIds = ({})
+        roomSearchOlderRequestPending = false
+        roomSearchDiscardPendingResponse = false
         if (roomSearchScanning)
             captureRoomSearchViewportAnchor()
 
@@ -686,6 +709,7 @@ Item {
         if (hasMoreHistory) {
             if (!isLoadingOlder && backend && roomId !== "") {
                 isLoadingOlder = true
+                roomSearchOlderRequestPending = true
                 backend.requestOlderRoomTimeline(roomId)
             }
             roomSearchStatus = matches.length +
@@ -1990,6 +2014,8 @@ Item {
 
             if (error !== "") {
                 root.isLoadingOlder = false
+                root.roomSearchOlderRequestPending = false
+                root.roomSearchDiscardPendingResponse = false
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
                 if (root.roomSearchScanning) {
@@ -2007,6 +2033,9 @@ Item {
             try {
                 var result = JSON.parse(json)
                 var messages = result.messages || []
+                var discardSearchResponse = root.roomSearchDiscardPendingResponse
+                root.roomSearchOlderRequestPending = false
+                root.roomSearchDiscardPendingResponse = false
 
                 var oldContentHeight = messageList.contentHeight
                 var oldContentY = messageList.contentY
@@ -2104,7 +2133,7 @@ Item {
                     )
                 }
 
-                if (firstLoadedIndex >= 0) {
+                if (firstLoadedIndex >= 0 && !discardSearchResponse) {
                     // Insert older events in chronological order.
                     for (var k = 0; k < firstLoadedIndex; k++) {
                         var message = messages[k]
@@ -2177,6 +2206,13 @@ Item {
                         })
 
                         seenEventIds[eventId] = true
+                        if (root.roomSearchSessionActive) {
+                            var searchInserted = Object.assign(
+                                {}, root.roomSearchInsertedEventIds
+                            )
+                            searchInserted[eventId] = true
+                            root.roomSearchInsertedEventIds = searchInserted
+                        }
                         insertedCount++
                     }
 
