@@ -1435,14 +1435,13 @@ let members: Vec<serde_json::Value> = receipt_profiles
             let mut recovered_count = 0usize;
 
             for item in items.iter() {
-                if let Some(message) =
-                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                {
-                    updates.push(serde_json::json!({
-                        "room_id": room_id,
-                        "operation": "upsert",
-                        "message": message
-                    }));
+                if let Some(mut update) = timeline_item_update_to_json(
+                    item.as_ref(),
+                    own_user_id.as_deref(),
+                    &receipt_profiles,
+                ) {
+                    update["room_id"] = serde_json::json!(room_id);
+                    updates.push(update);
                     recovered_count += 1;
                 }
             }
@@ -1477,14 +1476,13 @@ let members: Vec<serde_json::Value> = receipt_profiles
                         | VectorDiff::PushFront { value }
                         | VectorDiff::Insert { value, .. }
                         | VectorDiff::Set { value, .. } => {
-                            if let Some(message) =
-                                timeline_item_to_json(value.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                            {
-                                updates.push(serde_json::json!({
-                                    "room_id": room_id,
-                                    "operation": "upsert",
-                                    "message": message
-                                }));
+                            if let Some(mut update) = timeline_item_update_to_json(
+                                value.as_ref(),
+                                own_user_id.as_deref(),
+                                &receipt_profiles,
+                            ) {
+                                update["room_id"] = serde_json::json!(room_id);
+                                updates.push(update);
                             }
                         }
 
@@ -1494,20 +1492,20 @@ let members: Vec<serde_json::Value> = receipt_profiles
                             // Upsert its events without deleting QML history:
                             // that model may also contain older paginated items.
                             for value in values.iter() {
-                                if let Some(message) =
-                                    timeline_item_to_json(value.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                                {
-                                    updates.push(serde_json::json!({
-                                        "room_id": room_id,
-                                        "operation": "upsert",
-                                        "message": message
-                                    }));
+                                if let Some(mut update) = timeline_item_update_to_json(
+                                    value.as_ref(),
+                                    own_user_id.as_deref(),
+                                    &receipt_profiles,
+                                ) {
+                                    update["room_id"] = serde_json::json!(room_id);
+                                    updates.push(update);
                                 }
                             }
                         }
 
-                        // Structural removals are deliberately not applied
-                        // to QML, which may contain separately paginated history.
+                        // Remove/Pop/Truncate/Clear describe changes to the
+                        // SDK's bounded live window, not deletion of Matrix events.
+                        // A real redaction arrives as Set and is handled above.
                         _ => {}
                     }
                 }
