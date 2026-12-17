@@ -653,8 +653,12 @@ Item {
         roomSearchScannedEventIds = ({})
         roomSearchScanning = false
         roomSearchWorkTimer.stop()
+        // Preserve the pending marker if pagination is already in flight so
+        // its response can still be cached after search closes.
+        var delayedSearchPage = roomSearchNextPageTimer.running
         roomSearchNextPageTimer.stop()
-        roomSearchOlderRequestPending = false
+        if (delayedSearchPage)
+            roomSearchOlderRequestPending = false
         roomSearchPendingRows = []
         roomSearchPendingMatches = []
         roomSearchPendingRowIndex = 0
