@@ -3618,6 +3618,7 @@ Item {
                                             width: messageList.width
                                             visible: model.msgtype === "m.room.event"
                                             body: model.body
+                                            timestamp: model.timestamp
                                         }
 
                                         MessageBubble {
