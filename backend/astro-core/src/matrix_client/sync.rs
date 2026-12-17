@@ -1145,11 +1145,32 @@ let members: Vec<serde_json::Value> = receipt_profiles
 
             eprintln!("ASTRO DEBUG: Purged Matrix SDK event cache for room: {room_id}");
 
-            // Reload history through the existing Timeline and cache handle.
-            let reached_start = timeline
-                .paginate_backwards(20)
-                .await
-                .map_err(|error| format!("Could not reload room history: {error}"))?;
+            // Reload enough raw SDK items to obtain 20 renderable messages.
+            // Unsupported event-code/state items are filtered during
+            // serialization and must not consume the visible refresh target.
+            let mut reached_start = false;
+            loop {
+                reached_start = timeline
+                    .paginate_backwards(20)
+                    .await
+                    .map_err(|error| format!("Could not reload room history: {error}"))?;
+
+                let (items, _updates) = timeline.subscribe().await;
+                let renderable_count = items
+                    .iter()
+                    .filter_map(|item| {
+                        timeline_item_to_json(
+                            item.as_ref(),
+                            own_user_id.as_deref(),
+                            &receipt_profiles,
+                        )
+                    })
+                    .count();
+
+                if renderable_count >= 20 || reached_start {
+                    break;
+                }
+            }
 
             eprintln!(
                 "ASTRO REFRESH TRACE: Pagination completed; reached_start={reached_start}"
