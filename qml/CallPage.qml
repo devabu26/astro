@@ -1647,32 +1647,44 @@ Item {
                         visible: callPeerAvatarSource.status !== Image.Ready
                     }
 
-                    // Keep the pulse ring outside the avatar. Apply the
-                    // circular alpha mask after desaturation: Qt's layer
-                    // effects can otherwise escape an ancestor's clip and
-                    // leave the rendered avatar square.
-                    Image {
-                        id: callPeerAvatarSource
+                    // Keep the pulse ring outside this clipped avatar.
+                    // The source Image stays visible so QtGraphicalEffects can
+                    // sample it; the wrapper clips both the source and the
+                    // post-effect circular mask to the same round boundary.
+                    Item {
                         anchors.fill: parent
-                        source: root.peerAvatarUrl
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        visible: false
-                    }
+                        clip: true
 
-                    OpacityMask {
-                        anchors.fill: parent
-                        visible: callPeerAvatarSource.status === Image.Ready
-                        source: Desaturate {
-                            source: callPeerAvatarSource
-                            desaturation: root.remoteAnswered ? 0.0 : 1.0
-                        }
-                        maskSource: Rectangle {
-                            width: callPeerAvatar.width
-                            height: callPeerAvatar.height
+                        Rectangle {
+                            anchors.fill: parent
                             radius: width / 2
-                            color: "white"
+                            color: "transparent"
+                            clip: true
+
+                            Image {
+                                id: callPeerAvatarSource
+                                anchors.fill: parent
+                                source: root.peerAvatarUrl
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                cache: true
+                                visible: status === Image.Ready
+                            }
+
+                            OpacityMask {
+                                anchors.fill: parent
+                                visible: callPeerAvatarSource.status === Image.Ready
+                                source: Desaturate {
+                                    source: callPeerAvatarSource
+                                    desaturation: root.remoteAnswered ? 0.0 : 1.0
+                                }
+                                maskSource: Rectangle {
+                                    width: parent.width
+                                    height: parent.height
+                                    radius: width / 2
+                                    color: "white"
+                                }
+                            }
                         }
                     }
                 }
