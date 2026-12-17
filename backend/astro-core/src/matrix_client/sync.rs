@@ -1164,7 +1164,10 @@ let members: Vec<serde_json::Value> = receipt_profiles
             Ok::<_, String>((json, Box::pin(updates) as TimelineUpdateStream, reached_start))
         })?;
 
-        self.timeline_reached_start.insert(room_id.to_owned(), reached_start);
+        self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not update room pagination state".to_string())?
+            .insert(room_id.to_owned(), reached_start);
 
         // Replace only Astro's subscription. The SDK Timeline itself remains
         // in self.timelines and continues owning the existing cache state.
@@ -1224,7 +1227,10 @@ let members: Vec<serde_json::Value> = receipt_profiles
             Ok::<_, String>((json, reached_start))
         })?;
 
-        self.timeline_reached_start.insert(room_id.to_owned(), reached_start);
+        self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not update room pagination state".to_string())?
+            .insert(room_id.to_owned(), reached_start);
         Ok(json)
     }
 
