@@ -293,13 +293,6 @@ fn timeline_item_to_json(
         .map(str::to_owned)
         .unwrap_or_else(|| event.sender().to_string());
 
-    // RTC notification events are signalling, not chat messages. They are
-    // handled by the global incoming-call notification queue; exposing them
-    // as m.room.event makes the QML message renderer show "unsupported message".
-    if matches!(content, TimelineItemContent::RtcNotification { .. }) {
-        return None;
-    }
-
     // Convert selected non-message timeline items into readable room events.
     // These remain distinct from ordinary Matrix message events.
     let room_event_body = if is_encrypted {
@@ -347,7 +340,8 @@ fn timeline_item_to_json(
 
                 action.map(|action| format!("{member_name} {action}"))
             }
-            TimelineItemContent::CallInvite => {
+            TimelineItemContent::CallInvite
+            | TimelineItemContent::RtcNotification { .. } => {
                 Some(format!("{sender_name} started a call"))
             }
             _ => None,
