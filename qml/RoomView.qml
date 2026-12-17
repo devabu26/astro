@@ -1975,6 +1975,7 @@ Item {
     }
 
     onRoomIdChanged: {
+        root.userScrolledTowardHistory = false
         var previousTimelineRoomId = root.timelineRoomId
         if (previousTimelineRoomId !== "" && previousTimelineRoomId !== root.roomId
             && root.backend) {
@@ -2244,7 +2245,7 @@ Item {
                     if (searchPageRows.length > 0)
                         root.roomSearchHistoryPages.push(searchPageRows)
                     root.hasMoreHistory = result.reached_start !== true &&
-                    result.pagination_stalled !== true
+                        result.pagination_stalled !== true
                     root.isLoadingOlder = false
                     root.continueRoomSearch(searchPageRows)
                     return
