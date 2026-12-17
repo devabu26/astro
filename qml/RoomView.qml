@@ -2206,19 +2206,21 @@ Item {
                     break
                 }
 
-                // Record all currently displayed event IDs.
+                // Delta pages contain only events older than the previous
+                // boundary. Avoid walking the entire ListModel to dedupe them.
+                var isDeltaPage = result.is_delta === true
                 var seenEventIds = ({})
-
-                for (var i = 0; i < messageModel.count; i++) {
-                    var existingId = messageModel.get(i).eventId
-
-                    if (existingId !== "")
-                        seenEventIds[existingId] = true
+                if (!isDeltaPage) {
+                    for (var i = 0; i < messageModel.count; i++) {
+                        var existingId = messageModel.get(i).eventId
+                        if (existingId !== "")
+                            seenEventIds[existingId] = true
+                    }
                 }
 
-                // Find the first existing event in the
-                // updated complete timeline.
-                var firstLoadedIndex = -1
+                // Delta pages are already the new chronological prefix.
+                // Legacy/full snapshots retain the overlap fallback.
+                var firstLoadedIndex = isDeltaPage ? messages.length : -1
 
                 for (var j = 0; j < messages.length; j++) {
                     var candidateId =
@@ -2235,7 +2237,7 @@ Item {
 
                 var insertedCount = 0
 
-                if (firstLoadedIndex < 0) {
+                if (!isDeltaPage && firstLoadedIndex < 0) {
                     // Some timeline items are omitted by the JSON serializer,
                     // so an event-ID overlap is not guaranteed in every batch.
                     // Fall back to the oldest loaded message timestamp to find
