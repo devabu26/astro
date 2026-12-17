@@ -272,6 +272,8 @@ category_hover=#102417
 category_active=#17301D
 
 [chat]
+# Stable, deterministic colours used for timeline usernames.
+username_colours=[#39FF75, #65FF8B, #FF5C70, #2C7040, #4CA86B, #4C9F9A, #39D977]
 # Room call status indicators: local user joined / call active in room
 call_joined_indicator=#FF7A85
 call_ongoing_indicator=#39FF75
