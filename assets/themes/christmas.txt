@@ -232,6 +232,8 @@ muted=#B7C6B8
 info=#E1E2D5
 
 [chat]
+# Stable, deterministic colours used for timeline usernames.
+username_colours=[#F0C56B, #ADDCAF, #EBC66F, #E87570, #536B57, #8B7046, #477C68, #F0C66E, #83C995]
 menu_background=#294033
 menu_border=#617A63
 menu_hover=#354F3D
