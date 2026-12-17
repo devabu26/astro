@@ -1569,18 +1569,14 @@ Item {
                 width: parent.width - units.gu(4)
                 spacing: units.gu(2)
 
-                Rectangle {
+                // Keep the pulse ring outside the clipped avatar item.
+                // The inner Rectangle uses the same simple clipping pattern
+                // as RoomView's known-good conversation avatar.
+                Item {
                     id: callPeerAvatar
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: units.gu(15)
                     height: units.gu(15)
-                    radius: width / 2
-                    color: root.remoteAnswered
-                           ? root.themeColor("call.video_surface_alt", "#263F52")
-                           : "#59636B"
-                    // The avatar itself is circular, but must not clip the
-                    // expanding call ring drawn just outside its edge.
-                    clip: false
                     visible: root.participants.length === 0
 
                     Rectangle {
@@ -1602,7 +1598,6 @@ Item {
                         SequentialAnimation {
                             running: outgoingCallPulse.visible
                             loops: Animation.Infinite
-
                             ParallelAnimation {
                                 NumberAnimation {
                                     target: outgoingCallPulse
@@ -1621,75 +1616,45 @@ Item {
                                     easing.type: Easing.OutCubic
                                 }
                             }
-
-                            PropertyAction {
-                                target: outgoingCallPulse
-                                property: "scale"
-                                value: 1.0
-                            }
-                            PropertyAction {
-                                target: outgoingCallPulse
-                                property: "opacity"
-                                value: 0.0
-                            }
+                            PropertyAction { target: outgoingCallPulse; property: "scale"; value: 1.0 }
+                            PropertyAction { target: outgoingCallPulse; property: "opacity"; value: 0.0 }
                         }
                     }
 
-                    Text {
-                        anchors.centerIn: parent
-                        text: root.participantInitial(root.roomName || "A")
+                    Rectangle {
+                        id: callPeerAvatarClip
+                        anchors.fill: parent
+                        radius: width / 2
                         color: root.remoteAnswered
-                               ? root.themeColor("call.video_text", "#D8E7F1")
-                               : "#D0D3D5"
-                        font.family: root.themeFontFamily
-                        font.pixelSize: units.gu(6 * root.themeTextScale)
-                        font.bold: true
-                        visible: callPeerAvatarSource.status !== Image.Ready
-                    }
+                               ? root.themeColor("call.video_surface_alt", "#263F52")
+                               : "#59636B"
+                        clip: true
 
-                    // Render the avatar's circular crop and grayscale in
-                    // one shader pass. This avoids QtGraphicalEffects layers
-                    // escaping the rounded clip on the device's scene graph.
-                    Image {
-                        id: callPeerAvatarSource
-                        anchors.fill: parent
-                        source: root.peerAvatarUrl
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        // ShaderEffectSource must be able to render this item
-                        // into its texture. hideSource below prevents the
-                        // unmasked square image from being painted separately.
-                        visible: true
-                    }
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.participantInitial(root.roomName || "A")
+                            color: root.remoteAnswered
+                                   ? root.themeColor("call.video_text", "#D8E7F1")
+                                   : "#D0D3D5"
+                            font.family: root.themeFontFamily
+                            font.pixelSize: units.gu(6 * root.themeTextScale)
+                            font.bold: true
+                            visible: callPeerAvatarSource.status !== Image.Ready
+                        }
 
-                    ShaderEffectSource {
-                        id: callPeerAvatarTexture
-                        sourceItem: callPeerAvatarSource
-                        hideSource: true
-                        live: true
-                        visible: true
-                    }
-
-                    ShaderEffect {
-                        anchors.fill: parent
-                        property variant source: callPeerAvatarTexture
-                        property real grayscaleAmount: root.remoteAnswered ? 0.0 : 1.0
-                        visible: callPeerAvatarSource.status === Image.Ready
-                        fragmentShader: "
-                            varying highp vec2 qt_TexCoord0;
-                            uniform sampler2D source;
-                            uniform lowp float grayscaleAmount;
-                            void main() {
-                                highp vec2 p = qt_TexCoord0 - vec2(0.5);
-                                highp float radius2 = dot(p, p);
-                                lowp vec4 pixel = texture2D(source, qt_TexCoord0);
-                                lowp float luminance = dot(pixel.rgb, vec3(0.299, 0.587, 0.114));
-                                pixel.rgb = mix(pixel.rgb, vec3(luminance), grayscaleAmount);
-                                highp float edge = 1.0 - smoothstep(0.245, 0.25, radius2);
-                                gl_FragColor = vec4(pixel.rgb, pixel.a * edge);
+                        Image {
+                            id: callPeerAvatarSource
+                            anchors.fill: parent
+                            source: root.peerAvatarUrl
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            visible: status === Image.Ready
+                            layer.enabled: !root.remoteAnswered
+                            layer.effect: Desaturate {
+                                desaturation: 1.0
                             }
-                        "
+                        }
                     }
                 }
 
