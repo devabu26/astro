@@ -1504,8 +1504,12 @@ Item {
             messageList.contentHeight - messageList.height
         )
 
+        // ListView's virtualised delegates and asynchronous layout can leave
+        // contentY a few pixels short of the mathematical end even when the
+        // final item is visibly fully reached. Use the same practical
+        // proximity tolerance as the previous timeline implementation.
         root.isAtBottom =
-            messageList.contentY >= bottomPosition - units.gu(1)
+            messageList.contentY >= bottomPosition - units.gu(5)
 
         root.markRoomReadIfAtBottom()
     }
