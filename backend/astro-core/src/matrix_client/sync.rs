@@ -1008,10 +1008,13 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 }
 
                 if !made_progress {
+                    // A single stalled request is not proof that the room has
+                    // reached its beginning. Keep pagination available so a
+                    // later explicit request can retry across transient gaps.
                     eprintln!(
-                        "ASTRO: Initial room pagination stalled after {after_item_count} SDK items; stopping safely"
+                        "ASTRO: Initial room pagination stalled after {after_item_count} SDK items; leaving older history available"
                     );
-                    break true;
+                    break false;
                 }
 
                 // Keep room opening bounded even when history contains a very
@@ -1352,8 +1355,11 @@ let members: Vec<serde_json::Value> = receipt_profiles
             });
             let made_progress = after_item_count > before_item_count
                 || after_oldest_event_id != old_boundary_event_id;
+            // Keep a no-progress response distinct from the SDK's
+            // definitive end-of-history signal. Pagination can be retried
+            // later; only the SDK may mark this timeline exhausted.
             let pagination_stalled = !sdk_reached_start && !made_progress;
-            let reached_start = sdk_reached_start || pagination_stalled;
+            let reached_start = sdk_reached_start;
 
             let boundary_index = old_boundary_event_id.as_ref().and_then(|boundary| {
                 items.iter().position(|item| {
@@ -1372,7 +1378,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
 
             if pagination_stalled {
                 eprintln!(
-                    "ASTRO: Older room pagination made no progress after {after_item_count} SDK items; marking history exhausted"
+                    "ASTRO: Older room pagination made no progress after {after_item_count} SDK items; keeping history available for retry"
                 );
             }
 
