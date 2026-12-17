@@ -881,8 +881,9 @@ impl MatrixClientManager {
         if let Some(timeline) = self.timelines.get(room_id) {
             let runtime = std::sync::Arc::clone(&self.runtime);
             let reached_start = self.timeline_reached_start
-                .get(room_id)
-                .copied()
+                .lock()
+                .ok()
+                .and_then(|state| state.get(room_id).copied())
                 .unwrap_or(false);
 
             let (json, update_stream) = runtime.block_on(async {
@@ -1010,7 +1011,10 @@ let members: Vec<serde_json::Value> = receipt_profiles
 
         // Keep the timeline for pagination and its stream for live updates.
         self.timelines.insert(room_id.to_owned(), timeline);
-        self.timeline_reached_start.insert(room_id.to_owned(), reached_start);
+        self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not update room pagination state".to_string())?
+            .insert(room_id.to_owned(), reached_start);
         self.timeline_update_streams
             .insert(room_id.to_owned(), update_stream);
 
@@ -1033,7 +1037,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
         self.timeline_update_streams.remove(room_id);
         self.timelines.remove(room_id);
         self.timeline_member_profiles.remove(room_id);
-        self.timeline_reached_start.remove(room_id);
+        if let Ok(mut state) = self.timeline_reached_start.lock() {
+            state.remove(room_id);
+        }
 
         let mut active_room = self
             .active_timeline_room
