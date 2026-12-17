@@ -3901,6 +3901,10 @@ Item {
                                             isSticker: model.msgtype === "m.sticker"
 
                                             isVideo: model.msgtype === "m.video"
+                                            isFile: model.msgtype === "m.file"
+                                            fileName: model.mediaFileName || model.body || "Attachment"
+                                            fileMimeType: model.mediaMimetype || ""
+                                            fileSize: model.mediaFileSize || 0
                                             backend: root.backend
                                             videoRequestKey: JSON.stringify([
                                                 root.roomId,
