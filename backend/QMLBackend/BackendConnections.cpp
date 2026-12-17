@@ -1184,7 +1184,7 @@ Backend::Backend(QObject *parent)
            const QString &error
        )
        {
-           if (m_timelineRequestIds.value(roomId, 0) != requestId)
+           if (requestId != 0 && m_timelineRequestIds.value(roomId, 0) != requestId)
                return;
            emit matrixTimelineRetrieved(roomId, requestId, json, error);
        }
@@ -1201,7 +1201,7 @@ Backend::Backend(QObject *parent)
             const QString &error
         )
         {
-            if (m_timelineRequestIds.value(roomId, 0) != requestId)
+            if (requestId != 0 && m_timelineRequestIds.value(roomId, 0) != requestId)
                 return;
             emit matrixOlderTimelineRetrieved(roomId, requestId, json, error);
         }
