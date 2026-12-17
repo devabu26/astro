@@ -1647,45 +1647,46 @@ Item {
                         visible: callPeerAvatarSource.status !== Image.Ready
                     }
 
-                    // Keep the pulse ring outside this clipped avatar.
-                    // The source Image stays visible so QtGraphicalEffects can
-                    // sample it; the wrapper clips both the source and the
-                    // post-effect circular mask to the same round boundary.
-                    Item {
+                    // Render the avatar's circular crop and grayscale in
+                    // one shader pass. This avoids QtGraphicalEffects layers
+                    // escaping the rounded clip on the device's scene graph.
+                    Image {
+                        id: callPeerAvatarSource
                         anchors.fill: parent
-                        clip: true
+                        source: root.peerAvatarUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: false
+                    }
 
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: width / 2
-                            color: "transparent"
-                            clip: true
+                    ShaderEffectSource {
+                        id: callPeerAvatarTexture
+                        sourceItem: callPeerAvatarSource
+                        hideSource: true
+                        live: true
+                        visible: false
+                    }
 
-                            Image {
-                                id: callPeerAvatarSource
-                                anchors.fill: parent
-                                source: root.peerAvatarUrl
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                cache: true
-                                visible: status === Image.Ready
+                    ShaderEffect {
+                        anchors.fill: parent
+                        property variant source: callPeerAvatarTexture
+                        property real grayscaleAmount: root.remoteAnswered ? 0.0 : 1.0
+                        visible: callPeerAvatarSource.status === Image.Ready
+                        fragmentShader: "
+                            varying highp vec2 qt_TexCoord0;
+                            uniform sampler2D source;
+                            uniform lowp float grayscaleAmount;
+                            void main() {
+                                highp vec2 p = qt_TexCoord0 - vec2(0.5);
+                                highp float radius2 = dot(p, p);
+                                lowp vec4 pixel = texture2D(source, qt_TexCoord0);
+                                lowp float luminance = dot(pixel.rgb, vec3(0.299, 0.587, 0.114));
+                                pixel.rgb = mix(pixel.rgb, vec3(luminance), grayscaleAmount);
+                                highp float edge = 1.0 - smoothstep(0.245, 0.25, radius2);
+                                gl_FragColor = vec4(pixel.rgb, pixel.a * edge);
                             }
-
-                            OpacityMask {
-                                anchors.fill: parent
-                                visible: callPeerAvatarSource.status === Image.Ready
-                                source: Desaturate {
-                                    source: callPeerAvatarSource
-                                    desaturation: root.remoteAnswered ? 0.0 : 1.0
-                                }
-                                maskSource: Rectangle {
-                                    width: parent.width
-                                    height: parent.height
-                                    radius: width / 2
-                                    color: "white"
-                                }
-                            }
-                        }
+                        "
                     }
                 }
 
