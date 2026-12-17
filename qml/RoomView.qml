@@ -3664,12 +3664,26 @@ Item {
                         }
                         height: units.gu(3)
                         verticalAlignment: Text.AlignVCenter
-                        text: root.roomSearchCurrentIndex >= 0 &&
-                              root.roomSearchResultCount > 0
-                              ? (root.roomSearchCurrentIndex + 1) + " of " +
-                                root.roomSearchResultCount
-                              : root.roomSearchStatus
-                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                        text: {
+                            var hasSelection = root.roomSearchCurrentIndex >= 0 &&
+                                root.roomSearchResultCount > 0
+                            var counter = hasSelection
+                                ? (root.roomSearchCurrentIndex + 1) + " of " +
+                                  root.roomSearchResultCount
+                                : (root.roomSearchResultCount > 0
+                                   ? root.roomSearchResultCount + " matches"
+                                   : "")
+                            if (root.roomSearchScanning) {
+                                if (counter !== "")
+                                    return counter + "  ·  Searching older history…"
+                                return "Searching message history…"
+                            }
+                            return counter !== "" ? counter : root.roomSearchStatus
+                        }
+                        color: root.roomSearchScanning
+                               ? (root.themeManager ? root.themeManager.values["components.accent"] : "#83B8E8")
+                               : (root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5")
+                        font.bold: root.roomSearchScanning
                         font.pixelSize: units.gu(1.3 * root.themeTextScale)
                         elide: Text.ElideRight
                     }
