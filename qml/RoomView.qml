@@ -615,12 +615,18 @@ Item {
         roomSearchAnchorActive = false
     }
 
+    function messageDelegateAt(index) {
+        if (!messageList || index < 0 || index >= messageModel.count)
+            return null
+        return messageList.itemAtIndex(index)
+    }
+
     function captureRoomSearchViewportAnchor() {
         roomSearchAnchorEventId = ""
         roomSearchAnchorOffset = 0
 
         for (var i = 0; i < messageModel.count; i++) {
-            var delegate = messageRepeater.itemAt(i)
+            var delegate = messageList.itemAtIndex(i)
             if (!delegate)
                 continue
 
@@ -1476,7 +1482,7 @@ Item {
 
         root.selectedMessageEventId = selectionId
 
-        for (var i = 0; i < messageRepeater.count; i++) {
+        for (var i = 0; i < messageModel.count; i++) {
             var delegate = messageRepeater.itemAt(i)
 
             if (
@@ -3479,264 +3485,12 @@ Item {
                             rtcParticipants.height -
                             messageComposer.height
 
-                    Flickable {
+                    ListView {
                         id: messageList
 
                         anchors.fill: parent
-
-                        contentWidth: width
-                        contentHeight: messageColumn.height
-
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-
-                        // Keep normal Flickable momentum; the scrollbar provides
-                        // precise positioning without making wheel movement sluggish.
-                        maximumFlickVelocity: 2500
-                        flickDeceleration: 1500
-
-                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-                            id: messageListScrollBar
-                            policy: (root.desktopBuild || root.wideLayout)
-                                    ? QQC2.ScrollBar.AlwaysOn
-                                    : QQC2.ScrollBar.AlwaysOff
-                            interactive: true
-                            width: units.dp(10)
-                            z: 20
-
-                            background: Rectangle {
-                                implicitWidth: units.dp(10)
-                                radius: width / 2
-                                color: root.themeManager
-                                       ? root.themeManager.values["scrollbar.track"]
-                                       : "#26FFFFFF"
-                            }
-
-                            contentItem: Rectangle {
-                                implicitWidth: units.dp(6)
-                                radius: width / 2
-                                color: (messageListScrollBar.hovered ||
-                                        messageListScrollBar.pressed)
-                                       ? (root.themeManager
-                                          ? root.themeManager.values["scrollbar.thumb_hover"]
-                                          : "#FFFFFF")
-                                       : (root.themeManager
-                                          ? root.themeManager.values["scrollbar.thumb"]
-                                          : "#D0D0D0")
-                            }
-                        }
-
-                        onContentYChanged: {
-                            root.updateBottomState()
-                            root.maybeLoadOlderMessages()
-                        }
-
-                        onHeightChanged: {
-                            var shouldStayAtBottom =
-                                root.isAtBottom &&
-                                !root.roomSearchScanning &&
-                                !root.isLoadingOlder
-
-                            Qt.callLater(function() {
-                                if (root.roomSearchScanning &&
-                                    root.roomSearchAnchorActive) {
-                                    root.scheduleRoomSearchAnchorRestore()
-                                } else if (shouldStayAtBottom &&
-                                           !root.roomSearchScanning &&
-                                           !root.isLoadingOlder) {
-                                    messageList.contentY = Math.max(
-                                        0,
-                                        messageList.contentHeight -
-                                            messageList.height
-                                    )
-                                }
-
-                                root.updateBottomState()
-                            })
-                        }
-
-                        onContentHeightChanged: {
-                            var oldHeight =
-                                root.previousMessageContentHeight
-
-                            var wasAtBottom =
-                                oldHeight > 0 &&
-                                messageList.contentY >=
-                                    Math.max(
-                                        0,
-                                        oldHeight - messageList.height
-                                    ) - units.gu(5)
-
-                            root.previousMessageContentHeight =
-                                messageList.contentHeight
-
-                            if (
-                                root.pendingInitialScroll &&
-                                !root.isLoadingInitial
-                            ) {
-                                Qt.callLater(function() {
-                                    root.finishInitialScroll()
-                                })
-                            } else if (wasAtBottom &&
-                                       !root.roomSearchScanning &&
-                                       !root.isLoadingOlder) {
-                                // Only follow the newest message during normal
-                                // chat activity. Search deliberately prepends
-                                // older pages while the viewport must remain
-                                // anchored to the message the user was viewing;
-                                // forcing the bottom here fights the pagination
-                                // anchor and causes visible jumps.
-                                messageList.contentY = Math.max(
-                                    0,
-                                    messageList.contentHeight -
-                                        messageList.height
-                                )
-                                root.updateBottomState()
-                            } else if (root.roomSearchScanning &&
-                                       root.roomSearchAnchorActive) {
-                                // Re-apply the persistent search anchor after
-                                // every content-height change, including late
-                                // image/video sizing after a page was inserted.
-                                root.scheduleRoomSearchAnchorRestore()
-                            } else {
-                                root.updateBottomState()
-                            }
-                        }
-
-                        onMovementEnded: {
-                            root.updateBottomState()
-                            root.maybeLoadOlderMessages()
-                        }
-
-                        // Tapping unused chat space clears message
-                        // selection and dismisses the composer keyboard.
-                        MouseArea {
-                            anchors.fill: parent
-                            z: 0
-
-                            onClicked: {
-                                for (var i = 0; i < messageRepeater.count; i++) {
-                                    var delegate = messageRepeater.itemAt(i)
-
-                                    if (delegate)
-                                        delegate.clearMessageSelection()
-                                }
-
-                                messageComposer.dismissKeyboard()
-                            }
-                        }
-
-                        Column {
-                            id: messageColumn
-                            z: root.activeVideoKey !== "" ? 2 : 0
-
-                            width: messageList.width
-                            spacing: units.gu(1)
-
-                            // =====================================
-                            // Older-history loading indicator
-                            // =====================================
-
-                            Item {
-                                width: parent.width
-
-                                // Search pagination must not add/remove a
-                                // header row above the visible messages: that
-                                // changes every delegate's y-position on each
-                                // page and produces a visible jump before the
-                                // viewport anchor can be restored.
-                                height: root.isLoadingOlder &&
-                                        !root.roomSearchScanning
-                                        ? units.gu(7)
-                                        : 0
-
-                                visible: root.isLoadingOlder &&
-                                         !root.roomSearchScanning
-
-                                LoadingIndicator {
-                                    themeManager: root.themeManager
-                                    anchors.fill: parent
-
-                                    label: "Loading older messages…"
-                                    spinnerSize: units.gu(3)
-                                    labelSize: units.gu(1.5)
-
-                                    active: root.isLoadingOlder
-                                }
-                            }
-
-                            // Manual history loading. This is particularly
-                            // useful when the initial five messages do not
-                            // fill the screen and cannot be scrolled.
-                            Rectangle {
-                                width: parent.width
-                                // Keep the manual pagination control out
-                                // of the layout for the whole search scan.
-                                // Toggling its height around each request moves
-                                // the message repeater even when no messages
-                                // above the viewport have changed.
-                                height: root.hasMoreHistory &&
-                                        !root.isLoadingOlder &&
-                                        !root.roomSearchScanning
-                                        ? units.gu(5)
-                                        : 0
-
-                                visible: root.hasMoreHistory &&
-                                         !root.isLoadingOlder &&
-                                         !root.roomSearchScanning
-
-                                radius: units.gu(1)
-                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-
-                                Text {
-
-                                    font.family: root.themeFontFamily
-                                    anchors.centerIn: parent
-                                    text: "Load older messages"
-                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-
-                                    onClicked: {
-                                        root.maybeLoadOlderMessages()
-                                    }
-                                }
-                            }
-
-                            Item {
-                                width: parent.width
-                                height: units.gu(2)
-                            }
-
-                            Text {
-
-                                font.family: root.themeFontFamily
-                                visible: messageModel.count === 0 &&
-                                         !root.isLoadingInitial
-
-                                width: parent.width
-
-                                text: root.timelineLoadError !== ""
-                                      ? "Couldn't load messages. Use the menu to retry."
-                                      : "No messages to display"
-                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-
-                                horizontalAlignment: Text.AlignHCenter
-                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
-                            }
-
-                            // =====================================
-                            // Message list
-                            // =====================================
-
-                            Repeater {
-                                id: messageRepeater
-                                model: messageModel
-
-                                delegate: Item {
+                        model: messageModel
+                        delegate: Item {
                                     id: messageDelegate
 
                                     property string messageSelectionId:
@@ -3964,15 +3718,214 @@ Item {
                                         }
                                     }
                                 }
+
+                        header: Component {
+                            Item {
+                                width: messageList.width
+                                height: messageHeaderColumn.implicitHeight
+                                Column {
+                                    id: messageHeaderColumn
+                                    width: parent.width
+                                    spacing: units.gu(1)
+                                    // =====================================
+                            // Older-history loading indicator
+                            // =====================================
+
+                            Item {
+                                width: parent.width
+
+                                // Search pagination must not add/remove a
+                                // header row above the visible messages: that
+                                // changes every delegate's y-position on each
+                                // page and produces a visible jump before the
+                                // viewport anchor can be restored.
+                                height: root.isLoadingOlder &&
+                                        !root.roomSearchScanning
+                                        ? units.gu(7)
+                                        : 0
+
+                                visible: root.isLoadingOlder &&
+                                         !root.roomSearchScanning
+
+                                LoadingIndicator {
+                                    themeManager: root.themeManager
+                                    anchors.fill: parent
+
+                                    label: "Loading older messages…"
+                                    spinnerSize: units.gu(3)
+                                    labelSize: units.gu(1.5)
+
+                                    active: root.isLoadingOlder
+                                }
+                            }
+
+                            // Manual history loading. This is particularly
+                            // useful when the initial five messages do not
+                            // fill the screen and cannot be scrolled.
+                            Rectangle {
+                                width: parent.width
+                                // Keep the manual pagination control out
+                                // of the layout for the whole search scan.
+                                // Toggling its height around each request moves
+                                // the message repeater even when no messages
+                                // above the viewport have changed.
+                                height: root.hasMoreHistory &&
+                                        !root.isLoadingOlder &&
+                                        !root.roomSearchScanning
+                                        ? units.gu(5)
+                                        : 0
+
+                                visible: root.hasMoreHistory &&
+                                         !root.isLoadingOlder &&
+                                         !root.roomSearchScanning
+
+                                radius: units.gu(1)
+                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+
+                                Text {
+
+                                    font.family: root.themeFontFamily
+                                    anchors.centerIn: parent
+                                    text: "Load older messages"
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+
+                                    onClicked: {
+                                        root.maybeLoadOlderMessages()
+                                    }
+                                }
                             }
 
                             Item {
                                 width: parent.width
                                 height: units.gu(2)
                             }
+
+                            Text {
+
+                                font.family: root.themeFontFamily
+                                visible: messageModel.count === 0 &&
+                                         !root.isLoadingInitial
+
+                                width: parent.width
+
+                                text: root.timelineLoadError !== ""
+                                      ? "Couldn't load messages. Use the menu to retry."
+                                      : "No messages to display"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+
+                                horizontalAlignment: Text.AlignHCenter
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+
+                            // =====================================
+                            // Message list
+                            // =====================================
+                                }
+                            }
+                        }
+
+                        footer: Component {
+                            Item {
+                                width: messageList.width
+                                height: units.gu(3)
+                            }
+                        }
+
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        maximumFlickVelocity: 2500
+                        flickDeceleration: 1500
+                        spacing: 0
+
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                            id: messageListScrollBar
+                            policy: (root.desktopBuild || root.wideLayout)
+                                    ? QQC2.ScrollBar.AlwaysOn
+                                    : QQC2.ScrollBar.AlwaysOff
+                            interactive: true
+                            width: units.dp(10)
+                            z: 20
+                            background: Rectangle {
+                                implicitWidth: units.dp(10)
+                                radius: width / 2
+                                color: root.themeManager
+                                       ? root.themeManager.values["scrollbar.track"]
+                                       : "#26FFFFFF"
+                            }
+                            contentItem: Rectangle {
+                                implicitWidth: units.dp(6)
+                                radius: width / 2
+                                color: (messageListScrollBar.hovered ||
+                                        messageListScrollBar.pressed)
+                                       ? (root.themeManager
+                                          ? root.themeManager.values["scrollbar.thumb_hover"]
+                                          : "#FFFFFF")
+                                       : (root.themeManager
+                                          ? root.themeManager.values["scrollbar.thumb"]
+                                          : "#D0D0D0")
+                            }
+                        }
+
+                        background: MouseArea {
+                            onClicked: {
+                                for (var i = 0; i < messageModel.count; i++) {
+                                    var delegate = messageList.itemAtIndex(i)
+                                    if (delegate)
+                                        delegate.clearMessageSelection()
+                                }
+                                messageComposer.dismissKeyboard()
+                            }
+                        }
+
+                        onContentYChanged: {
+                            root.updateBottomState()
+                            root.maybeLoadOlderMessages()
+                        }
+                        onHeightChanged: {
+                            var shouldStayAtBottom = root.isAtBottom &&
+                                !root.roomSearchScanning && !root.isLoadingOlder
+                            Qt.callLater(function() {
+                                if (root.roomSearchScanning && root.roomSearchAnchorActive) {
+                                    root.scheduleRoomSearchAnchorRestore()
+                                } else if (shouldStayAtBottom &&
+                                           !root.roomSearchScanning && !root.isLoadingOlder) {
+                                    messageList.contentY = Math.max(0,
+                                        messageList.contentHeight - messageList.height)
+                                }
+                                root.updateBottomState()
+                            })
+                        }
+                        onContentHeightChanged: {
+                            var oldHeight = root.previousMessageContentHeight
+                            var wasAtBottom = oldHeight > 0 &&
+                                messageList.contentY >= Math.max(
+                                    0, oldHeight - messageList.height
+                                ) - units.gu(5)
+                            root.previousMessageContentHeight = messageList.contentHeight
+                            if (root.pendingInitialScroll && !root.isLoadingInitial) {
+                                Qt.callLater(function() { root.finishInitialScroll() })
+                            } else if (wasAtBottom &&
+                                       !root.roomSearchScanning && !root.isLoadingOlder) {
+                                messageList.contentY = Math.max(0,
+                                    messageList.contentHeight - messageList.height)
+                                root.updateBottomState()
+                            } else if (root.roomSearchScanning &&
+                                       root.roomSearchAnchorActive) {
+                                root.scheduleRoomSearchAnchorRestore()
+                            } else {
+                                root.updateBottomState()
+                            }
+                        }
+                        onMovementEnded: {
+                            root.updateBottomState()
+                            root.maybeLoadOlderMessages()
                         }
                     }
-
                     // =====================================
                     // Scroll-to-bottom button
                     // =====================================
