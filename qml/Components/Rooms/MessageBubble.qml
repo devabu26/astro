@@ -150,29 +150,47 @@ Item {
         var html = String(root.formattedBody || "")
         var accent = String(root.mentionAccentColor)
 
-        // Matrix clients may include sender-selected font-family declarations.
-        // Remove those declarations so the TextEdit's active theme font wins,
-        // while preserving other formatting such as colour, weight and links.
-        html = html.replace(/\sface\s*=\s*(["'])[^"']*\1/gi, "")
+        // Rich-text HTML can carry typography in several places: <font face>,
+        // inline CSS, CSS font shorthand, or a document-level <style> block.
+        // QTextDocument honours these even when TextEdit.font.family is set,
+        // so remove sender-provided font declarations before rendering.
+        html = html.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
+        html = html.replace(/\sface\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
         html = html.replace(/\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi,
             function (whole, quote, style) {
-                style = style.replace(/(?:^|;)\s*font-family\s*:[^;]*/gi, "")
-                style = style.replace(/^\s*;|;\s*;/g, "").trim()
-                return style.length > 0 ? " style=" + quote + style + quote : ""
+                var declarations = style.split(";")
+                var kept = []
+                for (var i = 0; i < declarations.length; ++i) {
+                    var declaration = declarations[i].trim()
+                    if (!declaration)
+                        continue
+                    var property = declaration.split(":")[0].trim().toLowerCase()
+                    if (property === "font-family" || property === "font")
+                        continue
+                    kept.push(declaration)
+                }
+                return kept.length > 0
+                    ? " style=" + quote + kept.join("; ") + quote
+                    : ""
             })
 
-        // Keep the original Matrix markup, but explicitly colour Matrix user
-        // links with the current theme's dedicated mention colour.
+        // Set an explicit document-level baseline as well as TextEdit.font.
+        var family = String(root.themeFontFamily || "Ubuntu")
+            .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+        html = '<div style="font-family: &quot;' + family + '&quot;">' +
+            html + "</div>"
+
+        // Preserve Matrix formatting while applying the theme mention colour.
         var linkPattern = /<a\b([^>]*\bhref\s*=\s*(["'])https:\/\/matrix\.to\/#\/([^"']+)\2[^>]*)>([\s\S]*?)<\/a>/gi
         return html.replace(linkPattern, function (whole, attributes, quote, target, label) {
             var identity = String(target || "")
             if (identity.indexOf("@") !== 0 && identity.toLowerCase().indexOf("%40") !== 0)
                 return whole
-            return "<a" + attributes + '><font color="' + accent + '">' +
+            return "<a" + attributes + '<font color="' + accent + '">' +
                 label + "</font></a>"
         })
     }
-
     function highlightedFormattedBody() {
         var body = String(root.body || "")
         var html = String(root.formattedBody || "")
