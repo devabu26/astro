@@ -1205,14 +1205,32 @@ let members: Vec<serde_json::Value> = receipt_profiles
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
         let (json, reached_start) = self.runtime.block_on(async {
+            // Capture the oldest serializable event before pagination. The SDK
+            // snapshot contains the complete loaded window, so serializing it
+            // again after every page makes history search progressively more
+            // expensive (quadratic work across a long room).
+            let (before_items, _before_updates) = timeline.subscribe().await;
+            let old_boundary_event_id = before_items.iter().find_map(|item| {
+                timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
+                    .and_then(|message| message.get("event_id").and_then(|id| id.as_str()).map(str::to_owned))
+            });
+
             let reached_start = timeline
                 .paginate_backwards(20)
                 .await
                 .map_err(|error| format!("Could not load older room history: {error}"))?;
 
             let (items, _updates) = timeline.subscribe().await;
-
-            let messages: Vec<serde_json::Value> = items
+            let boundary_index = old_boundary_event_id.as_ref().and_then(|boundary| {
+                items.iter().position(|item| {
+                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
+                        .and_then(|message| message.get("event_id").and_then(|id| id.as_str()).map(str::to_owned))
+                        .as_deref() == Some(boundary.as_str())
+                })
+            });
+            let is_delta = boundary_index.is_some();
+            let new_items = boundary_index.map(|index| &items[..index]).unwrap_or(items.as_slice());
+            let messages: Vec<serde_json::Value> = new_items
                 .iter()
                 .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
@@ -1220,7 +1238,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
             let json = serde_json::json!({
                 "room_id": room_id,
                 "messages": messages,
-                "reached_start": reached_start
+                "reached_start": reached_start,
+                "is_delta": is_delta
             })
             .to_string();
 
