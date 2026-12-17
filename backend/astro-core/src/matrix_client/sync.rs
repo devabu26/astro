@@ -968,7 +968,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
             // SDK items can produce a much smaller visible timeline. Continue
             // paging until we have 60 renderable rows or have reached the room's
             // beginning.
+            let mut pagination_pages = 0usize;
             let reached_start = loop {
+                pagination_pages += 1;
                 let (before_items, _before_updates) = timeline.subscribe().await;
                 let before_item_count = before_items.len();
                 let before_oldest_event_id = before_items.iter().find_map(|item| {
@@ -1010,6 +1012,16 @@ let members: Vec<serde_json::Value> = receipt_profiles
                         "ASTRO: Initial room pagination stalled after {after_item_count} SDK items; stopping safely"
                     );
                     break true;
+                }
+
+                // Keep room opening bounded even when history contains a very
+                // large run of events that Astro cannot render. Remaining
+                // history can be loaded later through explicit user scrolling.
+                if pagination_pages >= 10 {
+                    eprintln!(
+                        "ASTRO: Initial room pagination reached its 10-page limit; leaving older history available"
+                    );
+                    break false;
                 }
             };
 
@@ -1169,7 +1181,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
             // Reload enough raw SDK items to obtain 20 renderable messages.
             // Unsupported event-code/state items are filtered during
             // serialization and must not consume the visible refresh target.
+            let mut pagination_pages = 0usize;
             let reached_start = loop {
+                pagination_pages += 1;
                 let (before_items, _before_updates) = timeline.subscribe().await;
                 let before_item_count = before_items.len();
                 let before_oldest_event_id = before_items.iter().find_map(|item| {
@@ -1211,6 +1225,13 @@ let members: Vec<serde_json::Value> = receipt_profiles
                         "ASTRO: Room refresh pagination stalled after {after_item_count} SDK items; stopping safely"
                     );
                     break true;
+                }
+
+                if pagination_pages >= 5 {
+                    eprintln!(
+                        "ASTRO: Room refresh pagination reached its 5-page limit; leaving older history available"
+                    );
+                    break false;
                 }
             };
 
