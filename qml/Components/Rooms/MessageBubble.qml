@@ -16,6 +16,25 @@ Item {
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+    readonly property var usernameColours: themeManager
+        && themeManager.values["chat.username_colours"]
+        && themeManager.values["chat.username_colours"].length > 0
+            ? themeManager.values["chat.username_colours"]
+            : ["#A78BFA"]
+
+    function usernameColour(userId) {
+        var identity = String(userId || "").toLowerCase()
+        if (identity.length === 0)
+            return themeManager ? themeManager.values["components.accent"] : "#A78BFA"
+
+        var hash = 2166136261
+        for (var i = 0; i < identity.length; ++i) {
+            hash ^= identity.charCodeAt(i)
+            hash = Math.imul(hash, 16777619) >>> 0
+        }
+        return root.usernameColours[hash % root.usernameColours.length]
+    }
+
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
@@ -845,7 +864,7 @@ Item {
                           : (root.senderDisplayName || root.sender)
 
                     visible: root.showSenderName
-                    color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+                    color: root.usernameColour(root.sender)
                     font.bold: true
                     font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.username_size"] : 1.5) * root.themeTextScale)
 
