@@ -552,11 +552,34 @@ Item {
     function restoreCachedRoomHistory(limit) {
         if (roomSearchHistoryCache.length === 0)
             return 0
+
+        // Preserve the first visible event while cached search-only rows are
+        // prepended. The model may contain duplicates, so the anchor must be
+        // identified by event ID rather than by its old numeric index.
+        var anchorEventId = ""
+        var anchorOffset = 0
+        for (var visibleIndex = 0; visibleIndex < messageModel.count; visibleIndex++) {
+            var visibleDelegate = messageList.itemAtIndex(visibleIndex)
+            if (!visibleDelegate)
+                continue
+            var visiblePosition = visibleDelegate.mapToItem(
+                messageList.contentItem, 0, 0
+            )
+            if (visiblePosition.y + visibleDelegate.height <= messageList.contentY)
+                continue
+            anchorEventId = String(messageModel.get(visibleIndex).eventId || "")
+            anchorOffset = visiblePosition.y - messageList.contentY
+            if (anchorEventId !== "")
+                break
+        }
+
+        var scrollSerialAtRestore = root.userScrollSerial
         var count = limit > 0
             ? Math.min(limit, roomSearchHistoryCache.length)
             : roomSearchHistoryCache.length
         var batch = roomSearchHistoryCache.slice(0, count)
         roomSearchHistoryCache = roomSearchHistoryCache.slice(count)
+        var insertedCount = 0
         for (var i = batch.length - 1; i >= 0; i--) {
             var row = batch[i]
             var eventId = String(row.eventId || "")
@@ -571,6 +594,7 @@ Item {
             }
             if (!exists) {
                 messageModel.insert(0, row)
+                insertedCount++
                 if (roomSearchSessionActive) {
                     var tracked = Object.assign({}, roomSearchInsertedEventIds)
                     tracked[eventId] = true
@@ -578,7 +602,17 @@ Item {
                 }
             }
         }
-        return batch.length
+
+        if (insertedCount > 0 && anchorEventId !== "") {
+            Qt.callLater(function() {
+                if (root.userScrollSerial !== scrollSerialAtRestore)
+                    return
+                root.restoreTimelineAnchor(
+                    anchorEventId, anchorOffset, scrollSerialAtRestore
+                )
+            })
+        }
+        return insertedCount
     }
 
     function clearRoomSearch() {
