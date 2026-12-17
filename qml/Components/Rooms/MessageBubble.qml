@@ -153,17 +153,17 @@ Item {
         // Matrix clients may include sender-selected font-family declarations.
         // Remove those declarations so the TextEdit's active theme font wins,
         // while preserving other formatting such as colour, weight and links.
-        html = html.replace(/\\sface\\s*=\\s*(["'])[^"']*\\1/gi, "")
-        html = html.replace(/\\sstyle\\s*=\\s*(["'])([\\s\\S]*?)\\1/gi,
+        html = html.replace(/\sface\s*=\s*(["'])[^"']*\1/gi, "")
+        html = html.replace(/\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi,
             function (whole, quote, style) {
-                style = style.replace(/(?:^|;)\\s*font-family\\s*:[^;]*/gi, "")
-                style = style.replace(/^\\s*;|;\\s*;/g, "").trim()
+                style = style.replace(/(?:^|;)\s*font-family\s*:[^;]*/gi, "")
+                style = style.replace(/^\s*;|;\s*;/g, "").trim()
                 return style.length > 0 ? " style=" + quote + style + quote : ""
             })
 
         // Keep the original Matrix markup, but explicitly colour Matrix user
         // links with the current theme's dedicated mention colour.
-        var linkPattern = /<a\\b([^>]*\\bhref\\s*=\\s*(["'])https:\\/\\/matrix\\.to\\/#\\/([^"']+)\\2[^>]*)>([\\s\\S]*?)<\\/a>/gi
+        var linkPattern = /<a\b([^>]*\bhref\s*=\s*(["'])https:\/\/matrix\.to\/#\/([^"']+)\2[^>]*)>([\s\S]*?)<\/a>/gi
         return html.replace(linkPattern, function (whole, attributes, quote, target, label) {
             var identity = String(target || "")
             if (identity.indexOf("@") !== 0 && identity.toLowerCase().indexOf("%40") !== 0)
