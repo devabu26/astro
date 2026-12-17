@@ -60,7 +60,12 @@ Item {
         var results = []
         for (var i = 0; i < matches.length && results.length < 3; i++) {
             var candidate = matches[i].replace(/&amp;/gi, "&").replace(/[),.!?;:]+$/, "")
-            if (candidate && results.indexOf(candidate) === -1)
+            // Matrix user mentions are identity links, not web pages. Previewing
+            // matrix.to/#/@user:server can expose an irrelevant homeserver card.
+            var isMatrixUserMention =
+                /^https?:\\/\\/matrix\\.to\\/#\\/(?:%40|@)[^/?#]+/i.test(candidate)
+            if (candidate && !isMatrixUserMention &&
+                    results.indexOf(candidate) === -1)
                 results.push(candidate)
         }
         return results
