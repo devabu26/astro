@@ -2542,6 +2542,12 @@ Item {
 
                         if (root.selectedMessageEventId === redactedEventId)
                             root.selectedMessageEventId = ""
+                        if (root.openMessageActionsId === redactedEventId)
+                            root.openMessageActionsId = ""
+                        if (root.reactionPickerEventId === redactedEventId) {
+                            root.reactionPickerEventId = ""
+                            root.reactionPickerVisible = false
+                        }
 
                         if (redactionAnchorEventId !== "") {
                             (function(anchorId, anchorOffset, scrollSerial) {
