@@ -517,6 +517,7 @@ Item {
     property string roomSearchAnchorEventId: ""
     property real roomSearchAnchorOffset: 0
     property bool roomSearchAnchorActive: false
+    property bool roomSearchAnchorRestoreScheduled: false
 
     function releaseTimelineForNavigation() {
         var inactiveRoomId = root.roomId
@@ -602,6 +603,21 @@ Item {
             )
             return
         }
+    }
+
+    function scheduleRoomSearchAnchorRestore() {
+        if (roomSearchAnchorRestoreScheduled)
+            return
+
+        roomSearchAnchorRestoreScheduled = true
+        Qt.callLater(function() {
+            roomSearchAnchorRestoreScheduled = false
+            if (!roomSearchScanning || !roomSearchAnchorActive)
+                return
+
+            restoreRoomSearchViewportAnchor()
+            updateBottomState()
+        })
     }
 
     function startRoomSearch(query) {
@@ -3390,7 +3406,7 @@ Item {
                             Qt.callLater(function() {
                                 if (root.roomSearchScanning &&
                                     root.roomSearchAnchorActive) {
-                                    root.restoreRoomSearchViewportAnchor()
+                                    root.scheduleRoomSearchAnchorRestore()
                                 } else if (shouldStayAtBottom &&
                                            !root.roomSearchScanning &&
                                            !root.isLoadingOlder) {
@@ -3447,10 +3463,7 @@ Item {
                                 // Re-apply the persistent search anchor after
                                 // every content-height change, including late
                                 // image/video sizing after a page was inserted.
-                                Qt.callLater(function() {
-                                    root.restoreRoomSearchViewportAnchor()
-                                    root.updateBottomState()
-                                })
+                                root.scheduleRoomSearchAnchorRestore()
                             } else {
                                 root.updateBottomState()
                             }
