@@ -732,10 +732,11 @@ Item {
     }
 
     function roomMessageRowFromEvent(message) {
+        var eventId = message.event_id || message.eventId || ""
         var date = new Date(Number(message.timestamp))
         var dateInfo = root.messageDateInfo(date)
         return {
-            eventId: message.event_id || message.eventId || "",
+            eventId: eventId,
             sender: message.sender || "",
             senderDisplayName: message.sender_display_name || message.senderDisplayName || "",
             senderAvatarUri: message.sender_avatar || message.senderAvatarUri || "",
@@ -746,13 +747,13 @@ Item {
             timestampMs: Number(message.timestamp) || Number(message.timestampMs) || 0,
             dateKey: dateInfo.key,
             dateLabel: dateInfo.label,
-            imageUrl: "",
+            imageUrl: roomMedia.cachedMessageImage(root.roomId, eventId),
             mediaSourceJson: message.media_source ? JSON.stringify(message.media_source) : (message.mediaSourceJson || ""),
             mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
             mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || ""),
             mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
             mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
-            videoThumbnailUrl: "",
+            videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, eventId),
             msgtype: message.msgtype || "m.text",
             isOwn: message.is_own === true || message.isOwn === true,
             isEncrypted: message.is_encrypted === true || message.isEncrypted === true,
