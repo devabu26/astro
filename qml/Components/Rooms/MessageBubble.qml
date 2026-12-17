@@ -23,7 +23,7 @@ Item {
             : ["#A78BFA"]
 
     function usernameColour(userId) {
-        var identity = String(userId || "").toLowerCase()
+        var identity = String(userId || "")
         if (identity.length === 0)
             return themeManager ? themeManager.values["components.accent"] : "#A78BFA"
 
