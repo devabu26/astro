@@ -784,19 +784,20 @@ Item {
         continueRoomSearch()
     }
 
+    function scanRoomSearchRow(row, needle, pageMatches) {
+        var eventId = String(row.eventId || "")
+        if (eventId === "" || roomSearchScannedEventIds[eventId] === true)
+            return
+        roomSearchScannedEventIds[eventId] = true
+        if (String(row.body || "").toLocaleLowerCase().indexOf(needle) === -1)
+            return
+        pageMatches.push(eventId)
+        roomSearchResultRows[eventId] = row
+    }
+
     function scanRoomSearchRows(rows, needle, pageMatches) {
-        var scanned = roomSearchScannedEventIds
-        for (var i = 0; i < rows.length; i++) {
-            var row = rows[i]
-            var eventId = String(row.eventId || "")
-            if (eventId === "" || scanned[eventId] === true)
-                continue
-            scanned[eventId] = true
-            if (String(row.body || "").toLocaleLowerCase().indexOf(needle) === -1)
-                continue
-            pageMatches.push(eventId)
-            roomSearchResultRows[eventId] = row
-        }
+        for (var i = 0; i < rows.length; i++)
+            scanRoomSearchRow(rows[i], needle, pageMatches)
     }
 
     function continueRoomSearch(pageRows) {
@@ -811,7 +812,7 @@ Item {
                 scanRoomSearchRows(roomSearchHistoryPages[pageIndex], needle, pageMatches)
             scanRoomSearchRows(roomSearchHistoryCache, needle, pageMatches)
             for (var modelIndex = 0; modelIndex < messageModel.count; modelIndex++)
-                scanRoomSearchRows([messageModel.get(modelIndex)], needle, pageMatches)
+                scanRoomSearchRow(messageModel.get(modelIndex), needle, pageMatches)
         } else {
             scanRoomSearchRows(pageRows, needle, pageMatches)
         }
