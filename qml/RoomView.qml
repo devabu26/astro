@@ -698,6 +698,8 @@ Item {
             imageUrl: roomMedia.cachedMessageImage(root.roomId, eventId),
             mediaSourceJson: message.media_source ? JSON.stringify(message.media_source) : (message.mediaSourceJson || ""),
             mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
+            mediaFileName: message.media_file_name || message.mediaFileName || "",
+            mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
             mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || ""),
             mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
             mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
@@ -1891,6 +1893,8 @@ Item {
                 imageUrl: "",
                 mediaSourceJson: "",
                 mediaMimetype: "",
+                mediaFileName: message.media_file_name || message.mediaFileName || "",
+                mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
                 mediaThumbnailSourceJson: "",
                 mediaThumbnailWidth: 0,
                 mediaThumbnailHeight: 0,
@@ -2140,6 +2144,8 @@ Item {
                             ? JSON.stringify(message.media_source)
                             : "",
                         mediaMimetype: message.media_mimetype || "",
+                        mediaFileName: message.media_file_name || message.mediaFileName || "",
+                        mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
@@ -2366,6 +2372,8 @@ Item {
                             imageUrl: roomMedia.cachedMessageImage(root.roomId, eventId),
                             mediaSourceJson: message.media_source ? JSON.stringify(message.media_source) : "",
                             mediaMimetype: message.media_mimetype || "",
+                            mediaFileName: message.media_file_name || message.mediaFileName || "",
+                            mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
                             mediaThumbnailSourceJson: message.media_thumbnail_source
                                 ? JSON.stringify(message.media_thumbnail_source) : "",
                             mediaThumbnailWidth: Number(message.media_thumbnail_width) || 480,
@@ -2635,6 +2643,8 @@ Item {
                             ? JSON.stringify(message.media_source)
                             : "",
                         mediaMimetype: message.media_mimetype || "",
+                        mediaFileName: message.media_file_name || message.mediaFileName || "",
+                        mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
