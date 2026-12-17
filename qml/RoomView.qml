@@ -615,8 +615,10 @@ Item {
         roomSearchAnchorActive = false
     }
 
-    function restoreTimelineAnchor(eventId, viewportOffset) {
-        if (!eventId)
+    function restoreTimelineAnchor(eventId, viewportOffset, expectedScrollSerial) {
+        if (!eventId ||
+                (expectedScrollSerial !== undefined &&
+                 expectedScrollSerial !== root.userScrollSerial))
             return false
 
         for (var i = 0; i < messageModel.count; i++) {
@@ -627,7 +629,12 @@ Item {
             if (!delegate) {
                 messageList.positionViewAtIndex(i, ListView.Beginning)
                 Qt.callLater(function() {
-                    root.restoreTimelineAnchor(eventId, viewportOffset)
+                    if (expectedScrollSerial !== undefined &&
+                            expectedScrollSerial !== root.userScrollSerial)
+                        return
+                    root.restoreTimelineAnchor(
+                        eventId, viewportOffset, expectedScrollSerial
+                    )
                 })
                 return true
             }
@@ -680,7 +687,9 @@ Item {
                 continue
 
             root.restoreTimelineAnchor(
-                roomSearchAnchorEventId, roomSearchAnchorOffset
+                roomSearchAnchorEventId,
+                roomSearchAnchorOffset,
+                root.userScrollSerial
             )
             return
         }
@@ -884,6 +893,12 @@ Item {
 
     // Scroll state.
     property bool isAtBottom: true
+    // Auto-follow is a user-intent state, not merely a proximity calculation.
+    // Once the user scrolls upwards, content remeasurement/new events must not
+    // pull them back to the newest message until they deliberately return there.
+    property bool followLatestMessages: true
+    property real previousObservedContentY: 0
+    property int userScrollSerial: 0
     property real previousMessageContentHeight: 0
     property bool readReceiptSent: false
     property bool sendReadReceiptsEnabled: true
@@ -976,6 +991,9 @@ Item {
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
         root.isAtBottom = true
+        root.followLatestMessages = true
+        root.previousObservedContentY = 0
+        root.userScrollSerial = 0
         root.previousMessageContentHeight = 0
         root.timelineLoadError = ""
 
@@ -1439,16 +1457,18 @@ Item {
         if (messageModel.count === 0)
             return
 
-        // ListView virtualises delegates, so contentHeight can be an estimate
-        // while off-screen rows have not been instantiated. Calculating
-        // contentHeight - height here can therefore stop short of the real end.
-        // Let ListView perform its own end positioning using the model.
+        // Explicit navigation to the latest event re-enables auto-follow.
+        root.followLatestMessages = true
         bottomScrollAnimation.stop()
+        var requestScrollSerial = root.userScrollSerial
         messageList.positionViewAtEnd()
 
-        // Re-evaluate after the view has applied the position and updated its
-        // content metrics.
+        // Layout can settle after the first positioning request. Do not let
+        // this deferred correction override a newer user scroll gesture.
         Qt.callLater(function() {
+            if (root.userScrollSerial !== requestScrollSerial ||
+                    !root.followLatestMessages)
+                return
             messageList.positionViewAtEnd()
             root.updateBottomState()
         })
@@ -1461,7 +1481,7 @@ Item {
         )
 
         root.isAtBottom =
-            messageList.contentY >= bottomPosition - units.gu(5)
+            messageList.contentY >= bottomPosition - units.gu(1)
 
         root.markRoomReadIfAtBottom()
     }
@@ -1582,12 +1602,9 @@ Item {
         if (root.isLoadingInitial)
             return
 
-        var bottomPosition = Math.max(
-            0,
-            messageList.contentHeight - messageList.height
-        )
-
-        messageList.contentY = bottomPosition
+        root.followLatestMessages = true
+        messageList.positionViewAtEnd()
+        root.previousObservedContentY = messageList.contentY
 
         root.pendingInitialScroll = false
         root.updateBottomState()
@@ -1926,6 +1943,9 @@ Item {
         isLoadingOlder = false
         isLoadingInitial = roomId !== ""
         isAtBottom = true
+        followLatestMessages = true
+        previousObservedContentY = 0
+        userScrollSerial = 0
         previousMessageContentHeight = 0
         readReceiptSent = false
         pendingInitialScroll = false
@@ -2132,6 +2152,7 @@ Item {
 
                 var oldContentHeight = messageList.contentHeight
                 var oldContentY = messageList.contentY
+                var scrollSerialAtAnchor = root.userScrollSerial
 
                 // Anchor the first visible message by event ID and its
                 // exact viewport offset before prepending older events. A raw
@@ -2352,21 +2373,28 @@ Item {
                         // Restore the same message to the same viewport
                         // coordinate after both the prepended delegates and
                         // the loading row have completed layout.
-                        var restoredAnchor =
-                            root.restoreTimelineAnchor(
-                                scrollAnchorEventId, scrollAnchorOffset
-                            )
+                        // The response and layout may be delayed. Preserve the
+                        // captured anchor only if the user has not scrolled since
+                        // it was recorded; otherwise their newer position wins.
+                        if (root.userScrollSerial === scrollSerialAtAnchor) {
+                            var restoredAnchor =
+                                root.restoreTimelineAnchor(
+                                    scrollAnchorEventId,
+                                    scrollAnchorOffset,
+                                    scrollSerialAtAnchor
+                                )
 
-                        // Fall back to the previous height-delta approach
-                        // only if the original visible message is unavailable.
-                        if (!restoredAnchor) {
-                            var heightDifference =
-                                messageList.contentHeight -
-                                oldContentHeight
-                            messageList.contentY = Math.max(
-                                0,
-                                oldContentY + heightDifference
-                            )
+                            // Fall back to the previous height-delta approach
+                            // only if the original visible message is unavailable.
+                            if (!restoredAnchor) {
+                                var heightDifference =
+                                    messageList.contentHeight -
+                                    oldContentHeight
+                                messageList.contentY = Math.max(
+                                    0,
+                                    oldContentY + heightDifference
+                                )
+                            }
                         }
 
                         root.updateBottomState()
@@ -2406,7 +2434,8 @@ Item {
 
                 // Only follow incoming messages automatically
                 // when the user was already at the bottom.
-                var shouldStickToBottom = root.isAtBottom
+                var shouldStickToBottom =
+                    root.followLatestMessages && root.isAtBottom
                 var addedLatestMessage = false
 
                 for (var u = 0; u < updates.length; u++) {
@@ -3869,14 +3898,40 @@ Item {
                         }
 
                         onContentYChanged: {
+                            var currentContentY = messageList.contentY
+                            var userDrivenScroll = messageList.dragging ||
+                                messageList.flicking || messageListScrollBar.pressed
+
+                            if (userDrivenScroll &&
+                                    Math.abs(currentContentY -
+                                             root.previousObservedContentY) > 0.5) {
+                                root.userScrollSerial++
+
+                                if (currentContentY < root.previousObservedContentY) {
+                                    root.followLatestMessages = false
+                                } else {
+                                    var currentBottom = Math.max(
+                                        0, messageList.contentHeight - messageList.height
+                                    )
+                                    if (currentContentY >= currentBottom - 1)
+                                        root.followLatestMessages = true
+                                }
+
+                                // During a search scan, keep the anchor aligned
+                                // with the user's latest deliberate viewport.
+                                if (root.roomSearchScanning)
+                                    root.captureRoomSearchViewportAnchor()
+                            }
+
+                            root.previousObservedContentY = currentContentY
                             root.updateBottomState()
                             root.maybeLoadOlderMessages()
                         }
                         onHeightChanged: {
                             // A viewport resize must not fight an active drag or
                             // flick. The user may be deliberately reading history.
-                            var shouldStayAtBottom = root.isAtBottom &&
-                                !messageList.moving &&
+                            var shouldStayAtBottom = root.followLatestMessages &&
+                                root.isAtBottom && !messageList.moving &&
                                 !root.roomSearchScanning && !root.isLoadingOlder
                             Qt.callLater(function() {
                                 if (root.roomSearchScanning && root.roomSearchAnchorActive) {
@@ -3891,7 +3946,9 @@ Item {
                         }
                         onContentHeightChanged: {
                             var oldHeight = root.previousMessageContentHeight
-                            var wasAtBottom = oldHeight > 0 &&
+                            var wasAtBottom = root.followLatestMessages &&
+                                oldHeight > 0 &&
+                                messageList.contentHeight > oldHeight &&
                                 messageList.contentY >= Math.max(
                                     0, oldHeight - messageList.height
                                 ) - 1
@@ -3913,7 +3970,16 @@ Item {
                             }
                         }
                         onMovementEnded: {
+                            root.previousObservedContentY = messageList.contentY
                             root.updateBottomState()
+                            if (root.isAtBottom &&
+                                    messageList.contentY >= Math.max(
+                                        0, messageList.contentHeight - messageList.height
+                                    ) - 1)
+                                root.followLatestMessages = true
+                            if (root.roomSearchScanning &&
+                                    root.roomSearchAnchorActive)
+                                root.scheduleRoomSearchAnchorRestore()
                             root.maybeLoadOlderMessages()
                         }
 
