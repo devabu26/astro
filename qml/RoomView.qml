@@ -1436,14 +1436,22 @@ Item {
     }
 
     function scrollToBottom() {
-        var bottomPosition = Math.max(
-            0,
-            messageList.contentHeight - messageList.height
-        )
+        if (messageModel.count === 0)
+            return
 
+        // ListView virtualises delegates, so contentHeight can be an estimate
+        // while off-screen rows have not been instantiated. Calculating
+        // contentHeight - height here can therefore stop short of the real end.
+        // Let ListView perform its own end positioning using the model.
         bottomScrollAnimation.stop()
-        bottomScrollAnimation.to = bottomPosition
-        bottomScrollAnimation.start()
+        messageList.positionViewAtEnd()
+
+        // Re-evaluate after the view has applied the position and updated its
+        // content metrics.
+        Qt.callLater(function() {
+            messageList.positionViewAtEnd()
+            root.updateBottomState()
+        })
     }
 
     function updateBottomState() {
