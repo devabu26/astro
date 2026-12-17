@@ -1193,7 +1193,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
             .get(room_id)
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
-        self.runtime.block_on(async {
+        let (json, reached_start) = self.runtime.block_on(async {
             let reached_start = timeline
                 .paginate_backwards(20)
                 .await
@@ -1206,13 +1206,18 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
 
-            Ok(serde_json::json!({
+            let json = serde_json::json!({
                 "room_id": room_id,
                 "messages": messages,
                 "reached_start": reached_start
             })
-            .to_string())
-        })
+            .to_string();
+
+            Ok::<_, String>((json, reached_start))
+        })?;
+
+        self.timeline_reached_start.insert(room_id.to_owned(), reached_start);
+        Ok(json)
     }
 
     /// Send a read receipt for the latest event in a room timeline.
