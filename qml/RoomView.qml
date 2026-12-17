@@ -615,10 +615,34 @@ Item {
         roomSearchAnchorActive = false
     }
 
-    function messageDelegateAt(index) {
-        if (!messageList || index < 0 || index >= messageModel.count)
-            return null
-        return messageList.itemAtIndex(index)
+    function restoreTimelineAnchor(eventId, viewportOffset) {
+        if (!eventId)
+            return false
+
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") !== eventId)
+                continue
+
+            var delegate = messageList.itemAtIndex(i)
+            if (!delegate) {
+                messageList.positionViewAtIndex(i, ListView.Beginning)
+                Qt.callLater(function() {
+                    root.restoreTimelineAnchor(eventId, viewportOffset)
+                })
+                return true
+            }
+
+            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+            var maximumY = Math.max(
+                0, messageList.contentHeight - messageList.height
+            )
+            messageList.contentY = Math.max(
+                0, Math.min(maximumY, position.y - viewportOffset)
+            )
+            return true
+        }
+
+        return false
     }
 
     function captureRoomSearchViewportAnchor() {
@@ -655,20 +679,8 @@ Item {
                     roomSearchAnchorEventId)
                 continue
 
-            var delegate = messageList.itemAtIndex(i)
-            if (!delegate) {
-                messageList.positionViewAtIndex(i, ListView.Beginning)
-                Qt.callLater(root.restoreRoomSearchViewportAnchor)
-                return
-            }
-
-            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
-            var maximumY = Math.max(
-                0, messageList.contentHeight - messageList.height
-            )
-            var desiredY = position.y - roomSearchAnchorOffset
-            messageList.contentY = Math.max(
-                0, Math.min(maximumY, desiredY)
+            root.restoreTimelineAnchor(
+                roomSearchAnchorEventId, roomSearchAnchorOffset
             )
             return
         }
@@ -2332,40 +2344,10 @@ Item {
                         // Restore the same message to the same viewport
                         // coordinate after both the prepended delegates and
                         // the loading row have completed layout.
-                        var restoredAnchor = false
-                        if (scrollAnchorEventId !== "") {
-                            for (var restoreIndex = 0;
-                                 restoreIndex < messageModel.count;
-                                 restoreIndex++) {
-                                if (String(
-                                        messageModel.get(restoreIndex).eventId || ""
-                                    ) !== scrollAnchorEventId)
-                                    continue
-
-                                var restoreDelegate =
-                                    messageList.itemAtIndex(restoreIndex)
-                                if (restoreDelegate) {
-                                    var restorePosition =
-                                        restoreDelegate.mapToItem(
-                                            messageList.contentItem, 0, 0
-                                        )
-                                    var maximumY = Math.max(
-                                        0,
-                                        messageList.contentHeight -
-                                            messageList.height
-                                    )
-                                    messageList.contentY = Math.max(
-                                        0,
-                                        Math.min(
-                                            maximumY,
-                                            restorePosition.y - scrollAnchorOffset
-                                        )
-                                    )
-                                    restoredAnchor = true
-                                }
-                                break
-                            }
-                        }
+                        var restoredAnchor =
+                            root.restoreTimelineAnchor(
+                                scrollAnchorEventId, scrollAnchorOffset
+                            )
 
                         // Fall back to the previous height-delta approach
                         // only if the original visible message is unavailable.
@@ -3845,6 +3827,9 @@ Item {
                         maximumFlickVelocity: 2500
                         flickDeceleration: 1500
                         spacing: 0
+                        // Keep one viewport of delegates ready ahead of the
+                        // user's scroll position without retaining full history.
+                        cacheBuffer: height
 
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                             id: messageListScrollBar
