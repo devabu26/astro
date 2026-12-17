@@ -2187,8 +2187,16 @@ Item {
                 // create delegates or start avatar/media downloads.
                 if (root.roomSearchSessionActive && root.roomSearchScanning) {
                     var searchPageRows = []
-                    for (var searchIndex = 0; searchIndex < messages.length; searchIndex++)
+                    var pageSeenIds = ({})
+                    for (var searchIndex = 0; searchIndex < messages.length; searchIndex++) {
+                        var searchEventId = String(messages[searchIndex].event_id || "")
+                        if (searchEventId === "" ||
+                                root.roomSearchScannedEventIds[searchEventId] === true ||
+                                pageSeenIds[searchEventId] === true)
+                            continue
+                        pageSeenIds[searchEventId] = true
                         searchPageRows.push(root.roomMessageRowFromEvent(messages[searchIndex]))
+                    }
                     if (searchPageRows.length > 0)
                         root.roomSearchHistoryPages =
                             root.roomSearchHistoryPages.concat([searchPageRows])
@@ -2202,8 +2210,30 @@ Item {
                 // that page for normal pagination without adding it to the view.
                 if (searchRequestAfterClose) {
                     var deferredRows = []
-                    for (var deferredIndex = 0; deferredIndex < messages.length; deferredIndex++)
+                    var deferredSeenIds = ({})
+                    for (var visibleIndex = 0; visibleIndex < messageModel.count; visibleIndex++) {
+                        var visibleId = String(messageModel.get(visibleIndex).eventId || "")
+                        if (visibleId !== "")
+                            deferredSeenIds[visibleId] = true
+                    }
+                    for (var cachePageIndex = 0;
+                         cachePageIndex < root.roomSearchHistoryPages.length;
+                         cachePageIndex++) {
+                        var cachePage = root.roomSearchHistoryPages[cachePageIndex]
+                        for (var cacheRowIndex = 0; cacheRowIndex < cachePage.length; cacheRowIndex++)
+                            deferredSeenIds[String(cachePage[cacheRowIndex].eventId || "")] = true
+                    }
+                    for (var legacyCacheIndex = 0;
+                         legacyCacheIndex < root.roomSearchHistoryCache.length;
+                         legacyCacheIndex++)
+                        deferredSeenIds[String(root.roomSearchHistoryCache[legacyCacheIndex].eventId || "")] = true
+                    for (var deferredIndex = 0; deferredIndex < messages.length; deferredIndex++) {
+                        var deferredId = String(messages[deferredIndex].event_id || "")
+                        if (deferredId === "" || deferredSeenIds[deferredId] === true)
+                            continue
+                        deferredSeenIds[deferredId] = true
                         deferredRows.push(root.roomMessageRowFromEvent(messages[deferredIndex]))
+                    }
                     if (deferredRows.length > 0)
                         root.roomSearchHistoryPages =
                             root.roomSearchHistoryPages.concat([deferredRows])
