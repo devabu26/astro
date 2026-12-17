@@ -427,7 +427,7 @@ void Backend::requestRefreshRoomTimeline(const QString &roomId)
     
     if (!m_storageReady) {
         emit matrixTimelineRetrieved(
-            roomId,
+            roomId, 0,
             QString(),
             QStringLiteral("Encrypted storage is not open")
         );
@@ -436,7 +436,7 @@ void Backend::requestRefreshRoomTimeline(const QString &roomId)
 
     if (roomId.isEmpty()) {
         emit matrixTimelineRetrieved(
-            roomId,
+            roomId, 0,
             QString(),
             QStringLiteral("Room ID is empty")
         );
