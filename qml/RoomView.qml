@@ -4883,7 +4883,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "↓"
-                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(3.5 * root.themeTextScale)
                         }
 
