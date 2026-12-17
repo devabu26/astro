@@ -402,7 +402,16 @@ fn timeline_item_to_json(
         .or_else(|| sticker.map(|sticker| sticker.content().body.as_str()))
         .unwrap_or("Encrypted message");
 
-    let body = room_event_body.as_deref().unwrap_or(fallback_body);
+    let body = if let Some(event_body) = room_event_body.as_deref() {
+        event_body
+    } else if let Some(message) = message {
+        match message.msgtype() {
+            MessageType::File(file) => file.caption().unwrap_or(""),
+            _ => fallback_body,
+        }
+    } else {
+        fallback_body
+    };
 
     // Preserve Matrix's formatted HTML body so the QML timeline can render
     // matrix.to mention links with Astro's theme accent colour.
@@ -423,6 +432,8 @@ fn timeline_item_to_json(
     let mut media_thumbnail_source = None;
     let mut media_thumbnail_width = None;
     let mut media_thumbnail_height = None;
+    let mut media_file_name = None;
+    let mut media_file_size = None;
 
     if let Some(message) = message {
         match message.msgtype() {
@@ -462,8 +473,17 @@ fn timeline_item_to_json(
                     .and_then(|value| value.as_u64());
             }
 
-            MessageType::File(_) => {
+            MessageType::File(file) => {
                 msgtype = "m.file";
+                media_source = serde_json::to_value(&file.source).ok();
+                media_mimetype = file.info.as_ref().and_then(|info| info.mimetype.clone());
+                media_file_name = Some(file.filename().to_owned());
+                media_file_size = file
+                    .info
+                    .as_ref()
+                    .and_then(|info| info.size.as_ref())
+                    .and_then(|size| serde_json::to_value(size).ok())
+                    .and_then(|value| value.as_u64());
             }
 
             _ => {}
@@ -541,6 +561,8 @@ fn timeline_item_to_json(
         "media_thumbnail_source": media_thumbnail_source,
         "media_thumbnail_width": media_thumbnail_width,
         "media_thumbnail_height": media_thumbnail_height,
+        "media_file_name": media_file_name,
+        "media_file_size": media_file_size,
         "timestamp": u64::from(event.timestamp().get()),
         "is_own": event.is_own(),
         "is_encrypted": is_encrypted,
