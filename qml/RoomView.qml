@@ -2169,11 +2169,7 @@ Item {
                     root.roomSearchScanning = false
                     root.roomSearchStatus = "Search stopped: could not load older history"
                 }
-
-                console.log(
-                    "ASTRO: Older timeline retrieval failed:",
-                    error
-                )
+                console.log("ASTRO: Older timeline retrieval failed:", error)
                 return
             }
 
@@ -2181,45 +2177,57 @@ Item {
                 var result = JSON.parse(json)
                 var messages = result.messages || []
                 var searchRequestAfterClose =
-                    root.roomSearchOlderRequestPending &&
-                    !root.roomSearchSessionActive
-                var responseSearchRows = []
+                    root.roomSearchOlderRequestPending && !root.roomSearchSessionActive
                 root.roomSearchOlderRequestPending = false
+
+                // Search pages stay outside messageModel. Keep lightweight role
+                // maps for matches and for later normal pagination, but do not
+                // create delegates or start avatar/media downloads.
+                if (root.roomSearchSessionActive && root.roomSearchScanning) {
+                    var searchPageRows = []
+                    for (var searchIndex = 0; searchIndex < messages.length; searchIndex++)
+                        searchPageRows.push(root.roomMessageRowFromEvent(messages[searchIndex]))
+                    if (searchPageRows.length > 0)
+                        root.roomSearchHistoryPages =
+                            root.roomSearchHistoryPages.concat([searchPageRows])
+                    root.hasMoreHistory = result.reached_start !== true
+                    root.isLoadingOlder = false
+                    root.continueRoomSearch(searchPageRows)
+                    return
+                }
+
+                // If the user closed search while a page was in flight, retain
+                // that page for normal pagination without adding it to the view.
+                if (searchRequestAfterClose) {
+                    var deferredRows = []
+                    for (var deferredIndex = 0; deferredIndex < messages.length; deferredIndex++)
+                        deferredRows.push(root.roomMessageRowFromEvent(messages[deferredIndex]))
+                    if (deferredRows.length > 0)
+                        root.roomSearchHistoryPages =
+                            root.roomSearchHistoryPages.concat([deferredRows])
+                    root.hasMoreHistory = result.reached_start !== true
+                    root.isLoadingOlder = false
+                    return
+                }
 
                 var oldContentHeight = messageList.contentHeight
                 var oldContentY = messageList.contentY
                 var scrollSerialAtAnchor = root.userScrollSerial
-
-                // Anchor the first visible message by event ID and its
-                // exact viewport offset before prepending older events. A raw
-                // contentHeight delta is unreliable here: the loading row,
-                // delegate relayout and asynchronous media sizing can each
-                // change the height in separate layout passes.
                 var scrollAnchorEventId = ""
                 var scrollAnchorOffset = 0
 
-                for (var anchorIndex = 0;
-                     anchorIndex < messageModel.count;
-                     anchorIndex++) {
+                for (var anchorIndex = 0; anchorIndex < messageModel.count; anchorIndex++) {
                     var anchorDelegate = messageList.itemAtIndex(anchorIndex)
                     if (!anchorDelegate)
                         continue
-
-                    var anchorPosition = anchorDelegate.mapToItem(
-                        messageList.contentItem, 0, 0
-                    )
+                    var anchorPosition = anchorDelegate.mapToItem(messageList.contentItem, 0, 0)
                     if (anchorPosition.y + anchorDelegate.height <= oldContentY)
                         continue
-
-                    scrollAnchorEventId = String(
-                        messageModel.get(anchorIndex).eventId || ""
-                    )
+                    scrollAnchorEventId = String(messageModel.get(anchorIndex).eventId || "")
                     scrollAnchorOffset = anchorPosition.y - oldContentY
                     break
                 }
 
-                // Delta pages contain only events older than the previous
-                // boundary. Avoid walking the entire ListModel to dedupe them.
                 var isDeltaPage = result.is_delta === true
                 var seenEventIds = ({})
                 if (!isDeltaPage) {
@@ -2230,96 +2238,52 @@ Item {
                     }
                 }
 
-                // Delta pages are already the new chronological prefix.
-                // Legacy/full snapshots retain the overlap fallback.
                 var firstLoadedIndex = isDeltaPage ? messages.length : -1
-
                 for (var j = 0; j < messages.length; j++) {
-                    var candidateId =
-                        messages[j].event_id || ""
-
-                    if (
-                        candidateId !== "" &&
-                        seenEventIds[candidateId] === true
-                    ) {
+                    var candidateId = messages[j].event_id || ""
+                    if (candidateId !== "" && seenEventIds[candidateId] === true) {
                         firstLoadedIndex = j
                         break
                     }
                 }
 
                 var insertedCount = 0
-
                 if (!isDeltaPage && firstLoadedIndex < 0) {
-                    // Some timeline items are omitted by the JSON serializer,
-                    // so an event-ID overlap is not guaranteed in every batch.
-                    // Fall back to the oldest loaded message timestamp to find
-                    // the older portion of this chronological timeline snapshot.
                     var oldestLoadedTimestamp = Number.MAX_VALUE
-                    for (var loadedIndex = 0;
-                         loadedIndex < messageModel.count;
-                         loadedIndex++) {
-                        var loadedTimestamp =
-                            Number(messageModel.get(loadedIndex).timestampMs) || 0
-                        if (loadedTimestamp > 0 &&
-                            loadedTimestamp < oldestLoadedTimestamp) {
+                    for (var loadedIndex = 0; loadedIndex < messageModel.count; loadedIndex++) {
+                        var loadedTimestamp = Number(messageModel.get(loadedIndex).timestampMs) || 0
+                        if (loadedTimestamp > 0 && loadedTimestamp < oldestLoadedTimestamp)
                             oldestLoadedTimestamp = loadedTimestamp
-                        }
                     }
-
                     if (oldestLoadedTimestamp !== Number.MAX_VALUE) {
                         firstLoadedIndex = messages.length
-                        for (var fallbackIndex = 0;
-                             fallbackIndex < messages.length;
-                             fallbackIndex++) {
-                            var fallbackTimestamp =
-                                Number(messages[fallbackIndex].timestamp) || 0
-                            if (fallbackTimestamp >= oldestLoadedTimestamp) {
+                        for (var fallbackIndex = 0; fallbackIndex < messages.length; fallbackIndex++) {
+                            if ((Number(messages[fallbackIndex].timestamp) || 0) >= oldestLoadedTimestamp) {
                                 firstLoadedIndex = fallbackIndex
                                 break
                             }
                         }
                     }
-
-                    console.log(
-                        "ASTRO: No event-ID overlap in older timeline batch; using timestamp boundary"
-                    )
+                    console.log("ASTRO: No event-ID overlap in older timeline batch; using timestamp boundary")
                 }
 
                 if (firstLoadedIndex >= 0) {
-                    // Insert older events in chronological order.
                     for (var k = 0; k < firstLoadedIndex; k++) {
                         var message = messages[k]
                         var eventId = message.event_id || ""
-
-                        if (
-                            eventId === "" ||
-                            seenEventIds[eventId] === true
-                        ) {
+                        if (eventId === "" || seenEventIds[eventId] === true)
                             continue
-                        }
 
-                        var date = new Date(
-                            Number(message.timestamp)
-                        )
+                        var date = new Date(Number(message.timestamp))
                         var dateInfo = root.messageDateInfo(date)
-
-                        root.requestSenderAvatar(
-                            message.sender || "",
-                            message.sender_avatar || ""
-                        )
-                        if (
-                        (message.msgtype || "m.text") === "m.image" ||
-                        (message.msgtype || "m.text") === "m.sticker"
-                    ) {
-                            roomMedia.requestMessageImage(
-                                message.event_id || "",
-                                message.media_source || null
-                            )
+                        root.requestSenderAvatar(message.sender || "", message.sender_avatar || "")
+                        if ((message.msgtype || "m.text") === "m.image" ||
+                                (message.msgtype || "m.text") === "m.sticker") {
+                            roomMedia.requestMessageImage(eventId, message.media_source || null)
                         }
                         if ((message.msgtype || "m.text") === "m.video" && message.media_thumbnail_source) {
                             roomMedia.requestMessageThumbnail(
-                                message.event_id || "",
-                                message.media_thumbnail_source,
+                                eventId, message.media_thumbnail_source,
                                 message.media_thumbnail_width || 480,
                                 message.media_thumbnail_height || 270
                             )
@@ -2330,131 +2294,61 @@ Item {
                             sender: message.sender || "",
                             senderDisplayName: message.sender_display_name || "",
                             senderAvatarUri: message.sender_avatar || "",
-                            senderAvatarUrl: root.cachedSenderAvatar(
-                                message.sender_avatar || ""
-                            ),
+                            senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || ""),
                             body: message.body || "",
                             formattedBody: message.formatted_body || "",
                             timestamp: date.toLocaleTimeString(),
                             timestampMs: Number(message.timestamp),
                             dateKey: dateInfo.key,
                             dateLabel: dateInfo.label,
-                            imageUrl: roomMedia.cachedMessageImage(root.roomId, message.event_id || ""),
-                            mediaSourceJson: message.media_source
-                            ? JSON.stringify(message.media_source)
-                            : "",
+                            imageUrl: roomMedia.cachedMessageImage(root.roomId, eventId),
+                            mediaSourceJson: message.media_source ? JSON.stringify(message.media_source) : "",
                             mediaMimetype: message.media_mimetype || "",
                             mediaThumbnailSourceJson: message.media_thumbnail_source
-                                ? JSON.stringify(message.media_thumbnail_source)
-                                : "",
+                                ? JSON.stringify(message.media_thumbnail_source) : "",
                             mediaThumbnailWidth: Number(message.media_thumbnail_width) || 480,
                             mediaThumbnailHeight: Number(message.media_thumbnail_height) || 270,
-                            videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, message.event_id || ""),
+                            videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, eventId),
                             msgtype: message.msgtype || "m.text",
                             isOwn: message.is_own === true,
                             isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || []),
-                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
+                            reactionsJson: JSON.stringify(message.reactions || []),
+                            readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
                         }
-                        if (searchRequestAfterClose) {
-                            responseSearchRows.push(rowData)
-                        } else {
-                            messageModel.insert(insertedCount, rowData)
-                        }
-
+                        messageModel.insert(insertedCount, rowData)
                         seenEventIds[eventId] = true
-                        if (root.roomSearchSessionActive) {
-                            var searchInserted = Object.assign(
-                                {}, root.roomSearchInsertedEventIds
-                            )
-                            searchInserted[eventId] = true
-                            root.roomSearchInsertedEventIds = searchInserted
-                        }
                         insertedCount++
                     }
-
-                } else {
-                    console.log(
-                        "ASTRO: Could not find an overlap between loaded messages and the updated timeline"
-                    )
                 }
 
-                if (responseSearchRows.length > 0) {
-                    // The SDK cursor advanced during search; retain this page
-                    // without adding its delegates after the search was closed.
-                    root.roomSearchHistoryCache =
-                        responseSearchRows.concat(root.roomSearchHistoryCache)
-                }
-
-                // Stop when the beginning has been reached,
-                // or when no additional messages were inserted.
-                root.hasMoreHistory =
-                    result.reached_start !== true
-
-                console.log(
-                    "ASTRO: Inserted",
-                    insertedCount,
-                    "older messages for",
-                    root.roomId
-                )
+                root.hasMoreHistory = result.reached_start !== true
+                console.log("ASTRO: Inserted", insertedCount, "older messages for", roomId)
 
                 Qt.callLater(function() {
                     if (root.roomId !== roomId)
                         return
-
                     root.isLoadingOlder = false
-
                     Qt.callLater(function() {
                         if (root.roomId !== roomId)
                             return
-
-                        // Restore the same message to the same viewport
-                        // coordinate after both the prepended delegates and
-                        // the loading row have completed layout.
-                        // The response and layout may be delayed. Preserve the
-                        // captured anchor only if the user has not scrolled since
-                        // it was recorded; otherwise their newer position wins.
                         if (root.userScrollSerial === scrollSerialAtAnchor) {
-                            var restoredAnchor =
-                                root.restoreTimelineAnchor(
-                                    scrollAnchorEventId,
-                                    scrollAnchorOffset,
-                                    scrollSerialAtAnchor
-                                )
-
-                            // Fall back to the previous height-delta approach
-                            // only if the original visible message is unavailable.
+                            var restoredAnchor = root.restoreTimelineAnchor(
+                                scrollAnchorEventId, scrollAnchorOffset, scrollSerialAtAnchor
+                            )
                             if (!restoredAnchor) {
-                                var heightDifference =
-                                    messageList.contentHeight -
-                                    oldContentHeight
-                                messageList.contentY = Math.max(
-                                    0,
-                                    oldContentY + heightDifference
-                                )
+                                var heightDifference = messageList.contentHeight - oldContentHeight
+                                messageList.contentY = Math.max(0, oldContentY + heightDifference)
                             }
                         }
-
                         root.updateBottomState()
                         root.tryNavigateToPendingEvent()
-                        if (root.roomSearchScanning) {
-                            // Continue even when this page added no visible
-                            // messages: the SDK may have paginated past
-                            // filtered or non-message timeline events.
-                            root.continueRoomSearch(insertedCount)
-                        }
                     })
                 })
-
             } catch (parseError) {
                 root.isLoadingOlder = false
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
-
-                console.log(
-                    "ASTRO: Could not parse older timeline:",
-                    parseError
-                )
+                console.log("ASTRO: Could not parse older timeline:", parseError)
             }
         }
 
