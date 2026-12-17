@@ -1432,7 +1432,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
             self.timeline_update_streams
                 .insert(room_id.clone(), Box::pin(update_stream) as TimelineUpdateStream);
 
-            let mut recovered_count = 0usize;
+            let mut recovered_updates = 0usize;
 
             for item in items.iter() {
                 if let Some(mut update) = timeline_item_update_to_json(
@@ -1442,12 +1442,12 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 ) {
                     update["room_id"] = serde_json::json!(room_id);
                     updates.push(update);
-                    recovered_count += 1;
+                    recovered_updates += 1;
                 }
             }
 
             eprintln!(
-                "ASTRO DEBUG: Room timeline snapshot recovery queued {recovered_count} messages: {room_id}"
+                "ASTRO DEBUG: Room timeline snapshot recovery queued {recovered_updates} updates: {room_id}"
             );
         }
 
