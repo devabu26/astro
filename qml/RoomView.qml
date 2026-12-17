@@ -1541,7 +1541,20 @@ Item {
         root.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
 
-        root.markRoomReadIfAtBottom()
+        // ListView may settle its end-state one frame after a model/layout
+        // change. Recheck after that layout pass so a newly reached bottom
+        // reliably advances the room's read receipt.
+        var receiptRoomId = root.roomId
+        Qt.callLater(function() {
+            if (root.roomId !== receiptRoomId)
+                return
+            var settledBottom = Math.max(
+                0, messageList.contentHeight - messageList.height
+            )
+            root.isAtBottom = messageList.atYEnd ||
+                messageList.contentY >= settledBottom - units.gu(5)
+            root.markRoomReadIfAtBottom()
+        })
     }
 
     function refreshReadReceiptPreference() {
@@ -1559,6 +1572,14 @@ Item {
     }
 
     function markRoomReadIfAtBottom() {
+        // Do not rely solely on a cached edge flag: ListView can update
+        // contentY/atYEnd after the signal that originally changed the model.
+        var bottomPosition = Math.max(
+            0, messageList.contentHeight - messageList.height
+        )
+        root.isAtBottom = messageList.atYEnd ||
+            messageList.contentY >= bottomPosition - units.gu(5)
+
         if (!root.isAtBottom) {
             root.readReceiptSent = false
             return
@@ -4177,6 +4198,19 @@ Item {
 
                             root.previousObservedContentY = currentContentY
                             root.updateBottomState()
+
+                            // Request history as soon as an intentional
+                            // upward gesture reaches the edge. Waiting only
+                            // for onMovementEnded can miss the edge on touch
+                            // devices when the drag/flick ends just before
+                            // the ListView reports its final clamped position.
+                            if (userDrivenScroll &&
+                                    root.userScrolledTowardHistory &&
+                                    currentContentY <= units.gu(6) &&
+                                    !root.isLoadingOlder) {
+                                root.userScrolledTowardHistory = false
+                                root.maybeLoadOlderMessages(true)
+                            }
                         }
                         onHeightChanged: {
                             // A viewport resize must not fight an active drag or
