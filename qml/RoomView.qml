@@ -1853,6 +1853,8 @@ Item {
 
     function applyRtcTimelineEvents() {
         var events = root.rtcTimelineEvents || []
+        var rtcTimelineAnchor = root.captureTimelineAnchor()
+        var insertedRtcEvent = false
         for (var eventIndex = 0; eventIndex < events.length; eventIndex++) {
             var rtcEvent = events[eventIndex]
             var eventId = String(rtcEvent.eventId || "")
@@ -1908,6 +1910,20 @@ Item {
                 }
             }
             messageModel.insert(insertionIndex, messageData)
+            insertedRtcEvent = true
+        }
+
+        if (insertedRtcEvent && rtcTimelineAnchor) {
+            (function(anchor, expectedRoomId) {
+                Qt.callLater(function() {
+                    if (root.roomId === expectedRoomId &&
+                            root.userScrollSerial === anchor.scrollSerial) {
+                        root.restoreTimelineAnchor(
+                            anchor.eventId, anchor.offset, anchor.scrollSerial
+                        )
+                    }
+                })
+            })(rtcTimelineAnchor, root.roomId)
         }
     }
 
