@@ -57,6 +57,7 @@ message_received_text=#173247
 composer_background=#F7FBFE
 composer_text=#173247
 link=#167FC4
+mention=#B44759
 reply_background=#F7FBFE
 quote_background=#F7FBFE
 code_background=#E4F2FA
