@@ -2155,6 +2155,7 @@ Item {
                 root.targetPaginationStartCount = -1
                 if (root.roomSearchScanning) {
                     root.roomSearchScanning = false
+                    root.roomSearchScannedEventIds = ({})
                     root.roomSearchStatus = "Search stopped: could not load older history"
                 }
                 console.log("ASTRO: Older timeline retrieval failed:", error)
