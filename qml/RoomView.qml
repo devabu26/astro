@@ -599,6 +599,7 @@ Item {
                 continue
             messageModel.insert(0, row)
             existingIds[eventId] = true
+            root.requestRoomMessageRichContent(row)
             insertedCount++
         }
 
@@ -1954,6 +1955,7 @@ Item {
         root.roomMembers = []
       messageModel.clear()
         root.roomSearchHistoryCache = []
+        root.roomSearchHistoryPages = []
         root.roomSearchSessionActive = false
         root.roomSearchOlderRequestPending = false
         messageComposer.clearInput()
@@ -2448,16 +2450,6 @@ Item {
                         }
                         root.roomSearchHistoryPages = retainedSearchPages
                         delete root.roomSearchResultRows[redactedEventId]
-
-                        var retainedSearchHistory = []
-                        for (var cachedSearchIndex = 0;
-                             cachedSearchIndex < root.roomSearchHistoryCache.length;
-                             cachedSearchIndex++) {
-                            var cachedSearchRow = root.roomSearchHistoryCache[cachedSearchIndex]
-                            if (String(cachedSearchRow.eventId || "") !== redactedEventId)
-                                retainedSearchHistory.push(cachedSearchRow)
-                        }
-                        root.roomSearchHistoryCache = retainedSearchHistory
 
                         if (root.roomSearchSessionActive) {
                             var selectedSearchEventId = root.selectedMessageEventId
