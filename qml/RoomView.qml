@@ -700,7 +700,8 @@ Item {
         // Deferring this with Qt.callLater allows one frame to render with the
         // prepended history offset applied, which is the visible search jump.
         if (roomSearchAnchorRestoreScheduled ||
-                !roomSearchScanning || !roomSearchAnchorActive)
+                !roomSearchScanning || !roomSearchAnchorActive ||
+                messageList.moving)
             return
 
         roomSearchAnchorRestoreScheduled = true
@@ -993,7 +994,7 @@ Item {
         root.isAtBottom = true
         root.followLatestMessages = true
         root.previousObservedContentY = 0
-        root.userScrollSerial = 0
+        root.userScrollSerial++
         root.previousMessageContentHeight = 0
         root.timelineLoadError = ""
 
@@ -1945,7 +1946,7 @@ Item {
         isAtBottom = true
         followLatestMessages = true
         previousObservedContentY = 0
-        userScrollSerial = 0
+        userScrollSerial++
         previousMessageContentHeight = 0
         readReceiptSent = false
         pendingInitialScroll = false
