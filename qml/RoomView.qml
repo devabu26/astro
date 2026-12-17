@@ -507,7 +507,8 @@ Item {
     // (which cannot reliably index end-to-end encrypted message bodies).
     property bool roomSearchVisible: false
     property string roomSearchQuery: ""
-    property var roomSearchResults: []
+    property var roomSearchMatchPages: []
+    property int roomSearchResultCount: 0
     property int roomSearchCurrentIndex: -1
     property var roomSearchScannedEventIds: ({})
     property var roomSearchResultRows: ({})
@@ -621,7 +622,8 @@ Item {
         roomSearchNavigatedEventId = ""
         roomSearchSessionActive = false
         roomSearchQuery = ""
-        roomSearchResults = []
+        roomSearchMatchPages = []
+        roomSearchResultCount = 0
         roomSearchResultRows = ({})
         roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
@@ -723,12 +725,40 @@ Item {
         return -1
     }
 
+    function roomSearchResultAt(index) {
+        if (index < 0 || index >= roomSearchResultCount)
+            return ""
+        var remaining = index
+        for (var pageIndex = roomSearchMatchPages.length - 1; pageIndex >= 0; pageIndex--) {
+            var page = roomSearchMatchPages[pageIndex]
+            if (remaining < page.length)
+                return page[remaining]
+            remaining -= page.length
+        }
+        return ""
+    }
+
+    function roomSearchIndexOfResult(eventId) {
+        if (!eventId)
+            return -1
+        var offset = 0
+        for (var pageIndex = roomSearchMatchPages.length - 1; pageIndex >= 0; pageIndex--) {
+            var page = roomSearchMatchPages[pageIndex]
+            var localIndex = page.indexOf(eventId)
+            if (localIndex >= 0)
+                return offset + localIndex
+            offset += page.length
+        }
+        return -1
+    }
+
     function startRoomSearch(query) {
         if (roomSearchSessionActive)
             clearRoomSearch()
         var cleaned = String(query || "").trim()
         roomSearchQuery = cleaned
-        roomSearchResults = []
+        roomSearchMatchPages = []
+        roomSearchResultCount = 0
         roomSearchResultRows = ({})
         roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
@@ -773,13 +803,15 @@ Item {
             pageMatches.push(eventId)
             roomSearchResultRows[eventId] = row
         }
-        if (pageMatches.length > 0)
-            roomSearchResults = pageMatches.concat(roomSearchResults)
+        if (pageMatches.length > 0) {
+            roomSearchMatchPages.push(pageMatches)
+            roomSearchResultCount += pageMatches.length
+        }
 
-        var selectedIndex = roomSearchResults.indexOf(selectedMessageEventId)
+        var selectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
         if (selectedIndex >= 0)
             roomSearchCurrentIndex = selectedIndex
-        else if (roomSearchCurrentIndex < 0 && roomSearchResults.length > 0)
+        else if (roomSearchCurrentIndex < 0 && roomSearchResultCount > 0)
             navigateRoomSearchResult(0)
 
         if (hasMoreHistory) {
@@ -788,24 +820,24 @@ Item {
                 roomSearchOlderRequestPending = true
                 backend.requestOlderRoomTimeline(roomId)
             }
-            roomSearchStatus = roomSearchResults.length + (roomSearchResults.length === 1 ? " match · searching older history…" : " matches · searching older history…")
+            roomSearchStatus = roomSearchResultCount + (roomSearchResultCount === 1 ? " match · searching older history…" : " matches · searching older history…")
             return
         }
 
         roomSearchScanning = false
-        roomSearchStatus = roomSearchResults.length + (roomSearchResults.length === 1 ? " match found" : " matches found")
-        var finalSelectedIndex = roomSearchResults.indexOf(selectedMessageEventId)
+        roomSearchStatus = roomSearchResultCount + (roomSearchResultCount === 1 ? " match found" : " matches found")
+        var finalSelectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
         if (finalSelectedIndex >= 0)
             roomSearchCurrentIndex = finalSelectedIndex
-        else if (roomSearchResults.length > 0)
+        else if (roomSearchResultCount > 0)
             navigateRoomSearchResult(0)
     }
 
     function navigateRoomSearchResult(resultIndex) {
-        if (roomSearchResults.length === 0)
+        if (roomSearchResultCount === 0)
             return
-        var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResults.length - 1))
-        var eventId = roomSearchResults[safeIndex]
+        var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResultCount - 1))
+        var eventId = roomSearchResultAt(safeIndex)
         if (!eventId)
             return
 
@@ -844,7 +876,7 @@ Item {
     }
 
     function scrollToRoomSearchResult(eventId, resultIndex) {
-        if (roomSearchCurrentIndex !== resultIndex || roomSearchResults[resultIndex] !== eventId)
+        if (roomSearchCurrentIndex !== resultIndex || roomSearchResultAt(resultIndex) !== eventId)
             return
         var messageIndex = findRoomMessageIndex(eventId)
         if (messageIndex >= 0)
@@ -852,13 +884,13 @@ Item {
     }
 
     function moveRoomSearchResult(direction) {
-        if (roomSearchResults.length === 0)
+        if (roomSearchResultCount === 0)
             return
 
         var next = roomSearchCurrentIndex + direction
         if (next < 0)
-            next = roomSearchResults.length - 1
-        else if (next >= roomSearchResults.length)
+            next = roomSearchResultCount - 1
+        else if (next >= roomSearchResultCount)
             next = 0
         navigateRoomSearchResult(next)
     }
@@ -2418,21 +2450,28 @@ Item {
 
                         if (root.roomSearchSessionActive) {
                             var selectedSearchEventId = root.selectedMessageEventId
-                            var retainedSearchMatches = []
-                            for (var matchIndex = 0;
-                                 matchIndex < root.roomSearchResults.length;
-                                 matchIndex++) {
-                                var matchId = root.roomSearchResults[matchIndex]
-                                if (matchId !== redactedEventId)
-                                    retainedSearchMatches.push(matchId)
+                            var retainedMatchPages = []
+                            var retainedMatchCount = 0
+                            for (var matchPageIndex = 0;
+                                 matchPageIndex < root.roomSearchMatchPages.length;
+                                 matchPageIndex++) {
+                                var retainedMatches = []
+                                var sourceMatches = root.roomSearchMatchPages[matchPageIndex]
+                                for (var matchIndex = 0; matchIndex < sourceMatches.length; matchIndex++) {
+                                    if (sourceMatches[matchIndex] !== redactedEventId)
+                                        retainedMatches.push(sourceMatches[matchIndex])
+                                }
+                                retainedMatchPages.push(retainedMatches)
+                                retainedMatchCount += retainedMatches.length
                             }
-                            root.roomSearchResults = retainedSearchMatches
+                            root.roomSearchMatchPages = retainedMatchPages
+                            root.roomSearchResultCount = retainedMatchCount
                             var retainedSelectedIndex =
-                                retainedSearchMatches.indexOf(selectedSearchEventId)
+                                root.roomSearchIndexOfResult(selectedSearchEventId)
                             if (retainedSelectedIndex >= 0)
                                 root.roomSearchCurrentIndex = retainedSelectedIndex
-                            else if (root.roomSearchCurrentIndex >= retainedSearchMatches.length)
-                                root.roomSearchCurrentIndex = retainedSearchMatches.length - 1
+                            else if (root.roomSearchCurrentIndex >= retainedMatchCount)
+                                root.roomSearchCurrentIndex = retainedMatchCount - 1
                         }
                         if (root.roomSearchNavigatedEventId === redactedEventId)
                             root.roomSearchNavigatedEventId = ""
@@ -3425,9 +3464,9 @@ Item {
                         height: units.gu(3)
                         verticalAlignment: Text.AlignVCenter
                         text: root.roomSearchCurrentIndex >= 0 &&
-                              root.roomSearchResults.length > 0
+                              root.roomSearchResultCount > 0
                               ? (root.roomSearchCurrentIndex + 1) + " of " +
-                                root.roomSearchResults.length
+                                root.roomSearchResultCount
                               : root.roomSearchStatus
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                         font.pixelSize: units.gu(1.3 * root.themeTextScale)
@@ -3457,7 +3496,7 @@ Item {
                         MouseArea {
                             id: roomSearchPreviousMouse
                             anchors.fill: parent
-                            enabled: root.roomSearchResults.length > 0
+                            enabled: root.roomSearchResultCount > 0
                             onClicked: root.moveRoomSearchResult(-1)
                         }
                     }
@@ -3485,7 +3524,7 @@ Item {
                         MouseArea {
                             id: roomSearchNextMouse
                             anchors.fill: parent
-                            enabled: root.roomSearchResults.length > 0
+                            enabled: root.roomSearchResultCount > 0
                             onClicked: root.moveRoomSearchResult(1)
                         }
                     }
