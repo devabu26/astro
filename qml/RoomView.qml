@@ -818,7 +818,7 @@ Item {
             selectedMessageEventId = eventId
             messageList.positionViewAtIndex(messageIndex, ListView.Contain)
             Qt.callLater(function() {
-                root.selectRoomSearchResult(safeIndex)
+                root.navigateRoomSearchResult(safeIndex)
             })
             return
         }
