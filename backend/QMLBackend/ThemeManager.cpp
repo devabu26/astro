@@ -817,7 +817,7 @@ bool ThemeManager::loadTheme(const QUrl &url)
 
             const QStringList entries = listText.split(
                 QRegularExpression(QStringLiteral("[,;]")),
-                Qt::SkipEmptyParts
+                QString::SkipEmptyParts
             );
             QVariantList colours;
             bool valid = !entries.isEmpty() && entries.size() <= 32;
