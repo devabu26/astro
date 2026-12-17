@@ -908,7 +908,7 @@ pub struct MatrixClientManager {
     timelines: HashMap<String, Timeline>,
     timeline_update_streams: HashMap<String, TimelineUpdateStream>,
     timeline_member_profiles: HashMap<String, ReceiptMemberProfiles>,
-    timeline_reached_start: HashMap<String, bool>,
+    timeline_reached_start: Arc<Mutex<HashMap<String, bool>>>,
     last_unread_counts: HashMap<String, (u64, u64)>,
     last_unread_check: Option<Instant>,
     verification_requests: Arc<Mutex<Vec<PendingVerificationRequest>>>,
