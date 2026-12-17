@@ -660,7 +660,28 @@ Item {
         }
 
         roomSearchScannedEventIds = scanned
+
+        // Older pages are prepended as the scan progresses, so keep the
+        // partial result list in timeline order rather than discovery order.
+        var timestampByEventId = ({})
+        for (var sortIndex = 0; sortIndex < messageModel.count; sortIndex++) {
+            var sortMessage = messageModel.get(sortIndex)
+            timestampByEventId[String(sortMessage.eventId || "")] =
+                Number(sortMessage.timestampMs) || 0
+        }
+        matches.sort(function(left, right) {
+            return (timestampByEventId[left] || 0) -
+                   (timestampByEventId[right] || 0)
+        })
         roomSearchResults = matches
+
+        // Keep the currently displayed match selected when newly discovered
+        // older matches are inserted ahead of it.
+        var selectedIndex = matches.indexOf(selectedMessageEventId)
+        if (selectedIndex >= 0)
+            roomSearchCurrentIndex = selectedIndex
+        else if (roomSearchCurrentIndex < 0 && matches.length > 0)
+            navigateRoomSearchResult(0)
 
         if (hasMoreHistory) {
             if (!isLoadingOlder && backend && roomId !== "") {
@@ -688,12 +709,15 @@ Item {
         roomSearchAnchorActive = false
         roomSearchStatus = matches.length +
             (matches.length === 1 ? " match found" : " matches found")
-        if (matches.length > 0)
+        var finalSelectedIndex = matches.indexOf(selectedMessageEventId)
+        if (finalSelectedIndex >= 0)
+            roomSearchCurrentIndex = finalSelectedIndex
+        else if (matches.length > 0)
             navigateRoomSearchResult(0)
     }
 
     function navigateRoomSearchResult(resultIndex) {
-        if (roomSearchResults.length === 0 || roomSearchScanning)
+        if (roomSearchResults.length === 0)
             return
 
         var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResults.length - 1))
@@ -3282,7 +3306,7 @@ Item {
                         MouseArea {
                             id: roomSearchPreviousMouse
                             anchors.fill: parent
-                            enabled: root.roomSearchResults.length > 0 && !root.roomSearchScanning
+                            enabled: root.roomSearchResults.length > 0
                             onClicked: root.moveRoomSearchResult(-1)
                         }
                     }
@@ -3310,7 +3334,7 @@ Item {
                         MouseArea {
                             id: roomSearchNextMouse
                             anchors.fill: parent
-                            enabled: root.roomSearchResults.length > 0 && !root.roomSearchScanning
+                            enabled: root.roomSearchResults.length > 0
                             onClicked: root.moveRoomSearchResult(1)
                         }
                     }
