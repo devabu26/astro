@@ -804,10 +804,11 @@ Item {
             if (eventId === "" || scanned[eventId] === true)
                 continue
             scanned[eventId] = true
-            roomSearchModelIndices[eventId] = i
             var body = String(message.body || "").toLocaleLowerCase()
-            if (body.indexOf(needle) !== -1)
+            if (body.indexOf(needle) !== -1) {
                 pageMatches.push(eventId)
+                roomSearchModelIndices[eventId] = i
+            }
         }
         roomSearchScannedEventIds = scanned
 
@@ -2531,17 +2532,31 @@ Item {
                         roomSearchInsertedEventIds = trackedSearchEvents
 
                         if (root.roomSearchScanning) {
+                            var retainedSearchMatches = []
                             var refreshedSearchIndices = ({})
-                            for (var searchRowIndex = 0;
-                                 searchRowIndex < messageModel.count;
-                                 searchRowIndex++) {
-                                var searchRowId = String(
-                                    messageModel.get(searchRowIndex).eventId || ""
-                                )
-                                if (root.roomSearchScannedEventIds[searchRowId] === true)
-                                    refreshedSearchIndices[searchRowId] = searchRowIndex
+                            for (var matchIndex = 0;
+                                 matchIndex < root.roomSearchResults.length;
+                                 matchIndex++) {
+                                var matchId = root.roomSearchResults[matchIndex]
+                                if (matchId === redactedEventId)
+                                    continue
+                                retainedSearchMatches.push(matchId)
+                                var rowIndex = -1
+                                for (var searchRowIndex = 0;
+                                     searchRowIndex < messageModel.count;
+                                     searchRowIndex++) {
+                                    if (String(messageModel.get(searchRowIndex).eventId || "") === matchId) {
+                                        rowIndex = searchRowIndex
+                                        break
+                                    }
+                                }
+                                if (rowIndex >= 0)
+                                    refreshedSearchIndices[matchId] = rowIndex
                             }
+                            root.roomSearchResults = retainedSearchMatches
                             root.roomSearchModelIndices = refreshedSearchIndices
+                            if (root.roomSearchCurrentIndex >= root.roomSearchResults.length)
+                                root.roomSearchCurrentIndex = root.roomSearchResults.length - 1
                         }
                         delete root.roomSearchModelIndices[redactedEventId]
                         if (root.selectedMessageEventId === redactedEventId)
