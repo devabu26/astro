@@ -1805,7 +1805,7 @@ Item {
     // Older-message pagination
     // =====================================
 
-    function maybeLoadOlderMessages(userInitiated) {
+    function maybeLoadOlderMessages(userInitiated, force) {
         if (userInitiated !== true)
             return
 
@@ -1828,7 +1828,10 @@ Item {
         if (root.roomSearchScanning)
             return
 
-        if (messageList.contentY <= units.gu(6)) {
+        // A manual button press is an explicit request and must not depend
+        // on the current scroll offset. Gesture-triggered pagination remains
+        // restricted to the history edge.
+        if (force === true || messageList.contentY <= units.gu(6)) {
             if (root.roomSearchHistoryCache.length > 0 || root.roomSearchHistoryPages.length > 0) {
                 root.restoreCachedRoomHistory(60)
                 return
@@ -4264,7 +4267,7 @@ Item {
                                     anchors.fill: parent
 
                                     onClicked: {
-                                        root.maybeLoadOlderMessages(true)
+                                        root.maybeLoadOlderMessages(true, true)
                                     }
                                 }
                             }
