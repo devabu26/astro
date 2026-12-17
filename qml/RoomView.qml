@@ -510,7 +510,7 @@ Item {
     property var roomSearchResults: []
     property int roomSearchCurrentIndex: -1
     property var roomSearchScannedEventIds: ({})
-    property var roomSearchModelIndices: ({})
+    property var roomSearchResultRows: ({})
     property bool roomSearchScanning: false
     property string roomSearchStatus: ""
     // Keep the same visible message fixed while search prepends older pages
@@ -521,7 +521,8 @@ Item {
     property bool roomSearchAnchorRestoreScheduled: false
     // Track older rows added by search so closing it restores the prior model.
     property bool roomSearchSessionActive: false
-    property var roomSearchInsertedEventIds: ({})
+    property string roomSearchNavigatedEventId: ""
+    property var roomSearchHistoryPages: []
     property bool roomSearchOlderRequestPending: false
     // Search-only pages are retained as role maps for later normal pagination.
     property var roomSearchHistoryCache: []
@@ -551,21 +552,25 @@ Item {
     }
 
     function restoreCachedRoomHistory(limit) {
-        if (roomSearchHistoryCache.length === 0)
+        var availableRows = []
+        for (var pageIndex = roomSearchHistoryPages.length - 1;
+             pageIndex >= 0; pageIndex--) {
+            var page = roomSearchHistoryPages[pageIndex]
+            for (var rowIndex = 0; rowIndex < page.length; rowIndex++)
+                availableRows.push(page[rowIndex])
+        }
+        for (var cachedIndex = 0; cachedIndex < roomSearchHistoryCache.length; cachedIndex++)
+            availableRows.push(roomSearchHistoryCache[cachedIndex])
+        if (availableRows.length === 0)
             return 0
 
-        // Preserve the first visible event while cached search-only rows are
-        // prepended. The model may contain duplicates, so the anchor must be
-        // identified by event ID rather than by its old numeric index.
         var anchorEventId = ""
         var anchorOffset = 0
         for (var visibleIndex = 0; visibleIndex < messageModel.count; visibleIndex++) {
             var visibleDelegate = messageList.itemAtIndex(visibleIndex)
             if (!visibleDelegate)
                 continue
-            var visiblePosition = visibleDelegate.mapToItem(
-                messageList.contentItem, 0, 0
-            )
+            var visiblePosition = visibleDelegate.mapToItem(messageList.contentItem, 0, 0)
             if (visiblePosition.y + visibleDelegate.height <= messageList.contentY)
                 continue
             anchorEventId = String(messageModel.get(visibleIndex).eventId || "")
@@ -575,75 +580,54 @@ Item {
         }
 
         var scrollSerialAtRestore = root.userScrollSerial
-        var count = limit > 0
-            ? Math.min(limit, roomSearchHistoryCache.length)
-            : roomSearchHistoryCache.length
-        var batch = roomSearchHistoryCache.slice(0, count)
-        roomSearchHistoryCache = roomSearchHistoryCache.slice(count)
+        var count = limit > 0 ? Math.min(limit, availableRows.length) : availableRows.length
+        var batch = availableRows.slice(0, count)
+        roomSearchHistoryPages = []
+        roomSearchHistoryCache = availableRows.slice(count)
+
         var insertedCount = 0
+        var existingIds = ({})
+        for (var existingIndex = 0; existingIndex < messageModel.count; existingIndex++) {
+            var existingId = String(messageModel.get(existingIndex).eventId || "")
+            if (existingId !== "")
+                existingIds[existingId] = true
+        }
         for (var i = batch.length - 1; i >= 0; i--) {
             var row = batch[i]
             var eventId = String(row.eventId || "")
-            if (eventId === "")
+            if (eventId === "" || existingIds[eventId] === true)
                 continue
-            var exists = false
-            for (var j = 0; j < messageModel.count; j++) {
-                if (String(messageModel.get(j).eventId || "") === eventId) {
-                    exists = true
-                    break
-                }
-            }
-            if (!exists) {
-                messageModel.insert(0, row)
-                insertedCount++
-                if (roomSearchSessionActive) {
-                    var tracked = Object.assign({}, roomSearchInsertedEventIds)
-                    tracked[eventId] = true
-                    roomSearchInsertedEventIds = tracked
-                }
-            }
+            messageModel.insert(0, row)
+            existingIds[eventId] = true
+            insertedCount++
         }
 
         if (insertedCount > 0 && anchorEventId !== "") {
             Qt.callLater(function() {
                 if (root.userScrollSerial !== scrollSerialAtRestore)
                     return
-                root.restoreTimelineAnchor(
-                    anchorEventId, anchorOffset, scrollSerialAtRestore
-                )
+                root.restoreTimelineAnchor(anchorEventId, anchorOffset, scrollSerialAtRestore)
             })
         }
         return insertedCount
     }
 
     function clearRoomSearch() {
-        // Cache complete role maps before removing search-only rows.
-        var insertedIds = roomSearchInsertedEventIds
-        var removedRows = []
-        for (var collectIndex = 0; collectIndex < messageModel.count; collectIndex++) {
-            var collectRow = messageModel.get(collectIndex)
-            var collectId = String(collectRow.eventId || "")
-            if (collectId !== "" && insertedIds[collectId] === true)
-                removedRows.push(collectRow)
+        if (roomSearchNavigatedEventId !== "") {
+            for (var i = messageModel.count - 1; i >= 0; i--) {
+                if (String(messageModel.get(i).eventId || "") === roomSearchNavigatedEventId) {
+                    messageModel.remove(i)
+                    break
+                }
+            }
         }
-        if (removedRows.length > 0)
-            roomSearchHistoryCache = removedRows.concat(roomSearchHistoryCache)
-        for (var removeIndex = messageModel.count - 1;
-             removeIndex >= 0;
-             removeIndex--) {
-            var removeId = String(messageModel.get(removeIndex).eventId || "")
-            if (removeId !== "" && insertedIds[removeId] === true)
-                messageModel.remove(removeIndex)
-        }
-        // Keep the in-flight request marked until its response arrives. The
-        // backend cursor advances, so that page must be retained in the model.
+        roomSearchNavigatedEventId = ""
         roomSearchSessionActive = false
-        roomSearchInsertedEventIds = ({})
         roomSearchQuery = ""
         roomSearchResults = []
+        roomSearchResultRows = ({})
         roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
-        roomSearchModelIndices = ({})
         roomSearchScanning = false
         roomSearchStatus = ""
         roomSearchAnchorEventId = ""
@@ -746,83 +730,119 @@ Item {
         updateBottomState()
     }
 
+    function roomMessageRowFromEvent(message) {
+        var date = new Date(Number(message.timestamp))
+        var dateInfo = root.messageDateInfo(date)
+        return {
+            eventId: message.event_id || message.eventId || "",
+            sender: message.sender || "",
+            senderDisplayName: message.sender_display_name || message.senderDisplayName || "",
+            senderAvatarUri: message.sender_avatar || message.senderAvatarUri || "",
+            senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || message.senderAvatarUri || ""),
+            body: message.body || "",
+            formattedBody: message.formatted_body || message.formattedBody || "",
+            timestamp: date.toLocaleTimeString(),
+            timestampMs: Number(message.timestamp) || Number(message.timestampMs) || 0,
+            dateKey: dateInfo.key,
+            dateLabel: dateInfo.label,
+            imageUrl: "",
+            mediaSourceJson: message.media_source ? JSON.stringify(message.media_source) : (message.mediaSourceJson || ""),
+            mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
+            mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || ""),
+            mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
+            mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
+            videoThumbnailUrl: "",
+            msgtype: message.msgtype || "m.text",
+            isOwn: message.is_own === true || message.isOwn === true,
+            isEncrypted: message.is_encrypted === true || message.isEncrypted === true,
+            reactionsJson: typeof message.reactionsJson === "string" ? message.reactionsJson : JSON.stringify(message.reactions || []),
+            readReceiptsJson: typeof message.readReceiptsJson === "string" ? message.readReceiptsJson : root.prepareReceiptReaders(message.read_receipts || [])
+        }
+    }
+
+    function requestRoomMessageRichContent(row) {
+        if (!row)
+            return
+        root.requestSenderAvatar(row.sender || "", row.senderAvatarUri || "")
+        if (row.msgtype === "m.image" || row.msgtype === "m.sticker") {
+            try {
+                var imageSource = row.mediaSourceJson ? JSON.parse(row.mediaSourceJson) : null
+                roomMedia.requestMessageImage(row.eventId, imageSource)
+            } catch (imageError) { }
+        }
+        if (row.msgtype === "m.video" && row.mediaThumbnailSourceJson) {
+            try {
+                var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson)
+                roomMedia.requestMessageThumbnail(row.eventId, thumbnailSource, row.mediaThumbnailWidth || 480, row.mediaThumbnailHeight || 270)
+            } catch (thumbnailError) { }
+        }
+    }
+
+    function findRoomMessageIndex(eventId) {
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") === eventId)
+                return i
+        }
+        return -1
+    }
+
     function startRoomSearch(query) {
-        // A new query supersedes the previous scan and reuses its cached pages.
         if (roomSearchSessionActive)
             clearRoomSearch()
         var cleaned = String(query || "").trim()
         roomSearchQuery = cleaned
         roomSearchResults = []
+        roomSearchResultRows = ({})
         roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
-        roomSearchModelIndices = ({})
         selectedMessageEventId = ""
         roomSearchScanning = cleaned.length > 0
         roomSearchSessionActive = roomSearchScanning
-        roomSearchInsertedEventIds = ({})
-        if (roomSearchScanning) {
-            // Rehydrate prior search pages so they remain searchable/navigable.
-            restoreCachedRoomHistory(0)
-            captureRoomSearchViewportAnchor()
-        }
-
+        roomSearchNavigatedEventId = ""
         if (cleaned.length === 0) {
             roomSearchStatus = ""
             return
         }
 
         roomSearchStatus = "Searching message history…"
-        continueRoomSearch()
+        var candidates = []
+        for (var pageIndex = roomSearchHistoryPages.length - 1; pageIndex >= 0; pageIndex--) {
+            var page = roomSearchHistoryPages[pageIndex]
+            for (var pageRow = 0; pageRow < page.length; pageRow++)
+                candidates.push(page[pageRow])
+        }
+        for (var cachedIndex = 0; cachedIndex < roomSearchHistoryCache.length; cachedIndex++)
+            candidates.push(roomSearchHistoryCache[cachedIndex])
+        for (var modelIndex = 0; modelIndex < messageModel.count; modelIndex++)
+            candidates.push(messageModel.get(modelIndex))
+        continueRoomSearch(candidates)
     }
 
-    function continueRoomSearch(newOlderRowCount) {
+    function continueRoomSearch(pageRows) {
         if (!roomSearchScanning || roomSearchQuery.length === 0)
             return
-
         var needle = roomSearchQuery.toLocaleLowerCase()
         var scanned = roomSearchScannedEventIds
         var pageMatches = []
-        var lastIndex = messageModel.count
-
-        if (typeof newOlderRowCount === "number") {
-            // Older pages are prepended: shift known indices and inspect only
-            // the new rows instead of rescanning the entire timeline.
-            var inserted = Math.max(0, Math.min(
-                Math.floor(newOlderRowCount), messageModel.count
-            ))
-            for (var knownId in roomSearchModelIndices)
-                roomSearchModelIndices[knownId] =
-                    Number(roomSearchModelIndices[knownId]) + inserted
-            lastIndex = inserted
-        } else {
-            roomSearchModelIndices = ({})
-        }
-
-        for (var i = 0; i < lastIndex; i++) {
-            var message = messageModel.get(i)
-            var eventId = String(message.eventId || "")
+        var candidates = pageRows || []
+        for (var i = 0; i < candidates.length; i++) {
+            var row = candidates[i]
+            var eventId = String(row.eventId || "")
             if (eventId === "" || scanned[eventId] === true)
                 continue
             scanned[eventId] = true
-            var body = String(message.body || "").toLocaleLowerCase()
-            if (body.indexOf(needle) !== -1) {
-                pageMatches.push(eventId)
-                roomSearchModelIndices[eventId] = i
-            }
+            if (String(row.body || "").toLocaleLowerCase().indexOf(needle) === -1)
+                continue
+            pageMatches.push(eventId)
+            roomSearchResultRows[eventId] = row
         }
-        roomSearchScannedEventIds = scanned
+        if (pageMatches.length > 0)
+            roomSearchResults = pageMatches.concat(roomSearchResults)
 
-        // Older pages are returned chronologically and prepended, so their
-        // matches precede the results already collected.
-        var matches = typeof newOlderRowCount === "number"
-            ? pageMatches.concat(roomSearchResults)
-            : pageMatches
-        roomSearchResults = matches
-
-        var selectedIndex = matches.indexOf(selectedMessageEventId)
+        var selectedIndex = roomSearchResults.indexOf(selectedMessageEventId)
         if (selectedIndex >= 0)
             roomSearchCurrentIndex = selectedIndex
-        else if (roomSearchCurrentIndex < 0 && matches.length > 0)
+        else if (roomSearchCurrentIndex < 0 && roomSearchResults.length > 0)
             navigateRoomSearchResult(0)
 
         if (hasMoreHistory) {
@@ -831,76 +851,68 @@ Item {
                 roomSearchOlderRequestPending = true
                 backend.requestOlderRoomTimeline(roomId)
             }
-            roomSearchStatus = matches.length +
-                (matches.length === 1 ? " match · searching older history…" :
-                                         " matches · searching older history…")
+            roomSearchStatus = roomSearchResults.length + (roomSearchResults.length === 1 ? " match · searching older history…" : " matches · searching older history…")
             return
         }
 
         roomSearchScanning = false
         roomSearchAnchorActive = false
-        roomSearchStatus = matches.length +
-            (matches.length === 1 ? " match found" : " matches found")
-        var finalSelectedIndex = matches.indexOf(selectedMessageEventId)
+        roomSearchStatus = roomSearchResults.length + (roomSearchResults.length === 1 ? " match found" : " matches found")
+        var finalSelectedIndex = roomSearchResults.indexOf(selectedMessageEventId)
         if (finalSelectedIndex >= 0)
             roomSearchCurrentIndex = finalSelectedIndex
-        else if (matches.length > 0)
+        else if (roomSearchResults.length > 0)
             navigateRoomSearchResult(0)
     }
 
     function navigateRoomSearchResult(resultIndex) {
         if (roomSearchResults.length === 0)
             return
-
         var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResults.length - 1))
         var eventId = roomSearchResults[safeIndex]
-        var messageIndex = roomSearchModelIndices[eventId]
-        if (messageIndex === undefined)
-            messageIndex = -1
-
-        if (messageIndex < 0)
+        if (!eventId)
             return
 
-        var delegate = messageList.itemAtIndex(messageIndex)
-        if (!delegate) {
-            roomSearchCurrentIndex = safeIndex
-            selectedMessageEventId = eventId
-            messageList.positionViewAtIndex(messageIndex, ListView.Contain)
-            Qt.callLater(function() {
-                root.navigateRoomSearchResult(safeIndex)
-            })
-            return
+        if (roomSearchNavigatedEventId !== "" && roomSearchNavigatedEventId !== eventId) {
+            var oldTransientIndex = findRoomMessageIndex(roomSearchNavigatedEventId)
+            if (oldTransientIndex >= 0)
+                messageModel.remove(oldTransientIndex)
+            roomSearchNavigatedEventId = ""
+        }
+
+        var messageIndex = findRoomMessageIndex(eventId)
+        if (messageIndex < 0) {
+            var row = roomSearchResultRows[eventId]
+            if (!row)
+                return
+            var insertAt = 0
+            var targetTimestamp = Number(row.timestampMs) || 0
+            while (insertAt < messageModel.count && (Number(messageModel.get(insertAt).timestampMs) || 0) <= targetTimestamp)
+                insertAt++
+            messageModel.insert(insertAt, row)
+            roomSearchNavigatedEventId = eventId
+            requestRoomMessageRichContent(row)
+            messageIndex = insertAt
         }
 
         roomSearchCurrentIndex = safeIndex
         selectedMessageEventId = eventId
-        root.scrollToRoomSearchResult(eventId, safeIndex)
+        messageList.positionViewAtIndex(messageIndex, ListView.Center)
+        Qt.callLater(function() {
+            if (root.selectedMessageEventId !== eventId)
+                return
+            var currentIndex = root.findRoomMessageIndex(eventId)
+            if (currentIndex >= 0)
+                messageList.positionViewAtIndex(currentIndex, ListView.Center)
+        })
     }
 
     function scrollToRoomSearchResult(eventId, resultIndex) {
-        if (roomSearchCurrentIndex !== resultIndex ||
-                roomSearchResults[resultIndex] !== eventId)
+        if (roomSearchCurrentIndex !== resultIndex || roomSearchResults[resultIndex] !== eventId)
             return
-
-        var messageIndex = roomSearchModelIndices[eventId]
-        if (messageIndex === undefined)
-            messageIndex = -1
-        if (messageIndex < 0)
-            return
-
-        var delegate = messageList.itemAtIndex(messageIndex)
-        if (!delegate) {
+        var messageIndex = findRoomMessageIndex(eventId)
+        if (messageIndex >= 0)
             messageList.positionViewAtIndex(messageIndex, ListView.Center)
-            Qt.callLater(function() {
-                root.scrollToRoomSearchResult(eventId, resultIndex)
-            })
-            return
-        }
-
-        var position = delegate.mapToItem(messageList.contentItem, 0, 0)
-        var desiredY = position.y - (messageList.height - delegate.height) / 2
-        var maximumY = Math.max(0, messageList.contentHeight - messageList.height)
-        messageList.contentY = Math.max(0, Math.min(maximumY, desiredY))
     }
 
     function moveRoomSearchResult(direction) {
@@ -1002,7 +1014,7 @@ Item {
         root.stopSharedVideo()
       messageModel.clear()
         root.roomSearchHistoryCache = []
-        root.roomSearchInsertedEventIds = ({})
+        root.roomSearchHistoryPages = []
         root.roomSearchSessionActive = false
         root.roomSearchOlderRequestPending = false
         messageList.contentY = 0
@@ -1662,7 +1674,7 @@ Item {
         if (root.isLoadingOlder)
             return
 
-        if ((!root.hasMoreHistory && root.roomSearchHistoryCache.length === 0) ||
+        if ((!root.hasMoreHistory && root.roomSearchHistoryCache.length === 0 && root.roomSearchHistoryPages.length === 0) ||
             messageModel.count === 0)
             return
 
@@ -1670,7 +1682,7 @@ Item {
             return
 
         if (messageList.contentY <= units.gu(6)) {
-            if (root.roomSearchHistoryCache.length > 0) {
+            if (root.roomSearchHistoryCache.length > 0 || root.roomSearchHistoryPages.length > 0) {
                 root.restoreCachedRoomHistory(60)
                 return
             }
@@ -2025,7 +2037,7 @@ Item {
                 root.stopSharedVideo()
       messageModel.clear()
                 root.roomSearchHistoryCache = []
-                root.roomSearchInsertedEventIds = ({})
+                root.roomSearchHistoryPages = []
                 root.roomSearchSessionActive = false
                 root.roomSearchOlderRequestPending = false
 
