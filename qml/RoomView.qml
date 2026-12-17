@@ -30,6 +30,8 @@ Item {
     property string typingRoomId: ""
     property var typingUserIds: []
     property var roomMembers: []
+    // Forces receipt presentation bindings to refresh when timeline rows change.
+    property int receiptPresentationRevision: 0
 
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
     onBackendChanged: root.refreshReadReceiptPreference()
@@ -1799,6 +1801,66 @@ Item {
                 root.requestSenderAvatar(sender, uri)
             }
         }
+    }
+
+    // A read receipt may be attached by the Matrix SDK to a non-message
+    // event (for example, a call or membership event). Those events are
+    // rendered as compact RoomEventBubbles, so carry their receipts back to
+    // the latest preceding message authored by us.
+    function displayedReadReceiptsJson(messageIndex) {
+        var revision = root.receiptPresentationRevision
+        var target = messageModel.get(messageIndex)
+        if (!target || !target.isOwn || target.msgtype === "m.room.event")
+            return target ? (target.readReceiptsJson || "[]") : "[]"
+
+        var readers = []
+        var seen = ({})
+
+        function addReaders(json) {
+            var parsed = []
+            try { parsed = JSON.parse(json || "[]") } catch (error) { parsed = [] }
+            if (!Array.isArray(parsed))
+                return
+            for (var r = 0; r < parsed.length; r++) {
+                var reader = parsed[r]
+                var userId = String(reader.user_id || "")
+                if (userId === "" || seen[userId])
+                    continue
+                seen[userId] = true
+                readers.push(reader)
+            }
+        }
+
+        addReaders(target.readReceiptsJson)
+
+        // Timeline rows are chronological. For each receipt-bearing room
+        // event, find the nearest preceding actual message from this account.
+        for (var eventIndex = messageIndex + 1;
+             eventIndex < messageModel.count; eventIndex++) {
+            var eventRow = messageModel.get(eventIndex)
+            if (eventRow.msgtype !== "m.room.event" || !eventRow.isOwn)
+                continue
+
+            var eventReaders = []
+            try { eventReaders = JSON.parse(eventRow.readReceiptsJson || "[]") }
+            catch (error) { eventReaders = [] }
+            if (!Array.isArray(eventReaders) || eventReaders.length === 0)
+                continue
+
+            var latestOwnMessageIndex = -1
+            for (var previous = eventIndex - 1; previous >= 0; previous--) {
+                var previousRow = messageModel.get(previous)
+                if (previousRow.isOwn && previousRow.msgtype !== "m.room.event") {
+                    latestOwnMessageIndex = previous
+                    break
+                }
+            }
+
+            if (latestOwnMessageIndex === messageIndex)
+                addReaders(eventRow.readReceiptsJson)
+        }
+
+        return JSON.stringify(readers)
     }
 
     function prepareReceiptReaders(receipts) {
@@ -4004,7 +4066,7 @@ Item {
                                             searchHighlight: root.roomSearchQuery
                                             timestamp: model.timestamp
                                             reactionsJson: model.reactionsJson
-                                            readReceiptsJson: model.readReceiptsJson
+                                            readReceiptsJson: root.displayedReadReceiptsJson(index)
 
                                             isOwn: model.isOwn
                                             isEncrypted: model.isEncrypted
