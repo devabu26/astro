@@ -781,28 +781,13 @@ Item {
         }
 
         roomSearchStatus = "Searching message history…"
-        var candidates = []
-        for (var pageIndex = roomSearchHistoryPages.length - 1; pageIndex >= 0; pageIndex--) {
-            var page = roomSearchHistoryPages[pageIndex]
-            for (var pageRow = 0; pageRow < page.length; pageRow++)
-                candidates.push(page[pageRow])
-        }
-        for (var cachedIndex = 0; cachedIndex < roomSearchHistoryCache.length; cachedIndex++)
-            candidates.push(roomSearchHistoryCache[cachedIndex])
-        for (var modelIndex = 0; modelIndex < messageModel.count; modelIndex++)
-            candidates.push(messageModel.get(modelIndex))
-        continueRoomSearch(candidates)
+        continueRoomSearch()
     }
 
-    function continueRoomSearch(pageRows) {
-        if (!roomSearchScanning || roomSearchQuery.length === 0)
-            return
-        var needle = roomSearchQuery.toLocaleLowerCase()
+    function scanRoomSearchRows(rows, needle, pageMatches) {
         var scanned = roomSearchScannedEventIds
-        var pageMatches = []
-        var candidates = pageRows || []
-        for (var i = 0; i < candidates.length; i++) {
-            var row = candidates[i]
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i]
             var eventId = String(row.eventId || "")
             if (eventId === "" || scanned[eventId] === true)
                 continue
@@ -811,6 +796,24 @@ Item {
                 continue
             pageMatches.push(eventId)
             roomSearchResultRows[eventId] = row
+        }
+    }
+
+    function continueRoomSearch(pageRows) {
+        if (!roomSearchScanning || roomSearchQuery.length === 0)
+            return
+        var needle = roomSearchQuery.toLocaleLowerCase()
+        var pageMatches = []
+        if (typeof pageRows === "undefined") {
+            // Walk each cache segment directly instead of constructing a
+            // second array containing references to every historical row.
+            for (var pageIndex = roomSearchHistoryPages.length - 1; pageIndex >= 0; pageIndex--)
+                scanRoomSearchRows(roomSearchHistoryPages[pageIndex], needle, pageMatches)
+            scanRoomSearchRows(roomSearchHistoryCache, needle, pageMatches)
+            for (var modelIndex = 0; modelIndex < messageModel.count; modelIndex++)
+                scanRoomSearchRows([messageModel.get(modelIndex)], needle, pageMatches)
+        } else {
+            scanRoomSearchRows(pageRows, needle, pageMatches)
         }
         if (pageMatches.length > 0) {
             roomSearchMatchPages.push(pageMatches)
@@ -2173,8 +2176,7 @@ Item {
                         searchPageRows.push(root.roomMessageRowFromEvent(messages[searchIndex]))
                     }
                     if (searchPageRows.length > 0)
-                        root.roomSearchHistoryPages =
-                            root.roomSearchHistoryPages.concat([searchPageRows])
+                        root.roomSearchHistoryPages.push(searchPageRows)
                     root.hasMoreHistory = result.reached_start !== true
                     root.isLoadingOlder = false
                     root.continueRoomSearch(searchPageRows)
@@ -2210,8 +2212,7 @@ Item {
                         deferredRows.push(root.roomMessageRowFromEvent(messages[deferredIndex]))
                     }
                     if (deferredRows.length > 0)
-                        root.roomSearchHistoryPages =
-                            root.roomSearchHistoryPages.concat([deferredRows])
+                        root.roomSearchHistoryPages.push(deferredRows)
                     root.hasMoreHistory = result.reached_start !== true
                     root.isLoadingOlder = false
                     return
