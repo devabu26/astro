@@ -522,6 +522,8 @@ Item {
     property bool roomSearchSessionActive: false
     property var roomSearchInsertedEventIds: ({})
     property bool roomSearchOlderRequestPending: false
+    // Search-only pages are retained as role maps for later normal pagination.
+    property var roomSearchHistoryCache: []
 
     function releaseTimelineForNavigation() {
         var inactiveRoomId = root.roomId
@@ -547,9 +549,44 @@ Item {
             root.backend.releaseRoomTimeline(inactiveRoomId)
     }
 
+    function restoreCachedRoomHistory(limit) {
+        if (roomSearchHistoryCache.length === 0)
+            return 0
+        var count = limit > 0
+            ? Math.min(limit, roomSearchHistoryCache.length)
+            : roomSearchHistoryCache.length
+        var batch = roomSearchHistoryCache.slice(0, count)
+        roomSearchHistoryCache = roomSearchHistoryCache.slice(count)
+        for (var i = batch.length - 1; i >= 0; i--) {
+            var row = batch[i]
+            var eventId = String(row.eventId || "")
+            if (eventId === "")
+                continue
+            var exists = false
+            for (var j = 0; j < messageModel.count; j++) {
+                if (String(messageModel.get(j).eventId || "") === eventId) {
+                    exists = true
+                    break
+                }
+            }
+            if (!exists)
+                messageModel.insert(0, row)
+        }
+        return batch.length
+    }
+
     function clearRoomSearch() {
-        // Remove only history rows introduced by this search session.
+        // Cache complete role maps before removing search-only rows.
         var insertedIds = roomSearchInsertedEventIds
+        var removedRows = []
+        for (var collectIndex = 0; collectIndex < messageModel.count; collectIndex++) {
+            var collectRow = messageModel.get(collectIndex)
+            var collectId = String(collectRow.eventId || "")
+            if (collectId !== "" && insertedIds[collectId] === true)
+                removedRows.push(collectRow)
+        }
+        if (removedRows.length > 0)
+            roomSearchHistoryCache = removedRows.concat(roomSearchHistoryCache)
         for (var removeIndex = messageModel.count - 1;
              removeIndex >= 0;
              removeIndex--) {
@@ -646,8 +683,18 @@ Item {
         roomSearchScanning = cleaned.length > 0
         roomSearchSessionActive = roomSearchScanning
         roomSearchInsertedEventIds = ({})
-        if (roomSearchScanning)
+        if (roomSearchScanning) {
+            // Rehydrate prior search pages so they remain searchable/navigable.
+            var restoredSearchRows = restoreCachedRoomHistory(0)
+            for (var restoredIndex = 0;
+                 restoredIndex < messageModel.count && restoredSearchRows > 0;
+                 restoredIndex++) {
+                var restoredId = String(messageModel.get(restoredIndex).eventId || "")
+                if (restoredId !== "")
+                    roomSearchInsertedEventIds[restoredId] = true
+            }
             captureRoomSearchViewportAnchor()
+        }
 
         if (cleaned.length === 0) {
             roomSearchStatus = ""
@@ -891,6 +938,10 @@ Item {
 
         root.stopSharedVideo()
       messageModel.clear()
+        root.roomSearchHistoryCache = []
+        root.roomSearchInsertedEventIds = ({})
+        root.roomSearchSessionActive = false
+        root.roomSearchOlderRequestPending = false
         messageList.contentY = 0
 
         // Prepare the initial timeline response path.
@@ -1545,6 +1596,10 @@ Item {
             return
 
         if (messageList.contentY <= units.gu(6)) {
+            if (root.roomSearchHistoryCache.length > 0) {
+                root.restoreCachedRoomHistory(60)
+                return
+            }
             root.isLoadingOlder = true
 
             console.log(
@@ -2028,6 +2083,10 @@ Item {
             try {
                 var result = JSON.parse(json)
                 var messages = result.messages || []
+                var searchRequestAfterClose =
+                    root.roomSearchOlderRequestPending &&
+                    !root.roomSearchSessionActive
+                var responseSearchRows = []
                 root.roomSearchOlderRequestPending = false
 
                 var oldContentHeight = messageList.contentHeight
@@ -2166,7 +2225,7 @@ Item {
                             )
                         }
 
-                        messageModel.insert(insertedCount, {
+                        var rowData = {
                             eventId: eventId,
                             sender: message.sender || "",
                             senderDisplayName: message.sender_display_name || "",
@@ -2196,7 +2255,12 @@ Item {
                             isEncrypted: message.is_encrypted === true,
                         reactionsJson: JSON.stringify(message.reactions || []),
                         readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
-                        })
+                        }
+                        if (searchRequestAfterClose) {
+                            responseSearchRows.push(rowData)
+                        } else {
+                            messageModel.insert(insertedCount, rowData)
+                        }
 
                         seenEventIds[eventId] = true
                         if (root.roomSearchSessionActive) {
@@ -2213,6 +2277,13 @@ Item {
                     console.log(
                         "ASTRO: Could not find an overlap between loaded messages and the updated timeline"
                     )
+                }
+
+                if (responseSearchRows.length > 0) {
+                    // The SDK cursor advanced during search; retain this page
+                    // without adding its delegates after the search was closed.
+                    root.roomSearchHistoryCache =
+                        responseSearchRows.concat(root.roomSearchHistoryCache)
                 }
 
                 // Stop when the beginning has been reached,
