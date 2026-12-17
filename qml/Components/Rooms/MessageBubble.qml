@@ -50,6 +50,7 @@ Item {
     property string senderDisplayName: ""
     property string avatarUrl: ""
     property bool showAvatar: true
+    property bool showSenderName: true
 
     property string body: ""
     property string formattedBody: ""
@@ -804,6 +805,7 @@ Item {
                           ? "You"
                           : (root.senderDisplayName || root.sender)
 
+                    visible: root.showSenderName
                     color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
                     font.bold: true
                     font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.username_size"] : 1.5) * root.themeTextScale)
