@@ -1,4 +1,4 @@
-import QtQuick 2.7
+import QtQuick 2.15
 import QtQuick.Controls 2.3 as QQC2
 import QtGraphicalEffects 1.0
 import QtMultimedia 5.8
