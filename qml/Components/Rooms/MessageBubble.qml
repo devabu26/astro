@@ -78,7 +78,7 @@ Item {
 
     property string searchHighlight: ""
     readonly property color mentionAccentColor: themeManager
-        ? themeManager.values["components.accent"]
+        ? themeManager.values["chat.link"]
         : "#A78BFA"
     function escapeMentionHtml(value) {
         return String(value).replace(/&/g, "&amp;")
