@@ -923,6 +923,9 @@ Item {
     // Once the user scrolls upwards, content remeasurement/new events must not
     // pull them back to the newest message until they deliberately return there.
     property bool followLatestMessages: true
+    // Normal history pagination must be caused by a deliberate upward gesture.
+    // Content growth or anchor restoration at y=0 must not drain the whole room.
+    property bool userScrolledTowardHistory: false
     property real previousObservedContentY: 0
     property int userScrollSerial: 0
     property real previousMessageContentHeight: 0
@@ -1680,7 +1683,10 @@ Item {
     // Older-message pagination
     // =====================================
 
-    function maybeLoadOlderMessages() {
+    function maybeLoadOlderMessages(userInitiated) {
+        if (userInitiated !== true)
+            return
+
         if (!root.backend)
             return
 
@@ -4060,7 +4066,7 @@ Item {
                                     anchors.fill: parent
 
                                     onClicked: {
-                                        root.maybeLoadOlderMessages()
+                                        root.maybeLoadOlderMessages(true)
                                     }
                                 }
                             }
@@ -4164,9 +4170,12 @@ Item {
                                     root.followLatestMessages = false
                             }
 
+                            if (userDrivenScroll &&
+                                    currentContentY < root.previousObservedContentY - 0.5)
+                                root.userScrolledTowardHistory = true
+
                             root.previousObservedContentY = currentContentY
                             root.updateBottomState()
-                            root.maybeLoadOlderMessages()
                         }
                         onHeightChanged: {
                             // A viewport resize must not fight an active drag or
@@ -4224,9 +4233,19 @@ Item {
                             if (root.isAtBottom &&
                                     messageList.contentY >= Math.max(
                                         0, messageList.contentHeight - messageList.height
-                                    ) - 1)
+                                    ) - 1) {
                                 root.followLatestMessages = true
-                            root.maybeLoadOlderMessages()
+                            }
+
+                            // Paginate only after a real upward gesture reaches
+                            // the top. Model insertions, delegate remeasurement,
+                            // and anchor restoration can no longer trigger a
+                            // chain of automatic requests while contentY is zero.
+                            var reachedHistoryEdge = root.userScrolledTowardHistory &&
+                                messageList.contentY <= units.gu(6)
+                            root.userScrolledTowardHistory = false
+                            if (reachedHistoryEdge)
+                                root.maybeLoadOlderMessages(true)
                         }
 
                         // Preserve the old blank-space tap behaviour without
