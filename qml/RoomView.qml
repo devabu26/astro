@@ -3600,6 +3600,49 @@ Item {
                                     width: messageList.width
                                     height: messageDelegateColumn.height
 
+                                    // A message can resize after it has entered
+                                    // the model (formatted text, media metadata,
+                                    // reactions, etc.). If that happens entirely
+                                    // above the viewport, compensate contentY by
+                                    // the same height delta so the visible anchor
+                                    // stays at the same screen position.
+                                    property real previousMeasuredHeight: 0
+
+                                    Component.onCompleted: {
+                                        previousMeasuredHeight = height
+                                    }
+
+                                    onHeightChanged: {
+                                        var oldHeight = previousMeasuredHeight
+                                        previousMeasuredHeight = height
+                                        if (oldHeight <= 0)
+                                            return
+
+                                        var heightDelta = height - oldHeight
+                                        if (Math.abs(heightDelta) < 0.5)
+                                            return
+
+                                        // When following the newest messages,
+                                        // the ListView's bottom-follow logic owns
+                                        // content growth. Do not apply a second
+                                        // correction in that case.
+                                        if (root.followLatestMessages &&
+                                                root.isAtBottom)
+                                            return
+
+                                        // Only rows wholly above the viewport can
+                                        // move the visible content when they
+                                        // change height. A partially visible row
+                                        // keeps its own top edge fixed.
+                                        if (messageDelegate.y + oldHeight <=
+                                                messageList.contentY + 1) {
+                                            messageList.contentY = Math.max(
+                                                0,
+                                                messageList.contentY + heightDelta
+                                            )
+                                        }
+                                    }
+
                                     Column {
                                         id: messageDelegateColumn
 
