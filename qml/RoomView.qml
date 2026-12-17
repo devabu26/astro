@@ -510,6 +510,7 @@ Item {
     property var roomSearchResults: []
     property int roomSearchCurrentIndex: -1
     property var roomSearchScannedEventIds: ({})
+    property var roomSearchModelIndices: ({})
     property bool roomSearchScanning: false
     property string roomSearchStatus: ""
     // Keep the same visible message fixed while search prepends older pages
@@ -642,6 +643,7 @@ Item {
         roomSearchResults = []
         roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
+        roomSearchModelIndices = ({})
         roomSearchScanning = false
         roomSearchStatus = ""
         roomSearchAnchorEventId = ""
@@ -753,6 +755,7 @@ Item {
         roomSearchResults = []
         roomSearchCurrentIndex = -1
         roomSearchScannedEventIds = ({})
+        roomSearchModelIndices = ({})
         selectedMessageEventId = ""
         roomSearchScanning = cleaned.length > 0
         roomSearchSessionActive = roomSearchScanning
@@ -772,44 +775,49 @@ Item {
         continueRoomSearch()
     }
 
-    function continueRoomSearch() {
+    function continueRoomSearch(newOlderRowCount) {
         if (!roomSearchScanning || roomSearchQuery.length === 0)
             return
 
         var needle = roomSearchQuery.toLocaleLowerCase()
-        var scanned = Object.assign({}, roomSearchScannedEventIds)
-        var matches = roomSearchResults.slice()
+        var scanned = roomSearchScannedEventIds
+        var pageMatches = []
+        var lastIndex = messageModel.count
 
-        for (var i = 0; i < messageModel.count; i++) {
+        if (typeof newOlderRowCount === "number") {
+            // Older pages are prepended: shift known indices and inspect only
+            // the new rows instead of rescanning the entire timeline.
+            var inserted = Math.max(0, Math.min(
+                Math.floor(newOlderRowCount), messageModel.count
+            ))
+            for (var knownId in roomSearchModelIndices)
+                roomSearchModelIndices[knownId] =
+                    Number(roomSearchModelIndices[knownId]) + inserted
+            lastIndex = inserted
+        } else {
+            roomSearchModelIndices = ({})
+        }
+
+        for (var i = 0; i < lastIndex; i++) {
             var message = messageModel.get(i)
             var eventId = String(message.eventId || "")
             if (eventId === "" || scanned[eventId] === true)
                 continue
-
             scanned[eventId] = true
+            roomSearchModelIndices[eventId] = i
             var body = String(message.body || "").toLocaleLowerCase()
             if (body.indexOf(needle) !== -1)
-                matches.push(eventId)
+                pageMatches.push(eventId)
         }
-
         roomSearchScannedEventIds = scanned
 
-        // Older pages are prepended as the scan progresses, so keep the
-        // partial result list in timeline order rather than discovery order.
-        var timestampByEventId = ({})
-        for (var sortIndex = 0; sortIndex < messageModel.count; sortIndex++) {
-            var sortMessage = messageModel.get(sortIndex)
-            timestampByEventId[String(sortMessage.eventId || "")] =
-                Number(sortMessage.timestampMs) || 0
-        }
-        matches.sort(function(left, right) {
-            return (timestampByEventId[left] || 0) -
-                   (timestampByEventId[right] || 0)
-        })
+        // Older pages are returned chronologically and prepended, so their
+        // matches precede the results already collected.
+        var matches = typeof newOlderRowCount === "number"
+            ? pageMatches.concat(roomSearchResults)
+            : pageMatches
         roomSearchResults = matches
 
-        // Keep the currently displayed match selected when newly discovered
-        // older matches are inserted ahead of it.
         var selectedIndex = matches.indexOf(selectedMessageEventId)
         if (selectedIndex >= 0)
             roomSearchCurrentIndex = selectedIndex
@@ -828,17 +836,6 @@ Item {
             return
         }
 
-        var timestampByEventId = ({})
-        for (var sortIndex = 0; sortIndex < messageModel.count; sortIndex++) {
-            var sortMessage = messageModel.get(sortIndex)
-            timestampByEventId[String(sortMessage.eventId || "")] =
-                Number(sortMessage.timestampMs) || 0
-        }
-        matches.sort(function(left, right) {
-            return (timestampByEventId[left] || 0) -
-                   (timestampByEventId[right] || 0)
-        })
-        roomSearchResults = matches
         roomSearchScanning = false
         roomSearchAnchorActive = false
         roomSearchStatus = matches.length +
@@ -856,14 +853,9 @@ Item {
 
         var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResults.length - 1))
         var eventId = roomSearchResults[safeIndex]
-        var messageIndex = -1
-
-        for (var i = 0; i < messageModel.count; i++) {
-            if (String(messageModel.get(i).eventId || "") === eventId) {
-                messageIndex = i
-                break
-            }
-        }
+        var messageIndex = roomSearchModelIndices[eventId]
+        if (messageIndex === undefined)
+            messageIndex = -1
 
         if (messageIndex < 0)
             return
@@ -889,13 +881,9 @@ Item {
                 roomSearchResults[resultIndex] !== eventId)
             return
 
-        var messageIndex = -1
-        for (var i = 0; i < messageModel.count; i++) {
-            if (String(messageModel.get(i).eventId || "") === eventId) {
-                messageIndex = i
-                break
-            }
-        }
+        var messageIndex = roomSearchModelIndices[eventId]
+        if (messageIndex === undefined)
+            messageIndex = -1
         if (messageIndex < 0)
             return
 
@@ -2438,7 +2426,7 @@ Item {
                             // Continue even when this page added no visible
                             // messages: the SDK may have paginated past
                             // filtered or non-message timeline events.
-                            root.continueRoomSearch()
+                            root.continueRoomSearch(insertedCount)
                         }
                     })
                 })
@@ -2542,6 +2530,20 @@ Item {
                         delete trackedSearchEvents[redactedEventId]
                         roomSearchInsertedEventIds = trackedSearchEvents
 
+                        if (root.roomSearchScanning) {
+                            var refreshedSearchIndices = ({})
+                            for (var searchRowIndex = 0;
+                                 searchRowIndex < messageModel.count;
+                                 searchRowIndex++) {
+                                var searchRowId = String(
+                                    messageModel.get(searchRowIndex).eventId || ""
+                                )
+                                if (root.roomSearchScannedEventIds[searchRowId] === true)
+                                    refreshedSearchIndices[searchRowId] = searchRowIndex
+                            }
+                            root.roomSearchModelIndices = refreshedSearchIndices
+                        }
+                        delete root.roomSearchModelIndices[redactedEventId]
                         if (root.selectedMessageEventId === redactedEventId)
                             root.selectedMessageEventId = ""
                         if (root.openMessageActionsId === redactedEventId)
