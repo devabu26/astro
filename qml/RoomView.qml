@@ -2485,8 +2485,37 @@ Item {
                             continue
 
                         // A redaction is an event-level deletion, unlike an
-                        // SDK live-window eviction. Remove it from the visible
-                        // model and any search-only history cached for restore.
+                        // SDK live-window eviction. Preserve the first visible
+                        // surviving event so removing a row above the viewport
+                        // does not cause another apparent timeline jump.
+                        var redactionAnchorEventId = ""
+                        var redactionAnchorOffset = 0
+                        var redactionScrollSerial = root.userScrollSerial
+                        for (var anchorIndex = 0;
+                             anchorIndex < messageModel.count; anchorIndex++) {
+                            var anchorDelegate = messageList.itemAtIndex(anchorIndex)
+                            if (!anchorDelegate)
+                                continue
+                            var anchorPosition = anchorDelegate.mapToItem(
+                                messageList.contentItem, 0, 0
+                            )
+                            if (anchorPosition.y + anchorDelegate.height
+                                    <= messageList.contentY)
+                                continue
+                            var candidateAnchorId = String(
+                                messageModel.get(anchorIndex).eventId || ""
+                            )
+                            if (candidateAnchorId === ""
+                                    || candidateAnchorId === redactedEventId)
+                                continue
+                            redactionAnchorEventId = candidateAnchorId
+                            redactionAnchorOffset =
+                                anchorPosition.y - messageList.contentY
+                            break
+                        }
+
+                        // Remove it from the visible model and any search-only
+                        // history cached for restore.
                         for (var removeIndex = messageModel.count - 1;
                              removeIndex >= 0; removeIndex--) {
                             if (String(messageModel.get(removeIndex).eventId || "")
@@ -2513,6 +2542,17 @@ Item {
 
                         if (root.selectedMessageEventId === redactedEventId)
                             root.selectedMessageEventId = ""
+
+                        if (redactionAnchorEventId !== "") {
+                            (function(anchorId, anchorOffset, scrollSerial) {
+                                Qt.callLater(function() {
+                                    root.restoreTimelineAnchor(
+                                        anchorId, anchorOffset, scrollSerial
+                                    )
+                                })
+                            })(redactionAnchorEventId, redactionAnchorOffset,
+                               redactionScrollSerial)
+                        }
 
                         continue
                     }
