@@ -969,12 +969,27 @@ let members: Vec<serde_json::Value> = receipt_profiles
             // paging until we have 60 renderable rows or have reached the room's
             // beginning.
             let reached_start = loop {
-                let reached_start = timeline
+                let (before_items, _before_updates) = timeline.subscribe().await;
+                let before_item_count = before_items.len();
+                let before_oldest_event_id = before_items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+
+                let sdk_reached_start = timeline
                     .paginate_backwards(60)
                     .await
                     .map_err(|error| format!("Could not load room history: {error}"))?;
 
                 let (items, _updates) = timeline.subscribe().await;
+                let after_item_count = items.len();
+                let after_oldest_event_id = items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+                let made_progress = after_item_count > before_item_count
+                    || after_oldest_event_id != before_oldest_event_id;
+
                 let renderable_count = items
                     .iter()
                     .filter_map(|item| {
@@ -986,8 +1001,15 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     })
                     .count();
 
-                if renderable_count >= 60 || reached_start {
-                    break reached_start;
+                if renderable_count >= 60 || sdk_reached_start {
+                    break sdk_reached_start;
+                }
+
+                if !made_progress {
+                    eprintln!(
+                        "ASTRO: Initial room pagination stalled after {after_item_count} SDK items; stopping safely"
+                    );
+                    break true;
                 }
             };
 
@@ -1148,12 +1170,27 @@ let members: Vec<serde_json::Value> = receipt_profiles
             // Unsupported event-code/state items are filtered during
             // serialization and must not consume the visible refresh target.
             let reached_start = loop {
-                let reached_start = timeline
+                let (before_items, _before_updates) = timeline.subscribe().await;
+                let before_item_count = before_items.len();
+                let before_oldest_event_id = before_items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+
+                let sdk_reached_start = timeline
                     .paginate_backwards(20)
                     .await
                     .map_err(|error| format!("Could not reload room history: {error}"))?;
 
                 let (items, _updates) = timeline.subscribe().await;
+                let after_item_count = items.len();
+                let after_oldest_event_id = items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+                let made_progress = after_item_count > before_item_count
+                    || after_oldest_event_id != before_oldest_event_id;
+
                 let renderable_count = items
                     .iter()
                     .filter_map(|item| {
@@ -1165,8 +1202,15 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     })
                     .count();
 
-                if renderable_count >= 20 || reached_start {
-                    break reached_start;
+                if renderable_count >= 20 || sdk_reached_start {
+                    break sdk_reached_start;
+                }
+
+                if !made_progress {
+                    eprintln!(
+                        "ASTRO: Room refresh pagination stalled after {after_item_count} SDK items; stopping safely"
+                    );
+                    break true;
                 }
             };
 
@@ -1246,23 +1290,50 @@ let members: Vec<serde_json::Value> = receipt_profiles
             .get(room_id)
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
+        let already_reached_start = self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not read room pagination state".to_string())?
+            .get(room_id)
+            .copied()
+            .unwrap_or(false);
+
+        if already_reached_start {
+            return Ok(serde_json::json!({
+                "room_id": room_id,
+                "messages": [],
+                "reached_start": true,
+                "is_delta": true,
+                "pagination_stalled": false
+            }).to_string());
+        }
+
         let (json, reached_start) = self.runtime.block_on(async {
-            // Capture the oldest serializable event before pagination. The SDK
-            // snapshot contains the complete loaded window, so serializing it
-            // again after every page makes history search progressively more
-            // expensive (quadratic work across a long room).
+            // Capture the oldest event and raw item count before pagination.
+            // A page may contain only non-renderable Matrix events, so progress
+            // is measured against the SDK timeline rather than visible rows.
             let (before_items, _before_updates) = timeline.subscribe().await;
+            let before_item_count = before_items.len();
             let old_boundary_event_id = before_items.iter().find_map(|item| {
                 item.as_event()
                     .and_then(|event| event.event_id().map(ToString::to_string))
             });
 
-            let reached_start = timeline
+            let sdk_reached_start = timeline
                 .paginate_backwards(20)
                 .await
                 .map_err(|error| format!("Could not load older room history: {error}"))?;
 
             let (items, _updates) = timeline.subscribe().await;
+            let after_item_count = items.len();
+            let after_oldest_event_id = items.iter().find_map(|item| {
+                item.as_event()
+                    .and_then(|event| event.event_id().map(ToString::to_string))
+            });
+            let made_progress = after_item_count > before_item_count
+                || after_oldest_event_id != old_boundary_event_id;
+            let pagination_stalled = !sdk_reached_start && !made_progress;
+            let reached_start = sdk_reached_start || pagination_stalled;
+
             let boundary_index = old_boundary_event_id.as_ref().and_then(|boundary| {
                 items.iter().position(|item| {
                     item.as_event()
@@ -1278,11 +1349,18 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
 
+            if pagination_stalled {
+                eprintln!(
+                    "ASTRO: Older room pagination made no progress after {after_item_count} SDK items; marking history exhausted"
+                );
+            }
+
             let json = serde_json::json!({
                 "room_id": room_id,
                 "messages": messages,
                 "reached_start": reached_start,
-                "is_delta": is_delta
+                "is_delta": is_delta,
+                "pagination_stalled": pagination_stalled
             })
             .to_string();
 
