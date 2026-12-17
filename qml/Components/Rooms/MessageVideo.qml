@@ -8,6 +8,7 @@ Item {
 
 
     property var themeManager
+    property real cornerRadius: units.gu(1.5)
     readonly property bool desktopBuild:
         typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
 
@@ -77,7 +78,7 @@ Item {
     signal swipeEnded(bool cancelled)
 
     width: parent ? parent.width : units.gu(40)
-    height: units.gu(25)
+    height: parent ? parent.height : units.gu(25)
 
     function requestVideo() {
         if (root.videoUrl !== "") {
@@ -307,7 +308,7 @@ function togglePlayback() {
 
     Rectangle {
         anchors.fill: parent
-        radius: units.gu(1)
+        radius: root.cornerRadius
         color: root.isActivePlayback ? "transparent" : root.themeManager ? root.themeManager.values["media.background"] : "#080D12"
         clip: true
 
@@ -395,11 +396,13 @@ function togglePlayback() {
             anchors.centerIn: parent
             z: 2
 
-            width: units.gu(9)
-            height: units.gu(9)
+            width: units.gu(11)
+            height: units.gu(11)
             radius: width / 2
 
-            color: root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744"
+            color: root.themeManager ? root.themeManager.values["media.control_background"] : "#E6263744"
+            border.width: units.gu(0.25)
+            border.color: "#FFFFFF"
 
             visible: !root.downloading &&
                      root.controlsVisible &&
@@ -407,7 +410,9 @@ function togglePlayback() {
                       !root.displayedPlaying)
 
             Canvas {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -units.gu(0.55)
                 width: units.gu(3.5)
                 height: units.gu(4)
                 visible: !root.playbackFinished
@@ -432,6 +437,18 @@ function togglePlayback() {
                 color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(4)
                 visible: root.playbackFinished
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: units.gu(1.1)
+                text: root.playbackFinished ? "REPLAY" : "PLAY"
+                color: "#FFFFFF"
+                font.family: root.themeManager
+                    ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                font.bold: true
+                font.pixelSize: units.gu(1.25)
             }
 
             MouseArea {
