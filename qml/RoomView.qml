@@ -522,7 +522,6 @@ Item {
     property bool roomSearchSessionActive: false
     property var roomSearchInsertedEventIds: ({})
     property bool roomSearchOlderRequestPending: false
-    property bool roomSearchDiscardPendingResponse: false
 
     function releaseTimelineForNavigation() {
         var inactiveRoomId = root.roomId
@@ -558,9 +557,8 @@ Item {
             if (removeId !== "" && insertedIds[removeId] === true)
                 messageModel.remove(removeIndex)
         }
-        if (roomSearchOlderRequestPending)
-            roomSearchDiscardPendingResponse = true
-        roomSearchOlderRequestPending = false
+        // Keep the in-flight request marked until its response arrives. The
+        // backend cursor advances, so that page must be retained in the model.
         roomSearchSessionActive = false
         roomSearchInsertedEventIds = ({})
         roomSearchQuery = ""
@@ -648,8 +646,6 @@ Item {
         roomSearchScanning = cleaned.length > 0
         roomSearchSessionActive = roomSearchScanning
         roomSearchInsertedEventIds = ({})
-        roomSearchOlderRequestPending = false
-        roomSearchDiscardPendingResponse = false
         if (roomSearchScanning)
             captureRoomSearchViewportAnchor()
 
@@ -2015,7 +2011,6 @@ Item {
             if (error !== "") {
                 root.isLoadingOlder = false
                 root.roomSearchOlderRequestPending = false
-                root.roomSearchDiscardPendingResponse = false
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
                 if (root.roomSearchScanning) {
@@ -2033,9 +2028,7 @@ Item {
             try {
                 var result = JSON.parse(json)
                 var messages = result.messages || []
-                var discardSearchResponse = root.roomSearchDiscardPendingResponse
                 root.roomSearchOlderRequestPending = false
-                root.roomSearchDiscardPendingResponse = false
 
                 var oldContentHeight = messageList.contentHeight
                 var oldContentY = messageList.contentY
@@ -2133,7 +2126,7 @@ Item {
                     )
                 }
 
-                if (firstLoadedIndex >= 0 && !discardSearchResponse) {
+                if (firstLoadedIndex >= 0) {
                     // Insert older events in chronological order.
                     for (var k = 0; k < firstLoadedIndex; k++) {
                         var message = messages[k]
