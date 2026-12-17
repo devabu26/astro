@@ -606,18 +606,17 @@ Item {
     }
 
     function scheduleRoomSearchAnchorRestore() {
-        if (roomSearchAnchorRestoreScheduled)
+        // Run in the same layout notification that changed content geometry.
+        // Deferring this with Qt.callLater allows one frame to render with the
+        // prepended history offset applied, which is the visible search jump.
+        if (roomSearchAnchorRestoreScheduled ||
+                !roomSearchScanning || !roomSearchAnchorActive)
             return
 
         roomSearchAnchorRestoreScheduled = true
-        Qt.callLater(function() {
-            roomSearchAnchorRestoreScheduled = false
-            if (!roomSearchScanning || !roomSearchAnchorActive)
-                return
-
-            restoreRoomSearchViewportAnchor()
-            updateBottomState()
-        })
+        restoreRoomSearchViewportAnchor()
+        roomSearchAnchorRestoreScheduled = false
+        updateBottomState()
     }
 
     function startRoomSearch(query) {
