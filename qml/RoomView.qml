@@ -1504,11 +1504,12 @@ Item {
             messageList.contentHeight - messageList.height
         )
 
-        // ListView's virtualised delegates and asynchronous layout can leave
-        // contentY a few pixels short of the mathematical end even when the
-        // final item is visibly fully reached. Use the same practical
-        // proximity tolerance as the previous timeline implementation.
-        root.isAtBottom =
+        // Prefer Flickable's own edge state: ListView can adjust its
+        // origin while delegates are inserted or resized, so contentY alone
+        // is not always a reliable measure of whether the viewport is at end.
+        // Keep a small proximity allowance for fractional delegate/layout
+        // rounding on Ubuntu Touch.
+        root.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
 
         root.markRoomReadIfAtBottom()
