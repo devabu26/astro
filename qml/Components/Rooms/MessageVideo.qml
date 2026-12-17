@@ -422,9 +422,11 @@ function togglePlayback() {
                     ctx.clearRect(0, 0, width, height)
                     ctx.fillStyle = root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                     ctx.beginPath()
-                    ctx.moveTo(0, 0)
-                    ctx.lineTo(width, height / 2)
-                    ctx.lineTo(0, height)
+                    // Centre the triangle by its visual centroid, not
+                    // by the bounding box (the pointed tip extends right).
+                    ctx.moveTo(width * 0.3, 0)
+                    ctx.lineTo(width * 0.9, height / 2)
+                    ctx.lineTo(width * 0.3, height)
                     ctx.closePath()
                     ctx.fill()
                 }
