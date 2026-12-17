@@ -146,20 +146,21 @@ Item {
         return root.highlightedSearchText(root.body).replace(/\n/g, "<br/>")
     }
 
-    function themedFormattedBody() {
-        var html = String(root.formattedBody || "")
-        var accent = String(root.mentionAccentColor)
+    function applyThemeFontToHtml(value) {
+        var html = String(value || "")
+        var family = String(root.themeFontFamily || "Ubuntu")
+            .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
-        // Rich-text HTML can carry typography in several places: <font face>,
-        // inline CSS, CSS font shorthand, or a document-level <style> block.
-        // QTextDocument honours these even when TextEdit.font.family is set,
-        // so remove sender-provided font declarations before rendering.
+        // QTextDocument does not consistently inherit TextEdit.font.family
+        // through arbitrary Matrix HTML. A <font face> tag is supported by
+        // Qt's rich-text parser and applies to nested formatting elements.
         html = html.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
         html = html.replace(/\sface\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
         html = html.replace(/\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi,
             function (whole, quote, style) {
-                var declarations = style.split(";")
                 var kept = []
+                var declarations = style.split(";")
                 for (var i = 0; i < declarations.length; ++i) {
                     var declaration = declarations[i].trim()
                     if (!declaration)
@@ -169,19 +170,16 @@ Item {
                         continue
                     kept.push(declaration)
                 }
-                return kept.length > 0
+                return kept.length
                     ? " style=" + quote + kept.join("; ") + quote
                     : ""
             })
+        return '<font face="' + family + '">' + html + "</font>"
+    }
 
-        // Set an explicit document-level baseline as well as TextEdit.font.
-        var family = String(root.themeFontFamily || "Ubuntu")
-            .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
-            .replace(/</g, "&lt;").replace(/>/g, "&gt;")
-        html = '<div style="font-family: &quot;' + family + '&quot;">' +
-            html + "</div>"
-
-        // Preserve Matrix formatting while applying the theme mention colour.
+    function themedFormattedBody() {
+        var html = root.applyThemeFontToHtml(root.formattedBody)
+        var accent = String(root.mentionAccentColor)
         var linkPattern = /<a\b([^>]*\bhref\s*=\s*(["'])https:\/\/matrix\.to\/#\/([^"']+)\2[^>]*)>([\s\S]*?)<\/a>/gi
         return html.replace(linkPattern, function (whole, attributes, quote, target, label) {
             var identity = String(target || "")
@@ -219,7 +217,9 @@ Item {
             cursor = position + label.length
         }
         output += root.highlightedSearchText(body.substring(cursor))
-        return output.replace(/\n/g, "<br/>")
+        return root.applyThemeFontToHtml(
+            output.replace(/\n/g, "<br/>")
+        )
     }
     property string timestamp: ""
     property string reactionsJson: "[]"
