@@ -3707,21 +3707,65 @@ Item {
                                         width: parent.width
                                         spacing: units.gu(0.5)
 
-                                        Text {
-
-                                            font.family: root.themeFontFamily
+                                        Item {
                                             width: parent.width
-
+                                            height: visible ? units.gu(4.5) : 0
                                             visible: index === 0 ||
                                                 messageModel.get(index - 1).dateKey !== model.dateKey
 
-                                            text: model.dateLabel
+                                            Row {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: units.gu(2)
+                                                anchors.rightMargin: units.gu(2)
+                                                spacing: units.gu(1)
 
-                                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-                                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
-                                            font.bold: true
+                                                Rectangle {
+                                                    width: Math.max(units.gu(2),
+                                                        (parent.width - datePill.width - units.gu(2)) / 2)
+                                                    height: units.gu(0.12)
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    color: root.themeManager
+                                                        ? root.themeManager.values["components.border"]
+                                                        : "#405362"
+                                                }
 
-                                            horizontalAlignment: Text.AlignHCenter
+                                                Rectangle {
+                                                    id: datePill
+                                                    width: dateLabel.implicitWidth + units.gu(3)
+                                                    height: units.gu(3)
+                                                    radius: height / 2
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    color: root.themeManager
+                                                        ? root.themeManager.values["background.surface"]
+                                                        : "#1B2935"
+                                                    border.width: units.gu(0.1)
+                                                    border.color: root.themeManager
+                                                        ? root.themeManager.values["components.border"]
+                                                        : "#405362"
+
+                                                    Text {
+                                                        id: dateLabel
+                                                        anchors.centerIn: parent
+                                                        text: model.dateLabel
+                                                        color: root.themeManager
+                                                            ? root.themeManager.values["text.secondary"]
+                                                            : "#A8B7C5"
+                                                        font.family: root.themeFontFamily
+                                                        font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                                                        font.bold: true
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    width: Math.max(units.gu(2),
+                                                        (parent.width - datePill.width - units.gu(2)) / 2)
+                                                    height: units.gu(0.12)
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    color: root.themeManager
+                                                        ? root.themeManager.values["components.border"]
+                                                        : "#405362"
+                                                }
+                                            }
                                         }
 
                                         RoomEventBubble {
@@ -3842,7 +3886,15 @@ Item {
                                             msgtype: model.msgtype
                                             avatarUrl: model.senderAvatarUrl
                                             showAvatar: index === 0 ||
-                                                messageModel.get(index - 1).sender !== model.sender
+                                                messageModel.get(index - 1).dateKey !== model.dateKey ||
+                                                messageModel.get(index - 1).sender !== model.sender ||
+                                                messageModel.get(index - 1).msgtype === "m.room.event" ||
+                                                model.msgtype === "m.room.event"
+                                            showSenderName: index === 0 ||
+                                                messageModel.get(index - 1).dateKey !== model.dateKey ||
+                                                messageModel.get(index - 1).sender !== model.sender ||
+                                                messageModel.get(index - 1).msgtype === "m.room.event" ||
+                                                model.msgtype === "m.room.event"
                                             imageUrl: model.imageUrl
                                             isImage: model.msgtype === "m.image" ||
                                                 model.msgtype === "m.sticker"
