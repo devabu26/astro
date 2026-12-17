@@ -1650,7 +1650,10 @@ Item {
                             asynchronous: true
                             cache: true
                             visible: false
-                            layer.enabled: !root.remoteAnswered
+                            // Keep the call avatar grayscale in the
+                            // connected view as requested; the circular
+                            // alpha mask is applied separately below.
+                            layer.enabled: true
                             layer.effect: Desaturate {
                                 desaturation: 1.0
                             }
