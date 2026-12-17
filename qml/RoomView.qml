@@ -655,7 +655,7 @@ Item {
                     roomSearchAnchorEventId)
                 continue
 
-            var delegate = messageRepeater.itemAt(i)
+            var delegate = messageList.itemAtIndex(i)
             if (!delegate)
                 return
 
@@ -809,7 +809,7 @@ Item {
         if (messageIndex < 0)
             return
 
-        var delegate = messageRepeater.itemAt(messageIndex)
+        var delegate = messageList.itemAtIndex(messageIndex)
         if (!delegate) {
             // Repeater delegates may not exist until the next layout pass.
             roomSearchCurrentIndex = safeIndex
@@ -840,7 +840,7 @@ Item {
         if (messageIndex < 0)
             return
 
-        var delegate = messageRepeater.itemAt(messageIndex)
+        var delegate = messageList.itemAtIndex(messageIndex)
         if (!delegate) {
             Qt.callLater(function() {
                 root.scrollToRoomSearchResult(eventId, resultIndex)
@@ -987,7 +987,7 @@ Item {
                 root.pendingTargetEventId)
                 continue
 
-            var delegate = messageRepeater.itemAt(i)
+            var delegate = messageList.itemAtIndex(i)
 
             // Wait for the Repeater delegate to be laid out.
             if (!delegate) {
@@ -1483,7 +1483,7 @@ Item {
         root.selectedMessageEventId = selectionId
 
         for (var i = 0; i < messageModel.count; i++) {
-            var delegate = messageRepeater.itemAt(i)
+            var delegate = messageList.itemAtIndex(i)
 
             if (
                 delegate &&
@@ -1510,8 +1510,8 @@ Item {
 
         var previousSelectionId = root.selectedMessageEventId
 
-        for (var i = 0; i < messageRepeater.count; i++) {
-            var delegate = messageRepeater.itemAt(i)
+        for (var i = 0; i < messageModel.count; i++) {
+            var delegate = messageList.itemAtIndex(i)
 
             if (
                 delegate &&
@@ -1530,8 +1530,8 @@ Item {
         var currentSelectionId = root.selectedMessageEventId
 
         if (currentSelectionId !== "") {
-            for (var i = 0; i < messageRepeater.count; i++) {
-                var delegate = messageRepeater.itemAt(i)
+            for (var i = 0; i < messageModel.count; i++) {
+                var delegate = messageList.itemAtIndex(i)
 
                 if (delegate &&
                         delegate.messageSelectionId === currentSelectionId) {
@@ -2120,7 +2120,7 @@ Item {
                 for (var anchorIndex = 0;
                      anchorIndex < messageModel.count;
                      anchorIndex++) {
-                    var anchorDelegate = messageRepeater.itemAt(anchorIndex)
+                    var anchorDelegate = messageList.itemAtIndex(anchorIndex)
                     if (!anchorDelegate)
                         continue
 
@@ -2339,7 +2339,7 @@ Item {
                                     continue
 
                                 var restoreDelegate =
-                                    messageRepeater.itemAt(restoreIndex)
+                                    messageList.itemAtIndex(restoreIndex)
                                 if (restoreDelegate) {
                                     var restorePosition =
                                         restoreDelegate.mapToItem(
