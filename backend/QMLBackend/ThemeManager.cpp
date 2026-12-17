@@ -78,6 +78,7 @@ QVariantMap defaultThemeValues()
         {"chat.composer_background", "#1B2935"},
         {"chat.composer_text", "#F4F6F8"},
         {"chat.link", "#A78BFA"},
+        {"chat.mention", "#D96B75"},
         {"chat.reply_background", "#223342"},
         {"chat.quote_background", "#223342"},
         {"chat.code_background", "#101820"},
