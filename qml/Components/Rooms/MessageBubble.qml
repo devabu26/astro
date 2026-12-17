@@ -934,9 +934,7 @@ Item {
                                  ? (root.searchHighlight.length > 0
                                     ? root.highlightedFormattedBody()
                                     : root.formattedBody)
-                                 : (root.searchHighlight.length > 0
-                                    ? root.highlightedPlainBody()
-                                    : root.body))
+                                 : root.highlightedPlainBody())
 
                         color: root.isEncrypted
                                ? (root.themeManager ? root.themeManager.values["chat.encrypted_indicator"] : (root.themeManager ? root.themeManager.values["chat.encryption_accent"] : "#A9D6ED"))
@@ -947,7 +945,10 @@ Item {
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
-                        textFormat: (root.formattedBody || root.searchHighlight.length > 0) ? TextEdit.RichText : TextEdit.PlainText
+                        // Keep one rendering mode across search open/close.
+                        // Plain messages are escaped by highlightedPlainBody(),
+                        // while formattedBody retains its Matrix-provided markup.
+                        textFormat: TextEdit.RichText
                         readOnly: true
                         selectByMouse: true
                         persistentSelection: true
