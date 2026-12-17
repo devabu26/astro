@@ -2250,6 +2250,7 @@ Item {
                     })
                 }
 
+                root.receiptPresentationRevision++
                 console.log(
                     "ASTRO: Loaded",
                     messageModel.count,
@@ -2483,6 +2484,7 @@ Item {
                     }
                 }
 
+                root.receiptPresentationRevision++
                 root.hasMoreHistory = result.reached_start !== true &&
                     result.pagination_stalled !== true
                 console.log("ASTRO: Inserted", insertedCount, "older messages for", roomId)
@@ -2795,6 +2797,7 @@ Item {
                     }
                 }
 
+                root.receiptPresentationRevision++
                 // Do not interrupt someone reading older messages.
                 // Only scroll automatically if they were already
                 // at the bottom before the new message arrived.
