@@ -968,9 +968,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
             // SDK items can produce a much smaller visible timeline. Continue
             // paging until we have 60 renderable rows or have reached the room's
             // beginning.
-            let mut reached_start = false;
-            loop {
-                reached_start = timeline
+            let reached_start = loop {
+                let reached_start = timeline
                     .paginate_backwards(60)
                     .await
                     .map_err(|error| format!("Could not load room history: {error}"))?;
@@ -988,9 +987,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     .count();
 
                 if renderable_count >= 60 || reached_start {
-                    break;
+                    break reached_start;
                 }
-            }
+            };
 
             // Timeline sender profiles are not guaranteed to be available
             // until the room member list has been synchronised. Without this,
@@ -1148,9 +1147,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
             // Reload enough raw SDK items to obtain 20 renderable messages.
             // Unsupported event-code/state items are filtered during
             // serialization and must not consume the visible refresh target.
-            let mut reached_start = false;
-            loop {
-                reached_start = timeline
+            let reached_start = loop {
+                let reached_start = timeline
                     .paginate_backwards(20)
                     .await
                     .map_err(|error| format!("Could not reload room history: {error}"))?;
@@ -1168,9 +1166,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     .count();
 
                 if renderable_count >= 20 || reached_start {
-                    break;
+                    break reached_start;
                 }
-            }
+            };
 
             eprintln!(
                 "ASTRO REFRESH TRACE: Pagination completed; reached_start={reached_start}"
