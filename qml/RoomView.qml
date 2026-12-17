@@ -3945,6 +3945,12 @@ Item {
                                     ? QQC2.ScrollBar.AlwaysOn
                                     : QQC2.ScrollBar.AlwaysOff
                             interactive: true
+                            onPressedChanged: {
+                                if (pressed) {
+                                    root.userScrollSerial++
+                                    root.followLatestMessages = false
+                                }
+                            }
                             width: units.dp(10)
                             z: 20
                             background: Rectangle {
@@ -3978,16 +3984,13 @@ Item {
                                              root.previousObservedContentY) > 0.5) {
                                 root.userScrollSerial++
 
-                                if (currentContentY < root.previousObservedContentY) {
+                                // Only an explicit gesture completion at the
+                                // actual bottom may re-enable auto-follow.
+                                // Content growth can move contentY while a drag
+                                // is active, so proximity here is not evidence
+                                // that the user intentionally returned to bottom.
+                                if (currentContentY < root.previousObservedContentY)
                                     root.followLatestMessages = false
-                                } else {
-                                    var currentBottom = Math.max(
-                                        0, messageList.contentHeight - messageList.height
-                                    )
-                                    if (currentContentY >= currentBottom - 1)
-                                        root.followLatestMessages = true
-                                }
-
                             }
 
                             root.previousObservedContentY = currentContentY
@@ -4032,6 +4035,16 @@ Item {
                                 root.updateBottomState()
                             } else {
                                 root.updateBottomState()
+                            }
+                        }
+                        onDraggingChanged: {
+                            if (messageList.dragging) {
+                                // Invalidate deferred history-anchor restores
+                                // as soon as the user's finger takes control,
+                                // before asynchronous delegate sizing can move
+                                // the ListView's content position.
+                                root.userScrollSerial++
+                                root.followLatestMessages = false
                             }
                         }
                         onMovementEnded: {
