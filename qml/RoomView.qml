@@ -2531,7 +2531,8 @@ Item {
                         delete trackedSearchEvents[redactedEventId]
                         roomSearchInsertedEventIds = trackedSearchEvents
 
-                        if (root.roomSearchScanning) {
+                        if (root.roomSearchSessionActive) {
+                            var selectedSearchEventId = root.selectedMessageEventId
                             var retainedSearchMatches = []
                             var refreshedSearchIndices = ({})
                             for (var matchIndex = 0;
@@ -2555,7 +2556,11 @@ Item {
                             }
                             root.roomSearchResults = retainedSearchMatches
                             root.roomSearchModelIndices = refreshedSearchIndices
-                            if (root.roomSearchCurrentIndex >= root.roomSearchResults.length)
+                            var retainedSelectedIndex =
+                                retainedSearchMatches.indexOf(selectedSearchEventId)
+                            if (retainedSelectedIndex >= 0)
+                                root.roomSearchCurrentIndex = retainedSelectedIndex
+                            else if (root.roomSearchCurrentIndex >= root.roomSearchResults.length)
                                 root.roomSearchCurrentIndex = root.roomSearchResults.length - 1
                         }
                         delete root.roomSearchModelIndices[redactedEventId]
