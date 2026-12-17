@@ -586,16 +586,24 @@ Item {
         roomSearchHistoryPages = []
         roomSearchHistoryCache = availableRows.slice(count)
 
-        // If normal pagination is now restoring the selected search result,
-        // it becomes a regular timeline row and must survive search cleanup.
-        if (roomSearchNavigatedEventId !== "") {
-            for (var restoredIndex = 0; restoredIndex < batch.length; restoredIndex++) {
-                if (String(batch[restoredIndex].eventId || "") === roomSearchNavigatedEventId) {
-                    roomSearchNavigatedEventId = ""
-                    break
-                }
-            }
+        // Rows restored from the search cache become ordinary history.
+        // Remove them from the transient set so closing search cannot remove
+        // content that has now been incorporated into the real timeline.
+        var restoredTransientIds = ({})
+        for (var restoredIndex = 0; restoredIndex < batch.length; restoredIndex++)
+            restoredTransientIds[String(batch[restoredIndex].eventId || "")] = true
+        var remainingTransientIds = []
+        for (var transientIndex = 0;
+             transientIndex < roomSearchTransientEventIds.length;
+             transientIndex++) {
+            var transientId = String(roomSearchTransientEventIds[transientIndex])
+            if (restoredTransientIds[transientId] !== true)
+                remainingTransientIds.push(transientId)
         }
+        roomSearchTransientEventIds = remainingTransientIds
+        if (roomSearchNavigatedEventId !== "" &&
+                restoredTransientIds[roomSearchNavigatedEventId] === true)
+            roomSearchNavigatedEventId = ""
 
         var insertedCount = 0
         var existingIds = ({})
