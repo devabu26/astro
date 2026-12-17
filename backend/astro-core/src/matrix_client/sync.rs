@@ -880,6 +880,10 @@ impl MatrixClientManager {
         // can register duplicate room-cache state.
         if let Some(timeline) = self.timelines.get(room_id) {
             let runtime = std::sync::Arc::clone(&self.runtime);
+            let reached_start = self.timeline_reached_start
+                .get(room_id)
+                .copied()
+                .unwrap_or(false);
 
             let (json, update_stream) = runtime.block_on(async {
                 // A room can be reopened after a previous member/profile fetch
@@ -919,7 +923,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     "room_id": room_id,
                     "messages": messages,
                     "members": members,
-                    "reached_start": false
+                    "reached_start": reached_start
                 })
                 .to_string();
 
@@ -949,7 +953,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
         }
 
 
-        let (timeline, json, update_stream) = self.runtime.block_on(async {
+        let (timeline, json, update_stream, reached_start) = self.runtime.block_on(async {
             let timeline = TimelineBuilder::new(&room)
                 .with_unable_to_decrypt_hook(Arc::clone(&self.utd_hook))
                 .track_read_marker_and_receipts(TimelineReadReceiptTracking::MessageLikeEvents)
@@ -1001,11 +1005,12 @@ let members: Vec<serde_json::Value> = receipt_profiles
             })
             .to_string();
 
-            Ok::<_, String>((timeline, json, Box::pin(updates) as TimelineUpdateStream))
+            Ok::<_, String>((timeline, json, Box::pin(updates) as TimelineUpdateStream, reached_start))
         })?;
 
         // Keep the timeline for pagination and its stream for live updates.
         self.timelines.insert(room_id.to_owned(), timeline);
+        self.timeline_reached_start.insert(room_id.to_owned(), reached_start);
         self.timeline_update_streams
             .insert(room_id.to_owned(), update_stream);
 
@@ -1028,6 +1033,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
         self.timeline_update_streams.remove(room_id);
         self.timelines.remove(room_id);
         self.timeline_member_profiles.remove(room_id);
+        self.timeline_reached_start.remove(room_id);
 
         let mut active_room = self
             .active_timeline_room
