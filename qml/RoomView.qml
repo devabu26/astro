@@ -3505,11 +3505,18 @@ Item {
                             Item {
                                 width: parent.width
 
-                                height: root.isLoadingOlder
+                                // Search pagination must not add/remove a
+                                // header row above the visible messages: that
+                                // changes every delegate's y-position on each
+                                // page and produces a visible jump before the
+                                // viewport anchor can be restored.
+                                height: root.isLoadingOlder &&
+                                        !root.roomSearchScanning
                                         ? units.gu(7)
                                         : 0
 
-                                visible: root.isLoadingOlder
+                                visible: root.isLoadingOlder &&
+                                         !root.roomSearchScanning
 
                                 LoadingIndicator {
                                     themeManager: root.themeManager
@@ -3528,13 +3535,20 @@ Item {
                             // fill the screen and cannot be scrolled.
                             Rectangle {
                                 width: parent.width
+                                // Keep the manual pagination control out
+                                // of the layout for the whole search scan.
+                                // Toggling its height around each request moves
+                                // the message repeater even when no messages
+                                // above the viewport have changed.
                                 height: root.hasMoreHistory &&
-                                        !root.isLoadingOlder
+                                        !root.isLoadingOlder &&
+                                        !root.roomSearchScanning
                                         ? units.gu(5)
                                         : 0
 
                                 visible: root.hasMoreHistory &&
-                                         !root.isLoadingOlder
+                                         !root.isLoadingOlder &&
+                                         !root.roomSearchScanning
 
                                 radius: units.gu(1)
                                 color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
