@@ -271,6 +271,32 @@ async fn room_receipt_member_profiles(room: &Room) -> ReceiptMemberProfiles {
         .collect()
 }
 
+fn timeline_item_update_to_json(
+    item: &TimelineItem,
+    own_user_id: Option<&str>,
+    receipt_profiles: &ReceiptMemberProfiles,
+) -> Option<serde_json::Value> {
+    let event = item.as_event()?;
+
+    // The SDK represents a redaction as an updated timeline item (Set),
+    // not as a structural vector removal. Emit a targeted tombstone so
+    // QML can remove the matching event from both live and paginated history.
+    if event.content().is_redacted() {
+        let event_id = event.event_id()?.to_string();
+        return Some(serde_json::json!({
+            "operation": "remove",
+            "event_id": event_id
+        }));
+    }
+
+    timeline_item_to_json(item, own_user_id, receipt_profiles).map(|message| {
+        serde_json::json!({
+            "operation": "upsert",
+            "message": message
+        })
+    })
+}
+
 fn timeline_item_to_json(
     item: &TimelineItem,
     own_user_id: Option<&str>,
