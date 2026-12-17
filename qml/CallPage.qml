@@ -1647,30 +1647,32 @@ Item {
                         visible: callPeerAvatarSource.status !== Image.Ready
                     }
 
-                    // Match the conversation avatar: clip the Image itself
-                    // inside a circular square. Keep the pulse ring outside
-                    // this clipped child so its animation remains visible.
-                    Rectangle {
+                    // Keep the pulse ring outside the avatar. Apply the
+                    // circular alpha mask after desaturation: Qt's layer
+                    // effects can otherwise escape an ancestor's clip and
+                    // leave the rendered avatar square.
+                    Image {
+                        id: callPeerAvatarSource
                         anchors.fill: parent
-                        radius: width / 2
-                        color: "transparent"
-                        clip: true
+                        source: root.peerAvatarUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: false
+                    }
 
-                        Image {
-                            id: callPeerAvatarSource
-                            anchors.fill: parent
-                            source: root.peerAvatarUrl
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                            visible: status === Image.Ready
-
-                            // Apply grayscale as an item layer effect so the
-                            // circular parent remains responsible for clipping.
-                            layer.enabled: !root.remoteAnswered
-                            layer.effect: Desaturate {
-                                desaturation: 1.0
-                            }
+                    OpacityMask {
+                        anchors.fill: parent
+                        visible: callPeerAvatarSource.status === Image.Ready
+                        source: Desaturate {
+                            source: callPeerAvatarSource
+                            desaturation: root.remoteAnswered ? 0.0 : 1.0
+                        }
+                        maskSource: Rectangle {
+                            width: callPeerAvatar.width
+                            height: callPeerAvatar.height
+                            radius: width / 2
+                            color: "white"
                         }
                     }
                 }
