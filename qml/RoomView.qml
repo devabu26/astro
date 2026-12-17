@@ -729,9 +729,35 @@ Item {
     }
 
     function findRoomMessageIndex(eventId) {
-        for (var i = 0; i < messageModel.count; i++) {
-            if (String(messageModel.get(i).eventId || "") === eventId)
-                return i
+        var targetRow = roomSearchResultRows[eventId]
+        var targetTimestamp = Number(targetRow ? targetRow.timestampMs : 0)
+        if (targetTimestamp > 0) {
+            // messageModel is chronological. Locate the timestamp range in
+            // logarithmic time, then check only events sharing that timestamp.
+            var low = 0
+            var high = messageModel.count
+            while (low < high) {
+                var middle = Math.floor((low + high) / 2)
+                var middleTimestamp = Number(messageModel.get(middle).timestampMs) || 0
+                if (middleTimestamp < targetTimestamp)
+                    low = middle + 1
+                else
+                    high = middle
+            }
+            for (var i = low; i < messageModel.count; i++) {
+                var row = messageModel.get(i)
+                var rowTimestamp = Number(row.timestampMs) || 0
+                if (rowTimestamp !== targetTimestamp)
+                    break
+                if (String(row.eventId || "") === eventId)
+                    return i
+            }
+            return -1
+        }
+
+        for (var fallbackIndex = 0; fallbackIndex < messageModel.count; fallbackIndex++) {
+            if (String(messageModel.get(fallbackIndex).eventId || "") === eventId)
+                return fallbackIndex
         }
         return -1
     }
@@ -871,10 +897,17 @@ Item {
             var row = roomSearchResultRows[eventId]
             if (!row)
                 return
-            var insertAt = 0
             var targetTimestamp = Number(row.timestampMs) || 0
-            while (insertAt < messageModel.count && (Number(messageModel.get(insertAt).timestampMs) || 0) <= targetTimestamp)
-                insertAt++
+            var low = 0
+            var high = messageModel.count
+            while (low < high) {
+                var middle = Math.floor((low + high) / 2)
+                if ((Number(messageModel.get(middle).timestampMs) || 0) <= targetTimestamp)
+                    low = middle + 1
+                else
+                    high = middle
+            }
+            var insertAt = low
             messageModel.insert(insertAt, row)
             roomSearchNavigatedEventId = eventId
             requestRoomMessageRichContent(row)
