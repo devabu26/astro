@@ -978,19 +978,40 @@ let members: Vec<serde_json::Value> = receipt_profiles
                         .and_then(|event| event.event_id().map(ToString::to_string))
                 });
 
-                let sdk_reached_start = timeline
+                let mut sdk_reached_start = timeline
                     .paginate_backwards(60)
                     .await
                     .map_err(|error| format!("Could not load room history: {error}"))?;
 
-                let (items, _updates) = timeline.subscribe().await;
-                let after_item_count = items.len();
-                let after_oldest_event_id = items.iter().find_map(|item| {
+                let (mut items, _updates) = timeline.subscribe().await;
+                let mut after_item_count = items.len();
+                let mut after_oldest_event_id = items.iter().find_map(|item| {
                     item.as_event()
                         .and_then(|event| event.event_id().map(ToString::to_string))
                 });
-                let made_progress = after_item_count > before_item_count
+                let mut made_progress = after_item_count > before_item_count
                     || after_oldest_event_id != before_oldest_event_id;
+
+                // In live mode the SDK may first satisfy its lazy-pagination
+                // bookkeeping from the in-memory timeline and return false
+                // without reaching the event cache. Its documented contract
+                // requires a subsequent call to perform actual back-pagination.
+                if !sdk_reached_start && !made_progress {
+                    tokio::task::yield_now().await;
+                    sdk_reached_start = timeline
+                        .paginate_backwards(60)
+                        .await
+                        .map_err(|error| format!("Could not continue loading room history: {error}"))?;
+                    let (retry_items, _retry_updates) = timeline.subscribe().await;
+                    items = retry_items;
+                    after_item_count = items.len();
+                    after_oldest_event_id = items.iter().find_map(|item| {
+                        item.as_event()
+                            .and_then(|event| event.event_id().map(ToString::to_string))
+                    });
+                    made_progress = after_item_count > before_item_count
+                        || after_oldest_event_id != before_oldest_event_id;
+                }
 
                 let renderable_count = items
                     .iter()
@@ -1342,19 +1363,41 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     .and_then(|event| event.event_id().map(ToString::to_string))
             });
 
-            let sdk_reached_start = timeline
+            let mut sdk_reached_start = timeline
                 .paginate_backwards(20)
                 .await
                 .map_err(|error| format!("Could not load older room history: {error}"))?;
 
-            let (items, _updates) = timeline.subscribe().await;
-            let after_item_count = items.len();
-            let after_oldest_event_id = items.iter().find_map(|item| {
+            let (mut items, _updates) = timeline.subscribe().await;
+            let mut after_item_count = items.len();
+            let mut after_oldest_event_id = items.iter().find_map(|item| {
                 item.as_event()
                     .and_then(|event| event.event_id().map(ToString::to_string))
             });
-            let made_progress = after_item_count > before_item_count
+            let mut made_progress = after_item_count > before_item_count
                 || after_oldest_event_id != old_boundary_event_id;
+
+            // The first live-timeline call can only advance lazy-pagination
+            // bookkeeping and deliberately return false. The SDK expects the
+            // next call to reach the shared event-cache paginator. Retry once
+            // here so a single user gesture (and a search scan page) can cross
+            // that internal boundary without requiring another scroll gesture.
+            if !sdk_reached_start && !made_progress {
+                tokio::task::yield_now().await;
+                sdk_reached_start = timeline
+                    .paginate_backwards(20)
+                    .await
+                    .map_err(|error| format!("Could not continue loading older room history: {error}"))?;
+                let (retry_items, _retry_updates) = timeline.subscribe().await;
+                items = retry_items;
+                after_item_count = items.len();
+                after_oldest_event_id = items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+                made_progress = after_item_count > before_item_count
+                    || after_oldest_event_id != old_boundary_event_id;
+            }
             // Keep a no-progress response distinct from the SDK's
             // definitive end-of-history signal. Pagination can be retried
             // later; only the SDK may mark this timeline exhausted.
