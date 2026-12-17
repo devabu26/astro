@@ -510,6 +510,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
     if (!m_matrixClient) {
         emit matrixTimelineUpdated(
             roomId,
+            0,
             QString(),
             QStringLiteral("No active Matrix session")
         );
@@ -519,6 +520,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
     if (roomId.isEmpty()) {
         emit matrixTimelineUpdated(
             roomId,
+            0,
             QString(),
             QStringLiteral("Room ID is empty")
         );
@@ -543,7 +545,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
             astro_string_free(error);
         }
 
-        emit matrixTimelineUpdated(roomId, QString(), message);
+        emit matrixTimelineUpdated(roomId, 0, QString(), message);
         return;
     }
 
@@ -558,7 +560,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
         m_timelinePollTimer->start();
     }
 
-    emit matrixTimelineUpdated(roomId, result, QString());
+    emit matrixTimelineUpdated(roomId, 0, result, QString());
 }
 
 void StorageWorker::leaveMatrixRoom(const QString &roomId)
