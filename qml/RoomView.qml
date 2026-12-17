@@ -2418,34 +2418,31 @@ Item {
                     }
                 }
 
-                var firstLoadedIndex = isDeltaPage ? messages.length : -1
-                for (var j = 0; j < messages.length; j++) {
-                    var candidateId = messages[j].event_id || ""
-                    if (candidateId !== "" && seenEventIds[candidateId] === true) {
-                        firstLoadedIndex = j
-                        break
+                // Delta pages contain only events before the known boundary.
+                // A full snapshot (is_delta=false) may have no event-ID overlap
+                // if the SDK timeline was rebuilt. In that case merge the whole
+                // snapshot and rely on event-ID de-duplication below. Timestamps
+                // are not a safe ordering/boundary key for Matrix events.
+                var firstLoadedIndex = messages.length
+                if (isDeltaPage) {
+                    for (var j = 0; j < messages.length; j++) {
+                        var candidateId = String(messages[j].event_id || "")
+                        if (candidateId !== "" && seenEventIds[candidateId] === true) {
+                            firstLoadedIndex = j
+                            break
+                        }
+                    }
+                } else {
+                    for (var fullIndex = 0; fullIndex < messages.length; fullIndex++) {
+                        var fullEventId = String(messages[fullIndex].event_id || "")
+                        if (fullEventId !== "" && seenEventIds[fullEventId] === true) {
+                            firstLoadedIndex = fullIndex
+                            break
+                        }
                     }
                 }
 
                 var insertedCount = 0
-                if (!isDeltaPage && firstLoadedIndex < 0) {
-                    var oldestLoadedTimestamp = Number.MAX_VALUE
-                    for (var loadedIndex = 0; loadedIndex < messageModel.count; loadedIndex++) {
-                        var loadedTimestamp = Number(messageModel.get(loadedIndex).timestampMs) || 0
-                        if (loadedTimestamp > 0 && loadedTimestamp < oldestLoadedTimestamp)
-                            oldestLoadedTimestamp = loadedTimestamp
-                    }
-                    if (oldestLoadedTimestamp !== Number.MAX_VALUE) {
-                        firstLoadedIndex = messages.length
-                        for (var fallbackIndex = 0; fallbackIndex < messages.length; fallbackIndex++) {
-                            if ((Number(messages[fallbackIndex].timestamp) || 0) >= oldestLoadedTimestamp) {
-                                firstLoadedIndex = fallbackIndex
-                                break
-                            }
-                        }
-                    }
-                    console.log("ASTRO: No event-ID overlap in older timeline batch; using timestamp boundary")
-                }
 
                 if (firstLoadedIndex >= 0) {
                     for (var k = 0; k < firstLoadedIndex; k++) {
