@@ -515,10 +515,6 @@ Item {
     property string roomSearchStatus: ""
     // Keep the same visible message fixed while search prepends older pages
     // and asynchronous media/layout work changes message heights.
-    property string roomSearchAnchorEventId: ""
-    property real roomSearchAnchorOffset: 0
-    property bool roomSearchAnchorActive: false
-    property bool roomSearchAnchorRestoreScheduled: false
     // Track older rows added by search so closing it restores the prior model.
     property bool roomSearchSessionActive: false
     property string roomSearchNavigatedEventId: ""
@@ -631,9 +627,6 @@ Item {
         roomSearchScannedEventIds = ({})
         roomSearchScanning = false
         roomSearchStatus = ""
-        roomSearchAnchorEventId = ""
-        roomSearchAnchorOffset = 0
-        roomSearchAnchorActive = false
     }
 
     function restoreTimelineAnchor(eventId, viewportOffset, expectedScrollSerial) {
@@ -671,64 +664,6 @@ Item {
         }
 
         return false
-    }
-
-    function captureRoomSearchViewportAnchor() {
-        roomSearchAnchorEventId = ""
-        roomSearchAnchorOffset = 0
-
-        for (var i = 0; i < messageModel.count; i++) {
-            var delegate = messageList.itemAtIndex(i)
-            if (!delegate)
-                continue
-
-            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
-            if (position.y + delegate.height <= messageList.contentY)
-                continue
-
-            roomSearchAnchorEventId = String(
-                messageModel.get(i).eventId || ""
-            )
-            roomSearchAnchorOffset = position.y - messageList.contentY
-            roomSearchAnchorActive = roomSearchAnchorEventId !== ""
-            return
-        }
-
-        roomSearchAnchorActive = false
-    }
-
-    function restoreRoomSearchViewportAnchor() {
-        if (!roomSearchScanning || !roomSearchAnchorActive ||
-                roomSearchAnchorEventId === "")
-            return
-
-        for (var i = 0; i < messageModel.count; i++) {
-            if (String(messageModel.get(i).eventId || "") !==
-                    roomSearchAnchorEventId)
-                continue
-
-            root.restoreTimelineAnchor(
-                roomSearchAnchorEventId,
-                roomSearchAnchorOffset,
-                root.userScrollSerial
-            )
-            return
-        }
-    }
-
-    function scheduleRoomSearchAnchorRestore() {
-        // Run in the same layout notification that changed content geometry.
-        // Deferring this with Qt.callLater allows one frame to render with the
-        // prepended history offset applied, which is the visible search jump.
-        if (roomSearchAnchorRestoreScheduled ||
-                !roomSearchScanning || !roomSearchAnchorActive ||
-                messageList.moving)
-            return
-
-        roomSearchAnchorRestoreScheduled = true
-        restoreRoomSearchViewportAnchor()
-        roomSearchAnchorRestoreScheduled = false
-        updateBottomState()
     }
 
     function roomMessageRowFromEvent(message) {
@@ -858,7 +793,6 @@ Item {
         }
 
         roomSearchScanning = false
-        roomSearchAnchorActive = false
         roomSearchStatus = roomSearchResults.length + (roomSearchResults.length === 1 ? " match found" : " matches found")
         var finalSelectedIndex = roomSearchResults.indexOf(selectedMessageEventId)
         if (finalSelectedIndex >= 0)
@@ -3994,10 +3928,6 @@ Item {
                                         root.followLatestMessages = true
                                 }
 
-                                // During a search scan, keep the anchor aligned
-                                // with the user's latest deliberate viewport.
-                                if (root.roomSearchScanning)
-                                    root.captureRoomSearchViewportAnchor()
                             }
 
                             root.previousObservedContentY = currentContentY
@@ -4012,9 +3942,7 @@ Item {
                                 !root.roomSearchScanning && !root.isLoadingOlder
                             var scrollSerialAtSchedule = root.userScrollSerial
                             Qt.callLater(function() {
-                                if (root.roomSearchScanning && root.roomSearchAnchorActive) {
-                                    root.scheduleRoomSearchAnchorRestore()
-                                } else if (shouldStayAtBottom &&
+                                if (shouldStayAtBottom &&
                                            root.userScrollSerial === scrollSerialAtSchedule &&
                                            root.followLatestMessages &&
                                            !messageList.moving &&
@@ -4042,9 +3970,6 @@ Item {
                                 // the old end and the user is not actively scrolling.
                                 messageList.positionViewAtEnd()
                                 root.updateBottomState()
-                            } else if (root.roomSearchScanning &&
-                                       root.roomSearchAnchorActive) {
-                                root.scheduleRoomSearchAnchorRestore()
                             } else {
                                 root.updateBottomState()
                             }
@@ -4057,9 +3982,6 @@ Item {
                                         0, messageList.contentHeight - messageList.height
                                     ) - 1)
                                 root.followLatestMessages = true
-                            if (root.roomSearchScanning &&
-                                    root.roomSearchAnchorActive)
-                                root.scheduleRoomSearchAnchorRestore()
                             root.maybeLoadOlderMessages()
                         }
 
