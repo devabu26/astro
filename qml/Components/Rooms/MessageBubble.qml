@@ -181,7 +181,9 @@ Item {
 
     function fileTypeLabel() {
         var mime = String(root.fileMimeType || "").toLowerCase()
-        if (mime.length > 0 && mime.indexOf("/") >= 0)
+        if (mime.length > 0 && mime.indexOf("/") >= 0 &&
+                mime !== "application/octet-stream" &&
+                mime !== "application/x-unknown")
             return mime.split("/")[1].toUpperCase()
         var name = String(root.fileName || root.body || "")
         var dot = name.lastIndexOf(".")
@@ -1010,7 +1012,8 @@ Item {
                     width: parent.width
                     height: bodyText.height
                     visible: !root.isSticker &&
-                             !(root.isFile && root.body === root.fileName)
+                             !(root.isFile &&
+                               (root.body === "" || root.body === root.fileName))
                     Text {
                         font.family: root.themeFontFamily
                         id: encryptionLock
