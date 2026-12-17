@@ -520,6 +520,9 @@ Item {
     // Search history is held outside the virtualised visible timeline.
     property bool roomSearchSessionActive: false
     property string roomSearchNavigatedEventId: ""
+    // Search-only rows are tracked separately so result navigation never
+    // removes/reinserts the previous result while the user is moving through matches.
+    property var roomSearchTransientEventIds: []
     property var roomSearchHistoryPages: []
     property bool roomSearchOlderRequestPending: false
     // Search-only pages are retained as role maps for later normal pagination.
@@ -623,14 +626,20 @@ Item {
     }
 
     function clearRoomSearch() {
-        if (roomSearchNavigatedEventId !== "") {
-            for (var i = messageModel.count - 1; i >= 0; i--) {
-                if (String(messageModel.get(i).eventId || "") === roomSearchNavigatedEventId) {
-                    messageModel.remove(i)
-                    break
-                }
-            }
+        // Remove every row introduced solely to display a search result, in one
+        // descending pass. Rows restored into ordinary history are removed from
+        // this set by restoreCachedRoomHistory().
+        var transientIds = ({})
+        for (var transientIndex = 0;
+             transientIndex < roomSearchTransientEventIds.length;
+             transientIndex++)
+            transientIds[String(roomSearchTransientEventIds[transientIndex])] = true
+        for (var rowIndex = messageModel.count - 1; rowIndex >= 0; rowIndex--) {
+            var rowId = String(messageModel.get(rowIndex).eventId || "")
+            if (transientIds[rowId] === true)
+                messageModel.remove(rowIndex)
         }
+        roomSearchTransientEventIds = []
         roomSearchNavigatedEventId = ""
         roomSearchSessionActive = false
         roomSearchQuery = ""
@@ -866,22 +875,28 @@ Item {
         if (!eventId)
             return
 
-        if (roomSearchNavigatedEventId !== "" && roomSearchNavigatedEventId !== eventId) {
-            var oldTransientIndex = findRoomMessageIndex(roomSearchNavigatedEventId)
-            if (oldTransientIndex >= 0)
-                messageModel.remove(oldTransientIndex)
-            roomSearchNavigatedEventId = ""
-        }
-
         var messageIndex = findRoomMessageIndex(eventId)
         if (messageIndex < 0) {
             var row = roomSearchResultRows[eventId]
             if (!row)
                 return
-            // Search-only pages were fetched before the current timeline
-            // boundary, so a selected historical result belongs at the front.
-            var insertAt = 0
+
+            // Insert at the chronological position rather than index zero.
+            // Keep previously visited transient results until search closes:
+            // removing the old row on every match navigation shifts the entire
+            // virtualised model and causes large, avoidable scroll corrections.
+            var rowTimestamp = Number(row.timestampMs) || 0
+            var insertAt = messageModel.count
+            for (var insertIndex = 0; insertIndex < messageModel.count; insertIndex++) {
+                var existingTimestamp =
+                    Number(messageModel.get(insertIndex).timestampMs) || 0
+                if (existingTimestamp > rowTimestamp) {
+                    insertAt = insertIndex
+                    break
+                }
+            }
             messageModel.insert(insertAt, row)
+            roomSearchTransientEventIds.push(eventId)
             roomSearchNavigatedEventId = eventId
             requestRoomMessageRichContent(row)
             messageIndex = insertAt
@@ -889,7 +904,8 @@ Item {
 
         roomSearchCurrentIndex = safeIndex
         selectedMessageEventId = eventId
-        messageList.positionViewAtIndex(messageIndex, ListView.Center)
+        // Let ListView process the single model mutation before positioning.
+        // Do not issue a second competing positionViewAtIndex call.
         Qt.callLater(function() {
             if (root.selectedMessageEventId !== eventId)
                 return
@@ -2383,21 +2399,11 @@ Item {
 
                 var oldContentHeight = messageList.contentHeight
                 var oldContentY = messageList.contentY
-                var scrollSerialAtAnchor = root.userScrollSerial
-                var scrollAnchorEventId = ""
-                var scrollAnchorOffset = 0
-
-                for (var anchorIndex = 0; anchorIndex < messageModel.count; anchorIndex++) {
-                    var anchorDelegate = messageList.itemAtIndex(anchorIndex)
-                    if (!anchorDelegate)
-                        continue
-                    var anchorPosition = anchorDelegate.mapToItem(messageList.contentItem, 0, 0)
-                    if (anchorPosition.y + anchorDelegate.height <= oldContentY)
-                        continue
-                    scrollAnchorEventId = String(messageModel.get(anchorIndex).eventId || "")
-                    scrollAnchorOffset = anchorPosition.y - oldContentY
-                    break
-                }
+                var timelineAnchor = root.captureTimelineAnchor()
+                var scrollSerialAtAnchor = timelineAnchor
+                    ? timelineAnchor.scrollSerial : root.userScrollSerial
+                var scrollAnchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
+                var scrollAnchorOffset = timelineAnchor ? timelineAnchor.offset : 0
 
                 var isDeltaPage = result.is_delta === true
                 var seenEventIds = ({})
