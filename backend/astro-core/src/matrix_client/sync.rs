@@ -1211,8 +1211,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
             // expensive (quadratic work across a long room).
             let (before_items, _before_updates) = timeline.subscribe().await;
             let old_boundary_event_id = before_items.iter().find_map(|item| {
-                timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                    .and_then(|message| message.get("event_id").and_then(|id| id.as_str()).map(str::to_owned))
+                item.as_event()
+                    .and_then(|event| event.event_id().map(ToString::to_string))
             });
 
             let reached_start = timeline
@@ -1223,8 +1223,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
             let (items, _updates) = timeline.subscribe().await;
             let boundary_index = old_boundary_event_id.as_ref().and_then(|boundary| {
                 items.iter().position(|item| {
-                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                        .and_then(|message| message.get("event_id").and_then(|id| id.as_str()).map(str::to_owned))
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
                         .as_deref() == Some(boundary.as_str())
                 })
             });
