@@ -1109,12 +1109,16 @@ Item {
                         width: parent.width - x
                         height: Math.max(font.pixelSize * 1.5, contentHeight)
 
+                        // Keep Matrix rich-text markup stable while searching.
+                        // Rebuilding formatted messages from their plain body
+                        // changes wrapping and delegate heights across the list,
+                        // which makes a virtualised ListView visibly jump.
+                        // Plain-text messages can still be highlighted without
+                        // discarding their original formatting.
                         text: root.isEncrypted
                               ? "Encrypted message — unable to decrypt"
                               : (root.formattedBody
-                                 ? (root.searchHighlight.length > 0
-                                    ? root.highlightedFormattedBody()
-                                    : root.themedFormattedBody())
+                                 ? root.themedFormattedBody()
                                  : root.highlightedPlainBody())
 
                         color: root.isEncrypted
