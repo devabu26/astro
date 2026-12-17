@@ -3708,7 +3708,7 @@ Item {
                         header: Component {
                             Item {
                                 width: messageList.width
-                                height: messageHeaderColumn.implicitHeight
+                                height: messageHeaderColumn.implicitHeight + units.gu(1)
                                 Column {
                                     id: messageHeaderColumn
                                     width: parent.width
@@ -3902,6 +3902,26 @@ Item {
                         onMovementEnded: {
                             root.updateBottomState()
                             root.maybeLoadOlderMessages()
+                        }
+
+                        // Preserve the old blank-space tap behaviour without
+                        // putting a full-size MouseArea over virtualised rows.
+                        TapHandler {
+                            onTapped: {
+                                var index = messageList.indexAt(
+                                    point.position.x,
+                                    point.position.y + messageList.contentY
+                                )
+                                if (index >= 0)
+                                    return
+
+                                for (var i = 0; i < messageModel.count; i++) {
+                                    var delegate = messageList.itemAtIndex(i)
+                                    if (delegate)
+                                        delegate.clearMessageSelection()
+                                }
+                                messageComposer.dismissKeyboard()
+                            }
                         }
                     }
                     // =====================================
