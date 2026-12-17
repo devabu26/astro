@@ -2237,7 +2237,8 @@ Item {
                     }
                     if (searchPageRows.length > 0)
                         root.roomSearchHistoryPages.push(searchPageRows)
-                    root.hasMoreHistory = result.reached_start !== true
+                    root.hasMoreHistory = result.reached_start !== true &&
+                    result.pagination_stalled !== true
                     root.isLoadingOlder = false
                     root.continueRoomSearch(searchPageRows)
                     return
@@ -2273,7 +2274,8 @@ Item {
                     }
                     if (deferredRows.length > 0)
                         root.roomSearchHistoryPages.push(deferredRows)
-                    root.hasMoreHistory = result.reached_start !== true
+                    root.hasMoreHistory = result.reached_start !== true &&
+                    result.pagination_stalled !== true
                     root.isLoadingOlder = false
                     return
                 }
@@ -2391,7 +2393,8 @@ Item {
                     }
                 }
 
-                root.hasMoreHistory = result.reached_start !== true
+                root.hasMoreHistory = result.reached_start !== true &&
+                    result.pagination_stalled !== true
                 console.log("ASTRO: Inserted", insertedCount, "older messages for", roomId)
 
                 Qt.callLater(function() {
