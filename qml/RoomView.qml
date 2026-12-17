@@ -3873,15 +3873,18 @@ Item {
                             root.maybeLoadOlderMessages()
                         }
                         onHeightChanged: {
+                            // A viewport resize must not fight an active drag or
+                            // flick. The user may be deliberately reading history.
                             var shouldStayAtBottom = root.isAtBottom &&
+                                !messageList.moving &&
                                 !root.roomSearchScanning && !root.isLoadingOlder
                             Qt.callLater(function() {
                                 if (root.roomSearchScanning && root.roomSearchAnchorActive) {
                                     root.scheduleRoomSearchAnchorRestore()
                                 } else if (shouldStayAtBottom &&
+                                           !messageList.moving &&
                                            !root.roomSearchScanning && !root.isLoadingOlder) {
-                                    messageList.contentY = Math.max(0,
-                                        messageList.contentHeight - messageList.height)
+                                    messageList.positionViewAtEnd()
                                 }
                                 root.updateBottomState()
                             })
@@ -3891,14 +3894,16 @@ Item {
                             var wasAtBottom = oldHeight > 0 &&
                                 messageList.contentY >= Math.max(
                                     0, oldHeight - messageList.height
-                                ) - units.gu(5)
+                                ) - 1
                             root.previousMessageContentHeight = messageList.contentHeight
                             if (root.pendingInitialScroll && !root.isLoadingInitial) {
                                 Qt.callLater(function() { root.finishInitialScroll() })
                             } else if (wasAtBottom &&
+                                       !messageList.moving &&
                                        !root.roomSearchScanning && !root.isLoadingOlder) {
-                                messageList.contentY = Math.max(0,
-                                    messageList.contentHeight - messageList.height)
+                                // Only follow growth when the view was already at
+                                // the old end and the user is not actively scrolling.
+                                messageList.positionViewAtEnd()
                                 root.updateBottomState()
                             } else if (root.roomSearchScanning &&
                                        root.roomSearchAnchorActive) {
