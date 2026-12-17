@@ -962,12 +962,35 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 .await
                 .map_err(|error| format!("Could not build room timeline: {error}"))?;
 
-            // Keep a bounded recent window when opening a room. Older history
-            // is fetched on demand through paginate_room_timeline_json().
-            let reached_start = timeline
-                .paginate_backwards(60)
-                .await
-                .map_err(|error| format!("Could not load room history: {error}"))?;
+            // The SDK pagination limit counts raw timeline items, not only
+            // events Astro can render. State events and other unsupported item
+            // types are filtered by timeline_item_to_json(), so one page of 60
+            // SDK items can produce a much smaller visible timeline. Continue
+            // paging until we have 60 renderable rows or have reached the room's
+            // beginning.
+            let mut reached_start = false;
+            loop {
+                reached_start = timeline
+                    .paginate_backwards(60)
+                    .await
+                    .map_err(|error| format!("Could not load room history: {error}"))?;
+
+                let (items, _updates) = timeline.subscribe().await;
+                let renderable_count = items
+                    .iter()
+                    .filter_map(|item| {
+                        timeline_item_to_json(
+                            item.as_ref(),
+                            own_user_id.as_deref(),
+                            &receipt_profiles,
+                        )
+                    })
+                    .count();
+
+                if renderable_count >= 60 || reached_start {
+                    break;
+                }
+            }
 
             // Timeline sender profiles are not guaranteed to be available
             // until the room member list has been synchronised. Without this,
