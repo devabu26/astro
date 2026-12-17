@@ -1489,8 +1489,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
                         VectorDiff::Append { values }
                         | VectorDiff::Reset { values } => {
                             // Reset contains the current vector snapshot.
-                            // Upsert its events without deleting QML history:
-                            // that model may also contain older paginated items.
+                            // Apply its event updates and explicit redaction
+                            // tombstones without treating absent rows as deleted:
+                            // QML may also contain older paginated history.
                             for value in values.iter() {
                                 if let Some(mut update) = timeline_item_update_to_json(
                                     value.as_ref(),
