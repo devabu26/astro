@@ -96,6 +96,7 @@ Item {
             ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
 
     property string searchHighlight: ""
+    property bool searchResultSelected: false
     readonly property color mentionAccentColor: themeManager
         ? themeManager.values["chat.mention"]
         : "#A78BFA"
@@ -131,7 +132,8 @@ Item {
 
         while (position !== -1) {
             output += root.escapeMentionHtml(text.substring(cursor, position))
-            output += '<span style="background-color:#F5D76E; color:#202020;">' +
+            var highlightColor = root.searchResultSelected ? "#D6A52B" : "#F5D76E"
+            output += '<span style="background-color:' + highlightColor + '; color:#202020;">' +
                 root.escapeMentionHtml(text.substring(position, position + needle.length)) +
                 '</span>'
             cursor = position + needle.length
