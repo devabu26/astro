@@ -1229,9 +1229,10 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 })
             });
             let is_delta = boundary_index.is_some();
-            let new_items = boundary_index.map(|index| &items[..index]).unwrap_or(items.as_slice());
-            let messages: Vec<serde_json::Value> = new_items
+            let new_item_count = boundary_index.unwrap_or(items.len());
+            let messages: Vec<serde_json::Value> = items
                 .iter()
+                .take(new_item_count)
                 .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
 
