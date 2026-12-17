@@ -656,8 +656,11 @@ Item {
                 continue
 
             var delegate = messageList.itemAtIndex(i)
-            if (!delegate)
+            if (!delegate) {
+                messageList.positionViewAtIndex(i, ListView.Beginning)
+                Qt.callLater(root.restoreRoomSearchViewportAnchor)
                 return
+            }
 
             var position = delegate.mapToItem(messageList.contentItem, 0, 0)
             var maximumY = Math.max(
@@ -811,11 +814,11 @@ Item {
 
         var delegate = messageList.itemAtIndex(messageIndex)
         if (!delegate) {
-            // Repeater delegates may not exist until the next layout pass.
             roomSearchCurrentIndex = safeIndex
             selectedMessageEventId = eventId
+            messageList.positionViewAtIndex(messageIndex, ListView.Contain)
             Qt.callLater(function() {
-                root.scrollToRoomSearchResult(eventId, safeIndex)
+                root.selectRoomSearchResult(safeIndex)
             })
             return
         }
@@ -842,6 +845,7 @@ Item {
 
         var delegate = messageList.itemAtIndex(messageIndex)
         if (!delegate) {
+            messageList.positionViewAtIndex(messageIndex, ListView.Center)
             Qt.callLater(function() {
                 root.scrollToRoomSearchResult(eventId, resultIndex)
             })
@@ -989,8 +993,8 @@ Item {
 
             var delegate = messageList.itemAtIndex(i)
 
-            // Wait for the Repeater delegate to be laid out.
             if (!delegate) {
+                messageList.positionViewAtIndex(i, ListView.Center)
                 Qt.callLater(root.tryNavigateToPendingEvent)
                 return
             }
