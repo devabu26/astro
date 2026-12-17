@@ -2328,9 +2328,20 @@ Item {
                     }
                     if (searchPageRows.length > 0)
                         root.roomSearchHistoryPages.push(searchPageRows)
-                    root.hasMoreHistory = result.reached_start !== true &&
-                        result.pagination_stalled !== true
+                    root.hasMoreHistory = result.reached_start !== true
                     root.isLoadingOlder = false
+                    if (result.pagination_stalled === true) {
+                        // Do not immediately request the same stalled page in
+                        // an unbounded search loop. Leave normal pagination
+                        // available so the user can retry explicitly.
+                        root.roomSearchScanning = false
+                        root.roomSearchScannedEventIds = ({})
+                        root.roomSearchStatus = roomSearchResultCount +
+                            (roomSearchResultCount === 1
+                                ? " match · search paused (history page stalled)"
+                                : " matches · search paused (history page stalled)")
+                        return
+                    }
                     root.continueRoomSearch(searchPageRows)
                     return
                 }
@@ -2365,8 +2376,7 @@ Item {
                     }
                     if (deferredRows.length > 0)
                         root.roomSearchHistoryPages.push(deferredRows)
-                    root.hasMoreHistory = result.reached_start !== true &&
-                    result.pagination_stalled !== true
+                    root.hasMoreHistory = result.reached_start !== true
                     root.isLoadingOlder = false
                     return
                 }
@@ -2485,8 +2495,7 @@ Item {
                 }
 
                 root.receiptPresentationRevision++
-                root.hasMoreHistory = result.reached_start !== true &&
-                    result.pagination_stalled !== true
+                root.hasMoreHistory = result.reached_start !== true
                 console.log("ASTRO: Inserted", insertedCount, "older messages for", roomId)
 
                 Qt.callLater(function() {
