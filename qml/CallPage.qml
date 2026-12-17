@@ -1650,21 +1650,21 @@ Item {
                             asynchronous: true
                             cache: true
                             visible: false
-                            // Keep the call avatar grayscale in the
-                            // connected view as requested; the circular
-                            // alpha mask is applied separately below.
-                            layer.enabled: true
-                            layer.effect: Desaturate {
-                                desaturation: 1.0
-                            }
                         }
 
-                        // OpacityMask applies an actual alpha circle after
-                        // the source image (and optional grayscale layer) has
-                        // been rendered. Rectangle.clip alone is rectangular.
-                        OpacityMask {
+                        // Desaturate the source first, then apply the circular
+                        // alpha mask to the processed output. This keeps the
+                        // grayscale state independent from the shape mask.
+                        Desaturate {
+                            id: callPeerAvatarDesaturated
                             anchors.fill: parent
                             source: callPeerAvatarSource
+                            desaturation: root.remoteAnswered ? 0.0 : 1.0
+                        }
+
+                        OpacityMask {
+                            anchors.fill: parent
+                            source: callPeerAvatarDesaturated
                             maskSource: Rectangle {
                                 width: callPeerAvatarClip.width
                                 height: callPeerAvatarClip.height
