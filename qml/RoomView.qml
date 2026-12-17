@@ -512,6 +512,11 @@ Item {
     property var roomSearchScannedEventIds: ({})
     property bool roomSearchScanning: false
     property string roomSearchStatus: ""
+    // Keep the same visible message fixed while search prepends older pages
+    // and asynchronous media/layout work changes message heights.
+    property string roomSearchAnchorEventId: ""
+    property real roomSearchAnchorOffset: 0
+    property bool roomSearchAnchorActive: false
 
     function releaseTimelineForNavigation() {
         var inactiveRoomId = root.roomId
@@ -544,6 +549,59 @@ Item {
         roomSearchScannedEventIds = ({})
         roomSearchScanning = false
         roomSearchStatus = ""
+        roomSearchAnchorEventId = ""
+        roomSearchAnchorOffset = 0
+        roomSearchAnchorActive = false
+    }
+
+    function captureRoomSearchViewportAnchor() {
+        roomSearchAnchorEventId = ""
+        roomSearchAnchorOffset = 0
+
+        for (var i = 0; i < messageModel.count; i++) {
+            var delegate = messageRepeater.itemAt(i)
+            if (!delegate)
+                continue
+
+            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+            if (position.y + delegate.height <= messageList.contentY)
+                continue
+
+            roomSearchAnchorEventId = String(
+                messageModel.get(i).eventId || ""
+            )
+            roomSearchAnchorOffset = position.y - messageList.contentY
+            roomSearchAnchorActive = roomSearchAnchorEventId !== ""
+            return
+        }
+
+        roomSearchAnchorActive = false
+    }
+
+    function restoreRoomSearchViewportAnchor() {
+        if (!roomSearchScanning || !roomSearchAnchorActive ||
+                roomSearchAnchorEventId === "")
+            return
+
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") !==
+                    roomSearchAnchorEventId)
+                continue
+
+            var delegate = messageRepeater.itemAt(i)
+            if (!delegate)
+                return
+
+            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+            var maximumY = Math.max(
+                0, messageList.contentHeight - messageList.height
+            )
+            var desiredY = position.y - roomSearchAnchorOffset
+            messageList.contentY = Math.max(
+                0, Math.min(maximumY, desiredY)
+            )
+            return
+        }
     }
 
     function startRoomSearch(query) {
@@ -554,6 +612,8 @@ Item {
         roomSearchScannedEventIds = ({})
         selectedMessageEventId = ""
         roomSearchScanning = cleaned.length > 0
+        if (roomSearchScanning)
+            captureRoomSearchViewportAnchor()
 
         if (cleaned.length === 0) {
             roomSearchStatus = ""
@@ -610,6 +670,7 @@ Item {
         })
         roomSearchResults = matches
         roomSearchScanning = false
+        roomSearchAnchorActive = false
         roomSearchStatus = matches.length +
             (matches.length === 1 ? " match found" : " matches found")
         if (matches.length > 0)
@@ -1419,6 +1480,9 @@ Item {
             return
 
         if (!root.hasMoreHistory || messageModel.count === 0)
+            return
+
+        if (root.roomSearchScanning)
             return
 
         if (messageList.contentY <= units.gu(6)) {
@@ -3324,9 +3388,12 @@ Item {
                                 !root.isLoadingOlder
 
                             Qt.callLater(function() {
-                                if (shouldStayAtBottom &&
-                                    !root.roomSearchScanning &&
-                                    !root.isLoadingOlder) {
+                                if (root.roomSearchScanning &&
+                                    root.roomSearchAnchorActive) {
+                                    root.restoreRoomSearchViewportAnchor()
+                                } else if (shouldStayAtBottom &&
+                                           !root.roomSearchScanning &&
+                                           !root.isLoadingOlder) {
                                     messageList.contentY = Math.max(
                                         0,
                                         messageList.contentHeight -
@@ -3375,11 +3442,16 @@ Item {
                                         messageList.height
                                 )
                                 root.updateBottomState()
+                            } else if (root.roomSearchScanning &&
+                                       root.roomSearchAnchorActive) {
+                                // Re-apply the persistent search anchor after
+                                // every content-height change, including late
+                                // image/video sizing after a page was inserted.
+                                Qt.callLater(function() {
+                                    root.restoreRoomSearchViewportAnchor()
+                                    root.updateBottomState()
+                                })
                             } else {
-                                // During history search/pagination, let the
-                                // event-ID anchor in the older-page handler
-                                // preserve the viewport instead of following
-                                // transient content-height changes.
                                 root.updateBottomState()
                             }
                         }
