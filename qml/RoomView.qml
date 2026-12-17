@@ -1498,6 +1498,30 @@ Item {
         })
     }
 
+    // Capture the first genuinely visible message before a batch mutates the
+    // model. This protects the reader's viewport when decryption or live
+    // timeline updates insert an older event ahead of the current position.
+    function captureTimelineAnchor() {
+        for (var i = 0; i < messageModel.count; i++) {
+            var delegate = messageList.itemAtIndex(i)
+            if (!delegate)
+                continue
+            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+            if (position.y + delegate.height <= messageList.contentY ||
+                    position.y >= messageList.contentY + messageList.height)
+                continue
+            var eventId = String(messageModel.get(i).eventId || "")
+            if (eventId === "")
+                continue
+            return {
+                eventId: eventId,
+                offset: position.y - messageList.contentY,
+                scrollSerial: root.userScrollSerial
+            }
+        }
+        return null
+    }
+
     function updateBottomState() {
         var bottomPosition = Math.max(
             0,
@@ -2385,6 +2409,10 @@ Item {
             try {
                 var result = JSON.parse(json)
                 var updates = result.updates || []
+                // Keep a stable visible row across the complete live-update
+                // batch. Some updates are decrypted historical events and are
+                // inserted before the viewport rather than at the newest end.
+                var liveTimelineAnchor = root.captureTimelineAnchor()
 
                 // Only follow incoming messages automatically
                 // when the user was already at the bottom.
@@ -2661,6 +2689,20 @@ Item {
                         if (root.roomId === updatedRoomId)
                             root.scrollToBottom()
                     })
+                } else if (liveTimelineAnchor) {
+                    // Restore after ListView has processed the whole model
+                    // batch, not once per inserted event. A user gesture that
+                    // starts meanwhile always takes precedence.
+                    (function(anchor) {
+                        Qt.callLater(function() {
+                            if (root.roomId === roomId &&
+                                    root.userScrollSerial === anchor.scrollSerial) {
+                                root.restoreTimelineAnchor(
+                                    anchor.eventId, anchor.offset, anchor.scrollSerial
+                                )
+                            }
+                        })
+                    })(liveTimelineAnchor)
                 }
 
             } catch (parseError) {
