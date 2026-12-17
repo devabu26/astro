@@ -79,6 +79,11 @@ QVariantMap defaultThemeValues()
         {"chat.composer_text", "#F4F6F8"},
         {"chat.link", "#A78BFA"},
         {"chat.mention", "#D96B75"},
+        {"chat.username_colours", QVariantList{
+            QStringLiteral("#A78BFA"), QStringLiteral("#55B8E8"),
+            QStringLiteral("#70D69B"), QStringLiteral("#E5AE55"),
+            QStringLiteral("#E58B91"), QStringLiteral("#83D9A5")
+        }},
         {"chat.reply_background", "#223342"},
         {"chat.quote_background", "#223342"},
         {"chat.code_background", "#101820"},
@@ -804,6 +809,32 @@ bool ThemeManager::loadTheme(const QUrl &url)
         // every supported setting starts with a built-in fallback value.
         if (!candidate.contains(fullKey))
             continue;
+
+        if (fullKey == QStringLiteral("chat.username_colours")) {
+            QString listText = raw;
+            if (listText.startsWith('[') && listText.endsWith(']'))
+                listText = listText.mid(1, listText.length() - 2).trimmed();
+
+            const QStringList entries = listText.split(
+                QRegularExpression(QStringLiteral("[,;]")),
+                Qt::SkipEmptyParts
+            );
+            QVariantList colours;
+            bool valid = !entries.isEmpty() && entries.size() <= 32;
+            for (const QString &entry : entries) {
+                const QString colour = entry.trimmed();
+                if (!colourPattern.match(colour).hasMatch()) {
+                    valid = false;
+                    break;
+                }
+                const QString normalised = colour.toUpper();
+                if (!colours.contains(normalised))
+                    colours.append(normalised);
+            }
+            if (valid && !colours.isEmpty())
+                candidate.insert(fullKey, colours);
+            continue;
+        }
 
         if (isColourKey(fullKey)) {
             if (colourPattern.match(raw).hasMatch()) {
