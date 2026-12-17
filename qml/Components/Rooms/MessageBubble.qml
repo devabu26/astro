@@ -66,7 +66,8 @@ Item {
     }
     readonly property var linkPreviewUrls:
         root.isEncrypted || !root.mediaPreferences ||
-        !root.mediaPreferences.linkPreviewsEnabled
+        !root.mediaPreferences.linkPreviewsEnabled ||
+        root.isImage || root.isVideo || root.isSticker
             ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
 
     property string searchHighlight: ""
