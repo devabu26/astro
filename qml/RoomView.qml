@@ -496,6 +496,7 @@ Item {
     // Timeline loading state.
     property bool isLoadingInitial: roomId !== ""
     property bool isLoadingOlder: false
+    property var pendingOlderTimelineRequestId: null
     property bool hasMoreHistory: true
     property bool pendingInitialScroll: false
     property int pendingInitialScrollSerial: 0
@@ -967,7 +968,7 @@ Item {
                     !root.backend || root.roomId === "")
                 return
             root.isLoadingOlder = true
-            root.backend.requestOlderRoomTimeline(root.roomId)
+            root.pendingOlderTimelineRequestId = root.backend.requestOlderRoomTimeline(root.roomId)
         }
     }
 
@@ -2430,8 +2431,10 @@ Item {
         // =====================================
 
         onMatrixOlderTimelineRetrieved: {
-            if (roomId !== root.roomId || !root.conversationActive || root.isLoadingInitial)
+            if (roomId !== root.roomId || !root.conversationActive || root.isLoadingInitial ||
+                    requestId !== root.pendingOlderTimelineRequestId)
                 return
+            root.pendingOlderTimelineRequestId = null
 
             if (error !== "") {
                 root.isLoadingOlder = false
