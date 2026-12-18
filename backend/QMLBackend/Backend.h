@@ -174,7 +174,7 @@ public:
     Q_INVOKABLE bool roomNotificationsMuted(const QString &roomId) const;
     Q_INVOKABLE void setRoomNotificationsMuted(const QString &roomId, bool muted);
     Q_INVOKABLE bool copyTextToClipboard(const QString &text);
-    Q_INVOKABLE void requestOlderRoomTimeline(const QString &roomId);
+    Q_INVOKABLE quint64 requestOlderRoomTimeline(const QString &roomId);
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
     Q_INVOKABLE bool roomSendsReadReceipts(const QString &roomId) const;
     Q_INVOKABLE bool setRoomSendReadReceipts(const QString &roomId, bool enabled);
