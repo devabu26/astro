@@ -4527,7 +4527,8 @@ Item {
                             if (messageList.dragging) {
                                 // A fresh user drag may request one new page;
                                 // content changes during this drag cannot retrigger it.
-                                root.olderPaginationConsumedThisGesture = false
+                                if (!root.isLoadingOlder)
+                                    root.olderPaginationConsumedThisGesture = false
                                 root.timelineAnchorRestoreSerial++
                                 root.timelineAnchorRestorePending = false
                                 // Invalidate deferred history-anchor restores
