@@ -526,18 +526,22 @@ quint64 Backend::requestOlderRoomTimeline(const QString &roomId)
     m_timelineRequestIds.insert(roomId, requestId);
 
     if (!m_storageReady) {
-        emit matrixOlderTimelineRetrieved(
-            roomId, requestId, QString(),
-            QStringLiteral("Encrypted storage is not open")
-        );
+        QTimer::singleShot(0, this, [this, roomId, requestId]() {
+            emit matrixOlderTimelineRetrieved(
+                roomId, requestId, QString(),
+                QStringLiteral("Encrypted storage is not open")
+            );
+        });
         return requestId;
     }
 
     if (roomId.isEmpty()) {
-        emit matrixOlderTimelineRetrieved(
-            roomId, requestId, QString(),
-            QStringLiteral("Room ID is empty")
-        );
+        QTimer::singleShot(0, this, [this, roomId, requestId]() {
+            emit matrixOlderTimelineRetrieved(
+                roomId, requestId, QString(),
+                QStringLiteral("Room ID is empty")
+            );
+        });
         return requestId;
     }
 
