@@ -1190,9 +1190,19 @@ Item {
                             var horizontalSwipe =
                                 Math.abs(dx) > units.gu(0.35) &&
                                 Math.abs(dx) > Math.abs(dy) * 1.05
+                            var verticalScroll =
+                                Math.abs(dy) > units.gu(0.35) &&
+                                Math.abs(dy) > Math.abs(dx) * 1.05
 
-                            if (horizontalSwipe)
+                            if (horizontalSwipe) {
+                                // Claim only deliberate horizontal swipes. The
+                                // parent room ListView must retain vertical
+                                // gestures so scrolling works over message text.
+                                gesture.grab()
                                 root.touchSwipeHandled = true
+                            } else if (verticalScroll) {
+                                gesture.ungrab()
+                            }
 
                             if (root.touchSwipeHandled) {
                                 var movingOpposite =
