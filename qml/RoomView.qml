@@ -673,7 +673,8 @@ Item {
 
     function restoreTimelineAnchorAttempt(eventId, viewportOffset,
                                           expectedScrollSerial,
-                                          restoreSerial, attempt) {
+                                          restoreSerial, attempt,
+                                          fallbackContentY, fallbackContentHeight) {
         if (restoreSerial !== root.timelineAnchorRestoreSerial ||
                 (expectedScrollSerial !== undefined &&
                  expectedScrollSerial !== root.userScrollSerial)) {
@@ -688,18 +689,35 @@ Item {
                 break
             }
         }
-        if (index < 0 || attempt >= 6) {
+        if (index < 0 || attempt >= 8) {
+            // Wait for ListView to finish reconciling inserted rows before
+            // applying the height-based fallback. A newer user gesture always
+            // wins over this deferred correction.
+            if (fallbackContentY !== undefined &&
+                    expectedScrollSerial === root.userScrollSerial) {
+                var settledHeightDelta =
+                    messageList.contentHeight - fallbackContentHeight
+                messageList.contentY = Math.max(
+                    0, fallbackContentY + settledHeightDelta
+                )
+            }
             root.timelineAnchorRestorePending = false
             return false
         }
 
         var delegate = messageList.itemAtIndex(index)
         if (!delegate) {
-            // Never reposition the ListView just to instantiate an anchor
-            // delegate. positionViewAtIndex() visibly jumps the viewport and
-            // can fight a touch scroll that began after the restore was queued.
-            root.timelineAnchorRestorePending = false
-            return false
+            // The visible anchor may briefly have no delegate while ListView
+            // reconciles the newly inserted model rows. Retry after layout;
+            // never reposition the ListView to instantiate it.
+            Qt.callLater(function() {
+                root.restoreTimelineAnchorAttempt(
+                    eventId, viewportOffset, expectedScrollSerial,
+                    restoreSerial, attempt + 1,
+                    fallbackContentY, fallbackContentHeight
+                )
+            })
+            return true
         }
 
         var position = delegate.mapToItem(messageList.contentItem, 0, 0)
@@ -713,7 +731,8 @@ Item {
         return true
     }
 
-    function restoreTimelineAnchor(eventId, viewportOffset, expectedScrollSerial) {
+    function restoreTimelineAnchor(eventId, viewportOffset, expectedScrollSerial,
+                                   fallbackContentY, fallbackContentHeight) {
         if (!eventId ||
                 (expectedScrollSerial !== undefined &&
                  expectedScrollSerial !== root.userScrollSerial))
@@ -724,7 +743,7 @@ Item {
         root.timelineAnchorRestorePending = true
         return root.restoreTimelineAnchorAttempt(
             eventId, viewportOffset, expectedScrollSerial,
-            restoreSerial, 0
+            restoreSerial, 0, fallbackContentY, fallbackContentHeight
         )
     }
 
@@ -2661,12 +2680,20 @@ Item {
                         if (root.roomId !== roomId)
                             return
                         if (root.userScrollSerial === scrollSerialAtAnchor) {
-                            var restoredAnchor = root.restoreTimelineAnchor(
-                                scrollAnchorEventId, scrollAnchorOffset, scrollSerialAtAnchor
-                            )
-                            if (!restoredAnchor) {
-                                var heightDifference = messageList.contentHeight - oldContentHeight
-                                messageList.contentY = Math.max(0, oldContentY + heightDifference)
+                            if (scrollAnchorEventId !== "") {
+                                // Restore after ListView has reconciled the
+                                // inserted delegates; the deferred fallback
+                                // uses the settled content-height delta.
+                                root.restoreTimelineAnchor(
+                                    scrollAnchorEventId, scrollAnchorOffset,
+                                    scrollSerialAtAnchor, oldContentY, oldContentHeight
+                                )
+                            } else {
+                                var settledHeightDifference =
+                                    messageList.contentHeight - oldContentHeight
+                                messageList.contentY = Math.max(
+                                    0, oldContentY + settledHeightDifference
+                                )
                             }
                         }
                         root.updateBottomState()
@@ -4467,18 +4494,10 @@ Item {
                             root.previousObservedContentY = currentContentY
                             root.updateBottomState()
 
-                            // Request history as soon as an intentional
-                            // upward gesture reaches the edge. Waiting only
-                            // for onMovementEnded can miss the edge on touch
-                            // devices when the drag/flick ends just before
-                            // the ListView reports its final clamped position.
-                            if (userDrivenScroll &&
-                                    root.userScrolledTowardHistory &&
-                                    currentContentY <= units.gu(6) &&
-                                    !root.isLoadingOlder) {
-                                root.userScrolledTowardHistory = false
-                                root.maybeLoadOlderMessages(true)
-                            }
+                            // Pagination is deferred until onMovementEnded.
+                            // Starting a request mid-drag changes the model
+                            // under the finger and can make ListView restore
+                            // an earlier content position.
                         }
                         onHeightChanged: {
                             // A viewport resize must not fight an active drag or
