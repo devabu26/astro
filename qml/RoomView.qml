@@ -695,14 +695,11 @@ Item {
 
         var delegate = messageList.itemAtIndex(index)
         if (!delegate) {
-            messageList.positionViewAtIndex(index, ListView.Beginning)
-            Qt.callLater(function() {
-                root.restoreTimelineAnchorAttempt(
-                    eventId, viewportOffset, expectedScrollSerial,
-                    restoreSerial, attempt + 1
-                )
-            })
-            return true
+            // Never reposition the ListView just to instantiate an anchor
+            // delegate. positionViewAtIndex() visibly jumps the viewport and
+            // can fight a touch scroll that began after the restore was queued.
+            root.timelineAnchorRestorePending = false
+            return false
         }
 
         var position = delegate.mapToItem(messageList.contentItem, 0, 0)
