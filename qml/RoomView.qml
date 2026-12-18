@@ -1040,6 +1040,7 @@ Item {
         }
 
         roomSearchCurrentIndex = safeIndex
+        selectedMessageEventId = eventId
         // Search navigation owns the viewport until the user closes search.
         // Do not let live timeline growth or deferred layout changes restore
         // the normal "follow newest messages" behaviour.
