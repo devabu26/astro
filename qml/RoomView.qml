@@ -678,7 +678,10 @@ Item {
         if (restoreSerial !== root.timelineAnchorRestoreSerial ||
                 (expectedScrollSerial !== undefined &&
                  expectedScrollSerial !== root.userScrollSerial)) {
-            root.timelineAnchorRestorePending = false
+            // An obsolete retry must never clear the pending flag belonging
+            // to a newer anchor restoration.
+            if (restoreSerial === root.timelineAnchorRestoreSerial)
+                root.timelineAnchorRestorePending = false
             return false
         }
 
