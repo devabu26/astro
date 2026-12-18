@@ -1363,8 +1363,12 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     .and_then(|event| event.event_id().map(ToString::to_string))
             });
 
+            // Keep UI-facing history pages deliberately small. Each page is
+            // converted to JSON and materialised by QML, so large SDK pages
+            // create noticeable main-thread work even though pagination itself
+            // runs on the storage worker.
             let mut sdk_reached_start = timeline
-                .paginate_backwards(20)
+                .paginate_backwards(8)
                 .await
                 .map_err(|error| format!("Could not load older room history: {error}"))?;
 
@@ -1385,7 +1389,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
             if !sdk_reached_start && !made_progress {
                 tokio::task::yield_now().await;
                 sdk_reached_start = timeline
-                    .paginate_backwards(20)
+                    .paginate_backwards(8)
                     .await
                     .map_err(|error| format!("Could not continue loading older room history: {error}"))?;
                 let (retry_items, _retry_updates) = timeline.subscribe().await;
