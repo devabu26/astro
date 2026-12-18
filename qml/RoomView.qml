@@ -1041,6 +1041,10 @@ Item {
 
         roomSearchCurrentIndex = safeIndex
         selectedMessageEventId = eventId
+        // Search navigation owns the viewport until the user closes search.
+        // Do not let live timeline growth or deferred layout changes restore
+        // the normal "follow newest messages" behaviour.
+        followLatestMessages = false
         // The temporary row is inserted at the historical boundary. Wait for
         // ListView to process the mutation, then position exactly once.
         Qt.callLater(function() {
@@ -1056,8 +1060,10 @@ Item {
         if (roomSearchCurrentIndex !== resultIndex || roomSearchResultAt(resultIndex) !== eventId)
             return
         var messageIndex = findRoomMessageIndex(eventId)
-        if (messageIndex >= 0)
+        if (messageIndex >= 0) {
+            followLatestMessages = false
             messageList.positionViewAtIndex(messageIndex, ListView.Center)
+        }
     }
 
     function moveRoomSearchResult(direction) {
@@ -4506,6 +4512,7 @@ Item {
                             // A viewport resize must not fight an active drag or
                             // flick. The user may be deliberately reading history.
                             var shouldStayAtBottom = root.followLatestMessages &&
+                                !root.roomSearchSessionActive &&
                                 root.isAtBottom && !messageList.moving &&
                                 !root.roomSearchScanning && !root.isLoadingOlder
                             var scrollSerialAtSchedule = root.userScrollSerial
@@ -4513,6 +4520,7 @@ Item {
                                 if (shouldStayAtBottom &&
                                            root.userScrollSerial === scrollSerialAtSchedule &&
                                            root.followLatestMessages &&
+                                           !root.roomSearchSessionActive &&
                                            !messageList.moving &&
                                            !root.roomSearchScanning && !root.isLoadingOlder) {
                                     messageList.positionViewAtEnd()
@@ -4523,6 +4531,7 @@ Item {
                         onContentHeightChanged: {
                             var oldHeight = root.previousMessageContentHeight
                             var wasAtBottom = root.followLatestMessages &&
+                                !root.roomSearchSessionActive &&
                                 oldHeight > 0 &&
                                 messageList.contentHeight > oldHeight &&
                                 messageList.contentY >= Math.max(
@@ -4561,7 +4570,8 @@ Item {
                         onMovementEnded: {
                             root.previousObservedContentY = messageList.contentY
                             root.updateBottomState()
-                            if (root.isAtBottom &&
+                            if (!root.roomSearchSessionActive &&
+                                    root.isAtBottom &&
                                     messageList.contentY >= Math.max(
                                         0, messageList.contentHeight - messageList.height
                                     ) - 1) {
