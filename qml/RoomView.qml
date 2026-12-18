@@ -1259,7 +1259,8 @@ Item {
             root.pendingTargetEventId
         )
 
-        root.backend.requestOlderRoomTimeline(root.roomId)
+        root.pendingOlderTimelineRequestId =
+            root.backend.requestOlderRoomTimeline(root.roomId)
     }
 
     onTargetRequestSerialChanged: {
@@ -1896,6 +1897,7 @@ Item {
                 root.roomId
             )
 
+            root.pendingOlderTimelineRequestId =
             root.backend.requestOlderRoomTimeline(root.roomId)
         }
     }
