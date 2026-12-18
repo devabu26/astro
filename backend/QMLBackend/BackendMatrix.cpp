@@ -389,7 +389,7 @@ void Backend::requestRoomTimeline(const QString &roomId)
             roomId, requestId, QString(),
             QStringLiteral("Encrypted storage is not open")
         );
-        return requestId;
+        return;
     }
 
     if (roomId.isEmpty()) {
