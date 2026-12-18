@@ -530,7 +530,7 @@ quint64 Backend::requestOlderRoomTimeline(const QString &roomId)
             roomId, requestId, QString(),
             QStringLiteral("Encrypted storage is not open")
         );
-        return;
+        return requestId;
     }
 
     if (roomId.isEmpty()) {
