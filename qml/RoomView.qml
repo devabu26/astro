@@ -650,8 +650,6 @@ Item {
         roomSearchTransientEventIds = []
         roomSearchNavigatedEventId = ""
         roomSearchSessionActive = false
-        // Release ListView's search-result anchor before removing transient rows.
-        messageList.currentIndex = -1
         roomSearchQuery = ""
         roomSearchMatchIds = []
         roomSearchResultDiscoveryIndices = ({})
@@ -1042,8 +1040,6 @@ Item {
         }
 
         roomSearchCurrentIndex = safeIndex
-        selectedMessageEventId = eventId
-        messageList.currentIndex = messageIndex
         // Search navigation owns the viewport until the user closes search.
         // Do not let live timeline growth or deferred layout changes restore
         // the normal "follow newest messages" behaviour.
@@ -1065,7 +1061,6 @@ Item {
         var messageIndex = findRoomMessageIndex(eventId)
         if (messageIndex >= 0) {
             followLatestMessages = false
-            messageList.currentIndex = messageIndex
             messageList.positionViewAtIndex(messageIndex, ListView.Center)
         }
     }
