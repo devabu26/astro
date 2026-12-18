@@ -498,6 +498,7 @@ Item {
     property bool isLoadingOlder: false
     property bool hasMoreHistory: true
     property bool pendingInitialScroll: false
+    property int pendingInitialScrollSerial: 0
     property bool roomMenuVisible: false
     property bool leavingRoom: false
     property bool leaveConfirmationVisible: false
@@ -1782,11 +1783,24 @@ Item {
         if (root.isLoadingInitial)
             return
 
+        // Initial layout must not override a scroll gesture made after this
+        // room's timeline was requested. This can happen when the first batch
+        // has rendered but delegate sizing is still settling.
+        var userMovedDuringInitialLoad =
+            root.userScrollSerial !== root.pendingInitialScrollSerial
+
+        root.pendingInitialScroll = false
+        if (userMovedDuringInitialLoad) {
+            root.followLatestMessages = false
+            root.previousObservedContentY = messageList.contentY
+            root.updateBottomState()
+            return
+        }
+
         root.followLatestMessages = true
         messageList.positionViewAtEnd()
         root.previousObservedContentY = messageList.contentY
 
-        root.pendingInitialScroll = false
         root.updateBottomState()
 
         console.log(
@@ -2277,6 +2291,7 @@ Item {
 
                 // Keep the initial-loading state active until
                 // the message layout is ready for scrolling.
+                root.pendingInitialScrollSerial = root.userScrollSerial
                 root.pendingInitialScroll = true
 
                 for (var i = 0; i < messages.length; i++) {
