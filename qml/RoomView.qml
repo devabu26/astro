@@ -499,6 +499,9 @@ Item {
     property bool hasMoreHistory: true
     property bool pendingInitialScroll: false
     property int pendingInitialScrollSerial: 0
+    // Invalidates deferred anchor restores when a newer restore or user scroll takes over.
+    property int timelineAnchorRestoreSerial: 0
+    property bool timelineAnchorRestorePending: false
     property bool roomMenuVisible: false
     property bool leavingRoom: false
     property bool leaveConfirmationVisible: false
@@ -666,41 +669,64 @@ Item {
         roomSearchStatus = ""
     }
 
+    function restoreTimelineAnchorAttempt(eventId, viewportOffset,
+                                          expectedScrollSerial,
+                                          restoreSerial, attempt) {
+        if (restoreSerial !== root.timelineAnchorRestoreSerial ||
+                (expectedScrollSerial !== undefined &&
+                 expectedScrollSerial !== root.userScrollSerial)) {
+            root.timelineAnchorRestorePending = false
+            return false
+        }
+
+        var index = -1
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") === eventId) {
+                index = i
+                break
+            }
+        }
+        if (index < 0 || attempt >= 6) {
+            root.timelineAnchorRestorePending = false
+            return false
+        }
+
+        var delegate = messageList.itemAtIndex(index)
+        if (!delegate) {
+            messageList.positionViewAtIndex(index, ListView.Beginning)
+            Qt.callLater(function() {
+                root.restoreTimelineAnchorAttempt(
+                    eventId, viewportOffset, expectedScrollSerial,
+                    restoreSerial, attempt + 1
+                )
+            })
+            return true
+        }
+
+        var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+        var maximumY = Math.max(
+            0, messageList.contentHeight - messageList.height
+        )
+        messageList.contentY = Math.max(
+            0, Math.min(maximumY, position.y - viewportOffset)
+        )
+        root.timelineAnchorRestorePending = false
+        return true
+    }
+
     function restoreTimelineAnchor(eventId, viewportOffset, expectedScrollSerial) {
         if (!eventId ||
                 (expectedScrollSerial !== undefined &&
                  expectedScrollSerial !== root.userScrollSerial))
             return false
 
-        for (var i = 0; i < messageModel.count; i++) {
-            if (String(messageModel.get(i).eventId || "") !== eventId)
-                continue
-
-            var delegate = messageList.itemAtIndex(i)
-            if (!delegate) {
-                messageList.positionViewAtIndex(i, ListView.Beginning)
-                Qt.callLater(function() {
-                    if (expectedScrollSerial !== undefined &&
-                            expectedScrollSerial !== root.userScrollSerial)
-                        return
-                    root.restoreTimelineAnchor(
-                        eventId, viewportOffset, expectedScrollSerial
-                    )
-                })
-                return true
-            }
-
-            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
-            var maximumY = Math.max(
-                0, messageList.contentHeight - messageList.height
-            )
-            messageList.contentY = Math.max(
-                0, Math.min(maximumY, position.y - viewportOffset)
-            )
-            return true
-        }
-
-        return false
+        root.timelineAnchorRestoreSerial++
+        var restoreSerial = root.timelineAnchorRestoreSerial
+        root.timelineAnchorRestorePending = true
+        return root.restoreTimelineAnchorAttempt(
+            eventId, viewportOffset, expectedScrollSerial,
+            restoreSerial, 0
+        )
     }
 
     function roomMessageRowFromEvent(message) {
@@ -3921,6 +3947,14 @@ Item {
                                                 root.isAtBottom)
                                             return
 
+                                        // A direct anchor restore owns viewport
+                                        // positioning until its target delegate
+                                        // has been measured. Avoid applying a
+                                        // second, competing height correction.
+                                        if (root.timelineAnchorRestorePending ||
+                                                messageList.moving)
+                                            return
+
                                         // Only rows wholly above the viewport can
                                         // move the visible content when they
                                         // change height. A partially visible row
@@ -4332,6 +4366,19 @@ Item {
                         // user's scroll position without retaining full history.
                         cacheBuffer: height
 
+                        // Wheel/trackpad input does not reliably set
+                        // Flickable.dragging or flicking. Invalidate deferred
+                        // viewport restores as soon as a wheel gesture arrives.
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: {
+                                root.userScrollSerial++
+                                root.followLatestMessages = false
+                                root.timelineAnchorRestoreSerial++
+                                root.timelineAnchorRestorePending = false
+                            }
+                        }
+
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
                             id: messageListScrollBar
                             policy: (root.desktopBuild || root.wideLayout)
@@ -4376,6 +4423,8 @@ Item {
                                     Math.abs(currentContentY -
                                              root.previousObservedContentY) > 0.5) {
                                 root.userScrollSerial++
+                                root.timelineAnchorRestoreSerial++
+                                root.timelineAnchorRestorePending = false
 
                                 // Only an explicit gesture completion at the
                                 // actual bottom may re-enable auto-follow.
@@ -4448,6 +4497,8 @@ Item {
                         }
                         onDraggingChanged: {
                             if (messageList.dragging) {
+                                root.timelineAnchorRestoreSerial++
+                                root.timelineAnchorRestorePending = false
                                 // Invalidate deferred history-anchor restores
                                 // as soon as the user's finger takes control,
                                 // before asynchronous delegate sizing can move
