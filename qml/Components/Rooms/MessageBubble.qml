@@ -145,12 +145,14 @@ Item {
     }
 
     function highlightedPlainBody() {
-        return root.highlightedSearchText(root.body).replace(/\n/g, "<br/>")
+        return root.applyThemeFontToHtml(
+            root.highlightedSearchText(root.body).replace(/\n/g, "<br/>")
+        )
     }
 
     function applyThemeFontToHtml(value) {
         var html = String(value || "")
-        var family = String(root.themeFontFamily || "Ubuntu")
+        var family = String(root.emojiMessageFontFamily() || root.themeFontFamily || "Ubuntu")
             .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
             .replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
@@ -1116,7 +1118,9 @@ Item {
                         // changes wrapping and delegate heights across the list,
                         // which makes a virtualised ListView visibly jump.
                         // Plain-text messages can still be highlighted without
-                        // discarding their original formatting.
+                        // discarding their original formatting. Both plain and Matrix
+                        // rich-text bodies are wrapped with the active theme font
+                        // because QTextDocument may ignore TextEdit.font.family.
                         text: root.isEncrypted
                               ? "Encrypted message — unable to decrypt"
                               : (root.formattedBody
