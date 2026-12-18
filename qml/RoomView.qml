@@ -550,6 +550,7 @@ Item {
         root.reactionPickerVisible = false
         root.reactionPickerEventId = ""
         root.isLoadingOlder = false
+        root.pendingOlderTimelineRequestId = null
         root.isLoadingInitial = false
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
@@ -2201,6 +2202,9 @@ Item {
     }
 
     onRoomIdChanged: {
+        root.pendingOlderTimelineRequestId = null
+        root.timelineAnchorRestoreSerial++
+        root.timelineAnchorRestorePending = false
         root.userScrolledTowardHistory = false
         var previousTimelineRoomId = root.timelineRoomId
         if (previousTimelineRoomId !== "" && previousTimelineRoomId !== root.roomId
