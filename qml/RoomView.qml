@@ -1062,6 +1062,8 @@ Item {
     // Normal history pagination must be caused by a deliberate upward gesture.
     // Content growth or anchor restoration at y=0 must not drain the whole room.
     property bool userScrolledTowardHistory: false
+    // Prevent a single drag/flick from cascading through multiple history pages.
+    property bool olderPaginationConsumedThisGesture: false
     property real previousObservedContentY: 0
     property int userScrollSerial: 0
     property real previousMessageContentHeight: 0
@@ -1875,6 +1877,9 @@ Item {
         if (root.isLoadingOlder)
             return
 
+        if (force !== true && root.olderPaginationConsumedThisGesture)
+            return
+
         if ((!root.hasMoreHistory && root.roomSearchHistoryCache.length === 0 && root.roomSearchHistoryPages.length === 0) ||
             messageModel.count === 0)
             return
@@ -1891,6 +1896,8 @@ Item {
                 return
             }
             root.isLoadingOlder = true
+            if (force !== true)
+                root.olderPaginationConsumedThisGesture = true
 
             console.log(
                 "ASTRO: Requesting older messages for",
@@ -4518,6 +4525,9 @@ Item {
                         }
                         onDraggingChanged: {
                             if (messageList.dragging) {
+                                // A fresh user drag may request one new page;
+                                // content changes during this drag cannot retrigger it.
+                                root.olderPaginationConsumedThisGesture = false
                                 root.timelineAnchorRestoreSerial++
                                 root.timelineAnchorRestorePending = false
                                 // Invalidate deferred history-anchor restores
