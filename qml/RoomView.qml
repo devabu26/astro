@@ -953,6 +953,12 @@ Item {
     }
 
     Timer {
+        id: olderPaginationCooldownTimer
+        interval: 350
+        repeat: false
+    }
+
+    Timer {
         id: roomSearchWorkTimer
         interval: 16
         repeat: false
@@ -961,7 +967,7 @@ Item {
 
     Timer {
         id: roomSearchNextPageTimer
-        interval: 120
+        interval: 250
         repeat: false
         onTriggered: {
             if (!root.roomSearchScanning || !root.roomSearchSessionActive ||
@@ -1851,6 +1857,11 @@ Item {
         if (userInitiated !== true)
             return
 
+        // Give the view a short settling window between automatic history
+        // pages. Explicit button presses remain immediate.
+        if (force !== true && olderPaginationCooldownTimer.running)
+            return
+
         if (!root.backend)
             return
 
@@ -2639,6 +2650,7 @@ Item {
                     if (root.roomId !== roomId)
                         return
                     root.isLoadingOlder = false
+                    olderPaginationCooldownTimer.start()
                     Qt.callLater(function() {
                         if (root.roomId !== roomId)
                             return
