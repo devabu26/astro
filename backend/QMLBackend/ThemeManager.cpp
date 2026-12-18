@@ -13,9 +13,54 @@
 #include <QUrl>
 #include <QDate>
 #include <QFont>
+#include <QFontDatabase>
 #include <QGuiApplication>
 
 namespace {
+
+void registerBundledFont(const QString &resourcePath)
+{
+    QFile fontResource(resourcePath);
+    if (!fontResource.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_THEME: cannot open bundled font:" << resourcePath;
+        return;
+    }
+
+    const QByteArray fontData = QByteArray::fromBase64(fontResource.readAll());
+    if (fontData.isEmpty()) {
+        qWarning() << "ASTRO_THEME: bundled font is empty or invalid:" << resourcePath;
+        return;
+    }
+
+    const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
+    if (fontId < 0) {
+        qWarning() << "ASTRO_THEME: Qt could not register bundled font:" << resourcePath;
+        return;
+    }
+
+    qInfo() << "ASTRO_THEME: registered bundled font" << resourcePath
+            << QFontDatabase::applicationFontFamilies(fontId);
+}
+
+void registerBundledFonts()
+{
+    static const bool registered = []() {
+        const QStringList resources = {
+            QStringLiteral(":/fonts/tinos/Tinos-Regular.ttf.b64"),
+            QStringLiteral(":/fonts/tinos/Tinos-Bold.ttf.b64"),
+            QStringLiteral(":/fonts/tinos/Tinos-Italic.ttf.b64"),
+            QStringLiteral(":/fonts/tinos/Tinos-BoldItalic.ttf.b64"),
+            QStringLiteral(":/fonts/pixelify-sans/PixelifySans-wght.ttf.b64"),
+            QStringLiteral(":/fonts/grenze-gotisch/GrenzeGotisch-Regular.ttf.b64"),
+            QStringLiteral(":/fonts/mountains-of-christmas/MountainsofChristmas-Regular.ttf.b64"),
+            QStringLiteral(":/fonts/mountains-of-christmas/MountainsofChristmas-Bold.ttf.b64")
+        };
+        for (const QString &resource : resources)
+            registerBundledFont(resource);
+        return true;
+    }();
+    Q_UNUSED(registered);
+}
 
 bool isDecember()
 {
@@ -388,6 +433,8 @@ bool isNumericKey(const QString &key)
 ThemeManager::ThemeManager(QObject *parent)
     : QObject(parent)
 {
+    // Register bundled theme fonts before applying any theme family names.
+    registerBundledFonts();
     setDefaults();
 }
 
