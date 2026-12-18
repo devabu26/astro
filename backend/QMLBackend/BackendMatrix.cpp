@@ -389,7 +389,7 @@ void Backend::requestRoomTimeline(const QString &roomId)
             roomId, requestId, QString(),
             QStringLiteral("Encrypted storage is not open")
         );
-        return;
+        return requestId;
     }
 
     if (roomId.isEmpty()) {
@@ -518,7 +518,7 @@ void Backend::setRoomNotificationsMuted(const QString &roomId, bool muted)
 
 // Request another batch of older messages for an existing room timeline.
 
-void Backend::requestOlderRoomTimeline(const QString &roomId)
+quint64 Backend::requestOlderRoomTimeline(const QString &roomId)
 {
     quint64 requestId = ++m_nextTimelineRequestId;
     if (requestId == 0)
@@ -538,10 +538,11 @@ void Backend::requestOlderRoomTimeline(const QString &roomId)
             roomId, requestId, QString(),
             QStringLiteral("Room ID is empty")
         );
-        return;
+        return requestId;
     }
 
     emit requestPaginateRoomTimeline(roomId, requestId);
+    return requestId;
 }
 
 
