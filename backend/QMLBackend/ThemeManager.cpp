@@ -14,6 +14,7 @@
 #include <QDate>
 #include <QFont>
 #include <QFontDatabase>
+#include <QStringList>
 #include <QGuiApplication>
 
 namespace {
