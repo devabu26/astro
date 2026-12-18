@@ -650,6 +650,8 @@ Item {
         roomSearchTransientEventIds = []
         roomSearchNavigatedEventId = ""
         roomSearchSessionActive = false
+        // Release ListView's search-result anchor before removing transient rows.
+        messageList.currentIndex = -1
         roomSearchQuery = ""
         roomSearchMatchIds = []
         roomSearchResultDiscoveryIndices = ({})
@@ -1041,6 +1043,7 @@ Item {
 
         roomSearchCurrentIndex = safeIndex
         selectedMessageEventId = eventId
+        messageList.currentIndex = messageIndex
         // Search navigation owns the viewport until the user closes search.
         // Do not let live timeline growth or deferred layout changes restore
         // the normal "follow newest messages" behaviour.
@@ -1062,6 +1065,7 @@ Item {
         var messageIndex = findRoomMessageIndex(eventId)
         if (messageIndex >= 0) {
             followLatestMessages = false
+            messageList.currentIndex = messageIndex
             messageList.positionViewAtIndex(messageIndex, ListView.Center)
         }
     }
@@ -3963,6 +3967,19 @@ Item {
 
                         anchors.fill: parent
                         model: messageModel
+                        // Keep the active search match inside a narrow central
+                        // viewport band. Unlike a one-shot positionViewAtIndex(),
+                        // this remains valid when delegates resize or the model
+                        // inserts/removes the transient row used for navigation.
+                        currentIndex: root.roomSearchSessionActive
+                                      ? root.findRoomMessageIndex(root.selectedMessageEventId)
+                                      : -1
+                        highlightFollowsCurrentItem: true
+                        preferredHighlightBegin: height * 0.4
+                        preferredHighlightEnd: height * 0.6
+                        highlightRangeMode: root.roomSearchSessionActive
+                                            ? ListView.StrictlyEnforceRange
+                                            : ListView.NoHighlightRange
                         delegate: Item {
                                     id: messageDelegate
 
