@@ -75,6 +75,8 @@ MainView {
     property string pendingIncomingCallSender: ""
     property string pendingIncomingCallIntent: "unknown"
     property double pendingIncomingCallExpiry: 0
+    // Preserve live MatrixRTC rings received during brief inactive/background states.
+    property var pendingLiveIncomingCalls: []
     property string sideBannerDisplay:
         loginAnimationPreferences.sideBannerDisplay === "theme"
             ? (astroThemeManager.values["side_banners.display"] || "none")
@@ -135,6 +137,7 @@ MainView {
                 }
 
                 root.applicationWasBackgrounded = false
+                Qt.callLater(root.showPendingLiveIncomingCalls)
             } else {
                 if (root.matrixAuthenticated)
                     root.applicationWasBackgrounded = true
@@ -356,6 +359,47 @@ MainView {
 
         for (var i = 0; i < args.length; i++)
             root.handleNotificationUrl(args[i])
+    }
+
+    function showPendingLiveIncomingCalls() {
+        if (Qt.application.state !== Qt.ApplicationActive)
+            return
+
+        var pending = root.pendingLiveIncomingCalls || []
+        root.pendingLiveIncomingCalls = []
+
+        for (var i = 0; i < pending.length; i++) {
+            var call = pending[i]
+            if (!call || !call.room_id || !call.event_id)
+                continue
+
+            if (call.expires_at_ms > 0 && call.expires_at_ms <= Date.now()) {
+                notificationPushClient.clearPersistent([
+                    "astro-call-" + call.event_id
+                ])
+                continue
+            }
+
+            // A push and the live sync handler can report the same ring.
+            // Avoid covering an already active call with a duplicate banner.
+            if (root.showingCallPage && root.callRoomId === call.room_id) {
+                notificationPushClient.clearPersistent([
+                    "astro-call-" + call.event_id
+                ])
+                continue
+            }
+
+            incomingCallBanner.showIncomingCall(
+                call.sender || "Someone",
+                call.room_id,
+                call.event_id,
+                call.call_intent || "unknown",
+                call.expires_at_ms || 0
+            )
+            notificationPushClient.clearPersistent([
+                "astro-call-" + call.event_id
+            ])
+        }
     }
 
     function openPendingNotificationIfReady() {
@@ -728,31 +772,33 @@ MainView {
                 return
             }
 
-            // Incoming MatrixRTC rings are separate from ordinary message
-            // notifications. Only surface them while Astro is foregrounded.
+            // Preserve live MatrixRTC rings until the app is active.
+            // The backend drains its event queue on every poll, so dropping
+            // this batch while backgrounded would permanently lose the banner.
             var incomingCalls = data.incoming_calls || []
-            if (Qt.application.state === Qt.ApplicationActive) {
+            if (incomingCalls.length > 0) {
+                var pendingCalls = root.pendingLiveIncomingCalls.slice(0)
                 for (var callIndex = 0; callIndex < incomingCalls.length; callIndex++) {
                     var incomingCall = incomingCalls[callIndex]
-
-                    // Do not cover an active call with a duplicate ring
-                    // generated when another participant joins the room.
-                    if (root.showingCallPage
-                        && root.callRoomId === incomingCall.room_id) {
+                    if (!incomingCall || !incomingCall.room_id || !incomingCall.event_id)
                         continue
-                    }
 
-                    incomingCallBanner.showIncomingCall(
-                        incomingCall.sender,
-                        incomingCall.room_id,
-                        incomingCall.event_id,
-                        incomingCall.call_intent,
-                        incomingCall.expires_at_ms
-                    )
-                    notificationPushClient.clearPersistent([
-                        "astro-call-" + incomingCall.event_id
-                    ])
+                    var alreadyQueued = false
+                    for (var queuedIndex = 0; queuedIndex < pendingCalls.length; queuedIndex++) {
+                        if (pendingCalls[queuedIndex].event_id === incomingCall.event_id) {
+                            alreadyQueued = true
+                            break
+                        }
+                    }
+                    if (!alreadyQueued)
+                        pendingCalls.push(incomingCall)
                 }
+                // Keep the queue bounded if a device remains backgrounded
+                // through many calls; expired entries are pruned on delivery.
+                if (pendingCalls.length > 16)
+                    pendingCalls = pendingCalls.slice(pendingCalls.length - 16)
+                root.pendingLiveIncomingCalls = pendingCalls
+                root.showPendingLiveIncomingCalls()
             }
 
             var events = data.verification_requests || []
