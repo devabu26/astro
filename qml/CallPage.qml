@@ -524,7 +524,7 @@ Item {
     }
 
     function setScreenShareAudioGain(gain) {
-        screenShareAudioGain = Math.max(1.0, Math.min(3.0, Number(gain)))
+        screenShareAudioGain = Math.max(0.0, Math.min(3.0, Number(gain)))
         if (backend)
             backend.setRtcScreenShareAudioGain(screenShareAudioGain)
     }
@@ -2565,7 +2565,7 @@ Item {
 
             Slider {
                 width: parent.width
-                minimumValue: 1.0
+                minimumValue: 0.0
                 maximumValue: 3.0
                 stepSize: 0.05
                 live: true
@@ -2577,7 +2577,7 @@ Item {
                 width: parent.width
                 Text {
                     width: parent.width / 2
-                    text: "100% Normal"
+                    text: "0% Muted"
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.1 * root.themeTextScale)
@@ -2594,7 +2594,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "Boosting can cause clipping when the source is already loud."
+                text: "0% mutes shared device audio. Boosting can cause clipping when the source is already loud."
                 color: root.themeColor("text.secondary", "#b8c8d4")
                 wrapMode: Text.WordWrap
                 font.family: root.themeFontFamily
