@@ -594,7 +594,9 @@ MainView {
                 root.pendingIncomingCallNotificationRoomId = ""
             }
 
-            root.requestIncomingCallAvatar(call)
+            // Establish the banner event ID before starting the asynchronous
+            // avatar request. A fast backend response must not be discarded
+            // because the banner has not been populated yet.
             incomingCallBanner.showIncomingCall(
                 call.display_name || call.sender || "Someone",
                 call.room_id,
@@ -602,6 +604,7 @@ MainView {
                 call.call_intent || "unknown",
                 call.expires_at_ms || 0
             )
+            root.requestIncomingCallAvatar(call)
         }
 
         // Do not discard a live ring just because its membership snapshot has
