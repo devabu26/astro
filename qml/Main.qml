@@ -317,7 +317,9 @@ MainView {
                 card.body || data.body || "You have a new message",
                 data.room_id || envelope.room_id || "",
                 data.event_id || envelope.event_id || "",
-                data.room_name || envelope.room_name || ""
+                notificationPreferences.privacyLevel === "private"
+                    ? ""
+                    : (data.room_name || envelope.room_name || "")
             )
         } catch (error) {
             console.warn(
