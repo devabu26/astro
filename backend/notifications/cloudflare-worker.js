@@ -198,8 +198,15 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel)
     );
     const sender = privacyLevel === "private" ? "Someone" : actualSender;
     const roomName = safeString(notification.room_name);
-    const content = notification.content || {};
-    const eventType = safeString(notification.type, safeString(notification.event_type));
+    const event = notification.event || {};
+    // Matrix push-gateway notifications carry the partial event (including
+    // message content and event type) under `event`. Keep top-level fallbacks
+    // for homeservers and test fixtures that flatten those fields.
+    const content = notification.content || event.content || {};
+    const eventType = safeString(
+        notification.type,
+        safeString(notification.event_type, safeString(event.type))
+    );
     const isEncryptedEvent = eventType === "m.room.encrypted";
     const isRtcMembership = eventType === "org.matrix.msc3401.call.member";
     const tag = isRtcMembership
@@ -311,7 +318,9 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel)
                 summary,
                 body,
                 popup: true,
-                persist: isCall || Boolean(rtcCall),
+                // Keep message cards in Lomiri's notification centre too;
+                // popup controls only the transient banner presentation.
+                persist: true,
                 timestamp: Math.floor(Date.now() / 1000),
                 actions
             }
