@@ -459,11 +459,25 @@ async function claimCall(env, userId, eventId, roomId) {
     return response.json();
 }
 
+async function claimRegistration(env, userId) {
+    if (!env.CALL_GUARD) throw new Error("Call rate limiter is not configured");
+    const stub = env.CALL_GUARD.get(env.CALL_GUARD.idFromName(userId));
+    const response = await stub.fetch("https://call-guard/register", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ registration: true })
+    });
+    return response.status !== 429 && response.ok;
+}
+
 async function registerCallDevice(request, env, body) {
     const session = await authenticatedMatrixSession(request, body);
     if (!session || typeof body.push_token !== "string"
         || body.push_token.length < 8 || body.push_token.length > 4096) {
         return jsonResponse({ error: "Invalid authenticated registration" }, 401);
+    }
+    if (!await claimRegistration(env, session.userId)) {
+        return jsonResponse({ error: "Registration rate limit exceeded" }, 429);
     }
     const privacy = ["private", "sender_room", "full_message"].includes(body.privacy_level)
         ? body.privacy_level : "sender_room";
@@ -574,19 +588,38 @@ async function notifyCallDevices(request, env, body) {
 export class CallGuard {
     constructor(state) { this.state = state; }
     async fetch(request) {
-        if (request.method !== "POST" || new URL(request.url).pathname !== "/claim") {
+        const path = new URL(request.url).pathname;
+        if (request.method !== "POST" || (path !== "/claim" && path !== "/register")) {
             return jsonResponse({ error: "Not found" }, 404);
         }
         let body;
         try { body = await request.json(); } catch (_) { return jsonResponse({ error: "Bad JSON" }, 400); }
-        if (typeof body.event_id !== "string" || body.event_id.length > 255
+        if (path === "/register" && body.registration === true) {
+            return this.state.storage.transaction(async (txn) => {
+                const now = Date.now();
+                const state = await txn.get("guard") || {
+                    events: [], requests: [], roomRequests: [], registrationRequests: []
+                };
+                state.registrationRequests = (state.registrationRequests || [])
+                    .filter((time) => time > now - 600000);
+                if (state.registrationRequests.length >= 5) {
+                    await txn.put("guard", state);
+                    return jsonResponse({ rate_limited: true }, 429);
+                }
+                state.registrationRequests.push(now);
+                await txn.put("guard", state);
+                return jsonResponse({ allowed: true });
+            });
+        }
+        if (path !== "/claim"
+            || typeof body.event_id !== "string" || body.event_id.length > 255
             || typeof body.room_id !== "string" || body.room_id.length > 255) {
             return jsonResponse({ error: "Bad event or room ID" }, 400);
         }
         return this.state.storage.transaction(async (txn) => {
             const now = Date.now();
             const state = await txn.get("guard") || {
-                events: [], requests: [], roomRequests: []
+                events: [], requests: [], roomRequests: [], registrationRequests: []
             };
             state.events = state.events.filter((entry) => entry.expires > now);
             state.requests = state.requests.filter((time) => time > now - 60000);
