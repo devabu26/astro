@@ -793,6 +793,8 @@ impl MatrixClientManager {
             )
         })?;
 
+        crate::notifications::save_notification_room_names(&rooms_json);
+
         // MatrixRTC sticky events are optional; never block normal chat syncing.
         if let Err(error) = self.start_rtc_sticky_task() {
             eprintln!("ASTRO DEBUG: Could not start MatrixRTC sticky-event syncing: {error}");
