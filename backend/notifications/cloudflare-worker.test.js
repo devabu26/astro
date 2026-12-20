@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallActionUrls, getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -27,6 +27,14 @@ function rtcMembership(overrides = {}) {
         }
     };
 }
+
+test("creates two distinct validated deep links for incoming-call snap decisions", () => {
+    const actions = buildCallActionUrls("!room:example.org", "$call:example.org", "astro-rtc-test");
+    assert.equal(actions.length, 2);
+    assert.match(actions[0], /call_action=accept/);
+    assert.match(actions[1], /call_action=decline/);
+    assert.ok(actions.every((url) => url.includes("notification_tag=astro-rtc-test")));
+});
 
 test("uses one stable push replacement tag for renewed membership events", () => {
     const first = {
