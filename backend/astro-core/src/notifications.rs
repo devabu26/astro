@@ -1,9 +1,14 @@
 use matrix_sdk::{
     notification_settings::RoomNotificationMode,
-    ruma::events::{
-        room::message::{MessageType, OriginalSyncRoomMessageEvent},
-        AnySyncMessageLikeEvent, SyncMessageLikeEvent,
-        rtc::notification::{CallIntent, NotificationType},
+    ruma::{
+        events::{
+            room::message::{MessageType, OriginalSyncRoomMessageEvent},
+            AnySyncMessageLikeEvent, AnySyncStateEvent, SyncMessageLikeEvent,
+            rtc::notification::{CallIntent, NotificationType},
+        },
+        serde::Raw,
+        StateEventType,
+        UserId,
     },
     Client, Room,
 };
@@ -56,6 +61,9 @@ impl NotificationQueue {
 
     fn push_incoming_call(&self, event: IncomingCallEvent) {
         if let Ok(mut events) = self.incoming_calls.lock() {
+            if events.iter().any(|queued| queued.event_id == event.event_id) {
+                return;
+            }
             events.push(event);
         }
     }
@@ -268,6 +276,127 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     room_id: room.room_id().to_string(),
                     event_id: event.event_id.to_string(),
                     sender,
+                    display_name,
+                    call_intent: call_intent.to_owned(),
+                    expires_at_ms,
+                });
+            }
+        },
+    );
+
+    // Cinny and other MatrixRTC clients may publish only MSC3401 room-state
+    // memberships, without an MSC4075 ring event. Treat a fresh membership
+    // from the other participant in a two-person room as incoming-call activity.
+    // This path identifies the caller; it does not implement legacy invites or
+    // create Answer/Decline actions.
+    client.add_event_handler(
+        move |event: Raw<AnySyncStateEvent>, room: Room, client: Client| {
+            let queue = queue.clone();
+
+            async move {
+                let Ok(value) = serde_json::from_str::<Value>(event.json().get()) else {
+                    return;
+                };
+                if value.get("type").and_then(Value::as_str)
+                    != Some("org.matrix.msc3401.call.member") {
+                    return;
+                }
+
+                let Some(own_user_id) = client.user_id() else { return; };
+                let Some(sender_str) = value.get("sender").and_then(Value::as_str) else { return; };
+                let Ok(sender) = UserId::parse(sender_str) else { return; };
+                if sender == own_user_id {
+                    return;
+                }
+
+                let Some(state_key) = value.get("state_key").and_then(Value::as_str) else { return; };
+                let Some(content) = value.get("content").filter(|content| content.is_object()) else {
+                    return;
+                };
+                let Some(device_id) = content.get("device_id").and_then(Value::as_str)
+                    .filter(|device_id| !device_id.is_empty()) else { return; };
+                let expected_state_key = format!("_{sender}_{device_id}_m.call");
+                let alternate_state_key = format!("{sender}_{device_id}_m.call");
+                if state_key != expected_state_key && state_key != alternate_state_key {
+                    return;
+                }
+                if content.get("application").and_then(Value::as_str) != Some("m.call")
+                    || content.get("scope").and_then(Value::as_str) != Some("m.room") {
+                    return;
+                }
+
+                // Empty content or an absent expiry is a cleared/inactive
+                // membership, not an incoming call.
+                let Some(expires) = content.get("expires").and_then(Value::as_u64)
+                    .filter(|expires| *expires > 0 && *expires <= 24 * 60 * 60 * 1000)
+                    else { return; };
+                let Some(origin_server_ts) = value.get("origin_server_ts").and_then(Value::as_u64)
+                    else { return; };
+                let expires_at_ms = origin_server_ts.saturating_add(expires);
+                let now_ms = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64;
+                if expires_at_ms <= now_ms || origin_server_ts > now_ms.saturating_add(20_000) {
+                    return;
+                }
+
+                // Only surface the event while it remains the current state
+                // for this exact sender/device membership key.
+                let event_id = value.get("event_id").and_then(Value::as_str)
+                    .unwrap_or_default().to_owned();
+                if event_id.is_empty() {
+                    return;
+                }
+                let Ok(state_events) = room.get_state_events(
+                    StateEventType::from("org.matrix.msc3401.call.member")
+                ).await else { return; };
+                let mut is_current = false;
+                for state_event in state_events {
+                    let raw = match state_event {
+                        matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Sync(raw) => raw,
+                        matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Stripped(_) => continue,
+                    };
+                    let Ok(current) = serde_json::from_str::<Value>(raw.json().get()) else { continue; };
+                    if current.get("state_key").and_then(Value::as_str) == Some(state_key)
+                        && current.get("event_id").and_then(Value::as_str) == Some(event_id.as_str()) {
+                        is_current = true;
+                        break;
+                    }
+                }
+                if !is_current {
+                    return;
+                }
+
+                // Do not identify a participant in a group call as a direct
+                // caller. Require exactly two joined human members.
+                let Ok(joined_ids) = room.human_member_ids(matrix_sdk::RoomMemberships::JOIN).await
+                    else { return; };
+                if joined_ids.len() != 2
+                    || !joined_ids.iter().any(|id| id == &own_user_id)
+                    || !joined_ids.iter().any(|id| id == &sender) {
+                    return;
+                }
+
+                let Some(sender_member) = room.get_member(&sender).await.ok().flatten() else {
+                    return;
+                };
+                let sender_id = sender.to_string();
+                let display_name = sender_member.display_name()
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_owned)
+                    .unwrap_or_else(|| sender_id.clone());
+                let call_intent = match content.get("m.call.intent").and_then(Value::as_str) {
+                    Some("audio") => "audio",
+                    Some("video") => "video",
+                    _ => "unknown",
+                };
+
+                queue.push_incoming_call(IncomingCallEvent {
+                    room_id: room.room_id().to_string(),
+                    event_id,
+                    sender: sender_id,
                     display_name,
                     call_intent: call_intent.to_owned(),
                     expires_at_ms,
