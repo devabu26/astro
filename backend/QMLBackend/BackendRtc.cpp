@@ -692,9 +692,9 @@ void Backend::setRtcMicrophoneDevice(const QString &deviceName)
 QString Backend::rtcRingbackToneUrl() const
 {
     const QString cachePath =
-        QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (cachePath.isEmpty()) {
-        qWarning() << "ASTRO_CALL_RINGBACK: CacheLocation is empty"
+        qWarning() << "ASTRO_INCOMING_CALL_TONE: CacheLocation is empty"
                    << "applicationName:" << QCoreApplication::applicationName()
                    << "applicationDirPath:" << QCoreApplication::applicationDirPath();
         return QString();
@@ -719,9 +719,9 @@ QString Backend::rtcRingbackToneUrl() const
     }
 
     const QString filePath =
-        directory.filePath(QStringLiteral("rtc-ringback.wav"));
+        directory.filePath(QStringLiteral("rtc-incoming-call-10s.wav"));
     constexpr quint32 sampleRate = 48000;
-    constexpr quint32 sampleCount = sampleRate * 3;
+    constexpr quint32 sampleCount = sampleRate * 10;
     constexpr quint32 pcmBytes = sampleCount * 2;
     constexpr qint64 expectedFileSize = 44 + pcmBytes;
 
@@ -756,23 +756,24 @@ QString Backend::rtcRingbackToneUrl() const
     pcm.resize(static_cast<int>(pcmBytes));
     auto *samples = reinterpret_cast<qint16 *>(pcm.data());
 
-    // Australian-style ringback cadence: 400 ms on, 200 ms off,
-    // 400 ms on, then 2 seconds of silence.
+    // Reuse the app's Australian-style call tone: 400 ms on, 200 ms off,
+    // 400 ms on, then 2 seconds of silence, repeated for ten seconds.
     constexpr quint32 firstEnd = sampleRate * 2 / 5;
     constexpr quint32 secondStart = sampleRate * 3 / 5;
     constexpr quint32 secondEnd = sampleRate;
     constexpr quint32 fadeSamples = sampleRate / 200;
 
     for (quint32 i = 0; i < sampleCount; ++i) {
-        const bool toneOn = i < firstEnd ||
-            (i >= secondStart && i < secondEnd);
+        const quint32 cyclePosition = i % (sampleRate * 3);
+        const bool toneOn = cyclePosition < firstEnd ||
+            (cyclePosition >= secondStart && cyclePosition < secondEnd);
         if (!toneOn) {
             samples[i] = 0;
             continue;
         }
 
         const quint32 pulsePosition =
-            i < firstEnd ? i : i - secondStart;
+            cyclePosition < firstEnd ? cyclePosition : cyclePosition - secondStart;
         const quint32 pulseLength = firstEnd;
         const quint32 edgeDistance =
             std::min(pulsePosition, pulseLength - 1 - pulsePosition);
@@ -905,7 +906,7 @@ QString Backend::rtcRingbackToneUrl() const
              << filePath
              << "bytes:" << writtenSize
              << "sampleRate:" << sampleRate
-             << "durationMs:" << 3000;
+             << "durationMs:" << 10000;
 
     return QUrl::fromLocalFile(filePath).toString();
 }
