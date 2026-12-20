@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import shutil
+import stat
 import sys
 import time
 
@@ -21,9 +22,8 @@ def cleanup_old_avatars():
                 continue
             try:
                 info = entry.stat(follow_symlinks=False)
-                if not os.path.isfile(entry.path) or now - info.st_mtime > 7 * 24 * 60 * 60:
-                    if now - info.st_mtime > 7 * 24 * 60 * 60:
-                        os.unlink(entry.path)
+                if stat.S_ISREG(info.st_mode) and now - info.st_mtime > 7 * 24 * 60 * 60:
+                    os.unlink(entry.path)
             except OSError:
                 continue
     except OSError:
@@ -61,8 +61,14 @@ def save_avatar(card):
         descriptor = os.open(path, flags, 0o644)
     except FileExistsError:
         try:
-            descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            descriptor = os.open(
+                path,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                | getattr(os, "O_NONBLOCK", 0)
+            )
             with os.fdopen(descriptor, "rb") as existing:
+                if not stat.S_ISREG(os.fstat(existing.fileno()).st_mode):
+                    return None
                 if existing.read(24 * 1024 + 1) != image:
                     return None
         except OSError:
