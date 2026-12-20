@@ -912,7 +912,7 @@ export default {
             const reason = error instanceof Error ? error.message : "Unknown delivery error";
             const diagnostic = {
                 status: "failed",
-                notificationKind: isCall ? "call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
+                notificationKind: isCall ? "call" : rtcCall ? "rtc_call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
                 eventType: safeString(notification.type, "unknown"),
                 stage: reason.split(":")[0],
                 matchingDeviceCount: matchingDevices.length,
@@ -931,7 +931,7 @@ export default {
 
         const diagnostic = {
             status: "success",
-            notificationKind: isCall ? "call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
+            notificationKind: isCall ? "call" : rtcCall ? "rtc_call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
             eventType: safeString(notification.type, "unknown"),
             matchingDeviceCount: matchingDevices.length,
             forwardedCount,
