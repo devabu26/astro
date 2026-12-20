@@ -366,10 +366,11 @@ fn timeline_item_to_json(
 
                 action.map(|action| format!("{member_name} {action}"))
             }
+            // Call signalling is represented by the dedicated incoming-call
+            // pipeline. Do not turn its protocol events into chat timeline
+            // entries that look like user-authored messages.
             TimelineItemContent::CallInvite
-            | TimelineItemContent::RtcNotification { .. } => {
-                Some(format!("{sender_name} started a call"))
-            }
+            | TimelineItemContent::RtcNotification { .. } => None,
             _ => None,
         }
     };
