@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, matrixAvatarThumbnailUrl, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -349,11 +349,3 @@ test("requests the system notification sound for incoming calls and messages", (
     assert.equal(messageData.notification.sound, true);
 });;
 
-test("builds a Matrix media thumbnail URL for a caller avatar", () => {
-    assert.equal(
-        matrixAvatarThumbnailUrl("https://matrix.example.org/matrix", "mxc://matrix.example.org/AbCd123"),
-        "https://matrix.example.org/matrix/_matrix/client/v1/media/thumbnail/matrix.example.org/AbCd123?width=96&height=96&method=crop"
-    );
-    assert.equal(matrixAvatarThumbnailUrl("https://matrix.example.org", "not-mxc"), null);
-    assert.equal(matrixAvatarThumbnailUrl("http://matrix.example.org", "mxc://matrix.example.org/id"), null);
-});
