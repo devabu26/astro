@@ -211,6 +211,7 @@ const CALL_REGISTRATION_PREFIX = "call-device:";
 const CALL_REGISTRATION_TTL_SECONDS = 30 * 24 * 60 * 60;
 const MAX_CALL_RECIPIENTS = 32;
 const MAX_CALL_DEVICES_PER_USER = 12;
+const MAX_CALL_DELIVERIES = 64;
 const MATRIX_REQUEST_TIMEOUT_MS = 5000;
 
 function validMatrixId(value, sigil) {
@@ -505,11 +506,13 @@ async function notifyCallDevices(request, env, body) {
 
     let forwarded = 0;
     for (const userId of ring.recipients) {
+        if (forwarded >= MAX_CALL_DELIVERIES) break;
         const listed = await env.ASTRO_PUSH_DEDUP.list({
             prefix: registrationPrefix(userId),
             limit: MAX_CALL_DEVICES_PER_USER
         });
         for (const entry of listed.keys) {
+            if (forwarded >= MAX_CALL_DELIVERIES) break;
             const ciphertext = await env.ASTRO_PUSH_DEDUP.get(entry.name);
             if (!ciphertext) continue;
             let device;
