@@ -22,7 +22,7 @@ function encodeQuery(values) {
         .join("&");
 }
 
-function getCallDetails(notification) {
+export function getCallDetails(notification) {
     // Only the supported MSC4075 ring event is eligible for call-specific
     // push presentation. A content marker on an unrelated event is not
     // sufficient evidence that this is a call.
