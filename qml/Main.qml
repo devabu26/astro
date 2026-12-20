@@ -498,6 +498,15 @@ MainView {
                 notificationPushClient.clearPersistent([
                     "astro-call-" + call.event_id
                 ])
+                if (root.pendingNotificationCallActionRoomId === call.room_id
+                    && root.pendingNotificationCallActionEventId === call.event_id) {
+                    root.pendingNotificationCallAction = ""
+                    root.pendingNotificationCallActionRoomId = ""
+                    root.pendingNotificationCallActionEventId = ""
+                    root.pendingNotificationCallTag = ""
+                    root.pendingNotificationRoomId = ""
+                    root.pendingNotificationEventId = ""
+                }
                 continue
             }
 
