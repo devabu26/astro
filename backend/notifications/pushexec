@@ -18,7 +18,7 @@ def cleanup_old_avatars():
     now = time.time()
     try:
         for entry in os.scandir("/tmp"):
-            if not entry.name.startswith("astro-call-avatar-"):
+            if not entry.name.startswith(("astro-call-avatar-", "astro-notification-avatar-")):
                 continue
             try:
                 info = entry.stat(follow_symlinks=False)
@@ -53,7 +53,7 @@ def save_avatar(card):
         return None
 
     digest = hashlib.sha256(image).hexdigest()
-    path = "/tmp/astro-call-avatar-" + digest + selected[0]
+    path = "/tmp/astro-notification-avatar-" + digest + selected[0]
     flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
@@ -100,15 +100,22 @@ try:
     card = notification.get("card") if isinstance(notification, dict) else None
 
     if (isinstance(message, dict)
-            and message.get("kind") in ("incoming_call", "rtc_membership")
+            and message.get("kind") in (
+                "incoming_call", "rtc_membership", "message", "encrypted_activity"
+            )
             and isinstance(card, dict)):
         # Avatar bytes are downloaded and size-limited by the relay. Materialise
         # them locally because Ubuntu Push card.icon expects a readable file path.
+        # Calls retain the telephone SVG fallback; message cards simply keep
+        # their existing icon when no valid sender avatar is available.
         package_dir = os.path.dirname(os.path.realpath(__file__))
         avatar_path = save_avatar(card)
-        card["icon"] = avatar_path or os.path.join(
-            package_dir, "assets", "call-notification.svg"
-        )
+        if avatar_path:
+            card["icon"] = avatar_path
+        elif message.get("kind") in ("incoming_call", "rtc_membership"):
+            card["icon"] = os.path.join(
+                package_dir, "assets", "call-notification.svg"
+            )
         with open(destination, "w", encoding="utf-8") as dst:
             json.dump(payload, dst, separators=(",", ":"))
     else:
