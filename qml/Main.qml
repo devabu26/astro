@@ -1,8 +1,8 @@
 
 import QtQuick 2.7
-import QtMultimedia 5.12
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
+import QtMultimedia 5.0
 import Astro.Backend 1.0
 import "Components"
 import "Settings"
@@ -69,6 +69,14 @@ MainView {
     property string callRoomName: ""
     property string pendingNotificationRoomId: ""
     property string pendingNotificationEventId: ""
+    property string pendingNotificationCallAction: ""
+    property string pendingNotificationCallActionRoomId: ""
+    property string pendingNotificationCallActionEventId: ""
+    property string pendingNotificationCallTag: ""
+    property string pendingIncomingCallNotificationTag: ""
+    property string pendingIncomingCallNotificationRoomId: ""
+    property string activeIncomingCallNotificationTag: ""
+    property string pendingIncomingCallAvatarRequestKey: ""
     property string lastNotificationUrl: ""
     property double lastNotificationUrlAt: 0
     property bool pendingIncomingCallPush: false
@@ -281,9 +289,29 @@ MainView {
                     return
                 }
 
+                // Preserve the persistent notification tag so the matching
+                // in-app call banner can clear the correct card when handled.
+                root.pendingIncomingCallNotificationTag = notification.tag || envelope.tag || ""
+                root.pendingIncomingCallNotificationRoomId = callRoomId
+
                 // A push is an untrusted wake-up hint, never proof of a call.
                 // Only the authenticated Matrix sync handler may create the
                 // actionable incoming-call banner after validating the ring.
+                root.pendingEncryptedActivitySync = true
+                root.requestEncryptedActivitySync()
+                return
+            }
+
+            if (data.kind === "rtc_membership") {
+                // Keep the stable membership notification tag for the
+                // in-app banner; the membership event ID may differ from the
+                // eventual ring event ID, so correlate by room.
+                root.pendingIncomingCallNotificationTag = notification.tag || envelope.tag || ""
+                root.pendingIncomingCallNotificationRoomId =
+                    data.room_id || envelope.room_id || ""
+
+                // MatrixRTC membership is only a wake-up hint. Let the Rust
+                // sync handler validate the live state and resolve the caller.
                 root.pendingEncryptedActivitySync = true
                 root.requestEncryptedActivitySync()
                 return
@@ -300,12 +328,34 @@ MainView {
             if (!notificationPreferences.bannerNotificationsEnabled)
                 return
 
+            // Apply the current local privacy choice again at the display
+            // boundary. This prevents stale server-side pusher data from
+            // exposing a sender, room or message preview after a setting change.
+            var privacyLevel = notificationPreferences.privacyLevel
+            var pushSender = data.sender || ""
+            var pushRoomName = data.room_name || envelope.room_name || ""
+            var bannerTitle = "New message"
+            var bannerBody = "You have a new message"
+            var bannerRoomName = ""
+
+            if (privacyLevel === "private") {
+                bannerTitle = "Astro"
+            } else if (privacyLevel === "sender_room") {
+                bannerTitle = pushSender || card.summary || "New message"
+                bannerBody = ""
+                bannerRoomName = pushRoomName
+            } else {
+                bannerTitle = pushSender || card.summary || "New message"
+                bannerBody = card.body || data.body || "You have a new message"
+                bannerRoomName = pushRoomName
+            }
+
             notificationBanner.showNotification(
-                card.summary || data.sender || "New message",
-                card.body || data.body || "You have a new message",
+                bannerTitle,
+                bannerBody,
                 data.room_id || envelope.room_id || "",
                 data.event_id || envelope.event_id || "",
-                data.room_name || envelope.room_name || ""
+                bannerRoomName
             )
         } catch (error) {
             console.warn(
@@ -364,6 +414,18 @@ MainView {
 
         pendingNotificationRoomId = values.room_id
         pendingNotificationEventId = values.event_id || ""
+        if (values.kind === "call") {
+            root.pendingIncomingCallNotificationTag = values.notification_tag || ""
+            root.pendingIncomingCallNotificationRoomId = values.room_id
+        }
+
+        if (values.kind === "call"
+            && (values.call_action === "accept" || values.call_action === "decline")) {
+            root.pendingNotificationCallAction = values.call_action
+            root.pendingNotificationCallActionRoomId = values.room_id
+            root.pendingNotificationCallActionEventId = values.event_id || ""
+            root.pendingNotificationCallTag = values.notification_tag || ""
+        }
 
         if (values.kind === "call") {
             // Notification URLs are also untrusted. Open the room if possible,
@@ -382,6 +444,34 @@ MainView {
             root.handleNotificationUrl(args[i])
     }
 
+    function requestIncomingCallAvatar(call) {
+        if (!call || !call.event_id)
+            return
+        if (incomingCallBanner.eventId === String(call.event_id))
+            return
+
+        incomingCallBanner.avatarUrl = ""
+        root.pendingIncomingCallAvatarRequestKey = ""
+        var avatarUri = String(call.avatar_url || "")
+        if (!avatarUri)
+            return
+
+        var requestKey = "incoming-call:" + String(call.event_id)
+        root.pendingIncomingCallAvatarRequestKey = requestKey
+        astroBackend.requestSenderAvatar(requestKey, avatarUri)
+    }
+
+    function removePendingLiveIncomingCall(roomId, eventId) {
+        var remaining = []
+        var pending = root.pendingLiveIncomingCalls || []
+        for (var i = 0; i < pending.length; i++) {
+            var call = pending[i]
+            if (!call || call.room_id !== roomId || call.event_id !== eventId)
+                remaining.push(call)
+        }
+        root.pendingLiveIncomingCalls = remaining
+    }
+
     function showPendingLiveIncomingCalls() {
         if (Qt.application.state !== Qt.ApplicationActive
             || !root.matrixAuthenticated
@@ -389,7 +479,7 @@ MainView {
             return
 
         var pending = root.pendingLiveIncomingCalls || []
-        root.pendingLiveIncomingCalls = []
+        var waitingForMembershipSnapshot = []
 
         for (var i = 0; i < pending.length; i++) {
             var call = pending[i]
@@ -397,9 +487,74 @@ MainView {
                 continue
 
             if (call.expires_at_ms > 0 && call.expires_at_ms <= Date.now()) {
-                // Keep the persistent card as a missed-call reminder.
+                if (root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                    if (root.pendingIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.pendingIncomingCallNotificationTag
+                        ])
+                    root.pendingIncomingCallNotificationTag = ""
+                    root.pendingIncomingCallNotificationRoomId = ""
+                }
                 continue
             }
+
+            // The ring can remain within its advertised lifetime after the
+            // caller has already ended the call. Wait for the current
+            // MatrixRTC snapshot, then require the caller's live membership.
+            var baselineReady = chatPage.rtcMembershipBaselineRooms[call.room_id] === true
+            if (!baselineReady) {
+                waitingForMembershipSnapshot.push(call)
+                continue
+            }
+
+            var memberships = chatPage.rtcMembershipsByRoom[call.room_id] || []
+            var callerStillPresent = false
+            for (var memberIndex = 0; memberIndex < memberships.length; memberIndex++) {
+                if (memberships[memberIndex].sender === call.sender) {
+                    callerStillPresent = true
+                    break
+                }
+            }
+
+            if (!callerStillPresent) {
+                if (root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                    if (root.pendingIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.pendingIncomingCallNotificationTag
+                        ])
+                    root.pendingIncomingCallNotificationTag = ""
+                    root.pendingIncomingCallNotificationRoomId = ""
+                }
+                notificationPushClient.clearPersistent([
+                    "astro-call-" + call.event_id
+                ])
+                if (incomingCallBanner.roomId === call.room_id
+                    && incomingCallBanner.eventId === call.event_id) {
+                    incomingCallAlert.alertRequested = false
+                    incomingCallAlert.stop()
+                    incomingCallBanner.clear()
+                    if (root.activeIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.activeIncomingCallNotificationTag
+                        ])
+                    root.activeIncomingCallNotificationTag = ""
+                }
+                if (root.pendingNotificationCallActionRoomId === call.room_id
+                    && root.pendingNotificationCallActionEventId === call.event_id) {
+                    root.pendingNotificationCallAction = ""
+                    root.pendingNotificationCallActionRoomId = ""
+                    root.pendingNotificationCallActionEventId = ""
+                    root.pendingNotificationCallTag = ""
+                    root.pendingNotificationRoomId = ""
+                    root.pendingNotificationEventId = ""
+                }
+                continue
+            }
+
+            // Keep tracking the live ring after displaying its banner.
+            // Later membership updates must be able to clear the banner when
+            // the caller hangs up from another Matrix client.
+            waitingForMembershipSnapshot.push(call)
 
             // A push and the live sync handler can report the same ring.
             // Avoid covering an already active call with a duplicate banner.
@@ -410,6 +565,38 @@ MainView {
                 continue
             }
 
+            if (root.pendingNotificationCallAction
+                && root.pendingNotificationCallActionRoomId === call.room_id
+                && root.pendingNotificationCallActionEventId === call.event_id) {
+                var requestedAction = root.pendingNotificationCallAction
+                var notificationTag = root.pendingNotificationCallTag
+                root.pendingNotificationCallAction = ""
+                root.pendingNotificationCallActionRoomId = ""
+                root.pendingNotificationCallActionEventId = ""
+                root.pendingNotificationCallTag = ""
+                root.pendingNotificationRoomId = ""
+                root.pendingNotificationEventId = ""
+                incomingCallBanner.clear()
+                if (notificationTag)
+                    notificationPushClient.clearPersistent([notificationTag])
+                if (requestedAction === "accept")
+                    incomingCallBanner.acceptRequested(call.room_id, call.event_id)
+                else
+                    incomingCallBanner.declineRequested(call.room_id, call.event_id)
+                continue
+            }
+
+            if (root.pendingIncomingCallNotificationTag
+                && root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                root.activeIncomingCallNotificationTag =
+                    root.pendingIncomingCallNotificationTag
+                root.pendingIncomingCallNotificationTag = ""
+                root.pendingIncomingCallNotificationRoomId = ""
+            }
+
+            // Establish the banner event ID before starting the asynchronous
+            // avatar request. A fast backend response must not be discarded
+            // because the banner has not been populated yet.
             incomingCallBanner.showIncomingCall(
                 call.display_name || call.sender || "Someone",
                 call.room_id,
@@ -417,14 +604,19 @@ MainView {
                 call.call_intent || "unknown",
                 call.expires_at_ms || 0
             )
-            // Keep the persistent card until the user dismisses or handles it.
+            root.requestIncomingCallAvatar(call)
         }
+
+        // Do not discard a live ring just because its membership snapshot has
+        // not arrived yet. The snapshot update calls this function again.
+        root.pendingLiveIncomingCalls = waitingForMembershipSnapshot
     }
 
     function openPendingNotificationIfReady() {
         if (!matrixAuthenticated
             || !matrixRoomsReady
-            || !pendingNotificationRoomId)
+            || !pendingNotificationRoomId
+            || root.pendingNotificationCallAction)
             return
 
         var roomId = pendingNotificationRoomId
@@ -478,6 +670,15 @@ MainView {
 
     Backend {
         id: astroBackend
+    }
+
+    Connections {
+        target: astroBackend
+        onSenderAvatarRetrieved: {
+            if (requestKey === root.pendingIncomingCallAvatarRequestKey
+                && incomingCallBanner.eventId !== "")
+                incomingCallBanner.avatarUrl = dataUrl
+        }
     }
 
     // Keep native Qt Quick window/exposure diagnostics attached while testing
@@ -1150,17 +1351,31 @@ MainView {
         }
 
         onDismissRequested: {
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            root.removePendingLiveIncomingCall(roomId, eventId)
+            incomingCallAlert.alertRequested = false
+            incomingCallAlert.stop()
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
         }
 
         onCallExpired: {
+            incomingCallAlert.alertRequested = false
+            incomingCallAlert.stop()
             // The in-app ring has expired, but keep the native card as a
             // missed-call reminder until the user dismisses it.
+            root.activeIncomingCallNotificationTag = ""
         }
 
         onAcceptRequested: {
+            root.removePendingLiveIncomingCall(roomId, eventId)
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
             root.showingSettings = false
             root.incomingCall = true
             root.openCallPage(
@@ -1171,8 +1386,13 @@ MainView {
         }
 
         onDeclineRequested: {
+            root.removePendingLiveIncomingCall(roomId, eventId)
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
             astroBackend.declineRtcCall(roomId, eventId)
         }
     }

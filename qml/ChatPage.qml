@@ -787,6 +787,11 @@ function loadRooms(json, finished) {
                     root.rtcMembershipsByRoom = updatedMemberships
                     root.rtcCallStatesByRoom = updatedCallStates
 
+                    // Incoming-call rings are only actionable while their
+                    // caller still has a live MatrixRTC membership.
+                    if (root.mainRoot && root.mainRoot.showPendingLiveIncomingCalls)
+                        root.mainRoot.showPendingLiveIncomingCalls()
+
                     console.log(
                         "ASTRO RTC: Updated room call states:",
                         updates.length

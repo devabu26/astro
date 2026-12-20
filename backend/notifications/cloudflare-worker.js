@@ -3,6 +3,7 @@ const UBUNTU_PUSH_URL = "https://push.ubports.com/notify";
 const ASTRO_APP_ID = "astro.madabu_astro";
 const DEFAULT_MESSAGE_TTL_SECONDS = 10 * 60;
 const CALL_DEDUP_TTL_SECONDS = 10 * 60;
+const RTC_MEMBERSHIP_DEDUP_TTL_SECONDS = 90;
 
 function jsonResponse(value, status = 200) {
     return new Response(JSON.stringify(value), {
@@ -72,7 +73,123 @@ export function getCallDetails(notification) {
     };
 }
 
-function buildPushData(notification, isCall, call, privacyLevel) {
+export function getRtcMembershipDetails(notification) {
+    const event = notification.event || {};
+    const content = notification.content || event.content || {};
+    const type = notification.type || notification.event_type || event.type || "";
+    if (type !== "org.matrix.msc3401.call.member") return null;
+
+    const sender = safeString(notification.sender, safeString(event.sender));
+    const stateKey = safeString(notification.state_key, safeString(event.state_key));
+    const deviceId = safeString(content.device_id);
+    const suppliedTimestamp = event.origin_server_ts ?? notification.origin_server_ts;
+    // Matrix push-gateway Notification objects do not carry state_key or
+    // origin_server_ts. Validate them when present, but do not require fields
+    // that the push protocol normally omits. Astro verifies the full event
+    // and live membership against the homeserver after waking.
+    const timestamp = suppliedTimestamp === undefined || suppliedTimestamp === null
+        ? Date.now() : Number(suppliedTimestamp);
+    const expires = Number(content.expires);
+    const now = Date.now();
+    const expectedStateKey = "_" + sender + "_" + deviceId + "_m.call";
+
+    if (!validMatrixId(sender, "@")
+        || !deviceId || deviceId.length > 255
+        || (stateKey && stateKey !== expectedStateKey
+            && stateKey !== sender + "_" + deviceId + "_m.call")
+        || content.application !== "m.call"
+        || content.scope !== "m.room"
+        || !Number.isSafeInteger(timestamp)
+        || timestamp > now + 20000
+        || !Number.isSafeInteger(expires)
+        || expires <= 0 || expires > 24 * 60 * 60 * 1000
+        || timestamp + expires <= now) {
+        return null;
+    }
+
+    return {
+        callIntent: content["m.call.intent"] === "video" ? "video"
+            : content["m.call.intent"] === "audio" ? "audio" : "unknown",
+        expiresAtMs: timestamp + expires
+    };
+}
+
+function isCallLifecycleMessage(notification) {
+    const event = notification.event || {};
+    const content = notification.content || event.content || {};
+    const type = safeString(notification.type, safeString(notification.event_type, safeString(event.type)));
+    if (type !== "m.room.message") return false;
+    let body = safeString(content.body).trim().toLowerCase();
+    if (body.startsWith("[") && body.endsWith("]")) body = body.slice(1, -1).trim();
+    return new Set([
+        "call started", "call ended", "call joined", "call left",
+        "call ringing", "call missed", "call has started", "call has ended",
+        "voice call started", "voice call ended",
+        "video call started", "video call ended",
+        "started a call", "ended a call", "joined the call", "left the call",
+        "call was started", "call was ended"
+    ]).has(body);
+}
+
+export function isCallLifecycleNotification(notification) {
+    const event = notification.event || {};
+    const type = safeString(notification.type,
+        safeString(notification.event_type, safeString(event.type)));
+    if (isCallLifecycleMessage(notification)) return true;
+    // Legacy VoIP signalling events (invite, answer, candidates, hangup,
+    // reject, etc.) are timeline/control events, not user-facing messages.
+    if (type.startsWith("m.call.")) return true;
+
+    // Modern RTC ring notifications are only meaningful when they pass the
+    // same validation used to construct an incoming-call notification.
+    if (type === "org.matrix.msc4075.rtc.notification"
+        || type === "m.rtc.notification") {
+        return !getCallDetails(notification);
+    }
+
+    // Active MatrixRTC membership is the fallback incoming-call hint for
+    // clients that do not emit MSC4075 ring events. Invalid, expired and
+    // leave-state updates remain suppressed.
+    if (type === "org.matrix.msc3401.call.member") {
+        return !getRtcMembershipDetails(notification);
+    }
+
+    return type === "org.matrix.msc4075.call.notify";
+}
+
+export function buildCallJoinActionUrls(roomId, eventId, tag) {
+    // Lomiri Push Service on current Ubuntu Touch releases accepts one
+    // application action. Opening Astro lets the authenticated Matrix sync
+    // surface the incoming-call banner, where the user can Join or Decline.
+    return ["astro://open?" + encodeQuery({
+        kind: "call",
+        room_id: roomId,
+        event_id: eventId,
+        notification_tag: tag
+    })];
+}
+
+export function stableRtcCallTag(notification) {
+    const event = notification.event || {};
+    const content = notification.content || event.content || {};
+    const roomId = safeString(notification.room_id, safeString(event.room_id));
+    const sender = safeString(notification.sender, safeString(event.sender));
+    const deviceId = safeString(content.device_id);
+    if (!roomId || !sender || !deviceId) return null;
+
+    // MatrixRTC membership state is periodically renewed. Use a stable
+    // per-room/sender/device tag so those renewals update the same Lomiri
+    // notification rather than creating a new card for every state event.
+    const input = roomId + "|" + sender + "|" + deviceId;
+    let hash = 14695981039346656037n;
+    for (let i = 0; i < input.length; i += 1) {
+        hash ^= BigInt(input.charCodeAt(i));
+        hash = BigInt.asUintN(64, hash * 1099511628211n);
+    }
+    return "astro-rtc-" + hash.toString(16).padStart(16, "0");
+}
+
+export function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
     const eventId = safeString(notification.event_id);
     const roomId = safeString(notification.room_id);
     const actualSender = safeString(
@@ -84,7 +201,10 @@ function buildPushData(notification, isCall, call, privacyLevel) {
     const content = notification.content || {};
     const eventType = safeString(notification.type, safeString(notification.event_type));
     const isEncryptedEvent = eventType === "m.room.encrypted";
-    const tag = (isCall ? "astro-call-" : isEncryptedEvent ? "astro-activity-" : "astro-message-") + eventId;
+    const isRtcMembership = eventType === "org.matrix.msc3401.call.member";
+    const tag = isRtcMembership
+        ? (stableRtcCallTag(notification) || "astro-rtc-" + eventId)
+        : (isCall ? "astro-call-" : isEncryptedEvent ? "astro-activity-" : "astro-message-") + eventId;
 
     let summary;
     let body;
@@ -108,18 +228,40 @@ function buildPushData(notification, isCall, call, privacyLevel) {
             expires_at_ms: call.expiresAtMs,
             tag
         };
-    } else if (isEncryptedEvent) {
-        // The homeserver exposes only the m.room.encrypted envelope to the
-        // push gateway. Do not mislabel it as a message or infer call intent:
-        // the inner event can only be identified after the client decrypts it.
-        summary = privacyLevel === "private" ? "Astro" : "New activity";
-        body = "Open Astro to check for updates";
+    } else if (rtcCall) {
+        const intent = rtcCall.callIntent === "video" ? "video"
+            : rtcCall.callIntent === "audio" ? "voice" : "";
+        summary = privacyLevel === "private" ? "Incoming call" : "Incoming call from " + sender;
+        body = privacyLevel === "private"
+            ? "Someone is calling you"
+            : (intent ? intent.charAt(0).toUpperCase() + intent.slice(1) + " call from " + sender
+                : sender + " is calling you");
         message = {
-            kind: "encrypted_activity",
+            kind: "rtc_membership",
             room_id: roomId,
             event_id: eventId,
             sender,
             room_name: roomName,
+            call_intent: rtcCall.callIntent,
+            expires_at_ms: rtcCall.expiresAtMs,
+            tag
+        };
+    } else if (isEncryptedEvent) {
+        // The homeserver exposes only the m.room.encrypted envelope to the
+        // push gateway. Respect the selected privacy level without pretending
+        // that encrypted message contents are available to the gateway.
+        summary = privacyLevel === "private" ? "Astro" : sender;
+        body = privacyLevel === "private"
+            ? "You have a new message"
+            : roomName || "Open Astro to check for updates";
+        message = {
+            kind: "encrypted_activity",
+            room_id: roomId,
+            event_id: eventId,
+            ...(privacyLevel === "private" ? {} : {
+                sender,
+                room_name: roomName
+            }),
             body
         };
     } else {
@@ -136,37 +278,42 @@ function buildPushData(notification, isCall, call, privacyLevel) {
             kind: "message",
             room_id: roomId,
             event_id: eventId,
-            sender,
-            room_name: roomName,
+            ...(privacyLevel === "private" ? {} : {
+                sender,
+                room_name: roomName
+            }),
             body
         };
     }
 
-    const url = "astro://open?" + encodeQuery(isCall ? {
+    const url = "astro://open?" + encodeQuery(isCall || rtcCall ? {
         kind: "call",
         room_id: roomId,
         event_id: eventId,
         sender,
-        call_intent: call.callIntent,
-        expires_at_ms: call.expiresAtMs
+        call_intent: isCall ? call.callIntent : rtcCall.callIntent,
+        expires_at_ms: isCall ? call.expiresAtMs : rtcCall.expiresAtMs
     } : {
         room_id: roomId,
         event_id: eventId
     });
+    const actions = isCall || rtcCall
+        ? buildCallJoinActionUrls(roomId, eventId, tag)
+        : [url];
 
     return {
         tag,
         message,
         notification: {
             tag,
-            sound: isCall ? true : false,
+            sound: true,
             card: {
                 summary,
                 body,
                 popup: true,
-                persist: isCall,
+                persist: isCall || Boolean(rtcCall),
                 timestamp: Math.floor(Date.now() / 1000),
-                actions: [url]
+                actions
             }
         }
     };
@@ -191,10 +338,10 @@ async function isDuplicate(env, key) {
     return false;
 }
 
-async function rememberDelivery(env, key) {
+async function rememberDelivery(env, key, ttlSeconds = CALL_DEDUP_TTL_SECONDS) {
     if (env.ASTRO_PUSH_DEDUP) {
         await env.ASTRO_PUSH_DEDUP.put(key, "1", {
-            expirationTtl: CALL_DEDUP_TTL_SECONDS
+            expirationTtl: ttlSeconds
         });
     }
 }
@@ -614,9 +761,7 @@ async function notifyCallDevices(request, env, body) {
                             popup: true,
                             persist: true,
                             timestamp: Math.floor(Date.now() / 1000),
-                            actions: ["astro://open?kind=call&room_id="
-                                + encodeURIComponent(ring.roomId) + "&event_id="
-                                + encodeURIComponent(ring.eventId)]
+                            actions: buildCallJoinActionUrls(ring.roomId, ring.eventId, tag)
                         }
                     }
                 }
@@ -767,17 +912,78 @@ export default {
 
         const eventId = safeString(notification.event_id);
         const roomId = safeString(notification.room_id);
-        const eventType = safeString(notification.type, safeString(notification.event_type));
+        const eventType = safeString(notification.type,
+            safeString(notification.event_type, safeString(notification.event?.type)));
         const eventContent = notification.content || {};
-        // Legacy call-notify formats are deliberately unsupported. Modern
-        // MatrixRTC rings are handled here as well as by Astro's authenticated
-        // relay, so calls initiated by Cinny/Element can wake Astro devices.
-        if (eventType === "m.call.notify"
-            || eventType === "org.matrix.msc4075.call.notify") {
+        // Call signalling and lifecycle events belong in the timeline, not
+        // in the notification shade. Only validated incoming rings and active
+        // MatrixRTC memberships are eligible for call notifications.
+        if (isCallLifecycleNotification(notification)) {
+            if (eventType === "org.matrix.msc3401.call.member") {
+                const rtcEvent = notification.event || {};
+                const rtcContent = notification.content || rtcEvent.content || {};
+                const rtcSender = safeString(notification.sender, safeString(rtcEvent.sender));
+                const rtcDeviceId = safeString(rtcContent.device_id);
+                const rtcStateKey = safeString(notification.state_key, safeString(rtcEvent.state_key));
+                const suppliedTimestamp = rtcEvent.origin_server_ts ?? notification.origin_server_ts;
+                const rtcTimestamp = suppliedTimestamp === undefined || suppliedTimestamp === null
+                    ? Date.now() : Number(suppliedTimestamp);
+                const rtcExpires = Number(rtcContent.expires);
+                const expectedStateKey = "_" + rtcSender + "_" + rtcDeviceId + "_m.call";
+                console.info("ASTRO PUSH: rejected MatrixRTC membership validation", {
+                    hasValidSender: validMatrixId(rtcSender, "@"),
+                    hasDeviceId: Boolean(rtcDeviceId),
+                    hasApplication: rtcContent.application === "m.call",
+                    hasScope: rtcContent.scope === "m.room",
+                    hasValidExpiry: Number.isSafeInteger(rtcExpires)
+                        && rtcExpires > 0 && rtcExpires <= 24 * 60 * 60 * 1000,
+                    hasValidTimestamp: Number.isSafeInteger(rtcTimestamp),
+                    timestampInFuture: rtcTimestamp > Date.now() + 20000,
+                    isNotExpired: Number.isSafeInteger(rtcTimestamp)
+                        && Number.isSafeInteger(rtcExpires)
+                        && rtcTimestamp + rtcExpires > Date.now(),
+                    stateKeyProvided: Boolean(rtcStateKey),
+                    stateKeyValid: !rtcStateKey || (Boolean(rtcDeviceId)
+                        && (rtcStateKey === expectedStateKey
+                            || rtcStateKey === rtcSender + "_" + rtcDeviceId + "_m.call")),
+                    notificationContentKeys: Object.keys(notification.content || {}),
+                    eventContentKeys: Object.keys(rtcEvent.content || {})
+                });
+            } else {
+                console.info("ASTRO PUSH: skipped call lifecycle notification", { eventType });
+            }
             return jsonResponse({ rejected: [] });
         }
         const call = getCallDetails(notification);
         const isCall = Boolean(call);
+        const rtcCall = isCall ? null : getRtcMembershipDetails(notification);
+        const isRtcMembershipEvent = eventType === "org.matrix.msc3401.call.member";
+        const rtcContent = notification.content || notification.event?.content || {};
+        const rtcStateKey = safeString(notification.state_key, safeString(notification.event?.state_key));
+        const rtcSender = safeString(notification.sender, safeString(notification.event?.sender));
+        const rtcTimestampValue = notification.event?.origin_server_ts ?? notification.origin_server_ts;
+        const rtcTimestamp = rtcTimestampValue === undefined || rtcTimestampValue === null
+            ? Date.now() : Number(rtcTimestampValue);
+        const rtcExpires = Number(rtcContent.expires);
+        const rtcHasStateKey = Boolean(rtcStateKey);
+        const rtcHasTimestamp = rtcTimestampValue !== undefined && rtcTimestampValue !== null;
+        const rtcValidation = isRtcMembershipEvent ? {
+            accepted: Boolean(rtcCall),
+            hasValidSender: validMatrixId(rtcSender, "@"),
+            hasDeviceId: Boolean(safeString(rtcContent.device_id)),
+            stateKeyProvided: rtcHasStateKey,
+            stateKeyValid: !rtcHasStateKey || Boolean(rtcSender && rtcContent.device_id
+                && (rtcStateKey === "_" + rtcSender + "_" + rtcContent.device_id + "_m.call"
+                    || rtcStateKey === rtcSender + "_" + rtcContent.device_id + "_m.call")),
+            hasApplication: rtcContent.application === "m.call",
+            hasScope: rtcContent.scope === "m.room",
+            timestampProvided: rtcHasTimestamp,
+            hasValidTimestamp: Number.isSafeInteger(rtcTimestamp),
+            hasValidExpiry: Number.isSafeInteger(rtcExpires) && rtcExpires > 0
+                && rtcExpires <= 24 * 60 * 60 * 1000,
+            isNotExpired: Number.isSafeInteger(rtcTimestamp) && Number.isSafeInteger(rtcExpires)
+                && rtcTimestamp + rtcExpires > Date.now()
+        } : undefined;
         const matchingDevices = notification.devices.filter((device) => device
             && device.app_id === ASTRO_APP_ID
             && safeString(device.pushkey));
@@ -785,11 +991,15 @@ export default {
         console.info("ASTRO PUSH: request received", {
             deviceCount: notification.devices.length,
             matchingDeviceCount: matchingDevices.length,
-            notificationKind: isCall ? "call" : (safeString(notification.type, safeString(notification.event_type)) === "m.room.encrypted" ? "encrypted_activity" : "message"),
+            notificationKind: isCall ? "call"
+                : rtcCall ? "rtc_call"
+                : isRtcMembershipEvent ? "rtc_membership_unverified"
+                : eventType === "m.room.encrypted" ? "encrypted_activity" : "message",
             eventType: safeString(notification.type, "unknown"),
             hasNotificationType: Boolean(notification.content && notification.content.notification_type),
             hasEventId: Boolean(eventId),
-            hasRoomId: Boolean(roomId)
+            hasRoomId: Boolean(roomId),
+            ...(rtcValidation ? { rtcValidation } : {})
         });
 
         if (!eventId || !roomId) {
@@ -815,8 +1025,14 @@ export default {
                     device.data && device.data.privacy_level,
                     "sender_room"
                 );
-                const data = buildPushData(notification, isCall, call, privacyLevel);
-                const key = await pushDedupKey(device.pushkey, eventId);
+                const data = buildPushData(notification, isCall, call, rtcCall, privacyLevel);
+                // Membership state is periodically renewed with a new event
+                // ID. Deduplicate by stable room/sender/device identity so
+                // renewals update the call card without repeatedly popping it.
+                const dedupEventId = rtcCall
+                    ? (stableRtcCallTag(notification) || eventId)
+                    : eventId;
+                const key = await pushDedupKey(device.pushkey, dedupEventId);
 
                 if (await isDuplicate(env, key)) {
                     duplicateCount += 1;
@@ -826,13 +1042,16 @@ export default {
 
                 const expiresAt = isCall
                     ? call.expiresAtMs
-                    : Date.now() + DEFAULT_MESSAGE_TTL_SECONDS * 1000;
+                    : rtcCall
+                        ? rtcCall.expiresAtMs
+                        : Date.now() + DEFAULT_MESSAGE_TTL_SECONDS * 1000;
 
                 let stage = "ubuntu_push";
                 try {
                     const upstreamStatus = await forwardToUbuntu(device, data, expiresAt);
                     stage = "dedup_kv";
-                    await rememberDelivery(env, key);
+                    await rememberDelivery(env, key, rtcCall
+                        ? RTC_MEMBERSHIP_DEDUP_TTL_SECONDS : CALL_DEDUP_TTL_SECONDS);
                     forwardedCount += 1;
                     upstreamStatuses.push(upstreamStatus);
                     console.info("ASTRO PUSH: forwarded notification to Ubuntu Push", {
@@ -856,7 +1075,7 @@ export default {
             const reason = error instanceof Error ? error.message : "Unknown delivery error";
             const diagnostic = {
                 status: "failed",
-                notificationKind: isCall ? "call" : (safeString(notification.type, safeString(notification.event_type)) === "m.room.encrypted" ? "encrypted_activity" : "message"),
+                notificationKind: isCall ? "call" : rtcCall ? "rtc_call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
                 eventType: safeString(notification.type, "unknown"),
                 stage: reason.split(":")[0],
                 matchingDeviceCount: matchingDevices.length,
@@ -875,7 +1094,7 @@ export default {
 
         const diagnostic = {
             status: "success",
-            notificationKind: isCall ? "call" : (safeString(notification.type, safeString(notification.event_type)) === "m.room.encrypted" ? "encrypted_activity" : "message"),
+            notificationKind: isCall ? "call" : rtcCall ? "rtc_call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
             eventType: safeString(notification.type, "unknown"),
             matchingDeviceCount: matchingDevices.length,
             forwardedCount,

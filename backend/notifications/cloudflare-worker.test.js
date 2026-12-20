@@ -1,8 +1,161 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getCallDetails, normalizeCallerDisplayName, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
+
+function rtcMembership(overrides = {}) {
+    const sender = "@alice:example.org";
+    const deviceId = "DEVICE123";
+    return {
+        type: "org.matrix.msc3401.call.member",
+        sender,
+        state_key: "_" + sender + "_" + deviceId + "_m.call",
+        event: {
+            type: "org.matrix.msc3401.call.member",
+            sender,
+            state_key: "_" + sender + "_" + deviceId + "_m.call",
+            origin_server_ts: now,
+            content: {
+                application: "m.call",
+                scope: "m.room",
+                device_id: deviceId,
+                expires: 60000,
+                "m.call.intent": "video",
+                ...overrides
+            }
+        }
+    };
+}
+
+test("ordinary message push data honours all privacy levels", () => {
+    const notification = {
+        type: "m.room.message",
+        event_id: "$message:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        sender_display_name: "Alice",
+        room_name: "Private room",
+        content: { body: "Secret message text" }
+    };
+
+    const privateData = buildPushData(notification, false, null, null, "private");
+    assert.equal(privateData.notification.card.summary, "Astro");
+    assert.equal(privateData.notification.card.body, "You have a new message");
+    assert.equal("sender" in privateData.message, false);
+    assert.equal("room_name" in privateData.message, false);
+    assert.equal(privateData.message.body, "You have a new message");
+
+    const senderRoomData = buildPushData(notification, false, null, null, "sender_room");
+    assert.equal(senderRoomData.notification.card.summary, "Alice");
+    assert.equal(senderRoomData.notification.card.body, "Private room");
+    assert.equal(senderRoomData.message.sender, "Alice");
+    assert.equal(senderRoomData.message.room_name, "Private room");
+
+    const fullMessageData = buildPushData(notification, false, null, null, "full_message");
+    assert.equal(fullMessageData.notification.card.summary, "Alice");
+    assert.equal(fullMessageData.notification.card.body, "Secret message text");
+});
+
+test("encrypted activity push data does not leak metadata in private mode", () => {
+    const notification = {
+        type: "m.room.encrypted",
+        event_id: "$encrypted:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        sender_display_name: "Alice",
+        room_name: "Private room",
+        content: {}
+    };
+
+    const privateData = buildPushData(notification, false, null, null, "private");
+    assert.equal(privateData.notification.card.summary, "Astro");
+    assert.equal(privateData.notification.card.body, "You have a new message");
+    assert.equal("sender" in privateData.message, false);
+    assert.equal("room_name" in privateData.message, false);
+
+    const senderRoomData = buildPushData(notification, false, null, null, "sender_room");
+    assert.equal(senderRoomData.notification.card.summary, "Alice");
+    assert.equal(senderRoomData.notification.card.body, "Private room");
+    assert.equal(senderRoomData.message.sender, "Alice");
+    assert.equal(senderRoomData.message.room_name, "Private room");
+});
+
+test("creates one call-opening action for the in-app Join or Decline banner", () => {
+    const actions = buildCallJoinActionUrls("!room:example.org", "$call:example.org", "astro-rtc-test");
+    assert.equal(actions.length, 1);
+    assert.match(actions[0], /kind=call/);
+    assert.match(actions[0], /room_id=!room%3Aexample.org/);
+    assert.match(actions[0], /event_id=%24call%3Aexample.org/);
+    assert.doesNotMatch(actions[0], /call_action=/);
+    assert.ok(actions[0].includes("notification_tag=astro-rtc-test"));
+});
+
+test("uses one stable push replacement tag for renewed membership events", () => {
+    const first = {
+        ...rtcMembership(),
+        room_id: "!room:example.org",
+        event_id: "$membership-one:example.org"
+    };
+    const renewed = {
+        ...rtcMembership(),
+        room_id: "!room:example.org",
+        event_id: "$membership-two:example.org"
+    };
+    const otherRoom = {
+        ...rtcMembership(),
+        room_id: "!other:example.org",
+        event_id: "$membership-three:example.org"
+    };
+
+    assert.equal(stableRtcCallTag(first), stableRtcCallTag(renewed));
+    assert.notEqual(stableRtcCallTag(first), stableRtcCallTag(otherRoom));
+});
+
+test("accepts a fresh MatrixRTC membership as an incoming-call hint", () => {
+    const result = getRtcMembershipDetails(rtcMembership());
+    assert.equal(result.callIntent, "video");
+    assert.ok(result.expiresAtMs > Date.now());
+});
+
+test("rejects MatrixRTC membership with an invalid state key", () => {
+    const event = rtcMembership();
+    event.state_key = "not-the-sender-device";
+    assert.equal(getRtcMembershipDetails(event), null);
+});
+
+
+test("accepts Matrix push-gateway membership envelopes without state_key or origin_server_ts", () => {
+    const full = rtcMembership();
+    const content = full.event.content;
+    const result = getRtcMembershipDetails({
+        type: "org.matrix.msc3401.call.member",
+        sender: full.sender,
+        content,
+        event_id: "$membership:example.org",
+        room_id: "!room:example.org",
+        devices: []
+    });
+    assert.equal(result.callIntent, "video");
+    assert.ok(result.expiresAtMs > Date.now());
+});
+
+test("still rejects a supplied mismatching state key", () => {
+    const event = rtcMembership();
+    event.state_key = "not-the-sender-device";
+    assert.equal(getRtcMembershipDetails(event), null);
+});
+
+test("rejects expired or unrelated MatrixRTC memberships", () => {
+    assert.equal(getRtcMembershipDetails(rtcMembership({ expires: 0 })), null);
+    assert.equal(getRtcMembershipDetails({
+        type: "m.room.message",
+        sender: "@alice:example.org",
+        state_key: "_@alice:example.org_DEVICE123_m.call",
+        event: { origin_server_ts: now, content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 60000 } }
+    }), null);
+});
+
 
 function ring(overrides = {}) {
     return {
@@ -17,6 +170,55 @@ function ring(overrides = {}) {
         }
     };
 }
+
+test("suppresses call-state notice messages from push notifications", () => {
+    for (const body of [
+        "[call started]", "[call ended]", "[call joined]", "[call left]",
+        "Call ringing", "Call missed", "[video call started]",
+        "joined the call"
+    ]) {
+        assert.equal(isCallLifecycleNotification({
+            type: "m.room.message",
+            content: { msgtype: "m.notice", body }
+        }), true, body);
+    }
+    assert.equal(isCallLifecycleNotification({
+        type: "m.room.message",
+        content: { msgtype: "m.text", body: "Are you joining the call?" }
+    }), false, "ordinary conversation mentioning a call remains eligible");
+});
+
+test("suppresses call signalling and lifecycle events from push notifications", () => {
+    for (const type of [
+        "m.call.invite",
+        "m.call.answer",
+        "m.call.candidates",
+        "m.call.hangup",
+        "m.call.reject",
+        "m.call.select_answer",
+        "m.call.negotiate"
+    ]) {
+        assert.equal(isCallLifecycleNotification({ type }), true, type);
+    }
+    assert.equal(isCallLifecycleNotification({
+        type: "org.matrix.msc3401.call.member",
+        content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 0 }
+    }), true, "expired/ended membership is suppressed");
+    assert.equal(isCallLifecycleNotification({
+        type: "org.matrix.msc3401.call.member",
+        content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 0 },
+        sender: "@alice:example.org",
+        state_key: "_@alice:example.org_DEVICE123_m.call",
+        origin_server_ts: Date.now()
+    }), true, "expired/leave membership state is suppressed");
+    assert.equal(isCallLifecycleNotification(rtcMembership()), false,
+        "a valid active membership remains eligible as an incoming-call fallback");
+    assert.equal(isCallLifecycleNotification(ring()), false, "a valid incoming ring remains eligible");
+    assert.equal(isCallLifecycleNotification({
+        type: "org.matrix.msc4075.rtc.notification",
+        content: { notification_type: "notify" }
+    }), true, "invalid/non-ring RTC notifications are suppressed");
+});
 
 test("accepts a current MSC4075 audio ring", () => {
     const result = getCallDetails(ring());
@@ -111,3 +313,38 @@ test("rejects non-HTTPS homeservers and local or literal IP destinations", () =>
         assert.equal(validateHomeserverUrl(value), null, value);
     }
 });
+
+
+test("requests the system notification sound for incoming calls and messages", () => {
+    const callNotification = {
+        ...ring(),
+        event_id: "$ring:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        sender_display_name: "Alice"
+    };
+    const call = getCallDetails(callNotification);
+    const callData = buildPushData(callNotification, true, call, null, "sender_room");
+    assert.equal(callData.notification.sound, true);
+
+    const membershipNotification = {
+        ...rtcMembership(),
+        event_id: "$membership:example.org",
+        room_id: "!room:example.org",
+        sender_display_name: "Alice"
+    };
+    const rtcCall = getRtcMembershipDetails(membershipNotification);
+    const membershipData = buildPushData(
+        membershipNotification, false, null, rtcCall, "sender_room"
+    );
+    assert.equal(membershipData.notification.sound, true);
+
+    const messageData = buildPushData({
+        type: "m.room.message",
+        event_id: "$message:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        content: { body: "Hello" }
+    }, false, null, null, "sender_room");
+    assert.equal(messageData.notification.sound, true);
+});;
