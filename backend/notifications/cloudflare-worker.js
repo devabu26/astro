@@ -916,7 +916,39 @@ export default {
         // in the notification shade. Only validated incoming rings and active
         // MatrixRTC memberships are eligible for call notifications.
         if (isCallLifecycleNotification(notification)) {
-            console.info("ASTRO PUSH: skipped call lifecycle notification", { eventType });
+            if (eventType === "org.matrix.msc3401.call.member") {
+                const rtcEvent = notification.event || {};
+                const rtcContent = notification.content || rtcEvent.content || {};
+                const rtcSender = safeString(notification.sender, safeString(rtcEvent.sender));
+                const rtcDeviceId = safeString(rtcContent.device_id);
+                const rtcStateKey = safeString(notification.state_key, safeString(rtcEvent.state_key));
+                const suppliedTimestamp = rtcEvent.origin_server_ts ?? notification.origin_server_ts;
+                const rtcTimestamp = suppliedTimestamp === undefined || suppliedTimestamp === null
+                    ? Date.now() : Number(suppliedTimestamp);
+                const rtcExpires = Number(rtcContent.expires);
+                const expectedStateKey = "_" + rtcSender + "_" + rtcDeviceId + "_m.call";
+                console.info("ASTRO PUSH: rejected MatrixRTC membership validation", {
+                    hasValidSender: validMatrixId(rtcSender, "@"),
+                    hasDeviceId: Boolean(rtcDeviceId),
+                    hasApplication: rtcContent.application === "m.call",
+                    hasScope: rtcContent.scope === "m.room",
+                    hasValidExpiry: Number.isSafeInteger(rtcExpires)
+                        && rtcExpires > 0 && rtcExpires <= 24 * 60 * 60 * 1000,
+                    hasValidTimestamp: Number.isSafeInteger(rtcTimestamp),
+                    timestampInFuture: rtcTimestamp > Date.now() + 20000,
+                    isNotExpired: Number.isSafeInteger(rtcTimestamp)
+                        && Number.isSafeInteger(rtcExpires)
+                        && rtcTimestamp + rtcExpires > Date.now(),
+                    stateKeyProvided: Boolean(rtcStateKey),
+                    stateKeyValid: !rtcStateKey || (Boolean(rtcDeviceId)
+                        && (rtcStateKey === expectedStateKey
+                            || rtcStateKey === rtcSender + "_" + rtcDeviceId + "_m.call")),
+                    notificationContentKeys: Object.keys(notification.content || {}),
+                    eventContentKeys: Object.keys(rtcEvent.content || {})
+                });
+            } else {
+                console.info("ASTRO PUSH: skipped call lifecycle notification", { eventType });
+            }
             return jsonResponse({ rejected: [] });
         }
         const call = getCallDetails(notification);
