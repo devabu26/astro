@@ -577,6 +577,23 @@ MainView {
                 continue
             }
 
+            // Require the caller to remain present across a short
+            // confirmation window before showing UI or playing audio. The
+            // first membership snapshot after startup can briefly contain
+            // stale state while Matrix finishes reconciling the room.
+            var confirmedSince = Number(call.membership_confirmed_since_ms || 0)
+            if (!confirmedSince) {
+                call.membership_confirmed_since_ms = Date.now()
+                waitingForMembershipSnapshot.push(call)
+                root.incomingCallMembershipConfirmationTimer.restart()
+                continue
+            }
+            if (Date.now() - confirmedSince < 750) {
+                waitingForMembershipSnapshot.push(call)
+                root.incomingCallMembershipConfirmationTimer.restart()
+                continue
+            }
+
             // Keep tracking the live ring after displaying its banner.
             // Later membership updates must be able to clear the banner when
             // the caller hangs up from another Matrix client.
@@ -638,6 +655,16 @@ MainView {
         root.pendingLiveIncomingCalls = waitingForMembershipSnapshot
     }
 
+    // Recheck membership after the confirmation window even if no further
+    // membership update arrives. This prevents an initial stale snapshot from
+    // briefly ringing before the authoritative state replaces it.
+    Timer {
+        id: incomingCallMembershipConfirmationTimer
+        interval: 750
+        repeat: false
+        onTriggered: root.showPendingLiveIncomingCalls()
+    }
+
     function openPendingNotificationIfReady() {
         if (!matrixAuthenticated
             || !matrixRoomsReady
@@ -670,18 +697,14 @@ MainView {
                 ])
                 return
             }
-            incomingCallBanner.showIncomingCall(
-                callSender,
-                roomId,
-                eventId,
-                callIntent,
-                callExpiry
-            )
-            // The user tapped the stale card; clear it because the call
-            // can no longer be answered.
+            // A notification tap is not evidence that the call is
+            // active. Never create a banner or start the ringtone from this
+            // navigation path; the authenticated live-sync path performs the
+            // membership check before presenting an incoming call.
             notificationPushClient.clearPersistent([
                 "astro-call-" + eventId
             ])
+            chatPage.openNotification(roomId, eventId)
             return
         }
 
