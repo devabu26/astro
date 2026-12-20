@@ -262,7 +262,7 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel)
         message,
         notification: {
             tag,
-            sound: isCall || rtcCall ? true : false,
+            sound: isCall || rtcCall ? "rtc-incoming-call-10s.wav" : false,
             card: {
                 summary,
                 body,
@@ -707,7 +707,7 @@ async function notifyCallDevices(request, env, body) {
                     message: data,
                     notification: {
                         tag,
-                        sound: true,
+                        sound: "rtc-incoming-call-10s.wav",
                         card: {
                             summary: showCallerName ? callerName + " is calling"
                                 : "Incoming " + intent + " call",
