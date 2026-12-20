@@ -181,6 +181,7 @@ pub fn register_notification_handler(client: &Client, queue: NotificationQueue) 
 /// Register a global handler for MSC4075 incoming-call notifications.
 /// Only live ring events explicitly mentioning this account are surfaced.
 pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue) {
+    let membership_queue = queue.clone();
     let decline_queue = queue.clone();
     client.add_event_handler(
         // Use the catch-all message-like event type and filter by variant.
@@ -290,7 +291,7 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
     // create Answer/Decline actions.
     client.add_event_handler(
         move |event: Raw<AnySyncStateEvent>, room: Room, client: Client| {
-            let queue = queue.clone();
+            let queue = membership_queue.clone();
 
             async move {
                 let Ok(value) = serde_json::from_str::<Value>(event.json().get()) else {
