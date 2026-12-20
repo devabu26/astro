@@ -401,6 +401,35 @@ impl MatrixClientManager {
                                 response.response.event_id,
                                 recipients.len()
                             );
+
+                            // Send a separate authenticated wake-up request. The
+                            // relay fetches this exact event and verifies its sender,
+                            // membership reference and current joined recipients.
+                            if let Some(access_token) = client.access_token() {
+                                let relay_result = client.http_client()
+                                    .post("https://astro-push-gateway.devabu.workers.dev/v1/call/notify")
+                                    .bearer_auth(access_token)
+                                    .json(&serde_json::json!({
+                                        "homeserver": client.homeserver().to_string(),
+                                        "room_id": room.room_id().as_str(),
+                                        "event_id": response.response.event_id.as_str(),
+                                        "membership_event_id": notification_event_id.as_str()
+                                    }))
+                                    .timeout(Duration::from_secs(5))
+                                    .send()
+                                    .await;
+                                match relay_result {
+                                    Ok(relay_response) if relay_response.status().is_success() => {
+                                        eprintln!("ASTRO RTC CALL: authenticated call relay accepted ring event");
+                                    }
+                                    Ok(relay_response) => {
+                                        eprintln!("ASTRO RTC CALL: authenticated call relay declined request (HTTP {})", relay_response.status());
+                                    }
+                                    Err(_) => {
+                                        eprintln!("ASTRO RTC CALL: authenticated call relay request failed");
+                                    }
+                                }
+                            }
                         },
                         Err(error) => eprintln!(
                             "ASTRO RTC CALL: failed to send MSC4075 incoming-call notification: {error}"
