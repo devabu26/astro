@@ -406,15 +406,17 @@ impl MatrixClientManager {
                             // relay fetches this exact event and verifies its sender,
                             // membership reference and current joined recipients.
                             if let Some(access_token) = client.access_token() {
+                                let relay_body = serde_json::json!({
+                                    "homeserver": client.homeserver().to_string(),
+                                    "room_id": room.room_id().as_str(),
+                                    "event_id": response.response.event_id.as_str(),
+                                    "membership_event_id": notification_event_id.as_str()
+                                }).to_string();
                                 let relay_result = client.http_client()
                                     .post("https://astro-push-gateway.devabu.workers.dev/v1/call/notify")
                                     .bearer_auth(access_token)
-                                    .json(&serde_json::json!({
-                                        "homeserver": client.homeserver().to_string(),
-                                        "room_id": room.room_id().as_str(),
-                                        "event_id": response.response.event_id.as_str(),
-                                        "membership_event_id": notification_event_id.as_str()
-                                    }))
+                                    .header("Content-Type", "application/json")
+                                    .body(relay_body)
                                     .timeout(Duration::from_secs(5))
                                     .send()
                                     .await;
