@@ -107,6 +107,23 @@ test("encrypted activity push data does not leak metadata in private mode", () =
     assert.equal(senderRoomData.notification.card.body, "Private room");
     assert.equal(senderRoomData.message.sender, "Alice");
     assert.equal(senderRoomData.message.room_name, "Private room");
+
+    const unnamedRoom = {
+        ...notification,
+        room_name: ""
+    };
+    const fullMessageFallback = buildPushData(
+        unnamedRoom, false, null, null, "full_message"
+    );
+    assert.equal(fullMessageFallback.notification.card.body, "New message");
+    assert.equal(fullMessageFallback.message.body, "New message");
+
+    const senderRoomFallback = buildPushData(
+        unnamedRoom, false, null, null, "sender_room"
+    );
+    assert.equal(senderRoomFallback.notification.card.body, "New message");
+    assert.equal(senderRoomFallback.message.body, "New message");
+
     assert.equal(privateData.notification.card.persist, true);
     assert.equal(senderRoomData.notification.card.persist, true);
 });
