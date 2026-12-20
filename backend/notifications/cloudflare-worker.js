@@ -131,6 +131,22 @@ function isCallLifecycleMessage(notification) {
     ]).has(body);
 }
 
+export function isSupportedUserNotification(notification) {
+    if (isCallLifecycleNotification(notification)) return false;
+    if (getCallDetails(notification) || getRtcMembershipDetails(notification)) return true;
+
+    const event = notification.event || {};
+    const type = safeString(notification.type,
+        safeString(notification.event_type, safeString(event.type)));
+
+    // Matrix push gateways can send room state events as well as messages.
+    // Unknown/state events must not fall through to the generic "check Astro"
+    // message card. Keep actual chat messages, encrypted messages and stickers.
+    return type === "m.room.message"
+        || type === "m.room.encrypted"
+        || type === "m.sticker";
+}
+
 export function isCallLifecycleNotification(notification) {
     const event = notification.event || {};
     const type = safeString(notification.type,
@@ -924,6 +940,13 @@ export default {
         const eventType = safeString(notification.type,
             safeString(notification.event_type, safeString(notification.event?.type)));
         const eventContent = notification.content || {};
+        // Only user-facing message events and validated call hints may reach
+        // Ubuntu Push. Matrix room state/unknown events otherwise become
+        // misleading generic "[room] check Astro" notifications.
+        if (!isSupportedUserNotification(notification)) {
+            console.info("ASTRO PUSH: skipped non-message room event", { eventType });
+            return jsonResponse({ rejected: [] });
+        }
         // Call signalling and lifecycle events belong in the timeline, not
         // in the notification shade. Only validated incoming rings and active
         // MatrixRTC memberships are eligible for call notifications.
