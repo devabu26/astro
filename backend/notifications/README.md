@@ -23,7 +23,7 @@ The Worker uses the Workers KV namespace bound as `ASTRO_PUSH_DEDUP` to suppress
 
 ## What it sends
 
-- Incoming MSC4075 RTC ring events (`org.matrix.msc4075.rtc.notification` and `m.rtc.notification`) and legacy call-notify events (`org.matrix.msc4075.call.notify` and `m.call.notify`) become persistent Ubuntu notifications with a click-through `astro://open?kind=call` URI. Push rules cover explicit user mentions and MSC room mentions.
+- Only supported MSC4075 RTC ring events (`org.matrix.msc4075.rtc.notification` and `m.rtc.notification`) with a valid ring marker, timestamp and lifetime are eligible for call-specific notifications. Legacy call-notify events are intentionally not classified as calls. Push payloads and click-through URLs are untrusted wake-up hints; Astro must independently sync and validate the Matrix event before presenting an actionable call banner. Push rules cover explicit user mentions and MSC room mentions.
 - Other cleartext Matrix push events become ordinary, non-persistent message notifications. Encrypted `m.room.encrypted` envelopes become generic, non-persistent “New activity” notifications: the gateway cannot inspect the decrypted event type or content, so it cannot safely label an encrypted ring as a call. Astro can recognise the ring only after syncing and decrypting the event.
 - The Matrix pusher's `privacy_level` setting controls whether message bodies are included in ordinary message notification cards.
 - Calls use the Matrix ring's `sender_ts` and `lifetime` to set the upstream push expiry and to let Astro reject stale call alerts.
