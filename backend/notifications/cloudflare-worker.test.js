@@ -291,6 +291,14 @@ test("suppresses call-state notice messages from push notifications", () => {
         type: "m.room.message",
         content: { msgtype: "m.text", body: "Are you joining the call?" }
     }), false, "ordinary conversation mentioning a call remains eligible");
+    assert.equal(isCallLifecycleNotification({
+        type: "m.room.message",
+        content: { msgtype: "m.text", body: "Alice started a call" }
+    }), false, "sender-prefixed text messages are not mistaken for lifecycle notices");
+    assert.equal(isSupportedUserNotification({
+        type: "m.room.message",
+        content: { msgtype: "m.text", body: "Alice started a call" }
+    }), true, "ordinary text notification delivery remains enabled");
 });
 
 test("does not treat room state and unknown events as generic message notifications", () => {
