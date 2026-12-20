@@ -171,6 +171,23 @@ function ring(overrides = {}) {
     };
 }
 
+test("suppresses call-state notice messages from push notifications", () => {
+    for (const body of [
+        "[call started]", "[call ended]", "[call joined]", "[call left]",
+        "Call ringing", "Call missed", "[video call started]",
+        "Alice joined the call"
+    ]) {
+        assert.equal(isCallLifecycleNotification({
+            type: "m.room.message",
+            content: { msgtype: "m.notice", body }
+        }), true, body);
+    }
+    assert.equal(isCallLifecycleNotification({
+        type: "m.room.message",
+        content: { msgtype: "m.text", body: "Are you joining the call?" }
+    }), false, "ordinary conversation mentioning a call remains eligible");
+});
+
 test("suppresses call signalling and lifecycle events from push notifications", () => {
     for (const type of [
         "m.call.invite",
