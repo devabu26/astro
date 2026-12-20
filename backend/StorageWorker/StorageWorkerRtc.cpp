@@ -3040,15 +3040,9 @@ void StorageWorker::startRtcScreenShare(
         beginRtcScreenShareUnpublish(roomId, message);
     };
 
-    if (includeDeviceAudio) {
-        QString audioError;
-        if (!startRtcScreenShareAudioCapture(roomId, &audioError)) {
-            failStart(audioError.isEmpty()
-                ? QStringLiteral("Could not start device audio capture")
-                : audioError);
-            return;
-        }
-    }
+    // Publish the LiveKit audio track before opening PulseAudio capture.
+    // Starting capture first can deliver readyRead before the sender exists;
+    // the first rejected frame then tears down capture for the whole share.
 
     // Start the isolated capture process. It alone connects to Mir and owns
     // the screencast; this worker only consumes its framed stdout stream.
@@ -3086,6 +3080,15 @@ void StorageWorker::startRtcScreenShare(
                     error = QStringLiteral("Could not republish the LiveKit screen-share track");
                 failStart(error);
                 return;
+            }
+            if (includeDeviceAudio) {
+                QString audioError;
+                if (!startRtcScreenShareAudioCapture(roomId, &audioError)) {
+                    failStart(audioError.isEmpty()
+                        ? QStringLiteral("Could not start device audio capture")
+                        : audioError);
+                    return;
+                }
             }
             m_rtcScreenShareStartPending = false;
             m_rtcScreenShareResumePending = true;
@@ -3277,6 +3280,20 @@ void StorageWorker::captureRtcScreenShareFrame()
                 stopRtcScreenShareCapture(roomId);
                 beginRtcScreenShareUnpublish(roomId, error);
                 return;
+            }
+            if (m_rtcScreenShareIncludeDeviceAudio) {
+                QString audioError;
+                if (!startRtcScreenShareAudioCapture(
+                        m_rtcScreenShareRoomId, &audioError)) {
+                    const QString roomId = m_rtcScreenShareRoomId;
+                    stopRtcScreenShareCapture(roomId);
+                    beginRtcScreenShareUnpublish(
+                        roomId,
+                        audioError.isEmpty()
+                            ? QStringLiteral("Could not start device audio capture")
+                            : audioError);
+                    return;
+                }
             }
         }
         m_rtcScreenShareHelperHeaderReady = true;
