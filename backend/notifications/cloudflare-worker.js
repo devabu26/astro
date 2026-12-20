@@ -135,7 +135,7 @@ function isCallLifecycleMessage(notification) {
         "started a call", "ended a call", "joined the call", "left the call",
         "call was started", "call was ended"
     ]).has(body)
-        || /^.+\\s+(?:started|ended|joined|left)\\s+(?:a\\s+)?(?:(?:voice|video)\\s+)?call$/.test(body);
+        || /^.+\s+(?:started|ended|joined|left)\s+(?:a\s+)?(?:(?:voice|video)\s+)?call$/.test(body);
 }
 
 export function isSupportedUserNotification(notification) {
