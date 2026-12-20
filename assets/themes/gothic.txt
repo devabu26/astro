@@ -12,7 +12,7 @@ style=dark
 [text]
 primary=#E8E8E8
 secondary=#A5A5A5
-font_family=Noto Serif
+font_family=Grenze Gotisch
 heading_font_family=Grenze Gotisch
 body_size=1.8
 small_size=1.3
