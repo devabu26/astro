@@ -325,7 +325,44 @@ void StorageWorker::fetchSenderAvatar(
         << "[AstroAvatarDiag] image decoded"
         << "requestKey=" << requestKey
         << "dimensions="
-        << QStringLiteral("%1x%2").arg(image.width()).arg(image.height());
+        << QStringLiteral("%1x%2").arg(image.width()).arg(image.height())
+        << "hasAlpha=" << image.hasAlphaChannel();
+
+    // A fully transparent PNG is a valid image to Qt (Image.Ready), but
+    // renders as an empty circle and hides the QML fallback letter. Reject
+    // that response here so the banner receives senderAvatarFailed instead.
+    // Convert once to a predictable pixel layout before inspecting alpha.
+    const QImage alphaImage = image.convertToFormat(QImage::Format_ARGB32);
+    quint64 visiblePixelCount = 0;
+    quint64 transparentPixelCount = 0;
+    for (int y = 0; y < alphaImage.height(); ++y) {
+        const QRgb *row = reinterpret_cast<const QRgb *>(
+            alphaImage.constScanLine(y)
+        );
+        for (int x = 0; x < alphaImage.width(); ++x) {
+            if (qAlpha(row[x]) > 8)
+                ++visiblePixelCount;
+            else
+                ++transparentPixelCount;
+        }
+    }
+
+    qInfo().noquote()
+        << "[AstroAvatarDiag] alpha inspection"
+        << "requestKey=" << requestKey
+        << "visiblePixels=" << visiblePixelCount
+        << "transparentOrNearTransparentPixels=" << transparentPixelCount;
+
+    if (visiblePixelCount == 0) {
+        qWarning().noquote()
+            << "[AstroAvatarDiag] rejecting fully transparent avatar"
+            << "requestKey=" << requestKey;
+        emit senderAvatarFailed(
+            requestKey,
+            QStringLiteral("Downloaded sender avatar is fully transparent")
+        );
+        return;
+    }
 
     QByteArray pngData;
     QBuffer buffer(&pngData);
