@@ -266,7 +266,7 @@ test("rejects non-HTTPS homeservers and local or literal IP destinations", () =>
 });
 
 
-test("requests system notification sound for incoming calls only", () => {
+test("does not attach a custom sound to incoming call or message push data", () => {
     const callNotification = {
         ...ring(),
         event_id: "$ring:example.org",
@@ -276,7 +276,7 @@ test("requests system notification sound for incoming calls only", () => {
     };
     const call = getCallDetails(callNotification);
     const callData = buildPushData(callNotification, true, call, null, "sender_room");
-    assert.equal(callData.notification.sound, "rtc-incoming-call-10s.wav");
+    assert.equal("sound" in callData.notification, false);
 
     const membershipNotification = {
         ...rtcMembership(),
@@ -288,7 +288,7 @@ test("requests system notification sound for incoming calls only", () => {
     const membershipData = buildPushData(
         membershipNotification, false, null, rtcCall, "sender_room"
     );
-    assert.equal(membershipData.notification.sound, "rtc-incoming-call-10s.wav");
+    assert.equal("sound" in membershipData.notification, false);
 
     const messageData = buildPushData({
         type: "m.room.message",
@@ -297,5 +297,5 @@ test("requests system notification sound for incoming calls only", () => {
         sender: "@alice:example.org",
         content: { body: "Hello" }
     }, false, null, null, "sender_room");
-    assert.equal(messageData.notification.sound, false);
-});
+    assert.equal("sound" in messageData.notification, false);
+});;
