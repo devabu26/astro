@@ -1218,8 +1218,16 @@ export default {
         const upstreamStatuses = [];
         const rejected = [];
         let callerAvatar = null;
-        if ((isCall || rtcCall) && matchingDevices.some((device) =>
-            safeString(device.data && device.data.privacy_level, "sender_room") !== "private")) {
+        const avatarEligibleDevices = matchingDevices.filter((device) =>
+            safeString(device.data && device.data.privacy_level, "sender_room") !== "private");
+        console.info("ASTRO PUSH: avatar eligibility", {
+            notificationKind: isCall ? "call" : rtcCall ? "rtc_call" : "other",
+            matchingDeviceCount: matchingDevices.length,
+            eligibleDeviceCount: avatarEligibleDevices.length,
+            privacyLevels: matchingDevices.map((device) =>
+                safeString(device.data && device.data.privacy_level, "sender_room"))
+        });
+        if ((isCall || rtcCall) && avatarEligibleDevices.length > 0) {
             const callerUserId = safeString(notification.sender, safeString(notification.event?.sender));
             callerAvatar = await fetchPublicCallerAvatar(callerUserId);
             console.info("ASTRO PUSH: caller avatar lookup", {
