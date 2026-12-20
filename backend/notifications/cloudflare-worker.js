@@ -306,6 +306,7 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel,
             event_id: eventId,
             ...(privacyLevel === "private" ? {} : {
                 sender,
+                sender_user_id: safeString(notification.sender, safeString(event.sender)),
                 room_name: roomName
             }),
             body
