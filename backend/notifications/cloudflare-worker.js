@@ -606,6 +606,85 @@ async function unregisterCallDevice(request, env, body) {
     return jsonResponse({ unregistered: true });
 }
 
+async function runPopupReplacementTest(request, env, body) {
+    const session = await authenticatedMatrixSession(request, body);
+    if (!session) return jsonResponse({ error: "Authentication failed" }, 401);
+    if (!env.ASTRO_PUSH_DEDUP || !env.CALL_REGISTRATION_SECRET) {
+        return jsonResponse({ error: "Push test is not configured" }, 503);
+    }
+
+    const id = registrationId(session.userId, session.deviceId);
+    const ciphertext = await env.ASTRO_PUSH_DEDUP.get(id);
+    if (!ciphertext) return jsonResponse({ error: "This device has no registered Astro push token" }, 404);
+    let device;
+    try { device = await decryptRegistration(env, ciphertext); }
+    catch (_) { return jsonResponse({ error: "Device registration could not be read" }, 503); }
+    if (device.user_id !== session.userId || device.device_id !== session.deviceId
+        || device.app_id !== ASTRO_APP_ID
+        || typeof device.push_token !== "string" || !device.push_token) {
+        return jsonResponse({ error: "Registered device does not match this session" }, 403);
+    }
+
+    const rateKey = "popup-replacement-test:" + encodeURIComponent(session.userId)
+        + ":" + encodeURIComponent(session.deviceId);
+    if (await env.ASTRO_PUSH_DEDUP.get(rateKey)) {
+        return jsonResponse({ error: "A popup replacement test was already run recently" }, 429);
+    }
+    await env.ASTRO_PUSH_DEDUP.put(rateKey, "1", { expirationTtl: 600 });
+
+    const tag = "astro-popup-replacement-test";
+    const expiresAt = Date.now() + 120000;
+    const send = async (bodyText, sequence) => {
+        const data = {
+            tag,
+            message: { kind: "popup_replacement_test", sequence, tag },
+            notification: {
+                tag,
+                sound: false,
+                card: {
+                    summary: "Astro push replacement test",
+                    body: bodyText,
+                    popup: true,
+                    persist: true,
+                    timestamp: Math.floor(Date.now() / 1000)
+                }
+            }
+        };
+        const response = await fetch(UBUNTU_PUSH_URL, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+                appid: ASTRO_APP_ID,
+                token: device.push_token,
+                expire_on: new Date(expiresAt).toISOString(),
+                replace_tag: tag,
+                data
+            }),
+            signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
+        });
+        if (!response.ok) throw new Error("Ubuntu Push returned HTTP " + response.status);
+        return response.status;
+    };
+
+    try {
+        const firstStatus = await send("First delivery. Wait for its popup to disappear.", 1);
+        await new Promise((resolve) => setTimeout(resolve, 12000));
+        const secondStatus = await send("Second delivery. Same replace_tag, sent 12 seconds later.", 2);
+        return jsonResponse({
+            accepted: true,
+            first_status: firstStatus,
+            second_status: secondStatus,
+            delay_seconds: 12,
+            replace_tag: tag
+        });
+    } catch (error) {
+        console.error("ASTRO PUSH TEST: replacement test failed", {
+            reason: String(error).slice(0, 160)
+        });
+        return jsonResponse({ error: "Push replacement test failed" }, 502);
+    }
+}
+
 async function notifyCallDevices(request, env, body) {
     const session = await authenticatedMatrixSession(request, body);
     if (!session) return jsonResponse({ error: "Authentication failed" }, 401);
@@ -794,6 +873,18 @@ export default {
             catch (error) {
                 console.error("ASTRO CALL: unregistration failed", { reason: String(error).slice(0, 160) });
                 return jsonResponse({ error: "Unregistration failed" }, 502);
+            }
+        }
+
+        if (url.pathname === "/v1/popup-replacement-test" && request.method === "POST") {
+            let body;
+            try { body = await readJsonBody(request); } catch (_) {
+                return jsonResponse({ error: "Invalid or oversized JSON body" }, 400);
+            }
+            try { return await runPopupReplacementTest(request, env, body); }
+            catch (error) {
+                console.error("ASTRO PUSH TEST: request failed", { reason: String(error).slice(0, 160) });
+                return jsonResponse({ error: "Push replacement test failed" }, 502);
             }
         }
 
