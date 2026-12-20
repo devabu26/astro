@@ -12,6 +12,9 @@ use matrix_sdk::{
     Client, Room,
 };
 use serde_json::Value;
+use sha2::{Digest, Sha256};
+use std::{fs, io::Write, path::PathBuf};
+use crate::media::MediaManager;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -131,6 +134,53 @@ impl NotificationQueue {
     }
 }
 
+/// Cache a tiny authenticated Matrix thumbnail for use by Ubuntu Push.
+/// Only image bytes are stored; Matrix access tokens remain inside the SDK.
+async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url: Option<&str>) {
+    let Some(avatar_url) = avatar_url.filter(|value| !value.is_empty()) else { return; };
+    let mxc = matrix_sdk::ruma::OwnedMxcUri::from(avatar_url);
+    if !mxc.is_valid() { return; }
+    let cache_root = std::env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")));
+    let Some(cache_root) = cache_root else { return; };
+    let directory = cache_root.join("astro.madabu").join("avatars");
+    let user_key = format!("{:x}", Sha256::digest(user_id.as_str().as_bytes()));
+    let avatar_key = format!("{:x}", Sha256::digest(avatar_url.as_bytes()));
+    let prefix = format!("{user_key}-{avatar_key}");
+    if fs::read_dir(&directory).ok().is_some_and(|entries| entries.flatten().any(|entry| {
+        entry.file_name().to_string_lossy().starts_with(&prefix)
+            && entry.file_type().ok().is_some_and(|kind| kind.is_file())
+    })) { return; }
+    let source = matrix_sdk::ruma::events::room::MediaSource::Plain(mxc);
+    let Ok(bytes) = (MediaManager::new(client).thumbnail(source, 32, 32).await) else { return; };
+    if bytes.is_empty() || bytes.len() > 32 * 1024 { return; }
+    let extension = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { "png" }
+        else if bytes.starts_with(b"\xff\xd8\xff") { "jpg" }
+        else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" { "webp" }
+        else { return; };
+    if fs::create_dir_all(&directory).is_err() { return; }
+    let filename = format!("{prefix}.{extension}");
+    let destination = directory.join(&filename);
+    let temporary = directory.join(format!(".{filename}.{}.tmp", std::process::id()));
+    let write_result = (|| -> std::io::Result<()> {
+        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        fs::rename(&temporary, &destination)?;
+        Ok(())
+    })();
+    if write_result.is_err() { let _ = fs::remove_file(&temporary); return; }
+    if let Ok(entries) = fs::read_dir(&directory) {
+        for entry in entries.flatten() {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with(&format!("{user_key}-")) && name != filename {
+                let _ = fs::remove_file(entry.path());
+            }
+        }
+    }
+}
+
 /// Call lifecycle notices are often ordinary m.room.message events such as
 /// "[call started]". They are protocol status, not user-authored chat.
 fn is_call_lifecycle_message(body: &str) -> bool {
@@ -195,6 +245,11 @@ pub fn register_notification_handler(client: &Client, queue: NotificationQueue) 
                 if matches!(&event.content.msgtype, MessageType::VerificationRequest(_))
                     || is_call_lifecycle_message(event.content.body()) {
                     return;
+                }
+
+                if let Ok(Some(member)) = room.get_member(&event.sender).await {
+                    let avatar = member.avatar_url().map(ToString::to_string);
+                    cache_notification_avatar(&client, &event.sender, avatar.as_deref()).await;
                 }
 
                 queue.push(NotificationEvent {
@@ -302,6 +357,7 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     .map(str::to_owned)
                     .unwrap_or_else(|| sender.clone());
                 let avatar_url = sender_member.avatar_url().map(ToString::to_string);
+                cache_notification_avatar(&client, &event.sender, avatar_url.as_deref()).await;
 
                 queue.push_incoming_call(IncomingCallEvent {
                     room_id: room.room_id().to_string(),
@@ -437,6 +493,7 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     .map(str::to_owned)
                     .unwrap_or_else(|| sender_id.clone());
                 let avatar_url = sender_member.avatar_url().map(ToString::to_string);
+                cache_notification_avatar(&client, &sender, avatar_url.as_deref()).await;
                 let call_intent = match content.get("m.call.intent").and_then(Value::as_str) {
                     Some("audio") => "audio",
                     Some("video") => "video",
