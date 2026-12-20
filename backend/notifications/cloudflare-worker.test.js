@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, isSupportedUserNotification, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -233,6 +233,28 @@ test("suppresses call-state notice messages from push notifications", () => {
         type: "m.room.message",
         content: { msgtype: "m.text", body: "Are you joining the call?" }
     }), false, "ordinary conversation mentioning a call remains eligible");
+});
+
+test("does not treat room state and unknown events as generic message notifications", () => {
+    for (const type of [
+        "m.room.member",
+        "m.room.name",
+        "m.room.topic",
+        "m.room.power_levels",
+        "org.matrix.msc3401.call.member.unknown",
+        "com.example.custom_state"
+    ]) {
+        assert.equal(isSupportedUserNotification({ type }), false, type);
+    }
+
+    for (const type of ["m.room.message", "m.room.encrypted", "m.sticker"]) {
+        assert.equal(isSupportedUserNotification({ type }), true, type);
+    }
+
+    assert.equal(isSupportedUserNotification(ring()), true,
+        "a validated incoming ring remains eligible");
+    assert.equal(isSupportedUserNotification(rtcMembership()), true,
+        "a validated active RTC membership remains eligible");
 });
 
 test("suppresses call signalling and lifecycle events from push notifications", () => {
