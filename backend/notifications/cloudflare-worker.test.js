@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCallActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -81,12 +81,14 @@ test("encrypted activity push data does not leak metadata in private mode", () =
     assert.equal(senderRoomData.message.room_name, "Private room");
 });
 
-test("creates two distinct validated deep links for incoming-call snap decisions", () => {
-    const actions = buildCallActionUrls("!room:example.org", "$call:example.org", "astro-rtc-test");
-    assert.equal(actions.length, 2);
-    assert.match(actions[0], /call_action=accept/);
-    assert.match(actions[1], /call_action=decline/);
-    assert.ok(actions.every((url) => url.includes("notification_tag=astro-rtc-test")));
+test("creates one call-opening action for the in-app Join or Decline banner", () => {
+    const actions = buildCallJoinActionUrls("!room:example.org", "$call:example.org", "astro-rtc-test");
+    assert.equal(actions.length, 1);
+    assert.match(actions[0], /kind=call/);
+    assert.match(actions[0], /room_id=%21room%3Aexample.org/);
+    assert.match(actions[0], /event_id=%24call%3Aexample.org/);
+    assert.doesNotMatch(actions[0], /call_action=/);
+    assert.ok(actions[0].includes("notification_tag=astro-rtc-test"));
 });
 
 test("uses one stable push replacement tag for renewed membership events", () => {
