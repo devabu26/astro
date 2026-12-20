@@ -118,7 +118,8 @@ function isCallLifecycleMessage(notification) {
     const content = notification.content || event.content || {};
     const type = safeString(notification.type, safeString(notification.event_type, safeString(event.type)));
     if (type !== "m.room.message") return false;
-    const body = safeString(content.body).trim().replace(/^\\[|\\]$/g, "").trim().toLowerCase();
+    let body = safeString(content.body).trim().toLowerCase();
+    if (body.startsWith("[") && body.endsWith("]")) body = body.slice(1, -1).trim();
     return new Set([
         "call started", "call ended", "call joined", "call left",
         "call ringing", "call missed", "call has started", "call has ended",
