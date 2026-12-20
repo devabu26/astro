@@ -408,6 +408,7 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     .filter(|name| !name.is_empty())
                     .map(str::to_owned)
                     .unwrap_or_else(|| sender_id.clone());
+                let avatar_url = sender_member.avatar_url().map(ToString::to_string);
                 let call_intent = match content.get("m.call.intent").and_then(Value::as_str) {
                     Some("audio") => "audio",
                     Some("video") => "video",
@@ -419,6 +420,7 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     event_id,
                     sender: sender_id,
                     display_name,
+                    avatar_url,
                     call_intent: call_intent.to_owned(),
                     expires_at_ms,
                 });
