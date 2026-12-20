@@ -84,7 +84,8 @@ function buildPushData(notification, isCall, call, privacyLevel) {
     const content = notification.content || {};
     const eventType = safeString(notification.type, safeString(notification.event_type));
     const isEncryptedEvent = eventType === "m.room.encrypted";
-    const tag = (isCall ? "astro-call-" : isEncryptedEvent ? "astro-activity-" : "astro-message-") + eventId;
+    const isRtcMembership = eventType === "org.matrix.msc3401.call.member";
+    const tag = (isCall ? "astro-call-" : isRtcMembership ? "astro-rtc-" : isEncryptedEvent ? "astro-activity-" : "astro-message-") + eventId;
 
     let summary;
     let body;
@@ -785,7 +786,7 @@ export default {
         console.info("ASTRO PUSH: request received", {
             deviceCount: notification.devices.length,
             matchingDeviceCount: matchingDevices.length,
-            notificationKind: isCall ? "call" : (safeString(notification.type, safeString(notification.event_type)) === "m.room.encrypted" ? "encrypted_activity" : "message"),
+            notificationKind: isCall ? "call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
             eventType: safeString(notification.type, "unknown"),
             hasNotificationType: Boolean(notification.content && notification.content.notification_type),
             hasEventId: Boolean(eventId),
@@ -856,7 +857,7 @@ export default {
             const reason = error instanceof Error ? error.message : "Unknown delivery error";
             const diagnostic = {
                 status: "failed",
-                notificationKind: isCall ? "call" : (safeString(notification.type, safeString(notification.event_type)) === "m.room.encrypted" ? "encrypted_activity" : "message"),
+                notificationKind: isCall ? "call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
                 eventType: safeString(notification.type, "unknown"),
                 stage: reason.split(":")[0],
                 matchingDeviceCount: matchingDevices.length,
@@ -875,7 +876,7 @@ export default {
 
         const diagnostic = {
             status: "success",
-            notificationKind: isCall ? "call" : (safeString(notification.type, safeString(notification.event_type)) === "m.room.encrypted" ? "encrypted_activity" : "message"),
+            notificationKind: isCall ? "call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
             eventType: safeString(notification.type, "unknown"),
             matchingDeviceCount: matchingDevices.length,
             forwardedCount,
