@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCallActionUrls, getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -27,6 +27,59 @@ function rtcMembership(overrides = {}) {
         }
     };
 }
+
+test("ordinary message push data honours all privacy levels", () => {
+    const notification = {
+        type: "m.room.message",
+        event_id: "$message:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        sender_display_name: "Alice",
+        room_name: "Private room",
+        content: { body: "Secret message text" }
+    };
+
+    const privateData = buildPushData(notification, false, null, null, "private");
+    assert.equal(privateData.notification.card.summary, "Astro");
+    assert.equal(privateData.notification.card.body, "You have a new message");
+    assert.equal("sender" in privateData.message, false);
+    assert.equal("room_name" in privateData.message, false);
+    assert.equal(privateData.message.body, "You have a new message");
+
+    const senderRoomData = buildPushData(notification, false, null, null, "sender_room");
+    assert.equal(senderRoomData.notification.card.summary, "Alice");
+    assert.equal(senderRoomData.notification.card.body, "Private room");
+    assert.equal(senderRoomData.message.sender, "Alice");
+    assert.equal(senderRoomData.message.room_name, "Private room");
+
+    const fullMessageData = buildPushData(notification, false, null, null, "full_message");
+    assert.equal(fullMessageData.notification.card.summary, "Alice");
+    assert.equal(fullMessageData.notification.card.body, "Secret message text");
+});
+
+test("encrypted activity push data does not leak metadata in private mode", () => {
+    const notification = {
+        type: "m.room.encrypted",
+        event_id: "$encrypted:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        sender_display_name: "Alice",
+        room_name: "Private room",
+        content: {}
+    };
+
+    const privateData = buildPushData(notification, false, null, null, "private");
+    assert.equal(privateData.notification.card.summary, "Astro");
+    assert.equal(privateData.notification.card.body, "You have a new message");
+    assert.equal("sender" in privateData.message, false);
+    assert.equal("room_name" in privateData.message, false);
+
+    const senderRoomData = buildPushData(notification, false, null, null, "sender_room");
+    assert.equal(senderRoomData.notification.card.summary, "Alice");
+    assert.equal(senderRoomData.notification.card.body, "Private room");
+    assert.equal(senderRoomData.message.sender, "Alice");
+    assert.equal(senderRoomData.message.room_name, "Private room");
+});
 
 test("creates two distinct validated deep links for incoming-call snap decisions", () => {
     const actions = buildCallActionUrls("!room:example.org", "$call:example.org", "astro-rtc-test");
