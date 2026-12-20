@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import QtGraphicalEffects 1.0
 import Lomiri.Components 1.3
 
 Item {
@@ -103,7 +104,21 @@ Item {
                         anchors.fill: parent
                         source: root.avatarUrl
                         fillMode: Image.PreserveAspectCrop
-                        visible: status === Image.Ready
+                        asynchronous: true
+                        cache: true
+                        visible: false
+                    }
+
+                    OpacityMask {
+                        anchors.fill: parent
+                        source: incomingAvatarImage
+                        maskSource: Rectangle {
+                            width: parent.width
+                            height: parent.height
+                            radius: width / 2
+                            color: "white"
+                        }
+                        visible: incomingAvatarImage.status === Image.Ready
                     }
                     Label {
                         anchors.centerIn: parent
