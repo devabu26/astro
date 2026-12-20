@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getCallDetails } from "./cloudflare-worker.js";
+
+const now = Date.now();
+
+function ring(overrides = {}) {
+    return {
+        type: "org.matrix.msc4075.rtc.notification",
+        content: {
+            notification_type: "ring",
+            sender_ts: now,
+            lifetime: 30000,
+            "m.call.intent": "audio",
+            ...overrides
+        }
+    };
+}
+
+test("accepts a current MSC4075 audio ring", () => {
+    const result = getCallDetails(ring());
+    assert.equal(result.callIntent, "audio");
+    assert.ok(result.expiresAtMs > Date.now());
+});
+
+test("rejects a ring marker on an unrelated event type", () => {
+    assert.equal(getCallDetails({
+        type: "m.room.message",
+        content: { notification_type: "ring", sender_ts: now, lifetime: 30000 }
+    }), null);
+});
+
+test("rejects legacy call notification events", () => {
+    assert.equal(getCallDetails({
+        type: "org.matrix.msc4075.call.notify",
+        content: { notify_type: "ring", application: "m.call" }
+    }), null);
+});
+
+test("rejects missing, zero and non-numeric lifetimes", () => {
+    assert.equal(getCallDetails(ring({ lifetime: undefined })), null);
+    assert.equal(getCallDetails(ring({ lifetime: 0 })), null);
+    assert.equal(getCallDetails(ring({ lifetime: "invalid" })), null);
+});
+
+test("rejects missing or implausibly skewed sender timestamps", () => {
+    assert.equal(getCallDetails(ring({ sender_ts: undefined })), null);
+    assert.equal(getCallDetails(ring({ sender_ts: now - 60000 })), null);
+});
+
+test("rejects expired rings", () => {
+    assert.equal(getCallDetails(ring({ sender_ts: now - 10000, lifetime: 1000 })), null);
+});
+
+test("caps an otherwise valid ring lifetime at two minutes", () => {
+    const result = getCallDetails(ring({ lifetime: 600000 }));
+    assert.equal(result.expiresAtMs, now + 120000);
+});
+
+test("does not trust an unsupported call intent", () => {
+    const result = getCallDetails(ring({ "m.call.intent": "screen-share" }));
+    assert.equal(result.callIntent, "unknown");
+});
