@@ -274,56 +274,17 @@ MainView {
                     return
 
                 if (callExpiry > 0 && callExpiry <= Date.now()) {
-                    // Retain the persistent notification as a missed-call
-                    // reminder. A tap on it clears the stale card.
+                    notificationPushClient.clearPersistent([
+                        "astro-call-" + callEventId
+                    ])
                     return
                 }
 
-                if (Qt.application.state === Qt.ApplicationActive) {
-                    if (root.matrixAuthenticated && root.matrixRoomsReady) {
-                        incomingCallBanner.showIncomingCall(
-                            data.sender || "Someone",
-                            callRoomId,
-                            callEventId,
-                            data.call_intent || "unknown",
-                            callExpiry
-                        )
-                        // Keep the native persistent card until the user
-                        // answers, declines, or dismisses the call.
-                    } else {
-                        pendingNotificationRoomId = callRoomId
-                        pendingNotificationEventId = callEventId
-                        pendingIncomingCallPush = true
-                        pendingIncomingCallSender = data.sender || "Someone"
-                        pendingIncomingCallIntent = data.call_intent || "unknown"
-                        pendingIncomingCallExpiry = callExpiry
-                        root.openPendingNotificationIfReady()
-                    }
-                } else {
-                    // PushClient can deliver a queued notification while the
-                    // app is backgrounded. Preserve it just like a live-sync
-                    // ring instead of silently discarding it.
-                    var pendingCalls = root.pendingLiveIncomingCalls.slice(0)
-                    var alreadyQueued = false
-                    for (var callIndex = 0; callIndex < pendingCalls.length; callIndex++) {
-                        if (pendingCalls[callIndex].event_id === callEventId) {
-                            alreadyQueued = true
-                            break
-                        }
-                    }
-                    if (!alreadyQueued) {
-                        pendingCalls.push({
-                            room_id: callRoomId,
-                            event_id: callEventId,
-                            sender: data.sender || "Someone",
-                            call_intent: data.call_intent || "unknown",
-                            expires_at_ms: callExpiry
-                        })
-                    }
-                    if (pendingCalls.length > 16)
-                        pendingCalls = pendingCalls.slice(pendingCalls.length - 16)
-                    root.pendingLiveIncomingCalls = pendingCalls
-                }
+                // A push is an untrusted wake-up hint, never proof of a call.
+                // Only the authenticated Matrix sync handler may create the
+                // actionable incoming-call banner after validating the ring.
+                root.pendingEncryptedActivitySync = true
+                root.requestEncryptedActivitySync()
                 return
             }
 
@@ -404,10 +365,10 @@ MainView {
         pendingNotificationEventId = values.event_id || ""
 
         if (values.kind === "call") {
-            pendingIncomingCallPush = true
-            pendingIncomingCallSender = values.sender || "Someone"
-            pendingIncomingCallIntent = values.call_intent || "unknown"
-            pendingIncomingCallExpiry = Number(values.expires_at_ms) || 0
+            // Notification URLs are also untrusted. Open the room if possible,
+            // but wait for Matrix sync/decryption to authenticate the ring.
+            root.pendingEncryptedActivitySync = true
+            root.requestEncryptedActivitySync()
         }
 
         root.openPendingNotificationIfReady()
