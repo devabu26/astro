@@ -920,6 +920,21 @@ impl MatrixClientManager {
         );
 
         self.runtime.block_on(async {
+            // Revoke the device-scoped call relay registration before removing
+            // the standard Matrix pusher. Relay failure must not block logout
+            // or notification disablement; registrations also expire server-side.
+            if let Some(access_token) = client.access_token() {
+                let _ = client.http_client()
+                    .delete("https://astro-push-gateway.devabu.workers.dev/v1/call/register")
+                    .bearer_auth(access_token)
+                    .json(&serde_json::json!({
+                        "homeserver": client.homeserver().to_string()
+                    }))
+                    .timeout(std::time::Duration::from_secs(5))
+                    .send()
+                    .await;
+            }
+
             client
                 .pusher()
                 .delete(pusher_ids)
