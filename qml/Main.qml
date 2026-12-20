@@ -449,7 +449,7 @@ MainView {
             return
 
         var pending = root.pendingLiveIncomingCalls || []
-        root.pendingLiveIncomingCalls = []
+        var waitingForMembershipSnapshot = []
 
         for (var i = 0; i < pending.length; i++) {
             var call = pending[i]
@@ -457,7 +457,47 @@ MainView {
                 continue
 
             if (call.expires_at_ms > 0 && call.expires_at_ms <= Date.now()) {
-                // Keep the persistent card as a missed-call reminder.
+                if (root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                    if (root.pendingIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.pendingIncomingCallNotificationTag
+                        ])
+                    root.pendingIncomingCallNotificationTag = ""
+                    root.pendingIncomingCallNotificationRoomId = ""
+                }
+                continue
+            }
+
+            // The ring can remain within its advertised lifetime after the
+            // caller has already ended the call. Wait for the current
+            // MatrixRTC snapshot, then require the caller's live membership.
+            var baselineReady = chatPage.rtcMembershipBaselineRooms[call.room_id] === true
+            if (!baselineReady) {
+                waitingForMembershipSnapshot.push(call)
+                continue
+            }
+
+            var memberships = chatPage.rtcMembershipsByRoom[call.room_id] || []
+            var callerStillPresent = false
+            for (var memberIndex = 0; memberIndex < memberships.length; memberIndex++) {
+                if (memberships[memberIndex].sender === call.sender) {
+                    callerStillPresent = true
+                    break
+                }
+            }
+
+            if (!callerStillPresent) {
+                if (root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                    if (root.pendingIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.pendingIncomingCallNotificationTag
+                        ])
+                    root.pendingIncomingCallNotificationTag = ""
+                    root.pendingIncomingCallNotificationRoomId = ""
+                }
+                notificationPushClient.clearPersistent([
+                    "astro-call-" + call.event_id
+                ])
                 continue
             }
 
@@ -506,8 +546,11 @@ MainView {
                 call.call_intent || "unknown",
                 call.expires_at_ms || 0
             )
-            // Keep the persistent card until the user dismisses or handles it.
         }
+
+        // Do not discard a live ring just because its membership snapshot has
+        // not arrived yet. The snapshot update calls this function again.
+        root.pendingLiveIncomingCalls = waitingForMembershipSnapshot
     }
 
     function openPendingNotificationIfReady() {
