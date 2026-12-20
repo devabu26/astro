@@ -367,19 +367,26 @@ async function verifyRingEvent(session, body) {
     ]);
 
     const content = ring.content || {};
+    const now = Date.now();
+    const senderTsOffset = Number.isSafeInteger(content.sender_ts)
+        && Number.isSafeInteger(ring.origin_server_ts)
+        ? Math.abs(content.sender_ts - ring.origin_server_ts) : Number.POSITIVE_INFINITY;
+    const ringStartTs = senderTsOffset > 20000
+        ? ring.origin_server_ts : content.sender_ts;
+    const ringExpiresAtMs = ringStartTs + content.lifetime;
+
     if (ring.event_id !== eventId
         || ring.type !== "org.matrix.msc4075.rtc.notification"
         || ring.sender !== session.userId
         || content.notification_type !== "ring"
         || !Number.isSafeInteger(content.sender_ts)
         || !Number.isSafeInteger(ring.origin_server_ts)
-        || Math.abs(Date.now() - ring.origin_server_ts) > 20000
+        || ring.origin_server_ts > now + 20000
         || (ring.room_id && ring.room_id !== roomId)
         || !Number.isSafeInteger(content.lifetime)
         || content.lifetime <= 0
         || content.lifetime > 120000
-        || Math.abs(Date.now() - content.sender_ts) > 20000
-        || content.sender_ts + content.lifetime <= Date.now()
+        || ringExpiresAtMs <= now
         || !content["m.relates_to"]
         || content["m.relates_to"].rel_type !== "m.reference"
         || content["m.relates_to"].event_id !== membershipEventId
@@ -434,7 +441,7 @@ async function verifyRingEvent(session, body) {
         sender: session.userId,
         recipients,
         callIntent: content["m.call.intent"] === "video" ? "video" : "audio",
-        expiresAtMs: content.sender_ts + content.lifetime
+        expiresAtMs: ringExpiresAtMs
     };
 }
 
@@ -668,8 +675,12 @@ export default {
         const eventId = safeString(notification.event_id);
         const roomId = safeString(notification.room_id);
         const eventType = safeString(notification.type, safeString(notification.event_type));
+        const eventContent = notification.content || {};
         if (eventType === "m.call.notify"
-            || eventType === "org.matrix.msc4075.call.notify") {
+            || eventType === "org.matrix.msc4075.call.notify"
+            || ((eventType === "org.matrix.msc4075.rtc.notification"
+                || eventType === "m.rtc.notification")
+                && eventContent.notification_type === "ring")) {
             return jsonResponse({ rejected: [] });
         }
         const call = getCallDetails(notification);
