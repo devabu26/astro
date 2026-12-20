@@ -1230,6 +1230,10 @@ export default {
             hasNotificationType: Boolean(notification.content && notification.content.notification_type),
             hasEventId: Boolean(eventId),
             hasRoomId: Boolean(roomId),
+            avatarEligibleDeviceCount: matchingDevices.filter((device) =>
+                safeString(device.data && device.data.privacy_level, "sender_room") !== "private").length,
+            avatarPrivacyLevels: matchingDevices.map((device) =>
+                safeString(device.data && device.data.privacy_level, "sender_room")),
             ...(rtcValidation ? { rtcValidation } : {})
         });
 
