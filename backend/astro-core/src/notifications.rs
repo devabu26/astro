@@ -31,6 +31,7 @@ struct IncomingCallEvent {
     event_id: String,
     sender: String,
     display_name: String,
+    avatar_url: Option<String>,
     call_intent: String,
     expires_at_ms: u64,
 }
@@ -119,6 +120,7 @@ impl NotificationQueue {
                             "event_id": event.event_id,
                             "sender": event.sender,
                             "display_name": event.display_name,
+                            "avatar_url": event.avatar_url,
                             "call_intent": event.call_intent,
                             "expires_at_ms": event.expires_at_ms
                         })
@@ -271,12 +273,14 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     .filter(|name| !name.is_empty())
                     .map(str::to_owned)
                     .unwrap_or_else(|| sender.clone());
+                let avatar_url = sender_member.avatar_url().map(ToString::to_string);
 
                 queue.push_incoming_call(IncomingCallEvent {
                     room_id: room.room_id().to_string(),
                     event_id: event.event_id.to_string(),
                     sender,
                     display_name,
+                    avatar_url,
                     call_intent: call_intent.to_owned(),
                     expires_at_ms,
                 });
