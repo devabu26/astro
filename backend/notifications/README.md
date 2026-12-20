@@ -13,8 +13,9 @@ To connect the existing Worker to GitHub using Cloudflare Workers Builds:
 - Root directory: `backend/notifications`
 - Build command: leave blank
 - Deploy command: `npx wrangler deploy`
+- Optional build watch path: `backend/notifications/**` (to avoid builds for unrelated repository changes)
 
-Cloudflare should deploy when commits affecting this Worker directory are pushed to `devel`. The Worker name in Cloudflare must remain `astro-push-gateway`. Connecting the GitHub repository and configuring these Build settings is a one-time step in the Cloudflare dashboard; it is not performed by this repository commit.
+The Worker name in Cloudflare must remain `astro-push-gateway`. Connecting the GitHub repository and configuring these Build settings is a one-time step in the Cloudflare dashboard; it is not performed by this repository commit.
 
 The Worker forwards notifications to `https://push.ubports.com/notify`. It uses the app ID `astro.madabu_astro`, which must match `PushClient.appId` and the Matrix pusher app ID in Astro.
 
