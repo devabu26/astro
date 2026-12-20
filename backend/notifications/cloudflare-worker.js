@@ -527,33 +527,6 @@ async function fetchCallerDisplayName(session) {
     }
 }
 
-export function matrixAvatarThumbnailUrl(homeserver, mxcUrl) {
-    if (typeof homeserver !== "string" || typeof mxcUrl !== "string"
-        || !mxcUrl.startsWith("mxc://")) return null;
-    const match = /^mxc:\/\/([^/]+)\/([^/?#]+)$/.exec(mxcUrl);
-    if (!match) return null;
-    try {
-        const base = new URL(homeserver);
-        if (base.protocol !== "https:" || base.username || base.password) return null;
-        const path = "/_matrix/client/v1/media/thumbnail/"
-            + encodeURIComponent(match[1]) + "/" + encodeURIComponent(match[2]);
-        return base.origin + base.pathname.replace(/\/$/, "") + path
-            + "?width=96&height=96&method=crop";
-    } catch (_) {
-        return null;
-    }
-}
-
-async function fetchCallerAvatarUrl(session) {
-    try {
-        const profile = await matrixGet(session.homeserver, session.token,
-            "profile/" + encodeURIComponent(session.userId));
-        return matrixAvatarThumbnailUrl(session.homeserver, profile.avatar_url);
-    } catch (_) {
-        return null;
-    }
-}
-
 function registrationPrefix(userId) {
     return CALL_REGISTRATION_PREFIX + encodeURIComponent(userId) + ":";
 }
@@ -732,7 +705,6 @@ async function notifyCallDevices(request, env, body) {
 
     let forwarded = 0;
     let callerDisplayNamePromise = null;
-    let callerAvatarPromise = null;
     for (const userId of ring.recipients) {
         if (forwarded >= MAX_CALL_DELIVERIES) break;
         const listed = await env.ASTRO_PUSH_DEDUP.list({
@@ -759,9 +731,6 @@ async function notifyCallDevices(request, env, body) {
             const callerName = showCallerName
                 ? await (callerDisplayNamePromise || (callerDisplayNamePromise = fetchCallerDisplayName(session)))
                 : "";
-            const callerAvatar = showCallerName
-                ? await (callerAvatarPromise || (callerAvatarPromise = fetchCallerAvatarUrl(session)))
-                : null;
             const intent = ring.callIntent === "video" ? "video" : "voice";
             const tag = "astro-call-" + ring.eventId;
             const data = {
@@ -792,7 +761,6 @@ async function notifyCallDevices(request, env, body) {
                             popup: true,
                             persist: true,
                             timestamp: Math.floor(Date.now() / 1000),
-                            ...(callerAvatar ? { icon: callerAvatar } : {}),
                             actions: buildCallJoinActionUrls(ring.roomId, ring.eventId, tag)
                         }
                     }
