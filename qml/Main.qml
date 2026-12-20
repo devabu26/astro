@@ -289,6 +289,14 @@ MainView {
                 return
             }
 
+            if (data.kind === "rtc_membership") {
+                // MatrixRTC membership is only a wake-up hint. Let the Rust
+                // sync handler validate the live state and resolve the caller.
+                root.pendingEncryptedActivitySync = true
+                root.requestEncryptedActivitySync()
+                return
+            }
+
             if (data.kind === "encrypted_activity") {
                 // The gateway cannot identify the encrypted inner event.
                 // Resume Matrix sync and let the SDK decrypt it; the registered
