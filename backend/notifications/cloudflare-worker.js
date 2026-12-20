@@ -236,7 +236,7 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel,
     if (isCall) {
         const intent = call.callIntent === "video" ? "video"
             : call.callIntent === "audio" ? "voice" : "";
-        summary = "Incoming " + (intent ? intent + " call" : "call");
+        summary = "📞 Incoming " + (intent ? intent + " call" : "call");
         body = privacyLevel === "private"
             ? "Someone is calling you"
             : (intent ? intent.charAt(0).toUpperCase() + intent.slice(1) + " call from " + sender
@@ -254,7 +254,7 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel,
     } else if (rtcCall) {
         const intent = rtcCall.callIntent === "video" ? "video"
             : rtcCall.callIntent === "audio" ? "voice" : "";
-        summary = privacyLevel === "private" ? "Incoming call" : "Incoming call from " + sender;
+        summary = privacyLevel === "private" ? "📞 Incoming call" : "📞 Incoming call from " + sender;
         body = privacyLevel === "private"
             ? "Someone is calling you"
             : (intent ? intent.charAt(0).toUpperCase() + intent.slice(1) + " call from " + sender
@@ -939,8 +939,8 @@ async function notifyCallDevices(request, env, body) {
                         tag,
                         sound: true,
                         card: {
-                            summary: showCallerName ? callerName + " is calling"
-                                : "Incoming " + intent + " call",
+                            summary: showCallerName ? "📞 " + callerName + " is calling"
+                                : "📞 Incoming " + intent + " call",
                             body: showCallerName
                                 ? (intent.charAt(0).toUpperCase() + intent.slice(1) + " call from " + callerName)
                                 : "Someone is calling you",
