@@ -3,6 +3,7 @@ const UBUNTU_PUSH_URL = "https://push.ubports.com/notify";
 const ASTRO_APP_ID = "astro.madabu_astro";
 const DEFAULT_MESSAGE_TTL_SECONDS = 10 * 60;
 const CALL_DEDUP_TTL_SECONDS = 10 * 60;
+const RTC_MEMBERSHIP_DEDUP_TTL_SECONDS = 90;
 
 function jsonResponse(value, status = 200) {
     return new Response(JSON.stringify(value), {
@@ -146,11 +147,12 @@ export function isCallLifecycleNotification(notification) {
         return !getCallDetails(notification);
     }
 
-    // MatrixRTC membership events are state updates, not incoming-call
-    // notifications. They can be delivered when a call starts, renews, or
-    // ends, so never surface them directly. Genuine incoming calls use the
-    // separate MSC4075 ring notification handled above.
-    if (type === "org.matrix.msc3401.call.member") return true;
+    // Active MatrixRTC membership is the fallback incoming-call hint for
+    // clients that do not emit MSC4075 ring events. Invalid, expired and
+    // leave-state updates remain suppressed.
+    if (type === "org.matrix.msc3401.call.member") {
+        return !getRtcMembershipDetails(notification);
+    }
 
     return type === "org.matrix.msc4075.call.notify";
 }
@@ -335,10 +337,10 @@ async function isDuplicate(env, key) {
     return false;
 }
 
-async function rememberDelivery(env, key) {
+async function rememberDelivery(env, key, ttlSeconds = CALL_DEDUP_TTL_SECONDS) {
     if (env.ASTRO_PUSH_DEDUP) {
         await env.ASTRO_PUSH_DEDUP.put(key, "1", {
-            expirationTtl: CALL_DEDUP_TTL_SECONDS
+            expirationTtl: ttlSeconds
         });
     }
 }
@@ -989,7 +991,13 @@ export default {
                     "sender_room"
                 );
                 const data = buildPushData(notification, isCall, call, rtcCall, privacyLevel);
-                const key = await pushDedupKey(device.pushkey, eventId);
+                // Membership state is periodically renewed with a new event
+                // ID. Deduplicate by stable room/sender/device identity so
+                // renewals update the call card without repeatedly popping it.
+                const dedupEventId = rtcCall
+                    ? (stableRtcCallTag(notification) || eventId)
+                    : eventId;
+                const key = await pushDedupKey(device.pushkey, dedupEventId);
 
                 if (await isDuplicate(env, key)) {
                     duplicateCount += 1;
@@ -1007,7 +1015,8 @@ export default {
                 try {
                     const upstreamStatus = await forwardToUbuntu(device, data, expiresAt);
                     stage = "dedup_kv";
-                    await rememberDelivery(env, key);
+                    await rememberDelivery(env, key, rtcCall
+                        ? RTC_MEMBERSHIP_DEDUP_TTL_SECONDS : CALL_DEDUP_TTL_SECONDS);
                     forwardedCount += 1;
                     upstreamStatuses.push(upstreamStatus);
                     console.info("ASTRO PUSH: forwarded notification to Ubuntu Push", {
