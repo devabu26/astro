@@ -459,13 +459,31 @@ MainView {
         if (root.pendingIncomingCallAvatarRequestKey === requestKey)
             return
 
-        incomingCallBanner.avatarUrl = ""
-        root.pendingIncomingCallAvatarRequestKey = ""
-        var avatarUri = String(call.avatar_url || "")
-        if (!avatarUri)
+        // Keep an already loaded avatar when duplicate ring events arrive.
+        // A failed request clears the pending key, allowing a later duplicate
+        // event to make one fresh attempt.
+        if (incomingCallBanner.avatarUrl !== "")
             return
 
+        if (!astroBackend) {
+            console.warn("ASTRO_CALL_AVATAR: backend unavailable")
+            return
+        }
+
+        var avatarUri = String(call.avatar_url || "")
+        if (!avatarUri) {
+            console.info(
+                "ASTRO_CALL_AVATAR: caller has no avatar URI",
+                "eventId:", eventId
+            )
+            return
+        }
+
         root.pendingIncomingCallAvatarRequestKey = requestKey
+        console.info(
+            "ASTRO_CALL_AVATAR: requesting incoming caller avatar",
+            "eventId:", eventId
+        )
         astroBackend.requestSenderAvatar(requestKey, avatarUri)
     }
 
@@ -683,9 +701,41 @@ MainView {
     Connections {
         target: astroBackend
         onSenderAvatarRetrieved: {
-            if (requestKey === root.pendingIncomingCallAvatarRequestKey
-                && incomingCallBanner.eventId !== "")
-                incomingCallBanner.avatarUrl = dataUrl
+            var expectedKey = "incoming-call:" +
+                    String(incomingCallBanner.eventId || "")
+            if (!incomingCallBanner.eventId
+                || requestKey !== expectedKey
+                || requestKey !== root.pendingIncomingCallAvatarRequestKey)
+                return
+
+            // Clear the in-flight key only after confirming this response
+            // belongs to the banner that is still on screen.
+            root.pendingIncomingCallAvatarRequestKey = ""
+            incomingCallBanner.avatarUrl = dataUrl
+            console.info(
+                "ASTRO_CALL_AVATAR: incoming caller image received",
+                "eventId:", incomingCallBanner.eventId,
+                "dataUrlLength:", String(dataUrl || "").length
+            )
+        }
+
+        onSenderAvatarFailed: {
+            var expectedKey = "incoming-call:" +
+                    String(incomingCallBanner.eventId || "")
+            if (requestKey !== root.pendingIncomingCallAvatarRequestKey)
+                return
+
+            root.pendingIncomingCallAvatarRequestKey = ""
+            console.warn(
+                "ASTRO_CALL_AVATAR: incoming caller image request failed",
+                "eventId:", incomingCallBanner.eventId,
+                "error:", error
+            )
+
+            // Do not retry in a tight loop. A subsequent duplicate/live ring
+            // update can safely retry now that the pending key is cleared.
+            if (requestKey !== expectedKey)
+                return
         }
     }
 
