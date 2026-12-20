@@ -73,6 +73,9 @@ MainView {
     property string pendingNotificationCallActionRoomId: ""
     property string pendingNotificationCallActionEventId: ""
     property string pendingNotificationCallTag: ""
+    property string pendingIncomingCallNotificationTag: ""
+    property string pendingIncomingCallNotificationRoomId: ""
+    property string activeIncomingCallNotificationTag: ""
     property string lastNotificationUrl: ""
     property double lastNotificationUrlAt: 0
     property bool pendingIncomingCallPush: false
@@ -285,6 +288,11 @@ MainView {
                     return
                 }
 
+                // Preserve the persistent notification tag so the matching
+                // in-app call banner can clear the correct card when handled.
+                root.pendingIncomingCallNotificationTag = notification.tag || envelope.tag || ""
+                root.pendingIncomingCallNotificationRoomId = callRoomId
+
                 // A push is an untrusted wake-up hint, never proof of a call.
                 // Only the authenticated Matrix sync handler may create the
                 // actionable incoming-call banner after validating the ring.
@@ -294,6 +302,13 @@ MainView {
             }
 
             if (data.kind === "rtc_membership") {
+                // Keep the stable membership notification tag for the
+                // in-app banner; the membership event ID may differ from the
+                // eventual ring event ID, so correlate by room.
+                root.pendingIncomingCallNotificationTag = notification.tag || envelope.tag || ""
+                root.pendingIncomingCallNotificationRoomId =
+                    data.room_id || envelope.room_id || ""
+
                 // MatrixRTC membership is only a wake-up hint. Let the Rust
                 // sync handler validate the live state and resolve the caller.
                 root.pendingEncryptedActivitySync = true
@@ -398,6 +413,11 @@ MainView {
 
         pendingNotificationRoomId = values.room_id
         pendingNotificationEventId = values.event_id || ""
+        if (values.kind === "call") {
+            root.pendingIncomingCallNotificationTag = values.notification_tag || ""
+            root.pendingIncomingCallNotificationRoomId = values.room_id
+        }
+
         if (values.kind === "call"
             && (values.call_action === "accept" || values.call_action === "decline")) {
             root.pendingNotificationCallAction = values.call_action
@@ -470,6 +490,14 @@ MainView {
                 else
                     incomingCallBanner.declineRequested(call.room_id, call.event_id)
                 continue
+            }
+
+            if (root.pendingIncomingCallNotificationTag
+                && root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                root.activeIncomingCallNotificationTag =
+                    root.pendingIncomingCallNotificationTag
+                root.pendingIncomingCallNotificationTag = ""
+                root.pendingIncomingCallNotificationRoomId = ""
             }
 
             incomingCallBanner.showIncomingCall(
@@ -1213,17 +1241,24 @@ MainView {
         }
 
         onDismissRequested: {
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
         }
 
         onCallExpired: {
             // The in-app ring has expired, but keep the native card as a
             // missed-call reminder until the user dismisses it.
+            root.activeIncomingCallNotificationTag = ""
         }
 
         onAcceptRequested: {
             incomingCallAlert.stop()
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
             root.showingSettings = false
             root.incomingCall = true
             root.openCallPage(
@@ -1235,7 +1270,10 @@ MainView {
 
         onDeclineRequested: {
             incomingCallAlert.stop()
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
             astroBackend.declineRtcCall(roomId, eventId)
         }
     }
