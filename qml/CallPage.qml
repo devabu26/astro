@@ -1824,7 +1824,15 @@ Item {
                                             remoteVideoLoader.item.clearFrame()
                                     })
                                 } else if (source === "screenshare") {
+                                    // A screen-share track can temporarily occupy the
+                                    // participant's video presentation. Clear the tile's
+                                    // active renderer as well as the legacy screen-share
+                                    // placeholder so the avatar is shown immediately.
+                                    // If the camera track is still active, its next frame
+                                    // will naturally replace the avatar again.
                                     Qt.callLater(function() {
+                                        if (remoteVideoLoader.item)
+                                            remoteVideoLoader.item.clearFrame()
                                         if (remoteScreenVideo)
                                             remoteScreenVideo.clearFrame()
                                     })
