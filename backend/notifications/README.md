@@ -1,12 +1,24 @@
 # Astro push gateway
 
-`cloudflare-worker.js` is the deployed Cloudflare Worker source for Astro's Matrix HTTP pusher. It forwards Matrix push-gateway requests to the Ubuntu Touch push service. The deployed Worker is assumed to match this repository source.
+`cloudflare-worker.js` is the Cloudflare Worker source for Astro's Matrix HTTP pusher. It forwards Matrix push-gateway requests to the Ubuntu Touch push service.
 
 ## Deployment and configuration
 
-The deployed Worker is named `astro-push-gateway` and forwards notifications to `https://push.ubports.com/notify`. It uses the app ID `astro.madabu_astro`, which must match `PushClient.appId` and the Matrix pusher app ID in Astro.
+The Worker is named `astro-push-gateway`. Its Wrangler configuration is in `wrangler.jsonc` and defines `cloudflare-worker.js` as the entry point, plus the `ASTRO_PUSH_DEDUP` Workers KV binding. Keep the KV namespace ID in this file aligned with the namespace configured in Cloudflare.
 
-The Worker optionally uses a Workers KV namespace bound as `ASTRO_PUSH_DEDUP` to suppress duplicate deliveries. If the binding is absent, delivery still works but duplicate suppression is disabled. Only redeploy when the Worker source changes.
+To connect the existing Worker to GitHub using Cloudflare Workers Builds:
+
+- Repository: `devabu26/Astro`
+- Production branch: `devel`
+- Root directory: `backend/notifications`
+- Build command: leave blank
+- Deploy command: `npx wrangler deploy`
+
+Cloudflare should deploy when commits affecting this Worker directory are pushed to `devel`. The Worker name in Cloudflare must remain `astro-push-gateway`. Connecting the GitHub repository and configuring these Build settings is a one-time step in the Cloudflare dashboard; it is not performed by this repository commit.
+
+The Worker forwards notifications to `https://push.ubports.com/notify`. It uses the app ID `astro.madabu_astro`, which must match `PushClient.appId` and the Matrix pusher app ID in Astro.
+
+The Worker uses the Workers KV namespace bound as `ASTRO_PUSH_DEDUP` to suppress duplicate deliveries. If the binding is removed, delivery still works but duplicate suppression is disabled.
 
 ## What it sends
 
@@ -18,7 +30,7 @@ The Worker optionally uses a Workers KV namespace bound as `ASTRO_PUSH_DEDUP` to
 
 ## Test
 
-After deploying, register or refresh Astro's pusher by launching Astro and signing into Matrix. Check the app logs for:
+After the first Git-based deployment, register or refresh Astro's pusher by launching Astro and signing into Matrix. Check the app logs for:
 
 - `ASTRO PUSH: installed astro_rtc_ring_msc4075_v3 push rule` (or `already enabled`)
 - `ASTRO PUSH: installed astro_rtc_ring_stable_v3 push rule` (or `already enabled`)
