@@ -312,14 +312,34 @@ MainView {
             if (!notificationPreferences.bannerNotificationsEnabled)
                 return
 
+            // Apply the current local privacy choice again at the display
+            // boundary. This prevents stale server-side pusher data from
+            // exposing a sender, room or message preview after a setting change.
+            var privacyLevel = notificationPreferences.privacyLevel
+            var pushSender = data.sender || ""
+            var pushRoomName = data.room_name || envelope.room_name || ""
+            var bannerTitle = "New message"
+            var bannerBody = "You have a new message"
+            var bannerRoomName = ""
+
+            if (privacyLevel === "private") {
+                bannerTitle = "Astro"
+            } else if (privacyLevel === "sender_room") {
+                bannerTitle = pushSender || card.summary || "New message"
+                bannerBody = ""
+                bannerRoomName = pushRoomName
+            } else {
+                bannerTitle = pushSender || card.summary || "New message"
+                bannerBody = card.body || data.body || "You have a new message"
+                bannerRoomName = pushRoomName
+            }
+
             notificationBanner.showNotification(
-                card.summary || data.sender || "New message",
-                card.body || data.body || "You have a new message",
+                bannerTitle,
+                bannerBody,
                 data.room_id || envelope.room_id || "",
                 data.event_id || envelope.event_id || "",
-                notificationPreferences.privacyLevel === "private"
-                    ? ""
-                    : (data.room_name || envelope.room_name || "")
+                bannerRoomName
             )
         } catch (error) {
             console.warn(
