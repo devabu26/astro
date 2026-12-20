@@ -40,6 +40,28 @@ test("rejects MatrixRTC membership with an invalid state key", () => {
     assert.equal(getRtcMembershipDetails(event), null);
 });
 
+
+test("accepts Matrix push-gateway membership envelopes without state_key or origin_server_ts", () => {
+    const full = rtcMembership();
+    const content = full.event.content;
+    const result = getRtcMembershipDetails({
+        type: "org.matrix.msc3401.call.member",
+        sender: full.sender,
+        content,
+        event_id: "$membership:example.org",
+        room_id: "!room:example.org",
+        devices: []
+    });
+    assert.equal(result.callIntent, "video");
+    assert.ok(result.expiresAtMs > Date.now());
+});
+
+test("still rejects a supplied mismatching state key", () => {
+    const event = rtcMembership();
+    event.state_key = "not-the-sender-device";
+    assert.equal(getRtcMembershipDetails(event), null);
+});
+
 test("rejects expired or unrelated MatrixRTC memberships", () => {
     assert.equal(getRtcMembershipDetails(rtcMembership({ expires: 0 })), null);
     assert.equal(getRtcMembershipDetails({
