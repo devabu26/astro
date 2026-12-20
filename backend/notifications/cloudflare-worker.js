@@ -475,7 +475,7 @@ async function readJsonBody(request, limit = 16384) {
     try { return JSON.parse(text); } catch (_) { throw new Error("Invalid JSON body"); }
 }
 
-function parseMxcUri(value) {
+export function parseMxcUri(value) {
     if (typeof value !== "string" || value.length > 2048) return null;
     try {
         const uri = new URL(value);
@@ -569,7 +569,13 @@ async function fetchCallerProfile(session) {
     try {
         profile = await matrixGet(session.homeserver, session.token,
             "profile/" + encodeURIComponent(session.userId));
-    } catch (_) {}
+    } catch (_) {
+        try {
+            const display = await matrixGet(session.homeserver, session.token,
+                "profile/" + encodeURIComponent(session.userId) + "/displayname");
+            profile.displayname = display.displayname;
+        } catch (_) {}
+    }
     const displayName = normalizeCallerDisplayName(profile.displayname, session.userId);
     const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url, session.token);
     return { displayName, avatar };
@@ -885,6 +891,7 @@ async function notifyCallDevices(request, env, body) {
                 ? await (callerProfilePromise || (callerProfilePromise = fetchCallerProfile(session)))
                 : null;
             const callerName = callerProfile ? callerProfile.displayName : "";
+            const showCallerAvatar = showCallerName && device.privacy_level !== "private";
             const intent = ring.callIntent === "video" ? "video" : "voice";
             const tag = "astro-call-" + ring.eventId;
             const data = {
@@ -916,7 +923,7 @@ async function notifyCallDevices(request, env, body) {
                             persist: true,
                             timestamp: Math.floor(Date.now() / 1000),
                             actions: buildCallJoinActionUrls(ring.roomId, ring.eventId, tag),
-                            ...(callerProfile && callerProfile.avatar ? {
+                            ...(showCallerAvatar && callerProfile && callerProfile.avatar ? {
                                 avatar_base64: callerProfile.avatar.base64,
                                 avatar_mime_type: callerProfile.avatar.mimeType
                             } : {})
