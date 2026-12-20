@@ -523,7 +523,7 @@ function bytesToBase64(bytes) {
     return btoa(binary);
 }
 
-async function fetchMxcAvatarThumbnail(avatarUrl, accessToken = "") {
+async function fetchMxcAvatarThumbnail(avatarUrl) {
     const mxc = parseMxcUri(avatarUrl);
     if (!mxc) return null;
     const paths = [
@@ -540,10 +540,10 @@ async function fetchMxcAvatarThumbnail(avatarUrl, accessToken = "") {
         try {
             const response = await fetch("https://" + mxc.serverName + path, {
                 method: "GET",
-                headers: {
-                    accept: "image/jpeg,image/png,image/webp",
-                    ...(accessToken ? { authorization: "Bearer " + accessToken } : {})
-                },
+                // MXC media can be hosted on a different server from the
+                // authenticated homeserver. Avatars are public media; never
+                // forward the caller's access token to that host.
+                headers: { accept: "image/jpeg,image/png,image/webp" },
                 redirect: "manual",
                 signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
             });
@@ -577,7 +577,7 @@ async function fetchCallerProfile(session) {
         } catch (_) {}
     }
     const displayName = normalizeCallerDisplayName(profile.displayname, session.userId);
-    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url, session.token);
+    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url);
     return { displayName, avatar };
 }
 
