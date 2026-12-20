@@ -279,7 +279,8 @@ test("suppresses call-state notice messages from push notifications", () => {
     for (const body of [
         "[call started]", "[call ended]", "[call joined]", "[call left]",
         "Call ringing", "Call missed", "[video call started]",
-        "joined the call"
+        "joined the call", "[$USER] started a call", "Alice ended a call",
+        "Bob joined the video call", "[$USER left a call]"
     ]) {
         assert.equal(isCallLifecycleNotification({
             type: "m.room.message",
