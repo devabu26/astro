@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, isSupportedUserNotification, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, isSupportedUserNotification, normalizeCallerDisplayName, parseMxcUri, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -27,6 +27,33 @@ function rtcMembership(overrides = {}) {
         }
     };
 }
+
+test("parses safe Matrix avatar MXC URIs and rejects unsafe media hosts", () => {
+    assert.deepEqual(parseMxcUri("mxc://matrix.example.org/AbC123"), {
+        serverName: "matrix.example.org",
+        mediaId: "AbC123"
+    });
+    assert.equal(parseMxcUri("https://matrix.example.org/avatar.png"), null);
+    assert.equal(parseMxcUri("mxc://127.0.0.1/private"), null);
+    assert.equal(parseMxcUri("mxc://matrix.example.org/a/b"), null);
+});
+
+test("call notification avatars are included only when privacy permits", () => {
+    const notification = {
+        type: "org.matrix.msc4075.rtc.notification",
+        event_id: "$ring:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        content: {}
+    };
+    const call = { callIntent: "audio", expiresAtMs: Date.now() + 30000 };
+    const avatar = { base64: "aGVsbG8=", mimeType: "image/jpeg" };
+    const visible = buildPushData(notification, true, call, null, "sender_room", avatar);
+    assert.equal(visible.notification.card.avatar_base64, "aGVsbG8=");
+    assert.equal(visible.notification.card.avatar_mime_type, "image/jpeg");
+    const hidden = buildPushData(notification, true, call, null, "private", avatar);
+    assert.equal("avatar_base64" in hidden.notification.card, false);
+});
 
 test("ordinary message push data honours all privacy levels", () => {
     const notification = {
