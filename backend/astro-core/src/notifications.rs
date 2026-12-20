@@ -3,11 +3,10 @@ use matrix_sdk::{
     ruma::{
         events::{
             room::message::{MessageType, OriginalSyncRoomMessageEvent},
-            AnySyncMessageLikeEvent, AnySyncStateEvent, SyncMessageLikeEvent,
+            AnySyncMessageLikeEvent, AnySyncStateEvent, StateEventType, SyncMessageLikeEvent,
             rtc::notification::{CallIntent, NotificationType},
         },
         serde::Raw,
-        StateEventType,
         UserId,
     },
     Client, Room,
@@ -373,8 +372,8 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                 let Ok(joined_ids) = room.human_member_ids(matrix_sdk::RoomMemberships::JOIN).await
                     else { return; };
                 if joined_ids.len() != 2
-                    || !joined_ids.iter().any(|id| id == &own_user_id)
-                    || !joined_ids.iter().any(|id| id == &sender) {
+                    || !joined_ids.iter().any(|id| id.as_ref() == own_user_id)
+                    || !joined_ids.iter().any(|id| id.as_ref() == sender.as_ref()) {
                     return;
                 }
 
