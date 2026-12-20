@@ -53,6 +53,15 @@ test("call notification avatars are included only when privacy permits", () => {
     assert.equal(visible.notification.card.avatar_mime_type, "image/jpeg");
     const hidden = buildPushData(notification, true, call, null, "private", avatar);
     assert.equal("avatar_base64" in hidden.notification.card, false);
+
+    const membership = rtcMembership();
+    membership.room_id = "!room:example.org";
+    membership.event_id = "$membership:example.org";
+    const rtcDetails = getRtcMembershipDetails(membership);
+    const rtcVisible = buildPushData(
+        membership, false, null, rtcDetails, "sender_room", avatar
+    );
+    assert.equal(rtcVisible.notification.card.avatar_base64, "aGVsbG8=");
 });
 
 test("ordinary message push data honours all privacy levels", () => {
