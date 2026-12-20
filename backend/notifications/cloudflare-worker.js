@@ -581,7 +581,7 @@ async function fetchCallerProfile(session) {
         } catch (_) {}
     }
     const displayName = normalizeCallerDisplayName(profile.displayname, session.userId);
-    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url);
+    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url, session.homeserver);
     return { displayName, avatar };
 }
 
