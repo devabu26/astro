@@ -1,13 +1,89 @@
 #!/usr/bin/python3
+import base64
+import hashlib
 import json
 import os
 import shutil
 import sys
+import time
 
 if len(sys.argv) != 3:
     raise SystemExit(2)
 
 source, destination = sys.argv[1:3]
+
+
+def cleanup_old_avatars():
+    now = time.time()
+    try:
+        for entry in os.scandir("/tmp"):
+            if not entry.name.startswith("astro-call-avatar-"):
+                continue
+            try:
+                info = entry.stat(follow_symlinks=False)
+                if not os.path.isfile(entry.path) or now - info.st_mtime > 7 * 24 * 60 * 60:
+                    if now - info.st_mtime > 7 * 24 * 60 * 60:
+                        os.unlink(entry.path)
+            except OSError:
+                continue
+    except OSError:
+        pass
+
+
+def save_avatar(card):
+    encoded = card.pop("avatar_base64", None)
+    mime_type = card.pop("avatar_mime_type", None)
+    if not isinstance(encoded, str) or len(encoded) > 32768:
+        return None
+    extensions = {
+        "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),
+        "image/png": (".png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
+        "image/webp": (".webp", lambda data: (
+            len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+        ))
+    }
+    selected = extensions.get(mime_type)
+    if selected is None:
+        return None
+    try:
+        image = base64.b64decode(encoded, validate=True)
+    except (ValueError, base64.binascii.Error):
+        return None
+    if not image or len(image) > 24 * 1024 or not selected[1](image):
+        return None
+
+    digest = hashlib.sha256(image).hexdigest()
+    path = "/tmp/astro-call-avatar-" + digest + selected[0]
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags, 0o644)
+    except FileExistsError:
+        try:
+            descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            with os.fdopen(descriptor, "rb") as existing:
+                if existing.read(24 * 1024 + 1) != image:
+                    return None
+        except OSError:
+            return None
+    except OSError:
+        return None
+    else:
+        try:
+            with os.fdopen(descriptor, "wb") as output:
+                output.write(image)
+                output.flush()
+                os.fchmod(output.fileno(), 0o644)
+        except OSError:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            return None
+    cleanup_old_avatars()
+    return path
+
 
 try:
     with open(source, "r", encoding="utf-8") as src:
@@ -20,11 +96,11 @@ try:
     if (isinstance(message, dict)
             and message.get("kind") in ("incoming_call", "rtc_membership")
             and isinstance(card, dict)):
-        # The helper and assets directory are installed together in the Click
-        # package. Ubuntu Push resolves card.icon on the device, not on the
-        # Cloudflare worker, so provide a real local image path.
+        # Avatar bytes are downloaded and size-limited by the relay. Materialise
+        # them locally because Ubuntu Push card.icon expects a readable file path.
         package_dir = os.path.dirname(os.path.realpath(__file__))
-        card["icon"] = os.path.join(
+        avatar_path = save_avatar(card)
+        card["icon"] = avatar_path or os.path.join(
             package_dir, "assets", "call-notification.svg"
         )
         with open(destination, "w", encoding="utf-8") as dst:
