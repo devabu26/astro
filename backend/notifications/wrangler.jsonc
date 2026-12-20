@@ -8,5 +8,21 @@
       "binding": "ASTRO_PUSH_DEDUP",
       "id": "ce52eda7e6ee4ef2b6c4e48b17e846ad"
     }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CALL_GUARD",
+        "class_name": "CallGuard"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "CallGuard"
+      ]
+    }
   ]
 }
