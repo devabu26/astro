@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getCallDetails } from "./cloudflare-worker.js";
+import { getCallDetails, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -60,4 +60,25 @@ test("caps an otherwise valid ring lifetime at two minutes", () => {
 test("does not trust an unsupported call intent", () => {
     const result = getCallDetails(ring({ "m.call.intent": "screen-share" }));
     assert.equal(result.callIntent, "unknown");
+});
+
+test("accepts an HTTPS homeserver with a reverse-proxy base path", () => {
+    const url = validateHomeserverUrl("https://matrix.example.org/matrix");
+    assert.equal(url.origin, "https://matrix.example.org");
+    assert.equal(url.pathname, "/matrix");
+});
+
+test("rejects non-HTTPS homeservers and local or literal IP destinations", () => {
+    for (const value of [
+        "http://matrix.example.org",
+        "https://localhost",
+        "https://homeserver.local",
+        "https://127.0.0.1",
+        "https://192.168.1.10",
+        "https://[::1]",
+        "https://user:pass@matrix.example.org",
+        "https://matrix.example.org:8448"
+    ]) {
+        assert.equal(validateHomeserverUrl(value), null, value);
+    }
 });
