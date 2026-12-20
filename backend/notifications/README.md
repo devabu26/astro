@@ -31,6 +31,8 @@ The Worker uses the Workers KV namespace bound as `ASTRO_PUSH_DEDUP` to suppress
 
 ## Test
 
+Run the Worker classifier tests from this directory with `node --experimental-default-type=module --test cloudflare-worker.test.js`. These cover strict MSC4075 event-type matching, ring marker, timestamp and lifetime validation, and legacy-event rejection.
+
 After the first Git-based deployment, register or refresh Astro's pusher by launching Astro and signing into Matrix. Check the app logs for:
 
 - `ASTRO PUSH: installed astro_rtc_ring_msc4075_v3 push rule` (or `already enabled`)
