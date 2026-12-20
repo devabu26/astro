@@ -206,11 +206,13 @@ test("suppresses call signalling and lifecycle events from push notifications", 
     }), true, "expired/ended membership is suppressed");
     assert.equal(isCallLifecycleNotification({
         type: "org.matrix.msc3401.call.member",
-        content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 60000 },
+        content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 0 },
         sender: "@alice:example.org",
         state_key: "_@alice:example.org_DEVICE123_m.call",
         origin_server_ts: Date.now()
-    }), true, "even a valid active membership state event is suppressed");
+    }), true, "expired/leave membership state is suppressed");
+    assert.equal(isCallLifecycleNotification(rtcMembership()), false,
+        "a valid active membership remains eligible as an incoming-call fallback");
     assert.equal(isCallLifecycleNotification(ring()), false, "a valid incoming ring remains eligible");
     assert.equal(isCallLifecycleNotification({
         type: "org.matrix.msc4075.rtc.notification",
