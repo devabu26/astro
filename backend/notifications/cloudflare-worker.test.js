@@ -64,7 +64,7 @@ test("does not trust an unsupported call intent", () => {
 
 test("normalizes caller display names and falls back to authenticated Matrix ID", () => {
     assert.equal(normalizeCallerDisplayName("  Alice  Example  ", "@alice:example.org"), "Alice Example");
-    assert.equal(normalizeCallerDisplayName("Alice\\nExample", "@alice:example.org"), "Alice Example");
+    assert.equal(normalizeCallerDisplayName("Alice\nExample", "@alice:example.org"), "Alice Example");
     assert.equal(normalizeCallerDisplayName("", "@alice:example.org"), "@alice:example.org");
     assert.equal(normalizeCallerDisplayName(null, "@alice:example.org"), "@alice:example.org");
 });

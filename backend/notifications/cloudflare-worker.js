@@ -345,7 +345,7 @@ async function decryptRegistration(env, value) {
 
 export function normalizeCallerDisplayName(value, userId) {
     const cleaned = typeof value === "string"
-        ? value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 80)
+        ? value.replace(/[\x00-\x1f\x7f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)
         : "";
     return cleaned || userId;
 }

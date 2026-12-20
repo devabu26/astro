@@ -228,11 +228,6 @@ MainView {
             if (!bannerNotificationsEnabled && notificationBanner)
                 notificationBanner.clearNotifications()
         }
-
-        Component.onCompleted: {
-            if (astroBackend)
-                astroBackend.setPushShowCallerName(showCallerNameInCallNotifications)
-        }
     }
 
     function requestEncryptedActivitySync() {
