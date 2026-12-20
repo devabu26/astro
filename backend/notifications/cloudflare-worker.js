@@ -119,12 +119,6 @@ function isCallLifecycleMessage(notification) {
     const content = notification.content || event.content || {};
     const type = safeString(notification.type, safeString(notification.event_type, safeString(event.type)));
     if (type !== "m.room.message") return false;
-
-    // Matrix call lifecycle notices are emitted as m.notice events. Do not
-    // pattern-match ordinary m.text messages: some clients use those as the
-    // user-visible call signal, and suppressing them can hide real calls.
-    if (content.msgtype !== "m.notice") return false;
-
     let body = safeString(content.body).trim().toLowerCase();
     if (body.startsWith("[") && body.endsWith("]")) body = body.slice(1, -1).trim();
     return new Set([
@@ -134,8 +128,7 @@ function isCallLifecycleMessage(notification) {
         "video call started", "video call ended",
         "started a call", "ended a call", "joined the call", "left the call",
         "call was started", "call was ended"
-    ]).has(body)
-        || /^.+\s+(?:started|ended|joined|left)\s+(?:a\s+)?(?:(?:voice|video)\s+)?call$/.test(body);
+    ]).has(body);
 }
 
 export function isSupportedUserNotification(notification) {
