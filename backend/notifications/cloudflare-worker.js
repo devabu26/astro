@@ -205,7 +205,7 @@ export function stableRtcCallTag(notification) {
     return "astro-rtc-" + hash.toString(16).padStart(16, "0");
 }
 
-export function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
+export function buildPushData(notification, isCall, call, rtcCall, privacyLevel, callerAvatar = null) {
     const eventId = safeString(notification.event_id);
     const roomId = safeString(notification.room_id);
     const actualSender = safeString(
@@ -338,7 +338,14 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel)
                 // popup controls only the transient banner presentation.
                 persist: true,
                 timestamp: Math.floor(Date.now() / 1000),
-                actions
+                actions,
+                ...(privacyLevel !== "private" && callerAvatar
+                    && typeof callerAvatar.base64 === "string"
+                    && typeof callerAvatar.mimeType === "string"
+                    ? {
+                        avatar_base64: callerAvatar.base64,
+                        avatar_mime_type: callerAvatar.mimeType
+                    } : {})
             }
         }
     };
@@ -468,6 +475,132 @@ async function readJsonBody(request, limit = 16384) {
     try { return JSON.parse(text); } catch (_) { throw new Error("Invalid JSON body"); }
 }
 
+function parseMxcUri(value) {
+    if (typeof value !== "string" || value.length > 2048) return null;
+    try {
+        const uri = new URL(value);
+        if (uri.protocol !== "mxc:" || !uri.host || uri.username || uri.password
+            || uri.search || uri.hash || !/^\/[^/]+$/.test(uri.pathname)) return null;
+        const serverName = uri.host;
+        const mediaId = decodeURIComponent(uri.pathname.slice(1));
+        if (!mediaId || mediaId.length > 1024
+            || !validateHomeserverUrl("https://" + serverName)) return null;
+        return { serverName, mediaId };
+    } catch (_) {
+        return null;
+    }
+}
+
+async function readBoundedBytes(response, limit) {
+    if (!response.body) return null;
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > limit) {
+            await reader.cancel();
+            return null;
+        }
+        chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    return bytes;
+}
+
+function bytesToBase64(bytes) {
+    let binary = "";
+    for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+    }
+    return btoa(binary);
+}
+
+async function fetchMxcAvatarThumbnail(avatarUrl, accessToken = "") {
+    const mxc = parseMxcUri(avatarUrl);
+    if (!mxc) return null;
+    const paths = [
+        "/_matrix/client/v1/media/thumbnail/"
+            + encodeURIComponent(mxc.serverName) + "/"
+            + encodeURIComponent(mxc.mediaId)
+            + "?width=96&height=96&method=crop",
+        "/_matrix/media/v3/thumbnail/"
+            + encodeURIComponent(mxc.serverName) + "/"
+            + encodeURIComponent(mxc.mediaId)
+            + "?width=96&height=96&method=crop"
+    ];
+    for (const path of paths) {
+        try {
+            const response = await fetch("https://" + mxc.serverName + path, {
+                method: "GET",
+                headers: {
+                    accept: "image/jpeg,image/png,image/webp",
+                    ...(accessToken ? { authorization: "Bearer " + accessToken } : {})
+                },
+                redirect: "manual",
+                signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
+            });
+            if (response.status === 404 || response.status === 405) continue;
+            if (!response.ok || (response.status >= 300 && response.status < 400)) return null;
+            const mimeType = (response.headers.get("content-type") || "")
+                .split(";")[0].trim().toLowerCase();
+            if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return null;
+            const declaredLength = Number(response.headers.get("content-length") || "0");
+            if (declaredLength > 24 * 1024) return null;
+            const bytes = await readBoundedBytes(response, 24 * 1024);
+            if (!bytes || bytes.length === 0) return null;
+            return { base64: bytesToBase64(bytes), mimeType };
+        } catch (_) {
+            return null;
+        }
+    }
+    return null;
+}
+
+async function fetchCallerProfile(session) {
+    let profile = {};
+    try {
+        profile = await matrixGet(session.homeserver, session.token,
+            "profile/" + encodeURIComponent(session.userId));
+    } catch (_) {}
+    const displayName = normalizeCallerDisplayName(profile.displayname, session.userId);
+    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url, session.token);
+    return { displayName, avatar };
+}
+
+async function fetchPublicCallerAvatar(userId) {
+    if (!validMatrixId(userId, "@")) return null;
+    const separator = userId.lastIndexOf(":");
+    if (separator < 2 || separator === userId.length - 1) return null;
+    const serverName = userId.slice(separator + 1);
+    const homeserver = validateHomeserverUrl("https://" + serverName);
+    if (!homeserver) return null;
+    try {
+        const response = await fetch(new URL(
+            "/_matrix/client/v3/profile/" + encodeURIComponent(userId),
+            homeserver
+        ), {
+            method: "GET",
+            headers: { accept: "application/json" },
+            redirect: "manual",
+            signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
+        });
+        if (!response.ok || (response.status >= 300 && response.status < 400)) return null;
+        const text = await readBoundedText(response, 64 * 1024);
+        const profile = JSON.parse(text);
+        return await fetchMxcAvatarThumbnail(profile.avatar_url);
+    } catch (_) {
+        return null;
+    }
+}
+
 async function matrixGet(homeserver, accessToken, path) {
     const base = homeserver.toString().replace(/\/+$/, "");
     const response = await fetch(base + "/_matrix/client/v3/" + path, {
@@ -543,13 +676,8 @@ export function normalizeCallerDisplayName(value, userId) {
 }
 
 async function fetchCallerDisplayName(session) {
-    try {
-        const profile = await matrixGet(session.homeserver, session.token,
-            "profile/" + encodeURIComponent(session.userId) + "/displayname");
-        return normalizeCallerDisplayName(profile.displayname, session.userId);
-    } catch (_) {
-        return session.userId;
-    }
+    const profile = await fetchCallerProfile(session);
+    return profile.displayName;
 }
 
 function registrationPrefix(userId) {
@@ -729,7 +857,7 @@ async function notifyCallDevices(request, env, body) {
     }
 
     let forwarded = 0;
-    let callerDisplayNamePromise = null;
+    let callerProfilePromise = null;
     for (const userId of ring.recipients) {
         if (forwarded >= MAX_CALL_DELIVERIES) break;
         const listed = await env.ASTRO_PUSH_DEDUP.list({
@@ -753,9 +881,10 @@ async function notifyCallDevices(request, env, body) {
             if (await isDuplicate(env, dedupKey)) continue;
 
             const showCallerName = device.show_caller_name !== false;
-            const callerName = showCallerName
-                ? await (callerDisplayNamePromise || (callerDisplayNamePromise = fetchCallerDisplayName(session)))
-                : "";
+            const callerProfile = showCallerName
+                ? await (callerProfilePromise || (callerProfilePromise = fetchCallerProfile(session)))
+                : null;
+            const callerName = callerProfile ? callerProfile.displayName : "";
             const intent = ring.callIntent === "video" ? "video" : "voice";
             const tag = "astro-call-" + ring.eventId;
             const data = {
@@ -786,7 +915,11 @@ async function notifyCallDevices(request, env, body) {
                             popup: true,
                             persist: true,
                             timestamp: Math.floor(Date.now() / 1000),
-                            actions: buildCallJoinActionUrls(ring.roomId, ring.eventId, tag)
+                            actions: buildCallJoinActionUrls(ring.roomId, ring.eventId, tag),
+                            ...(callerProfile && callerProfile.avatar ? {
+                                avatar_base64: callerProfile.avatar.base64,
+                                avatar_mime_type: callerProfile.avatar.mimeType
+                            } : {})
                         }
                     }
                 }
@@ -1052,12 +1185,19 @@ export default {
         let forwardedCount = 0;
         const upstreamStatuses = [];
         const rejected = [];
+        let callerAvatar = null;
+        if ((isCall || rtcCall) && matchingDevices.some((device) =>
+            safeString(device.data && device.data.privacy_level, "sender_room") !== "private")) {
+            const callerUserId = safeString(notification.sender, safeString(notification.event?.sender));
+            callerAvatar = await fetchPublicCallerAvatar(callerUserId);
+        }
+
         const deliveries = matchingDevices.map(async (device) => {
                 const privacyLevel = safeString(
                     device.data && device.data.privacy_level,
                     "sender_room"
                 );
-                const data = buildPushData(notification, isCall, call, rtcCall, privacyLevel);
+                const data = buildPushData(notification, isCall, call, rtcCall, privacyLevel, callerAvatar);
                 // Membership state is periodically renewed with a new event
                 // ID. Deduplicate by stable room/sender/device identity so
                 // renewals update the call card without repeatedly popping it.
