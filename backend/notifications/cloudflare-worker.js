@@ -72,7 +72,41 @@ export function getCallDetails(notification) {
     };
 }
 
-function buildPushData(notification, isCall, call, privacyLevel) {
+export function getRtcMembershipDetails(notification) {
+    const event = notification.event || {};
+    const content = notification.content || event.content || {};
+    const type = notification.type || notification.event_type || event.type || "";
+    if (type !== "org.matrix.msc3401.call.member") return null;
+
+    const sender = safeString(notification.sender, safeString(event.sender));
+    const stateKey = safeString(notification.state_key, safeString(event.state_key));
+    const deviceId = safeString(content.device_id);
+    const timestamp = Number(event.origin_server_ts || notification.origin_server_ts);
+    const expires = Number(content.expires);
+    const now = Date.now();
+
+    if (!validMatrixId(sender, "@")
+        || !deviceId || deviceId.length > 255
+        || (stateKey !== "_" + sender + "_" + deviceId + "_m.call"
+            && stateKey !== sender + "_" + deviceId + "_m.call")
+        || content.application !== "m.call"
+        || content.scope !== "m.room"
+        || !Number.isSafeInteger(timestamp)
+        || !Number.isSafeInteger(expires)
+        || expires <= 0 || expires > 24 * 60 * 60 * 1000
+        || timestamp > now + 20000
+        || timestamp + expires <= now) {
+        return null;
+    }
+
+    return {
+        callIntent: content["m.call.intent"] === "video" ? "video"
+            : content["m.call.intent"] === "audio" ? "audio" : "unknown",
+        expiresAtMs: timestamp + expires
+    };
+}
+
+function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
     const eventId = safeString(notification.event_id);
     const roomId = safeString(notification.room_id);
     const actualSender = safeString(
@@ -109,6 +143,24 @@ function buildPushData(notification, isCall, call, privacyLevel) {
             expires_at_ms: call.expiresAtMs,
             tag
         };
+    } else if (rtcCall) {
+        const intent = rtcCall.callIntent === "video" ? "video"
+            : rtcCall.callIntent === "audio" ? "voice" : "";
+        summary = privacyLevel === "private" ? "Incoming call" : "Incoming call from " + sender;
+        body = privacyLevel === "private"
+            ? "Someone is calling you"
+            : (intent ? intent.charAt(0).toUpperCase() + intent.slice(1) + " call from " + sender
+                : sender + " is calling you");
+        message = {
+            kind: "rtc_membership",
+            room_id: roomId,
+            event_id: eventId,
+            sender,
+            room_name: roomName,
+            call_intent: rtcCall.callIntent,
+            expires_at_ms: rtcCall.expiresAtMs,
+            tag
+        };
     } else if (isEncryptedEvent) {
         // The homeserver exposes only the m.room.encrypted envelope to the
         // push gateway. Do not mislabel it as a message or infer call intent:
@@ -143,13 +195,13 @@ function buildPushData(notification, isCall, call, privacyLevel) {
         };
     }
 
-    const url = "astro://open?" + encodeQuery(isCall ? {
+    const url = "astro://open?" + encodeQuery(isCall || rtcCall ? {
         kind: "call",
         room_id: roomId,
         event_id: eventId,
         sender,
-        call_intent: call.callIntent,
-        expires_at_ms: call.expiresAtMs
+        call_intent: isCall ? call.callIntent : rtcCall.callIntent,
+        expires_at_ms: isCall ? call.expiresAtMs : rtcCall.expiresAtMs
     } : {
         room_id: roomId,
         event_id: eventId
@@ -158,14 +210,14 @@ function buildPushData(notification, isCall, call, privacyLevel) {
     return {
         tag,
         message,
-        notification: isRtcMembership ? undefined : {
+        notification: {
             tag,
-            sound: isCall ? true : false,
+            sound: isCall || rtcCall ? true : false,
             card: {
                 summary,
                 body,
                 popup: true,
-                persist: isCall,
+                persist: isCall || Boolean(rtcCall),
                 timestamp: Math.floor(Date.now() / 1000),
                 actions: [url]
             }
@@ -779,6 +831,7 @@ export default {
         }
         const call = getCallDetails(notification);
         const isCall = Boolean(call);
+        const rtcCall = isCall ? null : getRtcMembershipDetails(notification);
         const matchingDevices = notification.devices.filter((device) => device
             && device.app_id === ASTRO_APP_ID
             && safeString(device.pushkey));
@@ -786,7 +839,7 @@ export default {
         console.info("ASTRO PUSH: request received", {
             deviceCount: notification.devices.length,
             matchingDeviceCount: matchingDevices.length,
-            notificationKind: isCall ? "call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
+            notificationKind: isCall ? "call" : rtcCall ? "rtc_call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
             eventType: safeString(notification.type, "unknown"),
             hasNotificationType: Boolean(notification.content && notification.content.notification_type),
             hasEventId: Boolean(eventId),
@@ -816,7 +869,7 @@ export default {
                     device.data && device.data.privacy_level,
                     "sender_room"
                 );
-                const data = buildPushData(notification, isCall, call, privacyLevel);
+                const data = buildPushData(notification, isCall, call, rtcCall, privacyLevel);
                 const key = await pushDedupKey(device.pushkey, eventId);
 
                 if (await isDuplicate(env, key)) {
@@ -827,7 +880,9 @@ export default {
 
                 const expiresAt = isCall
                     ? call.expiresAtMs
-                    : Date.now() + DEFAULT_MESSAGE_TTL_SECONDS * 1000;
+                    : rtcCall
+                        ? rtcCall.expiresAtMs
+                        : Date.now() + DEFAULT_MESSAGE_TTL_SECONDS * 1000;
 
                 let stage = "ubuntu_push";
                 try {
