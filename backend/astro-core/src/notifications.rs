@@ -137,10 +137,19 @@ impl NotificationQueue {
 /// Cache a tiny authenticated Matrix thumbnail for use by Ubuntu Push.
 /// Only image bytes are stored; Matrix access tokens remain inside the SDK.
 async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url: Option<&str>) {
-    let Some(avatar_url) = avatar_url.filter(|value| !value.is_empty()) else { return; };
+    let Some(avatar_url) = avatar_url.filter(|value| !value.is_empty()) else {
+        eprintln!("ASTRO AVATAR CACHE: skipped; sender has no avatar URI");
+        return;
+    };
     let mxc = matrix_sdk::ruma::OwnedMxcUri::from(avatar_url);
-    if !mxc.is_valid() { return; }
-    let Some(home) = std::env::var_os("HOME") else { return; };
+    if !mxc.is_valid() {
+        eprintln!("ASTRO AVATAR CACHE: skipped; sender avatar URI is invalid");
+        return;
+    }
+    let Some(home) = std::env::var_os("HOME") else {
+        eprintln!("ASTRO AVATAR CACHE: failed; HOME is unavailable");
+        return;
+    };
     let cache_root = PathBuf::from(home).join(".cache");
     let directory = cache_root.join("astro.madabu").join("avatars");
     let user_key = format!("{:x}", Sha256::digest(user_id.as_str().as_bytes()));
@@ -149,15 +158,33 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
     if fs::read_dir(&directory).ok().is_some_and(|entries| entries.flatten().any(|entry| {
         entry.file_name().to_string_lossy().starts_with(&prefix)
             && entry.file_type().ok().is_some_and(|kind| kind.is_file())
-    })) { return; }
+    })) {
+        eprintln!("ASTRO AVATAR CACHE: already cached");
+        return;
+    }
     let source = matrix_sdk::ruma::events::room::MediaSource::Plain(mxc);
-    let Ok(bytes) = (MediaManager::new(client).thumbnail(source, 32, 32).await) else { return; };
-    if bytes.is_empty() || bytes.len() > 32 * 1024 { return; }
+    let bytes = match MediaManager::new(client).thumbnail(source, 32, 32).await {
+        Ok(bytes) => bytes,
+        Err(_) => {
+            eprintln!("ASTRO AVATAR CACHE: failed; authenticated Matrix thumbnail request failed");
+            return;
+        }
+    };
+    if bytes.is_empty() || bytes.len() > 32 * 1024 {
+        eprintln!("ASTRO AVATAR CACHE: rejected; thumbnail size outside 1..=32768 bytes");
+        return;
+    }
     let extension = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { "png" }
         else if bytes.starts_with(b"\xff\xd8\xff") { "jpg" }
         else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" { "webp" }
-        else { return; };
-    if fs::create_dir_all(&directory).is_err() { return; }
+        else {
+            eprintln!("ASTRO AVATAR CACHE: rejected; thumbnail is not PNG, JPEG or WebP");
+            return;
+        };
+    if let Err(error) = fs::create_dir_all(&directory) {
+        eprintln!("ASTRO AVATAR CACHE: failed to create cache directory: {error}");
+        return;
+    }
     let filename = format!("{prefix}.{extension}");
     let destination = directory.join(&filename);
     let temporary = directory.join(format!(".{filename}.{}.tmp", std::process::id()));
@@ -168,7 +195,12 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
         fs::rename(&temporary, &destination)?;
         Ok(())
     })();
-    if write_result.is_err() { let _ = fs::remove_file(&temporary); return; }
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&temporary);
+        eprintln!("ASTRO AVATAR CACHE: failed to write thumbnail: {error}");
+        return;
+    }
+    eprintln!("ASTRO AVATAR CACHE: saved authenticated thumbnail ({})", bytes.len());
     if let Ok(entries) = fs::read_dir(&directory) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -245,13 +277,17 @@ pub fn register_notification_handler(client: &Client, queue: NotificationQueue) 
                     return;
                 }
 
-                if let Ok(Some(member)) = room.get_member(&event.sender).await {
-                    let avatar = member.avatar_url().map(ToString::to_string);
-                    let cache_client = client.clone();
-                    let cache_user = event.sender.clone();
-                    tokio::spawn(async move {
-                        cache_notification_avatar(&cache_client, &cache_user, avatar.as_deref()).await;
-                    });
+                match room.get_member(&event.sender).await {
+                    Ok(Some(member)) => {
+                        let avatar = member.avatar_url().map(ToString::to_string);
+                        let cache_client = client.clone();
+                        let cache_user = event.sender.clone();
+                        tokio::spawn(async move {
+                            cache_notification_avatar(&cache_client, &cache_user, avatar.as_deref()).await;
+                        });
+                    }
+                    Ok(None) => eprintln!("ASTRO AVATAR CACHE: sender membership unavailable in room sync state"),
+                    Err(_) => eprintln!("ASTRO AVATAR CACHE: sender membership lookup failed"),
                 }
 
                 queue.push(NotificationEvent {
