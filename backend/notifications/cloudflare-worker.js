@@ -1193,10 +1193,7 @@ export default {
         const upstreamStatuses = [];
         const rejected = [];
         let callerAvatar = null;
-        // This route only reaches validated call hints and supported user
-        // messages. Fetch the sender avatar for every eligible notification,
-        // but never when all matching devices have private notification mode.
-        if (matchingDevices.some((device) =>
+        if ((isCall || rtcCall) && matchingDevices.some((device) =>
             safeString(device.data && device.data.privacy_level, "sender_room") !== "private")) {
             const callerUserId = safeString(notification.sender, safeString(notification.event?.sender));
             callerAvatar = await fetchPublicCallerAvatar(callerUserId);
