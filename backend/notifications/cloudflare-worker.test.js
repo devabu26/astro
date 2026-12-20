@@ -85,7 +85,7 @@ test("creates one call-opening action for the in-app Join or Decline banner", ()
     const actions = buildCallJoinActionUrls("!room:example.org", "$call:example.org", "astro-rtc-test");
     assert.equal(actions.length, 1);
     assert.match(actions[0], /kind=call/);
-    assert.match(actions[0], /room_id=%21room%3Aexample.org/);
+    assert.match(actions[0], /room_id=!room%3Aexample.org/);
     assert.match(actions[0], /event_id=%24call%3Aexample.org/);
     assert.doesNotMatch(actions[0], /call_action=/);
     assert.ok(actions[0].includes("notification_tag=astro-rtc-test"));
