@@ -275,7 +275,9 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel,
         // The homeserver exposes only the m.room.encrypted envelope to the
         // push gateway. Respect the selected privacy level without pretending
         // that encrypted message contents are available to the gateway.
-        summary = privacyLevel === "private" ? "Astro" : sender;
+        summary = privacyLevel === "private"
+            ? "Astro"
+            : (roomName ? sender + " · " + roomName : sender);
         body = privacyLevel === "private"
             ? "You have a new message"
             : roomName || "New message";
@@ -294,7 +296,7 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel,
         const fullBody = safeString(content.body, "");
         summary = privacyLevel === "private"
             ? "Astro"
-            : sender;
+            : (roomName ? sender + " · " + roomName : sender);
         body = privacyLevel === "full_message"
             ? fullBody || "New message"
             : privacyLevel === "sender_room"
