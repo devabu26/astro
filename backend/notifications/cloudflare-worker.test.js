@@ -12,6 +12,7 @@ function ring(overrides = {}) {
             sender_ts: now,
             lifetime: 30000,
             "m.call.intent": "audio",
+            "m.relates_to": { rel_type: "m.reference", event_id: "$membership:example.org" },
             ...overrides
         }
     };
@@ -21,6 +22,27 @@ test("accepts a current MSC4075 audio ring", () => {
     const result = getCallDetails(ring());
     assert.equal(result.callIntent, "audio");
     assert.ok(result.expiresAtMs > Date.now());
+});
+
+test("accepts stable MatrixRTC ring notifications without the deprecated marker", () => {
+    const result = getCallDetails({
+        type: "m.rtc.notification",
+        content: {
+            sender_ts: Date.now(),
+            lifetime: 30000,
+            "m.call.intent": "video",
+            "m.relates_to": { rel_type: "m.reference", event_id: "$membership:example.org" }
+        }
+    });
+    assert.equal(result.callIntent, "video");
+    assert.ok(result.expiresAtMs > Date.now());
+});
+
+test("rejects MatrixRTC notifications without a membership reference", () => {
+    assert.equal(getCallDetails(ring({ "m.relates_to": undefined })), null);
+    assert.equal(getCallDetails(ring({
+        "m.relates_to": { rel_type: "m.replace", event_id: "$membership:example.org" }
+    })), null);
 });
 
 test("rejects a ring marker on an unrelated event type", () => {
