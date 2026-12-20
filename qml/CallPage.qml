@@ -2411,7 +2411,12 @@ Item {
         z: 1000
         visible: root.cameraResolutionMenuVisible
         width: units.gu(29)
-        height: Math.min(root.height * 0.7, units.gu(40))
+        // Fit the picker into the space above its trigger. This keeps its
+        // lower edge attached to the camera button instead of clamping a
+        // tall menu to the top of the call page.
+        height: Math.max(0, Math.min(root.height * 0.7, units.gu(40),
+                                     cameraControl.mapToItem(root, 0, 0).y
+                                     - units.gu(0.4)))
         radius: units.gu(1)
         color: root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530"
         border.color: (root.themeManager ? root.themeManager.values["call.border"] : "#60798C")
@@ -2422,8 +2427,8 @@ Item {
                                 cameraControl.mapToItem(root,
                                                        cameraControl.width / 2, 0).x
                                 - width / 2))
-        y: Math.max(0, cameraControl.mapToItem(root, 0, 0).y
-                       - height - units.gu(0.4))
+        y: cameraControl.mapToItem(root, 0, 0).y
+           - height - units.gu(0.4)
 
         Column {
             anchors.fill: parent
@@ -2518,7 +2523,11 @@ Item {
         visible: root.screenShareAudioGainMenuVisible &&
                  root.screenShareStarted && root.screenShareAudioRequested
         width: units.gu(29)
-        height: units.gu(16)
+        // Keep the gain menu directly above its own button, shrinking
+        // only when the available space above that button is limited.
+        height: Math.max(0, Math.min(units.gu(16),
+                                     screenShareControl.mapToItem(root, 0, 0).y
+                                     - units.gu(0.4)))
         radius: units.gu(1)
         color: root.themeColor("call.surface_raised", "#172530")
         border.color: root.themeColor("call.border", "#60798C")
@@ -2526,8 +2535,8 @@ Item {
         x: Math.max(0, Math.min(root.width - width,
                                 screenShareControl.mapToItem(root,
                                     screenShareControl.width / 2, 0).x - width / 2))
-        y: Math.max(0, screenShareControl.mapToItem(root, 0, 0).y
-                       - height - units.gu(0.4))
+        y: screenShareControl.mapToItem(root, 0, 0).y
+           - height - units.gu(0.4)
 
         Column {
             anchors.fill: parent
