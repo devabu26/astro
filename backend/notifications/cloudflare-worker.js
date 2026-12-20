@@ -145,7 +145,7 @@ export function stableRtcCallTag(notification) {
     return "astro-rtc-" + hash.toString(16).padStart(16, "0");
 }
 
-function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
+export function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
     const eventId = safeString(notification.event_id);
     const roomId = safeString(notification.room_id);
     const actualSender = safeString(
