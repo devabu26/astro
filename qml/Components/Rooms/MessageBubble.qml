@@ -1191,12 +1191,16 @@ Item {
 
                             // Ignore vertical movement. Only a clearly
                             // horizontal gesture may move the bubble.
+                            // Claim horizontal reply gestures earlier. The
+                            // room viewport's vertical Flickable can otherwise
+                            // steal a shallow sideways movement before the
+                            // message has a chance to reveal its action tray.
                             var horizontalSwipe =
-                                Math.abs(dx) > units.gu(0.35) &&
-                                Math.abs(dx) > Math.abs(dy) * 1.05
+                                Math.abs(dx) > units.gu(0.25) &&
+                                Math.abs(dx) > Math.abs(dy) * 0.85
                             var verticalScroll =
                                 Math.abs(dy) > units.gu(0.35) &&
-                                Math.abs(dy) > Math.abs(dx) * 1.05
+                                Math.abs(dy) > Math.abs(dx) * 1.15
 
                             if (horizontalSwipe) {
                                 // Claim only deliberate horizontal swipes. The
