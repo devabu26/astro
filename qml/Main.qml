@@ -449,7 +449,7 @@ MainView {
             }
 
             incomingCallBanner.showIncomingCall(
-                call.sender || "Someone",
+                call.display_name || call.sender || "Someone",
                 call.room_id,
                 call.event_id,
                 call.call_intent || "unknown",
