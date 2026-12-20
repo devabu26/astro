@@ -4125,7 +4125,7 @@ void StorageWorker::setRtcScreenShareAudioGain(qreal gain)
 {
     if (!std::isfinite(gain))
         return;
-    m_rtcScreenShareAudioGain = qBound<qreal>(1.0, gain, 3.0);
+    m_rtcScreenShareAudioGain = qBound<qreal>(0.0, gain, 3.0);
     qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: outgoing gain updated"
             << m_rtcScreenShareAudioGain;
 }
