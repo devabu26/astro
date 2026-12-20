@@ -694,18 +694,10 @@ Item {
             }
         }
         if (index < 0 || attempt >= 8) {
-            // Wait for ListView to finish reconciling inserted rows before
-            // applying the height-based fallback. A newer user gesture always
-            // wins over this deferred correction.
-            if (fallbackContentY !== undefined &&
-                    expectedScrollSerial === root.userScrollSerial &&
-                    !messageList.moving) {
-                var settledHeightDelta =
-                    messageList.contentHeight - fallbackContentHeight
-                messageList.contentY = Math.max(
-                    0, fallbackContentY + settledHeightDelta
-                )
-            }
+            // If the original visible row is unavailable, leave the ListView
+            // where it is. A content-height delta is not a reliable substitute:
+            // rows can be inserted, removed, or remeasured above the viewport,
+            // so applying it can jump to an unrelated position.
             root.timelineAnchorRestorePending = false
             return false
         }
