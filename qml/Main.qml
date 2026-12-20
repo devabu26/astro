@@ -72,6 +72,10 @@ MainView {
     property string lastNotificationUrl: ""
     property double lastNotificationUrlAt: 0
     property bool pendingIncomingCallPush: false
+    // An encrypted push contains no readable event type. Queue a sync recovery
+    // until the Matrix session is ready, then decrypt the pending event normally.
+    property bool pendingEncryptedActivitySync: false
+    property double lastEncryptedActivitySyncAt: 0
     property string pendingIncomingCallSender: ""
     property string pendingIncomingCallIntent: "unknown"
     property double pendingIncomingCallExpiry: 0
@@ -225,6 +229,31 @@ MainView {
         }
     }
 
+    function requestEncryptedActivitySync() {
+        if (!pendingEncryptedActivitySync)
+            return
+
+        if (!matrixAuthenticated)
+            return
+
+        // Multiple encrypted events can produce a burst of generic pushes.
+        // A single sync restart is enough to catch up with all of them.
+        var now = Date.now()
+        if (lastEncryptedActivitySyncAt > 0
+            && now - lastEncryptedActivitySyncAt < 15000)
+            return
+
+        pendingEncryptedActivitySync = false
+        lastEncryptedActivitySyncAt = now
+        console.info("ASTRO PUSH: requesting Matrix sync to decrypt encrypted activity")
+        astroBackend.resumeMatrixSync()
+    }
+
+    onMatrixAuthenticatedChanged: {
+        if (matrixAuthenticated && pendingEncryptedActivitySync)
+            Qt.callLater(root.requestEncryptedActivitySync)
+    }
+
     function handlePushNotification(payload) {
         try {
             var envelope = JSON.parse(payload)
@@ -296,6 +325,14 @@ MainView {
                     root.pendingLiveIncomingCalls = pendingCalls
                 }
                 return
+            }
+
+            if (data.kind === "encrypted_activity") {
+                // The gateway cannot identify the encrypted inner event.
+                // Resume Matrix sync and let the SDK decrypt it; the registered
+                // MSC4075 handler will surface a valid, addressed ring.
+                root.pendingEncryptedActivitySync = true
+                root.requestEncryptedActivitySync()
             }
 
             if (!notificationPreferences.bannerNotificationsEnabled)
