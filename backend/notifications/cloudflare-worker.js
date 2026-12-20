@@ -527,7 +527,7 @@ function bytesToBase64(bytes) {
     return btoa(binary);
 }
 
-async function fetchMxcAvatarThumbnail(avatarUrl, homeserver = null) {
+async function fetchMxcAvatarThumbnail(avatarUrl, homeserver = null, accessToken = null) {
     const mxc = parseMxcUri(avatarUrl);
     if (!mxc) {
         console.info("ASTRO PUSH: avatar media attempt", { result: "invalid_mxc_uri" });
@@ -554,9 +554,15 @@ async function fetchMxcAvatarThumbnail(avatarUrl, homeserver = null) {
         ]) {
             const details = { origin: origin.label, endpoint: endpoint.label };
             try {
+                const headers = { accept: "image/jpeg,image/png,image/webp" };
+                // Matrix credentials may only be sent to the authenticated homeserver API,
+                // never to an MXC media host that happens to be named in the URI.
+                if (accessToken && homeserver && origin.url === homeserver.origin) {
+                    headers.authorization = "Bearer " + accessToken;
+                }
                 const response = await fetch(origin.url + endpoint.path, {
                     method: "GET",
-                    headers: { accept: "image/jpeg,image/png,image/webp" },
+                    headers,
                     redirect: "manual",
                     signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
                 });
@@ -633,7 +639,7 @@ async function fetchCallerProfile(session) {
         } catch (_) {}
     }
     const displayName = normalizeCallerDisplayName(profile.displayname, session.userId);
-    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url);
+    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url, session.homeserver, session.token);
     return { displayName, avatar };
 }
 
@@ -1317,17 +1323,8 @@ export default {
             privacyLevels: matchingDevices.map((device) =>
                 safeString(device.data && device.data.privacy_level, "sender_room"))
         });
-        if ((isCall || rtcCall) && avatarEligibleDevices.length > 0) {
-            const callerUserId = safeString(notification.sender, safeString(notification.event?.sender));
-            callerAvatar = await fetchPublicCallerAvatar(callerUserId);
-            console.info("ASTRO PUSH: caller avatar lookup", {
-                attempted: Boolean(callerUserId),
-                available: Boolean(callerAvatar),
-                byteCount: callerAvatar ? Math.floor(callerAvatar.base64.length * 3 / 4) : 0,
-                mimeType: callerAvatar ? callerAvatar.mimeType : null,
-                notificationKind: isCall ? "call" : "rtc_call"
-            });
-        }
+        // Standard push-gateway requests do not carry a Matrix access token.
+        // The device-side helper resolves a previously cached 32x32 avatar instead.
 
         const deliveries = matchingDevices.map(async (device) => {
                 const privacyLevel = safeString(
