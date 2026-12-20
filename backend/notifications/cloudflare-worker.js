@@ -113,6 +113,31 @@ export function getRtcMembershipDetails(notification) {
     };
 }
 
+export function isCallLifecycleNotification(notification) {
+    const event = notification.event || {};
+    const type = safeString(notification.type,
+        safeString(notification.event_type, safeString(event.type)));
+    // Legacy VoIP signalling events (invite, answer, candidates, hangup,
+    // reject, etc.) are timeline/control events, not user-facing messages.
+    if (type.startsWith("m.call.")) return true;
+
+    // Modern RTC ring notifications are only meaningful when they pass the
+    // same validation used to construct an incoming-call notification.
+    if (type === "org.matrix.msc4075.rtc.notification"
+        || type === "m.rtc.notification") {
+        return !getCallDetails(notification);
+    }
+
+    // Membership state updates can represent leaving/ending a call as well
+    // as joining one. Only a validated, unexpired active membership is
+    // eligible for the incoming-call fallback notification.
+    if (type === "org.matrix.msc3401.call.member") {
+        return !getRtcMembershipDetails(notification);
+    }
+
+    return type === "org.matrix.msc4075.call.notify";
+}
+
 export function buildCallJoinActionUrls(roomId, eventId, tag) {
     // Lomiri Push Service on current Ubuntu Touch releases accepts one
     // application action. Opening Astro lets the authenticated Matrix sync
@@ -868,11 +893,11 @@ export default {
         const roomId = safeString(notification.room_id);
         const eventType = safeString(notification.type, safeString(notification.event_type));
         const eventContent = notification.content || {};
-        // Legacy call-notify formats are deliberately unsupported. Modern
-        // MatrixRTC rings are handled here as well as by Astro's authenticated
-        // relay, so calls initiated by Cinny/Element can wake Astro devices.
-        if (eventType === "m.call.notify"
-            || eventType === "org.matrix.msc4075.call.notify") {
+        // Call signalling and lifecycle events belong in the timeline, not
+        // in the notification shade. Only validated incoming rings and active
+        // MatrixRTC memberships are eligible for call notifications.
+        if (isCallLifecycleNotification(notification)) {
+            console.info("ASTRO PUSH: skipped call lifecycle notification", { eventType });
             return jsonResponse({ rejected: [] });
         }
         const call = getCallDetails(notification);
