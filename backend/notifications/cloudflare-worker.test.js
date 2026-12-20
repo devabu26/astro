@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { buildCallJoinActionUrls, buildPushData, getCallDetails, getRtcMembershipDetails, isCallLifecycleNotification, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -170,6 +170,36 @@ function ring(overrides = {}) {
         }
     };
 }
+
+test("suppresses call signalling and lifecycle events from push notifications", () => {
+    for (const type of [
+        "m.call.invite",
+        "m.call.answer",
+        "m.call.candidates",
+        "m.call.hangup",
+        "m.call.reject",
+        "m.call.select_answer",
+        "m.call.negotiate"
+    ]) {
+        assert.equal(isCallLifecycleNotification({ type }), true, type);
+    }
+    assert.equal(isCallLifecycleNotification({
+        type: "org.matrix.msc3401.call.member",
+        content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 0 }
+    }), true, "expired/ended membership is suppressed");
+    assert.equal(isCallLifecycleNotification({
+        type: "org.matrix.msc3401.call.member",
+        content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 60000 },
+        sender: "@alice:example.org",
+        state_key: "_@alice:example.org_DEVICE123_m.call",
+        origin_server_ts: Date.now()
+    }), false, "a valid active membership remains eligible for incoming-call handling");
+    assert.equal(isCallLifecycleNotification(ring()), false, "a valid incoming ring remains eligible");
+    assert.equal(isCallLifecycleNotification({
+        type: "org.matrix.msc4075.rtc.notification",
+        content: { notification_type: "notify" }
+    }), true, "invalid/non-ring RTC notifications are suppressed");
+});
 
 test("accepts a current MSC4075 audio ring", () => {
     const result = getCallDetails(ring());
