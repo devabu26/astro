@@ -276,7 +276,7 @@ test("requests system notification sound for incoming calls only", () => {
     };
     const call = getCallDetails(callNotification);
     const callData = buildPushData(callNotification, true, call, null, "sender_room");
-    assert.equal(callData.notification.sound, true);
+    assert.equal(callData.notification.sound, "rtc-incoming-call-10s.wav");
 
     const membershipNotification = {
         ...rtcMembership(),
@@ -288,7 +288,7 @@ test("requests system notification sound for incoming calls only", () => {
     const membershipData = buildPushData(
         membershipNotification, false, null, rtcCall, "sender_room"
     );
-    assert.equal(membershipData.notification.sound, true);
+    assert.equal(membershipData.notification.sound, "rtc-incoming-call-10s.wav");
 
     const messageData = buildPushData({
         type: "m.room.message",
