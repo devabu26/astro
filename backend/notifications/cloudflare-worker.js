@@ -940,13 +940,6 @@ export default {
         const eventType = safeString(notification.type,
             safeString(notification.event_type, safeString(notification.event?.type)));
         const eventContent = notification.content || {};
-        // Only user-facing message events and validated call hints may reach
-        // Ubuntu Push. Matrix room state/unknown events otherwise become
-        // misleading generic "[room] check Astro" notifications.
-        if (!isSupportedUserNotification(notification)) {
-            console.info("ASTRO PUSH: skipped non-message room event", { eventType });
-            return jsonResponse({ rejected: [] });
-        }
         // Call signalling and lifecycle events belong in the timeline, not
         // in the notification shade. Only validated incoming rings and active
         // MatrixRTC memberships are eligible for call notifications.
@@ -989,6 +982,14 @@ export default {
         const call = getCallDetails(notification);
         const isCall = Boolean(call);
         const rtcCall = isCall ? null : getRtcMembershipDetails(notification);
+        // Call lifecycle validation/logging above remains authoritative. After
+        // that, only actual user-facing messages and validated call hints may
+        // reach Ubuntu Push; unknown/state events become misleading generic
+        // "[room] check Astro" cards.
+        if (!isSupportedUserNotification(notification)) {
+            console.info("ASTRO PUSH: skipped non-message room event", { eventType });
+            return jsonResponse({ rejected: [] });
+        }
         const isRtcMembershipEvent = eventType === "org.matrix.msc3401.call.member";
         const rtcContent = notification.content || notification.event?.content || {};
         const rtcStateKey = safeString(notification.state_key, safeString(notification.event?.state_key));
