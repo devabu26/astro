@@ -317,46 +317,14 @@ MainView {
                 return
             }
 
-            if (data.kind === "encrypted_activity") {
-                // The gateway cannot identify the encrypted inner event.
-                // Resume Matrix sync and let the SDK decrypt it; the registered
-                // MSC4075 handler will surface a valid, addressed ring.
-                root.pendingEncryptedActivitySync = true
-                root.requestEncryptedActivitySync()
-            }
-
-            if (!notificationPreferences.bannerNotificationsEnabled)
-                return
-
-            // Apply the current local privacy choice again at the display
-            // boundary. This prevents stale server-side pusher data from
-            // exposing a sender, room or message preview after a setting change.
-            var privacyLevel = notificationPreferences.privacyLevel
-            var pushSender = data.sender || ""
-            var pushRoomName = data.room_name || envelope.room_name || ""
-            var bannerTitle = "New message"
-            var bannerBody = "You have a new message"
-            var bannerRoomName = ""
-
-            if (privacyLevel === "private") {
-                bannerTitle = "Astro"
-            } else if (privacyLevel === "sender_room") {
-                bannerTitle = pushSender || card.summary || "New message"
-                bannerBody = ""
-                bannerRoomName = pushRoomName
-            } else {
-                bannerTitle = pushSender || card.summary || "New message"
-                bannerBody = card.body || data.body || "You have a new message"
-                bannerRoomName = pushRoomName
-            }
-
-            notificationBanner.showNotification(
-                bannerTitle,
-                bannerBody,
-                data.room_id || envelope.room_id || "",
-                data.event_id || envelope.event_id || "",
-                bannerRoomName
-            )
+            // Push payloads are wake-up hints only. They may contain ciphertext,
+            // stale previews, or data that has not passed authenticated Matrix
+            // decryption. Never create an in-app banner from the push itself.
+            // The backend notification signal is emitted only after sync has
+            // authenticated and decrypted the event.
+            root.pendingEncryptedActivitySync = true
+            root.requestEncryptedActivitySync()
+            return
         } catch (error) {
             console.warn(
                 "ASTRO: Could not parse push notification:",
