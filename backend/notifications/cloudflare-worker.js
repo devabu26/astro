@@ -611,7 +611,13 @@ export default {
         const eventId = safeString(notification.event_id);
         const roomId = safeString(notification.room_id);
         const call = getCallDetails(notification);
-        const isCall = call !== null;
+        // MSC4075 rings are delivered by the authenticated relay after it
+        // independently verifies the event. Do not also emit a second,
+        // homeserver-supplied call alert through the generic pusher path.
+        if (call) {
+            return jsonResponse({ rejected: [] });
+        }
+        const isCall = false;
         const matchingDevices = notification.devices.filter((device) => device
             && device.app_id === ASTRO_APP_ID
             && safeString(device.pushkey));
