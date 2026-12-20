@@ -116,11 +116,12 @@ try:
         # Calls retain the telephone SVG fallback; message cards simply keep
         # their existing icon when no valid sender avatar is available.
         package_dir = os.path.dirname(os.path.realpath(__file__))
+        supplied_mime_type = card.get("avatar_mime_type")
         avatar_path, avatar_status = save_avatar(card)
         print("ASTRO PUSH EXEC: avatar materialization", {
             "kind": message.get("kind"),
             "status": avatar_status,
-            "mime_type": card.get("avatar_mime_type") or "consumed",
+            "mime_type": supplied_mime_type or "missing",
             "saved": bool(avatar_path)
         }, file=sys.stderr)
         if avatar_path:
