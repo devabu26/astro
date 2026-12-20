@@ -204,16 +204,20 @@ function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
         };
     } else if (isEncryptedEvent) {
         // The homeserver exposes only the m.room.encrypted envelope to the
-        // push gateway. Do not mislabel it as a message or infer call intent:
-        // the inner event can only be identified after the client decrypts it.
-        summary = privacyLevel === "private" ? "Astro" : "New activity";
-        body = "Open Astro to check for updates";
+        // push gateway. Respect the selected privacy level without pretending
+        // that encrypted message contents are available to the gateway.
+        summary = privacyLevel === "private" ? "Astro" : sender;
+        body = privacyLevel === "private"
+            ? "You have a new message"
+            : roomName || "Open Astro to check for updates";
         message = {
             kind: "encrypted_activity",
             room_id: roomId,
             event_id: eventId,
-            sender,
-            room_name: roomName,
+            ...(privacyLevel === "private" ? {} : {
+                sender,
+                room_name: roomName
+            }),
             body
         };
     } else {
@@ -230,8 +234,10 @@ function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
             kind: "message",
             room_id: roomId,
             event_id: eventId,
-            sender,
-            room_name: roomName,
+            ...(privacyLevel === "private" ? {} : {
+                sender,
+                room_name: roomName
+            }),
             body
         };
     }
