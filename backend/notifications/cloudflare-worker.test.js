@@ -85,14 +85,14 @@ test("ordinary message push data honours all privacy levels", () => {
     assert.equal(privateData.message.body, "You have a new message");
 
     const senderRoomData = buildPushData(notification, false, null, null, "sender_room");
-    assert.equal(senderRoomData.notification.card.summary, "Alice");
+    assert.equal(senderRoomData.notification.card.summary, "Alice · Private room");
     assert.equal(senderRoomData.notification.card.body, "Private room");
     assert.equal(senderRoomData.message.sender, "Alice");
     assert.equal(senderRoomData.message.sender_user_id, "@alice:example.org");
     assert.equal(senderRoomData.message.room_name, "Private room");
 
     const fullMessageData = buildPushData(notification, false, null, null, "full_message");
-    assert.equal(fullMessageData.notification.card.summary, "Alice");
+    assert.equal(fullMessageData.notification.card.summary, "Alice · Private room");
     assert.equal(fullMessageData.notification.card.body, "Secret message text");
 
     const avatar = { base64: "aGVsbG8=", mimeType: "image/jpeg" };
@@ -121,7 +121,7 @@ test("reads full message previews from the Matrix event envelope and persists th
     };
 
     const fullMessageData = buildPushData(notification, false, null, null, "full_message");
-    assert.equal(fullMessageData.notification.card.summary, "Alice");
+    assert.equal(fullMessageData.notification.card.summary, "Alice · Private room");
     assert.equal(fullMessageData.notification.card.body, "Text from nested Matrix event");
     assert.equal(fullMessageData.message.body, "Text from nested Matrix event");
     assert.equal(fullMessageData.notification.card.persist, true);
@@ -153,7 +153,7 @@ test("encrypted activity push data does not leak metadata in private mode", () =
     assert.equal("room_name" in privateData.message, false);
 
     const senderRoomData = buildPushData(notification, false, null, null, "sender_room");
-    assert.equal(senderRoomData.notification.card.summary, "Alice");
+    assert.equal(senderRoomData.notification.card.summary, "Alice · Private room");
     assert.equal(senderRoomData.notification.card.body, "Private room");
     assert.equal(senderRoomData.message.sender, "Alice");
     assert.equal(senderRoomData.message.room_name, "Private room");
