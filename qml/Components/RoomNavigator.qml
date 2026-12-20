@@ -31,9 +31,14 @@ Item {
     // index here lets a transparent outside-click target dismiss it without
     // each delegate maintaining an independent popup state.
     property int openEntryMenuIndex: -1
+    property real openEntryMenuY: 0
+    property string openEntryMenuRoomId: ""
+    property string openEntryMenuName: ""
     readonly property bool hasOpenEntryMenu: openEntryMenuIndex >= 0
     function closeEntryMenu() {
         root.openEntryMenuIndex = -1
+        root.openEntryMenuRoomId = ""
+        root.openEntryMenuName = ""
     }
     function isRoomMuted(roomId) {
         var id = String(roomId || "")
@@ -933,6 +938,7 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         flickableDirection: Flickable.VerticalFlick
+        onMovementStarted: root.closeEntryMenu()
         maximumFlickVelocity: 2500
         flickDeceleration: 1500
 
@@ -1376,79 +1382,20 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     onClicked: {
-                        root.openEntryMenuIndex =
-                            entry.entryMenuOpen ? -1 : index
-                    }
-                }
-            }
-
-            Rectangle {
-                id: roomOptionsMenu
-                anchors.right: parent.right
-                anchors.rightMargin: units.gu(1)
-                anchors.top: parent.top
-                anchors.topMargin: units.gu(5.5)
-                width: units.gu(20)
-                height: units.gu(9.5)
-                radius: units.gu(1)
-                visible: entryMenuOpen
-                z: 10
-                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
-                border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
-                border.width: units.dp(1)
-                Column {
-                    anchors.fill: parent
-                    anchors.margins: units.gu(0.5)
-                    spacing: units.gu(0.5)
-
-                    Rectangle {
-                        width: parent.width
-                        height: (parent.height - parent.spacing) / 2
-                        radius: units.gu(0.7)
-                        color: inviteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
-                        Text {
-                            anchors.centerIn: parent
-                            text: "Invite…"
-                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                            font.family: root.themeFontFamily
-                            font.pixelSize: units.gu(1.5 * root.themeTextScale)
-                        }
-                        MouseArea {
-                            id: inviteMouse
-                            anchors.fill: parent
-                            onClicked: {
-                                root.closeEntryMenu()
-                                root.roomInviteRequested(entryRoomId, entryName)
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: (parent.height - parent.spacing) / 2
-                        radius: units.gu(0.7)
-                        color: muteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.isRoomMuted(entryRoomId) ? "🔕" : "🔔"
-                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                            font.pixelSize: units.gu(2)
-                        }
-                        MouseArea {
-                            id: muteMouse
-                            anchors.fill: parent
-                            onClicked: {
-                                var nextMuted = !root.isRoomMuted(entryRoomId)
-                                if (root.backend)
-                                    root.backend.setRoomNotificationsMuted(entryRoomId, nextMuted)
-                                else
-                                    console.warn("ASTRO_NOTIFICATIONS: backend unavailable")
-                                root.closeEntryMenu()
-                            }
+                        if (entry.entryMenuOpen) {
+                            root.closeEntryMenu()
+                        } else {
+                            root.openEntryMenuIndex = index
+                            root.openEntryMenuRoomId = entryRoomId
+                            root.openEntryMenuName = entryName
+                            root.openEntryMenuY =
+                                entry.mapToItem(root, 0, 0).y + units.gu(5.5)
                         }
                     }
                 }
             }
+
+
 
                 // Entry interaction
                 // ---------------------------------------------
@@ -1467,6 +1414,80 @@ Item {
                                 entryPreview
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+
+    // Render the room menu as a sibling of the clipped ListView.
+    // Delegate-owned popups are clipped by the ListView viewport and can
+    // disappear behind neighbouring room rows.
+    Rectangle {
+        id: roomOptionsMenu
+        x: root.width - width - units.gu(1)
+        y: Math.max(0, Math.min(root.openEntryMenuY,
+                                root.height - height - units.gu(1)))
+        width: units.gu(20)
+        height: units.gu(9.5)
+        radius: units.gu(1)
+        visible: root.hasOpenEntryMenu
+        z: 200
+        color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263744"
+        border.color: root.themeManager ? root.themeManager.values["chat.menu_border"] : "#526575"
+        border.width: units.dp(1)
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: units.gu(0.5)
+            spacing: units.gu(0.5)
+
+            Rectangle {
+                width: parent.width
+                height: (parent.height - parent.spacing) / 2
+                radius: units.gu(0.7)
+                color: inviteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
+                Text {
+                    anchors.centerIn: parent
+                    text: "Invite…"
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                }
+                MouseArea {
+                    id: inviteMouse
+                    anchors.fill: parent
+                    onClicked: {
+                        var roomId = root.openEntryMenuRoomId
+                        var roomName = root.openEntryMenuName
+                        root.closeEntryMenu()
+                        root.roomInviteRequested(roomId, roomName)
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: (parent.height - parent.spacing) / 2
+                radius: units.gu(0.7)
+                color: muteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
+                Text {
+                    anchors.centerIn: parent
+                    text: root.isRoomMuted(root.openEntryMenuRoomId) ? "🔕" : "🔔"
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                    font.pixelSize: units.gu(2)
+                }
+                MouseArea {
+                    id: muteMouse
+                    anchors.fill: parent
+                    onClicked: {
+                        var roomId = root.openEntryMenuRoomId
+                        var nextMuted = !root.isRoomMuted(roomId)
+                        if (root.backend)
+                            root.backend.setRoomNotificationsMuted(roomId, nextMuted)
+                        else
+                            console.warn("ASTRO_NOTIFICATIONS: backend unavailable")
+                        root.closeEntryMenu()
                     }
                 }
             }
