@@ -96,7 +96,12 @@ Item {
                     width: units.gu(7)
                     height: units.gu(7)
                     radius: width / 2
-                    color: root.themeManager ? root.themeManager.values["components.surface"] : "#405766"
+                    // Keep the fallback distinct from light theme surfaces;
+                    // the caller initial must remain legible while the avatar loads
+                    // or when the homeserver has no avatar for this user.
+                    color: root.themeManager
+                        ? (root.themeManager.values["call.banner_background"] || "#405766")
+                        : "#405766"
                     clip: true
 
                     Image {
