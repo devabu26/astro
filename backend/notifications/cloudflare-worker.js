@@ -33,7 +33,18 @@ export function getCallDetails(notification) {
         && type !== "m.rtc.notification") {
         return null;
     }
-    if (content.notification_type !== "ring") {
+    // notification_type was used by early MSC4075 drafts and is
+    // deprecated by newer clients. If present, it must still identify a ring.
+    if (content.notification_type !== undefined
+        && content.notification_type !== "ring") {
+        return null;
+    }
+    // A ring must reference the MatrixRTC membership event it announces.
+    // The push itself is only a wake-up hint; Astro validates the actual
+    // event and membership after syncing from the homeserver.
+    const relation = content["m.relates_to"];
+    if (!relation || relation.rel_type !== "m.reference"
+        || !validMatrixId(relation.event_id, "$")) {
         return null;
     }
 
@@ -159,6 +170,15 @@ function buildPushData(notification, isCall, call, privacyLevel) {
             }
         }
     };
+}
+
+async function pushDedupKey(pushToken, eventId) {
+    const digest = await crypto.subtle.digest(
+        "SHA-256",
+        new TextEncoder().encode(pushToken + "|" + eventId)
+    );
+    return "push:" + Array.from(new Uint8Array(digest))
+        .map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 async function isDuplicate(env, key) {
@@ -557,6 +577,9 @@ async function notifyCallDevices(request, env, body) {
             if (device.user_id !== userId || device.app_id !== ASTRO_APP_ID
                 || typeof device.push_token !== "string" || !device.push_token) continue;
 
+            const dedupKey = await pushDedupKey(device.push_token, ring.eventId);
+            if (await isDuplicate(env, dedupKey)) continue;
+
             const showCallerName = device.show_caller_name !== false;
             const callerName = showCallerName
                 ? await (callerDisplayNamePromise || (callerDisplayNamePromise = fetchCallerDisplayName(session)))
@@ -605,6 +628,7 @@ async function notifyCallDevices(request, env, body) {
                 signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
             });
             if (!response.ok) throw new Error("Ubuntu Push delivery failed");
+            await rememberDelivery(env, dedupKey);
             forwarded += 1;
         }
     }
@@ -745,21 +769,15 @@ export default {
         const roomId = safeString(notification.room_id);
         const eventType = safeString(notification.type, safeString(notification.event_type));
         const eventContent = notification.content || {};
+        // Legacy call-notify formats are deliberately unsupported. Modern
+        // MatrixRTC rings are handled here as well as by Astro's authenticated
+        // relay, so calls initiated by Cinny/Element can wake Astro devices.
         if (eventType === "m.call.notify"
-            || eventType === "org.matrix.msc4075.call.notify"
-            || ((eventType === "org.matrix.msc4075.rtc.notification"
-                || eventType === "m.rtc.notification")
-                && eventContent.notification_type === "ring")) {
+            || eventType === "org.matrix.msc4075.call.notify") {
             return jsonResponse({ rejected: [] });
         }
         const call = getCallDetails(notification);
-        // MSC4075 rings are delivered by the authenticated relay after it
-        // independently verifies the event. Do not also emit a second,
-        // homeserver-supplied call alert through the generic pusher path.
-        if (call) {
-            return jsonResponse({ rejected: [] });
-        }
-        const isCall = false;
+        const isCall = Boolean(call);
         const matchingDevices = notification.devices.filter((device) => device
             && device.app_id === ASTRO_APP_ID
             && safeString(device.pushkey));
@@ -798,12 +816,7 @@ export default {
                     "sender_room"
                 );
                 const data = buildPushData(notification, isCall, call, privacyLevel);
-                const dedupKey = await crypto.subtle.digest(
-                    "SHA-256",
-                    new TextEncoder().encode(device.pushkey + "|" + eventId)
-                ).then((hash) => Array.from(new Uint8Array(hash))
-                    .map((byte) => byte.toString(16).padStart(2, "0")).join(""));
-                const key = "push:" + dedupKey;
+                const key = await pushDedupKey(device.pushkey, eventId);
 
                 if (await isDuplicate(env, key)) {
                     duplicateCount += 1;
