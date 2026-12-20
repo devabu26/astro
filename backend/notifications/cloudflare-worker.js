@@ -523,42 +523,46 @@ function bytesToBase64(bytes) {
     return btoa(binary);
 }
 
-async function fetchMxcAvatarThumbnail(avatarUrl) {
+async function fetchMxcAvatarThumbnail(avatarUrl, homeserver = null) {
     const mxc = parseMxcUri(avatarUrl);
     if (!mxc) return null;
-    const paths = [
-        "/_matrix/client/v1/media/thumbnail/"
-            + encodeURIComponent(mxc.serverName) + "/"
-            + encodeURIComponent(mxc.mediaId)
-            + "?width=96&height=96&method=crop",
-        "/_matrix/media/v3/thumbnail/"
-            + encodeURIComponent(mxc.serverName) + "/"
-            + encodeURIComponent(mxc.mediaId)
-            + "?width=96&height=96&method=crop"
-    ];
-    for (const path of paths) {
-        try {
-            const response = await fetch("https://" + mxc.serverName + path, {
-                method: "GET",
-                // MXC media can be hosted on a different server from the
-                // authenticated homeserver. Avatars are public media; never
-                // forward the caller's access token to that host.
-                headers: { accept: "image/jpeg,image/png,image/webp" },
-                redirect: "manual",
-                signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
-            });
-            if (response.status === 404 || response.status === 405) continue;
-            if (!response.ok || (response.status >= 300 && response.status < 400)) return null;
-            const mimeType = (response.headers.get("content-type") || "")
-                .split(";")[0].trim().toLowerCase();
-            if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) return null;
-            const declaredLength = Number(response.headers.get("content-length") || "0");
-            if (declaredLength > 24 * 1024) return null;
-            const bytes = await readBoundedBytes(response, 24 * 1024);
-            if (!bytes || bytes.length === 0) return null;
-            return { base64: bytesToBase64(bytes), mimeType };
-        } catch (_) {
-            return null;
+    const mediaPath = "/_matrix/client/v1/media/thumbnail/"
+        + encodeURIComponent(mxc.serverName) + "/"
+        + encodeURIComponent(mxc.mediaId)
+        + "?width=96&height=96&method=crop";
+    const legacyPath = "/_matrix/media/v3/thumbnail/"
+        + encodeURIComponent(mxc.serverName) + "/"
+        + encodeURIComponent(mxc.mediaId)
+        + "?width=96&height=96&method=crop";
+    const origins = ["https://" + mxc.serverName];
+    // Some deployments use a delegated client API host that differs from
+    // the MXC server name. Try the discovered homeserver media proxy too.
+    if (homeserver && homeserver.origin && !origins.includes(homeserver.origin)) {
+        origins.push(homeserver.origin);
+    }
+    for (const origin of origins) {
+        for (const path of [mediaPath, legacyPath]) {
+            try {
+                const response = await fetch(origin + path, {
+                    method: "GET",
+                    headers: { accept: "image/jpeg,image/png,image/webp" },
+                    redirect: "manual",
+                    signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
+                });
+                if (response.status === 404 || response.status === 405) continue;
+                if (!response.ok || (response.status >= 300 && response.status < 400)) continue;
+                const mimeType = (response.headers.get("content-type") || "")
+                    .split(";")[0].trim().toLowerCase();
+                if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) continue;
+                const declaredLength = Number(response.headers.get("content-length") || "0");
+                if (declaredLength > 24 * 1024) continue;
+                const bytes = await readBoundedBytes(response, 24 * 1024);
+                if (bytes && bytes.length > 0) {
+                    return { base64: bytesToBase64(bytes), mimeType };
+                }
+            } catch (_) {
+                // Try the next supported public media endpoint.
+            }
         }
     }
     return null;
@@ -581,12 +585,33 @@ async function fetchCallerProfile(session) {
     return { displayName, avatar };
 }
 
+async function resolvePublicHomeserver(serverName) {
+    const fallback = validateHomeserverUrl("https://" + serverName);
+    if (!fallback) return null;
+    try {
+        const response = await fetch(new URL("/.well-known/matrix/client", fallback), {
+            method: "GET",
+            headers: { accept: "application/json" },
+            redirect: "manual",
+            signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
+        });
+        if (response.ok && !(response.status >= 300 && response.status < 400)) {
+            const data = JSON.parse(await readBoundedText(response, 64 * 1024));
+            const delegated = data?.["m.homeserver"]?.base_url;
+            const resolved = typeof delegated === "string"
+                ? validateHomeserverUrl(delegated) : null;
+            if (resolved) return resolved;
+        }
+    } catch (_) {}
+    return fallback;
+}
+
 async function fetchPublicCallerAvatar(userId) {
     if (!validMatrixId(userId, "@")) return null;
     const separator = userId.lastIndexOf(":");
     if (separator < 2 || separator === userId.length - 1) return null;
     const serverName = userId.slice(separator + 1);
-    const homeserver = validateHomeserverUrl("https://" + serverName);
+    const homeserver = await resolvePublicHomeserver(serverName);
     if (!homeserver) return null;
     try {
         const response = await fetch(new URL(
@@ -601,7 +626,7 @@ async function fetchPublicCallerAvatar(userId) {
         if (!response.ok || (response.status >= 300 && response.status < 400)) return null;
         const text = await readBoundedText(response, 64 * 1024);
         const profile = JSON.parse(text);
-        return await fetchMxcAvatarThumbnail(profile.avatar_url);
+        return await fetchMxcAvatarThumbnail(profile.avatar_url, homeserver);
     } catch (_) {
         return null;
     }
@@ -1197,6 +1222,11 @@ export default {
             safeString(device.data && device.data.privacy_level, "sender_room") !== "private")) {
             const callerUserId = safeString(notification.sender, safeString(notification.event?.sender));
             callerAvatar = await fetchPublicCallerAvatar(callerUserId);
+            console.info("ASTRO PUSH: caller avatar lookup", {
+                attempted: Boolean(callerUserId),
+                available: Boolean(callerAvatar),
+                notificationKind: isCall ? "call" : "rtc_call"
+            });
         }
 
         const deliveries = matchingDevices.map(async (device) => {
