@@ -193,7 +193,7 @@ test("suppresses call signalling and lifecycle events from push notifications", 
         sender: "@alice:example.org",
         state_key: "_@alice:example.org_DEVICE123_m.call",
         origin_server_ts: Date.now()
-    }), false, "a valid active membership remains eligible for incoming-call handling");
+    }), true, "even a valid active membership state event is suppressed");
     assert.equal(isCallLifecycleNotification(ring()), false, "a valid incoming ring remains eligible");
     assert.equal(isCallLifecycleNotification({
         type: "org.matrix.msc4075.rtc.notification",
