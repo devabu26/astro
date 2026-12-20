@@ -2,6 +2,7 @@
 import QtQuick 2.7
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
+import QtMultimedia 5.0
 import Astro.Backend 1.0
 import "Components"
 import "Settings"
@@ -75,6 +76,7 @@ MainView {
     property string pendingIncomingCallNotificationTag: ""
     property string pendingIncomingCallNotificationRoomId: ""
     property string activeIncomingCallNotificationTag: ""
+    property string pendingIncomingCallAvatarRequestKey: ""
     property string lastNotificationUrl: ""
     property double lastNotificationUrlAt: 0
     property bool pendingIncomingCallPush: false
@@ -442,6 +444,21 @@ MainView {
             root.handleNotificationUrl(args[i])
     }
 
+    function requestIncomingCallAvatar(call) {
+        if (!call || !call.event_id)
+            return
+
+        incomingCallBanner.avatarUrl = ""
+        root.pendingIncomingCallAvatarRequestKey = ""
+        var avatarUri = String(call.avatar_url || "")
+        if (!avatarUri)
+            return
+
+        var requestKey = "incoming-call:" + String(call.event_id)
+        root.pendingIncomingCallAvatarRequestKey = requestKey
+        astroBackend.requestSenderAvatar(requestKey, avatarUri)
+    }
+
     function showPendingLiveIncomingCalls() {
         if (Qt.application.state !== Qt.ApplicationActive
             || !root.matrixAuthenticated
@@ -555,6 +572,7 @@ MainView {
                 call.call_intent || "unknown",
                 call.expires_at_ms || 0
             )
+            root.requestIncomingCallAvatar(call)
         }
 
         // Do not discard a live ring just because its membership snapshot has
@@ -620,6 +638,15 @@ MainView {
 
     Backend {
         id: astroBackend
+    }
+
+    Connections {
+        target: astroBackend
+        onSenderAvatarRetrieved: {
+            if (requestKey === root.pendingIncomingCallAvatarRequestKey
+                && incomingCallBanner.eventId !== "")
+                incomingCallBanner.avatarUrl = dataUrl
+        }
     }
 
     // Keep native Qt Quick window/exposure diagnostics attached while testing
@@ -1252,6 +1279,13 @@ MainView {
     // Matrix device verification dialog
     // =========================================================
 
+    SoundEffect {
+        id: incomingCallAlert
+        source: astroBackend.rtcRingbackToneUrl()
+        loops: SoundEffect.Infinite
+        volume: 1.0
+    }
+
     IncomingCallBanner {
         id: incomingCallBanner
         themeManager: astroThemeManager
@@ -1261,7 +1295,10 @@ MainView {
         width: parent.width - units.gu(4)
         z: 2100
 
+        onAlertRequested: incomingCallAlert.play()
+
         onDismissRequested: {
+            incomingCallAlert.stop()
             var tag = root.activeIncomingCallNotificationTag
                 || "astro-call-" + eventId
             notificationPushClient.clearPersistent([tag])
@@ -1269,6 +1306,7 @@ MainView {
         }
 
         onCallExpired: {
+            incomingCallAlert.stop()
             // The in-app ring has expired, but keep the native card as a
             // missed-call reminder until the user dismisses it.
             root.activeIncomingCallNotificationTag = ""
