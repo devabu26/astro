@@ -272,6 +272,30 @@ MainView {
                         pendingIncomingCallExpiry = callExpiry
                         root.openPendingNotificationIfReady()
                     }
+                } else {
+                    // PushClient can deliver a queued notification while the
+                    // app is backgrounded. Preserve it just like a live-sync
+                    // ring instead of silently discarding it.
+                    var pendingCalls = root.pendingLiveIncomingCalls.slice(0)
+                    var alreadyQueued = false
+                    for (var callIndex = 0; callIndex < pendingCalls.length; callIndex++) {
+                        if (pendingCalls[callIndex].event_id === callEventId) {
+                            alreadyQueued = true
+                            break
+                        }
+                    }
+                    if (!alreadyQueued) {
+                        pendingCalls.push({
+                            room_id: callRoomId,
+                            event_id: callEventId,
+                            sender: data.sender || "Someone",
+                            call_intent: data.call_intent || "unknown",
+                            expires_at_ms: callExpiry
+                        })
+                    }
+                    if (pendingCalls.length > 16)
+                        pendingCalls = pendingCalls.slice(pendingCalls.length - 16)
+                    root.pendingLiveIncomingCalls = pendingCalls
                 }
                 return
             }
@@ -362,7 +386,9 @@ MainView {
     }
 
     function showPendingLiveIncomingCalls() {
-        if (Qt.application.state !== Qt.ApplicationActive)
+        if (Qt.application.state !== Qt.ApplicationActive
+            || !root.matrixAuthenticated
+            || !root.matrixRoomsReady)
             return
 
         var pending = root.pendingLiveIncomingCalls || []
@@ -740,6 +766,7 @@ MainView {
             chatPage.loadRooms(json, finished)
             root.matrixRoomsReady = true
             root.openPendingNotificationIfReady()
+            root.showPendingLiveIncomingCalls()
         }
 
         // -----------------------------------------------------
