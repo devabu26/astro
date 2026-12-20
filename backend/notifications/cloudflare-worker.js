@@ -23,50 +23,40 @@ function encodeQuery(values) {
 }
 
 function getCallDetails(notification) {
-    // Homeservers and push gateways do not all expose the event type and
-    // content at the same level. Prefer the standard fields, but accept the
-    // nested event form and explicit ring markers as a fallback.
+    // Only the supported MSC4075 ring event is eligible for call-specific
+    // push presentation. A content marker on an unrelated event is not
+    // sufficient evidence that this is a call.
     const event = notification.event || {};
     const content = notification.content || event.content || {};
     const type = notification.type || notification.event_type || event.type || "";
-    const isMsc4075 = type === "org.matrix.msc4075.rtc.notification"
-        || type === "m.rtc.notification";
-    const isLegacyCallNotify = type === "m.call.notify"
-        || type === "org.matrix.msc4075.call.notify";
-    const explicitMsc4075Ring = content.notification_type === "ring";
-    const explicitLegacyRing = content.notify_type === "ring"
-        && (content.application === undefined || content.application === "m.call");
-
-    // The explicit ring marker is authoritative even when a gateway omits
-    // the event type. Do not classify ordinary message events as calls.
-    if (isMsc4075) {
-        if (content.notification_type !== undefined
-            && content.notification_type !== "ring") {
-            return null;
-        }
-    } else if (isLegacyCallNotify) {
-        if ((type === "m.call.notify" && content.application !== "m.call")
-            || content.notify_type !== "ring") {
-            return null;
-        }
-    } else if (!explicitMsc4075Ring && !explicitLegacyRing) {
+    if (type !== "org.matrix.msc4075.rtc.notification"
+        && type !== "m.rtc.notification") {
+        return null;
+    }
+    if (content.notification_type !== "ring") {
         return null;
     }
 
     const lifetime = Number(content.lifetime);
     const senderTs = Number(content.sender_ts);
     const now = Date.now();
-    const lifetimeMs = Number.isFinite(lifetime) && lifetime > 0
-        ? Math.min(lifetime, 120000)
-        : 30000;
-    // sender_ts is only authoritative when it is close to the homeserver's
-    // receive time. The Push Gateway payload does not include origin_server_ts.
-    const baseTs = Number.isFinite(senderTs) && senderTs > 0
-        && Math.abs(senderTs - now) <= 20000 ? senderTs : now;
-    const expiresAtMs = baseTs + lifetimeMs;
+    if (!Number.isFinite(lifetime) || lifetime <= 0
+        || !Number.isFinite(senderTs) || senderTs <= 0) {
+        return null;
+    }
+    if (Math.abs(senderTs - now) > 20000) {
+        return null;
+    }
+    const lifetimeMs = Math.min(lifetime, 120000);
+    const expiresAtMs = senderTs + lifetimeMs;
+    if (expiresAtMs <= now) {
+        return null;
+    }
 
     return {
-        callIntent: content["m.call.intent"] || content.call_intent || "unknown",
+        callIntent: content["m.call.intent"] === "audio"
+            || content["m.call.intent"] === "video"
+            ? content["m.call.intent"] : "unknown",
         expiresAtMs
     };
 }
