@@ -361,8 +361,9 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                 let avatar_url = sender_member.avatar_url().map(ToString::to_string);
                 let cache_client = client.clone();
                 let cache_user = event.sender.clone();
+                let cache_avatar_url = avatar_url.clone();
                 tokio::spawn(async move {
-                    cache_notification_avatar(&cache_client, &cache_user, avatar_url.as_deref()).await;
+                    cache_notification_avatar(&cache_client, &cache_user, cache_avatar_url.as_deref()).await;
                 });
 
                 queue.push_incoming_call(IncomingCallEvent {
@@ -501,8 +502,9 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                 let avatar_url = sender_member.avatar_url().map(ToString::to_string);
                 let cache_client = client.clone();
                 let cache_user = sender.clone();
+                let cache_avatar_url = avatar_url.clone();
                 tokio::spawn(async move {
-                    cache_notification_avatar(&cache_client, &cache_user, avatar_url.as_deref()).await;
+                    cache_notification_avatar(&cache_client, &cache_user, cache_avatar_url.as_deref()).await;
                 });
                 let call_intent = match content.get("m.call.intent").and_then(Value::as_str) {
                     Some("audio") => "audio",
