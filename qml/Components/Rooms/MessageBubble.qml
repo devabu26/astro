@@ -152,7 +152,7 @@ Item {
 
     function applyThemeFontToHtml(value) {
         var html = String(value || "")
-        var family = String(root.emojiMessageFontFamily() || root.themeFontFamily || "Ubuntu")
+        var family = String(root.themeFontFamily || "Ubuntu")
             .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
             .replace(/</g, "&lt;").replace(/>/g, "&gt;")
 
@@ -1132,7 +1132,7 @@ Item {
                                : root.themeManager ? root.themeManager.values[root.isOwn ? "chat.message_sent_text" : "chat.message_received_text"] : "white"
                         selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
 
-                        font.family: root.emojiMessageFontFamily()
+                        font.family: root.themeFontFamily
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
