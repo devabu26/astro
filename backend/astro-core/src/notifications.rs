@@ -26,6 +26,7 @@ struct IncomingCallEvent {
     room_id: String,
     event_id: String,
     sender: String,
+    display_name: String,
     call_intent: String,
     expires_at_ms: u64,
 }
@@ -110,6 +111,7 @@ impl NotificationQueue {
                             "room_id": event.room_id,
                             "event_id": event.event_id,
                             "sender": event.sender,
+                            "display_name": event.display_name,
                             "call_intent": event.call_intent,
                             "expires_at_ms": event.expires_at_ms
                         })
@@ -241,10 +243,28 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     Some(_) | None => "unknown",
                 };
 
+                let sender = event.sender.to_string();
+                // Resolve the caller's room display name after the ring event
+                // has been authenticated and decrypted. Fall back to their
+                // Matrix ID if member state is unavailable or has no name.
+                let display_name = room
+                    .get_member(&event.sender)
+                    .await
+                    .ok()
+                    .flatten()
+                    .and_then(|member| {
+                        member.display_name()
+                            .map(str::trim)
+                            .filter(|name| !name.is_empty())
+                            .map(str::to_owned)
+                    })
+                    .unwrap_or_else(|| sender.clone());
+
                 queue.push_incoming_call(IncomingCallEvent {
                     room_id: room.room_id().to_string(),
                     event_id: event.event_id.to_string(),
-                    sender: event.sender.to_string(),
+                    sender,
+                    display_name,
                     call_intent: call_intent.to_owned(),
                     expires_at_ms,
                 });
