@@ -264,3 +264,38 @@ test("rejects non-HTTPS homeservers and local or literal IP destinations", () =>
         assert.equal(validateHomeserverUrl(value), null, value);
     }
 });
+
+
+test("requests system notification sound for incoming calls only", () => {
+    const callNotification = {
+        ...ring(),
+        event_id: "$ring:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        sender_display_name: "Alice"
+    };
+    const call = getCallDetails(callNotification);
+    const callData = buildPushData(callNotification, true, call, null, "sender_room");
+    assert.equal(callData.notification.sound, true);
+
+    const membershipNotification = {
+        ...rtcMembership(),
+        event_id: "$membership:example.org",
+        room_id: "!room:example.org",
+        sender_display_name: "Alice"
+    };
+    const rtcCall = getRtcMembershipDetails(membershipNotification);
+    const membershipData = buildPushData(
+        membershipNotification, false, null, rtcCall, "sender_room"
+    );
+    assert.equal(membershipData.notification.sound, true);
+
+    const messageData = buildPushData({
+        type: "m.room.message",
+        event_id: "$message:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        content: { body: "Hello" }
+    }, false, null, null, "sender_room");
+    assert.equal(messageData.notification.sound, false);
+});
