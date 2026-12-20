@@ -766,14 +766,16 @@ impl MatrixClientManager {
             // The relay independently resolves the Matrix user/device through /whoami;
             // no caller-supplied Matrix identity is trusted.
             if let Some(access_token) = client.access_token() {
+                let relay_body = serde_json::json!({
+                    "homeserver": client.homeserver().to_string(),
+                    "push_token": push_token,
+                    "privacy_level": privacy_level
+                }).to_string();
                 let relay_result = client.http_client()
                     .post("https://astro-push-gateway.devabu.workers.dev/v1/call/register")
                     .bearer_auth(access_token)
-                    .json(&serde_json::json!({
-                        "homeserver": client.homeserver().to_string(),
-                        "push_token": push_token,
-                        "privacy_level": privacy_level
-                    }))
+                    .header("Content-Type", "application/json")
+                    .body(relay_body)
                     .timeout(std::time::Duration::from_secs(5))
                     .send()
                     .await;
@@ -924,12 +926,14 @@ impl MatrixClientManager {
             // the standard Matrix pusher. Relay failure must not block logout
             // or notification disablement; registrations also expire server-side.
             if let Some(access_token) = client.access_token() {
+                let relay_body = serde_json::json!({
+                    "homeserver": client.homeserver().to_string()
+                }).to_string();
                 let _ = client.http_client()
                     .delete("https://astro-push-gateway.devabu.workers.dev/v1/call/register")
                     .bearer_auth(access_token)
-                    .json(&serde_json::json!({
-                        "homeserver": client.homeserver().to_string()
-                    }))
+                    .header("Content-Type", "application/json")
+                    .body(relay_body)
                     .timeout(std::time::Duration::from_secs(5))
                     .send()
                     .await;
