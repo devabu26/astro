@@ -99,14 +99,15 @@ Item {
                     clip: true
 
                     Image {
+                        id: incomingAvatarImage
                         anchors.fill: parent
                         source: root.avatarUrl
                         fillMode: Image.PreserveAspectCrop
-                        visible: source !== ""
+                        visible: status === Image.Ready
                     }
                     Label {
                         anchors.centerIn: parent
-                        visible: !root.avatarUrl
+                        visible: incomingAvatarImage.status !== Image.Ready
                         text: root.caller.length > 0 ? root.caller.charAt(0).toUpperCase() : "?"
                         color: root.themeManager ? root.themeManager.values["call.banner_text"] : "#FFFFFF"
                         fontSize: "x-large"
