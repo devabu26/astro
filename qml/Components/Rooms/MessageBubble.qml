@@ -850,6 +850,34 @@ Item {
             // The existing MultiPointTouchArea intentionally ignores mouse
             // input. Use a passive pointer handler for desktop dragging so
             // ordinary clicks and text selection continue to work.
+            // Use a directional pointer handler for touch swipes as well.
+            // MultiPointTouchArea can lose the gesture to the room Flickable
+            // before its late grab() call; DragHandler arbitrates the gesture
+            // by axis, leaving vertical room scrolling with the Flickable.
+            QtQuick12.DragHandler {
+                id: touchMessageSwipe
+                enabled: !root.desktopBuild && !root.touchSelectionMode
+                target: null
+                acceptedButtons: Qt.NoButton
+                acceptedDevices: QtQuick12.PointerDevice.TouchScreen
+                xAxis.enabled: true
+                yAxis.enabled: false
+
+                onActiveChanged: {
+                    if (active)
+                        root.beginMediaSwipe()
+                    else
+                        root.finishMediaSwipe(false)
+                }
+
+                onTranslationChanged: {
+                    if (active)
+                        root.updateMediaSwipe(translation.x, translation.y)
+                }
+
+                onCanceled: root.finishMediaSwipe(true)
+            }
+
             QtQuick12.DragHandler {
                 id: desktopMessageSwipe
                 enabled: root.desktopBuild && !root.touchSelectionMode
@@ -859,11 +887,10 @@ Item {
                                  QtQuick12.PointerDevice.TouchPad
 
                 onActiveChanged: {
-                    if (active) {
+                    if (active)
                         root.beginMediaSwipe()
-                    } else {
+                    else
                         root.finishMediaSwipe(false)
-                    }
                 }
 
                 onTranslationChanged: {
