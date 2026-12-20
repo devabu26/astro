@@ -245,9 +245,8 @@ MainView {
                     return
 
                 if (callExpiry > 0 && callExpiry <= Date.now()) {
-                    notificationPushClient.clearPersistent([
-                        data.tag || ("astro-call-" + callEventId)
-                    ])
+                    // Retain the persistent notification as a missed-call
+                    // reminder. A tap on it clears the stale card.
                     return
                 }
 
@@ -260,9 +259,8 @@ MainView {
                             data.call_intent || "unknown",
                             callExpiry
                         )
-                        notificationPushClient.clearPersistent([
-                            data.tag || ("astro-call-" + callEventId)
-                        ])
+                        // Keep the native persistent card until the user
+                        // answers, declines, or dismisses the call.
                     } else {
                         pendingNotificationRoomId = callRoomId
                         pendingNotificationEventId = callEventId
@@ -400,9 +398,7 @@ MainView {
                 continue
 
             if (call.expires_at_ms > 0 && call.expires_at_ms <= Date.now()) {
-                notificationPushClient.clearPersistent([
-                    "astro-call-" + call.event_id
-                ])
+                // Keep the persistent card as a missed-call reminder.
                 continue
             }
 
@@ -422,9 +418,7 @@ MainView {
                 call.call_intent || "unknown",
                 call.expires_at_ms || 0
             )
-            notificationPushClient.clearPersistent([
-                "astro-call-" + call.event_id
-            ])
+            // Keep the persistent card until the user dismisses or handles it.
         }
     }
 
@@ -466,6 +460,8 @@ MainView {
                 callIntent,
                 callExpiry
             )
+            // The user tapped the stale card; clear it because the call
+            // can no longer be answered.
             notificationPushClient.clearPersistent([
                 "astro-call-" + eventId
             ])
@@ -1159,7 +1155,8 @@ MainView {
         }
 
         onCallExpired: {
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            // The in-app ring has expired, but keep the native card as a
+            // missed-call reminder until the user dismisses it.
         }
 
         onAcceptRequested: {
