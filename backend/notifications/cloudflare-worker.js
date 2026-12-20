@@ -113,10 +113,27 @@ export function getRtcMembershipDetails(notification) {
     };
 }
 
+function isCallLifecycleMessage(notification) {
+    const event = notification.event || {};
+    const content = notification.content || event.content || {};
+    const type = safeString(notification.type, safeString(notification.event_type, safeString(event.type)));
+    if (type !== "m.room.message") return false;
+    const body = safeString(content.body).trim().replace(/^\\[|\\]$/g, "").trim().toLowerCase();
+    return new Set([
+        "call started", "call ended", "call joined", "call left",
+        "call ringing", "call missed", "call has started", "call has ended",
+        "voice call started", "voice call ended",
+        "video call started", "video call ended",
+        "started a call", "ended a call", "joined the call", "left the call",
+        "call was started", "call was ended"
+    ]).has(body);
+}
+
 export function isCallLifecycleNotification(notification) {
     const event = notification.event || {};
     const type = safeString(notification.type,
         safeString(notification.event_type, safeString(event.type)));
+    if (isCallLifecycleMessage(notification)) return true;
     // Legacy VoIP signalling events (invite, answer, candidates, hangup,
     // reject, etc.) are timeline/control events, not user-facing messages.
     if (type.startsWith("m.call.")) return true;
