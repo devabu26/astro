@@ -461,6 +461,17 @@ MainView {
         astroBackend.requestSenderAvatar(requestKey, avatarUri)
     }
 
+    function removePendingLiveIncomingCall(roomId, eventId) {
+        var remaining = []
+        var pending = root.pendingLiveIncomingCalls || []
+        for (var i = 0; i < pending.length; i++) {
+            var call = pending[i]
+            if (!call || call.room_id !== roomId || call.event_id !== eventId)
+                remaining.push(call)
+        }
+        root.pendingLiveIncomingCalls = remaining
+    }
+
     function showPendingLiveIncomingCalls() {
         if (Qt.application.state !== Qt.ApplicationActive
             || !root.matrixAuthenticated
@@ -517,6 +528,17 @@ MainView {
                 notificationPushClient.clearPersistent([
                     "astro-call-" + call.event_id
                 ])
+                if (incomingCallBanner.roomId === call.room_id
+                    && incomingCallBanner.eventId === call.event_id) {
+                    incomingCallAlert.alertRequested = false
+                    incomingCallAlert.stop()
+                    incomingCallBanner.clear()
+                    if (root.activeIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.activeIncomingCallNotificationTag
+                        ])
+                    root.activeIncomingCallNotificationTag = ""
+                }
                 if (root.pendingNotificationCallActionRoomId === call.room_id
                     && root.pendingNotificationCallActionEventId === call.event_id) {
                     root.pendingNotificationCallAction = ""
@@ -528,6 +550,11 @@ MainView {
                 }
                 continue
             }
+
+            // Keep tracking the live ring after displaying its banner.
+            // Later membership updates must be able to clear the banner when
+            // the caller hangs up from another Matrix client.
+            waitingForMembershipSnapshot.push(call)
 
             // A push and the live sync handler can report the same ring.
             // Avoid covering an already active call with a duplicate banner.
@@ -1321,6 +1348,7 @@ MainView {
         }
 
         onDismissRequested: {
+            root.removePendingLiveIncomingCall(roomId, eventId)
             incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
             var tag = root.activeIncomingCallNotificationTag
@@ -1338,6 +1366,7 @@ MainView {
         }
 
         onAcceptRequested: {
+            root.removePendingLiveIncomingCall(roomId, eventId)
             incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
             var tag = root.activeIncomingCallNotificationTag
@@ -1354,6 +1383,7 @@ MainView {
         }
 
         onDeclineRequested: {
+            root.removePendingLiveIncomingCall(roomId, eventId)
             incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
             var tag = root.activeIncomingCallNotificationTag
