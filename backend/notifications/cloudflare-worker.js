@@ -113,6 +113,18 @@ export function getRtcMembershipDetails(notification) {
     };
 }
 
+export function buildCallActionUrls(roomId, eventId, tag) {
+    const base = {
+        kind: "call",
+        room_id: roomId,
+        event_id: eventId,
+        notification_tag: tag
+    };
+    return ["accept", "decline"].map((action) =>
+        "astro://open?" + encodeQuery({ ...base, call_action: action })
+    );
+}
+
 export function stableRtcCallTag(notification) {
     const event = notification.event || {};
     const content = notification.content || event.content || {};
@@ -235,6 +247,9 @@ function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
         room_id: roomId,
         event_id: eventId
     });
+    const actions = isCall || rtcCall
+        ? buildCallActionUrls(roomId, eventId, tag)
+        : [url];
 
     return {
         tag,
@@ -248,7 +263,7 @@ function buildPushData(notification, isCall, call, rtcCall, privacyLevel) {
                 popup: true,
                 persist: isCall || Boolean(rtcCall),
                 timestamp: Math.floor(Date.now() / 1000),
-                actions: [url]
+                actions
             }
         }
     };
@@ -696,9 +711,7 @@ async function notifyCallDevices(request, env, body) {
                             popup: true,
                             persist: true,
                             timestamp: Math.floor(Date.now() / 1000),
-                            actions: ["astro://open?kind=call&room_id="
-                                + encodeURIComponent(ring.roomId) + "&event_id="
-                                + encodeURIComponent(ring.eventId)]
+                            actions: buildCallActionUrls(ring.roomId, ring.eventId, tag)
                         }
                     }
                 }
