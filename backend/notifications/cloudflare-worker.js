@@ -445,14 +445,14 @@ async function verifyRingEvent(session, body) {
     };
 }
 
-async function claimCall(env, userId, eventId) {
+async function claimCall(env, userId, eventId, roomId) {
     if (!env.CALL_GUARD) throw new Error("Call rate limiter is not configured");
     const id = env.CALL_GUARD.idFromName(userId);
     const stub = env.CALL_GUARD.get(id);
     const response = await stub.fetch("https://call-guard/claim", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ event_id: eventId, now: Date.now() })
+        body: JSON.stringify({ event_id: eventId, room_id: roomId, now: Date.now() })
     });
     if (!response.ok) throw new Error("Call rate limiter unavailable");
     return response.json();
@@ -498,7 +498,7 @@ async function notifyCallDevices(request, env, body) {
     if (!session) return jsonResponse({ error: "Authentication failed" }, 401);
     const ring = await verifyRingEvent(session, body);
     if (!ring) return jsonResponse({ error: "Ring event verification failed" }, 403);
-    const claim = await claimCall(env, session.userId, ring.eventId);
+    const claim = await claimCall(env, session.userId, ring.eventId, ring.roomId);
     if (!claim.allowed) {
         return jsonResponse({ accepted: true, duplicate: Boolean(claim.duplicate) });
     }
@@ -576,23 +576,30 @@ export class CallGuard {
         }
         let body;
         try { body = await request.json(); } catch (_) { return jsonResponse({ error: "Bad JSON" }, 400); }
-        if (typeof body.event_id !== "string" || body.event_id.length > 255) {
-            return jsonResponse({ error: "Bad event ID" }, 400);
+        if (typeof body.event_id !== "string" || body.event_id.length > 255
+            || typeof body.room_id !== "string" || body.room_id.length > 255) {
+            return jsonResponse({ error: "Bad event or room ID" }, 400);
         }
         return this.state.storage.transaction(async (txn) => {
             const now = Date.now();
-            const state = await txn.get("guard") || { events: [], requests: [] };
+            const state = await txn.get("guard") || {
+                events: [], requests: [], roomRequests: []
+            };
             state.events = state.events.filter((entry) => entry.expires > now);
             state.requests = state.requests.filter((time) => time > now - 60000);
+            state.roomRequests = state.roomRequests.filter((entry) => entry.time > now - 60000);
             if (state.events.some((entry) => entry.id === body.event_id)) {
                 await txn.put("guard", state);
                 return jsonResponse({ allowed: false, duplicate: true });
             }
-            if (state.requests.length >= 8) {
+            const roomRequestCount = state.roomRequests
+                .filter((entry) => entry.room_id === body.room_id).length;
+            if (state.requests.length >= 8 || roomRequestCount >= 4) {
                 await txn.put("guard", state);
                 return jsonResponse({ allowed: false, duplicate: false, rate_limited: true }, 429);
             }
             state.requests.push(now);
+            state.roomRequests.push({ room_id: body.room_id, time: now });
             state.events.push({ id: body.event_id, expires: now + 120000 });
             await txn.put("guard", state);
             return jsonResponse({ allowed: true, duplicate: false });
