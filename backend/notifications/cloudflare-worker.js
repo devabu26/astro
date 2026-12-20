@@ -607,12 +607,21 @@ async function resolvePublicHomeserver(serverName) {
 }
 
 async function fetchPublicCallerAvatar(userId) {
-    if (!validMatrixId(userId, "@")) return null;
+    if (!validMatrixId(userId, "@")) {
+        console.info("ASTRO PUSH: avatar profile lookup", { result: "invalid_user_id" });
+        return null;
+    }
     const separator = userId.lastIndexOf(":");
-    if (separator < 2 || separator === userId.length - 1) return null;
+    if (separator < 2 || separator === userId.length - 1) {
+        console.info("ASTRO PUSH: avatar profile lookup", { result: "invalid_server_name" });
+        return null;
+    }
     const serverName = userId.slice(separator + 1);
     const homeserver = await resolvePublicHomeserver(serverName);
-    if (!homeserver) return null;
+    if (!homeserver) {
+        console.info("ASTRO PUSH: avatar profile lookup", { result: "homeserver_unavailable" });
+        return null;
+    }
     try {
         const response = await fetch(new URL(
             "/_matrix/client/v3/profile/" + encodeURIComponent(userId),
@@ -623,11 +632,28 @@ async function fetchPublicCallerAvatar(userId) {
             redirect: "manual",
             signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
         });
-        if (!response.ok || (response.status >= 300 && response.status < 400)) return null;
+        if (!response.ok || (response.status >= 300 && response.status < 400)) {
+            console.info("ASTRO PUSH: avatar profile lookup", {
+                result: "http_error", status: response.status
+            });
+            return null;
+        }
         const text = await readBoundedText(response, 64 * 1024);
         const profile = JSON.parse(text);
-        return await fetchMxcAvatarThumbnail(profile.avatar_url, homeserver);
-    } catch (_) {
+        if (typeof profile.avatar_url !== "string" || !profile.avatar_url) {
+            console.info("ASTRO PUSH: avatar profile lookup", { result: "no_avatar_uri" });
+            return null;
+        }
+        const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url, homeserver);
+        console.info("ASTRO PUSH: avatar profile lookup", {
+            result: avatar ? "thumbnail_ready" : "thumbnail_unavailable"
+        });
+        return avatar;
+    } catch (error) {
+        console.info("ASTRO PUSH: avatar profile lookup", {
+            result: "request_error",
+            reason: error instanceof Error ? error.name : "unknown"
+        });
         return null;
     }
 }
@@ -916,6 +942,14 @@ async function notifyCallDevices(request, env, body) {
                 ? await (callerProfilePromise || (callerProfilePromise = fetchCallerProfile(session)))
                 : null;
             const callerName = callerProfile ? callerProfile.displayName : "";
+            console.info("ASTRO CALL: caller avatar lookup", {
+                attempted: showCallerName,
+                available: Boolean(callerProfile && callerProfile.avatar),
+                byteCount: callerProfile && callerProfile.avatar
+                    ? Math.floor(callerProfile.avatar.base64.length * 3 / 4) : 0,
+                mimeType: callerProfile && callerProfile.avatar
+                    ? callerProfile.avatar.mimeType : null
+            });
             const showCallerAvatar = showCallerName && device.privacy_level !== "private";
             const intent = ring.callIntent === "video" ? "video" : "voice";
             const tag = "astro-call-" + ring.eventId;
@@ -1233,6 +1267,8 @@ export default {
             console.info("ASTRO PUSH: caller avatar lookup", {
                 attempted: Boolean(callerUserId),
                 available: Boolean(callerAvatar),
+                byteCount: callerAvatar ? Math.floor(callerAvatar.base64.length * 3 / 4) : 0,
+                mimeType: callerAvatar ? callerAvatar.mimeType : null,
                 notificationKind: isCall ? "call" : "rtc_call"
             });
         }
