@@ -1418,7 +1418,7 @@ Item {
 
                         Text {
 
-                            font.family: root.themeFontFamily
+                            font.family: root.themeManager ? root.themeManager.values["emoji.font_family"] : "Noto Color Emoji [GOOG]"
                             anchors.centerIn: parent
                             text: modelData.glyph
                             color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
