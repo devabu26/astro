@@ -63,6 +63,43 @@ def find_cached_avatar(message):
     except OSError:
         return None
 
+
+def materialize_cached_avatar(message, card):
+    cached_path = find_cached_avatar(message)
+    if not cached_path:
+        return None, "not_cached"
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(cached_path, flags)
+        with os.fdopen(descriptor, "rb") as image_file:
+            info = os.fstat(image_file.fileno())
+            if not stat.S_ISREG(info.st_mode) or not (0 < info.st_size <= 24 * 1024):
+                return None, "cached_file_invalid"
+            image = image_file.read(24 * 1024 + 1)
+        if len(image) != info.st_size or len(image) > 24 * 1024:
+            return None, "cached_file_invalid"
+    except OSError:
+        return None, "cached_file_unreadable"
+
+    mime_types = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".webp": "image/webp",
+    }
+    extension = os.path.splitext(cached_path)[1].lower()
+    mime_type = mime_types.get(extension)
+    if mime_type is None:
+        return None, "cached_type_unsupported"
+
+    # Ubuntu Push/the notification daemon may not be allowed to read Astro's
+    # private cache directory. Re-materialise the validated bytes in /tmp,
+    # the same location used for relay-supplied avatar images.
+    card["avatar_base64"] = base64.b64encode(image).decode("ascii")
+    card["avatar_mime_type"] = mime_type
+    path, status = save_avatar(card)
+    return path, "cached" if path else "cached_" + status
+
+
 def save_avatar(card):
     encoded = card.pop("avatar_base64", None)
     mime_type = card.pop("avatar_mime_type", None)
@@ -152,9 +189,7 @@ try:
         supplied_mime_type = card.get("avatar_mime_type")
         avatar_path, avatar_status = save_avatar(card)
         if not avatar_path:
-            avatar_path = find_cached_avatar(message)
-            if avatar_path:
-                avatar_status = "cached"
+            avatar_path, avatar_status = materialize_cached_avatar(message, card)
         print("ASTRO PUSH EXEC: avatar materialization", {
             "kind": message.get("kind"),
             "status": avatar_status,
