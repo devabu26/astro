@@ -523,7 +523,7 @@ function bytesToBase64(bytes) {
     return btoa(binary);
 }
 
-async function fetchMxcAvatarThumbnail(avatarUrl) {
+async function fetchMxcAvatarThumbnail(avatarUrl, authenticatedMedia = null) {
     const mxc = parseMxcUri(avatarUrl);
     if (!mxc) return null;
     const paths = [
@@ -538,12 +538,22 @@ async function fetchMxcAvatarThumbnail(avatarUrl) {
     ];
     for (const path of paths) {
         try {
-            const response = await fetch("https://" + mxc.serverName + path, {
+            const mediaUrl = new URL("https://" + mxc.serverName + path);
+            const headers = { accept: "image/jpeg,image/png,image/webp" };
+            // Some homeservers require authentication for media downloads.
+            // Only attach the session token when the MXC media host exactly
+            // matches the authenticated homeserver host; never forward it to
+            // a delegated or third-party media host.
+            if (authenticatedMedia
+                && typeof authenticatedMedia.token === "string"
+                && authenticatedMedia.token
+                && typeof authenticatedMedia.homeserverHost === "string"
+                && mediaUrl.host.toLowerCase() === authenticatedMedia.homeserverHost.toLowerCase()) {
+                headers.authorization = "Bearer " + authenticatedMedia.token;
+            }
+            const response = await fetch(mediaUrl, {
                 method: "GET",
-                // MXC media can be hosted on a different server from the
-                // authenticated homeserver. Avatars are public media; never
-                // forward the caller's access token to that host.
-                headers: { accept: "image/jpeg,image/png,image/webp" },
+                headers,
                 redirect: "manual",
                 signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
             });
@@ -577,7 +587,10 @@ async function fetchCallerProfile(session) {
         } catch (_) {}
     }
     const displayName = normalizeCallerDisplayName(profile.displayname, session.userId);
-    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url);
+    const avatar = await fetchMxcAvatarThumbnail(profile.avatar_url, {
+        token: session.token,
+        homeserverHost: session.homeserver.host
+    });
     return { displayName, avatar };
 }
 
