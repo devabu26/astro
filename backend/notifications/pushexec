@@ -33,8 +33,10 @@ def cleanup_old_avatars():
 def save_avatar(card):
     encoded = card.pop("avatar_base64", None)
     mime_type = card.pop("avatar_mime_type", None)
-    if not isinstance(encoded, str) or len(encoded) > 32768:
-        return None
+    if not isinstance(encoded, str):
+        return None, "not_supplied"
+    if len(encoded) > 32768:
+        return None, "base64_too_large"
     extensions = {
         "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),
         "image/png": (".png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
@@ -44,13 +46,17 @@ def save_avatar(card):
     }
     selected = extensions.get(mime_type)
     if selected is None:
-        return None
+        return None, "unsupported_mime_type"
     try:
         image = base64.b64decode(encoded, validate=True)
     except (ValueError, base64.binascii.Error):
-        return None
-    if not image or len(image) > 24 * 1024 or not selected[1](image):
-        return None
+        return None, "invalid_base64"
+    if not image:
+        return None, "empty_image"
+    if len(image) > 24 * 1024:
+        return None, "image_too_large"
+    if not selected[1](image):
+        return None, "image_signature_mismatch"
 
     digest = hashlib.sha256(image).hexdigest()
     path = "/tmp/astro-notification-avatar-" + digest + selected[0]
@@ -68,13 +74,13 @@ def save_avatar(card):
             )
             with os.fdopen(descriptor, "rb") as existing:
                 if not stat.S_ISREG(os.fstat(existing.fileno()).st_mode):
-                    return None
+                    return None, "existing_path_not_regular"
                 if existing.read(24 * 1024 + 1) != image:
-                    return None
+                    return None, "existing_file_mismatch"
         except OSError:
-            return None
+            return None, "existing_file_unreadable"
     except OSError:
-        return None
+        return None, "file_create_failed"
     else:
         try:
             with os.fdopen(descriptor, "wb") as output:
@@ -86,9 +92,10 @@ def save_avatar(card):
                 os.unlink(path)
             except OSError:
                 pass
-            return None
+            return None, "file_write_failed"
     cleanup_old_avatars()
-    return path
+    return path, "saved"
+
 
 
 try:
@@ -109,7 +116,13 @@ try:
         # Calls retain the telephone SVG fallback; message cards simply keep
         # their existing icon when no valid sender avatar is available.
         package_dir = os.path.dirname(os.path.realpath(__file__))
-        avatar_path = save_avatar(card)
+        avatar_path, avatar_status = save_avatar(card)
+        print("ASTRO PUSH EXEC: avatar materialization", {
+            "kind": message.get("kind"),
+            "status": avatar_status,
+            "mime_type": card.get("avatar_mime_type") or "consumed",
+            "saved": bool(avatar_path)
+        }, file=sys.stderr)
         if avatar_path:
             card["icon"] = avatar_path
         elif message.get("kind") in ("incoming_call", "rtc_membership"):
