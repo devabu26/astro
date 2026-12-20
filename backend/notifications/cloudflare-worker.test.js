@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getCallDetails, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { getCallDetails, normalizeCallerDisplayName, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -60,6 +60,13 @@ test("caps an otherwise valid ring lifetime at two minutes", () => {
 test("does not trust an unsupported call intent", () => {
     const result = getCallDetails(ring({ "m.call.intent": "screen-share" }));
     assert.equal(result.callIntent, "unknown");
+});
+
+test("normalizes caller display names and falls back to authenticated Matrix ID", () => {
+    assert.equal(normalizeCallerDisplayName("  Alice  Example  ", "@alice:example.org"), "Alice Example");
+    assert.equal(normalizeCallerDisplayName("Alice\\nExample", "@alice:example.org"), "Alice Example");
+    assert.equal(normalizeCallerDisplayName("", "@alice:example.org"), "@alice:example.org");
+    assert.equal(normalizeCallerDisplayName(null, "@alice:example.org"), "@alice:example.org");
 });
 
 test("accepts an HTTPS homeserver with a reverse-proxy base path", () => {

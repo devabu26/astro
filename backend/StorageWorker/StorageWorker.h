@@ -98,6 +98,7 @@ public slots:
 
     void setPushToken(const QString &token);
     void setPushPrivacyLevel(const QString &privacyLevel);
+    void setPushShowCallerName(bool enabled);
     void setPushNotificationsEnabled(bool enabled);
 
 
@@ -677,6 +678,7 @@ private:
     // Retained push notification configuration.
     QByteArray m_pushToken;
     QString m_pushPrivacyLevel = "sender_room";
+    bool m_pushShowCallerName = true;
     bool m_pushNotificationsEnabled = true;
 
     // Polls retained timeline subscriptions on this worker's thread.

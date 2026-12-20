@@ -220,6 +220,7 @@ MainView {
         id: notificationPreferences
         category: "Notifications"
         property string privacyLevel: "sender_room"
+        property bool showCallerNameInCallNotifications: true
         property bool pushNotificationsEnabled: true
         property bool bannerNotificationsEnabled: true
 

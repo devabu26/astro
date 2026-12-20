@@ -42,6 +42,15 @@ void StorageWorker::setPushPrivacyLevel(const QString &privacyLevel)
     registerPushTokenIfReady();
 }
 
+void StorageWorker::setPushShowCallerName(bool enabled)
+{
+    if (m_pushShowCallerName == enabled) {
+        return;
+    }
+    m_pushShowCallerName = enabled;
+    registerPushTokenIfReady();
+}
+
 void StorageWorker::setPushNotificationsEnabled(bool enabled)
 {
     if (m_pushNotificationsEnabled == enabled) {
@@ -88,6 +97,7 @@ void StorageWorker::registerPushTokenIfReady()
         m_matrixClient,
         m_pushToken.constData(),
         privacyLevel.constData(),
+        m_pushShowCallerName ? 1 : 0,
         &error
     );
 

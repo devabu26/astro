@@ -189,6 +189,77 @@ Flickable {
         Text {
             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
+            text: "Incoming call notifications"
+            color: root.primaryText
+            font.pixelSize: units.gu(2.2)
+            font.bold: true
+            wrapMode: Text.WordWrap
+        }
+
+        Rectangle {
+            width: parent.width
+            height: callerNameContent.height + units.gu(3)
+            radius: units.gu(1)
+            color: root.panelColor
+            border.width: units.dp(1)
+            border.color: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
+
+            Column {
+                id: callerNameContent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: units.gu(1.5)
+                spacing: units.gu(0.6)
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Column {
+                        width: parent.width - callerNameSwitch.width - units.gu(1)
+                        spacing: units.gu(0.3)
+
+                        Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                            width: parent.width
+                            text: "Show caller name"
+                            color: root.primaryText
+                            font.pixelSize: units.gu(1.8)
+                            font.bold: true
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                            width: parent.width
+                            text: "Include the verified caller's Matrix display name in incoming-call push notifications. Room names and message contents are never included."
+                            color: root.secondaryText
+                            font.pixelSize: units.gu(1.5)
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Switch {
+                        id: callerNameSwitch
+                        checked: root.notificationPreferences.showCallerNameInCallNotifications
+
+                        onCheckedChanged: {
+                            if (root.notificationPreferences
+                                    && checked !== root.notificationPreferences.showCallerNameInCallNotifications) {
+                                root.notificationPreferences.showCallerNameInCallNotifications = checked
+                                if (root.backend)
+                                    root.backend.setPushShowCallerName(checked)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+            width: parent.width
             text: "Notification privacy"
             color: root.primaryText
             font.pixelSize: units.gu(2.2)

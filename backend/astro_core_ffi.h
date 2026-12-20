@@ -87,6 +87,7 @@ int32_t astro_matrix_register_push_token(
     AstroMatrixClient *handle,
     const char *push_token,
     const char *privacy_level,
+    int32_t show_caller_name,
     char **error_out
 );
 

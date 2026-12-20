@@ -343,6 +343,23 @@ async function decryptRegistration(env, value) {
     return JSON.parse(new TextDecoder().decode(plain));
 }
 
+export function normalizeCallerDisplayName(value, userId) {
+    const cleaned = typeof value === "string"
+        ? value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, 80)
+        : "";
+    return cleaned || userId;
+}
+
+async function fetchCallerDisplayName(session) {
+    try {
+        const profile = await matrixGet(session.homeserver, session.token,
+            "profile/" + encodeURIComponent(session.userId) + "/displayname");
+        return normalizeCallerDisplayName(profile.displayname, session.userId);
+    } catch (_) {
+        return session.userId;
+    }
+}
+
 function registrationPrefix(userId) {
     return CALL_REGISTRATION_PREFIX + encodeURIComponent(userId) + ":";
 }
@@ -493,6 +510,7 @@ async function registerCallDevice(request, env, body) {
         device_id: session.deviceId,
         push_token: body.push_token,
         privacy_level: privacy,
+        show_caller_name: body.show_caller_name !== false,
         app_id: ASTRO_APP_ID
     });
     await env.ASTRO_PUSH_DEDUP.put(id, encrypted, {
@@ -519,6 +537,7 @@ async function notifyCallDevices(request, env, body) {
     }
 
     let forwarded = 0;
+    let callerDisplayNamePromise = null;
     for (const userId of ring.recipients) {
         if (forwarded >= MAX_CALL_DELIVERIES) break;
         const listed = await env.ASTRO_PUSH_DEDUP.list({
@@ -538,7 +557,10 @@ async function notifyCallDevices(request, env, body) {
             if (device.user_id !== userId || device.app_id !== ASTRO_APP_ID
                 || typeof device.push_token !== "string" || !device.push_token) continue;
 
-            const isPrivate = device.privacy_level === "private";
+            const showCallerName = device.show_caller_name !== false;
+            const callerName = showCallerName
+                ? await (callerDisplayNamePromise || (callerDisplayNamePromise = fetchCallerDisplayName(session)))
+                : "";
             const intent = ring.callIntent === "video" ? "video" : "voice";
             const tag = "astro-call-" + ring.eventId;
             const data = {
@@ -546,6 +568,7 @@ async function notifyCallDevices(request, env, body) {
                 room_id: ring.roomId,
                 event_id: ring.eventId,
                 expires_at_ms: ring.expiresAtMs,
+                ...(showCallerName ? { caller_name: callerName } : {}),
                 tag
             };
             const payload = {
@@ -560,8 +583,11 @@ async function notifyCallDevices(request, env, body) {
                         tag,
                         sound: true,
                         card: {
-                            summary: "Incoming " + (ring.callIntent === "video" ? "video" : "voice") + " call",
-                            body: isPrivate ? "Someone is calling you" : "Incoming " + intent + " call",
+                            summary: showCallerName ? callerName + " is calling"
+                                : "Incoming " + intent + " call",
+                            body: showCallerName
+                                ? (intent.charAt(0).toUpperCase() + intent.slice(1) + " call from " + callerName)
+                                : "Someone is calling you",
                             popup: true,
                             persist: true,
                             timestamp: Math.floor(Date.now() / 1000),

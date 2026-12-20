@@ -710,7 +710,12 @@ impl MatrixClientManager {
         })
     }
 
-    pub fn register_push_token(&self, push_token: &str, privacy_level: &str) -> Result<(), String> {
+    pub fn register_push_token(
+        &self,
+        push_token: &str,
+        privacy_level: &str,
+        show_caller_name: bool,
+    ) -> Result<(), String> {
         if push_token.is_empty() {
             return Err("Ubuntu push token must not be empty".to_string());
         }
@@ -769,7 +774,8 @@ impl MatrixClientManager {
                 let relay_body = serde_json::json!({
                     "homeserver": client.homeserver().to_string(),
                     "push_token": push_token,
-                    "privacy_level": privacy_level
+                    "privacy_level": privacy_level,
+                    "show_caller_name": show_caller_name
                 }).to_string();
                 let relay_result = client.http_client()
                     .post("https://astro-push-gateway.devabu.workers.dev/v1/call/register")
