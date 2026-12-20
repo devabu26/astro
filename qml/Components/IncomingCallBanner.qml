@@ -7,6 +7,7 @@ Item {
 
     property var themeManager
     property string caller: ""
+    property string avatarUrl: ""
     property string roomId: ""
     property string eventId: ""
     property string callIntent: "unknown"
@@ -32,6 +33,7 @@ Item {
             return
 
         caller = sender || "Someone"
+        avatarUrl = ""
         roomId = incomingRoomId || ""
         eventId = incomingEventId || ""
         callIntent = intent === "video" || intent === "audio" ? intent : "unknown"
@@ -50,6 +52,7 @@ Item {
     function clear() {
         expiryTimer.stop()
         caller = ""
+        avatarUrl = ""
         roomId = ""
         eventId = ""
         callIntent = "unknown"
@@ -84,26 +87,59 @@ Item {
             anchors.margins: units.gu(1.5)
             spacing: units.gu(1)
 
-            Label {
-                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+            Row {
                 width: parent.width
-                text: root.callIntent === "video" ? "Incoming video call" :
-                    (root.callIntent === "audio" ? "Incoming voice call" : "Incoming call")
-                color: root.themeManager ? root.themeManager.values["call.banner_text"] : "#FFFFFF"
-                font.bold: true
-                fontSize: "large"
-                wrapMode: Text.NoWrap
-                elide: Text.ElideRight
-            }
+                spacing: units.gu(1.5)
 
-            Label {
-                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                width: parent.width
-                text: root.caller
-                color: root.themeManager ? root.themeManager.values["call.banner_secondary_text"] : "#D5E5EE"
-                wrapMode: Text.Wrap
-                maximumLineCount: 2
-                elide: Text.ElideRight
+                Rectangle {
+                    width: units.gu(7)
+                    height: units.gu(7)
+                    radius: width / 2
+                    color: root.themeManager ? root.themeManager.values["components.surface"] : "#405766"
+                    clip: true
+
+                    Image {
+                        anchors.fill: parent
+                        source: root.avatarUrl
+                        fillMode: Image.PreserveAspectCrop
+                        visible: source !== ""
+                    }
+                    Label {
+                        anchors.centerIn: parent
+                        visible: !root.avatarUrl
+                        text: root.caller.length > 0 ? root.caller.charAt(0).toUpperCase() : "?"
+                        color: root.themeManager ? root.themeManager.values["call.banner_text"] : "#FFFFFF"
+                        fontSize: "x-large"
+                    }
+                }
+
+                Column {
+                    width: parent.width - units.gu(8.5)
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: units.gu(0.5)
+
+                    Label {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                        width: parent.width
+                        text: root.callIntent === "video" ? "Incoming video call" :
+                            (root.callIntent === "audio" ? "Incoming voice call" : "Incoming call")
+                        color: root.themeManager ? root.themeManager.values["call.banner_text"] : "#FFFFFF"
+                        font.bold: true
+                        fontSize: "large"
+                        wrapMode: Text.NoWrap
+                        elide: Text.ElideRight
+                    }
+
+                    Label {
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                        width: parent.width
+                        text: root.caller
+                        color: root.themeManager ? root.themeManager.values["call.banner_secondary_text"] : "#D5E5EE"
+                        wrapMode: Text.Wrap
+                        maximumLineCount: 2
+                        elide: Text.ElideRight
+                    }
+                }
             }
 
             Row {
