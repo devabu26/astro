@@ -762,6 +762,34 @@ impl MatrixClientManager {
                 .await
                 .map_err(|error| format!("Could not register Matrix push pusher: {error}"))?;
 
+            // Register this installation directly with the authenticated call relay.
+            // The relay independently resolves the Matrix user/device through /whoami;
+            // no caller-supplied Matrix identity is trusted.
+            if let Some(access_token) = client.access_token() {
+                let relay_result = client.http_client()
+                    .post("https://astro-push-gateway.devabu.workers.dev/v1/call/register")
+                    .bearer_auth(access_token)
+                    .json(&serde_json::json!({
+                        "homeserver": client.homeserver().to_string(),
+                        "push_token": push_token,
+                        "privacy_level": privacy_level
+                    }))
+                    .timeout(std::time::Duration::from_secs(5))
+                    .send()
+                    .await;
+                match relay_result {
+                    Ok(response) if response.status().is_success() => {
+                        eprintln!("ASTRO PUSH: authenticated call relay device registered");
+                    }
+                    Ok(response) => {
+                        eprintln!("ASTRO PUSH: call relay registration unavailable (HTTP {})", response.status());
+                    }
+                    Err(_) => {
+                        eprintln!("ASTRO PUSH: call relay registration request failed");
+                    }
+                }
+            }
+
             // Matrix does not currently provide a default push rule for
             // MSC4075 call notifications on every homeserver. Install
             // recipient-specific rules so the homeserver forwards ring
