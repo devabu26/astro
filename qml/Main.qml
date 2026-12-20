@@ -447,6 +447,8 @@ MainView {
     function requestIncomingCallAvatar(call) {
         if (!call || !call.event_id)
             return
+        if (incomingCallBanner.eventId === String(call.event_id))
+            return
 
         incomingCallBanner.avatarUrl = ""
         root.pendingIncomingCallAvatarRequestKey = ""
