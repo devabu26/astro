@@ -81,20 +81,27 @@ export function getRtcMembershipDetails(notification) {
     const sender = safeString(notification.sender, safeString(event.sender));
     const stateKey = safeString(notification.state_key, safeString(event.state_key));
     const deviceId = safeString(content.device_id);
-    const timestamp = Number(event.origin_server_ts || notification.origin_server_ts);
+    const suppliedTimestamp = event.origin_server_ts ?? notification.origin_server_ts;
+    // Matrix push-gateway Notification objects do not carry state_key or
+    // origin_server_ts. Validate them when present, but do not require fields
+    // that the push protocol normally omits. Astro verifies the full event
+    // and live membership against the homeserver after waking.
+    const timestamp = suppliedTimestamp === undefined || suppliedTimestamp === null
+        ? Date.now() : Number(suppliedTimestamp);
     const expires = Number(content.expires);
     const now = Date.now();
+    const expectedStateKey = "_" + sender + "_" + deviceId + "_m.call";
 
     if (!validMatrixId(sender, "@")
         || !deviceId || deviceId.length > 255
-        || (stateKey !== "_" + sender + "_" + deviceId + "_m.call"
+        || (stateKey && stateKey !== expectedStateKey
             && stateKey !== sender + "_" + deviceId + "_m.call")
         || content.application !== "m.call"
         || content.scope !== "m.room"
         || !Number.isSafeInteger(timestamp)
+        || timestamp > now + 20000
         || !Number.isSafeInteger(expires)
         || expires <= 0 || expires > 24 * 60 * 60 * 1000
-        || timestamp > now + 20000
         || timestamp + expires <= now) {
         return null;
     }
@@ -836,17 +843,23 @@ export default {
         const rtcContent = notification.content || notification.event?.content || {};
         const rtcStateKey = safeString(notification.state_key, safeString(notification.event?.state_key));
         const rtcSender = safeString(notification.sender, safeString(notification.event?.sender));
-        const rtcTimestamp = Number(notification.event?.origin_server_ts || notification.origin_server_ts);
+        const rtcTimestampValue = notification.event?.origin_server_ts ?? notification.origin_server_ts;
+        const rtcTimestamp = rtcTimestampValue === undefined || rtcTimestampValue === null
+            ? Date.now() : Number(rtcTimestampValue);
         const rtcExpires = Number(rtcContent.expires);
+        const rtcHasStateKey = Boolean(rtcStateKey);
+        const rtcHasTimestamp = rtcTimestampValue !== undefined && rtcTimestampValue !== null;
         const rtcValidation = isRtcMembershipEvent ? {
             accepted: Boolean(rtcCall),
             hasValidSender: validMatrixId(rtcSender, "@"),
             hasDeviceId: Boolean(safeString(rtcContent.device_id)),
-            hasExpectedStateKey: Boolean(rtcSender && rtcContent.device_id
+            stateKeyProvided: rtcHasStateKey,
+            stateKeyValid: !rtcHasStateKey || Boolean(rtcSender && rtcContent.device_id
                 && (rtcStateKey === "_" + rtcSender + "_" + rtcContent.device_id + "_m.call"
                     || rtcStateKey === rtcSender + "_" + rtcContent.device_id + "_m.call")),
             hasApplication: rtcContent.application === "m.call",
             hasScope: rtcContent.scope === "m.room",
+            timestampProvided: rtcHasTimestamp,
             hasValidTimestamp: Number.isSafeInteger(rtcTimestamp),
             hasValidExpiry: Number.isSafeInteger(rtcExpires) && rtcExpires > 0
                 && rtcExpires <= 24 * 60 * 60 * 1000,
