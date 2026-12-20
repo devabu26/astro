@@ -614,7 +614,7 @@ qreal Backend::rtcScreenShareAudioGain() const
 {
     QSettings settings(rtcAudioSettingsFilePath(), QSettings::IniFormat);
     const qreal gain = settings.value(QStringLiteral("screenShare/audioGain"), 1.0).toReal();
-    return std::isfinite(gain) ? qBound<qreal>(1.0, gain, 3.0) : 1.0;
+    return std::isfinite(gain) ? qBound<qreal>(0.0, gain, 3.0) : 1.0;
 }
 
 
@@ -622,7 +622,7 @@ void Backend::setRtcScreenShareAudioGain(qreal gain)
 {
     if (!std::isfinite(gain))
         return;
-    gain = qBound<qreal>(1.0, gain, 3.0);
+    gain = qBound<qreal>(0.0, gain, 3.0);
     const QString settingsPath = rtcAudioSettingsFilePath();
     if (settingsPath.isEmpty()) {
         qWarning() << "ASTRO_SCREEN_SHARE_AUDIO: could not locate audio settings";
