@@ -128,12 +128,11 @@ export function isCallLifecycleNotification(notification) {
         return !getCallDetails(notification);
     }
 
-    // Membership state updates can represent leaving/ending a call as well
-    // as joining one. Only a validated, unexpired active membership is
-    // eligible for the incoming-call fallback notification.
-    if (type === "org.matrix.msc3401.call.member") {
-        return !getRtcMembershipDetails(notification);
-    }
+    // MatrixRTC membership events are state updates, not incoming-call
+    // notifications. They can be delivered when a call starts, renews, or
+    // ends, so never surface them directly. Genuine incoming calls use the
+    // separate MSC4075 ring notification handled above.
+    if (type === "org.matrix.msc3401.call.member") return true;
 
     return type === "org.matrix.msc4075.call.notify";
 }
