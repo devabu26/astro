@@ -1634,6 +1634,23 @@ void StorageWorker::logoutMatrix()
         return;
     }
 
+    // Revoke this device's push relay registration while the authenticated
+    // Matrix client is still available. Server-side expiry remains a fallback.
+    if (!m_pushToken.isEmpty()) {
+        char *pushError = nullptr;
+        const int pushResult = astro_matrix_unregister_push_token(
+            m_matrixClient,
+            m_pushToken.constData(),
+            &pushError
+        );
+        if (pushError) {
+            astro_string_free(pushError);
+        }
+        if (pushResult != 0) {
+            qWarning() << "ASTRO: call relay registration could not be revoked during logout";
+        }
+    }
+
     char *error = nullptr;
 
     const int result = astro_matrix_logout(
