@@ -110,7 +110,7 @@ Item {
                 spacing: units.gu(1)
 
                 Button {
-                    text: "Accept"
+                    text: "Join"
                     color: root.themeManager && root.themeManager.values["call.action_success"] ? root.themeManager.values["call.action_success"] : "#0E8420"
                     onClicked: {
                         root.acceptRequested(root.roomId, root.eventId)
