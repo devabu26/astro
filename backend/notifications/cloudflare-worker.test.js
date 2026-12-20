@@ -57,6 +57,34 @@ test("ordinary message push data honours all privacy levels", () => {
     assert.equal(fullMessageData.notification.card.body, "Secret message text");
 });
 
+test("reads full message previews from the Matrix event envelope and persists the card", () => {
+    const notification = {
+        event_id: "$nested-message:example.org",
+        room_id: "!room:example.org",
+        sender: "@alice:example.org",
+        sender_display_name: "Alice",
+        room_name: "Private room",
+        event: {
+            type: "m.room.message",
+            content: { msgtype: "m.text", body: "Text from nested Matrix event" }
+        }
+    };
+
+    const fullMessageData = buildPushData(notification, false, null, null, "full_message");
+    assert.equal(fullMessageData.notification.card.summary, "Alice");
+    assert.equal(fullMessageData.notification.card.body, "Text from nested Matrix event");
+    assert.equal(fullMessageData.message.body, "Text from nested Matrix event");
+    assert.equal(fullMessageData.notification.card.persist, true);
+
+    const senderRoomData = buildPushData(notification, false, null, null, "sender_room");
+    assert.equal(senderRoomData.notification.card.body, "Private room");
+    assert.equal(senderRoomData.notification.card.persist, true);
+
+    const privateData = buildPushData(notification, false, null, null, "private");
+    assert.equal(privateData.notification.card.body, "You have a new message");
+    assert.equal(privateData.notification.card.persist, true);
+});
+
 test("encrypted activity push data does not leak metadata in private mode", () => {
     const notification = {
         type: "m.room.encrypted",
@@ -79,6 +107,8 @@ test("encrypted activity push data does not leak metadata in private mode", () =
     assert.equal(senderRoomData.notification.card.body, "Private room");
     assert.equal(senderRoomData.message.sender, "Alice");
     assert.equal(senderRoomData.message.room_name, "Private room");
+    assert.equal(privateData.notification.card.persist, true);
+    assert.equal(senderRoomData.notification.card.persist, true);
 });
 
 test("creates one call-opening action for the in-app Join or Decline banner", () => {
