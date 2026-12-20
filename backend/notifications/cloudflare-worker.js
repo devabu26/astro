@@ -158,7 +158,7 @@ function buildPushData(notification, isCall, call, privacyLevel) {
     return {
         tag,
         message,
-        notification: {
+        notification: isRtcMembership ? undefined : {
             tag,
             sound: isCall ? true : false,
             card: {
