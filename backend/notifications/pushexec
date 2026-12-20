@@ -63,6 +63,60 @@ def find_cached_avatar(message):
     except OSError:
         return None
 
+def find_cached_room_name(message):
+    if not isinstance(message, dict) or not isinstance(message.get("sender"), str):
+        return None
+    room_id = message.get("room_id")
+    if not isinstance(room_id, str) or not room_id or len(room_id) > 255:
+        return None
+    home = os.environ.get("HOME")
+    if not home:
+        return None
+    path = os.path.join(home, ".cache", "astro.madabu", "notification-rooms.json")
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(path, flags)
+        with os.fdopen(descriptor, "r", encoding="utf-8") as source:
+            info = os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or not (0 < info.st_size <= 1024 * 1024):
+                return None
+            rooms = json.load(source)
+        name = rooms.get(room_id) if isinstance(rooms, dict) else None
+        if not isinstance(name, str):
+            return None
+        name = name.strip()
+        return name if name and len(name) <= 256 else None
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def apply_cached_room_name(message, card):
+    # Private notifications intentionally omit sender metadata; never add a
+    # room name to those cards, even though the local cache has the mapping.
+    if not isinstance(message, dict) or not isinstance(card, dict):
+        return False
+    if message.get("kind") not in ("message", "encrypted_activity"):
+        return False
+    if message.get("room_name"):
+        return False
+    room_name = find_cached_room_name(message)
+    if not room_name:
+        return False
+
+    message["room_name"] = room_name
+    summary = card.get("summary")
+    if isinstance(summary, str) and summary and room_name not in summary:
+        card["summary"] = summary + " · " + room_name
+
+    # Sender-and-room privacy mode intentionally replaces the preview with
+    # a generic placeholder. Encrypted activity also has no message preview.
+    if (message.get("kind") == "encrypted_activity"
+            or message.get("body") == "New message"):
+        card["body"] = room_name
+        message["body"] = room_name
+    return True
+
+
 def save_avatar(card):
     encoded = card.pop("avatar_base64", None)
     mime_type = card.pop("avatar_mime_type", None)
@@ -150,6 +204,9 @@ try:
         # their existing icon when no valid sender avatar is available.
         package_dir = os.path.dirname(os.path.realpath(__file__))
         supplied_mime_type = card.get("avatar_mime_type")
+        room_name_cached = apply_cached_room_name(message, card)
+        if room_name_cached:
+            print("ASTRO PUSH EXEC: resolved notification room name", file=sys.stderr)
         avatar_path, avatar_status = save_avatar(card)
         if not avatar_path:
             avatar_path = find_cached_avatar(message)
