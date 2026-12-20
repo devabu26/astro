@@ -614,7 +614,7 @@ export default {
         if (request.method === "GET" && url.pathname === "/__diagnostics") {
             return jsonResponse({
                 status: "logging_only",
-                message: "Detailed diagnostics are available in Cloudflare Worker logs. KV is reserved for push deduplication."
+                message: "Detailed diagnostics are available in Cloudflare Worker logs. KV stores push deduplication keys and encrypted call-device registrations; Durable Objects enforce call rate limits."
             });
         }
 
@@ -641,8 +641,8 @@ export default {
 
         if (url.pathname === "/v1/call/register" && request.method === "DELETE") {
             let body;
-            try { body = await request.json(); } catch (_) {
-                return jsonResponse({ error: "Invalid JSON body" }, 400);
+            try { body = await readJsonBody(request); } catch (_) {
+                return jsonResponse({ error: "Invalid or oversized JSON body" }, 400);
             }
             try { return await unregisterCallDevice(request, env, body); }
             catch (error) {
@@ -653,8 +653,8 @@ export default {
 
         if (url.pathname === "/v1/call/notify" && request.method === "POST") {
             let body;
-            try { body = await request.json(); } catch (_) {
-                return jsonResponse({ error: "Invalid JSON body" }, 400);
+            try { body = await readJsonBody(request); } catch (_) {
+                return jsonResponse({ error: "Invalid or oversized JSON body" }, 400);
             }
             try { return await notifyCallDevices(request, env, body); }
             catch (error) {
