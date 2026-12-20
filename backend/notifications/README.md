@@ -19,19 +19,31 @@ The Worker name in Cloudflare must remain `astro-push-gateway`. Connecting the G
 
 The Worker forwards notifications to `https://push.ubports.com/notify`. It uses the app ID `astro.madabu_astro`, which must match `PushClient.appId` and the Matrix pusher app ID in Astro.
 
-The Worker uses the Workers KV namespace bound as `ASTRO_PUSH_DEDUP` to suppress duplicate deliveries. If the binding is removed, delivery still works but duplicate suppression is disabled.
+The Worker uses the Workers KV namespace bound as `ASTRO_PUSH_DEDUP` for ordinary push deduplication and encrypted per-device call registrations. Call registration values are AES-GCM encrypted with the Worker secret `CALL_REGISTRATION_SECRET`; the secret is never stored in KV. A Durable Object named `CallGuard` provides atomic per-caller replay suppression and rate limiting.
+
+## Call relay deployment setup
+
+The call relay requires one Cloudflare secret. Generate a random value locally (at least 32 characters) and set it without sharing it in chat:
+
+```sh
+openssl rand -hex 32 | npx wrangler secret put CALL_REGISTRATION_SECRET
+```
+
+Deploy with `npx wrangler deploy` from this directory. Wrangler creates the `CallGuard` Durable Object migration declared in `wrangler.jsonc`. Keep the existing `ASTRO_PUSH_DEDUP` KV binding configured; it stores encrypted device registrations as well as ordinary push deduplication records.
+
+The Worker must be deployed before the updated Astro client is used. If the secret or Durable Object is unavailable, call relay requests fail closed; normal Matrix calling and the existing generic message push route continue to operate. Device registrations expire after 30 days and are refreshed on pusher registration. Disabling push notifications attempts immediate revocation.
 
 ## What it sends
 
-- Only supported MSC4075 RTC ring events (`org.matrix.msc4075.rtc.notification` and `m.rtc.notification`) with a valid ring marker, timestamp and lifetime are eligible for call-specific notifications. Legacy call-notify events are intentionally not classified as calls. Push payloads and click-through URLs are untrusted wake-up hints; Astro must independently sync and validate the Matrix event before presenting an actionable call banner. Push rules cover explicit user mentions and MSC room mentions.
+- Only the authenticated call relay sends call-specific notifications. Astro registers each installation using its current Matrix access token; the Worker verifies `/_matrix/client/v3/account/whoami` and binds the push token to the returned user and device IDs. For each alert, the Worker fetches the exact MSC4075 ring event, its referenced MSC3401 membership event, and the room's current joined-member list. It checks the sender, event type, ring lifetime, membership reference, current membership and mentioned recipients before sending. Homeserver requests require HTTPS, reject redirects and local/IP-literal destinations, and use bounded timeouts and response sizes. Registration tokens are encrypted at rest. Legacy call-notify events are not relayed.
 - Other cleartext Matrix push events become ordinary, non-persistent message notifications. Encrypted `m.room.encrypted` envelopes become generic, non-persistent “New activity” notifications: the gateway cannot inspect the decrypted event type or content, so it cannot safely label an encrypted ring as a call. Astro can recognise the ring only after syncing and decrypting the event.
 - The Matrix pusher's `privacy_level` setting controls whether message bodies are included in ordinary message notification cards.
-- Calls use the Matrix ring's `sender_ts` and `lifetime` to set the upstream push expiry and to let Astro reject stale call alerts.
+- Calls use the verified Matrix ring's `sender_ts` and `lifetime` to set the upstream push expiry. Push payloads and click-through URLs remain untrusted wake-up hints; Astro must independently sync, decrypt and validate the Matrix event before presenting an actionable call banner. The relay never sends caller display names, room names, message content or encryption material.
 - KV deduplication suppresses duplicate Matrix push-gateway requests for the same event and pushkey.
 
 ## Test
 
-Run the Worker classifier tests from this directory with `node --experimental-default-type=module --test cloudflare-worker.test.js`. These cover strict MSC4075 event-type matching, ring marker, timestamp and lifetime validation, and legacy-event rejection.
+Run the Worker tests from this directory with `node --experimental-default-type=module --test cloudflare-worker.test.js`. These cover strict MSC4075 event classification, expiry and lifetime validation, legacy-event rejection, and homeserver URL validation.
 
 After the first Git-based deployment, register or refresh Astro's pusher by launching Astro and signing into Matrix. Check the app logs for:
 
