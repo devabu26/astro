@@ -402,9 +402,9 @@ async function verifyRingEvent(session, body) {
         || membership.type !== "org.matrix.msc3401.call.member"
         || membership.sender !== session.userId
         || typeof stateKey !== "string"
-        || !(stateKey.startsWith("_" + session.userId + "_")
-            || stateKey.startsWith(session.userId + "_"))
-        || !stateKey.endsWith("_m.call")
+        || memberContent.device_id !== session.deviceId
+        || (stateKey !== "_" + session.userId + "_" + session.deviceId + "_m.call"
+            && stateKey !== session.userId + "_" + session.deviceId + "_m.call")
         || memberContent.application !== "m.call"
         || memberContent.scope !== "m.room"
         || !Number.isSafeInteger(membership.origin_server_ts)
