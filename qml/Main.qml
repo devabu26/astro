@@ -69,6 +69,10 @@ MainView {
     property string callRoomName: ""
     property string pendingNotificationRoomId: ""
     property string pendingNotificationEventId: ""
+    property string pendingNotificationCallAction: ""
+    property string pendingNotificationCallActionRoomId: ""
+    property string pendingNotificationCallActionEventId: ""
+    property string pendingNotificationCallTag: ""
     property string lastNotificationUrl: ""
     property double lastNotificationUrlAt: 0
     property bool pendingIncomingCallPush: false
@@ -372,6 +376,13 @@ MainView {
 
         pendingNotificationRoomId = values.room_id
         pendingNotificationEventId = values.event_id || ""
+        if (values.kind === "call"
+            && (values.call_action === "accept" || values.call_action === "decline")) {
+            root.pendingNotificationCallAction = values.call_action
+            root.pendingNotificationCallActionRoomId = values.room_id
+            root.pendingNotificationCallActionEventId = values.event_id || ""
+            root.pendingNotificationCallTag = values.notification_tag || ""
+        }
 
         if (values.kind === "call") {
             // Notification URLs are also untrusted. Open the room if possible,
@@ -418,6 +429,27 @@ MainView {
                 continue
             }
 
+            if (root.pendingNotificationCallAction
+                && root.pendingNotificationCallActionRoomId === call.room_id
+                && root.pendingNotificationCallActionEventId === call.event_id) {
+                var requestedAction = root.pendingNotificationCallAction
+                var notificationTag = root.pendingNotificationCallTag
+                root.pendingNotificationCallAction = ""
+                root.pendingNotificationCallActionRoomId = ""
+                root.pendingNotificationCallActionEventId = ""
+                root.pendingNotificationCallTag = ""
+                root.pendingNotificationRoomId = ""
+                root.pendingNotificationEventId = ""
+                incomingCallBanner.clear()
+                if (notificationTag)
+                    notificationPushClient.clearPersistent([notificationTag])
+                if (requestedAction === "accept")
+                    incomingCallBanner.acceptRequested(call.room_id, call.event_id)
+                else
+                    incomingCallBanner.declineRequested(call.room_id, call.event_id)
+                continue
+            }
+
             incomingCallBanner.showIncomingCall(
                 call.display_name || call.sender || "Someone",
                 call.room_id,
@@ -432,7 +464,8 @@ MainView {
     function openPendingNotificationIfReady() {
         if (!matrixAuthenticated
             || !matrixRoomsReady
-            || !pendingNotificationRoomId)
+            || !pendingNotificationRoomId
+            || root.pendingNotificationCallAction)
             return
 
         var roomId = pendingNotificationRoomId
