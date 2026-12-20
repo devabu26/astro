@@ -154,11 +154,12 @@ pub fn save_notification_room_names(rooms_json: &str) {
     let directory = PathBuf::from(home).join(".cache").join("astro.madabu");
     if fs::create_dir_all(&directory).is_err() { return; }
     let destination = directory.join("notification-rooms.json");
-    let temporary = directory.join(format!(".notification-rooms.{}.tmp", std::process::id()));
+    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+    let temporary = directory.join(format!(".notification-rooms.{}.{}.tmp", std::process::id(), nonce));
     let Ok(bytes) = serde_json::to_vec(&Value::Object(names)) else { return; };
     let result = (|| -> std::io::Result<()> {
         let mut options = fs::OpenOptions::new();
-        options.write(true).create(true).truncate(true);
+        options.write(true).create_new(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
