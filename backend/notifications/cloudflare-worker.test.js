@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, stableRtcCallTag, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
 
@@ -27,6 +27,27 @@ function rtcMembership(overrides = {}) {
         }
     };
 }
+
+test("uses one stable push replacement tag for renewed membership events", () => {
+    const first = {
+        ...rtcMembership(),
+        room_id: "!room:example.org",
+        event_id: "$membership-one:example.org"
+    };
+    const renewed = {
+        ...rtcMembership(),
+        room_id: "!room:example.org",
+        event_id: "$membership-two:example.org"
+    };
+    const otherRoom = {
+        ...rtcMembership(),
+        room_id: "!other:example.org",
+        event_id: "$membership-three:example.org"
+    };
+
+    assert.equal(stableRtcCallTag(first), stableRtcCallTag(renewed));
+    assert.notEqual(stableRtcCallTag(first), stableRtcCallTag(otherRoom));
+});
 
 test("accepts a fresh MatrixRTC membership as an incoming-call hint", () => {
     const result = getRtcMembershipDetails(rtcMembership());
