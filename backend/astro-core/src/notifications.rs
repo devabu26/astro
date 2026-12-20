@@ -202,6 +202,13 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     return;
                 }
 
+                // A valid MSC4075 ring must reference the MatrixRTC membership
+                // event that established the caller's presence. Reject
+                // incomplete or unrelated ring-shaped events.
+                if event.content.relates_to.is_none() {
+                    return;
+                }
+
                 let Some(own_user_id) = client.user_id() else {
                     return;
                 };
@@ -244,20 +251,17 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                 };
 
                 let sender = event.sender.to_string();
-                // Resolve the caller's room display name after the ring event
-                // has been authenticated and decrypted. Fall back to their
-                // Matrix ID if member state is unavailable or has no name.
-                let display_name = room
-                    .get_member(&event.sender)
-                    .await
-                    .ok()
-                    .flatten()
-                    .and_then(|member| {
-                        member.display_name()
-                            .map(str::trim)
-                            .filter(|name| !name.is_empty())
-                            .map(str::to_owned)
-                    })
+                // A caller who is no longer a joined room member cannot
+                // produce an actionable incoming-call banner.
+                let Some(sender_member) = room.get_member(&event.sender).await.ok().flatten() else {
+                    return;
+                };
+                // Resolve the display name locally only after the decrypted
+                // ring event and current room membership have been checked.
+                let display_name = sender_member.display_name()
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_owned)
                     .unwrap_or_else(|| sender.clone());
 
                 queue.push_incoming_call(IncomingCallEvent {
