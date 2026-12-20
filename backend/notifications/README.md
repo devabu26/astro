@@ -20,8 +20,8 @@ The Worker optionally uses a Workers KV namespace bound as `ASTRO_PUSH_DEDUP` to
 
 After deploying, register or refresh Astro's pusher by launching Astro and signing into Matrix. Check the app logs for:
 
-- `ASTRO PUSH: installed astro_rtc_ring_msc4075 push rule` (or `already enabled`)
-- `ASTRO PUSH: installed astro_rtc_ring_stable push rule` (or `already enabled`)
+- `ASTRO PUSH: installed astro_rtc_ring_msc4075_v3 push rule` (or `already enabled`)
+- `ASTRO PUSH: installed astro_rtc_ring_stable_v3 push rule` (or `already enabled`)
 - `ASTRO: Matrix push pusher registered`
 
 Then place a call to the Astro account while Astro is backgrounded or closed. The Worker should forward the incoming ring to Ubuntu Push and the device should display a persistent notification. Tapping it launches Astro and opens the incoming-call banner; it does not auto-accept the call. Answer and Decline are handled by the in-app banner.
