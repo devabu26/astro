@@ -832,6 +832,27 @@ export default {
         const call = getCallDetails(notification);
         const isCall = Boolean(call);
         const rtcCall = isCall ? null : getRtcMembershipDetails(notification);
+        const isRtcMembershipEvent = eventType === "org.matrix.msc3401.call.member";
+        const rtcContent = notification.content || notification.event?.content || {};
+        const rtcStateKey = safeString(notification.state_key, safeString(notification.event?.state_key));
+        const rtcSender = safeString(notification.sender, safeString(notification.event?.sender));
+        const rtcTimestamp = Number(notification.event?.origin_server_ts || notification.origin_server_ts);
+        const rtcExpires = Number(rtcContent.expires);
+        const rtcValidation = isRtcMembershipEvent ? {
+            accepted: Boolean(rtcCall),
+            hasValidSender: validMatrixId(rtcSender, "@"),
+            hasDeviceId: Boolean(safeString(rtcContent.device_id)),
+            hasExpectedStateKey: Boolean(rtcSender && rtcContent.device_id
+                && (rtcStateKey === "_" + rtcSender + "_" + rtcContent.device_id + "_m.call"
+                    || rtcStateKey === rtcSender + "_" + rtcContent.device_id + "_m.call")),
+            hasApplication: rtcContent.application === "m.call",
+            hasScope: rtcContent.scope === "m.room",
+            hasValidTimestamp: Number.isSafeInteger(rtcTimestamp),
+            hasValidExpiry: Number.isSafeInteger(rtcExpires) && rtcExpires > 0
+                && rtcExpires <= 24 * 60 * 60 * 1000,
+            isNotExpired: Number.isSafeInteger(rtcTimestamp) && Number.isSafeInteger(rtcExpires)
+                && rtcTimestamp + rtcExpires > Date.now()
+        } : undefined;
         const matchingDevices = notification.devices.filter((device) => device
             && device.app_id === ASTRO_APP_ID
             && safeString(device.pushkey));
@@ -839,11 +860,15 @@ export default {
         console.info("ASTRO PUSH: request received", {
             deviceCount: notification.devices.length,
             matchingDeviceCount: matchingDevices.length,
-            notificationKind: isCall ? "call" : rtcCall ? "rtc_call" : (eventType === "org.matrix.msc3401.call.member" ? "rtc_membership" : eventType === "m.room.encrypted" ? "encrypted_activity" : "message"),
+            notificationKind: isCall ? "call"
+                : rtcCall ? "rtc_call"
+                : isRtcMembershipEvent ? "rtc_membership_unverified"
+                : eventType === "m.room.encrypted" ? "encrypted_activity" : "message",
             eventType: safeString(notification.type, "unknown"),
             hasNotificationType: Boolean(notification.content && notification.content.notification_type),
             hasEventId: Boolean(eventId),
-            hasRoomId: Boolean(roomId)
+            hasRoomId: Boolean(roomId),
+            ...(rtcValidation ? { rtcValidation } : {})
         });
 
         if (!eventId || !roomId) {
