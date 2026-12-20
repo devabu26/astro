@@ -121,14 +121,19 @@ function isCallLifecycleMessage(notification) {
     if (type !== "m.room.message") return false;
     let body = safeString(content.body).trim().toLowerCase();
     if (body.startsWith("[") && body.endsWith("]")) body = body.slice(1, -1).trim();
-    return new Set([
+    if (new Set([
         "call started", "call ended", "call joined", "call left",
         "call ringing", "call missed", "call has started", "call has ended",
         "voice call started", "voice call ended",
         "video call started", "video call ended",
         "started a call", "ended a call", "joined the call", "left the call",
         "call was started", "call was ended"
-    ]).has(body);
+    ]).has(body)) return true;
+
+    // Some clients (including the current Astro call-state notice) prefix
+    // lifecycle text with the sender, e.g. "[$USER] started a call".
+    // Treat these as state notices too, not ordinary chat messages.
+    return /^.+\\s+(?:started|ended|joined|left)\\s+(?:a\\s+)?(?:(?:voice|video)\\s+)?call$/.test(body);
 }
 
 export function isSupportedUserNotification(notification) {
