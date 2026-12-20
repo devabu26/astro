@@ -140,10 +140,8 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
     let Some(avatar_url) = avatar_url.filter(|value| !value.is_empty()) else { return; };
     let mxc = matrix_sdk::ruma::OwnedMxcUri::from(avatar_url);
     if !mxc.is_valid() { return; }
-    let cache_root = std::env::var_os("XDG_CACHE_HOME")
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".cache")));
-    let Some(cache_root) = cache_root else { return; };
+    let Some(home) = std::env::var_os("HOME") else { return; };
+    let cache_root = PathBuf::from(home).join(".cache");
     let directory = cache_root.join("astro.madabu").join("avatars");
     let user_key = format!("{:x}", Sha256::digest(user_id.as_str().as_bytes()));
     let avatar_key = format!("{:x}", Sha256::digest(avatar_url.as_bytes()));
@@ -249,7 +247,11 @@ pub fn register_notification_handler(client: &Client, queue: NotificationQueue) 
 
                 if let Ok(Some(member)) = room.get_member(&event.sender).await {
                     let avatar = member.avatar_url().map(ToString::to_string);
-                    cache_notification_avatar(&client, &event.sender, avatar.as_deref()).await;
+                    let cache_client = client.clone();
+                    let cache_user = event.sender.clone();
+                    tokio::spawn(async move {
+                        cache_notification_avatar(&cache_client, &cache_user, avatar.as_deref()).await;
+                    });
                 }
 
                 queue.push(NotificationEvent {
@@ -357,7 +359,11 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     .map(str::to_owned)
                     .unwrap_or_else(|| sender.clone());
                 let avatar_url = sender_member.avatar_url().map(ToString::to_string);
-                cache_notification_avatar(&client, &event.sender, avatar_url.as_deref()).await;
+                let cache_client = client.clone();
+                let cache_user = event.sender.clone();
+                tokio::spawn(async move {
+                    cache_notification_avatar(&cache_client, &cache_user, avatar_url.as_deref()).await;
+                });
 
                 queue.push_incoming_call(IncomingCallEvent {
                     room_id: room.room_id().to_string(),
@@ -493,7 +499,11 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     .map(str::to_owned)
                     .unwrap_or_else(|| sender_id.clone());
                 let avatar_url = sender_member.avatar_url().map(ToString::to_string);
-                cache_notification_avatar(&client, &sender, avatar_url.as_deref()).await;
+                let cache_client = client.clone();
+                let cache_user = sender.clone();
+                tokio::spawn(async move {
+                    cache_notification_avatar(&cache_client, &cache_user, avatar_url.as_deref()).await;
+                });
                 let call_intent = match content.get("m.call.intent").and_then(Value::as_str) {
                     Some("audio") => "audio",
                     Some("video") => "video",
