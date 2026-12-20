@@ -1203,8 +1203,8 @@ MainView {
 
     SoundEffect {
         id: incomingCallAlert
-        source: astroBackend.rtcRingbackToneUrl()
-        loops: SoundEffect.Infinite
+        source: astroBackend.rtcIncomingCallToneUrl()
+        loops: 1
         volume: 1.0
         property bool alertRequested: false
 
