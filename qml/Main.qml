@@ -567,6 +567,7 @@ MainView {
                 root.pendingIncomingCallNotificationRoomId = ""
             }
 
+            root.requestIncomingCallAvatar(call)
             incomingCallBanner.showIncomingCall(
                 call.display_name || call.sender || "Someone",
                 call.room_id,
@@ -574,7 +575,6 @@ MainView {
                 call.call_intent || "unknown",
                 call.expires_at_ms || 0
             )
-            root.requestIncomingCallAvatar(call)
         }
 
         // Do not discard a live ring just because its membership snapshot has
