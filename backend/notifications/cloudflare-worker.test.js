@@ -62,6 +62,7 @@ test("call notification avatars are included only when privacy permits", () => {
         membership, false, null, rtcDetails, "sender_room", avatar
     );
     assert.equal(rtcVisible.notification.card.avatar_base64, "aGVsbG8=");
+    assert.equal(rtcVisible.message.sender_user_id, "@alice:example.org");
 });
 
 test("ordinary message push data honours all privacy levels", () => {
@@ -79,6 +80,7 @@ test("ordinary message push data honours all privacy levels", () => {
     assert.equal(privateData.notification.card.summary, "Astro");
     assert.equal(privateData.notification.card.body, "You have a new message");
     assert.equal("sender" in privateData.message, false);
+    assert.equal("sender_user_id" in privateData.message, false);
     assert.equal("room_name" in privateData.message, false);
     assert.equal(privateData.message.body, "You have a new message");
 
@@ -86,6 +88,7 @@ test("ordinary message push data honours all privacy levels", () => {
     assert.equal(senderRoomData.notification.card.summary, "Alice");
     assert.equal(senderRoomData.notification.card.body, "Private room");
     assert.equal(senderRoomData.message.sender, "Alice");
+    assert.equal(senderRoomData.message.sender_user_id, "@alice:example.org");
     assert.equal(senderRoomData.message.room_name, "Private room");
 
     const fullMessageData = buildPushData(notification, false, null, null, "full_message");
