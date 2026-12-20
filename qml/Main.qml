@@ -1,6 +1,5 @@
 
 import QtQuick 2.7
-import QtMultimedia 5.12
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 import Astro.Backend 1.0
@@ -1201,21 +1200,6 @@ MainView {
     // Matrix device verification dialog
     // =========================================================
 
-    SoundEffect {
-        id: incomingCallAlert
-        source: astroBackend.rtcIncomingCallToneUrl()
-        loops: 1
-        volume: 1.0
-        property bool alertRequested: false
-
-        onStatusChanged: {
-            if (alertRequested && status === SoundEffect.Ready) {
-                play()
-                alertRequested = false
-            }
-        }
-    }
-
     IncomingCallBanner {
         id: incomingCallBanner
         themeManager: astroThemeManager
@@ -1224,21 +1208,6 @@ MainView {
         anchors.topMargin: units.gu(2)
         width: parent.width - units.gu(4)
         z: 2100
-
-        onAlertRequested: {
-            incomingCallAlert.alertRequested = true
-            if (incomingCallAlert.status === SoundEffect.Ready) {
-                incomingCallAlert.play()
-                incomingCallAlert.alertRequested = false
-            }
-        }
-
-        onVisibleChanged: {
-            if (!visible) {
-                incomingCallAlert.alertRequested = false
-                incomingCallAlert.stop()
-            }
-        }
 
         onDismissRequested: {
             var tag = root.activeIncomingCallNotificationTag
