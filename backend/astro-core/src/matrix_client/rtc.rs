@@ -455,6 +455,20 @@ impl MatrixClientManager {
                     "call_id": room.room_id().as_str()
                 });
 
+                // Cinny Web and other matrix-js-sdk clients may still listen
+                // for the stable legacy event name. Publish that compatibility
+                // alias as well as the MSC4075 namespaced event above.
+                match room.send_raw("m.call.notify", legacy_content.clone()).await {
+                    Ok(response) => eprintln!(
+                        "ASTRO RTC CALL: sent stable legacy call.notify {} to {} other room member(s)",
+                        response.response.event_id,
+                        recipients.len()
+                    ),
+                    Err(error) => eprintln!(
+                        "ASTRO RTC CALL: failed to send stable legacy call.notify: {error}"
+                    ),
+                }
+
                 match room.send_raw(
                     "org.matrix.msc4075.call.notify",
                     legacy_content
