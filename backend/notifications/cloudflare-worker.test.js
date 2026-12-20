@@ -91,6 +91,17 @@ test("ordinary message push data honours all privacy levels", () => {
     const fullMessageData = buildPushData(notification, false, null, null, "full_message");
     assert.equal(fullMessageData.notification.card.summary, "Alice");
     assert.equal(fullMessageData.notification.card.body, "Secret message text");
+
+    const avatar = { base64: "aGVsbG8=", mimeType: "image/jpeg" };
+    const avatarData = buildPushData(
+        notification, false, null, null, "sender_room", avatar
+    );
+    assert.equal(avatarData.notification.card.avatar_base64, "aGVsbG8=");
+    assert.equal(avatarData.notification.card.avatar_mime_type, "image/jpeg");
+    const privateAvatarData = buildPushData(
+        notification, false, null, null, "private", avatar
+    );
+    assert.equal("avatar_base64" in privateAvatarData.notification.card, false);
 });
 
 test("reads full message previews from the Matrix event envelope and persists the card", () => {
@@ -162,6 +173,16 @@ test("encrypted activity push data does not leak metadata in private mode", () =
 
     assert.equal(privateData.notification.card.persist, true);
     assert.equal(senderRoomData.notification.card.persist, true);
+
+    const avatar = { base64: "aGVsbG8=", mimeType: "image/jpeg" };
+    const encryptedWithAvatar = buildPushData(
+        notification, false, null, null, "sender_room", avatar
+    );
+    assert.equal(encryptedWithAvatar.notification.card.avatar_base64, "aGVsbG8=");
+    const encryptedPrivate = buildPushData(
+        notification, false, null, null, "private", avatar
+    );
+    assert.equal("avatar_base64" in encryptedPrivate.notification.card, false);
 });
 
 test("creates one call-opening action for the in-app Join or Decline banner", () => {
