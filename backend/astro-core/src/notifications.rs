@@ -351,6 +351,7 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     StateEventType::from("org.matrix.msc3401.call.member")
                 ).await else { return; };
                 let mut is_current = false;
+                let mut own_active_membership = false;
                 for state_event in state_events {
                     let raw = match state_event {
                         matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Sync(raw) => raw,
@@ -360,10 +361,26 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     if current.get("state_key").and_then(Value::as_str) == Some(state_key)
                         && current.get("event_id").and_then(Value::as_str) == Some(event_id.as_str()) {
                         is_current = true;
-                        break;
+                    }
+
+                    // If this account already has an active RTC membership
+                    // from one of its devices, this is a participant update,
+                    // not a new incoming call for the account.
+                    if current.get("sender").and_then(Value::as_str) == Some(own_user_id.as_str()) {
+                        let own_content = current.get("content").unwrap_or(&Value::Null);
+                        let own_expiry = own_content.get("expires").and_then(Value::as_u64);
+                        let own_timestamp = current.get("origin_server_ts").and_then(Value::as_u64);
+                        if own_content.get("application").and_then(Value::as_str) == Some("m.call")
+                            && own_content.get("scope").and_then(Value::as_str) == Some("m.room")
+                            && own_expiry.is_some_and(|expiry| expiry > 0)
+                            && own_timestamp.is_some_and(|timestamp| {
+                                timestamp.saturating_add(own_expiry.unwrap_or_default()) > now_ms
+                            }) {
+                            own_active_membership = true;
+                        }
                     }
                 }
-                if !is_current {
+                if !is_current || own_active_membership {
                     return;
                 }
 
