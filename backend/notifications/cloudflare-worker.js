@@ -525,7 +525,10 @@ function bytesToBase64(bytes) {
 
 async function fetchMxcAvatarThumbnail(avatarUrl, homeserver = null) {
     const mxc = parseMxcUri(avatarUrl);
-    if (!mxc) return null;
+    if (!mxc) {
+        console.info("ASTRO PUSH: avatar media attempt", { result: "invalid_mxc_uri" });
+        return null;
+    }
     const mediaPath = "/_matrix/client/v1/media/thumbnail/"
         + encodeURIComponent(mxc.serverName) + "/"
         + encodeURIComponent(mxc.mediaId)
@@ -534,34 +537,79 @@ async function fetchMxcAvatarThumbnail(avatarUrl, homeserver = null) {
         + encodeURIComponent(mxc.serverName) + "/"
         + encodeURIComponent(mxc.mediaId)
         + "?width=96&height=96&method=crop";
-    const origins = ["https://" + mxc.serverName];
+    const origins = [{ label: "mxc_origin", url: "https://" + mxc.serverName }];
     // Some deployments use a delegated client API host that differs from
     // the MXC server name. Try the discovered homeserver media proxy too.
-    if (homeserver && homeserver.origin && !origins.includes(homeserver.origin)) {
-        origins.push(homeserver.origin);
+    if (homeserver && homeserver.origin && !origins.some((item) => item.url === homeserver.origin)) {
+        origins.push({ label: "homeserver_origin", url: homeserver.origin });
     }
     for (const origin of origins) {
-        for (const path of [mediaPath, legacyPath]) {
+        for (const endpoint of [
+            { label: "client_v1", path: mediaPath },
+            { label: "legacy_v3", path: legacyPath }
+        ]) {
+            const details = { origin: origin.label, endpoint: endpoint.label };
             try {
-                const response = await fetch(origin + path, {
+                const response = await fetch(origin.url + endpoint.path, {
                     method: "GET",
                     headers: { accept: "image/jpeg,image/png,image/webp" },
                     redirect: "manual",
                     signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
                 });
-                if (response.status === 404 || response.status === 405) continue;
-                if (!response.ok || (response.status >= 300 && response.status < 400)) continue;
+                if (response.status >= 300 && response.status < 400) {
+                    console.info("ASTRO PUSH: avatar media attempt", {
+                        ...details, result: "redirect", status: response.status
+                    });
+                    continue;
+                }
+                if (!response.ok) {
+                    console.info("ASTRO PUSH: avatar media attempt", {
+                        ...details, result: "http_error", status: response.status
+                    });
+                    continue;
+                }
                 const mimeType = (response.headers.get("content-type") || "")
                     .split(";")[0].trim().toLowerCase();
-                if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) continue;
-                const declaredLength = Number(response.headers.get("content-length") || "0");
-                if (declaredLength > 24 * 1024) continue;
-                const bytes = await readBoundedBytes(response, 24 * 1024);
-                if (bytes && bytes.length > 0) {
-                    return { base64: bytesToBase64(bytes), mimeType };
+                if (!["image/jpeg", "image/png", "image/webp"].includes(mimeType)) {
+                    console.info("ASTRO PUSH: avatar media attempt", {
+                        ...details, result: "unsupported_mime", status: response.status,
+                        mimeType: mimeType || null
+                    });
+                    continue;
                 }
-            } catch (_) {
-                // Try the next supported public media endpoint.
+                const declaredLengthHeader = response.headers.get("content-length");
+                const declaredLength = declaredLengthHeader === null
+                    ? null : Number(declaredLengthHeader);
+                if (declaredLength !== null && Number.isFinite(declaredLength)
+                    && declaredLength > 24 * 1024) {
+                    console.info("ASTRO PUSH: avatar media attempt", {
+                        ...details, result: "declared_too_large", mimeType,
+                        byteCount: declaredLength
+                    });
+                    continue;
+                }
+                const bytes = await readBoundedBytes(response, 24 * 1024);
+                if (!bytes) {
+                    console.info("ASTRO PUSH: avatar media attempt", {
+                        ...details, result: "body_too_large_or_unavailable", mimeType
+                    });
+                    continue;
+                }
+                if (bytes.length === 0) {
+                    console.info("ASTRO PUSH: avatar media attempt", {
+                        ...details, result: "empty_body", mimeType
+                    });
+                    continue;
+                }
+                console.info("ASTRO PUSH: avatar media attempt", {
+                    ...details, result: "success", mimeType, byteCount: bytes.length
+                });
+                return { base64: bytesToBase64(bytes), mimeType };
+            } catch (error) {
+                console.info("ASTRO PUSH: avatar media attempt", {
+                    ...details, result: "request_error",
+                    reason: error instanceof Error ? error.name : "unknown"
+                });
             }
         }
     }
