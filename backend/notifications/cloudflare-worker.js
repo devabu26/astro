@@ -356,11 +356,34 @@ async function verifyRingEvent(session, body) {
     }
 
     const memberContent = membership.content || {};
+    const stateKey = membership.state_key;
     if (membership.event_id !== membershipEventId
         || membership.type !== "org.matrix.msc3401.call.member"
         || membership.sender !== session.userId
+        || typeof stateKey !== "string"
+        || !(stateKey.startsWith("_" + session.userId + "_")
+            || stateKey.startsWith(session.userId + "_"))
+        || !stateKey.endsWith("_m.call")
         || memberContent.application !== "m.call"
-        || memberContent.scope !== "m.room") {
+        || memberContent.scope !== "m.room"
+        || !Number.isSafeInteger(membership.origin_server_ts)
+        || !Number.isSafeInteger(memberContent.expires)
+        || memberContent.expires <= 0
+        || membership.origin_server_ts + memberContent.expires <= Date.now()) {
+        return null;
+    }
+
+    // A historical membership event is insufficient: ensure it is still the
+    // current state event for this caller/device membership key.
+    const currentMembership = await matrixGet(
+        session.homeserver,
+        session.token,
+        "rooms/" + encodeURIComponent(roomId) + "/state/"
+            + encodeURIComponent("org.matrix.msc3401.call.member") + "/"
+            + encodeURIComponent(stateKey)
+    );
+    if (currentMembership.event_id !== membershipEventId
+        || currentMembership.sender !== session.userId) {
         return null;
     }
 
@@ -610,6 +633,11 @@ export default {
 
         const eventId = safeString(notification.event_id);
         const roomId = safeString(notification.room_id);
+        const eventType = safeString(notification.type, safeString(notification.event_type));
+        if (eventType === "m.call.notify"
+            || eventType === "org.matrix.msc4075.call.notify") {
+            return jsonResponse({ rejected: [] });
+        }
         const call = getCallDetails(notification);
         // MSC4075 rings are delivered by the authenticated relay after it
         // independently verifies the event. Do not also emit a second,
