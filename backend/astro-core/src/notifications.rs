@@ -136,14 +136,26 @@ impl NotificationQueue {
 fn is_call_lifecycle_message(body: &str) -> bool {
     let normalized = body.trim().trim_start_matches('[').trim_end_matches(']')
         .trim().to_ascii_lowercase();
-    matches!(normalized.as_str(),
-        "call started" | "call ended" | "call joined" | "call left"
-        | "call ringing" | "call missed" | "call has started" | "call has ended"
-        | "voice call started" | "voice call ended"
-        | "video call started" | "video call ended"
-        | "started a call" | "ended a call" | "joined the call" | "left the call"
-        | "call was started" | "call was ended"
-    )
+    let lifecycle = [
+        "call started", "call ended", "call joined", "call left",
+        "call ringing", "call missed", "call has started", "call has ended",
+        "voice call started", "voice call ended",
+        "video call started", "video call ended",
+        "started a call", "ended a call", "joined the call", "left the call",
+        "call was started", "call was ended",
+    ];
+    if lifecycle.contains(&normalized.as_str()) {
+        return true;
+    }
+
+    // Some clients prefix the generated notice with the caller's display
+    // name, e.g. "[Alice Smith started a call]". Match only the known
+    // lifecycle suffixes; ordinary user-authored messages remain untouched.
+    lifecycle.iter().any(|phrase| {
+        normalized.strip_suffix(phrase)
+            .is_some_and(|prefix| prefix.trim().ends_with(|ch: char| ch.is_alphanumeric()))
+            && normalized.ends_with(&format!(" {phrase}"))
+    })
 }
 
 /// Read the account-level room push rule before creating a local notification.
