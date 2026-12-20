@@ -205,6 +205,337 @@ async function forwardToUbuntu(device, data, expiresAt) {
     return response.status;
 }
 
+
+
+const CALL_REGISTRATION_PREFIX = "call-device:";
+const CALL_REGISTRATION_TTL_SECONDS = 30 * 24 * 60 * 60;
+const MAX_CALL_RECIPIENTS = 32;
+const MAX_CALL_DEVICES_PER_USER = 12;
+const MATRIX_REQUEST_TIMEOUT_MS = 5000;
+
+function validMatrixId(value, sigil) {
+    return typeof value === "string"
+        && value.length <= 255
+        && value.startsWith(sigil)
+        && !/[\s\u0000-\u001f]/.test(value);
+}
+
+export function validateHomeserverUrl(value) {
+    if (typeof value !== "string" || value.length > 512) return null;
+    let url;
+    try { url = new URL(value); } catch (_) { return null; }
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password
+        || url.search || url.hash || (url.port && url.port !== "443")
+        || !host || host === "localhost" || host.endsWith(".localhost")
+        || host.endsWith(".local") || host.endsWith(".internal")
+        || host.endsWith(".test") || host.endsWith(".invalid")
+        || host.endsWith(".example") || host.startsWith("[")
+        || /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host)) {
+        return null;
+    }
+    if (!host.includes(".") || !/^[a-z0-9.-]+$/.test(host)
+        || host.startsWith(".") || host.endsWith(".") || host.includes("..")) {
+        return null;
+    }
+    // Preserve legitimate reverse-proxy base paths, but reject traversal.
+    if (url.pathname.split("/").some((part) => part === "." || part === "..")) return null;
+    url.pathname = url.pathname.replace(/\/+$/, "");
+    return url;
+}
+
+async function matrixGet(homeserver, accessToken, path) {
+    const base = homeserver.toString().replace(/\/+$/, "");
+    const response = await fetch(base + "/_matrix/client/v3/" + path, {
+        method: "GET",
+        headers: { authorization: "Bearer " + accessToken, accept: "application/json" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
+    });
+    if (response.status >= 300 && response.status < 400) {
+        throw new Error("Matrix homeserver redirects are not accepted");
+    }
+    if (!response.ok) throw new Error("Matrix homeserver rejected verification");
+    const text = await response.text();
+    if (text.length > 1024 * 1024) throw new Error("Matrix response exceeded size limit");
+    try { return JSON.parse(text); } catch (_) { throw new Error("Invalid Matrix response"); }
+}
+
+function bearerToken(request) {
+    const header = request.headers.get("authorization") || "";
+    const match = /^Bearer ([^\s]{1,4096})$/.exec(header);
+    return match ? match[1] : null;
+}
+
+async function authenticatedMatrixSession(request, body) {
+    const token = bearerToken(request);
+    const homeserver = validateHomeserverUrl(body && body.homeserver);
+    if (!token || !homeserver) return null;
+    const whoami = await matrixGet(homeserver, token, "account/whoami");
+    if (!validMatrixId(whoami.user_id, "@")
+        || typeof whoami.device_id !== "string"
+        || !/^[A-Za-z0-9._=-]{1,255}$/.test(whoami.device_id)) {
+        return null;
+    }
+    return { token, homeserver, userId: whoami.user_id, deviceId: whoami.device_id };
+}
+
+async function registrationKey(env) {
+    if (!env.CALL_REGISTRATION_SECRET || env.CALL_REGISTRATION_SECRET.length < 32) {
+        throw new Error("Call registration encryption is not configured");
+    }
+    const digest = await crypto.subtle.digest(
+        "SHA-256", new TextEncoder().encode(env.CALL_REGISTRATION_SECRET)
+    );
+    return crypto.subtle.importKey("raw", digest, "AES-GCM", false, ["encrypt", "decrypt"]);
+}
+
+async function encryptRegistration(env, value) {
+    const key = await registrationKey(env);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(value))
+    );
+    return JSON.stringify({
+        iv: Array.from(iv),
+        data: Array.from(new Uint8Array(encrypted))
+    });
+}
+
+async function decryptRegistration(env, value) {
+    const key = await registrationKey(env);
+    const stored = JSON.parse(value);
+    const plain = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: new Uint8Array(stored.iv) },
+        key, new Uint8Array(stored.data)
+    );
+    return JSON.parse(new TextDecoder().decode(plain));
+}
+
+function registrationPrefix(userId) {
+    return CALL_REGISTRATION_PREFIX + encodeURIComponent(userId) + ":";
+}
+
+function registrationId(userId, deviceId) {
+    return registrationPrefix(userId) + encodeURIComponent(deviceId);
+}
+
+async function verifyRingEvent(session, body) {
+    const roomId = body.room_id;
+    const eventId = body.event_id;
+    const membershipEventId = body.membership_event_id;
+    if (!validMatrixId(roomId, "!") || !validMatrixId(eventId, "$")
+        || !validMatrixId(membershipEventId, "$")) return null;
+
+    const [ring, membership, joined] = await Promise.all([
+        matrixGet(session.homeserver, session.token,
+            "rooms/" + encodeURIComponent(roomId) + "/event/" + encodeURIComponent(eventId)),
+        matrixGet(session.homeserver, session.token,
+            "rooms/" + encodeURIComponent(roomId) + "/event/" + encodeURIComponent(membershipEventId)),
+        matrixGet(session.homeserver, session.token,
+            "rooms/" + encodeURIComponent(roomId) + "/joined_members")
+    ]);
+
+    const content = ring.content || {};
+    if (ring.event_id !== eventId
+        || ring.type !== "org.matrix.msc4075.rtc.notification"
+        || ring.sender !== session.userId
+        || content.notification_type !== "ring"
+        || !Number.isSafeInteger(content.sender_ts)
+        || !Number.isSafeInteger(content.lifetime)
+        || content.lifetime <= 0
+        || content.lifetime > 120000
+        || Math.abs(Date.now() - content.sender_ts) > 20000
+        || content.sender_ts + content.lifetime <= Date.now()
+        || !content["m.relates_to"]
+        || content["m.relates_to"].rel_type !== "m.reference"
+        || content["m.relates_to"].event_id !== membershipEventId
+        || !Array.isArray(content["m.mentions"]?.user_ids)
+        || content["m.mentions"].user_ids.length > MAX_CALL_RECIPIENTS) {
+        return null;
+    }
+
+    const memberContent = membership.content || {};
+    if (membership.event_id !== membershipEventId
+        || membership.type !== "org.matrix.msc3401.call.member"
+        || membership.sender !== session.userId
+        || memberContent.application !== "m.call"
+        || memberContent.scope !== "m.room") {
+        return null;
+    }
+
+    const joinedIds = new Set(Object.keys(joined.joined || {}));
+    if (!joinedIds.has(session.userId)) return null;
+    const recipients = [...new Set(content["m.mentions"].user_ids)]
+        .filter((userId) => validMatrixId(userId, "@")
+            && userId !== session.userId && joinedIds.has(userId));
+    if (recipients.length === 0) return null;
+
+    return {
+        roomId,
+        eventId,
+        sender: session.userId,
+        recipients,
+        callIntent: content["m.call.intent"] === "video" ? "video" : "audio",
+        expiresAtMs: content.sender_ts + content.lifetime
+    };
+}
+
+async function claimCall(env, userId, eventId) {
+    if (!env.CALL_GUARD) throw new Error("Call rate limiter is not configured");
+    const id = env.CALL_GUARD.idFromName(userId);
+    const stub = env.CALL_GUARD.get(id);
+    const response = await stub.fetch("https://call-guard/claim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ event_id: eventId, now: Date.now() })
+    });
+    if (!response.ok) throw new Error("Call rate limiter unavailable");
+    return response.json();
+}
+
+async function registerCallDevice(request, env, body) {
+    const session = await authenticatedMatrixSession(request, body);
+    if (!session || typeof body.push_token !== "string"
+        || body.push_token.length < 8 || body.push_token.length > 4096) {
+        return jsonResponse({ error: "Invalid authenticated registration" }, 401);
+    }
+    const privacy = ["private", "sender_room", "full_message"].includes(body.privacy_level)
+        ? body.privacy_level : "sender_room";
+    const prefix = registrationPrefix(session.userId);
+    const id = registrationId(session.userId, session.deviceId);
+    const existing = await env.ASTRO_PUSH_DEDUP.list({ prefix });
+    if (!existing.keys.some((key) => key.name === id)
+        && existing.keys.length >= MAX_CALL_DEVICES_PER_USER) {
+        return jsonResponse({ error: "Device registration limit reached" }, 429);
+    }
+    const encrypted = await encryptRegistration(env, {
+        user_id: session.userId,
+        device_id: session.deviceId,
+        push_token: body.push_token,
+        privacy_level: privacy,
+        app_id: ASTRO_APP_ID
+    });
+    await env.ASTRO_PUSH_DEDUP.put(id, encrypted, {
+        expirationTtl: CALL_REGISTRATION_TTL_SECONDS
+    });
+    return jsonResponse({ registered: true });
+}
+
+async function unregisterCallDevice(request, env, body) {
+    const session = await authenticatedMatrixSession(request, body);
+    if (!session) return jsonResponse({ error: "Authentication failed" }, 401);
+    await env.ASTRO_PUSH_DEDUP.delete(registrationId(session.userId, session.deviceId));
+    return jsonResponse({ unregistered: true });
+}
+
+async function notifyCallDevices(request, env, body) {
+    const session = await authenticatedMatrixSession(request, body);
+    if (!session) return jsonResponse({ error: "Authentication failed" }, 401);
+    const ring = await verifyRingEvent(session, body);
+    if (!ring) return jsonResponse({ error: "Ring event verification failed" }, 403);
+    const claim = await claimCall(env, session.userId, ring.eventId);
+    if (!claim.allowed) {
+        return jsonResponse({ accepted: true, duplicate: Boolean(claim.duplicate) });
+    }
+
+    let forwarded = 0;
+    for (const userId of ring.recipients) {
+        const listed = await env.ASTRO_PUSH_DEDUP.list({
+            prefix: registrationPrefix(userId),
+            limit: MAX_CALL_DEVICES_PER_USER
+        });
+        for (const entry of listed.keys) {
+            const ciphertext = await env.ASTRO_PUSH_DEDUP.get(entry.name);
+            if (!ciphertext) continue;
+            let device;
+            try { device = await decryptRegistration(env, ciphertext); }
+            catch (_) {
+                await env.ASTRO_PUSH_DEDUP.delete(entry.name);
+                continue;
+            }
+            if (device.user_id !== userId || device.app_id !== ASTRO_APP_ID
+                || typeof device.push_token !== "string" || !device.push_token) continue;
+
+            const isPrivate = device.privacy_level === "private";
+            const intent = ring.callIntent === "video" ? "video" : "voice";
+            const tag = "astro-call-" + ring.eventId;
+            const data = {
+                kind: "incoming_call",
+                room_id: ring.roomId,
+                event_id: ring.eventId,
+                expires_at_ms: ring.expiresAtMs,
+                tag
+            };
+            const payload = {
+                appid: ASTRO_APP_ID,
+                token: device.push_token,
+                expire_on: new Date(ring.expiresAtMs).toISOString(),
+                replace_tag: tag,
+                data: {
+                    tag,
+                    message: data,
+                    notification: {
+                        tag,
+                        sound: true,
+                        card: {
+                            summary: "Incoming " + (ring.callIntent === "video" ? "video" : "voice") + " call",
+                            body: isPrivate ? "Someone is calling you" : "Incoming " + intent + " call",
+                            popup: true,
+                            persist: true,
+                            timestamp: Math.floor(Date.now() / 1000),
+                            actions: ["astro://open?kind=call&room_id="
+                                + encodeURIComponent(ring.roomId) + "&event_id="
+                                + encodeURIComponent(ring.eventId)]
+                        }
+                    }
+                }
+            };
+            const response = await fetch(UBUNTU_PUSH_URL, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(MATRIX_REQUEST_TIMEOUT_MS)
+            });
+            if (!response.ok) throw new Error("Ubuntu Push delivery failed");
+            forwarded += 1;
+        }
+    }
+    return jsonResponse({ accepted: true, forwarded });
+}
+
+export class CallGuard {
+    constructor(state) { this.state = state; }
+    async fetch(request) {
+        if (request.method !== "POST" || new URL(request.url).pathname !== "/claim") {
+            return jsonResponse({ error: "Not found" }, 404);
+        }
+        let body;
+        try { body = await request.json(); } catch (_) { return jsonResponse({ error: "Bad JSON" }, 400); }
+        if (typeof body.event_id !== "string" || body.event_id.length > 255) {
+            return jsonResponse({ error: "Bad event ID" }, 400);
+        }
+        return this.state.storage.transaction(async (txn) => {
+            const now = Date.now();
+            const state = await txn.get("guard") || { events: [], requests: [] };
+            state.events = state.events.filter((entry) => entry.expires > now);
+            state.requests = state.requests.filter((time) => time > now - 60000);
+            if (state.events.some((entry) => entry.id === body.event_id)) {
+                await txn.put("guard", state);
+                return jsonResponse({ allowed: false, duplicate: true });
+            }
+            if (state.requests.length >= 8) {
+                await txn.put("guard", state);
+                return jsonResponse({ allowed: false, duplicate: false, rate_limited: true }, 429);
+            }
+            state.requests.push(now);
+            state.events.push({ id: body.event_id, expires: now + 120000 });
+            await txn.put("guard", state);
+            return jsonResponse({ allowed: true, duplicate: false });
+        });
+    }
+}
+
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
@@ -223,6 +554,42 @@ export default {
                 matrix_endpoint: MATRIX_PATH,
                 ubuntu_push_endpoint: UBUNTU_PUSH_URL
             });
+        }
+
+        if (url.pathname === "/v1/call/register" && request.method === "POST") {
+            let body;
+            try { body = await request.json(); } catch (_) {
+                return jsonResponse({ error: "Invalid JSON body" }, 400);
+            }
+            try { return await registerCallDevice(request, env, body); }
+            catch (error) {
+                console.error("ASTRO CALL: registration failed", { reason: String(error).slice(0, 160) });
+                return jsonResponse({ error: "Registration failed" }, 502);
+            }
+        }
+
+        if (url.pathname === "/v1/call/register" && request.method === "DELETE") {
+            let body;
+            try { body = await request.json(); } catch (_) {
+                return jsonResponse({ error: "Invalid JSON body" }, 400);
+            }
+            try { return await unregisterCallDevice(request, env, body); }
+            catch (error) {
+                console.error("ASTRO CALL: unregistration failed", { reason: String(error).slice(0, 160) });
+                return jsonResponse({ error: "Unregistration failed" }, 502);
+            }
+        }
+
+        if (url.pathname === "/v1/call/notify" && request.method === "POST") {
+            let body;
+            try { body = await request.json(); } catch (_) {
+                return jsonResponse({ error: "Invalid JSON body" }, 400);
+            }
+            try { return await notifyCallDevices(request, env, body); }
+            catch (error) {
+                console.error("ASTRO CALL: notification relay failed", { reason: String(error).slice(0, 160) });
+                return jsonResponse({ error: "Call notification relay failed" }, 502);
+            }
         }
 
         if (request.method !== "POST" || url.pathname !== MATRIX_PATH) {
