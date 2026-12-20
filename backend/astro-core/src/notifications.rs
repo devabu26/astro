@@ -131,6 +131,21 @@ impl NotificationQueue {
     }
 }
 
+/// Call lifecycle notices are often ordinary m.room.message events such as
+/// "[call started]". They are protocol status, not user-authored chat.
+fn is_call_lifecycle_message(body: &str) -> bool {
+    let normalized = body.trim().trim_start_matches('[').trim_end_matches(']')
+        .trim().to_ascii_lowercase();
+    matches!(normalized.as_str(),
+        "call started" | "call ended" | "call joined" | "call left"
+        | "call ringing" | "call missed" | "call has started" | "call has ended"
+        | "voice call started" | "voice call ended"
+        | "video call started" | "video call ended"
+        | "started a call" | "ended a call" | "joined the call" | "left the call"
+        | "call was started" | "call was ended"
+    )
+}
+
 /// Read the account-level room push rule before creating a local notification.
 /// The SDK keeps this ruleset current when another Matrix session changes it.
 async fn room_notifications_muted(client: &Client, room: &Room) -> bool {
@@ -163,9 +178,10 @@ pub fn register_notification_handler(client: &Client, queue: NotificationQueue) 
                     return;
                 }
 
-                // Verification requests are handled by Astro's verification
-                // subsystem, not the message notification subsystem.
-                if matches!(&event.content.msgtype, MessageType::VerificationRequest(_)) {
+                // Verification requests and generated call-state notices are
+                // handled by their own subsystems, not as chat notifications.
+                if matches!(&event.content.msgtype, MessageType::VerificationRequest(_))
+                    || is_call_lifecycle_message(event.content.body()) {
                     return;
                 }
 
