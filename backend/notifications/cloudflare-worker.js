@@ -23,15 +23,22 @@ function encodeQuery(values) {
 }
 
 function getCallDetails(notification) {
-    const type = notification.type || "";
-    const content = notification.content || {};
+    // Homeservers and push gateways do not all expose the event type and
+    // content at the same level. Prefer the standard fields, but accept the
+    // nested event form and explicit ring markers as a fallback.
+    const event = notification.event || {};
+    const content = notification.content || event.content || {};
+    const type = notification.type || notification.event_type || event.type || "";
     const isMsc4075 = type === "org.matrix.msc4075.rtc.notification"
         || type === "m.rtc.notification";
     const isLegacyCallNotify = type === "m.call.notify"
         || type === "org.matrix.msc4075.call.notify";
+    const explicitMsc4075Ring = content.notification_type === "ring";
+    const explicitLegacyRing = content.notify_type === "ring"
+        && (content.application === undefined || content.application === "m.call");
 
-    // notification_type is deprecated and may be omitted by newer MSC4075
-    // senders. When present, only "ring" should create a persistent call card.
+    // The explicit ring marker is authoritative even when a gateway omits
+    // the event type. Do not classify ordinary message events as calls.
     if (isMsc4075) {
         if (content.notification_type !== undefined
             && content.notification_type !== "ring") {
@@ -42,7 +49,7 @@ function getCallDetails(notification) {
             || content.notify_type !== "ring") {
             return null;
         }
-    } else {
+    } else if (!explicitMsc4075Ring && !explicitLegacyRing) {
         return null;
     }
 
