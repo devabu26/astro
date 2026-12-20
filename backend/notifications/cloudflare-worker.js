@@ -113,16 +113,16 @@ export function getRtcMembershipDetails(notification) {
     };
 }
 
-export function buildCallActionUrls(roomId, eventId, tag) {
-    const base = {
+export function buildCallJoinActionUrls(roomId, eventId, tag) {
+    // Lomiri Push Service on current Ubuntu Touch releases accepts one
+    // application action. Opening Astro lets the authenticated Matrix sync
+    // surface the incoming-call banner, where the user can Join or Decline.
+    return ["astro://open?" + encodeQuery({
         kind: "call",
         room_id: roomId,
         event_id: eventId,
         notification_tag: tag
-    };
-    return ["accept", "decline"].map((action) =>
-        "astro://open?" + encodeQuery({ ...base, call_action: action })
-    );
+    })];
 }
 
 export function stableRtcCallTag(notification) {
@@ -254,7 +254,7 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel)
         event_id: eventId
     });
     const actions = isCall || rtcCall
-        ? buildCallActionUrls(roomId, eventId, tag)
+        ? buildCallJoinActionUrls(roomId, eventId, tag)
         : [url];
 
     return {
@@ -717,7 +717,7 @@ async function notifyCallDevices(request, env, body) {
                             popup: true,
                             persist: true,
                             timestamp: Math.floor(Date.now() / 1000),
-                            actions: buildCallActionUrls(ring.roomId, ring.eventId, tag)
+                            actions: buildCallJoinActionUrls(ring.roomId, ring.eventId, tag)
                         }
                     }
                 }
