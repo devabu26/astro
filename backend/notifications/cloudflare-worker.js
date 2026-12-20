@@ -910,7 +910,8 @@ export default {
 
         const eventId = safeString(notification.event_id);
         const roomId = safeString(notification.room_id);
-        const eventType = safeString(notification.type, safeString(notification.event_type));
+        const eventType = safeString(notification.type,
+            safeString(notification.event_type, safeString(notification.event?.type)));
         const eventContent = notification.content || {};
         // Call signalling and lifecycle events belong in the timeline, not
         // in the notification shade. Only validated incoming rings and active
