@@ -107,27 +107,43 @@ Item {
                     Image {
                         id: incomingAvatarImage
                         anchors.fill: parent
+                        anchors.margins: units.gu(0.15)
                         source: root.avatarUrl
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         cache: true
+                        smooth: true
                         visible: false
+
+                        onStatusChanged: {
+                            console.info(
+                                "ASTRO_CALL_AVATAR: banner image status",
+                                "eventId:", root.eventId,
+                                "status:", status,
+                                "sourceSet:", source !== ""
+                            )
+                        }
                     }
 
+                    // Match the established RoomNavigator avatar renderer:
+                    // mask the Image itself, using its exact dimensions. This
+                    // avoids the banner's previous parent-sized mask geometry.
                     OpacityMask {
-                        anchors.fill: parent
+                        anchors.fill: incomingAvatarImage
                         source: incomingAvatarImage
                         maskSource: Rectangle {
-                            width: parent.width
-                            height: parent.height
+                            width: incomingAvatarImage.width
+                            height: incomingAvatarImage.height
                             radius: width / 2
                             color: "white"
                         }
-                        visible: incomingAvatarImage.status === Image.Ready
+                        visible: root.avatarUrl !== "" &&
+                                 incomingAvatarImage.status === Image.Ready
                     }
                     Label {
                         anchors.centerIn: parent
-                        visible: incomingAvatarImage.status !== Image.Ready
+                        visible: root.avatarUrl === "" ||
+                                 incomingAvatarImage.status !== Image.Ready
                         text: root.caller.length > 0 ? root.caller.charAt(0).toUpperCase() : "?"
                         color: root.themeManager ? root.themeManager.values["call.banner_text"] : "#FFFFFF"
                         fontSize: "x-large"
