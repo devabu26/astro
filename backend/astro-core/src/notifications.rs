@@ -134,46 +134,6 @@ impl NotificationQueue {
     }
 }
 
-/// Persist joined room display names for the Ubuntu Push helper. The homeserver
-/// push gateway supplies room IDs but usually has no room display names.
-pub fn save_notification_room_names(rooms_json: &str) {
-    let Ok(value) = serde_json::from_str::<Value>(rooms_json) else { return; };
-    let Some(rooms) = value.get("rooms").and_then(Value::as_array) else { return; };
-    let mut names = serde_json::Map::new();
-    for room in rooms {
-        if room.get("kind").and_then(Value::as_str) != Some("room") { continue; }
-        let (Some(room_id), Some(name)) = (
-            room.get("room_id").and_then(Value::as_str),
-            room.get("name").and_then(Value::as_str),
-        ) else { continue; };
-        let name = name.trim();
-        if room_id.is_empty() || name.is_empty() || name == room_id || name.len() > 256 { continue; }
-        names.insert(room_id.to_owned(), Value::String(name.to_owned()));
-    }
-    let Some(home) = std::env::var_os("HOME") else { return; };
-    let directory = PathBuf::from(home).join(".cache").join("astro.madabu");
-    if fs::create_dir_all(&directory).is_err() { return; }
-    let destination = directory.join("notification-rooms.json");
-    let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
-    let temporary = directory.join(format!(".notification-rooms.{}.{}.tmp", std::process::id(), nonce));
-    let Ok(bytes) = serde_json::to_vec(&Value::Object(names)) else { return; };
-    let result = (|| -> std::io::Result<()> {
-        let mut options = fs::OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        let mut file = options.open(&temporary)?;
-        file.write_all(&bytes)?;
-        file.sync_all()?;
-        fs::rename(&temporary, &destination)?;
-        Ok(())
-    })();
-    if result.is_err() { let _ = fs::remove_file(&temporary); }
-}
-
 /// Cache a tiny authenticated Matrix thumbnail for use by Ubuntu Push.
 /// Only image bytes are stored; Matrix access tokens remain inside the SDK.
 async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url: Option<&str>) {

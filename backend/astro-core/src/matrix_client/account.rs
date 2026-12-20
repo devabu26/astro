@@ -187,9 +187,9 @@ impl MatrixClientManager {
             })
             .collect();
 
-        let json = serde_json::json!({ "rooms": room_entries }).to_string();
-        crate::notifications::save_notification_room_names(&json);
-        Ok(json)
+        Ok(serde_json::json!({
+            "rooms": room_entries
+        }).to_string())
     }
 
     /// Retrieve the current Matrix account's user ID, display name and avatar URI.
