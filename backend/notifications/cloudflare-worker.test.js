@@ -279,8 +279,7 @@ test("suppresses call-state notice messages from push notifications", () => {
     for (const body of [
         "[call started]", "[call ended]", "[call joined]", "[call left]",
         "Call ringing", "Call missed", "[video call started]",
-        "joined the call", "[$USER] started a call", "Alice ended a call",
-        "Bob joined the video call", "[$USER left a call]"
+        "joined the call"
     ]) {
         assert.equal(isCallLifecycleNotification({
             type: "m.room.message",
@@ -291,6 +290,12 @@ test("suppresses call-state notice messages from push notifications", () => {
         type: "m.room.message",
         content: { msgtype: "m.text", body: "Are you joining the call?" }
     }), false, "ordinary conversation mentioning a call remains eligible");
+    for (const body of ["[$USER] started a call", "Alice ended a call", "Bob joined the video call"]) {
+        const notice = { type: "m.room.message", content: { msgtype: "m.notice", body } };
+        assert.equal(isCallLifecycleNotification(notice), false,
+            "sender-prefixed notices are left untouched until their source is confirmed");
+        assert.equal(isSupportedUserNotification(notice), true);
+    }
     assert.equal(isCallLifecycleNotification({
         type: "m.room.message",
         content: { msgtype: "m.text", body: "Alice started a call" }
