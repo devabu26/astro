@@ -244,6 +244,37 @@ export function validateHomeserverUrl(value) {
     return url;
 }
 
+async function readBoundedText(response, limit) {
+    if (!response.body) return "";
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        total += part.value.byteLength;
+        if (total > limit) {
+            await reader.cancel();
+            throw new Error("Response exceeded size limit");
+        }
+        chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(bytes);
+}
+
+async function readJsonBody(request, limit = 16384) {
+    const declared = Number(request.headers.get("content-length") || "0");
+    if (declared > limit) throw new Error("Request body exceeded size limit");
+    const text = await readBoundedText(request, limit);
+    try { return JSON.parse(text); } catch (_) { throw new Error("Invalid JSON body"); }
+}
+
 async function matrixGet(homeserver, accessToken, path) {
     const base = homeserver.toString().replace(/\/+$/, "");
     const response = await fetch(base + "/_matrix/client/v3/" + path, {
@@ -256,8 +287,7 @@ async function matrixGet(homeserver, accessToken, path) {
         throw new Error("Matrix homeserver redirects are not accepted");
     }
     if (!response.ok) throw new Error("Matrix homeserver rejected verification");
-    const text = await response.text();
-    if (text.length > 1024 * 1024) throw new Error("Matrix response exceeded size limit");
+    const text = await readBoundedText(response, 1024 * 1024);
     try { return JSON.parse(text); } catch (_) { throw new Error("Invalid Matrix response"); }
 }
 
@@ -342,6 +372,9 @@ async function verifyRingEvent(session, body) {
         || ring.sender !== session.userId
         || content.notification_type !== "ring"
         || !Number.isSafeInteger(content.sender_ts)
+        || !Number.isSafeInteger(ring.origin_server_ts)
+        || Math.abs(Date.now() - ring.origin_server_ts) > 20000
+        || (ring.room_id && ring.room_id !== roomId)
         || !Number.isSafeInteger(content.lifetime)
         || content.lifetime <= 0
         || content.lifetime > 120000
@@ -383,6 +416,7 @@ async function verifyRingEvent(session, body) {
             + encodeURIComponent(stateKey)
     );
     if (currentMembership.event_id !== membershipEventId
+        || currentMembership.type !== "org.matrix.msc3401.call.member"
         || currentMembership.sender !== session.userId) {
         return null;
     }
@@ -581,8 +615,8 @@ export default {
 
         if (url.pathname === "/v1/call/register" && request.method === "POST") {
             let body;
-            try { body = await request.json(); } catch (_) {
-                return jsonResponse({ error: "Invalid JSON body" }, 400);
+            try { body = await readJsonBody(request); } catch (_) {
+                return jsonResponse({ error: "Invalid or oversized JSON body" }, 400);
             }
             try { return await registerCallDevice(request, env, body); }
             catch (error) {
