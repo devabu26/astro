@@ -1,8 +1,55 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getCallDetails, normalizeCallerDisplayName, validateHomeserverUrl } from "./cloudflare-worker.js";
+import { getCallDetails, getRtcMembershipDetails, normalizeCallerDisplayName, validateHomeserverUrl } from "./cloudflare-worker.js";
 
 const now = Date.now();
+
+function rtcMembership(overrides = {}) {
+    const sender = "@alice:example.org";
+    const deviceId = "DEVICE123";
+    return {
+        type: "org.matrix.msc3401.call.member",
+        sender,
+        state_key: "_" + sender + "_" + deviceId + "_m.call",
+        event: {
+            type: "org.matrix.msc3401.call.member",
+            sender,
+            state_key: "_" + sender + "_" + deviceId + "_m.call",
+            origin_server_ts: now,
+            content: {
+                application: "m.call",
+                scope: "m.room",
+                device_id: deviceId,
+                expires: 60000,
+                "m.call.intent": "video",
+                ...overrides
+            }
+        }
+    };
+}
+
+test("accepts a fresh MatrixRTC membership as an incoming-call hint", () => {
+    const result = getRtcMembershipDetails(rtcMembership());
+    assert.equal(result.callIntent, "video");
+    assert.ok(result.expiresAtMs > Date.now());
+});
+
+test("rejects MatrixRTC membership with an invalid state key", () => {
+    const event = rtcMembership();
+    event.state_key = "not-the-sender-device";
+    assert.equal(getRtcMembershipDetails(event), null);
+});
+
+test("rejects expired or unrelated MatrixRTC memberships", () => {
+    assert.equal(getRtcMembershipDetails(rtcMembership({ expires: 0 })), null);
+    assert.equal(getRtcMembershipDetails({
+        type: "m.room.message",
+        sender: "@alice:example.org",
+        state_key: "_@alice:example.org_DEVICE123_m.call",
+        event: { origin_server_ts: now, content: { application: "m.call", scope: "m.room", device_id: "DEVICE123", expires: 60000 } }
+    }), null);
+});
+
 
 function ring(overrides = {}) {
     return {
