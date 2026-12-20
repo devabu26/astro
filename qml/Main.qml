@@ -447,7 +447,16 @@ MainView {
     function requestIncomingCallAvatar(call) {
         if (!call || !call.event_id)
             return
-        if (incomingCallBanner.eventId === String(call.event_id))
+
+        // The banner is populated before this asynchronous request starts.
+        // Only request an avatar for the currently displayed call, and avoid
+        // issuing the same request again if duplicate ring events arrive.
+        var eventId = String(call.event_id)
+        if (incomingCallBanner.eventId !== eventId)
+            return
+
+        var requestKey = "incoming-call:" + eventId
+        if (root.pendingIncomingCallAvatarRequestKey === requestKey)
             return
 
         incomingCallBanner.avatarUrl = ""
@@ -456,7 +465,6 @@ MainView {
         if (!avatarUri)
             return
 
-        var requestKey = "incoming-call:" + String(call.event_id)
         root.pendingIncomingCallAvatarRequestKey = requestKey
         astroBackend.requestSenderAvatar(requestKey, avatarUri)
     }
