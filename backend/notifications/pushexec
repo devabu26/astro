@@ -34,13 +34,10 @@ def find_cached_avatar(message):
     user_id = message.get("sender_user_id") if isinstance(message, dict) else None
     if not isinstance(user_id, str) or not user_id or len(user_id) > 255:
         return None
-    cache_root = os.environ.get("XDG_CACHE_HOME")
-    if not cache_root:
-        home = os.environ.get("HOME")
-        if not home:
-            return None
-        cache_root = os.path.join(home, ".cache")
-    directory = os.path.join(cache_root, "astro.madabu", "avatars")
+    home = os.environ.get("HOME")
+    if not home:
+        return None
+    directory = os.path.join(home, ".cache", "astro.madabu", "avatars")
     user_key = hashlib.sha256(user_id.encode("utf-8")).hexdigest()
     try:
         candidates = []
@@ -49,7 +46,16 @@ def find_cached_avatar(message):
                 continue
             try:
                 info = entry.stat(follow_symlinks=False)
-                if stat.S_ISREG(info.st_mode) and 0 < info.st_size <= 32 * 1024:
+                if not stat.S_ISREG(info.st_mode) or not (0 < info.st_size <= 32 * 1024):
+                    continue
+                flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+                descriptor = os.open(entry.path, flags)
+                with os.fdopen(descriptor, "rb") as image_file:
+                    header = image_file.read(12)
+                valid_image = (entry.name.endswith(".png") and header.startswith(b"\x89PNG\r\n\x1a\n"))
+                valid_image = valid_image or (entry.name.endswith(".jpg") and header.startswith(b"\xff\xd8\xff"))
+                valid_image = valid_image or (entry.name.endswith(".webp") and len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP")
+                if valid_image:
                     candidates.append((info.st_mtime, entry.path))
             except OSError:
                 continue
