@@ -1284,6 +1284,14 @@ MainView {
         source: astroBackend.rtcRingbackToneUrl()
         loops: SoundEffect.Infinite
         volume: 1.0
+        property bool alertRequested: false
+
+        onStatusChanged: {
+            if (alertRequested && status === SoundEffect.Ready) {
+                play()
+                alertRequested = false
+            }
+        }
     }
 
     IncomingCallBanner {
@@ -1295,9 +1303,23 @@ MainView {
         width: parent.width - units.gu(4)
         z: 2100
 
-        onAlertRequested: incomingCallAlert.play()
+        onAlertRequested: {
+            incomingCallAlert.alertRequested = true
+            if (incomingCallAlert.status === SoundEffect.Ready) {
+                incomingCallAlert.play()
+                incomingCallAlert.alertRequested = false
+            }
+        }
+
+        onVisibleChanged: {
+            if (!visible) {
+                incomingCallAlert.alertRequested = false
+                incomingCallAlert.stop()
+            }
+        }
 
         onDismissRequested: {
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
             var tag = root.activeIncomingCallNotificationTag
                 || "astro-call-" + eventId
@@ -1306,6 +1328,7 @@ MainView {
         }
 
         onCallExpired: {
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
             // The in-app ring has expired, but keep the native card as a
             // missed-call reminder until the user dismisses it.
@@ -1313,6 +1336,7 @@ MainView {
         }
 
         onAcceptRequested: {
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
             var tag = root.activeIncomingCallNotificationTag
                 || "astro-call-" + eventId
@@ -1328,6 +1352,7 @@ MainView {
         }
 
         onDeclineRequested: {
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
             var tag = root.activeIncomingCallNotificationTag
                 || "astro-call-" + eventId
