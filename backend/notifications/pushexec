@@ -18,7 +18,7 @@ try:
     card = notification.get("card") if isinstance(notification, dict) else None
 
     if (isinstance(message, dict)
-            and message.get("kind") == "incoming_call"
+            and message.get("kind") in ("incoming_call", "rtc_membership")
             and isinstance(card, dict)):
         # The helper and assets directory are installed together in the Click
         # package. Ubuntu Push resolves card.icon on the device, not on the
