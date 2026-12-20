@@ -677,7 +677,8 @@ Item {
                                           fallbackContentY, fallbackContentHeight) {
         if (restoreSerial !== root.timelineAnchorRestoreSerial ||
                 (expectedScrollSerial !== undefined &&
-                 expectedScrollSerial !== root.userScrollSerial)) {
+                 expectedScrollSerial !== root.userScrollSerial) ||
+                messageList.moving) {
             // An obsolete retry must never clear the pending flag belonging
             // to a newer anchor restoration.
             if (restoreSerial === root.timelineAnchorRestoreSerial)
@@ -697,7 +698,8 @@ Item {
             // applying the height-based fallback. A newer user gesture always
             // wins over this deferred correction.
             if (fallbackContentY !== undefined &&
-                    expectedScrollSerial === root.userScrollSerial) {
+                    expectedScrollSerial === root.userScrollSerial &&
+                    !messageList.moving) {
                 var settledHeightDelta =
                     messageList.contentHeight - fallbackContentHeight
                 messageList.contentY = Math.max(
@@ -2688,7 +2690,8 @@ Item {
                     Qt.callLater(function() {
                         if (root.roomId !== roomId)
                             return
-                        if (root.userScrollSerial === scrollSerialAtAnchor) {
+                        if (root.userScrollSerial === scrollSerialAtAnchor &&
+                                !messageList.moving) {
                             if (scrollAnchorEventId !== "") {
                                 // Restore after ListView has reconciled the
                                 // inserted delegates; the deferred fallback
