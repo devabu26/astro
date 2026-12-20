@@ -260,7 +260,7 @@ export function buildPushData(notification, isCall, call, rtcCall, privacyLevel)
         summary = privacyLevel === "private" ? "Astro" : sender;
         body = privacyLevel === "private"
             ? "You have a new message"
-            : roomName || "Open Astro to check for updates";
+            : roomName || "New message";
         message = {
             kind: "encrypted_activity",
             room_id: roomId,
