@@ -1946,6 +1946,7 @@ Item {
 
         // Controls
         Rectangle {
+            id: callControlsPanel
             width: parent.width
             height: units.gu(19)
             color: (root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530")
@@ -2408,26 +2409,24 @@ Item {
     // native libhybris preview-size enumeration.
     Rectangle {
         id: cameraResolutionMenu
+        // Parent the overlay to the controls panel so the trigger and popup
+        // share a coordinate space. A negative local y intentionally lets
+        // the popup extend above the panel into the call stage.
+        parent: callControlsPanel
         z: 1000
         visible: root.cameraResolutionMenuVisible
         width: units.gu(29)
-        // Fit the picker into the space above its trigger. This keeps its
-        // lower edge attached to the camera button instead of clamping a
-        // tall menu to the top of the call page.
-        height: Math.max(0, Math.min(root.height * 0.7, units.gu(40),
-                                     cameraControl.mapToItem(root, 0, 0).y
-                                     - units.gu(0.4)))
+        height: Math.min(root.height * 0.7, units.gu(40))
         radius: units.gu(1)
         color: root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530"
         border.color: (root.themeManager ? root.themeManager.values["call.border"] : "#60798C")
         border.width: 1
         // Centre the picker over the camera control rather than aligning
         // its left edge with the button. Keep it immediately above the button.
-        x: Math.max(0, Math.min(root.width - width,
-                                cameraControl.mapToItem(root,
-                                                       cameraControl.width / 2, 0).x
-                                - width / 2))
-        y: cameraControl.mapToItem(root, 0, 0).y
+        x: Math.max(0, Math.min(callControlsPanel.width - width,
+                                cameraControl.mapToItem(callControlsPanel,
+                                    cameraControl.width / 2, 0).x - width / 2))
+        y: cameraControl.mapToItem(callControlsPanel, 0, 0).y
            - height - units.gu(0.4)
 
         Column {
@@ -2519,23 +2518,20 @@ Item {
     // Live gain control for audio captured from the device playback monitor.
     Rectangle {
         id: screenShareAudioGainMenu
+        parent: callControlsPanel
         z: 1001
         visible: root.screenShareAudioGainMenuVisible &&
                  root.screenShareStarted && root.screenShareAudioRequested
         width: units.gu(29)
-        // Keep the gain menu directly above its own button, shrinking
-        // only when the available space above that button is limited.
-        height: Math.max(0, Math.min(units.gu(16),
-                                     screenShareControl.mapToItem(root, 0, 0).y
-                                     - units.gu(0.4)))
+        height: units.gu(16)
         radius: units.gu(1)
         color: root.themeColor("call.surface_raised", "#172530")
         border.color: root.themeColor("call.border", "#60798C")
         border.width: 1
-        x: Math.max(0, Math.min(root.width - width,
-                                screenShareControl.mapToItem(root,
+        x: Math.max(0, Math.min(callControlsPanel.width - width,
+                                screenShareControl.mapToItem(callControlsPanel,
                                     screenShareControl.width / 2, 0).x - width / 2))
-        y: screenShareControl.mapToItem(root, 0, 0).y
+        y: screenShareControl.mapToItem(callControlsPanel, 0, 0).y
            - height - units.gu(0.4)
 
         Column {
