@@ -14,7 +14,6 @@ Item {
 
     // String state
     property string customFediverseInstanceError: ""
-    property string customThreadiverseInstanceError: ""
     readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
 
     // Colour values
