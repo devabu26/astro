@@ -10,28 +10,250 @@ import "BuildInfo.js" as BuildInfo
 Item {
     id: root
 
-    // Boolean state
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
+
+    property bool attachmentBatchActive: false
+
+    property bool attachmentPickerOpen: false
+
+    property bool composerEmojiPickerVisible: false
+
+    property bool composerGifPickerVisible: false
+
+    property bool conversationActive: true
+
+    property bool deleteConfirmationVisible: false
+
+    property bool deleteRequestInFlight: false
+
+    readonly property bool desktopBuild:
+        BuildInfo.isDesktop
+
+    property bool followLatestMessages: true
+
+    property bool fullscreenControlsVisible: true
+
+    readonly property bool fullscreenVideoActive:
+        fullscreenVideoOutput !== null
+
     readonly property bool gifSupportEnabled:
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
+
+    property bool hasMoreHistory: true
+
     readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
 
-    // Integer state
+    property bool isAtBottom: true
+
+    property bool isEncrypted: false
+
+    property bool isLoadingInitial: roomId !== ""
+
+    property bool isLoadingOlder: false
+
+    property bool leaveConfirmationVisible: false
+
+    property bool leavingRoom: false
+
+    property bool olderPaginationConsumedThisGesture: false
+
+    property bool pendingInitialScroll: false
+
+    property bool reactionPickerVisible: false
+
+    property bool readReceiptSent: false
+
+    property bool roomMenuVisible: false
+
+    property bool roomSearchOlderRequestPending: false
+
+    property bool roomSearchScanning: false
+
+    property bool roomSearchSessionActive: false
+
+    property bool roomSearchVisible: false
+
+    property bool sendReadReceiptsEnabled: true
+
+    property bool timelineAnchorRestorePending: false
+
+    property bool userScrolledTowardHistory: false
+
+    property bool wideLayout: false
+
+    property int attachmentCompletedCount: 0
+
+    property int attachmentPendingCount: 0
+
+    property int attachmentRequestSerial: 0
+
+    property int attachmentSuccessfulCount: 0
+
+    property int pendingInitialScrollSerial: 0
+
     property int receiptPresentationRevision: 0
 
-    // String state
+    property int roomSearchCurrentIndex: -1
+
+    property int roomSearchPendingRowIndex: 0
+
+    property int roomSearchResultCount: 0
+
+    property int targetPaginationStartCount: -1
+
+    property int targetRequestSerial: 0
+
+    property int timelineAnchorRestoreSerial: 0
+
+    property int userScrollSerial: 0
+
+    property real previousMessageContentHeight: 0
+
+    property real previousObservedContentY: 0
+
+    property real reactionPickerX: 0
+
+    property real reactionPickerY: 0
+
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    property string activeVideoKey: ""
+
+    property string attachmentBatchRoomId: ""
+
+    property string attachmentCaption: ""
+
+    property string attachmentLastError: ""
+
+    property string avatarFallbackColour: root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"
+
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+
+    property string avatarUrl: ""
+
+    property string composerContextEventId: ""
+
+    property string openMessageActionsId: ""
+
+    property string pendingDeleteBody: ""
+
+    property string pendingDeleteEventId: ""
+
+    property string pendingDeleteRoomId: ""
+
+    property string pendingGifAttribution: ""
+
+    property string pendingGifDownloadKey: ""
+
+    property string pendingGifRoomId: ""
+
+    property string pendingGifTitle: ""
+
+    property string pendingSharedVideoKey: ""
+
+    property string pendingSharedVideoUrl: ""
+
+    property string pendingTargetEventId: ""
+
+    property string reactionPickerEventId: ""
+
+    property string roomId: ""
+
+    property string roomLeaveError: ""
+
+    property string roomName: "Welcome to Astro"
+
+    property string roomSearchNavigatedEventId: ""
+
+    property string roomSearchPendingNeedle: ""
+
+    property string roomSearchQuery: ""
+
+    property string roomSearchStatus: ""
+
+    property string selectedMessageEventId: ""
+
+    property string targetEventId: ""
+
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+
+    property string timelineLoadError: ""
+
+    property string timelineRoomId: ""
+
     property string typingRoomId: ""
 
-    // Object and collection references
-    property var mediaPreferences
+    property var activeAttachmentTransfer: null
+
+    property var activeMessageBubble: null
+
+    property var activeVideoOutputHost: null
+
+    property var activeVideoOwner: null
+
+    property var attachmentRequests: ({})
+
+    property var fullscreenVideoDownloadItem: null
+
+    property var fullscreenVideoOriginalParent: null
+
+    property var fullscreenVideoOutput: null
+
+    property var fullscreenVideoPlayer: null
+
+    property var pendingOlderTimelineRequestId: null
+
+    property var pendingSharedVideoHost: null
+
+    property var pendingSharedVideoOwner: null
+
     property var roomMembers: []
+
+    property var roomSearchHistoryCache: []
+
+    property var roomSearchHistoryPages: []
+
+    property var roomSearchMatchIds: []
+
+    property var roomSearchPendingMatches: []
+
+    property var roomSearchPendingRows: []
+
+    property var roomSearchResultDiscoveryIndices: ({})
+
+    property var roomSearchResultRows: ({})
+
+    property var roomSearchScannedEventIds: ({})
+
+    property var roomSearchTransientEventIds: []
+
+    property var roomSharedVideoOutput: roomSharedVideoOutputItem
+
+    property var roomSharedVideoPlayer: null
+
     property var rtcAudioState: ({})
+
     property var rtcCallState: ({})
+
     property var rtcMemberships: []
+
     property var rtcTimelineEvents: []
+
+    property var senderAvatarCache: ({})
+
+    property var senderAvatarRequests: ({})
+
     property var typingUserIds: []
 
+
+    // Boolean state
+    // Integer state
+    // String state
+    // Object and collection references
+    property var mediaPreferences
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
     onBackendChanged: root.refreshReadReceiptPreference()
     onApplicationActiveChanged: {
@@ -108,13 +330,6 @@ Item {
 
 
 
-    property bool composerEmojiPickerVisible: false
-    property bool composerGifPickerVisible: false
-    property string pendingGifDownloadKey: ""
-    property string pendingGifRoomId: ""
-    property string pendingGifTitle: ""
-    property string pendingGifAttribution: ""
-
     function openGifPicker() {
         if (!root.gifSupportEnabled || !root.backend || root.roomId === "" || messageComposer.sending ||
             messageComposer.attachmentBusy || root.attachmentBatchActive)
@@ -145,31 +360,10 @@ Item {
     }
 
     // Active reply/edit target.
-    property string composerContextEventId: ""
-
     // Pending message deletion.
-    property string pendingDeleteRoomId: ""
-    property string pendingDeleteEventId: ""
-    property string pendingDeleteBody: ""
-    property bool deleteConfirmationVisible: false
-    property bool deleteRequestInFlight: false
-
-
     // ---------------------------------------------------------
     // Matrix attachment upload state
     // ---------------------------------------------------------
-
-    property bool attachmentPickerOpen: false
-    property var activeAttachmentTransfer: null
-    property string attachmentCaption: ""
-    property bool attachmentBatchActive: false
-    property string attachmentBatchRoomId: ""
-    property int attachmentRequestSerial: 0
-    property int attachmentPendingCount: 0
-    property int attachmentCompletedCount: 0
-    property int attachmentSuccessfulCount: 0
-    property string attachmentLastError: ""
-    property var attachmentRequests: ({})
 
     function openAttachmentPicker(caption) {
         if (!root.backend ||
@@ -281,12 +475,6 @@ Item {
     // RoomView owns one active player and one persistent video output.
     // A fresh MediaPlayer is created for each new video because the Ubuntu
     // Touch AAL/media-hub backend can stall when its source is replaced.
-    property string activeVideoKey: ""
-    property var activeVideoOwner: null
-    property var activeVideoOutputHost: null
-    property var roomSharedVideoPlayer: null
-    property var roomSharedVideoOutput: roomSharedVideoOutputItem
-
     Component {
         id: sharedVideoPlayerComponent
 
@@ -351,11 +539,6 @@ Item {
             root.roomSharedVideoPlayer = null
         }
     }
-
-    property string pendingSharedVideoKey: ""
-    property string pendingSharedVideoUrl: ""
-    property var pendingSharedVideoHost: null
-    property var pendingSharedVideoOwner: null
 
     // Keep the VideoOutput directly attached to its active message host.
     // This avoids an independently positioned overlay in Flickable content.
@@ -454,89 +637,24 @@ Item {
             "header:", root.themeManager ? root.themeManager.values["header.background"] : "<no manager>")
     }
     property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
         return size / 2
     }
 
-    property string openMessageActionsId: ""
-    property var activeMessageBubble: null
-    property string reactionPickerEventId: ""
-    property real reactionPickerX: 0
-    property real reactionPickerY: 0
-    property bool reactionPickerVisible: false
-    property string roomId: ""
-    property string timelineRoomId: ""
-    property bool conversationActive: true
-    property string roomName: "Welcome to Astro"
-    property bool isEncrypted: false
-    property string avatarUrl: ""
-    property string avatarFallbackColour: root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"
-
     // Event requested by an in-app notification.
-    property string targetEventId: ""
-    property int targetRequestSerial: 0
-    property string pendingTargetEventId: ""
-    property int targetPaginationStartCount: -1
-
-
     // Sender avatar cache, indexed by Matrix MXC URI.
-    property var senderAvatarCache: ({})
-    property var senderAvatarRequests: ({})
-    property bool wideLayout: false
-    readonly property bool desktopBuild:
-        BuildInfo.isDesktop
-
     // Timeline loading state.
-    property bool isLoadingInitial: roomId !== ""
-    property bool isLoadingOlder: false
-    property var pendingOlderTimelineRequestId: null
-    property bool hasMoreHistory: true
-    property bool pendingInitialScroll: false
-    property int pendingInitialScrollSerial: 0
     // Invalidates deferred anchor restores when a newer restore or user scroll takes over.
-    property int timelineAnchorRestoreSerial: 0
-    property bool timelineAnchorRestorePending: false
-    property bool roomMenuVisible: false
-    property bool leavingRoom: false
-    property bool leaveConfirmationVisible: false
-    property string roomLeaveError: ""
-    property string timelineLoadError: ""
-
     // In-room message search. Search walks the decrypted timeline backwards
     // in normal pagination batches, rather than relying on server-side search
     // (which cannot reliably index end-to-end encrypted message bodies).
-    property bool roomSearchVisible: false
-    property string roomSearchQuery: ""
-    property var roomSearchMatchIds: []
-    property var roomSearchResultDiscoveryIndices: ({})
-    property int roomSearchResultCount: 0
-    property int roomSearchCurrentIndex: -1
-    property var roomSearchScannedEventIds: ({})
-    property var roomSearchResultRows: ({})
-    property bool roomSearchScanning: false
-    property string roomSearchStatus: ""
     // Search history is held outside the virtualised visible timeline.
-    property bool roomSearchSessionActive: false
-    property string roomSearchNavigatedEventId: ""
     // Search-only rows are tracked separately so result navigation never
     // removes/reinserts the previous result while the user is moving through matches.
-    property var roomSearchTransientEventIds: []
-    property var roomSearchHistoryPages: []
-    property bool roomSearchOlderRequestPending: false
     // Search-only pages are retained as role maps for later normal pagination.
-    property var roomSearchHistoryCache: []
     // Search work is sliced across event-loop turns to keep scrolling and input responsive.
-    property var roomSearchPendingRows: []
-    property int roomSearchPendingRowIndex: 0
-    property var roomSearchPendingMatches: []
-    property string roomSearchPendingNeedle: ""
-
     function releaseTimelineForNavigation() {
         var inactiveRoomId = root.roomId
         if (inactiveRoomId === "")
@@ -1072,23 +1190,12 @@ Item {
     }
 
     // Scroll state.
-    property bool isAtBottom: true
     // Auto-follow is a user-intent state, not merely a proximity calculation.
     // Once the user scrolls upwards, content remeasurement/new events must not
     // pull them back to the newest message until they deliberately return there.
-    property bool followLatestMessages: true
     // Normal history pagination must be caused by a deliberate upward gesture.
     // Content growth or anchor restoration at y=0 must not drain the whole room.
-    property bool userScrolledTowardHistory: false
     // Prevent a single drag/flick from cascading through multiple history pages.
-    property bool olderPaginationConsumedThisGesture: false
-    property real previousObservedContentY: 0
-    property int userScrollSerial: 0
-    property real previousMessageContentHeight: 0
-    property bool readReceiptSent: false
-    property bool sendReadReceiptsEnabled: true
-    property string selectedMessageEventId: ""
-
     Connections {
         target: root.backend
         ignoreUnknownSignals: true
@@ -1294,14 +1401,6 @@ Item {
     signal callRequested(string roomId, string roomName)
     signal joinCallRequested(string roomId, string roomName)
     signal sendMessageRequested(string roomId, string message)
-
-    property var fullscreenVideoOutput: null
-    readonly property bool fullscreenVideoActive:
-        fullscreenVideoOutput !== null
-    property var fullscreenVideoOriginalParent: null
-    property var fullscreenVideoPlayer: null
-    property var fullscreenVideoDownloadItem: null
-    property bool fullscreenControlsVisible: true
 
     function formatVideoTime(milliseconds) {
         var totalSeconds = Math.floor(Math.max(0, milliseconds) / 1000)
