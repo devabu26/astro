@@ -43,7 +43,7 @@ Item {
     Rectangle {
         id: searchHighlight
         anchors.fill: parent
-        z: -1
+        z: 0
         radius: units.gu(1)
         color: root.highlightColor
         opacity: 0
@@ -59,6 +59,7 @@ Item {
 
     Item {
         id: content
+        z: 1
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -70,6 +71,7 @@ Item {
 
     Loader {
         id: visualLoader
+        z: 1
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
