@@ -69,6 +69,7 @@ Item {
 
     // Object and collection references
     property var backend
+    property var chatPreferences
     property var mainRoot
     property var mediaPreferences
     property var pendingRoomIds: []
@@ -2100,6 +2101,7 @@ function loadRooms(json, finished) {
                 backend: root.backend
                 themeManager: root.themeManager
                 mediaPreferences: root.mediaPreferences
+                chatPreferences: root.chatPreferences
                 roomId: root.selectedRoomId
                 conversationActive: root.showConversation
                 roomName: root.selectedRoom
