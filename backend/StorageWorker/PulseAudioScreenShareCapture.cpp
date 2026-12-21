@@ -368,31 +368,41 @@ struct PulseAudioScreenShareCapture::Impl
                 refreshTimer.restart();
         }
 
+        // These streams are separate recordings of the same sink clock. Do
+        // not consume whichever stream happens to be ready first: doing so
+        // mixes different time slices and produces intermittent dropouts.
+        // Wait until every active stream has a complete frame, then consume
+        // exactly one frame from each stream in the same pass.
+        if (streams.empty()) {
+            pa_threaded_mainloop_unlock(mainloop);
+            return QByteArray();
+        }
+
+        for (const auto &entry : streams) {
+            const Stream &stream = *entry.second;
+            if (stream.failed || stream.bytes.size() < kFrameBytes) {
+                pa_threaded_mainloop_unlock(mainloop);
+                return QByteArray();
+            }
+        }
+
         int32_t mixed[kSamplesPerFrame] = {};
-        bool hasSamples = false;
         for (auto &entry : streams) {
             Stream &stream = *entry.second;
-            if (stream.failed || stream.bytes.size() < kFrameBytes)
-                continue;
-
             const auto *samples = reinterpret_cast<const int16_t *>(
                 stream.bytes.constData()
             );
             for (int i = 0; i < kSamplesPerFrame; ++i)
                 mixed[i] += samples[i];
             stream.bytes.remove(0, kFrameBytes);
-            hasSamples = true;
         }
 
-        QByteArray frame;
-        if (hasSamples) {
-            frame.resize(kFrameBytes);
-            auto *output = reinterpret_cast<int16_t *>(frame.data());
-            for (int i = 0; i < kSamplesPerFrame; ++i) {
-                output[i] = static_cast<int16_t>(
-                    std::max<int32_t>(-32768, std::min<int32_t>(32767, mixed[i]))
-                );
-            }
+        QByteArray frame(kFrameBytes, Qt::Uninitialized);
+        auto *output = reinterpret_cast<int16_t *>(frame.data());
+        for (int i = 0; i < kSamplesPerFrame; ++i) {
+            output[i] = static_cast<int16_t>(
+                std::max<int32_t>(-32768, std::min<int32_t>(32767, mixed[i]))
+            );
         }
         pa_threaded_mainloop_unlock(mainloop);
         return frame;
