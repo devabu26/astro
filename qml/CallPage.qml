@@ -1288,7 +1288,12 @@ Item {
                                      "participantTiles:", root.participants.length)
                     }
 
-                    if (event.type === "track_unsubscribed") {
+                    if (event.type === "camera_muted") {
+                        // LiveKit may keep a muted camera track subscribed. Clear
+                        // its last decoded frame just as we do on unsubscribe, so
+                        // the avatar fallback is shown instead of a frozen image.
+                        root.remoteVideoCleared(event.identity, "camera")
+                    } else if (event.type === "track_unsubscribed") {
                         if (event.is_camera === true)
                             root.remoteVideoCleared(event.identity, "camera")
                         if (event.is_screenshare === true)

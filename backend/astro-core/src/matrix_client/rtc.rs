@@ -1963,6 +1963,15 @@ impl MatrixClientManager {
                                 "microphone_available": true,
                                 "microphone_muted": true
                             }))
+                        } else if publication.source() == TrackSource::Camera {
+                            // Muting a camera does not necessarily unsubscribe its
+                            // track. Tell the UI to discard the last decoded frame so
+                            // the participant avatar becomes visible immediately.
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "camera_muted",
+                                "identity": participant.identity().to_string()
+                            }))
                         } else {
                             None
                         }
