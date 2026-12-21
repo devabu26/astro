@@ -413,14 +413,17 @@ function openNotification(roomId, eventId) {
 }
 
 function roomDataForModel(room) {
+    // String values (keep kind before preview because preview depends on it).
     var roomName = room.name || room.room_id || "Unnamed room"
     var kind = room.kind || "room"
-    var memberCount = Number(room.human_member_count || room.member_count || 0)
     var preview = room.topic || (
         kind === "space" ? "Matrix Space" :
         kind === "dm" ? "Direct message" :
         "Matrix room"
     )
+
+    // Numeric values
+    var memberCount = Number(room.human_member_count || room.member_count || 0)
 
     if (kind === "space")
         preview = "Space · " + preview
