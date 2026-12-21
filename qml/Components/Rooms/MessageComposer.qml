@@ -94,8 +94,15 @@ Rectangle {
         if (message === "" || root.sending || root.attachmentBusy)
             return
 
-        root.stopTypingNotice()
+        // Collection values
         var selectedMentions = []
+        var members = root.roomMembers || []
+        var candidates = []
+
+        // Lookup map
+        var nameCounts = ({})
+
+        root.stopTypingNotice()
         for (var i = 0; i < root.mentionTokens.length; ++i) {
             var token = root.mentionTokens[i]
             var messageStart = token.start - leadingWhitespace.length
@@ -112,9 +119,6 @@ Rectangle {
         // Recognise a complete @display-name typed directly into the
         // composer. An exact username at end-of-message must not require
         // selecting the suggestion or typing a trailing space.
-        var members = root.roomMembers || []
-        var candidates = []
-        var nameCounts = ({})
         for (var j = 0; j < members.length; ++j) {
             var member = members[j]
             var userId = String(member.user_id || "")
