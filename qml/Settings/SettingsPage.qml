@@ -533,12 +533,6 @@ Item {
                                             description: "Group consecutive messages from the same person to make conversations easier to scan.",
                                             fallback: true
                                         },
-                                        {
-                                            key: "showMessageAvatars",
-                                            title: "Show message avatars",
-                                            description: "Display sender profile pictures alongside messages. Sender names remain available when avatars are hidden.",
-                                            fallback: true
-                                        }
                                     ]
 
                                     delegate: Rectangle {
@@ -596,6 +590,137 @@ Item {
                                                         if (root.chatPreferences &&
                                                             root.chatPreferences[modelData.key] !== checked)
                                                             root.chatPreferences[modelData.key] = checked
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: chatRoomsContent.width
+                                    height: avatarModeColumn.implicitHeight + units.gu(3)
+                                    radius: units.gu(1.5)
+                                    color: root.panelColor
+                                    border.width: units.dp(1)
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["settings.card_border"] : "#344653"
+
+                                    Column {
+                                        id: avatarModeColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.5)
+                                        spacing: units.gu(0.8)
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Message avatars"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.8 * root.bodyTextSize / 1.8)
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "Choose when sender profile pictures appear in the conversation."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.5 * root.bodyTextSize / 1.8)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Rectangle {
+                                            width: parent.width
+                                            height: units.gu(5)
+                                            radius: units.gu(0.9)
+                                            color: root.themeManager
+                                                ? root.themeManager.values["background.surface_raised"] : "#263744"
+                                            border.color: avatarModeMenu.visible
+                                                ? root.accentColor
+                                                : (root.themeManager
+                                                   ? root.themeManager.values["settings.card_border"] : "#526575")
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: units.gu(1.3)
+                                                anchors.right: avatarModeChevron.left
+                                                anchors.rightMargin: units.gu(1)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: !root.chatPreferences ||
+                                                    root.chatPreferences.messageAvatarDisplayMode === "default"
+                                                    ? "Default"
+                                                    : root.chatPreferences.messageAvatarDisplayMode === "all"
+                                                      ? "All — show every message" : "None"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                id: avatarModeChevron
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: units.gu(1.3)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: avatarModeMenu.visible ? "⌃" : "⌄"
+                                                color: root.secondaryText
+                                                font.pixelSize: units.gu(2.2)
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                onClicked: avatarModeMenu.visible = !avatarModeMenu.visible
+                                            }
+                                        }
+                                        Column {
+                                            id: avatarModeMenu
+                                            width: parent.width
+                                            visible: false
+                                            spacing: units.gu(0.3)
+                                            Repeater {
+                                                model: [
+                                                    { value: "default", label: "Default", detail: "Show an avatar at the start of each sender's message group." },
+                                                    { value: "all", label: "All", detail: "Show an avatar beside every message." },
+                                                    { value: "none", label: "None", detail: "Hide message avatars." }
+                                                ]
+                                                delegate: Rectangle {
+                                                    width: avatarModeMenu.width
+                                                    height: units.gu(5.2)
+                                                    radius: units.gu(0.7)
+                                                    color: root.chatPreferences &&
+                                                        root.chatPreferences.messageAvatarDisplayMode === modelData.value
+                                                        ? (root.themeManager
+                                                           ? root.themeManager.values["background.surface_raised"] : "#263744")
+                                                        : "transparent"
+                                                    Column {
+                                                        anchors.left: parent.left
+                                                        anchors.right: parent.right
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        anchors.leftMargin: units.gu(1)
+                                                        anchors.rightMargin: units.gu(1)
+                                                        spacing: units.gu(0.1)
+                                                        Text {
+                                                            width: parent.width
+                                                            text: modelData.label
+                                                            color: root.primaryText
+                                                            font.family: root.themeFont
+                                                            font.bold: true
+                                                            font.pixelSize: units.gu(1.55 * root.bodyTextSize / 1.8)
+                                                        }
+                                                        Text {
+                                                            width: parent.width
+                                                            text: modelData.detail
+                                                            color: root.secondaryText
+                                                            font.family: root.themeFont
+                                                            font.pixelSize: units.gu(1.25 * root.bodyTextSize / 1.8)
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: {
+                                                            if (root.chatPreferences)
+                                                                root.chatPreferences.messageAvatarDisplayMode = modelData.value
+                                                            avatarModeMenu.visible = false
+                                                        }
                                                     }
                                                 }
                                             }
