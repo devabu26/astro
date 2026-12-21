@@ -88,66 +88,7 @@ Item {
         return ""
     }
 
-    function registerCoreCallSearchEntries() {
-        // Keep the call-audio settings searchable before their visual page is
-        // instantiated. The wrapper registrations use the same stable IDs.
-        var callEntries = [
-            {
-                id: "calls.audio.echoCancellationEnabled",
-                title: "Echo cancellation",
-                description: "Reduces the sound of other participants coming back through your microphone.",
-                keywords: "audio call microphone processing enhancement echo",
-                category: "Calls",
-                pageKey: "Calls",
-                sectionId: "Audio processing",
-                groupId: "calls.audio-processing",
-                groupTitle: "Audio processing",
-                groupDescription: "Microphone enhancement options used during calls."
-            },
-            {
-                id: "calls.audio.noiseSuppressionEnabled",
-                title: "Noise suppression",
-                description: "Reduces background noise such as fans, traffic and room noise.",
-                keywords: "audio call microphone processing enhancement noise",
-                category: "Calls",
-                pageKey: "Calls",
-                sectionId: "Audio processing",
-                groupId: "calls.audio-processing",
-                groupTitle: "Audio processing",
-                groupDescription: "Microphone enhancement options used during calls."
-            },
-            {
-                id: "calls.audio.highPassFilterEnabled",
-                title: "High-pass filter",
-                description: "Reduces low-frequency rumble, handling noise and microphone vibration.",
-                keywords: "audio call microphone processing enhancement filter",
-                category: "Calls",
-                pageKey: "Calls",
-                sectionId: "Audio processing",
-                groupId: "calls.audio-processing",
-                groupTitle: "Audio processing",
-                groupDescription: "Microphone enhancement options used during calls."
-            },
-            {
-                id: "calls.audio.automaticMicrophoneGainEnabled",
-                title: "Automatic microphone gain",
-                description: "Automatically adjusts microphone sensitivity as your speaking volume changes.",
-                keywords: "audio call microphone processing enhancement gain volume sensitivity",
-                category: "Calls",
-                pageKey: "Calls",
-                sectionId: "Audio processing",
-                groupId: "calls.audio-processing",
-                groupTitle: "Audio processing",
-                groupDescription: "Microphone enhancement options used during calls."
-            }
-        ]
-
-        for (var i = 0; i < callEntries.length; ++i)
-            settingsSearchManager.registerDefinition(callEntries[i], root)
-    }
-
     Component.onCompleted: {
-        registerCoreCallSearchEntries()
         updateSettingsSearch()
         if (wideLayout)
             selectedCategory = "General"
