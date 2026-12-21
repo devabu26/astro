@@ -5,13 +5,9 @@ import "emoji-data.js" as EmojiData
 
 Rectangle {
     id: picker
-
     property string pickerTitle: "React to message"
-
     property string searchText: ""
-
     property string selectedCategory: "all"
-
     property var categories: [
         { key: "recent", icon: "🕘", label: "Recent" },
         { key: "all", icon: "✨", label: "All" },
@@ -28,9 +24,7 @@ Rectangle {
         { key: "symbols", icon: "🔣", label: "Symbols" },
         { key: "flags", icon: "🏳️", label: "Flags" }
     ]
-
     property var emojiList: EmojiData.emojiList
-
     readonly property var recentEmojiList: {
         try {
             var values = JSON.parse(emojiPickerSettings.recentEmojisJson || "[]")
@@ -39,7 +33,6 @@ Rectangle {
             return []
         }
     }
-
     property var themeManager
 
 
