@@ -9,39 +9,50 @@ import Astro.Backend 1.0
 Item {
     id: root
 
-    property var backend
-    property var themeManager
-    property var audioPreferences: null
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    property string roomId: ""
-    property string roomName: ""
-    // Cached room avatar for the other person in a direct call.
-    property string peerAvatarUrl: ""
-    property bool directCall: false
-    // Only one-to-one DMs should automatically end when the other side leaves
-    // or fails to answer. Group DMs remain active for their other participants.
+    // Boolean state
     property bool autoHangup: false
+    property bool directCall: false
+    property bool displayModeMenuVisible: false
     property bool incomingCall: false
     property bool roomEncrypted: false
+    property bool showLocalCamera: true
+
+    // Integer state
+    property int cameraResolutionHeight: 640
+    property int cameraResolutionWidth: 480
+
+    // Real-valued state
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    property real localAudioLevel: 0
+    property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
+
+    // String state
+    property string actionError: ""
+    property string displayMode: "grid"
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    property string pendingOperation: ""
+    property string peerAvatarUrl: ""
+    property string ringbackSource: ""
+    property string roomId: ""
+    property string roomName: ""
+    property string screenShareRoomId: ""
+    property string nativeCameraDeviceId: ""
+    property string nativeCameraRoomId: ""
+
+    // Object, collection and QObject references
+    property var audioPreferences: null
     property var audioState: ({})
-    // Authoritative MatrixRTC membership state shared with the room view.
+    property var backend
+    property var cameraResolutions: []
     property var membershipState: ({})
-    // MatrixRTC membership profiles provide the MXC avatar URI for each user.
     property var memberships: []
     property var participantAvatarCache: ({})
     property var participantAvatarCacheUris: ({})
     property var participantAvatarRequests: ({})
-    // Remote video renderers are created only for tiles inside the visible call stage.
-    property string displayMode: "grid"
-    property bool displayModeMenuVisible: false
-    property bool showLocalCamera: true
-    property var recentSpeakerIdentities: []
-    // Nameplate positions are stored per MatrixRTC participant as normalized
-    // tile coordinates, so each person's label stays independent when the
-    // grid/active-speaker layout changes or delegates are recreated.
     property var participantNameplatePositions: ({})
+    property var recentSpeakerIdentities: []
+    property var themeManager
 
     function participantNameplatePosition(identity) {
         return participantNameplatePositions[String(identity || "")] || ({ x: 0.03, y: 0.84 })
@@ -59,35 +70,23 @@ Item {
         participantNameplatePositions = positions
     }
 
-    property string pendingOperation: ""
-    property string actionError: ""
-
+    // Additional Boolean state
     property bool audioStarted: false
-    property bool membershipJoined: false
-    property bool muted: false
-    property bool pendingMuted: false
-    // LiveKit's local participant audio level, refreshed by the existing RTC poll.
-    property real localAudioLevel: 0
-    property bool localSpeaking: false
-    property bool videoStarted: false
     property bool cameraResolutionMenuVisible: false
-    property bool screenShareAudioGainMenuVisible: false
-    property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
-    property int cameraResolutionWidth: 480
-    property int cameraResolutionHeight: 640
-    property var cameraResolutions: []
-    property bool screenShareStarted: false
-    property string screenShareRoomId: ""
-    property bool screenShareChoiceVisible: false
-    property bool screenShareAudioRequested: false
-    property bool nativeCameraRunning: false
-    property string nativeCameraDeviceId: ""
-    property string nativeCameraRoomId: ""
-    property bool remoteAnswered: false
     property bool connectionTonePlayed: false
     property bool connectionToneRequested: false
-    property string ringbackSource: ""
+    property bool localSpeaking: false
+    property bool membershipJoined: false
+    property bool muted: false
+    property bool nativeCameraRunning: false
+    property bool pendingMuted: false
+    property bool remoteAnswered: false
     property bool ringbackRequested: false
+    property bool screenShareAudioGainMenuVisible: false
+    property bool screenShareAudioRequested: false
+    property bool screenShareChoiceVisible: false
+    property bool screenShareStarted: false
+    property bool videoStarted: false
 
     signal backRequested()
     signal remoteVideoCleared(string identity, string source)
