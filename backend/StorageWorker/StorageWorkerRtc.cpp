@@ -377,7 +377,6 @@ bool mirRgbaFrameToI420(
     }
     return true;
 }
-}
 
 }
 
