@@ -1424,12 +1424,8 @@ function loadRooms(json, finished) {
                                 width: parent.width
                                 height: units.gu(5)
 
-                                spacing: units.gu(0.5)
-
                                 Rectangle {
-                                    width: parent.width -
-                                           units.gu(5.5)
-
+                                    width: parent.width
                                     height: parent.height
 
                                     radius: units.gu(1)
@@ -1443,7 +1439,9 @@ function loadRooms(json, finished) {
                                         anchors {
                                             fill: parent
                                             leftMargin: units.gu(1)
-                                            rightMargin: units.gu(1)
+                                            rightMargin: chatSearchField.displayText.length > 0
+                                                         ? units.gu(5)
+                                                         : units.gu(1)
                                         }
 
                                         color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "white")
@@ -1473,34 +1471,42 @@ function loadRooms(json, finished) {
                                             enabled: false
                                         }
                                     }
-                                }
 
-                                Rectangle {
-                                    width: units.gu(5)
-                                    height: parent.height
+                                    // The clear affordance is part of the search field:
+                                    // it has no separate background, border or button surface.
+                                    Item {
+                                        width: units.gu(4.5)
+                                        anchors {
+                                            right: parent.right
+                                            top: parent.top
+                                            bottom: parent.bottom
+                                        }
 
-                                    radius: units.gu(1)
-                                    color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
-                                    border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
-                                    border.width: root.christmasThemeActive ? units.dp(1.2) : 0
+                                        opacity: chatSearchField.displayText.length > 0 ? 1 : 0
+                                        enabled: chatSearchField.displayText.length > 0
 
-                                    Text {
+                                        Behavior on opacity {
+                                            NumberAnimation {
+                                                duration: 160
+                                                easing.type: Easing.OutCubic
+                                            }
+                                        }
 
-                                        font.family: root.themeFontFamily
-                                        anchors.centerIn: parent
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "×"
+                                            color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
+                                            font.family: root.themeFontFamily
+                                            font.pixelSize: units.gu(3 * root.themeTextScale)
+                                        }
 
-                                        text: "×"
-                                        color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
-
-                                        font.pixelSize: units.gu(3 * root.themeTextScale)
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-
-                                        onClicked: {
-                                            chatSearchField.text = ""
-                                            chatSearchField.forceActiveFocus()
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: parent.enabled
+                                            onClicked: {
+                                                chatSearchField.text = ""
+                                                chatSearchField.forceActiveFocus()
+                                            }
                                         }
                                     }
                                 }
