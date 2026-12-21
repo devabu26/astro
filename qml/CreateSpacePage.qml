@@ -5,35 +5,43 @@ import Ubuntu.Content 1.1
 Item {
     id: root
 
-    property var backend
-    property var themeManager
-    property var availableSpaces: []
-    property bool isRoom: false
+    // Boolean state
+    property bool avatarPickerVisible: false
     property bool creating: false
     property bool isPublic: false
+    property bool isRoom: false
     property bool parentPickerExpanded: false
-    property bool avatarPickerVisible: false
+    property bool statusIsError: false
+
+    // Real-valued state
+    readonly property real textScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    property string avatarUrl: ""
     property string parentSpaceId: ""
     property string parentSpaceName: "No parent Space"
-    property string avatarUrl: ""
     property string statusMessage: ""
-    property bool statusIsError: false
+    readonly property string headingFont: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    // Colour values
+    readonly property color accentColour: themeManager ? themeManager.values["components.accent"] : "#65B9D6"
+    readonly property color borderColour: themeManager ? themeManager.values["components.border"] : "#40566A"
+    readonly property color headerColour: themeManager ? themeManager.values["header.background"] : "#1B2935"
+    readonly property color pageColour: themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
+    readonly property color surfaceColour: themeManager ? themeManager.values["background.surface"] : "#1B2935"
+
+    // Object and collection references
+    property var availableSpaces: []
     property var avatarTransfer: null
+    property var backend
+    property var themeManager
 
     signal backRequested()
     signal spaceCreated(string roomId)
     signal roomCreated(string roomId)
-
-    readonly property color pageColour: themeManager ? themeManager.values["background.page"] : "#101820"
-    readonly property color headerColour: themeManager ? themeManager.values["header.background"] : "#1B2935"
-    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
-    readonly property color accentColour: themeManager ? themeManager.values["components.accent"] : "#65B9D6"
-    readonly property color surfaceColour: themeManager ? themeManager.values["background.surface"] : "#1B2935"
-    readonly property color borderColour: themeManager ? themeManager.values["components.border"] : "#40566A"
-    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string headingFont: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    readonly property real textScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
     function submit() {
         if (creating)
