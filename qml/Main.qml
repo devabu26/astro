@@ -62,9 +62,6 @@ MainView {
     property bool startupRoutingDecided: false
     property bool startupUnlockPending: false
 
-    // Integer state
-    property int christmasThemePromptYear: 0
-
     // Timestamp values
     property double lastEncryptedActivitySyncAt: 0
     property double lastNotificationUrlAt: 0
