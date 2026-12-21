@@ -16,6 +16,11 @@ Item {
 
     // Boolean state
     property bool creatingRoom: false
+    property bool inviteDialogVisible: false
+    property bool inviteInProgress: false
+    property bool moreMenuVisible: false
+    property bool roomsLoading: false
+    property bool sortMenuVisible: false
     property bool initialRoomPopulationComplete: false
     property bool pendingRoomResponseFinished: false
     property bool roomOptionsMenuOpen: false
@@ -44,6 +49,10 @@ Item {
 
     // String state
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property string inviteRoomId: ""
+    property string inviteRoomName: ""
+    property string inviteStatus: ""
+    property string inviteUserId: ""
     property string pendingNotificationEventId: ""
     property string selectedPreview: "Your Matrix client starts here."
     property string storageResult: ""
@@ -111,16 +120,6 @@ Item {
         }
         return result
     }
-
-    property bool roomsLoading: false
-    property bool moreMenuVisible: false
-    property bool sortMenuVisible: false
-    property bool inviteDialogVisible: false
-    property string inviteRoomId: ""
-    property string inviteRoomName: ""
-    property string inviteUserId: ""
-    property string inviteStatus: ""
-    property bool inviteInProgress: false
 
 
     // Keep the room ordering choice across app restarts. Qt.labs.settings
