@@ -7,34 +7,54 @@ import QtGraphicalEffects 1.0
 Item {
     id: root
 
+    // Boolean state
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+    readonly property bool hasOpenEntryMenu: openEntryMenuIndex >= 0
+
+    // Integer state
+    property int navigationRebuildGeneration: 0
+    property int openEntryMenuIndex: -1
+
+    // Real-valued state
+    property real openEntryMenuY: 0
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+    property string filterMode: "all"
+    property string openEntryMenuName: ""
+    property string openEntryMenuRoomId: ""
+    property string searchText: ""
+    property string selectedRoom: ""
+    property string sortMode: "name"
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? themeManager.values["text.heading_font_family"] : themeFontFamily
+
+    // Object and collection references
+    property var backend
+    property var expandedSpaceIds: []
+    property var roomMuteStates: ({})
+    property var roomsModel
+    property var rtcCallStatesByRoom: ({})
+    property var rtcMembershipsByRoom: ({})
+    property var themeManager
+
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: RoomNavigator themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
             "navigation:", root.themeManager ? root.themeManager.values["navigation.background"] : "<no manager>")
     }
-    property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? themeManager.values["text.heading_font_family"] : themeFontFamily
-    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
         return size / 2
     }
 
-    property var roomsModel
-    property var backend
-    property var roomMuteStates: ({})
-
     // One room-options menu may be open at a time. Keeping its delegate
     // index here lets a transparent outside-click target dismiss it without
     // each delegate maintaining an independent popup state.
-    property int openEntryMenuIndex: -1
-    property real openEntryMenuY: 0
-    property string openEntryMenuRoomId: ""
-    property string openEntryMenuName: ""
-    readonly property bool hasOpenEntryMenu: openEntryMenuIndex >= 0
     function closeEntryMenu() {
         root.openEntryMenuIndex = -1
         root.openEntryMenuRoomId = ""
@@ -51,31 +71,6 @@ Item {
         states[String(roomId)] = muted === true
         root.roomMuteStates = states
     }
-
-    Connections {
-        target: root.backend
-        ignoreUnknownSignals: true
-        function onMatrixRoomNotificationsMuteFinished(roomId, muted, error) {
-            if (error === "")
-                root.setRoomMutedLocally(roomId, muted)
-            else
-                console.warn("ASTRO_NOTIFICATIONS: room mute update failed:", error)
-        }
-    }
-    readonly property bool desktopBuild:
-        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
-    property string selectedRoom: ""
-    // Active MatrixRTC memberships indexed by room ID.
-    property var rtcMembershipsByRoom: ({})
-    property var rtcCallStatesByRoom: ({})
-
-    // Navigation controls supplied by ChatPage.
-    property string filterMode: "all"
-    property string sortMode: "name"
-    property string searchText: ""
-
-    property var expandedSpaceIds: []
-    property int navigationRebuildGeneration: 0
 
     signal roomSelected(string roomId, string name, string preview)
     signal roomInviteRequested(string roomId, string name)
