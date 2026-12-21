@@ -6,13 +6,18 @@ Item {
     id: root
 
 
-    property var themeManager
-    property string caller: ""
+    // String state
     property string avatarUrl: ""
-    property string roomId: ""
-    property string eventId: ""
     property string callIntent: "unknown"
+    property string caller: ""
+    property string eventId: ""
+    property string roomId: ""
+
+    // Timestamp state
     property double expiresAtMs: 0
+
+    // Object references
+    property var themeManager
 
     signal acceptRequested(string roomId, string eventId)
     signal declineRequested(string roomId, string eventId)
