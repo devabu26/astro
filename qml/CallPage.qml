@@ -1497,7 +1497,6 @@ Item {
                 anchors.centerIn: parent
                 width: parent.width
                 spacing: units.gu(1)
-                horizontalAlignment: Qt.AlignHCenter
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
