@@ -134,6 +134,26 @@ Item {
                 participantKey(participant) === poppedOutParticipantKey
     }
 
+    function participantGridCount() {
+        var list = participantDisplayList()
+        var count = 0
+        for (var i = 0; i < list.length; ++i) {
+            if (!isParticipantPoppedOut(list[i]))
+                ++count
+        }
+        return count
+    }
+
+    function participantGridIndex(participantIndex) {
+        var list = participantDisplayList()
+        var visibleIndex = 0
+        for (var i = 0; i < participantIndex; ++i) {
+            if (!isParticipantPoppedOut(list[i]))
+                ++visibleIndex
+        }
+        return visibleIndex
+    }
+
     function popOutParticipant(participant) {
         if (!participant)
             return
@@ -1846,15 +1866,16 @@ Item {
                         property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
                         property bool participantSpeaking: localParticipant
                             ? root.localSpeaking : modelData.speaking === true
-                        property int displayedParticipantCount: root.participantDisplayList().length
+                        property int displayedParticipantCount: root.participantGridCount()
+                        property int visibleParticipantIndex: root.participantGridIndex(index)
                         visible: !poppedOut
                         width: poppedOut ? 0 : (activeSpeakerLayout
-                            ? (index === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
+                            ? (visibleParticipantIndex === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
                             : (displayedParticipantCount === 1 ? parent.width
                                : (parent.width - ((parent.width >= units.gu(65) ? 3 : 2) - 1) * parent.spacing) /
                                  (parent.width >= units.gu(65) ? 3 : 2)))
                         height: poppedOut ? 0 : (activeSpeakerLayout
-                                ? (index === 0 ? Math.max(units.gu(22), participantFlickable.height * 0.62)
+                                ? (visibleParticipantIndex === 0 ? Math.max(units.gu(22), participantFlickable.height * 0.62)
                                                : Math.max(units.gu(10), participantFlickable.height * 0.25))
                                 : (displayedParticipantCount === 1
                                    ? participantFlickable.height - 2 * participantGrid.anchors.margins
