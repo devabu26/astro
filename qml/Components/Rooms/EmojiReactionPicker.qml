@@ -6,14 +6,16 @@ import "emoji-data.js" as EmojiData
 Rectangle {
     id: picker
 
+    // String state
+    property string pickerTitle: "React to message"
+    property string searchText: ""
+    property string selectedCategory: "all"
+
+    // Object references
     property var themeManager
 
     signal reactionSelected(string reactionKey)
     signal dismissed()
-
-    property string pickerTitle: "React to message"
-    property string searchText: ""
-    property string selectedCategory: "all"
 
     // Shared across the reaction and composer pickers, and persisted between
     // app launches. Re-selecting an emoji moves it to the front.
