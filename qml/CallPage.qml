@@ -8,116 +8,62 @@ import Astro.Backend 1.0
 
 Item {
     id: root
-
     readonly property bool activeSpeakerAvailable:
         participants.length > 1
-
     property bool audioStarted: false
-
     property bool autoHangup: false
-
     readonly property bool callActive:
         audioState.active === true || audioStarted
-
     property bool cameraResolutionMenuVisible: false
-
     property bool connectionTonePlayed: false
-
     property bool connectionToneRequested: false
-
     property bool directCall: false
-
     property bool displayModeMenuVisible: false
-
     property bool incomingCall: false
-
     property bool localSpeaking: false
-
     property bool membershipJoined: false
-
     property bool muted: false
-
     property bool nativeCameraRunning: false
-
     property bool pendingMuted: false
-
     property bool remoteAnswered: false
-
     property bool ringbackRequested: false
-
     property bool roomEncrypted: false
-
     property bool screenShareAudioGainMenuVisible: false
-
     property bool screenShareAudioRequested: false
-
     property bool screenShareChoiceVisible: false
-
     property bool screenShareStarted: false
-
     property bool showLocalCamera: true
-
     property bool videoStarted: false
-
     property int cameraResolutionHeight: 640
-
     property int cameraResolutionWidth: 480
-
     property real localAudioLevel: 0
-
     property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
-
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-
     property string actionError: ""
-
     property string displayMode: "grid"
-
     property string nativeCameraDeviceId: ""
-
     property string nativeCameraRoomId: ""
-
     property string peerAvatarUrl: ""
-
     property string pendingOperation: ""
-
     property string ringbackSource: ""
-
     property string roomId: ""
-
     property string roomName: ""
-
     property string screenShareRoomId: ""
-
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-
     property var audioPreferences: null
-
     property var audioState: ({})
-
     property var backend
-
     property var cameraResolutions: []
-
     property var memberships: []
-
     property var membershipState: ({})
-
     property var participantAvatarCache: ({})
-
     property var participantAvatarCacheUris: ({})
-
     property var participantAvatarRequests: ({})
-
     property var participantNameplatePositions: ({})
-
     readonly property var participants:
         audioState.participants || []
-
     property var recentSpeakerIdentities: []
-
     property var themeManager
 
 
