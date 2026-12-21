@@ -32,6 +32,11 @@ Item {
     // Object and collection references
     property var audioPreferences
     property var backend
+    property var generalPreferences
+    property var loginAnimationPreferences
+    property var mediaPreferences
+    property var notificationPreferences
+    property var themeManager
     property var categories: [
 
         { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
