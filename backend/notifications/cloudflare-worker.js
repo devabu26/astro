@@ -805,6 +805,42 @@ function registrationId(userId, deviceId) {
     return registrationPrefix(userId) + encodeURIComponent(deviceId);
 }
 
+async function pushTokenLookupKey(pushToken) {
+    const digest = await crypto.subtle.digest(
+        "SHA-256", new TextEncoder().encode(pushToken)
+    );
+    const hex = Array.from(new Uint8Array(digest),
+        (byte) => byte.toString(16).padStart(2, "0")).join("");
+    return "call-push-token:" + hex;
+}
+
+// Resolve a standard Matrix push-gateway device to the authenticated Astro
+// registration created by /v1/call/register. The raw push token is never used
+// as a KV key; the mapping is encrypted and expires with the registration.
+async function resolveRegisteredPushDevice(env, pushToken) {
+    if (typeof pushToken !== "string" || !pushToken) return null;
+    const key = await pushTokenLookupKey(pushToken);
+    const ciphertext = await env.ASTRO_PUSH_DEDUP.get(key);
+    if (!ciphertext) return null;
+    try {
+        const mapping = await decryptRegistration(env, ciphertext);
+        if (typeof mapping.registration_id !== "string"
+            || typeof mapping.user_id !== "string"
+            || typeof mapping.device_id !== "string"
+            || mapping.push_token !== pushToken
+            || mapping.app_id !== ASTRO_APP_ID) return null;
+        return mapping;
+    } catch (_) {
+        await env.ASTRO_PUSH_DEDUP.delete(key);
+        return null;
+    }
+}
+
+function roomAvatarKey(registrationId, roomId) {
+    return "room-avatar:" + encodeURIComponent(registrationId)
+        + ":" + encodeURIComponent(roomId);
+}
+
 async function verifyRingEvent(session, body) {
     const roomId = body.room_id;
     const eventId = body.event_id;
@@ -953,13 +989,35 @@ async function registerCallDevice(request, env, body) {
     await env.ASTRO_PUSH_DEDUP.put(id, encrypted, {
         expirationTtl: CALL_REGISTRATION_TTL_SECONDS
     });
+    const pushLookup = await encryptRegistration(env, {
+        registration_id: id,
+        user_id: session.userId,
+        device_id: session.deviceId,
+        push_token: body.push_token,
+        app_id: ASTRO_APP_ID
+    });
+    await env.ASTRO_PUSH_DEDUP.put(await pushTokenLookupKey(body.push_token), pushLookup, {
+        expirationTtl: CALL_REGISTRATION_TTL_SECONDS
+    });
     return jsonResponse({ registered: true });
 }
 
 async function unregisterCallDevice(request, env, body) {
     const session = await authenticatedMatrixSession(request, body);
     if (!session) return jsonResponse({ error: "Authentication failed" }, 401);
-    await env.ASTRO_PUSH_DEDUP.delete(registrationId(session.userId, session.deviceId));
+    const id = registrationId(session.userId, session.deviceId);
+    const ciphertext = await env.ASTRO_PUSH_DEDUP.get(id);
+    if (ciphertext) {
+        try {
+            const registration = await decryptRegistration(env, ciphertext);
+            if (typeof registration.push_token === "string") {
+                await env.ASTRO_PUSH_DEDUP.delete(
+                    await pushTokenLookupKey(registration.push_token)
+                );
+            }
+        } catch (_) {}
+    }
+    await env.ASTRO_PUSH_DEDUP.delete(id);
     return jsonResponse({ unregistered: true });
 }
 
@@ -1334,6 +1392,17 @@ export default {
                     "sender_room"
                 );
                 const data = buildPushData(notification, isCall, call, rtcCall, privacyLevel, callerAvatar);
+                // Resolve this pushkey to the device authenticated during
+                // registration. This is the device-scoped namespace used by
+                // room-avatar synchronisation and delivery lookup.
+                const registeredDevice = await resolveRegisteredPushDevice(env, device.pushkey);
+                if (registeredDevice && !isCall && !rtcCall && privacyLevel !== "private") {
+                    const avatarKey = roomAvatarKey(registeredDevice.registration_id, roomId);
+                    const roomAvatar = await env.ASTRO_PUSH_DEDUP.get(avatarKey);
+                    if (roomAvatar) {
+                        data.image = roomAvatar;
+                    }
+                }
                 // Membership state is periodically renewed with a new event
                 // ID. Deduplicate by stable room/sender/device identity so
                 // renewals update the call card without repeatedly popping it.
