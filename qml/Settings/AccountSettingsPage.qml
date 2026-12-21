@@ -5,19 +5,23 @@ import Lomiri.Content 1.1
 Item {
     id: root
 
-    property var backend
-    property var themeManager
+    // Boolean state
+    property bool profileActionBusy: false
+    property bool profileLoading: false
 
-    property string matrixUserId: ""
-    property string matrixDisplayName: ""
-    property string matrixAvatarUri: ""
-    property string matrixAvatarData: ""
+    // String state
     property string displayNameDraft: ""
+    property string matrixAvatarData: ""
+    property string matrixAvatarUri: ""
+    property string matrixDisplayName: ""
+    property string matrixUserId: ""
     property string profileError: ""
     property string profileStatus: ""
-    property bool profileLoading: false
-    property bool profileActionBusy: false
+
+    // Object references
     property var activeProfileTransfer: null
+    property var backend
+    property var themeManager
 
     function refreshAccountProfile() {
         if (!root.backend)
