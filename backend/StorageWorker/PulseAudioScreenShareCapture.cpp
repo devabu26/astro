@@ -20,7 +20,7 @@ struct PulseAudioScreenShareCapture::Impl
     static constexpr int kSamplesPerFrame = 480 * 2;
     static constexpr int kFrameBytes = kSamplesPerFrame * int(sizeof(int16_t));
     static constexpr int kMaxBufferedBytes = kFrameBytes * 12;
-    static constexpr int kMaxStreamSyncWaitMs = 12;
+    static constexpr int kMaxBufferedStreamAgeMs = 30;
 
     struct Stream
     {
@@ -129,15 +129,14 @@ struct PulseAudioScreenShareCapture::Impl
             }
             pa_stream_drop(stream);
 
-            if (!state->readyTimer.isValid() &&
-                state->bytes.size() >= kFrameBytes)
+            if (!state->readyTimer.isValid() && !state->bytes.isEmpty())
                 state->readyTimer.start();
 
             if (state->bytes.size() > kMaxBufferedBytes) {
                 int excess = state->bytes.size() - kMaxBufferedBytes;
                 excess = (excess + 3) & ~3;
                 state->bytes.remove(0, excess);
-                if (state->bytes.size() >= kFrameBytes)
+                if (!state->bytes.isEmpty())
                     state->readyTimer.restart();
                 else
                     state->readyTimer.invalidate();
@@ -386,10 +385,12 @@ struct PulseAudioScreenShareCapture::Impl
             return QByteArray();
         }
 
-        // Streams on the same sink share a clock. Give late streams a
-        // short alignment grace period, but do not let one stall the sink.
-        // After the deadline, omit the late stream for this interval and drop
-        // its incomplete fragment so stale samples cannot leak into the next.
+        // Mix each stream's next 10 ms chunk independently. PulseAudio
+        // callbacks for streams on the same sink can still arrive at slightly
+        // different times; waiting for every stream here would turn one late
+        // callback into a gap in the entire outgoing audio track. Bound each
+        // stream's own backlog instead, dropping only chunks that have become
+        // too old to mix sensibly with the current interval.
         std::map<uint32_t, std::vector<Stream *>> sinkGroups;
         for (auto &entry : streams) {
             Stream &stream = *entry.second;
@@ -400,28 +401,28 @@ struct PulseAudioScreenShareCapture::Impl
         int32_t mixed[kSamplesPerFrame] = {};
         bool haveSamples = false;
         for (auto &group : sinkGroups) {
-            bool anyReady = false;
-            bool allReady = !group.second.empty();
-            qint64 oldestReadyAgeMs = 0;
-            for (const Stream *stream : group.second) {
-                const bool ready = stream->bytes.size() >= kFrameBytes;
-                anyReady = anyReady || ready;
-                allReady = allReady && ready;
-                if (ready && stream->readyTimer.isValid())
-                    oldestReadyAgeMs = qMax(oldestReadyAgeMs,
-                                            stream->readyTimer.elapsed());
-            }
-            if (!anyReady)
-                continue;
-            if (!allReady && oldestReadyAgeMs < kMaxStreamSyncWaitMs)
-                continue;
-
             for (Stream *stream : group.second) {
                 if (stream->bytes.size() < kFrameBytes) {
-                    stream->bytes.clear();
-                    stream->readyTimer.invalidate();
+                    if (stream->readyTimer.isValid() &&
+                        stream->readyTimer.elapsed() > kMaxBufferedStreamAgeMs) {
+                        stream->bytes.clear();
+                        stream->readyTimer.invalidate();
+                    }
                     continue;
                 }
+
+                if (stream->readyTimer.isValid() &&
+                    stream->readyTimer.elapsed() > kMaxBufferedStreamAgeMs) {
+                    // Discard one stale chunk; do not let old audio from a
+                    // delayed stream be mixed into a much newer interval.
+                    stream->bytes.remove(0, kFrameBytes);
+                    if (!stream->bytes.isEmpty())
+                        stream->readyTimer.restart();
+                    else
+                        stream->readyTimer.invalidate();
+                    continue;
+                }
+
                 haveSamples = true;
                 const auto *samples = reinterpret_cast<const int16_t *>(
                     stream->bytes.constData()
@@ -429,13 +430,12 @@ struct PulseAudioScreenShareCapture::Impl
                 for (int i = 0; i < kSamplesPerFrame; ++i)
                     mixed[i] += samples[i];
                 stream->bytes.remove(0, kFrameBytes);
-                if (stream->bytes.size() >= kFrameBytes)
+                if (!stream->bytes.isEmpty())
                     stream->readyTimer.restart();
                 else
                     stream->readyTimer.invalidate();
             }
         }
-
         if (!haveSamples) {
             pa_threaded_mainloop_unlock(mainloop);
             return QByteArray();
