@@ -1723,9 +1723,19 @@ Item {
         // Main call stage
         Rectangle {
             width: parent.width
-            height: parent.height -
+            // Give the participant stage the controls' space when the
+            // control tray is hidden, so video can use the full area below
+            // the call header.
+            height: Math.max(0, parent.height -
                     units.gu(8) -
-                    units.gu(19)
+                    (root.callControlsVisible ? units.gu(19) : 0))
+
+            Behavior on height {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.InOutQuad
+                }
+            }
             color: (root.themeManager ? root.themeManager.values["call.video_surface"] : "#101820")
 
             Column {
@@ -2291,12 +2301,18 @@ Item {
             id: callControlsPanel
             z: 100
             width: parent.width
-            height: units.gu(19)
-            // Keep the full-width call surface in place when the
-            // controls fade, so the space behind the hidden buttons remains
-            // covered by the panel background.
+            // Collapse the tray with its controls. The participant stage
+            // above expands into this space while the tray is hidden.
+            height: root.callControlsVisible ? units.gu(19) : 0
             opacity: 1
-            enabled: true
+            enabled: root.callControlsVisible
+
+            Behavior on height {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.InOutQuad
+                }
+            }
             color: (root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530")
 
             Column {
@@ -2666,15 +2682,27 @@ Item {
             }
         }
     }
-    // Any interaction in the call reveals the controls and postpones hiding.
-    // This layer sits below the controls and menus and lets the original
-    // MouseArea handlers receive the same tap.
+    // Tapping the participant stage toggles the controls. Taps on the
+    // control tray itself are left to the tray's own buttons.
     MouseArea {
         anchors.fill: parent
         z: 101
         propagateComposedEvents: true
         onPressed: {
-            root.revealCallControls()
+            var trayPoint = callControlsPanel.mapFromItem(root, mouse.x, mouse.y)
+            var insideTray = trayPoint.x >= 0 && trayPoint.y >= 0 &&
+                    trayPoint.x < callControlsPanel.width &&
+                    trayPoint.y < callControlsPanel.height
+
+            if (!insideTray) {
+                if (root.callControlsVisible &&
+                        root.callControlsMayAutoHide()) {
+                    callControlsHideTimer.stop()
+                    root.callControlsVisible = false
+                } else {
+                    root.revealCallControls()
+                }
+            }
             mouse.accepted = false
         }
     }
