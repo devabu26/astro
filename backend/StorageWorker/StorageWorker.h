@@ -25,6 +25,9 @@
 #include <cstdint>
 
 class RtcCameraVideoSurface;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+class PulseAudioScreenShareCapture;
+#endif
 class QVideoFrame;
 class QImage;
 class QOpenGLContext;
@@ -663,9 +666,10 @@ private:
     QByteArray m_rtcRemoteAudioReferencePending;
     bool m_loggedFirstRemoteRtcAudioFrame = false;
 
-    QAudioInput *m_rtcScreenShareAudioInput = nullptr;
-    QIODevice *m_rtcScreenShareAudioDevice = nullptr;
-    int m_rtcScreenShareAudioChannels = 2;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    std::unique_ptr<PulseAudioScreenShareCapture> m_rtcScreenShareAudioCapture;
+    QTimer *m_rtcScreenShareAudioTimer = nullptr;
+#endif
     QByteArray m_rtcScreenShareAudioBuffer;
     QString m_rtcScreenShareAudioRoomId;
     QElapsedTimer m_rtcScreenShareAudioDiagnosticsTimer;
