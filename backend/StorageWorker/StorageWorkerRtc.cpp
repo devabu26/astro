@@ -3152,6 +3152,11 @@ void StorageWorker::startRtcScreenShare(
 
     m_rtcScreenShareHelper = new QProcess(this);
     m_rtcScreenShareHelper->setProcessChannelMode(QProcess::SeparateChannels);
+    // Bound Qt's unread stdout storage to roughly two maximum-size capture
+    // frames. The parser below drains complete frames and keeps only the
+    // newest one, so a delayed worker cannot accumulate an unbounded backlog.
+    // Backpressure is confined to the helper pipe rather than heap growth.
+    m_rtcScreenShareHelper->setReadBufferSize(8 * 1024 * 1024);
     connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardOutput,
             this, &StorageWorker::captureRtcScreenShareFrame);
     connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardError,
