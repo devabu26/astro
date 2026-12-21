@@ -319,7 +319,18 @@ Flickable {
             wrapMode: Text.WordWrap
         }
 
-        Repeater {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.privacy"
+            title: "Notification privacy"
+            description: "Choose how much information Astro includes in message notifications and previews."
+            keywords: "privacy message notification preview lock screen sender room contents"
+            category: "Notifications"
+            pageKey: "Notifications"
+            sectionId: "Notification privacy"
+            Repeater {
             model: root.privacyOptions
 
             delegate: Rectangle {
@@ -385,6 +396,8 @@ Flickable {
                           root.backend.setPushPrivacyLevel(modelData.value)
                     }
                 }
+            }
+        
             }
         }
 
