@@ -2651,7 +2651,7 @@ Item {
     // MouseArea handlers receive the same tap.
     MouseArea {
         anchors.fill: parent
-        z: 90
+        z: 101
         propagateComposedEvents: true
         onPressed: {
             root.revealCallControls()
