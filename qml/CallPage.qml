@@ -33,10 +33,13 @@ Item {
     property bool screenShareChoiceVisible: false
     property bool screenShareStarted: false
     property bool showLocalCamera: true
+    property bool poppedOutParticipantIsLocal: false
     property bool videoStarted: false
     property int cameraResolutionHeight: 640
     property int cameraResolutionWidth: 480
     property real localAudioLevel: 0
+    property real poppedOutParticipantX: 0
+    property real poppedOutParticipantY: 0
     property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     property string actionError: ""
@@ -45,6 +48,9 @@ Item {
     property string nativeCameraRoomId: ""
     property string peerAvatarUrl: ""
     property string pendingOperation: ""
+    property string poppedOutParticipantIdentity: ""
+    property string poppedOutParticipantKey: ""
+    property string poppedOutParticipantName: ""
     property string ringbackSource: ""
     property string roomId: ""
     property string roomName: ""
@@ -90,25 +96,62 @@ Item {
     // participants to arrange. A single participant always uses the normal
     // full-stage grid tile.
     function participantDisplayList() {
-        var source = participants || []
+        var remoteParticipants = participants || []
+        var localTile = videoStarted && showLocalCamera
+                ? { identity: "", name: "You", isLocal: true,
+                    speaking: localSpeaking, microphoneAvailable: true,
+                    microphoneMuted: muted }
+                : null
         if (displayMode !== "activeSpeaker")
-            return source
+            return localTile ? [localTile].concat(remoteParticipants) : remoteParticipants
+
         var ordered = []
         var seen = ({})
         for (var h = 0; h < recentSpeakerIdentities.length; ++h) {
             var identity = String(recentSpeakerIdentities[h] || "")
-            for (var p = 0; p < source.length; ++p) {
-                if (String(source[p].identity || "") === identity && !seen[identity]) {
-                    ordered.push(source[p]); seen[identity] = true; break
+            for (var p = 0; p < remoteParticipants.length; ++p) {
+                if (String(remoteParticipants[p].identity || "") === identity && !seen[identity]) {
+                    ordered.push(remoteParticipants[p]); seen[identity] = true; break
                 }
             }
             if (ordered.length >= 4) break
         }
-        for (var i = 0; i < source.length && ordered.length < 4; ++i) {
-            var fallbackIdentity = String(source[i].identity || "")
-            if (!seen[fallbackIdentity]) { ordered.push(source[i]); seen[fallbackIdentity] = true }
+        for (var i = 0; i < remoteParticipants.length && ordered.length < 4; ++i) {
+            var fallbackIdentity = String(remoteParticipants[i].identity || "")
+            if (!seen[fallbackIdentity]) { ordered.push(remoteParticipants[i]); seen[fallbackIdentity] = true }
         }
+        if (localTile)
+            ordered.push(localTile)
         return ordered
+    }
+
+    function participantKey(participant) {
+        return participant && participant.isLocal === true
+                ? "__local_camera__" : String(participant && participant.identity || "")
+    }
+
+    function isParticipantPoppedOut(participant) {
+        return poppedOutParticipantKey.length > 0 &&
+                participantKey(participant) === poppedOutParticipantKey
+    }
+
+    function popOutParticipant(participant) {
+        if (!participant)
+            return
+        poppedOutParticipantKey = participantKey(participant)
+        poppedOutParticipantIdentity = String(participant.identity || "")
+        poppedOutParticipantIsLocal = participant.isLocal === true
+        poppedOutParticipantName = participant.isLocal === true
+                ? "You" : participantDisplayName(participant.identity, participant.name)
+        poppedOutParticipantX = Math.max(units.gu(2), width - units.gu(22))
+        poppedOutParticipantY = units.gu(10)
+    }
+
+    function restorePoppedOutParticipant() {
+        poppedOutParticipantKey = ""
+        poppedOutParticipantIdentity = ""
+        poppedOutParticipantIsLocal = false
+        poppedOutParticipantName = ""
     }
 
     function recordRecentSpeakers() {
@@ -1312,135 +1355,86 @@ Item {
         }
     }
 
-    // Keep the draggable preview container visible as soon as video is
-    // enabled. The background/border remains visible even while the camera
-    // QObject is being created or if Qt has not delivered its first frame.
+    // Any participant tile can be popped out into this movable overlay.
+    // Its original grid tile is temporarily removed, avoiding duplicate
+    // subscriptions/renderers for the same participant stream.
     Item {
-        id: localCameraPreview
+        id: poppedOutVideo
         z: 50
-        x: parent.width - width - units.gu(2)
-        y: units.gu(10)
+        x: root.poppedOutParticipantX
+        y: root.poppedOutParticipantY
         width: units.gu(20)
         height: width * 4 / 3
-        visible: root.videoStarted && root.showLocalCamera
+        visible: root.poppedOutParticipantKey.length > 0 &&
+                 (root.poppedOutParticipantIsLocal
+                  ? root.videoStarted
+                  : root.participants.some(function(p) {
+                        return String(p.identity || "") === root.poppedOutParticipantIdentity
+                    }))
 
         Rectangle {
             anchors.fill: parent
-            color: (root.themeManager ? root.themeManager.values["call.surface"] : "#182630")
+            color: root.themeColor("call.surface", "#182630")
             border.width: units.gu(0.25)
-            border.color: (root.themeManager ? root.themeManager.values["call.border"] : "#8DA5B5")
+            border.color: root.themeColor("call.border", "#8DA5B5")
             radius: units.gu(0.8)
         }
 
-        // Render the local camera stream in the existing draggable preview.
-        // Keep this item here (rather than creating a second preview container)
-        // so the established geometry, drag handling and unique IDs are reused.
         RtcVideoItem {
-            id: localCameraPreviewVideo
+            id: poppedOutVideoRenderer
             anchors.fill: parent
             backend: root.backend
             roomId: root.roomId
-            identity: ""
+            identity: root.poppedOutParticipantIdentity
             source: "camera"
             visible: true
         }
 
-        // Drag and flick the local camera preview within the call page.
         MouseArea {
-            id: localCameraPreviewDrag
+            id: poppedOutVideoDrag
             anchors.fill: parent
-            drag.target: localCameraPreview
+            anchors.bottomMargin: units.gu(4)
+            drag.target: poppedOutVideo
             drag.axis: Drag.XAndYAxis
             drag.minimumX: 0
-            drag.maximumX: Math.max(0, root.width - localCameraPreview.width)
+            drag.maximumX: Math.max(0, root.width - poppedOutVideo.width)
             drag.minimumY: 0
-            drag.maximumY: Math.max(0, root.height - localCameraPreview.height)
+            drag.maximumY: Math.max(0, root.height - poppedOutVideo.height)
+        }
 
-            property real lastPointerX: 0
-            property real lastPointerY: 0
-            property real velocityX: 0
-            property real velocityY: 0
-            property double lastSampleTime: 0
-            property real flickTargetX: localCameraPreview.x
-            property real flickTargetY: localCameraPreview.y
-
-            onPressed: {
-                previewFlick.stop()
-                var point = mapToItem(root, mouse.x, mouse.y)
-                lastPointerX = point.x
-                lastPointerY = point.y
-                lastSampleTime = Date.now()
-                velocityX = 0
-                velocityY = 0
+        Rectangle {
+            z: 2
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: units.gu(4)
+            color: "#B8172530"
+            radius: units.gu(0.7)
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: units.gu(1)
+                anchors.right: restorePoppedOutButton.left
+                anchors.rightMargin: units.gu(1)
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.poppedOutParticipantName
+                color: "white"
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                elide: Text.ElideRight
             }
-
-            onPositionChanged: {
-                if (!pressed)
-                    return
-
-                var point = mapToItem(root, mouse.x, mouse.y)
-                var now = Date.now()
-                var elapsed = now - lastSampleTime
-
-                if (elapsed > 0) {
-                    var sampleX = (point.x - lastPointerX) / elapsed
-                    var sampleY = (point.y - lastPointerY) / elapsed
-
-                    // Smooth noisy touch samples while retaining the flick.
-                    velocityX = velocityX * 0.55 + sampleX * 0.45
-                    velocityY = velocityY * 0.55 + sampleY * 0.45
-                }
-
-                lastPointerX = point.x
-                lastPointerY = point.y
-                lastSampleTime = now
-            }
-
-            onReleased: {
-                var maxVelocity = 2.4
-                var vx = Math.max(-maxVelocity,
-                                  Math.min(maxVelocity, velocityX))
-                var vy = Math.max(-maxVelocity,
-                                  Math.min(maxVelocity, velocityY))
-                var projection = 190
-
-                flickTargetX = Math.max(
-                    0,
-                    Math.min(root.width - localCameraPreview.width,
-                             localCameraPreview.x + vx * projection)
-                )
-                flickTargetY = Math.max(
-                    0,
-                    Math.min(root.height - localCameraPreview.height,
-                             localCameraPreview.y + vy * projection)
-                )
-
-                var distance = Math.sqrt(
-                    Math.pow(flickTargetX - localCameraPreview.x, 2) +
-                    Math.pow(flickTargetY - localCameraPreview.y, 2)
-                )
-
-                if (distance > units.gu(1))
-                    previewFlick.start()
-            }
-
-            ParallelAnimation {
-                id: previewFlick
-
-                NumberAnimation {
-                    target: localCameraPreview
-                    property: "x"
-                    to: localCameraPreviewDrag.flickTargetX
-                    duration: 420
-                    easing.type: Easing.OutCubic
-                }
-
-                NumberAnimation {
-                    target: localCameraPreview
-                    property: "y"
-                    to: localCameraPreviewDrag.flickTargetY
-                    duration: 420
-                    easing.type: Easing.OutCubic
+            Rectangle {
+                id: restorePoppedOutButton
+                anchors.right: parent.right
+                anchors.rightMargin: units.gu(0.5)
+                anchors.verticalCenter: parent.verticalCenter
+                width: units.gu(3)
+                height: units.gu(3)
+                radius: units.gu(0.5)
+                color: root.themeColor("call.control_idle", "#40596D")
+                Text { anchors.centerIn: parent; text: "×"; color: "white"; font.pixelSize: units.gu(2.2) }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.restorePoppedOutParticipant()
                 }
             }
         }
@@ -1769,25 +1763,28 @@ Item {
                     delegate: Rectangle {
                         id: participantTile
                         property string participantIdentity: String(modelData.identity || "")
+                        property bool localParticipant: modelData.isLocal === true
+                        property bool poppedOut: root.isParticipantPoppedOut(modelData)
                         property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
-                        width: activeSpeakerLayout
+                        property int displayedParticipantCount: root.participantDisplayList().length
+                        visible: !poppedOut
+                        width: poppedOut ? 0 : (activeSpeakerLayout
                             ? (index === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
-                            : (root.participants.length === 1 ? parent.width
+                            : (displayedParticipantCount === 1 ? parent.width
                                : (parent.width - ((parent.width >= units.gu(65) ? 3 : 2) - 1) * parent.spacing) /
-                                 (parent.width >= units.gu(65) ? 3 : 2))
-                        height: activeSpeakerLayout
+                                 (parent.width >= units.gu(65) ? 3 : 2)))
+                        height: poppedOut ? 0 : (activeSpeakerLayout
                                 ? (index === 0 ? Math.max(units.gu(22), participantFlickable.height * 0.62)
                                                : Math.max(units.gu(10), participantFlickable.height * 0.25))
-                                : (root.participants.length === 1
+                                : (displayedParticipantCount === 1
                                    ? participantFlickable.height - 2 * participantGrid.anchors.margins
-                                   : Math.max(units.gu(14), Math.min(participantFlickable.height * 0.48, width * 0.72)))
-                        radius: root.participants.length === 1
-                                ? 0 : units.gu(1)
+                                   : Math.max(units.gu(14), Math.min(participantFlickable.height * 0.48, width * 0.72))))
+                        radius: displayedParticipantCount === 1 ? 0 : units.gu(1)
                         clip: true
                         color: modelData.speaking === true
                             ? root.themeColor("call.action_joined", "#294C43")
                             : root.themeColor("call.surface_alt", "#263B4A")
-                        border.width: root.participants.length === 1
+                        border.width: displayedParticipantCount === 1
                                     ? 0
                                     : (modelData.speaking === true
                                         ? units.gu(0.2) : 0)
@@ -1800,7 +1797,7 @@ Item {
                             anchors.fill: parent
                             // Activate only while this tile intersects the viewport.
                             // The renderer is destroyed when scrolled well out of view.
-                            active: root.callActive &&
+                            active: root.callActive && !participantTile.poppedOut &&
                                     parent.y + parent.height > participantFlickable.contentY &&
                                     parent.y < participantFlickable.contentY + participantFlickable.height
                             visible: status === Loader.Ready
@@ -1809,7 +1806,7 @@ Item {
                                     anchors.fill: parent
                                     backend: root.backend
                                     roomId: root.roomId
-                                    identity: modelData.identity
+                                    identity: modelData.identity || ""
                                     source: "camera"
                                     visible: true
                                 }
@@ -1861,7 +1858,7 @@ Item {
                             visible: !remoteVideoLoader.item ||
                                      remoteVideoLoader.item.hasFrame !== true
 
-                            property real avatarSize: root.participants.length === 1
+                            property real avatarSize: participantTile.displayedParticipantCount === 1
                                 ? Math.min(Math.min(parent.width, parent.height) * 0.44,
                                            units.gu(32))
                                 : units.gu(8)
@@ -1940,6 +1937,28 @@ Item {
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                                 }
+                            }
+                        }
+
+                        Rectangle {
+                            id: popOutParticipantButton
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: units.gu(0.7)
+                            z: 30
+                            width: units.gu(3.6)
+                            height: width
+                            radius: units.gu(0.7)
+                            color: "#B8172530"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "↗"
+                                color: "white"
+                                font.pixelSize: units.gu(1.9)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: root.popOutParticipant(modelData)
                             }
                         }
 
@@ -2534,25 +2553,13 @@ Item {
                     MouseArea { anchors.fill: parent; onClicked: { root.displayMode = modelData.value; root.displayModeMenuVisible = false; root.recordRecentSpeakers() } }
                 }
             }
-            Rectangle {
+            Text {
                 width: parent.width
-                height: units.gu(5)
-                radius: units.gu(0.6)
-                color: root.themeColor("call.surface_alt", "#263B4A")
-                Row {
-                    anchors.fill: parent
-                    anchors.leftMargin: units.gu(1)
-                    anchors.rightMargin: units.gu(1)
-                    spacing: units.gu(1)
-                    Text { width: parent.width - units.gu(5); anchors.verticalCenter: parent.verticalCenter; text: "Show local camera"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.3 * root.themeTextScale) }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: units.gu(3.5); height: units.gu(2); radius: units.gu(1)
-                        color: root.showLocalCamera ? root.themeColor("call.action_success", "#315D48") : root.themeColor("call.control_idle", "#40596D")
-                        Rectangle { width: units.gu(1.5); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; x: root.showLocalCamera ? parent.width - width - units.gu(0.25) : units.gu(0.25); color: "white" }
-                    }
-                }
-                MouseArea { anchors.fill: parent; onClicked: root.showLocalCamera = !root.showLocalCamera }
+                text: "Your camera appears as a regular tile. Use ↗ on any tile to pop it out."
+                color: root.themeColor("text.secondary", "#B8C8D4")
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(1.2 * root.themeTextScale)
+                wrapMode: Text.WordWrap
             }
         }
     }
