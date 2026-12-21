@@ -9,244 +9,127 @@ import "BuildInfo.js" as BuildInfo
 
 Item {
     id: root
-
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
-
     property bool attachmentBatchActive: false
-
     property bool attachmentPickerOpen: false
-
     property bool composerEmojiPickerVisible: false
-
     property bool composerGifPickerVisible: false
-
     property bool conversationActive: true
-
     property bool deleteConfirmationVisible: false
-
     property bool deleteRequestInFlight: false
-
     readonly property bool desktopBuild:
         BuildInfo.isDesktop
-
     property bool followLatestMessages: true
-
     property bool fullscreenControlsVisible: true
-
     readonly property bool fullscreenVideoActive:
         fullscreenVideoOutput !== null
-
     readonly property bool gifSupportEnabled:
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
-
     property bool hasMoreHistory: true
-
     readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
-
     property bool isAtBottom: true
-
     property bool isEncrypted: false
-
     property bool isLoadingInitial: roomId !== ""
-
     property bool isLoadingOlder: false
-
     property bool leaveConfirmationVisible: false
-
     property bool leavingRoom: false
-
     property bool olderPaginationConsumedThisGesture: false
-
     property bool pendingInitialScroll: false
-
     property bool reactionPickerVisible: false
-
     property bool readReceiptSent: false
-
     property bool roomMenuVisible: false
-
     property bool roomSearchOlderRequestPending: false
-
     property bool roomSearchScanning: false
-
     property bool roomSearchSessionActive: false
-
     property bool roomSearchVisible: false
-
     property bool sendReadReceiptsEnabled: true
-
     property bool timelineAnchorRestorePending: false
-
     property bool userScrolledTowardHistory: false
-
     property bool wideLayout: false
-
     property int attachmentCompletedCount: 0
-
     property int attachmentPendingCount: 0
-
     property int attachmentRequestSerial: 0
-
     property int attachmentSuccessfulCount: 0
-
     property int pendingInitialScrollSerial: 0
-
     property int receiptPresentationRevision: 0
-
     property int roomSearchCurrentIndex: -1
-
     property int roomSearchPendingRowIndex: 0
-
     property int roomSearchResultCount: 0
-
     property int targetPaginationStartCount: -1
-
     property int targetRequestSerial: 0
-
     property int timelineAnchorRestoreSerial: 0
-
     property int userScrollSerial: 0
-
     property real previousMessageContentHeight: 0
-
     property real previousObservedContentY: 0
-
     property real reactionPickerX: 0
-
     property real reactionPickerY: 0
-
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-
     property string activeVideoKey: ""
-
     property string attachmentBatchRoomId: ""
-
     property string attachmentCaption: ""
-
     property string attachmentLastError: ""
-
     property string avatarFallbackColour: root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"
-
     readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
-
     property string avatarUrl: ""
-
     property string composerContextEventId: ""
-
     property string openMessageActionsId: ""
-
     property string pendingDeleteBody: ""
-
     property string pendingDeleteEventId: ""
-
     property string pendingDeleteRoomId: ""
-
     property string pendingGifAttribution: ""
-
     property string pendingGifDownloadKey: ""
-
     property string pendingGifRoomId: ""
-
     property string pendingGifTitle: ""
-
     property string pendingSharedVideoKey: ""
-
     property string pendingSharedVideoUrl: ""
-
     property string pendingTargetEventId: ""
-
     property string reactionPickerEventId: ""
-
     property string roomId: ""
-
     property string roomLeaveError: ""
-
     property string roomName: "Welcome to Astro"
-
     property string roomSearchNavigatedEventId: ""
-
     property string roomSearchPendingNeedle: ""
-
     property string roomSearchQuery: ""
-
     property string roomSearchStatus: ""
-
     property string selectedMessageEventId: ""
-
     property string targetEventId: ""
-
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-
     property string timelineLoadError: ""
-
     property string timelineRoomId: ""
-
     property string typingRoomId: ""
-
     property var activeAttachmentTransfer: null
     property var backend
-
     property var activeMessageBubble: null
-
     property var activeVideoOutputHost: null
-
     property var activeVideoOwner: null
-
     property var attachmentRequests: ({})
-
     property var fullscreenVideoDownloadItem: null
-
     property var fullscreenVideoOriginalParent: null
-
     property var fullscreenVideoOutput: null
-
     property var fullscreenVideoPlayer: null
-
     property var pendingOlderTimelineRequestId: null
-
     property var pendingSharedVideoHost: null
-
     property var pendingSharedVideoOwner: null
-
     property var roomMembers: []
-
     property var roomSearchHistoryCache: []
-
     property var roomSearchHistoryPages: []
-
     property var roomSearchMatchIds: []
-
     property var roomSearchPendingMatches: []
-
     property var roomSearchPendingRows: []
-
     property var roomSearchResultDiscoveryIndices: ({})
-
     property var roomSearchResultRows: ({})
-
     property var roomSearchScannedEventIds: ({})
-
     property var roomSearchTransientEventIds: []
-
     property var roomSharedVideoOutput: roomSharedVideoOutputItem
-
     property var roomSharedVideoPlayer: null
-
     property var rtcAudioState: ({})
-
     property var rtcCallState: ({})
-
     property var rtcMemberships: []
-
     property var rtcTimelineEvents: []
-
     property var senderAvatarCache: ({})
-
     property var senderAvatarRequests: ({})
-
     property var themeManager
     property var typingUserIds: []
 
