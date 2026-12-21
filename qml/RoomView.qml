@@ -4206,13 +4206,15 @@ Item {
                                             senderDisplayName: model.senderDisplayName
                                             msgtype: model.msgtype
                                             avatarUrl: model.senderAvatarUrl
-                                            showAvatar: (!root.chatPreferences || root.chatPreferences.showMessageAvatars) &&
-                                                ((!root.chatPreferences || root.chatPreferences.groupConsecutiveMessages) ?
-                                                    (index === 0 ||
-                                                     messageModel.get(index - 1).dateKey !== model.dateKey ||
-                                                     messageModel.get(index - 1).sender !== model.sender ||
-                                                     messageModel.get(index - 1).msgtype === "m.room.event" ||
-                                                     model.msgtype === "m.room.event") : true)
+                                            showAvatar: !root.chatPreferences ||
+                                                root.chatPreferences.messageAvatarDisplayMode === "all" ||
+                                                (root.chatPreferences.messageAvatarDisplayMode !== "none" &&
+                                                 ((!root.chatPreferences.groupConsecutiveMessages) ||
+                                                  index === 0 ||
+                                                  messageModel.get(index - 1).dateKey !== model.dateKey ||
+                                                  messageModel.get(index - 1).sender !== model.sender ||
+                                                  messageModel.get(index - 1).msgtype === "m.room.event" ||
+                                                  model.msgtype === "m.room.event"))
                                             showSenderName: (!root.chatPreferences || !root.chatPreferences.groupConsecutiveMessages) ||
                                                 index === 0 ||
                                                 messageModel.get(index - 1).dateKey !== model.dateKey ||
