@@ -1982,11 +1982,9 @@ function loadRooms(json, finished) {
                             }
 
                             radius: units.gu(1.2)
-                            color: settingsMouseArea.pressed
-                                   ? (root.themeManager ? root.themeManager.values["navigation.selected"] : "#293C4C")
-                                   : settingsMouseArea.containsMouse
-                                     ? (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342")
-                                     : (root.themeManager ? root.themeManager.values["background.surface"] : "#17232E")
+                            color: settingsMouseArea.pressed || settingsMouseArea.containsMouse
+                                   ? (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342")
+                                   : (root.themeManager ? root.themeManager.values["background.surface"] : "#17232E")
                             border.width: units.dp(1)
                             border.color: settingsMouseArea.containsMouse
                                           ? (root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA")
