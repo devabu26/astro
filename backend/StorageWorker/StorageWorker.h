@@ -13,7 +13,6 @@
 #include <QMutex>
 #include <QCamera>
 #include <QPointer>
-#include <QPointer>
 #include <QAudioInput>
 #include <QAudioOutput>
 #include <QAudioDeviceInfo>
