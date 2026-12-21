@@ -434,7 +434,18 @@ Item {
             fontSize: "small"
         }
 
-        Button {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.logout"
+            title: "Log out of Matrix"
+            description: "Sign out of the active Matrix account."
+            keywords: "sign out session logout"
+            category: "Account"
+            pageKey: "Account"
+            sectionId: "Session"
+            Button {
             width: parent.width
             text: "Log out of Matrix"
             color: UbuntuColors.orange
@@ -442,6 +453,8 @@ Item {
             onClicked: {
                 if (root.backend)
                     root.backend.logoutMatrix()
+            }
+        
             }
         }
 
