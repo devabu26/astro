@@ -5,17 +5,27 @@ import QtQuick.Layouts 1.3
 Item {
     id: root
 
-    property var themeManager
-    property var mediaPreferences
+    // Boolean state
     property bool gifOptionsExpanded: false
 
-    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
-    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    // Real-valued state
     readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
+
+    // String state
+    property string customFediverseInstanceError: ""
+    property string customThreadiverseInstanceError: ""
+    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    // Colour values
+    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+
+    // Object references
+    property var mediaPreferences
+    property var themeManager
 
     function customFediverseInstances() {
         if (!mediaPreferences)
@@ -65,8 +75,6 @@ Item {
         values.splice(index, 1)
         mediaPreferences.gifFediverseCustomInstancesJson = JSON.stringify(values)
     }
-    
-    property string customFediverseInstanceError: ""
     
     function customThreadiverseInstances(kind) {
         if (!mediaPreferences)
