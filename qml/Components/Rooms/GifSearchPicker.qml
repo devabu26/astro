@@ -60,28 +60,10 @@ Rectangle {
     property var popularCandidates: []
     property var selectedMedia: null
     property var themeManager
-    property var wikimediaResolvingUrls: ({})    signal gifSelected(string url, string title, string attribution, string mediaKind)
-    signal dismissed()
-    property bool showingRecent: false
-    property bool showingFavourites: false
-    property bool showingPopular: true
-    property bool popularLoading: false
-    property int popularPendingRequests: 0
-    property var popularCandidates: []
-    property int resultPageSize: 60
-    property int visibleResultLimit: 60
-    // Keep each pagination round as a separate ranked batch so later pages
-    // cannot reorder results that the user has already seen.
-    property bool rankingAdditionalBatchActive: false
-    property int rankingAdditionalBatchStart: 0
-    property string openverseNextUrl: ""
-    property bool loadingMoreResults: false
-    property int paginationPendingProviders: 0
-    // One shared window drives all delegates; computing it separately in every
-    // delegate caused needless binding churn while GridView.contentY changed.
-    property int previewWindowStart: Math.max(0,
-        Math.floor(gifGrid.contentY / Math.max(1, gifGrid.cellHeight)) * 2 - 2)
+    property var wikimediaResolvingUrls: ({})
 
+    signal gifSelected(string url, string title, string attribution, string mediaKind)
+    signal dismissed()
     // The media viewer writes favourites while this picker is hidden. Reload
     // the shared Settings value whenever the picker returns to the foreground.
     onVisibleChanged: {
