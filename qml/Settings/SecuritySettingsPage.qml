@@ -12,6 +12,8 @@ Flickable {
 
 
     // Boolean state
+    property bool backgroundActivityExpanded: true
+    property bool matrixSecurityExpanded: false
     property bool dangerZoneExpanded: false
     property bool deviceRenameInProgress: false
     property bool deviceRevocationInProgress: false
@@ -312,13 +314,44 @@ Flickable {
                             width: parent.width
                             spacing: units.gu(1)
 
-                            Text {
-                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                text: "BACKGROUND ACTIVITY"
-                                color: root.accentColor
-                                font.pixelSize: units.gu(1.4)
-                                font.bold: true
+                            Rectangle {
+                                width: parent.width
+                                height: units.gu(6)
+                                radius: units.gu(1.5)
+                                color: root.raisedColor
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: units.gu(2)
+                                    anchors.rightMargin: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text {
+                                        width: parent.width - units.gu(4)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "BACKGROUND ACTIVITY & ASTRO STORAGE"
+                                        color: root.accentColor
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                        font.pixelSize: units.gu(1.5)
+                                        font.bold: true
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.backgroundActivityExpanded ? "▲" : "▼"
+                                        color: root.secondaryText
+                                        font.pixelSize: units.gu(1.5)
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.backgroundActivityExpanded = !root.backgroundActivityExpanded
+                                }
                             }
+
+                            Column {
+                                width: parent.width
+                                visible: root.backgroundActivityExpanded
+                                spacing: units.gu(1)
+
 
                             Rectangle {
                                 width: parent.width
@@ -474,13 +507,47 @@ Flickable {
                                 height: units.gu(1)
                             }
 
-                            Text {
-                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                text: "MATRIX SECURITY"
-                                color: root.accentColor
-                                font.pixelSize: units.gu(1.4)
-                                font.bold: true
+                            
                             }
+
+                            Rectangle {
+                                width: parent.width
+                                height: units.gu(6)
+                                radius: units.gu(1.5)
+                                color: root.raisedColor
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: units.gu(2)
+                                    anchors.rightMargin: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text {
+                                        width: parent.width - units.gu(4)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "MATRIX SECURITY"
+                                        color: root.accentColor
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                        font.pixelSize: units.gu(1.5)
+                                        font.bold: true
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.matrixSecurityExpanded ? "▲" : "▼"
+                                        color: root.secondaryText
+                                        font.pixelSize: units.gu(1.5)
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.matrixSecurityExpanded = !root.matrixSecurityExpanded
+                                }
+                            }
+
+                            Column {
+                                width: parent.width
+                                visible: root.matrixSecurityExpanded
+                                spacing: units.gu(1)
+
 
                             Rectangle {
                                 width: parent.width
@@ -935,6 +1002,9 @@ Flickable {
                             Item {
                                 width: 1
                                 height: units.gu(2)
+                            }
+
+                            
                             }
 
                             Button {
