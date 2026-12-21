@@ -43,16 +43,19 @@ Item {
     Rectangle {
         id: searchHighlight
         anchors.fill: parent
-        z: 0
+        z: 2
         radius: units.gu(1)
-        color: root.highlightColor
+        color: "transparent"
+        border.width: units.gu(0.5)
+        border.color: root.highlightColor
         opacity: 0
+        visible: opacity > 0
 
         NumberAnimation on opacity {
             id: highlightAnimation
-            from: 0.24
+            from: 1
             to: 0
-            duration: 1800
+            duration: 2200
             easing.type: Easing.OutCubic
         }
     }
@@ -153,15 +156,19 @@ Item {
         while (scrollArea && scrollArea.contentItem === undefined)
             scrollArea = scrollArea.parent
 
-        if (!scrollArea || scrollArea.contentY === undefined
-                || !scrollArea.contentItem)
-            return false
+        var didScroll = false
+        if (scrollArea && scrollArea.contentY !== undefined
+                && scrollArea.contentItem) {
+            var position = root.mapToItem(scrollArea.contentItem, 0, 0)
+            var targetY = Math.max(0, position.y - units.gu(2))
+            var maximumY = Math.max(0, scrollArea.contentHeight - scrollArea.height)
+            scrollArea.contentY = Math.min(targetY, maximumY)
+            didScroll = true
+        }
 
-        var position = root.mapToItem(scrollArea.contentItem, 0, 0)
-        var targetY = Math.max(0, position.y - units.gu(2))
-        var maximumY = Math.max(0, scrollArea.contentHeight - scrollArea.height)
-        scrollArea.contentY = Math.min(targetY, maximumY)
-        searchHighlight.opacity = 0.24
+        // Highlight independently of scrolling: some settings pages expose
+        // a valid target without a Flickable ancestor.
+        searchHighlight.opacity = 1
         highlightAnimation.restart()
         return true
     }
