@@ -22,28 +22,46 @@ Item {
     property bool fullscreenLandscapeVideo:
         roomView.fullscreenVideoActive && width > height
     readonly property bool mediaViewerOpen: roomView.imageViewerOpen
+    property bool initialRoomPopulationComplete: false
+    property bool inviteDialogVisible: false
+    property bool inviteInProgress: false
+    property bool moreMenuVisible: false
+    property bool pendingRoomResponseFinished: false
     property bool roomAvatarRequestsEnabled: true
+    property bool roomOptionsMenuOpen: false
+    property bool roomsLoading: false
     property bool selectedRoomEncrypted: false
     property bool showConversation: false
     property bool showingCreate: false
     property bool showingCreateSpace: false
+    property bool sortMenuVisible: false
     property bool wideLayout: width >= units.gu(75)
 
     // Integer state
+    property int notificationRequestSerial: 0
+    property int pendingRoomIndex: 0
     property int rtcTimelineEventSerial: 0
 
     // Real-valued state
     readonly property real maximumSidebarWidthGu: 48
     readonly property real minimumSidebarWidthGu: 22
+    property real sidebarWidthGu: 32
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
     // String state
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property string inviteRoomId: ""
+    property string inviteRoomName: ""
+    property string inviteStatus: ""
+    property string inviteUserId: ""
+    property string pendingNotificationEventId: ""
     property string selectedPreview: "Your Matrix client starts here."
     property string selectedRoom: "Welcome to Astro"
     property string selectedRoomAvatarUrl: ""
     property string selectedRoomId: ""
     property string selectedRoomKind: ""
+    property string sortMode: "name"
+    property string storageResult: ""
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
 
     // Colour values
     readonly property color christmasMenuGold: "#FFD477"
@@ -55,6 +73,9 @@ Item {
     property var backend
     property var mainRoot
     property var mediaPreferences
+    property var pendingRoomIds: []
+    property var pendingRoomQueue: []
+    property var rtcAudioStatesByRoom: ({})
     property var rtcCallStatesByRoom: ({})
     property var rtcMembershipBaselineRooms: ({})
     property var rtcMembershipsByRoom: ({})
@@ -75,35 +96,7 @@ Item {
         var updated = ({})
         for (var key in root.rtcTimelineEventsByRoom)
             updated[key] = root.rtcTimelineEventsByRoom[key]
-        var events = (updated[roomId] || []).slice(0)
-        root.rtcTimelineEventSerial += 1
-        events.push({
-            eventId: "rtc-local:" + roomId + ":" + root.rtcTimelineEventSerial,
-            body: body,
-            timestamp: Date.now(),
-            type: eventType
-        })
-        if (events.length > 100)
-            events.splice(0, events.length - 100)
-        updated[roomId] = events
-        root.rtcTimelineEventsByRoom = updated
-    }
-
-    function rtcParticipantMap(memberships) {
-        var result = ({})
-        for (var memberIndex = 0;
-             memberIndex < memberships.length;
-             memberIndex++) {
-            var member = memberships[memberIndex]
-            var sender = String(member.sender || "")
-            if (sender && !result[sender])
-                result[sender] = String(member.display_name || sender)
-        }
-        return result
-    }
-
-    // LiveKit audio state and participants, indexed by room ID.
-    property var rtcAudioStatesByRoom: ({})
+        var events = (updated[m: ({})
 
     // Notification navigation request passed to RoomView.
     property string pendingNotificationEventId: ""
@@ -233,10 +226,6 @@ Item {
     }
 
     // Queue room snapshots and apply them over several UI turns.
-    property var pendingRoomQueue: []
-    property int pendingRoomIndex: 0
-    property bool pendingRoomResponseFinished: false
-    property var pendingRoomIds: []
 
     Timer {
         id: roomPopulationTimer
