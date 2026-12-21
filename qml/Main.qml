@@ -44,51 +44,52 @@ MainView {
             "navigation:", astroThemeManager.values["navigation.background"],
             "header:", astroThemeManager.values["header.background"])
     }
-    property string storageResult:
-        "Enter your storage passphrase to continue."
-
-    property bool existingStorage: astroBackend.hasExistingStorage()
-    // Keep the login page unloaded while a passwordless startup unlock is
-    // actually in progress. It is loaded immediately if the attempt cannot
-    // start or if storage/session restoration fails.
-    property bool startupUnlockPending: false
-    property bool startupRoutingDecided: false
-    property bool matrixAuthenticated: false
-    property bool matrixRestoring: false
+    // Boolean state
     property bool applicationWasBackgrounded: false
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
+    property bool existingStorage: astroBackend.hasExistingStorage()
+    property bool incomingCall: false
+    property bool matrixAuthenticated: false
+    property bool matrixRestoring: false
     property bool matrixRoomsReady: false
-    // Decorative effects stay paused until cached/network room population settles.
+    property bool pendingEncryptedActivitySync: false
+    property bool pendingIncomingCallPush: false
+    property bool showingCallPage: false
+    property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
         (chatPage && chatPage.initialRoomPopulationComplete)
-    property bool showingSettings: false
-    property bool showingCallPage: false
-    property bool incomingCall: false
+    property bool startupRoutingDecided: false
+    property bool startupUnlockPending: false
+
+    // Integer state
+    property int christmasThemePromptYear: 0
+
+    // Timestamp values
+    property double lastEncryptedActivitySyncAt: 0
+    property double lastNotificationUrlAt: 0
+    property double pendingIncomingCallExpiry: 0
+
+    // Real-valued state
+    property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
+    property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
+
+    // String state
     property string callRoomId: ""
     property string callRoomName: ""
-    property string pendingNotificationRoomId: ""
-    property string pendingNotificationEventId: ""
-    property string pendingNotificationCallAction: ""
-    property string pendingNotificationCallActionRoomId: ""
-    property string pendingNotificationCallActionEventId: ""
-    property string pendingNotificationCallTag: ""
-    property string pendingIncomingCallNotificationTag: ""
-    property string pendingIncomingCallNotificationRoomId: ""
-    property string activeIncomingCallNotificationTag: ""
-    property string pendingIncomingCallAvatarRequestKey: ""
     property string lastNotificationUrl: ""
-    property double lastNotificationUrlAt: 0
-    property bool pendingIncomingCallPush: false
-    // An encrypted push contains no readable event type. Queue a sync recovery
-    // until the Matrix session is ready, then decrypt the pending event normally.
-    property bool pendingEncryptedActivitySync: false
-    property double lastEncryptedActivitySyncAt: 0
-    property string pendingIncomingCallSender: ""
+    property string pendingIncomingCallAvatarRequestKey: ""
     property string pendingIncomingCallIntent: "unknown"
-    property double pendingIncomingCallExpiry: 0
-    // Preserve live MatrixRTC rings received during brief inactive/background states.
-    property var pendingLiveIncomingCalls: []
+    property string pendingIncomingCallNotificationRoomId: ""
+    property string pendingIncomingCallNotificationTag: ""
+    property string pendingIncomingCallSender: ""
+    property string pendingNotificationCallAction: ""
+    property string pendingNotificationCallActionEventId: ""
+    property string pendingNotificationCallActionRoomId: ""
+    property string pendingNotificationCallTag: ""
+    property string pendingNotificationEventId: ""
+    property string pendingNotificationRoomId: ""
+    property string sideBannerDensity: loginAnimationPreferences.sideBannerDensity
     property string sideBannerDisplay:
         loginAnimationPreferences.sideBannerDisplay === "theme"
             ? (astroThemeManager.values["side_banners.display"] || "none")
@@ -99,9 +100,11 @@ MainView {
                : astroThemeManager.themeId === "romana" ? "botanical"
                : astroThemeManager.themeId === "christmas" ? "deco" : "minimal")
             : loginAnimationPreferences.sideBannerStyle
-    property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
-    property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
-    property string sideBannerDensity: loginAnimationPreferences.sideBannerDensity
+    property string storageResult:
+        "Enter your storage passphrase to continue."
+
+    // Object and collection references
+    property var pendingLiveIncomingCalls: []
 
     function maybeShowChristmasThemePrompt() {
         var year = new Date().getFullYear()
