@@ -2534,21 +2534,26 @@ void StorageWorker::checkRtcBackgroundCameraUnload(
 
 void StorageWorker::finishRtcBackgroundCameraStop()
 {
+    // String identifiers
     QString stoppedRoomId;
     QString restartRoomId;
     QString restartDeviceId;
+    QString startVideoRoomId;
     QString stopVideoRoomId;
     QString stopAudioRoomId;
-    bool stopVideoAfterUnload = false;
-    bool stopAudioAfterUnload = false;
-    bool startVideoAfterUnload = false;
-    QString startVideoRoomId;
-    int startVideoWidth = 0;
-    int startVideoHeight = 0;
-    bool switchCameraAfterUnload = false;
     QString switchCameraRoomId;
     QString switchCameraDeviceId;
+
+    // Boolean state
     bool restart = false;
+    bool startVideoAfterUnload = false;
+    bool stopAudioAfterUnload = false;
+    bool stopVideoAfterUnload = false;
+    bool switchCameraAfterUnload = false;
+
+    // Numeric dimensions
+    int startVideoHeight = 0;
+    int startVideoWidth = 0;
 
     {
         QMutexLocker locker(&m_rtcCameraFrameMutex);
