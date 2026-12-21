@@ -4,20 +4,26 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
-    property string url: ""
-    property var themeManager
-    property string title: ""
-    property string description: ""
-    property string siteName: ""
-    property string imageUrl: ""
+    // Integer limits
     property int maximumHtmlLength: 524288
-    property string lastRequestedUrl: ""
-    property var activeRequest: null
 
+    // String state
+    property string description: ""
+    property string imageUrl: ""
+    property string lastRequestedUrl: ""
+    property string siteName: ""
+    property string title: ""
+    property string url: ""
+
+    // Colour values
+    readonly property color borderColor: themeManager ? themeManager.values["components.border"] : "#405665"
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#FFFFFF"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
     readonly property color surfaceColor: themeManager ? themeManager.values["background.surface"] : "#1B2935"
-    readonly property color borderColor: themeManager ? themeManager.values["components.border"] : "#405665"
+
+    // Object references
+    property var activeRequest: null
+    property var themeManager
 
     function safePageUrl(value) {
         var candidate = String(value || "").trim()
