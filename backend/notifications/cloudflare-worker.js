@@ -1398,9 +1398,20 @@ export default {
                 const registeredDevice = await resolveRegisteredPushDevice(env, device.pushkey);
                 if (registeredDevice && !isCall && !rtcCall && privacyLevel !== "private") {
                     const avatarKey = roomAvatarKey(registeredDevice.registration_id, roomId);
-                    const roomAvatar = await env.ASTRO_PUSH_DEDUP.get(avatarKey);
-                    if (roomAvatar) {
-                        data.image = roomAvatar;
+                    const roomAvatarValue = await env.ASTRO_PUSH_DEDUP.get(avatarKey);
+                    if (roomAvatarValue) {
+                        try {
+                            const roomAvatar = JSON.parse(roomAvatarValue);
+                            if (typeof roomAvatar.base64 === "string"
+                                && roomAvatar.base64.length <= 90000
+                                && typeof roomAvatar.mimeType === "string"
+                                && /^image\\/(png|jpeg|webp)$/.test(roomAvatar.mimeType)) {
+                                data.notification.card.avatar_base64 = roomAvatar.base64;
+                                data.notification.card.avatar_mime_type = roomAvatar.mimeType;
+                            }
+                        } catch (_) {
+                            // A malformed cached image must not block a push.
+                        }
                     }
                 }
                 // Membership state is periodically renewed with a new event
