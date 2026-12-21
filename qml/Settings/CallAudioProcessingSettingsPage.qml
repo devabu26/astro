@@ -84,6 +84,7 @@ Column {
             delegate: SearchableSetting {
                 width: contentColumn.width
                 searchManager: root.searchManager
+                registerDefinition: false
                 settingId: "calls.audio." + modelData.key
                 title: modelData.title
                 description: modelData.description
