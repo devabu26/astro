@@ -20,7 +20,6 @@ struct PulseAudioScreenShareCapture::Impl
     static constexpr int kSamplesPerFrame = 480 * 2;
     static constexpr int kFrameBytes = kSamplesPerFrame * int(sizeof(int16_t));
     static constexpr int kMaxBufferedBytes = kFrameBytes * 12;
-    static constexpr int kMaxBufferedStreamAgeMs = 30;
 
     struct Stream
     {
@@ -29,7 +28,6 @@ struct PulseAudioScreenShareCapture::Impl
         uint32_t sink = PA_INVALID_INDEX;
         pa_stream *handle = nullptr;
         QByteArray bytes;
-        QElapsedTimer readyTimer;
         bool failed = false;
     };
 
@@ -129,17 +127,10 @@ struct PulseAudioScreenShareCapture::Impl
             }
             pa_stream_drop(stream);
 
-            if (!state->readyTimer.isValid() && !state->bytes.isEmpty())
-                state->readyTimer.start();
-
             if (state->bytes.size() > kMaxBufferedBytes) {
                 int excess = state->bytes.size() - kMaxBufferedBytes;
                 excess = (excess + 3) & ~3;
                 state->bytes.remove(0, excess);
-                if (!state->bytes.isEmpty())
-                    state->readyTimer.restart();
-                else
-                    state->readyTimer.invalidate();
             }
         }
     }
@@ -385,12 +376,11 @@ struct PulseAudioScreenShareCapture::Impl
             return QByteArray();
         }
 
-        // Mix each stream's next 10 ms chunk independently. PulseAudio
-        // callbacks for streams on the same sink can still arrive at slightly
-        // different times; waiting for every stream here would turn one late
-        // callback into a gap in the entire outgoing audio track. Bound each
-        // stream's own backlog instead, dropping only chunks that have become
-        // too old to mix sensibly with the current interval.
+        // Streams on the same sink share a clock, but their PulseAudio
+        // read callbacks are not guaranteed to run in lockstep. Consume one
+        // complete 10 ms chunk from every stream that is ready; a delayed
+        // stream must never hold back the other streams on that sink. Each
+        // stream remains independently bounded by kMaxBufferedBytes above.
         std::map<uint32_t, std::vector<Stream *>> sinkGroups;
         for (auto &entry : streams) {
             Stream &stream = *entry.second;
@@ -402,26 +392,8 @@ struct PulseAudioScreenShareCapture::Impl
         bool haveSamples = false;
         for (auto &group : sinkGroups) {
             for (Stream *stream : group.second) {
-                if (stream->bytes.size() < kFrameBytes) {
-                    if (stream->readyTimer.isValid() &&
-                        stream->readyTimer.elapsed() > kMaxBufferedStreamAgeMs) {
-                        stream->bytes.clear();
-                        stream->readyTimer.invalidate();
-                    }
+                if (stream->bytes.size() < kFrameBytes)
                     continue;
-                }
-
-                if (stream->readyTimer.isValid() &&
-                    stream->readyTimer.elapsed() > kMaxBufferedStreamAgeMs) {
-                    // Discard one stale chunk; do not let old audio from a
-                    // delayed stream be mixed into a much newer interval.
-                    stream->bytes.remove(0, kFrameBytes);
-                    if (!stream->bytes.isEmpty())
-                        stream->readyTimer.restart();
-                    else
-                        stream->readyTimer.invalidate();
-                    continue;
-                }
 
                 haveSamples = true;
                 const auto *samples = reinterpret_cast<const int16_t *>(
@@ -430,10 +402,6 @@ struct PulseAudioScreenShareCapture::Impl
                 for (int i = 0; i < kSamplesPerFrame; ++i)
                     mixed[i] += samples[i];
                 stream->bytes.remove(0, kFrameBytes);
-                if (!stream->bytes.isEmpty())
-                    stream->readyTimer.restart();
-                else
-                    stream->readyTimer.invalidate();
             }
         }
         if (!haveSamples) {
