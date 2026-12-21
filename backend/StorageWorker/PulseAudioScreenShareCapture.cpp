@@ -82,7 +82,6 @@ struct PulseAudioScreenShareCapture::Impl
         if (streamState == PA_STREAM_FAILED ||
             streamState == PA_STREAM_TERMINATED) {
             state->failed = true;
-            state->owner->queryFailed = true;
         }
         pa_threaded_mainloop_signal(state->owner->mainloop, 0);
     }
@@ -381,9 +380,14 @@ struct PulseAudioScreenShareCapture::Impl
         return frame;
     }
 
-    int monitoredStreamCount() const
+    int monitoredStreamCount()
     {
-        return static_cast<int>(streams.size());
+        if (!mainloop)
+            return 0;
+        pa_threaded_mainloop_lock(mainloop);
+        const int count = static_cast<int>(streams.size());
+        pa_threaded_mainloop_unlock(mainloop);
+        return count;
     }
 };
 
@@ -412,7 +416,7 @@ QByteArray PulseAudioScreenShareCapture::takeFrame()
     return m_impl->takeFrame();
 }
 
-int PulseAudioScreenShareCapture::monitoredStreamCount() const
+int PulseAudioScreenShareCapture::monitoredStreamCount()
 {
     return m_impl->monitoredStreamCount();
 }
