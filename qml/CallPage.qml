@@ -1943,14 +1943,6 @@ Item {
                                 }
 
                                 Text {
-                                    text: root.participantDisplayName(
-                                        parent.parent.participantIdentity, modelData.name)
-                                    color: root.themeColor("text.primary", "white")
-                                    font.family: root.themeFontFamily
-                                    font.pixelSize: units.gu(2 * root.themeTextScale)
-                                }
-
-                                Text {
                                     text: modelData.speaking === true ? "Speaking" : "Connected"
                                     color: modelData.speaking === true
                                         ? root.themeColor("call.success_bright", "#8DE0AD")
