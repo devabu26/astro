@@ -1,5 +1,8 @@
 
 #include "StorageWorker.h"
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include "PulseAudioScreenShareCapture.h"
+#endif
 
 #include <QDir>
 #include <QFileInfo>
