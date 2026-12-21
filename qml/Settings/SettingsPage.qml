@@ -56,43 +56,13 @@ Item {
 
     property string settingsSearchText: ""
     property var settingsSearchResults: []
-    readonly property var settingsIndex: [
-        { title: "Language", category: "General", description: "Choose Astro's display language.", keywords: "translation locale" },
-        { title: "Account details", category: "Account", description: "Manage your Matrix identity.", keywords: "profile username matrix id" },
-        { title: "Theme", category: "Appearance", description: "Choose Astro's theme and colours.", keywords: "dark light palette midnight nebula evergreen porcelain" },
-        { title: "Message text size", category: "Appearance", description: "Adjust message typography.", keywords: "font scaling" },
-        { title: "Notifications", category: "Notifications", description: "Manage message alerts and sounds.", keywords: "alerts push mute" },
-        { title: "Read receipts", category: "Chats & Rooms", description: "Choose whether Astro sends read receipts.", keywords: "seen ticks" },
-        { title: "Typing indicators", category: "Chats & Rooms", description: "Show and send typing indicators.", keywords: "composing" },
-        { title: "Message grouping", category: "Chats & Rooms", description: "Group consecutive messages from the same sender.", keywords: "bubbles combine" },
-        { title: "Message avatars", category: "Chats & Rooms", description: "Choose Default, All or None for message avatars.", keywords: "profile pictures sender images" },
-        { title: "Background activity", category: "Privacy & Security", description: "Control Astro's background activity.", keywords: "run battery" },
-        { title: "Encrypted Astro storage", category: "Privacy & Security", description: "Manage encrypted local storage.", keywords: "vault data encryption" },
-        { title: "Require password at startup", category: "Privacy & Security", description: "Require your storage password when starting.", keywords: "lock unlock password" },
-        { title: "Room encryption data", category: "Privacy & Security", description: "Import or export Matrix room encryption data.", keywords: "keys recovery backup restore" },
-        { title: "Chat encryption trust", category: "Privacy & Security", description: "Control sending messages to verified users.", keywords: "verified devices" },
-        { title: "Registered devices", category: "Privacy & Security", description: "Review, verify, rename or sign out Matrix devices.", keywords: "sessions revoke logout" },
-        { title: "Delete all Astro data", category: "Privacy & Security", description: "Permanently remove local Astro data and the Matrix session.", keywords: "reset wipe remove everything" },
-        { title: "Microphone and audio", category: "Calls", description: "Configure call audio preferences.", keywords: "speaker microphone input output" },
-        { title: "Camera and video", category: "Calls", description: "Configure camera and video behaviour.", keywords: "webcam resolution" },
-        { title: "Screen sharing", category: "Calls", description: "Configure screen sharing and shared audio.", keywords: "display capture share" },
-        { title: "Network diagnostics", category: "Network Diagnostics", description: "Inspect connection and bearer information.", keywords: "connectivity network" },
-        { title: "Media and cache", category: "Media & Storage", description: "Manage media, downloads and cached content.", keywords: "images videos files storage clear" }
-    ]
+
+    SettingsSearchManager {
+        id: settingsSearchManager
+    }
 
     function updateSettingsSearch() {
-        var query = settingsSearchText.trim().toLowerCase()
-        var results = []
-        if (query.length > 0) {
-            for (var i = 0; i < settingsIndex.length; ++i) {
-                var entry = settingsIndex[i]
-                var searchable = (entry.title + " " + entry.category + " " +
-                                  entry.description + " " + entry.keywords).toLowerCase()
-                if (searchable.indexOf(query) !== -1)
-                    results.push(entry)
-            }
-        }
-        settingsSearchResults = results
+        settingsSearchResults = settingsSearchManager.search(settingsSearchText)
     }
 
     function openSearchResult(entry) {
