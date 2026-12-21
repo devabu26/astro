@@ -607,7 +607,17 @@ Item {
                                         },
                                     ]
 
-                                    delegate: Rectangle {
+                                    delegate: SearchableSetting {
+                                        width: chatRoomsContent.width
+                                        searchManager: settingsSearchManager
+                                        registerDefinition: false
+                                        settingId: "chats." + (modelData.key === "sendReadReceiptsEnabled" ? "readReceipts" : modelData.key === "typingIndicatorsEnabled" ? "typingIndicators" : "groupMessages")
+                                        title: modelData.title
+                                        description: modelData.description
+                                        category: "Chats & Rooms"
+                                        pageKey: "Chats & Rooms"
+                                        sectionId: "Messaging"
+                                        Rectangle {
                                         width: chatRoomsContent.width
                                         height: chatOptionContent.implicitHeight + units.gu(3)
                                         radius: units.gu(1.5)
@@ -666,6 +676,7 @@ Item {
                                                 }
                                             }
                                         }
+                                    }
                                     }
                                 }
 
@@ -1112,6 +1123,9 @@ Component {
                     { id: "media.threadiverseInstances", title: "Additional Lemmy and PieFed instances", description: "Add public instances to include them in GIF searches and Popular GIFs.", keywords: "lemmy piefed threadiverse instances", category: "Media & Storage", section: "GIF sources" },
                     { id: "media.communities", title: "Fediverse communities", description: "Choose communities used for GIF discovery.", keywords: "fediverse communities hashtags", category: "Media & Storage", section: "GIF sources" },
                     { id: "chats.messageAvatars", title: "Message avatars", description: "Show avatars alongside messages in chats.", keywords: "avatar sender profile image messages", category: "Chats & Rooms", section: "Messages" },
+                    { id: "chats.readReceipts", title: "Read receipts", description: "Let other people know when you have read their messages.", keywords: "read receipts seen message", category: "Chats & Rooms", section: "Messaging" },
+                    { id: "chats.typingIndicators", title: "Typing indicators", description: "Send typing notifications and show typing activity from other room members.", keywords: "typing notifications activity", category: "Chats & Rooms", section: "Messaging" },
+                    { id: "chats.groupMessages", title: "Group consecutive messages", description: "Group consecutive messages from the same person.", keywords: "message grouping conversation layout", category: "Chats & Rooms", section: "Messaging" },
                     { id: "chats.messageBehaviour", title: "Message behaviour", description: "Configure message and room behaviour.", keywords: "chat room messages formatting display", category: "Chats & Rooms", section: "Messages" },
                     { id: "chats.roomBehaviour", title: "Room behaviour", description: "Configure room presentation and interaction preferences.", keywords: "rooms conversations display behaviour", category: "Chats & Rooms", section: "Rooms" },
                     { id: "calls.microphone", title: "Microphone source and volume", description: "Choose the microphone input and adjust outgoing microphone level.", keywords: "input device source gain volume sensitivity boost", category: "Calls", section: "Microphone" },
