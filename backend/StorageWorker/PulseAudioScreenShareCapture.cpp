@@ -36,9 +36,9 @@ struct PulseAudioScreenShareCapture::Impl
     std::map<uint32_t, std::unique_ptr<Stream>> streams;
     std::map<uint32_t, std::string> monitorSources;
     std::set<uint32_t> seenStreams;
-    QElapsedTimer refreshTimer;
     bool running = false;
-    bool queryFailed = false;
+    bool refreshInProgress = false;
+    bool refreshAgain = false;
 
     static void contextStateCallback(pa_context *context, void *userdata)
     {
@@ -54,28 +54,56 @@ struct PulseAudioScreenShareCapture::Impl
         pa_context *, const pa_sink_info *info, int eol, void *userdata)
     {
         auto *self = static_cast<Impl *>(userdata);
+        if (eol == 0 && info && info->monitor_source_name)
+            self->monitorSources[info->index] = info->monitor_source_name;
         if (eol < 0) {
-            self->queryFailed = true;
-        } else if (info) {
-            if (info->monitor_source_name) {
-                self->monitorSources[info->index] = info->monitor_source_name;
-            }
+            self->finishRefresh(false);
+        } else if (eol > 0) {
+            self->beginSinkInputQuery();
         }
-        if (eol != 0)
-            pa_threaded_mainloop_signal(self->mainloop, 0);
     }
 
     static void sinkInputInfoCallback(
         pa_context *, const pa_sink_input_info *info, int eol, void *userdata)
     {
         auto *self = static_cast<Impl *>(userdata);
-        if (eol < 0) {
-            self->queryFailed = true;
-        } else if (info) {
+        if (eol == 0 && info)
             self->addSinkInput(info);
+        if (eol < 0) {
+            self->finishRefresh(false);
+        } else if (eol > 0) {
+            for (auto it = self->streams.begin(); it != self->streams.end();) {
+                if (self->seenStreams.find(it->first) == self->seenStreams.end()) {
+                    const uint32_t index = it->first;
+                    ++it;
+                    self->removeStream(index);
+                } else {
+                    ++it;
+                }
+            }
+            self->finishRefresh(true);
         }
-        if (eol != 0)
-            pa_threaded_mainloop_signal(self->mainloop, 0);
+    }
+
+    static void subscriptionCallback(
+        pa_context *, pa_subscription_event_type_t event, uint32_t,
+        void *userdata)
+    {
+        auto *self = static_cast<Impl *>(userdata);
+        const pa_subscription_event_type_t facility =
+            static_cast<pa_subscription_event_type_t>(
+                event & PA_SUBSCRIPTION_EVENT_FACILITY_MASK);
+        if (facility == PA_SUBSCRIPTION_EVENT_SINK ||
+            facility == PA_SUBSCRIPTION_EVENT_SINK_INPUT)
+            self->requestRefresh();
+    }
+
+    static void subscriptionSuccessCallback(
+        pa_context *, int success, void *userdata)
+    {
+        auto *self = static_cast<Impl *>(userdata);
+        if (success)
+            self->requestRefresh();
     }
 
     static void streamStateCallback(pa_stream *stream, void *userdata)
@@ -135,14 +163,44 @@ struct PulseAudioScreenShareCapture::Impl
         }
     }
 
-    bool waitFor(pa_operation *operation)
+    void finishRefresh(bool)
     {
-        if (!operation)
-            return false;
-        while (pa_operation_get_state(operation) == PA_OPERATION_RUNNING)
-            pa_threaded_mainloop_wait(mainloop);
-        pa_operation_unref(operation);
-        return !queryFailed;
+        refreshInProgress = false;
+        if (refreshAgain) {
+            refreshAgain = false;
+            requestRefresh();
+        }
+    }
+
+    void beginSinkInputQuery()
+    {
+        seenStreams.clear();
+        pa_operation *operation = pa_context_get_sink_input_info_list(
+            context, &Impl::sinkInputInfoCallback, this);
+        if (operation)
+            pa_operation_unref(operation);
+        else
+            finishRefresh(false);
+    }
+
+    void requestRefresh()
+    {
+        if (!running || !context ||
+            pa_context_get_state(context) != PA_CONTEXT_READY)
+            return;
+        if (refreshInProgress) {
+            refreshAgain = true;
+            return;
+        }
+
+        refreshInProgress = true;
+        monitorSources.clear();
+        pa_operation *operation = pa_context_get_sink_info_list(
+            context, &Impl::sinkInfoCallback, this);
+        if (operation)
+            pa_operation_unref(operation);
+        else
+            finishRefresh(false);
     }
 
     void removeStream(uint32_t index)
@@ -240,39 +298,6 @@ struct PulseAudioScreenShareCapture::Impl
         streams.emplace(info->index, std::move(state));
     }
 
-    bool refresh()
-    {
-        if (!context || pa_context_get_state(context) != PA_CONTEXT_READY)
-            return false;
-
-        queryFailed = false;
-        monitorSources.clear();
-        pa_operation *sinkOperation = pa_context_get_sink_info_list(
-            context, &Impl::sinkInfoCallback, this
-        );
-        if (!waitFor(sinkOperation))
-            return false;
-
-        seenStreams.clear();
-        pa_operation *inputOperation = pa_context_get_sink_input_info_list(
-            context, &Impl::sinkInputInfoCallback, this
-        );
-        if (!waitFor(inputOperation))
-            return false;
-
-        for (auto it = streams.begin(); it != streams.end();) {
-            if (seenStreams.find(it->first) == seenStreams.end()) {
-                const uint32_t index = it->first;
-                ++it;
-                removeStream(index);
-            } else {
-                ++it;
-            }
-        }
-        refreshTimer.restart();
-        return true;
-    }
-
     bool start(QString *error)
     {
         mainloop = pa_threaded_mainloop_new();
@@ -322,14 +347,23 @@ struct PulseAudioScreenShareCapture::Impl
             return false;
         }
 
-        if (!refresh()) {
-            if (error) *error = QStringLiteral("Could not enumerate PulseAudio playback streams");
+        pa_context_set_subscribe_callback(
+            context, &Impl::subscriptionCallback, this);
+        pa_operation *subscription = pa_context_subscribe(
+            context,
+            static_cast<pa_subscription_mask_t>(
+                PA_SUBSCRIPTION_MASK_SINK | PA_SUBSCRIPTION_MASK_SINK_INPUT),
+            &Impl::subscriptionSuccessCallback, this);
+        if (!subscription) {
+            if (error) *error = QStringLiteral("Could not subscribe to PulseAudio playback changes");
             pa_threaded_mainloop_unlock(mainloop);
             stop();
             return false;
         }
+        pa_operation_unref(subscription);
 
         running = true;
+        requestRefresh();
         pa_threaded_mainloop_unlock(mainloop);
         return true;
     }
@@ -364,13 +398,6 @@ struct PulseAudioScreenShareCapture::Impl
             return QByteArray();
 
         pa_threaded_mainloop_lock(mainloop);
-        // Refresh discovery less often: PulseAudio introspection waits for
-        // callbacks and should not run on every 10 ms audio-capture tick.
-        if (!refreshTimer.isValid() || refreshTimer.elapsed() >= 5000) {
-            if (!refresh())
-                refreshTimer.restart();
-        }
-
         if (streams.empty()) {
             pa_threaded_mainloop_unlock(mainloop);
             return QByteArray();
