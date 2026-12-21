@@ -15,6 +15,8 @@ class RtcVideoItem : public QQuickPaintedItem
 {
     Q_OBJECT
     Q_PROPERTY(bool hasFrame READ hasFrame NOTIFY frameChanged)
+    Q_PROPERTY(int frameWidth READ frameWidth NOTIFY frameChanged)
+    Q_PROPERTY(int frameHeight READ frameHeight NOTIFY frameChanged)
     Q_PROPERTY(Backend *backend READ backend WRITE setBackend NOTIFY backendChanged)
     Q_PROPERTY(QString roomId READ roomId WRITE setRoomId)
     Q_PROPERTY(QString identity READ identity WRITE setIdentity)
@@ -25,6 +27,8 @@ public:
     ~RtcVideoItem() override;
 
     bool hasFrame() const;
+    int frameWidth() const;
+    int frameHeight() const;
     Backend *backend() const { return m_backend; }
     QString roomId() const { return m_roomId; }
     QString identity() const { return m_identity; }
