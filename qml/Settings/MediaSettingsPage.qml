@@ -164,12 +164,6 @@ Item {
                             searchManager: root.searchManager
                             registerDefinition: false
                             settingId: "media.linkPreviews"
-                            title: "Show link previews"
-                            description: "Automatically show webpage titles, descriptions and images for links shared in chats."
-                            keywords: "link previews webpage URL images description"
-                            category: "Media & Storage"
-                            pageKey: "Media & Storage"
-                            sectionId: "Link previews"
                             Rectangle {
                             width: parent.width
                             height: units.gu(8)
@@ -254,12 +248,6 @@ Item {
                             searchManager: root.searchManager
                             registerDefinition: false
                             settingId: "media.gifSupport"
-                            title: "Enable GIF support"
-                            description: "Show the GIF finder in chats and allow searching and sending animated GIFs."
-                            keywords: "GIF animated search finder send"
-                            category: "Media & Storage"
-                            pageKey: "Media & Storage"
-                            sectionId: "GIF support"
                             Rectangle {
                             width: parent.width
                             height: units.gu(8)
@@ -337,12 +325,6 @@ Item {
                             searchManager: root.searchManager
                             registerDefinition: false
                             settingId: "media.gifOptions"
-                            title: "GIF options"
-                            description: "Configure GIF search behaviour and related options."
-                            keywords: "GIF preferences options search behaviour"
-                            category: "Media & Storage"
-                            pageKey: "Media & Storage"
-                            sectionId: "GIF options"
                             Rectangle {
                             width: mediaContent.width
                             height: units.gu(6)
@@ -417,12 +399,6 @@ Item {
                             searchManager: root.searchManager
                             registerDefinition: false
                             settingId: "media.gifSources"
-                            title: "GIF sources"
-                            description: "Choose which services appear in combined GIF searches."
-                            keywords: "GIF sources services providers search"
-                            category: "Media & Storage"
-                            pageKey: "Media & Storage"
-                            sectionId: "GIF sources"
                             Repeater {
                             model: [
                                 { key: "gifWikimediaEnabled", name: "Wikimedia Commons", detail: "Openly licensed media from Wikimedia Commons." },
@@ -524,12 +500,6 @@ Item {
                                 searchManager: root.searchManager
                                 registerDefinition: false
                                 settingId: "media.mastodonInstances"
-                                title: "Additional Fediverse instances"
-                                description: "Search public GIF hashtags on extra Mastodon-compatible servers."
-                                keywords: "Fediverse Mastodon instances servers domains"
-                                category: "Media & Storage"
-                                pageKey: "Media & Storage"
-                                sectionId: "GIF sources"
                                 Column {
                                 id: mastodonInstancesContent
                                 anchors.left: parent.left
@@ -675,12 +645,6 @@ Item {
                                 searchManager: root.searchManager
                                 registerDefinition: false
                                 settingId: "media.threadiverseInstances"
-                                title: "Additional Lemmy and PieFed instances"
-                                description: "Add public instances to include them in GIF searches and Popular GIFs."
-                                keywords: "Lemmy PieFed Threadiverse instances servers"
-                                category: "Media & Storage"
-                                pageKey: "Media & Storage"
-                                sectionId: "GIF sources"
                                 Column {
                                 id: threadiverseInstancesContent
                                 anchors.left: parent.left
@@ -912,7 +876,11 @@ Item {
                         // Collapsible community filters keep the GIF
                         // source list compact while exposing per-community
                         // controls for Lemmy and PieFed discovery.
-                        Rectangle {
+                        SearchableSetting {
+                            searchManager: "root.searchManager"
+                            registerDefinition: false
+                            settingId: "media.communities"
+                            Rectangle {
                             width: mediaContent.width
                             height: root.mediaPreferences &&
                                     root.mediaPreferences.gifSupportEnabled &&
@@ -969,6 +937,8 @@ Item {
                                         root.mediaPreferences.gifFediverseCommunityOptionsExpanded =
                                             !root.mediaPreferences.gifFediverseCommunityOptionsExpanded
                                 }
+                            }
+                        
                             }
                         }
 

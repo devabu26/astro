@@ -208,12 +208,6 @@ Item {
                     searchManager: root.searchManager
                     registerDefinition: false
                     settingId: "account.profilePicture"
-                    title: "Profile picture"
-                    description: "Change the profile picture associated with your Matrix account."
-                    keywords: "avatar photo image upload remove"
-                    category: "Account"
-                    pageKey: "Account"
-                    sectionId: "Profile"
                 Item {
                     id: profileAvatar
                     width: units.gu(12)
@@ -374,12 +368,6 @@ Item {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "account.displayName"
-            title: "Display name"
-            description: "Change the Matrix display name shown to other people."
-            keywords: "profile display name identity"
-            category: "Account"
-            pageKey: "Account"
-            sectionId: "Profile"
             Rectangle {
             width: parent.width
             height: units.gu(5)
@@ -451,12 +439,6 @@ Item {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "account.logout"
-            title: "Log out of Matrix"
-            description: "Sign out of the active Matrix account."
-            keywords: "sign out session logout"
-            category: "Account"
-            pageKey: "Account"
-            sectionId: "Session"
             Button {
             width: parent.width
             text: "Log out of Matrix"

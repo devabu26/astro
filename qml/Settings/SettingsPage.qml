@@ -54,6 +54,7 @@ Item {
         { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
     ]
 
+    property string pendingSearchSettingId: ""
     property string settingsSearchText: ""
     property var settingsSearchResults: []
 
@@ -63,6 +64,7 @@ Item {
         // Refresh an active query whenever a lazy settings page registers
         // additional definitions. Without this, results can remain stale.
         onEntriesChanged: root.updateSettingsSearch()
+        onLiveTargetsChanged: root.revealPendingSearchTarget()
     }
 
     // Calls metadata is kept alive independently of the visible Calls page.
@@ -71,8 +73,8 @@ Item {
         width: 0
         height: 0
         searchManager: settingsSearchManager
-        pageKey: "Calls"
-        definitionsComponent: callsSettingsDiscoveryComponent
+        pageKey: "Settings"
+        definitionsComponent: settingsDefinitionsComponent
         discoveryActive: true
     }
 
@@ -430,12 +432,6 @@ Item {
                                 searchManager: settingsSearchManager
                                 registerDefinition: false
                                 settingId: "general.language"
-                                title: "Language"
-                                description: "Choose the language used by Astro."
-                                keywords: "language locale translation"
-                                category: "General"
-                                pageKey: "General"
-                                sectionId: "Language"
                                 Rectangle {
                                 width: parent.width
                                 height: units.gu(8)
@@ -612,11 +608,6 @@ Item {
                                         searchManager: settingsSearchManager
                                         registerDefinition: false
                                         settingId: "chats." + (modelData.key === "sendReadReceiptsEnabled" ? "readReceipts" : modelData.key === "typingIndicatorsEnabled" ? "typingIndicators" : "groupMessages")
-                                        title: modelData.title
-                                        description: modelData.description
-                                        category: "Chats & Rooms"
-                                        pageKey: "Chats & Rooms"
-                                        sectionId: "Messaging"
                                         Rectangle {
                                         width: chatRoomsContent.width
                                         height: chatOptionContent.implicitHeight + units.gu(3)
@@ -685,12 +676,6 @@ Item {
                                     searchManager: settingsSearchManager
                                     registerDefinition: false
                                     settingId: "chats.messageAvatars"
-                                    title: "Message avatars"
-                                    description: "Choose when sender profile pictures appear in conversations."
-                                    keywords: "avatars sender profile pictures messages"
-                                    category: "Chats & Rooms"
-                                    pageKey: "Chats & Rooms"
-                                    sectionId: "Messages"
                                     Rectangle {
                                     width: chatRoomsContent.width
                                     height: avatarModeColumn.implicitHeight + units.gu(3)
@@ -865,12 +850,6 @@ Item {
                                     searchManager: settingsSearchManager
                                     registerDefinition: false
                                     settingId: "calls.microphone"
-                                    title: "Microphone source and volume"
-                                    description: "Choose the microphone input and adjust outgoing microphone level."
-                                    keywords: "input device source gain volume sensitivity boost"
-                                    category: "Calls"
-                                    pageKey: "Calls"
-                                    sectionId: "Microphone"
 
                                     Rectangle {
                                     width: parent.width
@@ -1078,79 +1057,428 @@ Component {
             themeManager: root.themeManager
             width: parent.width
             backend: root.backend
+            searchManager: settingsSearchManager
         }
     }
 
-    // All settings categories are indexed here without constructing their
-    // visual pages. The page-specific controls remain lazy-loaded, so profile,
-    // device and media services are not started merely by opening Settings.
+    // Declarative setting definitions stay alive while category pages are unloaded.
+    // Visual page wrappers use only the stable ID to register their live target.
     Component {
-        id: callsSettingsDiscoveryComponent
+        id: settingsDefinitionsComponent
 
         Item {
-            Repeater {
-                model: [
-                    { id: "general.language", title: "Language", description: "Choose the language used by Astro.", keywords: "language locale translation localization", category: "General", section: "Language" },
-                    { id: "general.accessibility", title: "Accessibility", description: "Accessibility and interface behaviour preferences.", keywords: "accessibility readable text size motion reduce", category: "General", section: "Accessibility" },
-                    { id: "account.displayName", title: "Display name", description: "Change the Matrix display name shown to other people.", keywords: "profile name identity matrix", category: "Account", section: "Profile" },
-                    { id: "account.profilePicture", title: "Profile picture", description: "Change the profile picture associated with your Matrix account.", keywords: "avatar photo image upload", category: "Account", section: "Profile" },
-                    { id: "account.logout", title: "Log out of Matrix", description: "Sign out of the active Matrix account.", keywords: "sign out session logout", category: "Account", section: "Session" },
-                    { id: "appearance.theme", title: "Theme", description: "Choose the visual theme used throughout Astro.", keywords: "colour color palette dark light theme", category: "Appearance", section: "Theme" },
-                    { id: "appearance.loginAnimations", title: "Login-page animations", description: "Show decorative theme animations on the storage and Matrix login screens.", keywords: "motion animation login background", category: "Appearance", section: "Login-page animations" },
-                    { id: "appearance.sideDecorations", title: "Side decorations", description: "Configure decorative side banners, their design and visibility.", keywords: "decoration banner side display design", category: "Appearance", section: "Side decorations" },
-                    { id: "appearance.patternDensity", title: "Pattern density", description: "Adjust the density of decorative patterns.", keywords: "pattern density decoration", category: "Appearance", section: "Side decorations" },
-                    { id: "appearance.decorationWidth", title: "Decoration width", description: "Adjust the width of side decorations.", keywords: "width banner decoration", category: "Appearance", section: "Side decorations" },
-                    { id: "appearance.decorationOpacity", title: "Decoration opacity", description: "Adjust the opacity of side decorations.", keywords: "opacity transparency banner", category: "Appearance", section: "Side decorations" },
-                    { id: "notifications.push", title: "Push notifications", description: "Allow the Matrix server to send notifications through the Ubuntu push service.", keywords: "push background closed alerts", category: "Notifications", section: "Push notifications" },
-                    { id: "notifications.banners", title: "Banner notifications", description: "Show notification banners inside Astro while you are using the app.", keywords: "banner in-app alerts", category: "Notifications", section: "Banner notifications" },
-                    { id: "notifications.callerName", title: "Show caller name", description: "Include the verified caller's Matrix display name in incoming-call push notifications.", keywords: "caller name incoming call privacy", category: "Notifications", section: "Incoming calls" },
-                    { id: "notifications.privacy", title: "Notification privacy", description: "Choose how much information Astro includes in message notifications and previews.", keywords: "privacy message preview lock screen", category: "Notifications", section: "Notification privacy" },
-                    { id: "security.backgroundActivity", title: "Allow Astro to run in the background", description: "Allow background activity so Astro can receive notifications and maintain services.", keywords: "background battery activity", category: "Privacy & Security", section: "Background activity" },
-                    { id: "security.encryptedStorage", title: "Encrypted Astro storage", description: "Lock your local storage to secure your Astro data.", keywords: "encrypted vault storage local data", category: "Privacy & Security", section: "Astro storage" },
-                    { id: "security.requirePassword", title: "Require password at startup", description: "Require your storage password when Astro starts.", keywords: "password startup unlock authentication", category: "Privacy & Security", section: "Astro storage" },
-                    { id: "security.lock", title: "Lock Astro", description: "Lock the local Astro storage now.", keywords: "lock vault secure", category: "Privacy & Security", section: "Astro storage" },
-                    { id: "security.roomKeyTransfer", title: "Room encryption keys", description: "Import or export password-protected Matrix room keys.", keywords: "room keys encryption import export backup", category: "Privacy & Security", section: "Encryption" },
-                    { id: "security.verifiedOnly", title: "Only send to verified users", description: "In encrypted rooms, share decryption keys only with devices trusted through verification.", keywords: "verified trusted cross-signed devices encryption", category: "Privacy & Security", section: "Encrypted rooms" },
-                    { id: "security.unverifiedCalls", title: "Allow calls with unverified devices", description: "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner.", keywords: "unverified devices calls media keys trust", category: "Privacy & Security", section: "Encrypted calls" },
-                    { id: "security.registeredDevices", title: "Registered devices", description: "Review and manage devices registered to your Matrix account.", keywords: "sessions devices rename revoke sign out", category: "Privacy & Security", section: "Registered devices" },
-                    { id: "security.deleteAll", title: "Delete Everything", description: "Permanently delete encrypted Astro storage, your Matrix session and local Matrix data.", keywords: "delete erase remove reset wipe", category: "Privacy & Security", section: "Delete data" },
-                    { id: "security.matrixPassword", title: "Matrix account password", description: "Enter your Matrix account password for device management actions.", keywords: "password account authentication", category: "Privacy & Security", section: "Account security" },
-                    { id: "media.linkPreviews", title: "Show link previews", description: "Automatically show webpage titles, descriptions and images for links shared in chats.", keywords: "webpage preview URL images description", category: "Media & Storage", section: "Link previews" },
-                    { id: "media.gifSupport", title: "Enable GIF support", description: "Show the GIF finder in chats and allow searching and sending animated GIFs.", keywords: "animated images gif search send", category: "Media & Storage", section: "GIF support" },
-                    { id: "media.gifOptions", title: "GIF options", description: "Configure GIF search behaviour and related options.", keywords: "gif preferences options", category: "Media & Storage", section: "GIF options" },
-                    { id: "media.gifSources", title: "GIF sources", description: "Choose which services appear in combined GIF searches.", keywords: "providers services sources search", category: "Media & Storage", section: "GIF sources" },
-                    { id: "media.mastodonInstances", title: "Additional Fediverse instances", description: "Search public GIF hashtags on extra Mastodon-compatible servers.", keywords: "fediverse mastodon instances servers domains", category: "Media & Storage", section: "GIF sources" },
-                    { id: "media.threadiverseInstances", title: "Additional Lemmy and PieFed instances", description: "Add public instances to include them in GIF searches and Popular GIFs.", keywords: "lemmy piefed threadiverse instances", category: "Media & Storage", section: "GIF sources" },
-                    { id: "media.communities", title: "Fediverse communities", description: "Choose communities used for GIF discovery.", keywords: "fediverse communities hashtags", category: "Media & Storage", section: "GIF sources" },
-                    { id: "chats.messageAvatars", title: "Message avatars", description: "Show avatars alongside messages in chats.", keywords: "avatar sender profile image messages", category: "Chats & Rooms", section: "Messages" },
-                    { id: "chats.readReceipts", title: "Read receipts", description: "Let other people know when you have read their messages.", keywords: "read receipts seen message", category: "Chats & Rooms", section: "Messaging" },
-                    { id: "chats.typingIndicators", title: "Typing indicators", description: "Send typing notifications and show typing activity from other room members.", keywords: "typing notifications activity", category: "Chats & Rooms", section: "Messaging" },
-                    { id: "chats.groupMessages", title: "Group consecutive messages", description: "Group consecutive messages from the same person.", keywords: "message grouping conversation layout", category: "Chats & Rooms", section: "Messaging" },
-                    { id: "chats.messageBehaviour", title: "Message behaviour", description: "Configure message and room behaviour.", keywords: "chat room messages formatting display", category: "Chats & Rooms", section: "Messages" },
-                    { id: "chats.roomBehaviour", title: "Room behaviour", description: "Configure room presentation and interaction preferences.", keywords: "rooms conversations display behaviour", category: "Chats & Rooms", section: "Rooms" },
-                    { id: "calls.microphone", title: "Microphone source and volume", description: "Choose the microphone input and adjust outgoing microphone level.", keywords: "input device source gain volume sensitivity boost", category: "Calls", section: "Microphone" },
-                    { id: "calls.audio.echoCancellationEnabled", title: "Echo cancellation", description: "Reduces the sound of other participants coming back through your microphone.", keywords: "audio call microphone processing enhancement echo", category: "Calls", section: "Audio processing" },
-                    { id: "calls.audio.noiseSuppressionEnabled", title: "Noise suppression", description: "Reduces background noise such as fans, traffic and room noise.", keywords: "audio call microphone processing enhancement noise", category: "Calls", section: "Audio processing" },
-                    { id: "calls.audio.highPassFilterEnabled", title: "High-pass filter", description: "Reduces low-frequency rumble, handling noise and microphone vibration.", keywords: "audio call microphone processing enhancement filter", category: "Calls", section: "Audio processing" },
-                    { id: "calls.audio.automaticMicrophoneGainEnabled", title: "Automatic microphone gain", description: "Automatically adjusts microphone sensitivity as your speaking volume changes.", keywords: "audio call microphone processing enhancement volume gain", category: "Calls", section: "Audio processing" }
-                ]
-
-                delegate: SearchableSetting {
-                    searchManager: settingsSearchManager
-                    settingId: modelData.id
-                    title: modelData.title
-                    description: modelData.description
-                    keywords: modelData.keywords
-                    category: modelData.category
-                    pageKey: modelData.category
-                    sectionId: modelData.section
-                    groupId: modelData.category.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "." + modelData.section.toLowerCase().replace(/[^a-z0-9]+/g, "-")
-                    groupTitle: modelData.section
-                }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "general.language"
+                title: "Language"
+                description: "Choose the language used by Astro."
+                keywords: "language locale translation localization"
+                category: "General"
+                pageKey: "General"
+                sectionId: "Language"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "account.displayName"
+                title: "Display name"
+                description: "Change the Matrix display name shown to other people."
+                keywords: "profile name identity matrix"
+                category: "Account"
+                pageKey: "Account"
+                sectionId: "Profile"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "account.profilePicture"
+                title: "Profile picture"
+                description: "Change the profile picture associated with your Matrix account."
+                keywords: "avatar photo image upload"
+                category: "Account"
+                pageKey: "Account"
+                sectionId: "Profile"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "account.logout"
+                title: "Log out of Matrix"
+                description: "Sign out of the active Matrix account."
+                keywords: "sign out session logout"
+                category: "Account"
+                pageKey: "Account"
+                sectionId: "Session"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.theme"
+                title: "Theme"
+                description: "Choose the visual theme used throughout Astro."
+                keywords: "colour color palette dark light theme"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Theme"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.loginAnimations"
+                title: "Login-page animations"
+                description: "Show decorative theme animations on the storage and Matrix login screens."
+                keywords: "motion animation login background"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Login-page animations"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.sideDecorations"
+                title: "Side decorations"
+                description: "Configure decorative side banners, their design and visibility."
+                keywords: "decoration banner side display design"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Side decorations"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.patternDensity"
+                title: "Pattern density"
+                description: "Adjust the density of decorative patterns."
+                keywords: "pattern density decoration"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Side decorations"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.decorationWidth"
+                title: "Decoration width"
+                description: "Adjust the width of side decorations."
+                keywords: "width banner decoration"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Side decorations"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.decorationOpacity"
+                title: "Decoration opacity"
+                description: "Adjust the opacity of side decorations."
+                keywords: "opacity transparency banner"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Side decorations"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "notifications.push"
+                title: "Push notifications"
+                description: "Allow the Matrix server to send notifications through the Ubuntu push service."
+                keywords: "push background closed alerts"
+                category: "Notifications"
+                pageKey: "Notifications"
+                sectionId: "Push notifications"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "notifications.banners"
+                title: "Banner notifications"
+                description: "Show notification banners inside Astro while you are using the app."
+                keywords: "banner in-app alerts"
+                category: "Notifications"
+                pageKey: "Notifications"
+                sectionId: "Banner notifications"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "notifications.callerName"
+                title: "Show caller name"
+                description: "Include the verified caller's Matrix display name in incoming-call push notifications."
+                keywords: "caller name incoming call privacy"
+                category: "Notifications"
+                pageKey: "Notifications"
+                sectionId: "Incoming calls"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "notifications.privacy"
+                title: "Notification privacy"
+                description: "Choose how much information Astro includes in message notifications and previews."
+                keywords: "privacy message preview lock screen"
+                category: "Notifications"
+                pageKey: "Notifications"
+                sectionId: "Notification privacy"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.backgroundActivity"
+                title: "Allow Astro to run in the background"
+                description: "Allow background activity so Astro can receive notifications and maintain services."
+                keywords: "background battery activity"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Background activity"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.encryptedStorage"
+                title: "Encrypted Astro storage"
+                description: "Lock your local storage to secure your Astro data."
+                keywords: "encrypted vault storage local data"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Astro storage"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.requirePassword"
+                title: "Require password at startup"
+                description: "Require your storage password when Astro starts."
+                keywords: "password startup unlock authentication"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Astro storage"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.lock"
+                title: "Lock Astro"
+                description: "Lock the local Astro storage now."
+                keywords: "lock vault secure"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Astro storage"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.roomKeyTransfer"
+                title: "Room encryption keys"
+                description: "Import or export password-protected Matrix room keys."
+                keywords: "room keys encryption import export backup"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Encryption"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.verifiedOnly"
+                title: "Only send to verified users"
+                description: "In encrypted rooms, share decryption keys only with devices trusted through verification."
+                keywords: "verified trusted cross-signed devices encryption"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Encrypted rooms"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.unverifiedCalls"
+                title: "Allow calls with unverified devices"
+                description: "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner."
+                keywords: "unverified devices calls media keys trust"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Encrypted calls"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.registeredDevices"
+                title: "Registered devices"
+                description: "Review and manage devices registered to your Matrix account."
+                keywords: "sessions devices rename revoke sign out"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Registered devices"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "security.deleteAll"
+                title: "Delete Everything"
+                description: "Permanently delete encrypted Astro storage, your Matrix session and local Matrix data."
+                keywords: "delete erase remove reset wipe"
+                category: "Privacy & Security"
+                pageKey: "Privacy & Security"
+                sectionId: "Delete data"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "media.linkPreviews"
+                title: "Show link previews"
+                description: "Automatically show webpage titles, descriptions and images for links shared in chats."
+                keywords: "webpage preview URL images description"
+                category: "Media & Storage"
+                pageKey: "Media & Storage"
+                sectionId: "Link previews"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "media.gifSupport"
+                title: "Enable GIF support"
+                description: "Show the GIF finder in chats and allow searching and sending animated GIFs."
+                keywords: "animated images gif search send"
+                category: "Media & Storage"
+                pageKey: "Media & Storage"
+                sectionId: "GIF support"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "media.gifOptions"
+                title: "GIF options"
+                description: "Configure GIF search behaviour and related options."
+                keywords: "gif preferences options"
+                category: "Media & Storage"
+                pageKey: "Media & Storage"
+                sectionId: "GIF options"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "media.gifSources"
+                title: "GIF sources"
+                description: "Choose which services appear in combined GIF searches."
+                keywords: "providers services sources search"
+                category: "Media & Storage"
+                pageKey: "Media & Storage"
+                sectionId: "GIF sources"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "media.mastodonInstances"
+                title: "Additional Fediverse instances"
+                description: "Search public GIF hashtags on extra Mastodon-compatible servers."
+                keywords: "fediverse mastodon instances servers domains"
+                category: "Media & Storage"
+                pageKey: "Media & Storage"
+                sectionId: "GIF sources"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "media.threadiverseInstances"
+                title: "Additional Lemmy and PieFed instances"
+                description: "Add public instances to include them in GIF searches and Popular GIFs."
+                keywords: "lemmy piefed threadiverse instances"
+                category: "Media & Storage"
+                pageKey: "Media & Storage"
+                sectionId: "GIF sources"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "media.communities"
+                title: "Fediverse communities"
+                description: "Choose communities used for GIF discovery."
+                keywords: "fediverse communities hashtags"
+                category: "Media & Storage"
+                pageKey: "Media & Storage"
+                sectionId: "GIF sources"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "chats.messageAvatars"
+                title: "Message avatars"
+                description: "Show avatars alongside messages in chats."
+                keywords: "avatar sender profile image messages"
+                category: "Chats & Rooms"
+                pageKey: "Chats & Rooms"
+                sectionId: "Messages"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "chats.readReceipts"
+                title: "Read receipts"
+                description: "Let other people know when you have read their messages."
+                keywords: "read receipts seen message"
+                category: "Chats & Rooms"
+                pageKey: "Chats & Rooms"
+                sectionId: "Messaging"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "chats.typingIndicators"
+                title: "Typing indicators"
+                description: "Send typing notifications and show typing activity from other room members."
+                keywords: "typing notifications activity"
+                category: "Chats & Rooms"
+                pageKey: "Chats & Rooms"
+                sectionId: "Messaging"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "chats.groupMessages"
+                title: "Group consecutive messages"
+                description: "Group consecutive messages from the same person."
+                keywords: "message grouping conversation layout"
+                category: "Chats & Rooms"
+                pageKey: "Chats & Rooms"
+                sectionId: "Messaging"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "calls.microphone"
+                title: "Microphone source and volume"
+                description: "Choose the microphone input and adjust outgoing microphone level."
+                keywords: "input device source gain volume sensitivity boost"
+                category: "Calls"
+                pageKey: "Calls"
+                sectionId: "Microphone"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "calls.audio.echoCancellationEnabled"
+                title: "Echo cancellation"
+                description: "Reduces the sound of other participants coming back through your microphone."
+                keywords: "audio call microphone processing enhancement echo"
+                category: "Calls"
+                pageKey: "Calls"
+                sectionId: "Audio processing"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "calls.audio.noiseSuppressionEnabled"
+                title: "Noise suppression"
+                description: "Reduces background noise such as fans, traffic and room noise."
+                keywords: "audio call microphone processing enhancement noise"
+                category: "Calls"
+                pageKey: "Calls"
+                sectionId: "Audio processing"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "calls.audio.highPassFilterEnabled"
+                title: "High-pass filter"
+                description: "Reduces low-frequency rumble, handling noise and microphone vibration."
+                keywords: "audio call microphone processing enhancement filter"
+                category: "Calls"
+                pageKey: "Calls"
+                sectionId: "Audio processing"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "calls.audio.automaticMicrophoneGainEnabled"
+                title: "Automatic microphone gain"
+                description: "Automatically adjusts microphone sensitivity as your speaking volume changes."
+                keywords: "audio call microphone processing enhancement volume gain"
+                category: "Calls"
+                pageKey: "Calls"
+                sectionId: "Audio processing"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.decorationDisplay"
+                title: "Decoration display"
+                description: "Choose where side decorations are shown."
+                keywords: "side banner display theme default all rooms login off"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Side decorations"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "appearance.decorationDesign"
+                title: "Decoration design"
+                description: "Choose the visual style used for side decorations."
+                keywords: "side banner design style botanical gothic deco circuit stripes"
+                category: "Appearance"
+                pageKey: "Appearance"
+                sectionId: "Side decorations"
             }
         }
     }
-
     Component {
         id: callAudioProcessingComponent
 

@@ -65,12 +65,6 @@ Flickable {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "notifications.push"
-            title: "Push notifications"
-            description: "Allow the Matrix server to send notifications through the Ubuntu push service."
-            keywords: "push background alerts"
-            category: "Notifications"
-            pageKey: "Notifications"
-            sectionId: "Push notifications"
             Rectangle {
             width: parent.width
             height: pushContent.height + units.gu(3)
@@ -140,12 +134,6 @@ Flickable {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "notifications.banners"
-            title: "Banner notifications"
-            description: "Show notification banners inside Astro while you are using the app."
-            keywords: "banner in-app alerts"
-            category: "Notifications"
-            pageKey: "Notifications"
-            sectionId: "Banner notifications"
             Rectangle {
             width: parent.width
             height: bannerContent.height + units.gu(3)
@@ -231,12 +219,6 @@ Flickable {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "notifications.callerName"
-            title: "Show caller name"
-            description: "Include the verified caller's Matrix display name in incoming-call push notifications."
-            keywords: "caller name incoming call privacy"
-            category: "Notifications"
-            pageKey: "Notifications"
-            sectionId: "Incoming calls"
             Rectangle {
             width: parent.width
             height: callerNameContent.height + units.gu(3)
@@ -324,12 +306,6 @@ Flickable {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "notifications.privacy"
-            title: "Notification privacy"
-            description: "Choose how much information Astro includes in message notifications and previews."
-            keywords: "privacy message notification preview lock screen sender room contents"
-            category: "Notifications"
-            pageKey: "Notifications"
-            sectionId: "Notification privacy"
             Repeater {
             model: root.privacyOptions
 

@@ -86,15 +86,6 @@ Column {
                 searchManager: root.searchManager
                 registerDefinition: false
                 settingId: "calls.audio." + modelData.key
-                title: modelData.title
-                description: modelData.description
-                keywords: "audio call microphone processing enhancement"
-                category: "Calls"
-                pageKey: "Calls"
-                sectionId: "Audio processing"
-                groupId: "calls.audio-processing"
-                groupTitle: "Audio processing"
-                groupDescription: "Microphone enhancement options used during calls."
 
                 Rectangle {
                     width: parent.width

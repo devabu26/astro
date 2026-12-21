@@ -65,12 +65,6 @@ Flickable {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "appearance.theme"
-            title: "Theme"
-            description: "Choose the visual theme used throughout Astro."
-            keywords: "theme colour color palette appearance"
-            category: "Appearance"
-            pageKey: "Appearance"
-            sectionId: "Theme"
             Item {
             id: themeSelector
             width: parent.width
@@ -213,12 +207,6 @@ Flickable {
             searchManager: root.searchManager
             registerDefinition: false
             settingId: "appearance.loginAnimations"
-            title: "Login-page animations"
-            description: "Show decorative theme animations on the storage and Matrix login screens."
-            keywords: "login animation motion storage screen"
-            category: "Appearance"
-            pageKey: "Appearance"
-            sectionId: "Login-page animations"
             Rectangle {
             width: parent.width
             height: units.gu(9)
@@ -316,12 +304,6 @@ Flickable {
                         searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.sideDecorations"
-                        title: "Side decorations"
-                        description: "Configure decorative side banners and their appearance."
-                        keywords: "side decorations banners display design pattern width opacity"
-                        category: "Appearance"
-                        pageKey: "Appearance"
-                        sectionId: "Side decorations"
                         Column {
                         width: parent.width - units.gu(4)
                         anchors.verticalCenter: parent.verticalCenter
@@ -380,7 +362,11 @@ Flickable {
                         font.bold: true
                         font.pixelSize: units.gu(1.5)
                     }
-                    Flow {
+                    SearchableSetting {
+                        searchManager: "root.searchManager"
+                        registerDefinition: false
+                        settingId: "appearance.decorationDisplay"
+                         {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -406,6 +392,8 @@ Flickable {
                                 }
                             }
                         }
+                    
+                        }
                     }
 
                     Text {
@@ -415,7 +403,11 @@ Flickable {
                         font.bold: true
                         font.pixelSize: units.gu(1.5)
                     }
-                    Flow {
+                    SearchableSetting {
+                        searchManager: "root.searchManager"
+                        registerDefinition: false
+                        settingId: "appearance.decorationDesign"
+                         {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -441,6 +433,8 @@ Flickable {
                                 }
                             }
                         }
+                    
+                        }
                     }
 
                     Text {
@@ -450,7 +444,11 @@ Flickable {
                         font.bold: true
                         font.pixelSize: units.gu(1.5)
                     }
-                    Flow {
+                    SearchableSetting {
+                        searchManager: "root.searchManager"
+                        registerDefinition: false
+                        settingId: "appearance.patternDensity"
+                         {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -476,6 +474,8 @@ Flickable {
                                 }
                             }
                         }
+                    
+                        }
                     }
 
                     Text {
@@ -484,12 +484,18 @@ Flickable {
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.4)
                     }
-                    Slider {
+                    SearchableSetting {
+                        searchManager: "root.searchManager"
+                        registerDefinition: false
+                        settingId: "appearance.decorationWidth"
+                         {
                         width: parent.width
                         minimumValue: 1.2
                         maximumValue: 5.0
                         value: root.sideBannerPreferences ? root.sideBannerPreferences.sideBannerWidth : 2.4
                         onValueChanged: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerWidth = value
+                    
+                        }
                     }
 
                     Text {
@@ -498,12 +504,18 @@ Flickable {
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.4)
                     }
-                    Slider {
+                    SearchableSetting {
+                        searchManager: "root.searchManager"
+                        registerDefinition: false
+                        settingId: "appearance.decorationOpacity"
+                         {
                         width: parent.width
                         minimumValue: 0.15
                         maximumValue: 1.0
                         value: root.sideBannerPreferences ? root.sideBannerPreferences.sideBannerOpacity : 0.82
                         onValueChanged: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerOpacity = value
+                    
+                        }
                     }
 
                     Text {
