@@ -366,6 +366,7 @@ Flickable {
                         searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationDisplay"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
                         width: parent.width
                         Flow {
                         width: parent.width
@@ -408,6 +409,7 @@ Flickable {
                         searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationDesign"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
                         width: parent.width
                         Flow {
                         width: parent.width
@@ -450,6 +452,7 @@ Flickable {
                         searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.patternDensity"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
                         width: parent.width
                         Flow {
                         width: parent.width
@@ -491,6 +494,7 @@ Flickable {
                         searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationWidth"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
                         width: parent.width
                         Slider {
                         width: parent.width
@@ -512,6 +516,7 @@ Flickable {
                         searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationOpacity"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
                         width: parent.width
                         Slider {
                         width: parent.width

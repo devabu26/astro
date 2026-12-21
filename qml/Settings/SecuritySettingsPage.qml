@@ -1087,6 +1087,7 @@ Flickable {
                                     searchManager: root.searchManager
                                     registerDefinition: false
                                     settingId: "security.deleteAll"
+                    beforeReveal: function() { root.dangerZoneExpanded = true }
                                     Button {
                                     width: parent.width
                                     text: "Delete Everything"

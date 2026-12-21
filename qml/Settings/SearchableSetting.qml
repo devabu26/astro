@@ -26,6 +26,7 @@ Item {
 
     property Component settingComponent
     property bool visualActive: false
+    property var beforeReveal
 
     // Track the previous registration so changing the manager or stable ID
     // cannot leave stale entries behind.
@@ -119,6 +120,15 @@ Item {
     // Walk upward to the nearest Flickable so this works for settings nested
     // inside sections, columns, and reusable page components.
     function reveal() {
+        if (beforeReveal) {
+            beforeReveal()
+            Qt.callLater(root.revealNow)
+            return true
+        }
+        return revealNow()
+    }
+
+    function revealNow() {
         var scrollArea = parent
         while (scrollArea && scrollArea.contentItem === undefined)
             scrollArea = scrollArea.parent

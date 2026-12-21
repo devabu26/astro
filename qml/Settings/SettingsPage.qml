@@ -69,7 +69,7 @@ Item {
 
     // Keep lightweight setting definitions alive while category pages are unloaded.
     SettingsPageDiscovery {
-        id: callsSettingsDiscovery
+        id: settingsDefinitionsDiscovery
         width: 0
         height: 0
         searchManager: settingsSearchManager

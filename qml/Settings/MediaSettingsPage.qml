@@ -399,6 +399,7 @@ Item {
                             searchManager: root.searchManager
                             registerDefinition: false
                             settingId: "media.gifSources"
+                    beforeReveal: function() { root.gifOptionsExpanded = true }
                             Repeater {
                             model: [
                                 { key: "gifWikimediaEnabled", name: "Wikimedia Commons", detail: "Openly licensed media from Wikimedia Commons." },
@@ -500,6 +501,7 @@ Item {
                                 searchManager: root.searchManager
                                 registerDefinition: false
                                 settingId: "media.mastodonInstances"
+                    beforeReveal: function() { root.gifOptionsExpanded = true }
                                 Column {
                                 id: mastodonInstancesContent
                                 anchors.left: parent.left
@@ -645,6 +647,7 @@ Item {
                                 searchManager: root.searchManager
                                 registerDefinition: false
                                 settingId: "media.threadiverseInstances"
+                    beforeReveal: function() { root.gifOptionsExpanded = true }
                                 Column {
                                 id: threadiverseInstancesContent
                                 anchors.left: parent.left
@@ -880,6 +883,7 @@ Item {
                             searchManager: root.searchManager
                             registerDefinition: false
                             settingId: "media.communities"
+                    beforeReveal: function() { root.gifOptionsExpanded = true; if (root.mediaPreferences) root.mediaPreferences.gifFediverseCommunityOptionsExpanded = true }
                             width: parent.width
                             Rectangle {
                             width: mediaContent.width
