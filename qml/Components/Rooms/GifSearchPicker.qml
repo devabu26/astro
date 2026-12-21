@@ -6,43 +6,62 @@ import "GifSearchSynonyms.js" as GifSearchSynonyms
 
 Rectangle {
     id: picker
-    property var themeManager
-    property var mediaPreferences
-    // Do not decode GIFs or create MediaHub players while the app is inactive.
+    // Boolean state
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
-    property int requestedSourceCount: 0
-    property string searchText: ""
-    property string currentSearchQuery: ""
-    property string errorText: ""
+    property bool fediversePaginationActive: false
+    property bool gifCitiesPaginationActive: false
+    property bool iaPaginationActive: false
     property bool loading: false
-    property int requestSerial: 0
-    property int pendingSourceRequests: 0
+    property bool loadingMoreResults: false
+    property bool popularLoading: false
+    property bool rankingAdditionalBatchActive: false
+    property bool showingFavourites: false
+    property bool showingPopular: true
+    property bool showingRecent: false
+    property bool videoPlaybackConfirmed: false
+    property bool viewerAnimationPaused: false
+
+    // Integer counters and limits
+    property int fediverseFailedRequests: 0
     property int fediversePendingRequests: 0
     property int fediverseTotalRequests: 0
-    property int fediverseFailedRequests: 0
-    property var fediverseNextCursors: ({})
-    property bool fediversePaginationActive: false
-    property int iaNextPage: 0
-    property bool iaPaginationActive: false
     property int gifCitiesNextOffset: 0
-    property bool gifCitiesPaginationActive: false
-    property var fediverseCooldownUntil: ({})
-    property int iaPendingMetadata: 0
-    property var iaMetadataQueue: []
     property int iaMetadataInFlight: 0
     property int iaMetadataMaxConcurrent: 2
-    property var activeXhrs: []
-    // Remember failed media URLs for this picker lifetime to avoid repeat requests.
-    property var failedPreviewUrls: ({})
-    property var wikimediaResolvingUrls: ({})
-    property var failedSources: []
-    property var selectedMedia: null
-    // Pause animated frame updates before handling viewer actions.
-    property bool viewerAnimationPaused: false
-    property bool videoPlaybackConfirmed: false
+    property int iaNextPage: 0
+    property int iaPendingMetadata: 0
+    property int paginationPendingProviders: 0
+    property int pendingSourceRequests: 0
+    property int popularPendingRequests: 0
+    property int previewWindowStart: Math.max(0,
+        Math.floor(gifGrid.contentY / Math.max(1, gifGrid.cellHeight)) * 2 - 2)
+    property int rankingAdditionalBatchStart: 0
+    property int requestSerial: 0
+    property int requestedSourceCount: 0
+    property int resultPageSize: 60
+    property int visibleResultLimit: 60
+
+    // String state
+    property string currentSearchQuery: ""
+    property string errorText: ""
+    property string openverseNextUrl: ""
+    property string searchText: ""
     property string videoPlaybackError: ""
-    signal gifSelected(string url, string title, string attribution, string mediaKind)
+
+    // Object and collection references
+    property var activeXhrs: []
+    property var failedPreviewUrls: ({})
+    property var failedSources: []
+    property var fediverseCooldownUntil: ({})
+    property var fediverseNextCursors: ({})
+    property var iaMetadataQueue: []
+    property var mediaPreferences
+    property var mediaPreferences
+    property var popularCandidates: []
+    property var selectedMedia: null
+    property var themeManager
+    property var wikimediaResolvingUrls: ({})    signal gifSelected(string url, string title, string attribution, string mediaKind)
     signal dismissed()
     property bool showingRecent: false
     property bool showingFavourites: false
