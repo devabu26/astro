@@ -1466,6 +1466,86 @@ Item {
             visible: true
         }
 
+        // Keep the participant identity visible until the popped-out
+        // renderer has decoded its first camera frame. The grid tile has
+        // this fallback already; the floating renderer needs its own copy.
+        Item {
+            id: poppedOutAvatarFallback
+            anchors.fill: parent
+            z: 2
+            visible: !poppedOutVideoRenderer ||
+                     poppedOutVideoRenderer.hasFrame !== true
+
+            property string participantName: root.poppedOutParticipantIsLocal
+                ? "You"
+                : root.participantDisplayName(
+                      root.poppedOutParticipantIdentity,
+                      root.poppedOutParticipantName)
+
+            Component.onCompleted: {
+                if (!root.poppedOutParticipantIsLocal)
+                    root.requestParticipantAvatar(
+                        root.poppedOutParticipantIdentity,
+                        root.participantAvatarMxc(root.poppedOutParticipantIdentity))
+            }
+            onParticipantNameChanged: {
+                if (!root.poppedOutParticipantIsLocal)
+                    root.requestParticipantAvatar(
+                        root.poppedOutParticipantIdentity,
+                        root.participantAvatarMxc(root.poppedOutParticipantIdentity))
+            }
+
+            Column {
+                anchors.centerIn: parent
+                width: parent.width
+                spacing: units.gu(1)
+                horizontalAlignment: Qt.AlignHCenter
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(parent.width * 0.48, units.gu(10))
+                    height: width
+                    radius: width / 2
+                    color: root.themeColor("call.action_background", "#426B8A")
+                    clip: true
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.participantInitial(
+                                  poppedOutAvatarFallback.participantName)
+                        color: root.themeColor("text.primary", "white")
+                        font.pixelSize: parent.width * 0.38
+                        font.bold: true
+                        visible: poppedOutAvatarImage.status !== Image.Ready
+                    }
+
+                    Image {
+                        id: poppedOutAvatarImage
+                        anchors.fill: parent
+                        source: root.poppedOutParticipantIsLocal ? "" :
+                            (root.participantAvatarCache[
+                                root.poppedOutParticipantIdentity] || "")
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: status === Image.Ready
+                    }
+                }
+
+                Text {
+                    width: parent.width - units.gu(2)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: poppedOutAvatarFallback.participantName
+                    color: root.themeColor("text.primary", "white")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
         Connections {
             target: root
             onRemoteVideoCleared: {
