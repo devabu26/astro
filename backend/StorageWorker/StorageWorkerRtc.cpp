@@ -3313,9 +3313,15 @@ void StorageWorker::captureRtcScreenShareFrame()
     const int width = m_rtcScreenShareWidth;
     const int height = m_rtcScreenShareHeight;
     const quint32 expectedBytes = static_cast<quint32>(width * height * 4);
-    while (m_rtcScreenShareHelperBuffer.size() >= 4) {
-        const quint32 frameBytes = qFromBigEndian<quint32>(
-            reinterpret_cast<const uchar *>(m_rtcScreenShareHelperBuffer.constData()));
+    // Drain every complete frame currently available, but process only the
+    // newest one. Replaying stale frames after a slow conversion adds latency
+    // instead of helping; preserve an incomplete tail for the next read.
+    int consumedBytes = 0;
+    int newestFrameOffset = -1;
+    while (m_rtcScreenShareHelperBuffer.size() - consumedBytes >= 4) {
+        const uchar *lengthData = reinterpret_cast<const uchar *>(
+            m_rtcScreenShareHelperBuffer.constData() + consumedBytes);
+        const quint32 frameBytes = qFromBigEndian<quint32>(lengthData);
         if (frameBytes != expectedBytes) {
             const QString roomId = m_rtcScreenShareRoomId;
             stopRtcScreenShareCapture(roomId);
@@ -3323,12 +3329,21 @@ void StorageWorker::captureRtcScreenShareFrame()
                 roomId, QStringLiteral("The Mir helper sent a malformed frame"));
             return;
         }
-        if (m_rtcScreenShareHelperBuffer.size() < 4 + static_cast<int>(frameBytes))
-            return;
-        const QByteArray frame = m_rtcScreenShareHelperBuffer.mid(
-            4, static_cast<int>(frameBytes));
-        m_rtcScreenShareHelperBuffer.remove(0, 4 + static_cast<int>(frameBytes));
+        const int completeFrameBytes = 4 + static_cast<int>(frameBytes);
+        if (m_rtcScreenShareHelperBuffer.size() - consumedBytes < completeFrameBytes)
+            break;
+        newestFrameOffset = consumedBytes + 4;
+        consumedBytes += completeFrameBytes;
+    }
 
+    if (newestFrameOffset < 0)
+        return;
+
+    const QByteArray frame = m_rtcScreenShareHelperBuffer.mid(
+        newestFrameOffset, static_cast<int>(expectedBytes));
+    m_rtcScreenShareHelperBuffer.remove(0, consumedBytes);
+
+    {
         const QByteArray roomBytes = m_rtcScreenShareRoomId.toUtf8();
         AstroRtcI420Frame *i420Frame = nullptr;
         uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;

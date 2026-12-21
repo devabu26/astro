@@ -12,6 +12,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 #include <unistd.h>
 
 struct PulseAudioScreenShareCapture::Impl
@@ -363,38 +364,55 @@ struct PulseAudioScreenShareCapture::Impl
             return QByteArray();
 
         pa_threaded_mainloop_lock(mainloop);
-        if (!refreshTimer.isValid() || refreshTimer.elapsed() >= 1000) {
+        // Refresh discovery less often: PulseAudio introspection waits for
+        // callbacks and should not run on every 10 ms audio-capture tick.
+        if (!refreshTimer.isValid() || refreshTimer.elapsed() >= 5000) {
             if (!refresh())
                 refreshTimer.restart();
         }
 
-        // These streams are separate recordings of the same sink clock. Do
-        // not consume whichever stream happens to be ready first: doing so
-        // mixes different time slices and produces intermittent dropouts.
-        // Wait until every active stream has a complete frame, then consume
-        // exactly one frame from each stream in the same pass.
         if (streams.empty()) {
             pa_threaded_mainloop_unlock(mainloop);
             return QByteArray();
         }
 
-        for (const auto &entry : streams) {
-            const Stream &stream = *entry.second;
-            if (stream.failed || stream.bytes.size() < kFrameBytes) {
-                pa_threaded_mainloop_unlock(mainloop);
-                return QByteArray();
-            }
+        // Streams on the same sink share a clock and are mixed together.
+        // Different sinks may have independent clocks, so a delayed stream
+        // on one sink must not stall audio from every other sink.
+        std::map<uint32_t, std::vector<Stream *>> sinkGroups;
+        for (auto &entry : streams) {
+            Stream &stream = *entry.second;
+            if (!stream.failed)
+                sinkGroups[stream.sink].push_back(&stream);
         }
 
         int32_t mixed[kSamplesPerFrame] = {};
-        for (auto &entry : streams) {
-            Stream &stream = *entry.second;
-            const auto *samples = reinterpret_cast<const int16_t *>(
-                stream.bytes.constData()
-            );
-            for (int i = 0; i < kSamplesPerFrame; ++i)
-                mixed[i] += samples[i];
-            stream.bytes.remove(0, kFrameBytes);
+        bool haveSamples = false;
+        for (auto &group : sinkGroups) {
+            bool groupReady = !group.second.empty();
+            for (const Stream *stream : group.second) {
+                if (stream->bytes.size() < kFrameBytes) {
+                    groupReady = false;
+                    break;
+                }
+            }
+            if (!groupReady)
+                continue;
+
+            haveSamples = true;
+            for (Stream *stream : group.second) {
+                const auto *samples = reinterpret_cast<const int16_t *>(
+                    stream->bytes.constData()
+                );
+                for (int i = 0; i < kSamplesPerFrame; ++i)
+                    mixed[i] += samples[i];
+                stream->bytes.remove(0, kFrameBytes);
+            }
+        }
+
+        if (!haveSamples) {
+            pa_threaded_mainloop_unlock(mainloop);
+            return QByteArray();
         }
 
         QByteArray frame(kFrameBytes, Qt::Uninitialized);
