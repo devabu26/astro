@@ -8,19 +8,164 @@ import QtGraphicalEffects 1.0
 Item {
     id: root
 
-    property var themeManager
-    property var mediaPreferences
+    property bool actionTrayVisible: false
+
+    property bool collapsed: false
+
     readonly property bool desktopBuild:
         BuildInfo.isDesktop
-    readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
+
+    property bool imageInViewport: true
+
+    readonly property bool isActiveVideoPlayback:
+        root.isVideo && root.videoRequestKey !== "" &&
+        root.sharedPlaybackKey === root.videoRequestKey
+
+    property bool isEncrypted: false
+
+    property bool isFile: false
+
+    property bool isImage: false
+
+    property bool isOwn: false
+
+    property bool isSticker: false
+
+    property bool isVideo: false
+
+    property bool messageSelected: false
+
+    property bool searchResultSelected: false
+
+    property bool selectionToolbarVisible: false
+
+    property bool showAvatar: true
+
+    property bool showSenderName: true
+
+    property bool swipeClosingGesture: false
+
+    property bool tapSelectionAllowed: true
+
+    property bool tapSelectionWasAllowed: false
+
+    property bool touchMoved: false
+
+    property bool touchSelectionMode: false
+
+    property bool touchSwipeHandled: false
+
+    readonly property int readReceiptCount: root.readReceiptReaders.length
+
+    property int touchSelectionAnchor: -1
+
+    property real actionTrayRevealDistance: units.gu(23)
+
+    readonly property real mediaCornerRadius: units.gu(
+        root.themeManager
+            ? root.themeManager.values["components.message_corner_radius"]
+            : 1.5
+    )
+
+    property real mediaSwipeLastDx: 0
+
+    property real swipeOffset: 0
+
+    property real swipeProgress: 0
+
+    property real swipeStartOffset: 0
+
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    property real touchPressX: 0
+
+    property real touchPressY: 0
+
+    property double fileSize: 0
+
     readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+
+    property string avatarUrl: ""
+
+    property string body: ""
+
+    property string fileMimeType: ""
+
+    property string fileName: ""
+
+    property string formattedBody: ""
+
+    property string imageUrl: ""
+
+    property string msgtype: "m.text"
+
+    property string reactionsJson: "[]"
+
+    property string readReceiptsJson: "[]"
+
+    property string searchHighlight: ""
+
+    property string selectionId: ""
+
+    property string sender: ""
+
+    property string senderDisplayName: ""
+
+    property string sharedPlaybackKey: ""
+
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    property string timestamp: ""
+
+    property string videoMediaSourceJson: ""
+
+    property string videoMimeType: ""
+
+    property string videoRequestKey: ""
+
+    property string videoThumbnailUrl: ""
+
+    readonly property color mentionAccentColor: themeManager
+        ? themeManager.values["chat.mention"]
+        : "#A78BFA"
+
+    readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
+
+    property var backend
+
+    property var fullscreenHost
+
+    readonly property var linkPreviewUrls:
+        root.isEncrypted || !root.mediaPreferences ||
+        !root.mediaPreferences.linkPreviewsEnabled ||
+        root.isImage || root.isVideo || root.isSticker
+            ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
+
+    property var mediaPreferences
+
+    readonly property var readReceiptReaders: {
+        try {
+            var receipts = JSON.parse(root.readReceiptsJson || "[]")
+            return Array.isArray(receipts) ? receipts : []
+        } catch (error) {
+            return []
+        }
+    }
+
+    property var receiptPopoverInstance: null
+
+    property var sharedVideoOutput: null
+
+    property var sharedVideoPlayer: null
+
+    property var themeManager
+
     readonly property var usernameColours: themeManager
         && themeManager.values["chat.username_colours"]
         && themeManager.values["chat.username_colours"].length > 0
             ? themeManager.values["chat.username_colours"]
             : ["#A78BFA"]
+
 
     function usernameColour(userId) {
         var identity = String(userId || "")
@@ -65,15 +210,6 @@ Item {
         var owner
     )
 
-    property string sender: ""
-    property string senderDisplayName: ""
-    property string avatarUrl: ""
-    property bool showAvatar: true
-    property bool showSenderName: true
-
-    property string body: ""
-    property string formattedBody: ""
-
     function webLinks(value) {
         var matches = String(value || "").match(/https?:\/\/[^\s<>"']+/ig) || []
         var results = []
@@ -89,17 +225,6 @@ Item {
         }
         return results
     }
-    readonly property var linkPreviewUrls:
-        root.isEncrypted || !root.mediaPreferences ||
-        !root.mediaPreferences.linkPreviewsEnabled ||
-        root.isImage || root.isVideo || root.isSticker
-            ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
-
-    property string searchHighlight: ""
-    property bool searchResultSelected: false
-    readonly property color mentionAccentColor: themeManager
-        ? themeManager.values["chat.mention"]
-        : "#A78BFA"
     function escapeMentionHtml(value) {
         return String(value).replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
@@ -225,33 +350,6 @@ Item {
             output.replace(/\n/g, "<br/>")
         )
     }
-    property string timestamp: ""
-    property string reactionsJson: "[]"
-    property string readReceiptsJson: "[]"
-    readonly property var readReceiptReaders: {
-        try {
-            var receipts = JSON.parse(root.readReceiptsJson || "[]")
-            return Array.isArray(receipts) ? receipts : []
-        } catch (error) {
-            return []
-        }
-    }
-    readonly property int readReceiptCount: root.readReceiptReaders.length
-    property string imageUrl: ""
-    property bool imageInViewport: true
-    property bool isImage: false
-    property bool isSticker: false
-    property bool isVideo: false
-    property bool isFile: false
-    property string fileName: ""
-    property string fileMimeType: ""
-    property double fileSize: 0
-    readonly property real mediaCornerRadius: units.gu(
-        root.themeManager
-            ? root.themeManager.values["components.message_corner_radius"]
-            : 1.5
-    )
-
     function fileTypeLabel() {
         var mime = String(root.fileMimeType || "").toLowerCase()
         if (mime.length > 0 && mime.indexOf("/") >= 0 &&
@@ -276,35 +374,6 @@ Item {
             return (size / 1024).toFixed(1) + " KB"
         return Math.round(size) + " B"
     }
-
-    property var backend
-    property var fullscreenHost
-    property string videoRequestKey: ""
-    property string videoMediaSourceJson: ""
-    property string videoThumbnailUrl: ""
-    property string videoMimeType: ""
-    property var sharedVideoPlayer: null
-    property var sharedVideoOutput: null
-    property string sharedPlaybackKey: ""
-    readonly property bool isActiveVideoPlayback:
-        root.isVideo && root.videoRequestKey !== "" &&
-        root.sharedPlaybackKey === root.videoRequestKey
-
-    property bool isOwn: false
-    property bool isEncrypted: false
-    property bool collapsed: false
-    property bool selectionToolbarVisible: false
-    property string selectionId: ""
-    property bool actionTrayVisible: false
-    property string msgtype: "m.text"
-    property bool touchSwipeHandled: false
-    property real swipeOffset: 0
-    property real actionTrayRevealDistance: units.gu(23)
-    property real swipeStartOffset: 0
-    property real swipeProgress: 0
-    property bool swipeClosingGesture: false
-    property real mediaSwipeLastDx: 0
-    property var receiptPopoverInstance: null
 
     function toggleReceiptPopover() {
         if (receiptPopoverInstance && receiptPopoverInstance.visible) {
@@ -462,15 +531,6 @@ Item {
             easing.type: Easing.OutCubic
         }
     }
-
-    property bool touchSelectionMode: false
-    property int touchSelectionAnchor: -1
-    property real touchPressX: 0
-    property real touchPressY: 0
-    property bool tapSelectionAllowed: true
-    property bool tapSelectionWasAllowed: false
-    property bool touchMoved: false
-    property bool messageSelected: false
 
     function beginMediaSwipe() {
         root.messageTouched(root.selectionId)
