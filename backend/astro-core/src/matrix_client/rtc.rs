@@ -1090,7 +1090,7 @@ impl MatrixClientManager {
             // A small bounded queue limits latency and drops stale samples rather
             // than allowing audio backpressure to stall screen capture.
             let (audio_sender, mut audio_receiver) =
-                tokio::sync::mpsc::channel::<Vec<i16>>(5);
+                tokio::sync::mpsc::channel::<Vec<i16>>(20);
             let audio_source_for_task = audio_source.clone();
             runtime.spawn(async move {
                 while let Some(samples) = audio_receiver.recv().await {
