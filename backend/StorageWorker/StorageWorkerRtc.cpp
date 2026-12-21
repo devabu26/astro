@@ -3684,6 +3684,9 @@ bool StorageWorker::startRtcScreenShareAudioCapture(
     m_rtcScreenShareAudioDiagnosticsTimer.start();
 
     m_rtcScreenShareAudioTimer = new QTimer(this);
+    // Application audio is packetized into 10 ms PCM frames. Avoid the
+    // coalescing permitted by Qt's default coarse timer under light load.
+    m_rtcScreenShareAudioTimer->setTimerType(Qt::PreciseTimer);
     m_rtcScreenShareAudioTimer->setInterval(10);
     connect(m_rtcScreenShareAudioTimer, &QTimer::timeout,
             this, &StorageWorker::captureRtcScreenShareAudio);
