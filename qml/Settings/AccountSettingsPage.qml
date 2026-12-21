@@ -5,6 +5,8 @@ import Lomiri.Content 1.1
 Item {
     id: root
 
+    property var searchManager
+
     // Boolean state
     property bool profileActionBusy: false
     property bool profileLoading: false
@@ -355,7 +357,18 @@ Item {
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.displayName"
+            title: "Display name"
+            description: "Change the Matrix display name shown to other people."
+            keywords: "profile display name identity"
+            category: "Account"
+            pageKey: "Account"
+            sectionId: "Profile"
+            Rectangle {
             width: parent.width
             height: units.gu(5)
             radius: units.gu(1)
@@ -386,6 +399,8 @@ Item {
                     visible: displayNameField.text.length === 0
                     enabled: false
                 }
+            }
+        
             }
         }
 
