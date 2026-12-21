@@ -1413,6 +1413,71 @@ Item {
             drag.maximumX: Math.max(0, root.width - poppedOutVideo.width)
             drag.minimumY: 0
             drag.maximumY: Math.max(0, root.height - poppedOutVideo.height)
+            property real lastPointerX: 0
+            property real lastPointerY: 0
+            property real velocityX: 0
+            property real velocityY: 0
+            property double lastSampleTime: 0
+            property real flickTargetX: poppedOutVideo.x
+            property real flickTargetY: poppedOutVideo.y
+
+            onPressed: {
+                poppedOutVideoFlick.stop()
+                var point = mapToItem(root, mouse.x, mouse.y)
+                lastPointerX = point.x
+                lastPointerY = point.y
+                lastSampleTime = Date.now()
+                velocityX = 0
+                velocityY = 0
+            }
+
+            onPositionChanged: {
+                if (!pressed)
+                    return
+                var point = mapToItem(root, mouse.x, mouse.y)
+                var now = Date.now()
+                var elapsed = now - lastSampleTime
+                if (elapsed > 0) {
+                    velocityX = velocityX * 0.55 +
+                            ((point.x - lastPointerX) / elapsed) * 0.45
+                    velocityY = velocityY * 0.55 +
+                            ((point.y - lastPointerY) / elapsed) * 0.45
+                }
+                lastPointerX = point.x
+                lastPointerY = point.y
+                lastSampleTime = now
+            }
+
+            onReleased: {
+                var limit = 2.4
+                flickTargetX = Math.max(0, Math.min(
+                    root.width - poppedOutVideo.width,
+                    poppedOutVideo.x + Math.max(-limit, Math.min(limit, velocityX)) * 190))
+                flickTargetY = Math.max(0, Math.min(
+                    root.height - poppedOutVideo.height,
+                    poppedOutVideo.y + Math.max(-limit, Math.min(limit, velocityY)) * 190))
+                if (Math.abs(flickTargetX - poppedOutVideo.x) +
+                        Math.abs(flickTargetY - poppedOutVideo.y) > units.gu(1))
+                    poppedOutVideoFlick.start()
+            }
+
+            ParallelAnimation {
+                id: poppedOutVideoFlick
+                NumberAnimation {
+                    target: poppedOutVideo
+                    property: "x"
+                    to: poppedOutVideoDrag.flickTargetX
+                    duration: 420
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: poppedOutVideo
+                    property: "y"
+                    to: poppedOutVideoDrag.flickTargetY
+                    duration: 420
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
 
         Rectangle {
