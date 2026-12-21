@@ -1423,6 +1423,16 @@ Item {
             visible: true
         }
 
+        Connections {
+            target: root
+            onRemoteVideoCleared: {
+                if (!root.poppedOutParticipantIsLocal &&
+                        identity === root.poppedOutParticipantIdentity &&
+                        source === "camera" && poppedOutVideoRenderer)
+                    poppedOutVideoRenderer.clearFrame()
+            }
+        }
+
         MouseArea {
             id: poppedOutVideoDrag
             anchors.fill: parent
@@ -1898,7 +1908,9 @@ Item {
                             anchors.fill: parent
                             // Activate only while this tile intersects the viewport.
                             // The renderer is destroyed when scrolled well out of view.
-                            active: root.callActive && !participantTile.poppedOut &&
+                            active: (root.callActive ||
+                                     (participantTile.localParticipant && root.videoStarted)) &&
+                                    !participantTile.poppedOut &&
                                     parent.y + parent.height > participantFlickable.contentY &&
                                     parent.y < participantFlickable.contentY + participantFlickable.height
                             visible: status === Loader.Ready
