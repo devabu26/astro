@@ -1258,7 +1258,7 @@ export default {
                 );
                 if (!avatar || typeof avatar.base64 !== "string"
                     || avatar.base64.length > 90000
-                    || !/^image\\/(png|jpeg|webp)$/.test(avatar.mimeType)) {
+                    || !/^image\/(png|jpeg|webp)$/.test(avatar.mimeType)) {
                     return jsonResponse({ error: "Could not retrieve a supported room thumbnail" }, 502);
                 }
                 await env.ASTRO_PUSH_DEDUP.put(avatarKey, JSON.stringify(avatar), {
@@ -1452,7 +1452,7 @@ export default {
                             if (typeof roomAvatar.base64 === "string"
                                 && roomAvatar.base64.length <= 90000
                                 && typeof roomAvatar.mimeType === "string"
-                                && /^image\\/(png|jpeg|webp)$/.test(roomAvatar.mimeType)) {
+                                && /^image\/(png|jpeg|webp)$/.test(roomAvatar.mimeType)) {
                                 data.notification.card.avatar_base64 = roomAvatar.base64;
                                 data.notification.card.avatar_mime_type = roomAvatar.mimeType;
                             }
