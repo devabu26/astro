@@ -189,7 +189,7 @@ MainView {
         property bool sendReadReceiptsEnabled: true
         property bool typingIndicatorsEnabled: true
         property bool groupConsecutiveMessages: true
-        property bool showMessageAvatars: true
+        property string messageAvatarDisplayMode: "default"
     }
 
     Settings {
