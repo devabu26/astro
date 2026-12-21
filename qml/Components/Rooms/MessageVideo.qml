@@ -73,17 +73,6 @@ Item {
         var owner
     )
 
-    property string videoUrl: ""
-    property bool downloading: false
-    property bool exporting: false
-    property bool destinationPickerOpen: false
-    property string pendingExportUrl: ""
-    property string exportStatus: ""
-    property var activeTransfer: null
-    property bool playbackFinished: false
-    property string errorMessage: ""
-    property bool controlsVisible: true
-
     signal playbackStarted()
     signal swipeStarted()
     signal swipeMoved(real dx, real dy)
