@@ -6,6 +6,8 @@ import QtQuick.Layouts 1.3
 Item {
     id: root
 
+    signal backRequested()
+
     // Boolean state
     property bool wideLayout: width >= units.gu(90)
 
