@@ -84,6 +84,14 @@ Item {
         settingsSearchText = ""
         settingsSearchResults = []
         selectCategory(entry.category)
+
+        // Give the selected category a turn to become visible before asking
+        // its live setting wrapper to reveal itself inside its scroll area.
+        Qt.callLater(function() {
+            var target = settingsSearchManager.targetFor(entry.id)
+            if (target && target.reveal)
+                target.reveal()
+        })
     }
 
     function selectCategory(name) {
@@ -789,6 +797,7 @@ Item {
 
                         // CALLS
                         Flickable {
+                            id: callsSettingsFlickable
                             width: parent.width
                             height: visible ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
@@ -814,6 +823,7 @@ Item {
                                 }
                                 SearchableSetting {
                                     width: parent.width
+                                    searchManager: settingsSearchManager
                                     settingId: "calls.microphone"
                                     title: "Microphone source and volume"
                                     description: "Choose the microphone input and adjust outgoing microphone level."
@@ -936,6 +946,7 @@ Item {
                                     width: parent.width
                                     themeManager: root.themeManager
                                     audioPreferences: root.audioPreferences
+                                    searchManager: settingsSearchManager
                                 }
                             }
                         }

@@ -19,6 +19,7 @@ Column {
     // Object references
     property var audioPreferences
     property var themeManager
+    property var searchManager
 
     function preference(key, fallback) {
         return root.audioPreferences ? root.audioPreferences[key] : fallback
@@ -82,6 +83,7 @@ Column {
 
             delegate: SearchableSetting {
                 width: contentColumn.width
+                searchManager: root.searchManager
                 settingId: "calls.audio." + modelData.key
                 title: modelData.title
                 description: modelData.description

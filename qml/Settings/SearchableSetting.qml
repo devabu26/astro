@@ -110,6 +110,25 @@ Item {
             manager.unregisterTarget(id, root)
     }
 
+    // Scroll the setting into view when a search result is selected.
+    // Walk upward to the nearest Flickable so this works for settings nested
+    // inside sections, columns, and reusable page components.
+    function reveal() {
+        var scrollArea = parent
+        while (scrollArea && scrollArea.contentItem === undefined)
+            scrollArea = scrollArea.parent
+
+        if (!scrollArea || scrollArea.contentY === undefined
+                || !scrollArea.contentItem)
+            return false
+
+        var position = root.mapToItem(scrollArea.contentItem, 0, 0)
+        var targetY = Math.max(0, position.y - units.gu(2))
+        var maximumY = Math.max(0, scrollArea.contentHeight - scrollArea.height)
+        scrollArea.contentY = Math.min(targetY, maximumY)
+        return true
+    }
+
     function navigate(searchEntry) {
         navigateRequested(searchEntry)
     }
