@@ -1,5 +1,31 @@
 use super::*;
 
+async fn sync_room_avatar_to_push_gateway(
+    client: &Client,
+    room_id: &str,
+    avatar_url: Option<&str>,
+) {
+    let Some(access_token) = client.access_token() else { return; };
+    let body = serde_json::json!({
+        "homeserver": client.homeserver().to_string(),
+        "room_id": room_id,
+        "avatar_url": avatar_url
+    });
+    let result = client.http_client()
+        .put("https://astro-push-gateway.devabu.workers.dev/v1/room/avatar")
+        .bearer_auth(access_token)
+        .header("Content-Type", "application/json")
+        .body(body.to_string())
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await;
+    match result {
+        Ok(response) if response.status().is_success() => {}
+        Ok(response) => eprintln!("ASTRO PUSH: room avatar sync returned HTTP {}", response.status()),
+        Err(_) => eprintln!("ASTRO PUSH: room avatar sync request failed"),
+    }
+}
+
 impl MatrixClientManager {
     /// Temporarily stop the continuous sync task while importing room keys.
     /// MatrixRTC sticky-event renewal is intentionally left running.
@@ -660,9 +686,11 @@ impl MatrixClientManager {
             // Build room metadata in parallel, with a small concurrency limit
             // to avoid overwhelming the local SQLite store on large accounts.
             let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
+            let avatar_sync_client = client.clone();
             let mut room_entries = futures_util::stream::iter(
                 joined_rooms.into_iter().enumerate().map(|(index, room)| {
                     let current_user_id = current_user_id.clone();
+                    let avatar_sync_client = avatar_sync_client.clone();
                     let top_level_space_activity = top_level_space_activity.clone();
                     let parents = std::mem::take(&mut parents_by_index[index]);
                     async move {
@@ -748,6 +776,15 @@ impl MatrixClientManager {
 
                             (name, avatar_url, info.joined_members_count() as usize)
                         };
+
+                        if !is_dm && !is_space {
+                            let room_avatar = info.avatar_url().map(ToString::to_string);
+                            sync_room_avatar_to_push_gateway(
+                                &avatar_sync_client,
+                                &room_id,
+                                room_avatar.as_deref(),
+                            ).await;
+                        }
 
                         let unread = room.unread_notification_counts();
                         let last_activity = room.latest_event_timestamp().map(|timestamp| timestamp.get());
