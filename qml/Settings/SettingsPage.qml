@@ -1052,7 +1052,7 @@ Component {
 
             Text {
                 width: parent.width
-                text: root.settingsSearchResults.length > 0 ? "SETTINGS RESULTS" : "NO MATCHING SETTINGS"
+                text: (root.settingsSearchResults.length > 0 ? "SETTINGS RESULTS" : "NO MATCHING SETTINGS") + " · " + root.settingsSearchManager.entries.length + " INDEXED"
                 color: root.secondaryText
                 font.family: root.themeFont
                 font.pixelSize: units.gu(1.25)

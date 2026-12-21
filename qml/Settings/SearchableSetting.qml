@@ -3,9 +3,8 @@ import QtQuick 2.7
 Item {
     id: root
 
-    // Existing callers may continue to provide eager visual children. New
-    // declarations can instead supply settingComponent, which stays dormant
-    // until the owning page asks for its visual representation.
+    // Existing callers can provide eager visual children. New declarations
+    // can provide settingComponent and keep the actual controls dormant.
     default property alias contentData: content.data
 
     property var searchManager
@@ -26,6 +25,11 @@ Item {
     property Component settingComponent
     property bool visualActive: false
 
+    // Track the previous registration so changing the manager or stable ID
+    // cannot leave stale entries behind.
+    property var registeredSearchManager: null
+    property string registeredSettingId: ""
+
     signal navigateRequested(var searchEntry)
 
     implicitHeight: settingComponent
@@ -39,6 +43,8 @@ Item {
         anchors.top: parent.top
         height: childrenRect.height
         visible: !root.settingComponent
+
+        onChildrenChanged: root.syncRegistration()
     }
 
     Loader {
@@ -48,6 +54,7 @@ Item {
         anchors.top: parent.top
         active: root.settingComponent !== null && root.visualActive
         sourceComponent: root.settingComponent
+        onLoaded: root.syncRegistration()
     }
 
     function metadata() {
@@ -68,56 +75,69 @@ Item {
         }
     }
 
-    function register() {
-        if (!searchManager || settingId === "")
+    function syncRegistration() {
+        var manager = searchManager
+        var id = String(settingId || "")
+
+        if (registeredSearchManager
+                && (registeredSearchManager !== manager
+                    || registeredSettingId !== id)) {
+            registeredSearchManager.unregisterDefinition(
+                        registeredSettingId, root)
+            registeredSearchManager.unregisterTarget(
+                        registeredSettingId, root)
+            registeredSearchManager = null
+            registeredSettingId = ""
+        }
+
+        if (!manager || id.length === 0) {
+            registeredSearchManager = null
+            registeredSettingId = ""
             return
-        searchManager.registerDefinition(metadata(), root)
-        if (visualLoader.item || content.children.length > 0)
-            searchManager.registerTarget(settingId, root)
+        }
+
+        manager.registerDefinition(metadata(), root)
+        registeredSearchManager = manager
+        registeredSettingId = id
+
+        var hasVisualTarget = content.children.length > 0
+                || visualLoader.item !== null
+                || (settingComponent !== null && visualActive)
+
+        if (hasVisualTarget)
+            manager.registerTarget(id, root)
+        else
+            manager.unregisterTarget(id, root)
     }
 
     function navigate(searchEntry) {
         navigateRequested(searchEntry)
     }
 
-    Component.onCompleted: register()
+    Component.onCompleted: syncRegistration()
     Component.onDestruction: {
-        if (searchManager && settingId !== "") {
-            searchManager.unregisterDefinition(settingId, root)
-            searchManager.unregisterTarget(settingId, root)
+        if (registeredSearchManager && registeredSettingId !== "") {
+            registeredSearchManager.unregisterDefinition(
+                        registeredSettingId, root)
+            registeredSearchManager.unregisterTarget(
+                        registeredSettingId, root)
         }
     }
 
-    onSearchManagerChanged: register()
-    onSettingIdChanged: register()
-    onTitleChanged: register()
-    onDescriptionChanged: register()
-    onKeywordsChanged: register()
-    onSynonymsChanged: register()
-    onCategoryChanged: register()
-    onPageKeyChanged: register()
-    onSectionIdChanged: register()
-    onGroupIdChanged: register()
-    onGroupTitleChanged: register()
-    onGroupDescriptionChanged: register()
-    onAvailableChanged: register()
-    onAvailabilityDescriptionChanged: register()
-
-    onVisualActiveChanged: {
-        if (!searchManager)
-            return
-        if (visualActive && settingComponent)
-            searchManager.registerTarget(settingId, root)
-        else
-            searchManager.unregisterTarget(settingId, root)
-    }
-
-    onSettingComponentChanged: {
-        if (!settingComponent && searchManager) {
-            if (content.children.length > 0)
-                searchManager.registerTarget(settingId, root)
-            else
-                searchManager.unregisterTarget(settingId, root)
-        }
-    }
+    onSearchManagerChanged: syncRegistration()
+    onSettingIdChanged: syncRegistration()
+    onTitleChanged: syncRegistration()
+    onDescriptionChanged: syncRegistration()
+    onKeywordsChanged: syncRegistration()
+    onSynonymsChanged: syncRegistration()
+    onCategoryChanged: syncRegistration()
+    onPageKeyChanged: syncRegistration()
+    onSectionIdChanged: syncRegistration()
+    onGroupIdChanged: syncRegistration()
+    onGroupTitleChanged: syncRegistration()
+    onGroupDescriptionChanged: syncRegistration()
+    onAvailableChanged: syncRegistration()
+    onAvailabilityDescriptionChanged: syncRegistration()
+    onVisualActiveChanged: syncRegistration()
+    onSettingComponentChanged: syncRegistration()
 }
