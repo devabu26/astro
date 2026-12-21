@@ -55,7 +55,6 @@ Item {
     property var backend
     property var mainRoot
     property var mediaPreferences
-    property var rtcAudioStatesByRoom: ({})
     property var rtcCallStatesByRoom: ({})
     property var rtcMembershipBaselineRooms: ({})
     property var rtcMembershipsByRoom: ({})
