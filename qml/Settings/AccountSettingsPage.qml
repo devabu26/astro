@@ -203,6 +203,17 @@ Item {
                 }
                 spacing: units.gu(2)
 
+                SearchableSetting {
+                    width: units.gu(12)
+                    searchManager: root.searchManager
+                    registerDefinition: false
+                    settingId: "account.profilePicture"
+                    title: "Profile picture"
+                    description: "Change the profile picture associated with your Matrix account."
+                    keywords: "avatar photo image upload remove"
+                    category: "Account"
+                    pageKey: "Account"
+                    sectionId: "Profile"
                 Item {
                     id: profileAvatar
                     width: units.gu(12)
@@ -285,6 +296,7 @@ Item {
                             onClicked: root.removeProfilePicture()
                         }
                     }
+                }
                 }
 
                 Column {
