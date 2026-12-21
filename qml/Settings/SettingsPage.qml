@@ -793,7 +793,18 @@ Item {
                                     font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
                                     font.bold: true
                                 }
-                                Rectangle {
+                                SearchableSetting {
+                                    width: parent.width
+                                    searchManager: root.settingsSearchManager
+                                    settingId: "calls.microphone"
+                                    title: "Microphone source and volume"
+                                    description: "Choose the microphone input and adjust outgoing microphone level."
+                                    keywords: "input device source gain volume sensitivity boost"
+                                    category: "Calls"
+                                    pageKey: "Calls"
+                                    sectionId: "Microphone"
+
+                                    Rectangle {
                                     width: parent.width
                                     height: microphoneGainColumn.implicitHeight + units.gu(3)
                                     radius: units.gu(1.5)
@@ -900,12 +911,14 @@ Item {
                                             wrapMode: Text.WordWrap
                                         }
                                     }
+                                    }
                                 }
 
                                 CallAudioProcessingSettingsPage {
                                     width: parent.width
                                     themeManager: root.themeManager
                                     audioPreferences: root.audioPreferences
+                                    searchManager: root.settingsSearchManager
                                 }
                             }
                         }

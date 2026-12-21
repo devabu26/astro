@@ -72,7 +72,7 @@ Item {
         if (!searchManager || settingId === "")
             return
         searchManager.registerDefinition(metadata(), root)
-        if (visualLoader.item)
+        if (visualLoader.item || content.children.length > 0)
             searchManager.registerTarget(settingId, root)
     }
 
@@ -104,14 +104,20 @@ Item {
     onAvailabilityDescriptionChanged: register()
 
     onVisualActiveChanged: {
+        if (!searchManager)
+            return
         if (visualActive && settingComponent)
             searchManager.registerTarget(settingId, root)
-        else if (searchManager)
+        else
             searchManager.unregisterTarget(settingId, root)
     }
 
     onSettingComponentChanged: {
-        if (!settingComponent && searchManager)
-            searchManager.unregisterTarget(settingId, root)
+        if (!settingComponent && searchManager) {
+            if (content.children.length > 0)
+                searchManager.registerTarget(settingId, root)
+            else
+                searchManager.unregisterTarget(settingId, root)
+        }
     }
 }

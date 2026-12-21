@@ -19,6 +19,7 @@ Column {
     // Object references
     property var audioPreferences
     property var themeManager
+    property var searchManager
 
     function preference(key, fallback) {
         return root.audioPreferences ? root.audioPreferences[key] : fallback
@@ -80,9 +81,23 @@ Column {
                 }
             ]
 
-            delegate: Rectangle {
+            delegate: SearchableSetting {
                 width: contentColumn.width
-                height: optionContent.implicitHeight + units.gu(3)
+                searchManager: root.searchManager
+                settingId: "calls.audio." + modelData.key
+                title: modelData.title
+                description: modelData.description
+                keywords: "audio call microphone processing enhancement"
+                category: "Calls"
+                pageKey: "Calls"
+                sectionId: "Audio processing"
+                groupId: "calls.audio-processing"
+                groupTitle: "Audio processing"
+                groupDescription: "Microphone enhancement options used during calls."
+
+                Rectangle {
+                    width: parent.width
+                    height: optionContent.implicitHeight + units.gu(3)
                 radius: units.gu(1)
                 color: root.panelColor
                 border.width: units.dp(1)
@@ -135,6 +150,7 @@ Column {
                         }
                     }
                 }
+            }
             }
         }
 
