@@ -32,6 +32,7 @@ Item {
     property bool screenShareAudioRequested: false
     property bool screenShareChoiceVisible: false
     property bool screenShareStarted: false
+    property bool callControlsVisible: true
     property bool poppedOutParticipantIsLocal: false
     property bool videoStarted: false
     property int cameraResolutionHeight: 640
@@ -125,6 +126,11 @@ Item {
         else if (ordered.length === 0 && localTile)
             ordered.push(localTile)
         return ordered
+    }
+
+    function revealCallControls() {
+        callControlsVisible = true
+        callControlsHideTimer.restart()
     }
 
     function formattedCallDuration() {
@@ -983,6 +989,7 @@ Item {
 
     Component.onCompleted: {
         restoreCameraResolution()
+        revealCallControls()
         console.info(
             "ASTRO_CALL_RINGBACK: audio capabilities",
             "source:", ringbackSource
@@ -2267,9 +2274,15 @@ Item {
         // Controls
         Rectangle {
             id: callControlsPanel
+            z: 100
             width: parent.width
             height: units.gu(19)
+            opacity: root.callControlsVisible ? 1 : 0
+            enabled: root.callControlsVisible
             color: (root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530")
+            Behavior on opacity {
+                NumberAnimation { duration: 320; easing.type: Easing.InOutQuad }
+            }
 
             Column {
                 anchors.fill: parent
@@ -2633,6 +2646,33 @@ Item {
             }
         }
     }
+    // Any interaction in the call reveals the controls and postpones hiding.
+    // This layer sits below the controls and menus and lets the original
+    // MouseArea handlers receive the same tap.
+    MouseArea {
+        anchors.fill: parent
+        z: 90
+        propagateComposedEvents: true
+        onPressed: {
+            root.revealCallControls()
+            mouse.accepted = false
+        }
+    }
+
+    Timer {
+        id: callControlsHideTimer
+        interval: 5000
+        repeat: false
+        onTriggered: {
+            if (root.displayModeMenuVisible || root.cameraResolutionMenuVisible ||
+                    root.screenShareAudioGainMenuVisible || root.screenShareChoiceVisible) {
+                restart()
+                return
+            }
+            root.callControlsVisible = false
+        }
+    }
+
     // Dismiss the display menu when the user taps elsewhere. Keep this
     // below the menu itself and propagate the click so underlying call
     // controls remain usable on the same tap.
