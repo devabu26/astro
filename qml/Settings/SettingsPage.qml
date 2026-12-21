@@ -33,6 +33,7 @@ Item {
 
     // Object and collection references
     property var audioPreferences
+    property var chatPreferences
     property var backend
     property var generalPreferences
     property var loginAnimationPreferences
@@ -501,17 +502,106 @@ Item {
                             Column {
                                 id: chatRoomsContent
                                 width: parent.width
-                                spacing: units.gu(1)
+                                spacing: units.gu(1.5)
 
-                            Text {
+                                Text {
+                                    width: parent.width
+                                    text: "MESSAGING"
+                                    color: root.accentColor
+                                    font.family: root.themeFont
+                                    font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                                    font.bold: true
+                                }
 
-                                font.family: root.themeFont
-                                width: parent.width
-                                text: "Chat and room preferences will be added here when the functionality is implemented."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
-                                wrapMode: Text.WordWrap
-                            }
+                                Repeater {
+                                    model: [
+                                        {
+                                            key: "sendReadReceiptsEnabled",
+                                            title: "Read receipts",
+                                            description: "Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference.",
+                                            fallback: true
+                                        },
+                                        {
+                                            key: "typingIndicatorsEnabled",
+                                            title: "Typing indicators",
+                                            description: "Send typing notifications while you write, and show typing activity from other room members.",
+                                            fallback: true
+                                        },
+                                        {
+                                            key: "groupConsecutiveMessages",
+                                            title: "Group consecutive messages",
+                                            description: "Group consecutive messages from the same person to make conversations easier to scan.",
+                                            fallback: true
+                                        },
+                                        {
+                                            key: "showMessageAvatars",
+                                            title: "Show message avatars",
+                                            description: "Display sender profile pictures alongside messages. Sender names remain available when avatars are hidden.",
+                                            fallback: true
+                                        }
+                                    ]
+
+                                    delegate: Rectangle {
+                                        width: chatRoomsContent.width
+                                        height: chatOptionContent.implicitHeight + units.gu(3)
+                                        radius: units.gu(1.5)
+                                        color: root.panelColor
+                                        border.width: units.dp(1)
+                                        border.color: root.themeManager
+                                            ? root.themeManager.values["settings.card_border"] : "#344653"
+
+                                        Column {
+                                            id: chatOptionContent
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.top: parent.top
+                                            anchors.margins: units.gu(1.5)
+                                            spacing: units.gu(0.6)
+
+                                            Row {
+                                                width: parent.width
+                                                spacing: units.gu(1)
+
+                                                Column {
+                                                    width: parent.width - chatOptionSwitch.width - units.gu(1)
+                                                    spacing: units.gu(0.3)
+
+                                                    Text {
+                                                        width: parent.width
+                                                        text: modelData.title
+                                                        color: root.primaryText
+                                                        font.family: root.themeFont
+                                                        font.pixelSize: units.gu(1.8 * root.bodyTextSize / 1.8)
+                                                        font.bold: true
+                                                        wrapMode: Text.WordWrap
+                                                    }
+
+                                                    Text {
+                                                        width: parent.width
+                                                        text: modelData.description
+                                                        color: root.secondaryText
+                                                        font.family: root.themeFont
+                                                        font.pixelSize: units.gu(1.5 * root.bodyTextSize / 1.8)
+                                                        wrapMode: Text.WordWrap
+                                                    }
+                                                }
+
+                                                Switch {
+                                                    id: chatOptionSwitch
+                                                    checked: root.chatPreferences
+                                                        ? root.chatPreferences[modelData.key]
+                                                        : modelData.fallback
+
+                                                    onCheckedChanged: {
+                                                        if (root.chatPreferences &&
+                                                            root.chatPreferences[modelData.key] !== checked)
+                                                            root.chatPreferences[modelData.key] = checked
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
 
