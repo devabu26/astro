@@ -90,15 +90,14 @@ struct PulseAudioScreenShareCapture::Impl
     {
         auto *state = static_cast<Stream *>(userdata);
         for (;;) {
-            const int readable = pa_stream_readable_size(stream);
-            if (readable <= 0)
+            const size_t readable = pa_stream_readable_size(stream);
+            if (readable == 0 || readable == static_cast<size_t>(-1))
                 break;
 
             const void *data = nullptr;
             size_t length = 0;
             if (pa_stream_peek(stream, &data, &length) < 0) {
                 state->failed = true;
-                state->owner->queryFailed = true;
                 break;
             }
             if (length == 0) {
