@@ -65,6 +65,17 @@ Item {
         onEntriesChanged: root.updateSettingsSearch()
     }
 
+    // Calls metadata is kept alive independently of the visible Calls page.
+    SettingsPageDiscovery {
+        id: callsSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Calls"
+        definitionsComponent: callsSettingsDiscoveryComponent
+        discoveryActive: true
+    }
+
     function updateSettingsSearch() {
         settingsSearchResults = settingsSearchManager.search(settingsSearchText)
     }
@@ -803,7 +814,6 @@ Item {
                                 }
                                 SearchableSetting {
                                     width: parent.width
-                                    searchManager: root.settingsSearchManager
                                     settingId: "calls.microphone"
                                     title: "Microphone source and volume"
                                     description: "Choose the microphone input and adjust outgoing microphone level."
@@ -926,7 +936,6 @@ Item {
                                     width: parent.width
                                     themeManager: root.themeManager
                                     audioPreferences: root.audioPreferences
-                                    searchManager: root.settingsSearchManager
                                 }
                             }
                         }
@@ -1015,6 +1024,69 @@ Component {
             themeManager: root.themeManager
             width: parent.width
             backend: root.backend
+        }
+    }
+
+    Component {
+        id: callsSettingsDiscoveryComponent
+
+        Item {
+            Repeater {
+                model: [
+                    {
+                        id: "calls.microphone",
+                        title: "Microphone source and volume",
+                        description: "Choose the microphone input and adjust outgoing microphone level.",
+                        keywords: "input device source gain volume sensitivity boost",
+                        section: "Microphone"
+                    },
+                    {
+                        id: "calls.audio.echoCancellationEnabled",
+                        title: "Echo cancellation",
+                        description: "Reduces the sound of other participants coming back through your microphone.",
+                        keywords: "audio call microphone processing enhancement echo",
+                        section: "Audio processing"
+                    },
+                    {
+                        id: "calls.audio.noiseSuppressionEnabled",
+                        title: "Noise suppression",
+                        description: "Reduces background noise such as fans, traffic and room noise.",
+                        keywords: "audio call microphone processing enhancement noise",
+                        section: "Audio processing"
+                    },
+                    {
+                        id: "calls.audio.highPassFilterEnabled",
+                        title: "High-pass filter",
+                        description: "Reduces low-frequency rumble, handling noise and microphone vibration.",
+                        keywords: "audio call microphone processing enhancement filter",
+                        section: "Audio processing"
+                    },
+                    {
+                        id: "calls.audio.automaticMicrophoneGainEnabled",
+                        title: "Automatic microphone gain",
+                        description: "Automatically adjusts microphone sensitivity as your speaking volume changes. Disable this to keep using the manual microphone volume control.",
+                        keywords: "audio call microphone processing enhancement volume gain",
+                        section: "Audio processing"
+                    }
+                ]
+
+                delegate: SearchableSetting {
+                    searchManager: root.settingsSearchManager
+                    settingId: modelData.id
+                    title: modelData.title
+                    description: modelData.description
+                    keywords: modelData.keywords
+                    category: "Calls"
+                    pageKey: "Calls"
+                    sectionId: modelData.section
+                    groupId: modelData.section === "Microphone"
+                              ? "calls.microphone" : "calls.audio-processing"
+                    groupTitle: modelData.section
+                    groupDescription: modelData.section === "Microphone"
+                                      ? "Microphone input and outgoing level."
+                                      : "Microphone enhancement options used during calls."
+                }
+            }
         }
     }
 
