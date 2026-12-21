@@ -121,11 +121,6 @@ Item {
     property var themeManager
 
 
-    // Boolean state
-    // Integer state
-    // Real-valued state
-    // String state
-    // Object, collection and QObject references
     function participantNameplatePosition(identity) {
         return participantNameplatePositions[String(identity || "")] || ({ x: 0.03, y: 0.84 })
     }
@@ -142,7 +137,6 @@ Item {
         participantNameplatePositions = positions
     }
 
-    // Additional Boolean state
     signal backRequested()
     signal remoteVideoCleared(string identity, string source)
 
