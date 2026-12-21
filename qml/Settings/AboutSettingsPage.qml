@@ -11,15 +11,21 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    property var themeManager
-    property string aboutDocument: ""
+    // Boolean state
     property bool wideLayout: false
 
-    readonly property color panelColor: root.themeManager ? root.themeManager.values["background.surface"] : "#1B2935"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+    // String state
+    property string aboutDocument: ""
+
+    // Colour values
     readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color panelColor: root.themeManager ? root.themeManager.values["background.surface"] : "#1B2935"
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+
+    // Object references
+    property var themeManager
 
     // Called by the parent Settings header and the About page back button.
     // Returns true if a document was closed.
