@@ -9,30 +9,39 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    property var themeManager
-    property var loginAnimationPreferences
-    property var sideBannerPreferences
-    property bool themeMenuOpen: false
+    // Boolean state
     property bool sideBannerMenuOpen: false
-    readonly property color pageBackground:
-        themeManager ? themeManager.values["background.page"] : "#101820"
-    readonly property color panelBackground:
-        themeManager ? themeManager.values["background.surface"] : "#1B2935"
-    readonly property color mainText:
-        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color mutedText:
-        themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property string fontFamily:
-        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    property bool themeMenuOpen: false
+
+    // Real-valued state
     readonly property real bodySize:
         themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real headingSize:
         themeManager ? themeManager.values["text.heading_size"] : 2.8
-    readonly property color accentColor:
-        themeManager ? themeManager.values["components.accent"] : "#A78BFA"
+
+    // String state
     readonly property string avatarShape:
         themeManager ? themeManager.values["avatars.radius"] : "circle"
+    readonly property string fontFamily:
+        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+
+    // Colour values
+    readonly property color accentColor:
+        themeManager ? themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color mainText:
+        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color mutedText:
+        themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property color pageBackground:
+        themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color panelBackground:
+        themeManager ? themeManager.values["background.surface"] : "#1B2935"
+
+    // Object references
+    property var loginAnimationPreferences
+    property var sideBannerPreferences
+    property var themeManager
 
 
     Column {
