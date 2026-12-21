@@ -57,7 +57,6 @@ Rectangle {
     property var fediverseNextCursors: ({})
     property var iaMetadataQueue: []
     property var mediaPreferences
-    property var mediaPreferences
     property var popularCandidates: []
     property var selectedMedia: null
     property var themeManager
