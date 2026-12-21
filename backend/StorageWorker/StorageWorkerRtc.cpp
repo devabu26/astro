@@ -3358,21 +3358,28 @@ void StorageWorker::captureRtcScreenShareFrame()
     if (newestFrameOffset < 0)
         return;
 
-    const QByteArray frame = m_rtcScreenShareHelperBuffer.mid(
-        newestFrameOffset, static_cast<int>(expectedBytes));
-    m_rtcScreenShareHelperBuffer.remove(0, consumedBytes);
-
-    // Keep the worker event loop responsive for the 10 ms application-audio
-    // capture tick. Only RGBA-to-I420 CPU work runs in the bounded pool;
-    // all Matrix/LiveKit FFI stays serialized on this worker.
-    if (!m_rtcScreenShareConversionPending.testAndSetOrdered(0, 1))
+    // Do not copy a frame that cannot be converted yet. Keep only the
+    // incomplete tail in the parser buffer, then transfer ownership of the
+    // completed-frame storage directly to the conversion task.
+    if (!m_rtcScreenShareConversionPending.testAndSetOrdered(0, 1)) {
+        m_rtcScreenShareHelperBuffer.remove(0, consumedBytes);
         return;
+    }
+
+    QByteArray trailingBytes;
+    if (consumedBytes < m_rtcScreenShareHelperBuffer.size()) {
+        trailingBytes = m_rtcScreenShareHelperBuffer.mid(consumedBytes);
+    }
+    auto rgbaBuffer = std::make_shared<QByteArray>();
+    rgbaBuffer->swap(m_rtcScreenShareHelperBuffer);
+    m_rtcScreenShareHelperBuffer = std::move(trailingBytes);
+
     const QString roomId = m_rtcScreenShareRoomId;
     const quint64 generation = m_rtcScreenShareGeneration;
-    const QByteArray rgbaFrame = frame;
+    const qsizetype rgbaFrameOffset = newestFrameOffset;
     StorageWorker *worker = this;
     QRunnable *task = QRunnable::create(
-        [worker, roomId, generation, width, height, rgbaFrame]() {
+        [worker, roomId, generation, width, height, rgbaBuffer, rgbaFrameOffset]() {
             auto frameOwner = std::make_shared<ScreenShareI420FrameOwner>();
             uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;
             uint32_t strideY = 0, strideU = 0, strideV = 0;
@@ -3398,7 +3405,8 @@ void StorageWorker::captureRtcScreenShareFrame()
 
             const bool converted = allocationFailure.isEmpty() &&
                 mirRgbaFrameToI420(
-                    reinterpret_cast<const uchar *>(rgbaFrame.constData()),
+                    reinterpret_cast<const uchar *>(
+                        rgbaBuffer->constData() + rgbaFrameOffset),
                     width * 4, width, height,
                     planeY, static_cast<int>(strideY),
                     planeU, static_cast<int>(strideU),
