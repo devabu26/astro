@@ -91,8 +91,12 @@ struct PulseAudioScreenShareCapture::Impl
         auto *state = static_cast<Stream *>(userdata);
         for (;;) {
             const size_t readable = pa_stream_readable_size(stream);
-            if (readable == 0 || readable == static_cast<size_t>(-1))
+            if (readable == 0)
                 break;
+            if (readable == static_cast<size_t>(-1)) {
+                state->failed = true;
+                break;
+            }
 
             const void *data = nullptr;
             size_t length = 0;
@@ -187,7 +191,7 @@ struct PulseAudioScreenShareCapture::Impl
         sampleSpec.rate = 48000;
         sampleSpec.channels = 2;
 
-        auto state = std::make_unique<Stream>();
+        std::unique_ptr<Stream> state(new Stream);
         state->owner = this;
         state->index = info->index;
         state->sink = info->sink;
@@ -346,8 +350,10 @@ struct PulseAudioScreenShareCapture::Impl
             return QByteArray();
 
         pa_threaded_mainloop_lock(mainloop);
-        if (!refreshTimer.isValid() || refreshTimer.elapsed() >= 1000)
-            refresh();
+        if (!refreshTimer.isValid() || refreshTimer.elapsed() >= 1000) {
+            if (!refresh())
+                refreshTimer.restart();
+        }
 
         int32_t mixed[kSamplesPerFrame] = {};
         bool hasSamples = false;
