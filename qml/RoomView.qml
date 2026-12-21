@@ -101,6 +101,7 @@ Item {
     property string typingRoomId: ""
     property var activeAttachmentTransfer: null
     property var backend
+    property var chatPreferences
     property var mediaPreferences
     property var activeMessageBubble: null
     property var activeVideoOutputHost: null
@@ -156,7 +157,8 @@ Item {
         if (!root.backend)
             return
 
-        var targetRoomId = root.visible && root.roomId !== ""
+        var targetRoomId = root.visible && root.roomId !== "" &&
+                (!root.chatPreferences || root.chatPreferences.typingIndicatorsEnabled)
                 ? root.roomId : ""
         if (targetRoomId === root.typingRoomId)
             return
@@ -1693,8 +1695,13 @@ Item {
     }
 
     function refreshReadReceiptPreference() {
-        if (!root.backend || root.roomId === "") { root.sendReadReceiptsEnabled = true; return; }
-        root.sendReadReceiptsEnabled = root.backend.roomSendsReadReceipts(root.roomId)
+        if (!root.backend || root.roomId === "") {
+            root.sendReadReceiptsEnabled = false
+            return
+        }
+        root.sendReadReceiptsEnabled =
+            (!root.chatPreferences || root.chatPreferences.sendReadReceiptsEnabled) &&
+            root.backend.roomSendsReadReceipts(root.roomId)
     }
 
     function toggleReadReceiptPreference() {
@@ -1725,7 +1732,8 @@ Item {
             root.isLoadingInitial ||
             root.pendingInitialScroll ||
             !root.backend ||
-            root.roomId === ""
+            root.roomId === "" ||
+            (root.chatPreferences && !root.chatPreferences.sendReadReceiptsEnabled)
         ) {
             return
         }
@@ -4198,12 +4206,15 @@ Item {
                                             senderDisplayName: model.senderDisplayName
                                             msgtype: model.msgtype
                                             avatarUrl: model.senderAvatarUrl
-                                            showAvatar: index === 0 ||
-                                                messageModel.get(index - 1).dateKey !== model.dateKey ||
-                                                messageModel.get(index - 1).sender !== model.sender ||
-                                                messageModel.get(index - 1).msgtype === "m.room.event" ||
-                                                model.msgtype === "m.room.event"
-                                            showSenderName: index === 0 ||
+                                            showAvatar: (!root.chatPreferences || root.chatPreferences.showMessageAvatars) &&
+                                                ((!root.chatPreferences || root.chatPreferences.groupConsecutiveMessages) ?
+                                                    (index === 0 ||
+                                                     messageModel.get(index - 1).dateKey !== model.dateKey ||
+                                                     messageModel.get(index - 1).sender !== model.sender ||
+                                                     messageModel.get(index - 1).msgtype === "m.room.event" ||
+                                                     model.msgtype === "m.room.event") : true)
+                                            showSenderName: (!root.chatPreferences || !root.chatPreferences.groupConsecutiveMessages) ||
+                                                index === 0 ||
                                                 messageModel.get(index - 1).dateKey !== model.dateKey ||
                                                 messageModel.get(index - 1).sender !== model.sender ||
                                                 messageModel.get(index - 1).msgtype === "m.room.event" ||
@@ -4693,7 +4704,8 @@ Item {
                     width: parent.width
 
                     onTypingChanged: {
-                        if (root.backend && root.typingRoomId !== "")
+                        if (root.backend && root.typingRoomId !== "" &&
+                                (!root.chatPreferences || root.chatPreferences.typingIndicatorsEnabled))
                             root.backend.setRoomTyping(root.typingRoomId, typing)
                     }
 
