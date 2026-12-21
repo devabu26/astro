@@ -187,6 +187,7 @@ Item {
     property string typingRoomId: ""
 
     property var activeAttachmentTransfer: null
+    property var backend
 
     property var activeMessageBubble: null
 
@@ -246,14 +247,10 @@ Item {
 
     property var senderAvatarRequests: ({})
 
+    property var themeManager
     property var typingUserIds: []
 
 
-    // Boolean state
-    // Integer state
-    // String state
-    // Object and collection references
-    property var mediaPreferences
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
     onBackendChanged: root.refreshReadReceiptPreference()
     onApplicationActiveChanged: {
@@ -629,14 +626,12 @@ Item {
         }
     }
 
-    property var backend
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: RoomView themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
             "page:", root.themeManager ? root.themeManager.values["background.page"] : "<no manager>",
             "header:", root.themeManager ? root.themeManager.values["header.background"] : "<no manager>")
     }
-    property var themeManager
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
