@@ -45,7 +45,6 @@ Item {
     // Real-valued state
     readonly property real maximumSidebarWidthGu: 48
     readonly property real minimumSidebarWidthGu: 22
-    property real sidebarWidthGu: 32
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
     // String state
@@ -59,7 +58,6 @@ Item {
     property string selectedRoomAvatarUrl: ""
     property string selectedRoomId: ""
     property string selectedRoomKind: ""
-    property string sortMode: "name"
     property string storageResult: ""
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
 
