@@ -5,6 +5,8 @@ import QtQuick.Layouts 1.3
 Flickable {
     id: root
 
+    property var searchManager
+
     contentWidth: width
     contentHeight: securityContent.implicitHeight
     clip: true
@@ -353,7 +355,18 @@ Flickable {
                                 spacing: units.gu(1)
 
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.backgroundActivity"
+                                title: "Allow Astro to run in the background"
+                                description: "Allow background activity so Astro can receive notifications and maintain services."
+                                keywords: "background activity battery notifications"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Background activity"
+                                Rectangle {
                                 width: parent.width
                                 height: backgroundActivityInfo.height +
                                         units.gu(3)
@@ -412,9 +425,22 @@ Flickable {
                                         }
                                     }
                                 }
+                            
+                                }
                             }
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.encryptedStorage"
+                                title: "Encrypted Astro storage"
+                                description: "Lock your local storage to secure your Astro data."
+                                keywords: "encrypted storage local data"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Astro storage"
+                                Rectangle {
                                 width: parent.width
                                 height: units.gu(9)
                                 radius: units.gu(1.5)
@@ -444,9 +470,22 @@ Flickable {
                                         wrapMode: Text.WordWrap
                                     }
                                 }
+                            
+                                }
                             }
 
-                            Row {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.requirePassword"
+                                title: "Require password at startup"
+                                description: "Require your storage password when Astro starts."
+                                keywords: "password startup authentication unlock"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Astro storage"
+                                Row {
                                 width: parent.width
                                 spacing: units.gu(2)
 
@@ -484,6 +523,8 @@ Flickable {
                                             root.backend.setRequireStoragePasswordAtStartup(checked)
                                     }
                                 }
+                            
+                                }
                             }
 
                             Item {
@@ -491,7 +532,18 @@ Flickable {
                                 height: units.gu(1)
                             }
 
-                            Button {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.lock"
+                                title: "Lock Astro"
+                                description: "Lock the local Astro storage now."
+                                keywords: "lock storage vault secure"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Astro storage"
+                                Button {
                                 width: parent.width
                                 text: "Lock Astro"
                                 color: root.primaryButtonColor
@@ -499,6 +551,8 @@ Flickable {
                                 onClicked: {
                                     if (root.backend)
                                         root.backend.closeStorage()
+                                }
+                            
                                 }
                             }
 
@@ -549,7 +603,18 @@ Flickable {
                                 spacing: units.gu(1)
 
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.roomKeyTransfer"
+                                title: "Room encryption keys"
+                                description: "Import or export password-protected Matrix room keys."
+                                keywords: "room keys encryption import export backup"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Encryption"
+                                Rectangle {
                                 width: parent.width
                                 height: keyTransferCard.implicitHeight + units.gu(4)
                                 radius: units.gu(1.5)
@@ -639,6 +704,8 @@ Flickable {
                                         wrapMode: Text.WordWrap
                                     }
                                 }
+                            
+                                }
                             }
 
                             Text {
@@ -659,7 +726,18 @@ Flickable {
                                 wrapMode: Text.WordWrap
                             }
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.verifiedOnly"
+                                title: "Only send to verified users"
+                                description: "Share encrypted-room keys only with trusted verified devices."
+                                keywords: "verified trusted devices encryption"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Encrypted rooms"
+                                Rectangle {
                                 width: parent.width
                                 height: verifiedRecipientInfo.implicitHeight +
                                         units.gu(4)
@@ -734,6 +812,8 @@ Flickable {
                                         wrapMode: Text.WordWrap
                                     }
                                 }
+                            
+                                }
                             }
 
                             Text {
@@ -745,7 +825,18 @@ Flickable {
                                 font.bold: true
                             }
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.unverifiedCalls"
+                                title: "Allow calls with unverified devices"
+                                description: "Allow encrypted calls to exchange media keys with unverified devices."
+                                keywords: "unverified devices calls media keys"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Encrypted calls"
+                                Rectangle {
                                 width: parent.width
                                 height: rtcTrustInfo.implicitHeight + units.gu(4)
                                 radius: units.gu(1.5)
@@ -818,6 +909,8 @@ Flickable {
                                         font.pixelSize: units.gu(1.3)
                                         wrapMode: Text.WordWrap
                                     }
+                                }
+                            
                                 }
                             }
 
@@ -1024,12 +1117,25 @@ Flickable {
                                 visible: root.dangerZoneExpanded
                                 spacing: units.gu(1.5)
 
-                                Button {
+                                SearchableSetting {
+                                    width: parent.width
+                                    searchManager: root.searchManager
+                                    registerDefinition: false
+                                    settingId: "security.deleteAll"
+                                    title: "Delete Everything"
+                                    description: "Permanently delete encrypted Astro storage, your Matrix session and local Matrix data."
+                                    keywords: "delete erase remove reset wipe"
+                                    category: "Privacy & Security"
+                                    pageKey: "Privacy & Security"
+                                    sectionId: "Delete data"
+                                    Button {
                                     width: parent.width
                                     text: "Delete Everything"
                                     color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
 
                                     onClicked: resetOverlay.visible = true
+                                
+                                    }
                                 }
 
                                 Text {
