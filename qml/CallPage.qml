@@ -32,7 +32,6 @@ Item {
     property bool screenShareAudioRequested: false
     property bool screenShareChoiceVisible: false
     property bool screenShareStarted: false
-    property bool showLocalCamera: true
     property bool poppedOutParticipantIsLocal: false
     property bool videoStarted: false
     property int cameraResolutionHeight: 640
@@ -97,9 +96,9 @@ Item {
     // full-stage grid tile.
     function participantDisplayList() {
         var remoteParticipants = participants || []
-        var localTile = videoStarted && showLocalCamera
+        var localTile = videoStarted
                 ? { identity: "", name: "You", isLocal: true,
-                    speaking: localSpeaking, microphoneAvailable: true,
+                    speaking: false, microphoneAvailable: true,
                     microphoneMuted: muted }
                 : null
         if (displayMode !== "activeSpeaker")
@@ -303,6 +302,21 @@ Item {
         requestVisibleParticipantAvatars()
         if (!activeSpeakerAvailable && displayMode === "activeSpeaker")
             displayMode = "grid"
+        if (poppedOutParticipantKey.length > 0 && !poppedOutParticipantIsLocal) {
+            var stillPresent = false
+            for (var i = 0; i < participants.length; ++i) {
+                if (String(participants[i].identity || "") === poppedOutParticipantIdentity) {
+                    stillPresent = true
+                    break
+                }
+            }
+            if (!stillPresent)
+                restorePoppedOutParticipant()
+        }
+    }
+    onVideoStartedChanged: {
+        if (!videoStarted && poppedOutParticipantIsLocal)
+            restorePoppedOutParticipant()
     }
 
     onMutedChanged: {
@@ -314,6 +328,7 @@ Item {
 
     onRoomIdChanged: {
         recentSpeakerIdentities = []
+        restorePoppedOutParticipant()
         displayModeMenuVisible = false
         localAudioLevel = 0
         localSpeaking = false
@@ -1766,6 +1781,8 @@ Item {
                         property bool localParticipant: modelData.isLocal === true
                         property bool poppedOut: root.isParticipantPoppedOut(modelData)
                         property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
+                        property bool participantSpeaking: localParticipant
+                            ? root.localSpeaking : modelData.speaking === true
                         property int displayedParticipantCount: root.participantDisplayList().length
                         visible: !poppedOut
                         width: poppedOut ? 0 : (activeSpeakerLayout
@@ -1781,12 +1798,12 @@ Item {
                                    : Math.max(units.gu(14), Math.min(participantFlickable.height * 0.48, width * 0.72))))
                         radius: displayedParticipantCount === 1 ? 0 : units.gu(1)
                         clip: true
-                        color: modelData.speaking === true
+                        color: participantSpeaking
                             ? root.themeColor("call.action_joined", "#294C43")
                             : root.themeColor("call.surface_alt", "#263B4A")
                         border.width: displayedParticipantCount === 1
                                     ? 0
-                                    : (modelData.speaking === true
+                                    : (participantSpeaking
                                         ? units.gu(0.2) : 0)
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
@@ -1930,8 +1947,8 @@ Item {
                                 }
 
                                 Text {
-                                    text: modelData.speaking === true ? "Speaking" : "Connected"
-                                    color: modelData.speaking === true
+                                    text: participantTile.participantSpeaking ? "Speaking" : "Connected"
+                                    color: participantTile.participantSpeaking
                                         ? root.themeColor("call.success_bright", "#8DE0AD")
                                         : root.themeColor("call.muted_text", "#A9BAC6")
                                     font.family: root.themeFontFamily
