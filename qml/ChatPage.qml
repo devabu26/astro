@@ -14,9 +14,54 @@ Item {
     // Properties
     // =========================================================
 
-    property var backend
-    property var mediaPreferences
+    // Boolean state
+    property bool creatingRoom: false
+    readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+    property bool fullscreenLandscapeVideo:
+        roomView.fullscreenVideoActive && width > height
+    readonly property bool mediaViewerOpen: roomView.imageViewerOpen
     property bool roomAvatarRequestsEnabled: true
+    property bool selectedRoomEncrypted: false
+    property bool showConversation: false
+    property bool showingCreate: false
+    property bool showingCreateSpace: false
+    property bool wideLayout: width >= units.gu(75)
+
+    // Integer state
+    property int rtcTimelineEventSerial: 0
+
+    // Real-valued state
+    readonly property real maximumSidebarWidthGu: 48
+    readonly property real minimumSidebarWidthGu: 22
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property string selectedPreview: "Your Matrix client starts here."
+    property string selectedRoom: "Welcome to Astro"
+    property string selectedRoomAvatarUrl: ""
+    property string selectedRoomId: ""
+    property string selectedRoomKind: ""
+
+    // Colour values
+    readonly property color christmasMenuGold: "#FFD477"
+    readonly property color christmasMenuRed: "#A8323C"
+    readonly property color christmasMenuRedSelected: "#C94349"
+    readonly property color christmasMenuText: "#FFF5E5"
+
+    // Object and collection references
+    property var backend
+    property var mainRoot
+    property var mediaPreferences
+    property var rtcAudioStatesByRoom: ({})
+    property var rtcCallStatesByRoom: ({})
+    property var rtcMembershipBaselineRooms: ({})
+    property var rtcMembershipsByRoom: ({})
+    property var rtcTimelineEventsByRoom: ({})
+    property var themeManager
+
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: ChatPage themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
@@ -24,43 +69,6 @@ Item {
             "navigation:", root.themeManager ? root.themeManager.values["navigation.background"] : "<no manager>",
             "header:", root.themeManager ? root.themeManager.values["header.background"] : "<no manager>")
     }
-    property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
-    readonly property color christmasMenuRed: "#A8323C"
-    readonly property color christmasMenuRedSelected: "#C94349"
-    readonly property color christmasMenuGold: "#FFD477"
-    readonly property color christmasMenuText: "#FFF5E5"
-    property var mainRoot
-    readonly property bool mediaViewerOpen: roomView.imageViewerOpen
-
-    property bool wideLayout: width >= units.gu(75)
-    readonly property bool desktopBuild:
-        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
-    readonly property real minimumSidebarWidthGu: 22
-    readonly property real maximumSidebarWidthGu: 48
-    property bool fullscreenLandscapeVideo:
-        roomView.fullscreenVideoActive && width > height
-    property bool showConversation: false
-    property bool showingCreate: false
-    property bool showingCreateSpace: false
-    property bool creatingRoom: false
-
-    property string selectedRoomId: ""
-    property string selectedRoom: "Welcome to Astro"
-    property string selectedPreview: "Your Matrix client starts here."
-    property string selectedRoomAvatarUrl: ""
-    property string selectedRoomKind: ""
-    property bool selectedRoomEncrypted: false
-
-    // MatrixRTC membership snapshots, indexed by room ID.
-    property var rtcMembershipsByRoom: ({})
-    property var rtcCallStatesByRoom: ({})
-    // Locally observed MatrixRTC lifecycle entries; not protocol-persisted history.
-    property var rtcMembershipBaselineRooms: ({})
-    property var rtcTimelineEventsByRoom: ({})
-    property int rtcTimelineEventSerial: 0
 
     function recordRtcTimelineEvent(roomId, eventType, body) {
         if (!roomId || !body)
