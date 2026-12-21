@@ -779,11 +779,15 @@ impl MatrixClientManager {
 
                         if !is_dm && !is_space {
                             let room_avatar = info.avatar_url().map(ToString::to_string);
-                            sync_room_avatar_to_push_gateway(
-                                &avatar_sync_client,
-                                &room_id,
-                                room_avatar.as_deref(),
-                            ).await;
+                            let avatar_client = avatar_sync_client.clone();
+                            let avatar_room_id = room_id.clone();
+                            tokio::spawn(async move {
+                                sync_room_avatar_to_push_gateway(
+                                    &avatar_client,
+                                    &avatar_room_id,
+                                    room_avatar.as_deref(),
+                                ).await;
+                            });
                         }
 
                         let unread = room.unread_notification_counts();
