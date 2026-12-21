@@ -1071,7 +1071,7 @@ Component {
                 ]
 
                 delegate: SearchableSetting {
-                    searchManager: root.settingsSearchManager
+                    searchManager: settingsSearchManager
                     settingId: modelData.id
                     title: modelData.title
                     description: modelData.description
@@ -1139,7 +1139,7 @@ Component {
                 verticalAlignment: Text.AlignVCenter
                 text: (root.settingsSearchResults.length > 0
                        ? "SETTINGS RESULTS" : "NO MATCHING SETTINGS")
-                      + " · " + root.settingsSearchManager.entries.length + " INDEXED"
+                      + " · " + settingsSearchManager.entries.length + " INDEXED"
                 color: root.secondaryText
                 font.family: root.themeFont
                 font.pixelSize: units.gu(1.25)
@@ -1202,7 +1202,7 @@ Component {
                 width: parent.width
                 visible: root.settingsSearchResults.length === 0
                 height: visible ? Math.max(units.gu(4), implicitHeight + units.gu(1)) : 0
-                text: root.settingsSearchManager.entries.length === 0
+                text: settingsSearchManager.entries.length === 0
                       ? "No settings have been registered yet. Open a settings section, then search again."
                       : "No settings match this search. Try a different keyword."
                 color: root.secondaryText
