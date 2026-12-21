@@ -6,6 +6,10 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <chrono>
+#include <deque>
+#include <array>
+#include <cmath>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -19,15 +23,17 @@ struct PulseAudioScreenShareCapture::Impl
 {
     static constexpr int kSamplesPerFrame = 480 * 2;
     static constexpr int kFrameBytes = kSamplesPerFrame * int(sizeof(int16_t));
-    static constexpr int kMaxBufferedBytes = kFrameBytes * 12;
 
+    using Clock = std::chrono::steady_clock;
+    struct QueuedFrame { std::array<int16_t, kSamplesPerFrame> samples{}; Clock::time_point capturedAt; };
     struct Stream
     {
         Impl *owner = nullptr;
         uint32_t index = PA_INVALID_INDEX;
         uint32_t sink = PA_INVALID_INDEX;
         pa_stream *handle = nullptr;
-        QByteArray bytes;
+        QByteArray pendingBytes;
+        std::deque<QueuedFrame> frames;
         bool failed = false;
     };
 
@@ -39,6 +45,7 @@ struct PulseAudioScreenShareCapture::Impl
     bool running = false;
     bool refreshInProgress = false;
     bool refreshAgain = false;
+    float limiterGain = 1.0f;
 
     static void contextStateCallback(pa_context *context, void *userdata)
     {
@@ -142,24 +149,21 @@ struct PulseAudioScreenShareCapture::Impl
 
             const size_t alignedLength = length & ~size_t(3);
             if (alignedLength > 0) {
-                if (data) {
-                    state->bytes.append(
-                        static_cast<const char *>(data),
-                        static_cast<int>(alignedLength)
-                    );
-                } else {
-                    state->bytes.append(
-                        QByteArray(static_cast<int>(alignedLength), '\0')
-                    );
+                if (data) state->pendingBytes.append(static_cast<const char *>(data), static_cast<int>(alignedLength));
+                else state->pendingBytes.append(QByteArray(static_cast<int>(alignedLength), '\0'));
+                const auto capturedAt = Clock::now();
+                while (state->pendingBytes.size() >= kFrameBytes) {
+                    QueuedFrame queued;
+                    std::memcpy(queued.samples.data(), state->pendingBytes.constData(), kFrameBytes);
+                    queued.capturedAt = capturedAt;
+                    state->frames.push_back(std::move(queued));
+                    state->pendingBytes.remove(0, kFrameBytes);
+                    while (state->frames.size() > 12) state->frames.pop_front();
                 }
             }
             pa_stream_drop(stream);
 
-            if (state->bytes.size() > kMaxBufferedBytes) {
-                int excess = state->bytes.size() - kMaxBufferedBytes;
-                excess = (excess + 3) & ~3;
-                state->bytes.remove(0, excess);
-            }
+
         }
     }
 
@@ -394,57 +398,44 @@ struct PulseAudioScreenShareCapture::Impl
 
     QByteArray takeFrame()
     {
-        if (!running || !mainloop)
-            return QByteArray();
-
+        if (!running || !mainloop) return QByteArray();
         pa_threaded_mainloop_lock(mainloop);
-        if (streams.empty()) {
-            pa_threaded_mainloop_unlock(mainloop);
-            return QByteArray();
-        }
+        if (streams.empty()) { pa_threaded_mainloop_unlock(mainloop); return QByteArray(); }
 
-        // Streams on the same sink share a clock, but their PulseAudio
-        // read callbacks are not guaranteed to run in lockstep. Consume one
-        // complete 10 ms chunk from every stream that is ready; a delayed
-        // stream must never hold back the other streams on that sink. Each
-        // stream remains independently bounded by kMaxBufferedBytes above.
-        std::map<uint32_t, std::vector<Stream *>> sinkGroups;
+        constexpr auto kJitterDelay = std::chrono::milliseconds(20);
+        constexpr auto kMaxFrameAge = std::chrono::milliseconds(30);
+        const auto target = Clock::now() - kJitterDelay;
+        int32_t mixed[kSamplesPerFrame] = {};
+        int activeStreams = 0;
         for (auto &entry : streams) {
             Stream &stream = *entry.second;
-            if (!stream.failed)
-                sinkGroups[stream.sink].push_back(&stream);
+            if (stream.failed) continue;
+            while (!stream.frames.empty() && stream.frames.front().capturedAt < target - kMaxFrameAge)
+                stream.frames.pop_front();
+            if (stream.frames.empty() || stream.frames.front().capturedAt > target) continue;
+            while (stream.frames.size() > 1 && stream.frames[1].capturedAt <= target)
+                stream.frames.pop_front();
+            const auto &queued = stream.frames.front();
+            for (int i = 0; i < kSamplesPerFrame; ++i) mixed[i] += queued.samples[i];
+            stream.frames.pop_front();
+            ++activeStreams;
         }
+        if (!activeStreams) { pa_threaded_mainloop_unlock(mainloop); return QByteArray(); }
 
-        int32_t mixed[kSamplesPerFrame] = {};
-        bool haveSamples = false;
-        for (auto &group : sinkGroups) {
-            for (Stream *stream : group.second) {
-                if (stream->bytes.size() < kFrameBytes)
-                    continue;
+        int32_t peak = 0;
+        for (int i = 0; i < kSamplesPerFrame; ++i) peak = std::max(peak, std::abs(mixed[i]));
+        const float targetGain = peak > 30000 ? 30000.0f / static_cast<float>(peak) : 1.0f;
+        if (targetGain < limiterGain) limiterGain = targetGain;
+        else limiterGain += (targetGain - limiterGain) * 0.12f;
 
-                haveSamples = true;
-                const auto *samples = reinterpret_cast<const int16_t *>(
-                    stream->bytes.constData()
-                );
-                for (int i = 0; i < kSamplesPerFrame; ++i)
-                    mixed[i] += samples[i];
-                stream->bytes.remove(0, kFrameBytes);
-            }
-        }
-        if (!haveSamples) {
-            pa_threaded_mainloop_unlock(mainloop);
-            return QByteArray();
-        }
-
-        QByteArray frame(kFrameBytes, Qt::Uninitialized);
-        auto *output = reinterpret_cast<int16_t *>(frame.data());
+        QByteArray outputFrame(kFrameBytes, Qt::Uninitialized);
+        auto *output = reinterpret_cast<int16_t *>(outputFrame.data());
         for (int i = 0; i < kSamplesPerFrame; ++i) {
-            output[i] = static_cast<int16_t>(
-                std::max<int32_t>(-32768, std::min<int32_t>(32767, mixed[i]))
-            );
+            const float value = mixed[i] * limiterGain;
+            output[i] = static_cast<int16_t>(std::max(-32768.0f, std::min(32767.0f, value)));
         }
         pa_threaded_mainloop_unlock(mainloop);
-        return frame;
+        return outputFrame;
     }
 
     int monitoredStreamCount()
