@@ -5,18 +5,26 @@ import QtQuick 2.7
 Item {
     id: root
 
+    // Boolean state
     property bool active: false
+
+    // Integer state
+    readonly property int repeatCount: density === "dense" ? 13 : density === "sparse" ? 5 : 8
+
+    // Real-valued state
     property real bannerWidth: units.gu(2.4)
+    property real decorationOpacity: 0.82
+
+    // String state
+    property string density: "normal"
+    property string style: "minimal"
+
+    // Colour values
     property color primaryColour: "#38234F"
     property color secondaryColour: "#B58A32"
-    property string style: "minimal"
-    property string density: "normal"
-    property real decorationOpacity: 0.82
 
     visible: active && style !== "none"
     clip: true
-
-    readonly property int repeatCount: density === "dense" ? 13 : density === "sparse" ? 5 : 8
 
     Repeater {
         model: 2
