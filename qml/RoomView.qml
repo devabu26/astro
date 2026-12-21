@@ -10,28 +10,27 @@ import "BuildInfo.js" as BuildInfo
 Item {
     id: root
 
-    // Persisted media preferences shared by the settings page and room UI.
-    property var mediaPreferences
+    // Boolean state
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
     readonly property bool gifSupportEnabled:
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
-
-    // Lets the app-level theme decoration stay out of the fullscreen media viewer.
     readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
 
-    // Current MatrixRTC memberships and LiveKit state for this room.
-    property var rtcMemberships: []
-    property var rtcCallState: ({})
-    property var rtcTimelineEvents: []
-    property var rtcAudioState: ({})
-
-    // Room-scoped Matrix typing state.
-    property string typingRoomId: ""
-    property var typingUserIds: []
-    property var roomMembers: []
-    // Forces receipt presentation bindings to refresh when timeline rows change.
+    // Integer state
     property int receiptPresentationRevision: 0
+
+    // String state
+    property string typingRoomId: ""
+
+    // Object and collection references
+    property var mediaPreferences
+    property var roomMembers: []
+    property var rtcAudioState: ({})
+    property var rtcCallState: ({})
+    property var rtcMemberships: []
+    property var rtcTimelineEvents: []
+    property var typingUserIds: []
 
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
     onBackendChanged: root.refreshReadReceiptPreference()
