@@ -314,11 +314,6 @@ Item {
                 restorePoppedOutParticipant()
         }
     }
-    onVideoStartedChanged: {
-        if (!videoStarted && poppedOutParticipantIsLocal)
-            restorePoppedOutParticipant()
-    }
-
     onMutedChanged: {
         if (muted) {
             localAudioLevel = 0
@@ -965,6 +960,9 @@ Item {
     }
 
     onVideoStartedChanged: {
+        if (!videoStarted && poppedOutParticipantIsLocal)
+            restorePoppedOutParticipant()
+
         if (videoStarted) {
             // Native libhybris owns capture directly. It bypasses the QtUbuntu
             // QCamera control that unloads when the app is backgrounded.
