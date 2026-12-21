@@ -1309,6 +1309,82 @@ MainView {
                 root.incomingCall = false
             }
         }
+
+        // Persistent return-to-call indicator while browsing chats.
+        Rectangle {
+            id: activeCallIndicator
+            z: 200
+            visible: astroBackend.storageReady && root.matrixAuthenticated &&
+                     chatPage.visible && !root.showingCallPage && callPage.callActive
+            width: Math.min(parent.width - units.gu(4), units.gu(38))
+            height: units.gu(5.5)
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: units.gu(1)
+            radius: units.gu(1.4)
+            color: astroThemeManager.values["call.surface_raised"] || "#172530"
+            border.width: 1
+            border.color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: units.gu(1.5)
+                anchors.rightMargin: units.gu(1)
+                spacing: units.gu(1)
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "●"
+                    color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
+                    font.pixelSize: units.gu(1.5)
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - units.gu(14))
+                    spacing: units.gu(0.1)
+                    Text {
+                        width: parent.width
+                        text: "Call in progress"
+                        color: astroThemeManager.values["text.primary"] || "white"
+                        font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                        font.pixelSize: units.gu(1.35)
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.callRoomName || "Active call"
+                        color: astroThemeManager.values["text.secondary"] || "#B8C8D4"
+                        font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                        font.pixelSize: units.gu(1.1)
+                        elide: Text.ElideRight
+                    }
+                }
+                Item { width: units.gu(0.5); height: 1 }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: callPage.formattedCallDuration()
+                    color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
+                    font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                    font.pixelSize: units.gu(1.4)
+                    font.bold: true
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Return  ›"
+                    color: astroThemeManager.values["text.primary"] || "white"
+                    font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                    font.pixelSize: units.gu(1.25)
+                    font.bold: true
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    root.showingSettings = false
+                    root.showingCallPage = true
+                }
+            }
+        }
     }
 
     // Christmas snowfall is a global page decoration: it follows the
