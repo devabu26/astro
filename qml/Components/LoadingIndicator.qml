@@ -6,12 +6,19 @@ Item {
     id: root
 
 
-    property var themeManager
-    property string label: "Loading…"
-    property real spinnerSize: units.gu(3)
-    property real labelSize: units.gu(1.5)
+    // Boolean state
     property bool active: true
     readonly property bool blackLeavesEnabled: themeManager && themeManager.values["loading.leaves"] === "black"
+
+    // Real-valued dimensions
+    property real labelSize: units.gu(1.5)
+    property real spinnerSize: units.gu(3)
+
+    // String state
+    property string label: "Loading…"
+
+    // Object references
+    property var themeManager
 
     // Gothic theme: a small drift of black leaves behind the spinner.
     Item {

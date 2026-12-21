@@ -4,35 +4,46 @@ import Lomiri.Components 1.3
 Flickable {
     id: root
 
+    property var searchManager
+
     contentWidth: width
     contentHeight: contentColumn.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
-    property var themeManager
-    property var loginAnimationPreferences
-    property var sideBannerPreferences
-    property bool themeMenuOpen: false
+    // Boolean state
     property bool sideBannerMenuOpen: false
-    readonly property color pageBackground:
-        themeManager ? themeManager.values["background.page"] : "#101820"
-    readonly property color panelBackground:
-        themeManager ? themeManager.values["background.surface"] : "#1B2935"
-    readonly property color mainText:
-        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color mutedText:
-        themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property string fontFamily:
-        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    property bool themeMenuOpen: false
+
+    // Real-valued state
     readonly property real bodySize:
         themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real headingSize:
         themeManager ? themeManager.values["text.heading_size"] : 2.8
-    readonly property color accentColor:
-        themeManager ? themeManager.values["components.accent"] : "#A78BFA"
+
+    // String state
     readonly property string avatarShape:
         themeManager ? themeManager.values["avatars.radius"] : "circle"
+    readonly property string fontFamily:
+        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+
+    // Colour values
+    readonly property color accentColor:
+        themeManager ? themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color mainText:
+        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color mutedText:
+        themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property color pageBackground:
+        themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color panelBackground:
+        themeManager ? themeManager.values["background.surface"] : "#1B2935"
+
+    // Object references
+    property var loginAnimationPreferences
+    property var sideBannerPreferences
+    property var themeManager
 
 
     Column {
@@ -49,7 +60,12 @@ Flickable {
             font.pixelSize: units.gu(2)
         }
 
-        Item {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "appearance.theme"
+            Item {
             id: themeSelector
             width: parent.width
             height: themeSelectorColumn.implicitHeight
@@ -144,6 +160,8 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
         Text {
@@ -184,7 +202,12 @@ Flickable {
             }
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "appearance.loginAnimations"
+            Rectangle {
             width: parent.width
             height: units.gu(9)
             radius: units.gu(root.themeManager ? root.themeManager.values["components.corner_radius"] : 1.5)
@@ -252,6 +275,8 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
 
@@ -274,7 +299,12 @@ Flickable {
                     anchors.rightMargin: units.gu(1.5)
                     spacing: units.gu(1)
 
-                    Column {
+                    SearchableSetting {
+                        width: parent.width
+                        searchManager: root.searchManager
+                        registerDefinition: false
+                        settingId: "appearance.sideDecorations"
+                        Column {
                         width: parent.width - units.gu(4)
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: units.gu(0.2)
@@ -290,6 +320,8 @@ Flickable {
                             color: root.mutedText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(1.2)
+                        }
+                    
                         }
                     }
                     Text {
@@ -330,7 +362,13 @@ Flickable {
                         font.bold: true
                         font.pixelSize: units.gu(1.5)
                     }
-                    Flow {
+                    SearchableSetting {
+                        searchManager: root.searchManager
+                        registerDefinition: false
+                        settingId: "appearance.decorationDisplay"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
+                        width: parent.width
+                        Flow {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -356,6 +394,8 @@ Flickable {
                                 }
                             }
                         }
+                    
+                        }
                     }
 
                     Text {
@@ -365,7 +405,13 @@ Flickable {
                         font.bold: true
                         font.pixelSize: units.gu(1.5)
                     }
-                    Flow {
+                    SearchableSetting {
+                        searchManager: root.searchManager
+                        registerDefinition: false
+                        settingId: "appearance.decorationDesign"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
+                        width: parent.width
+                        Flow {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -391,6 +437,8 @@ Flickable {
                                 }
                             }
                         }
+                    
+                        }
                     }
 
                     Text {
@@ -400,7 +448,13 @@ Flickable {
                         font.bold: true
                         font.pixelSize: units.gu(1.5)
                     }
-                    Flow {
+                    SearchableSetting {
+                        searchManager: root.searchManager
+                        registerDefinition: false
+                        settingId: "appearance.patternDensity"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
+                        width: parent.width
+                        Flow {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -426,6 +480,8 @@ Flickable {
                                 }
                             }
                         }
+                    
+                        }
                     }
 
                     Text {
@@ -434,12 +490,20 @@ Flickable {
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.4)
                     }
-                    Slider {
+                    SearchableSetting {
+                        searchManager: root.searchManager
+                        registerDefinition: false
+                        settingId: "appearance.decorationWidth"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
+                        width: parent.width
+                        Slider {
                         width: parent.width
                         minimumValue: 1.2
                         maximumValue: 5.0
                         value: root.sideBannerPreferences ? root.sideBannerPreferences.sideBannerWidth : 2.4
                         onValueChanged: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerWidth = value
+                    
+                        }
                     }
 
                     Text {
@@ -448,12 +512,20 @@ Flickable {
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.4)
                     }
-                    Slider {
+                    SearchableSetting {
+                        searchManager: root.searchManager
+                        registerDefinition: false
+                        settingId: "appearance.decorationOpacity"
+                    beforeReveal: function() { root.sideBannerMenuOpen = true }
+                        width: parent.width
+                        Slider {
                         width: parent.width
                         minimumValue: 0.15
                         maximumValue: 1.0
                         value: root.sideBannerPreferences ? root.sideBannerPreferences.sideBannerOpacity : 0.82
                         onValueChanged: if (root.sideBannerPreferences) root.sideBannerPreferences.sideBannerOpacity = value
+                    
+                        }
                     }
 
                     Text {

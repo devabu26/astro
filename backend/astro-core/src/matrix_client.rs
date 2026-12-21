@@ -271,6 +271,32 @@ async fn room_receipt_member_profiles(room: &Room) -> ReceiptMemberProfiles {
         .collect()
 }
 
+fn timeline_item_update_to_json(
+    item: &TimelineItem,
+    own_user_id: Option<&str>,
+    receipt_profiles: &ReceiptMemberProfiles,
+) -> Option<serde_json::Value> {
+    let event = item.as_event()?;
+
+    // The SDK represents a redaction as an updated timeline item (Set),
+    // not as a structural vector removal. Emit a targeted tombstone so
+    // QML can remove the matching event from both live and paginated history.
+    if event.content().is_redacted() {
+        let event_id = event.event_id()?.to_string();
+        return Some(serde_json::json!({
+            "operation": "remove",
+            "event_id": event_id
+        }));
+    }
+
+    timeline_item_to_json(item, own_user_id, receipt_profiles).map(|message| {
+        serde_json::json!({
+            "operation": "upsert",
+            "message": message
+        })
+    })
+}
+
 fn timeline_item_to_json(
     item: &TimelineItem,
     own_user_id: Option<&str>,
@@ -292,13 +318,6 @@ fn timeline_item_to_json(
         .filter(|name| !name.trim().is_empty())
         .map(str::to_owned)
         .unwrap_or_else(|| event.sender().to_string());
-
-    // RTC notification events are signalling, not chat messages. They are
-    // handled by the global incoming-call notification queue; exposing them
-    // as m.room.event makes the QML message renderer show "unsupported message".
-    if matches!(content, TimelineItemContent::RtcNotification { .. }) {
-        return None;
-    }
 
     // Convert selected non-message timeline items into readable room events.
     // These remain distinct from ordinary Matrix message events.
@@ -347,9 +366,11 @@ fn timeline_item_to_json(
 
                 action.map(|action| format!("{member_name} {action}"))
             }
-            TimelineItemContent::CallInvite => {
-                Some(format!("{sender_name} started a call"))
-            }
+            // Call signalling is represented by the dedicated incoming-call
+            // pipeline. Do not turn its protocol events into chat timeline
+            // entries that look like user-authored messages.
+            TimelineItemContent::CallInvite
+            | TimelineItemContent::RtcNotification { .. } => None,
             _ => None,
         }
     };
@@ -382,7 +403,16 @@ fn timeline_item_to_json(
         .or_else(|| sticker.map(|sticker| sticker.content().body.as_str()))
         .unwrap_or("Encrypted message");
 
-    let body = room_event_body.as_deref().unwrap_or(fallback_body);
+    let body = if let Some(event_body) = room_event_body.as_deref() {
+        event_body
+    } else if let Some(message) = message {
+        match message.msgtype() {
+            MessageType::File(file) => file.caption().unwrap_or(""),
+            _ => fallback_body,
+        }
+    } else {
+        fallback_body
+    };
 
     // Preserve Matrix's formatted HTML body so the QML timeline can render
     // matrix.to mention links with Astro's theme accent colour.
@@ -403,6 +433,8 @@ fn timeline_item_to_json(
     let mut media_thumbnail_source = None;
     let mut media_thumbnail_width = None;
     let mut media_thumbnail_height = None;
+    let mut media_file_name = None;
+    let mut media_file_size = None;
 
     if let Some(message) = message {
         match message.msgtype() {
@@ -442,8 +474,17 @@ fn timeline_item_to_json(
                     .and_then(|value| value.as_u64());
             }
 
-            MessageType::File(_) => {
+            MessageType::File(file) => {
                 msgtype = "m.file";
+                media_source = serde_json::to_value(&file.source).ok();
+                media_mimetype = file.info.as_ref().and_then(|info| info.mimetype.clone());
+                media_file_name = Some(file.filename().to_owned());
+                media_file_size = file
+                    .info
+                    .as_ref()
+                    .and_then(|info| info.size.as_ref())
+                    .and_then(|size| serde_json::to_value(size).ok())
+                    .and_then(|value| value.as_u64());
             }
 
             _ => {}
@@ -521,6 +562,8 @@ fn timeline_item_to_json(
         "media_thumbnail_source": media_thumbnail_source,
         "media_thumbnail_width": media_thumbnail_width,
         "media_thumbnail_height": media_thumbnail_height,
+        "media_file_name": media_file_name,
+        "media_file_size": media_file_size,
         "timestamp": u64::from(event.timestamp().get()),
         "is_own": event.is_own(),
         "is_encrypted": is_encrypted,
@@ -888,6 +931,7 @@ pub struct MatrixClientManager {
     timelines: HashMap<String, Timeline>,
     timeline_update_streams: HashMap<String, TimelineUpdateStream>,
     timeline_member_profiles: HashMap<String, ReceiptMemberProfiles>,
+    timeline_reached_start: Arc<Mutex<HashMap<String, bool>>>,
     last_unread_counts: HashMap<String, (u64, u64)>,
     last_unread_check: Option<Instant>,
     verification_requests: Arc<Mutex<Vec<PendingVerificationRequest>>>,

@@ -6,6 +6,7 @@
 #include <QByteArray>
 #include <QPointer>
 #include <QVariantMap>
+#include <QHash>
 
 class QThread;
 class NativeAalCamera;
@@ -166,13 +167,14 @@ public:
     );
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
+    Q_INVOKABLE void releaseRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
     Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
     Q_INVOKABLE void inviteUserToRoom(const QString &roomId, const QString &userId);
     Q_INVOKABLE bool roomNotificationsMuted(const QString &roomId) const;
     Q_INVOKABLE void setRoomNotificationsMuted(const QString &roomId, bool muted);
     Q_INVOKABLE bool copyTextToClipboard(const QString &text);
-    Q_INVOKABLE void requestOlderRoomTimeline(const QString &roomId);
+    Q_INVOKABLE quint64 requestOlderRoomTimeline(const QString &roomId);
     Q_INVOKABLE void markRoomAsRead(const QString &roomId);
     Q_INVOKABLE bool roomSendsReadReceipts(const QString &roomId) const;
     Q_INVOKABLE bool setRoomSendReadReceipts(const QString &roomId, bool enabled);
@@ -317,12 +319,14 @@ signals:
 
     void matrixTimelineRetrieved(
         const QString &roomId,
+        quint64 requestId,
         const QString &json,
         const QString &error
     );
 
     void matrixOlderTimelineRetrieved(
         const QString &roomId,
+        quint64 requestId,
         const QString &json,
         const QString &error
     );
@@ -549,12 +553,13 @@ signals:
     void requestFetchMatrixRooms();
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
-    void requestFetchRoomTimeline(const QString &roomId);
+    void requestFetchRoomTimeline(const QString &roomId, quint64 requestId);
+    void requestReleaseRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
     void requestInviteUserToRoom(const QString &roomId, const QString &userId);
     void requestSetRoomNotificationsMuted(const QString &roomId, bool muted);
-    void requestPaginateRoomTimeline(const QString &roomId);
+    void requestPaginateRoomTimeline(const QString &roomId, quint64 requestId);
     void requestMarkRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void requestSendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     void requestWatchRoomTyping(const QString &roomId);
@@ -681,6 +686,9 @@ private slots:
     void onDesktopFileDialogResponse(uint response, const QVariantMap &results);
 
 private:
+    quint64 m_nextTimelineRequestId = 0;
+    QHash<QString, quint64> m_timelineRequestIds;
+
     QString m_desktopFileDialogRequestId;
     QString m_desktopFileDialogRequestPath;
 

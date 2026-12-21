@@ -4,8 +4,13 @@ import QtQuick.Dialogs 1.2
 Item {
     id: root
 
-    property string sourceUrl: ""
+    // Boolean state
     property bool openRequested: false
+
+    // String state
+    property string sourceUrl: ""
+
+    // Object references
     property var backend: null
     signal completed(bool success, string message)
 

@@ -5,17 +5,23 @@ Item {
     id: root
 
 
-    property var themeManager
-    property var memberships: []
+    // Boolean state
+    property bool actionPending: false
+    property bool expanded: false
+    property bool pendingMembershipValue: false
+
+    // String state
+    property string actionError: ""
+    property string roomId: ""
+
+    // Object and collection references
     property var avatarCache: ({})
     property var backend
-    property string roomId: ""
     property var callState: ({})
-    property bool expanded: false
-    property bool actionPending: false
-    property bool pendingMembershipValue: false
     property var membershipOverride: null
-    property string actionError: ""
+    property var memberships: []
+    property var participants: uniqueParticipants()
+    property var themeManager
 
     signal joinCallRequested()
 
@@ -92,8 +98,6 @@ Item {
 
         return result
     }
-
-    property var participants: uniqueParticipants()
 
     height: participants.length === 0 &&
             !(backend && roomId.length > 0) && !joinedByMe

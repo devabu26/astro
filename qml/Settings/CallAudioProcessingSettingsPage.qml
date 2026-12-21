@@ -7,14 +7,19 @@ Column {
     width: parent ? parent.width : 0
     spacing: 0
 
-    property var themeManager
-    property var audioPreferences
+    // String state
+    readonly property string themeFont: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
 
+    // Colour values
+    readonly property color borderColor: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
     readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property color borderColor: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
-    readonly property string themeFont: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+
+    // Object references
+    property var audioPreferences
+    property var themeManager
+    property var searchManager
 
     function preference(key, fallback) {
         return root.audioPreferences ? root.audioPreferences[key] : fallback
@@ -76,9 +81,15 @@ Column {
                 }
             ]
 
-            delegate: Rectangle {
+            delegate: SearchableSetting {
                 width: contentColumn.width
-                height: optionContent.implicitHeight + units.gu(3)
+                searchManager: root.searchManager
+                registerDefinition: false
+                settingId: "calls.audio." + modelData.key
+
+                Rectangle {
+                    width: parent.width
+                    height: optionContent.implicitHeight + units.gu(3)
                 radius: units.gu(1)
                 color: root.panelColor
                 border.width: units.dp(1)
@@ -131,6 +142,7 @@ Column {
                         }
                     }
                 }
+            }
             }
         }
 

@@ -422,11 +422,12 @@ void StorageWorker::resumeMatrixSync()
 // Room timeline retrieval
 // =============================================================
 
-void StorageWorker::fetchRoomTimeline(const QString &roomId)
+void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
 {
     if (!m_matrixClient) {
         emit matrixTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("No active Matrix session")
         );
@@ -436,6 +437,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId)
     if (roomId.isEmpty()) {
         emit matrixTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("Room ID is empty")
         );
@@ -460,7 +462,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId)
             astro_string_free(error);
         }
 
-        emit matrixTimelineUpdated(roomId, QString(), message);
+        emit matrixTimelineUpdated(roomId, requestId, QString(), message);
         return;
     }
 
@@ -476,7 +478,31 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId)
         m_timelinePollTimer->start();
     }
 
-    emit matrixTimelineUpdated(roomId, result, QString());
+    emit matrixTimelineUpdated(roomId, requestId, result, QString());
+}
+
+void StorageWorker::deactivateRoomTimeline(const QString &roomId)
+{
+    if (!m_matrixClient || roomId.isEmpty())
+        return;
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    char *error = nullptr;
+    const int32_t result = astro_matrix_deactivate_room_timeline(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        &error
+    );
+
+    if (result != 1) {
+        const QString message = error
+            ? QString::fromUtf8(error)
+            : QStringLiteral("Could not release inactive room timeline");
+        qWarning() << "ASTRO: Timeline release failed for" << roomId << message;
+    }
+
+    if (error)
+        astro_string_free(error);
 }
 
 void StorageWorker::refreshRoomTimeline(const QString &roomId)
@@ -484,6 +510,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
     if (!m_matrixClient) {
         emit matrixTimelineUpdated(
             roomId,
+            0,
             QString(),
             QStringLiteral("No active Matrix session")
         );
@@ -493,6 +520,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
     if (roomId.isEmpty()) {
         emit matrixTimelineUpdated(
             roomId,
+            0,
             QString(),
             QStringLiteral("Room ID is empty")
         );
@@ -517,7 +545,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
             astro_string_free(error);
         }
 
-        emit matrixTimelineUpdated(roomId, QString(), message);
+        emit matrixTimelineUpdated(roomId, 0, QString(), message);
         return;
     }
 
@@ -532,7 +560,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
         m_timelinePollTimer->start();
     }
 
-    emit matrixTimelineUpdated(roomId, result, QString());
+    emit matrixTimelineUpdated(roomId, 0, result, QString());
 }
 
 void StorageWorker::leaveMatrixRoom(const QString &roomId)
@@ -637,11 +665,12 @@ void StorageWorker::setRoomNotificationsMuted(const QString &roomId, bool muted)
     );
 }
 
-void StorageWorker::paginateRoomTimeline(const QString &roomId)
+void StorageWorker::paginateRoomTimeline(const QString &roomId, quint64 requestId)
 {
     if (!m_matrixClient) {
         emit matrixOlderTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("No active Matrix session")
         );
@@ -651,6 +680,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId)
     if (roomId.isEmpty()) {
         emit matrixOlderTimelineUpdated(
             roomId,
+            requestId,
             QString(),
             QStringLiteral("Room ID is empty")
         );
@@ -675,7 +705,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId)
             astro_string_free(error);
         }
 
-        emit matrixOlderTimelineUpdated(roomId, QString(), message);
+        emit matrixOlderTimelineUpdated(roomId, requestId, QString(), message);
         return;
     }
 
@@ -686,7 +716,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId)
         astro_string_free(error);
     }
 
-    emit matrixOlderTimelineUpdated(roomId, result, QString());
+    emit matrixOlderTimelineUpdated(roomId, requestId, result, QString());
 }
 
 // =============================================================
@@ -1602,6 +1632,23 @@ void StorageWorker::logoutMatrix()
             QStringLiteral("No Matrix session is active")
         );
         return;
+    }
+
+    // Revoke this device's push relay registration while the authenticated
+    // Matrix client is still available. Server-side expiry remains a fallback.
+    if (!m_pushToken.isEmpty()) {
+        char *pushError = nullptr;
+        const int pushResult = astro_matrix_unregister_push_token(
+            m_matrixClient,
+            m_pushToken.constData(),
+            &pushError
+        );
+        if (pushError) {
+            astro_string_free(pushError);
+        }
+        if (pushResult != 0) {
+            qWarning() << "ASTRO: call relay registration could not be revoked during logout";
+        }
     }
 
     char *error = nullptr;

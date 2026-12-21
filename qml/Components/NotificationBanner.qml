@@ -5,8 +5,11 @@ Item {
     id: root
 
 
-    property var themeManager
+    // Integer state
     property int nextNotificationId: 1
+
+    // Object references
+    property var themeManager
 
     signal openRequested(string roomId, string eventId)
 

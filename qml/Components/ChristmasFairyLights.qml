@@ -6,7 +6,10 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
+    // Boolean state
     property bool active: false
+
+    // Object and collection values
     readonly property var bulbColours: [
         "#F06B68", "#FFD477", "#80C98D", "#8CCEF0",
         "#F06B68", "#FFD477", "#80C98D", "#8CCEF0",

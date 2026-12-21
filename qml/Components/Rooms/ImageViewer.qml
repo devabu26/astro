@@ -6,28 +6,30 @@ Item {
     id: root
 
 
-    property var themeManager
+    // Boolean state
     readonly property bool desktopBuild:
         typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
-
-    property string imageUrl: ""
-    property bool opened: false
-
-    property var backend
-    property string mediaSourceJson: ""
-    property string mediaMimeType: "application/octet-stream"
-    property string mediaFileName: "media"
+    property bool destinationPickerOpen: false
+    property bool exporting: false
+    property bool isFavouriteGif: false
     readonly property bool isGifMedia:
         String(mediaMimeType || "").toLowerCase().indexOf("image/gif") === 0 ||
         String(imageUrl || "").toLowerCase().split("?")[0].split("#")[0].indexOf(".gif") >= 0
-    property bool isFavouriteGif: false
+    property bool opened: false
 
-    property bool exporting: false
-    property bool destinationPickerOpen: false
+    // String state
     property string exportRequestKey: ""
-    property string pendingExportUrl: ""
     property string exportStatus: ""
+    property string imageUrl: ""
+    property string mediaFileName: "media"
+    property string mediaMimeType: "application/octet-stream"
+    property string mediaSourceJson: ""
+    property string pendingExportUrl: ""
+
+    // Object references
     property var activeTransfer: null
+    property var backend
+    property var themeManager
 
 
     signal closeRequested()

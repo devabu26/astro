@@ -14,9 +14,73 @@ Item {
     // Properties
     // =========================================================
 
-    property var backend
-    property var mediaPreferences
+    // Boolean state
+    property bool creatingRoom: false
+    property bool inviteDialogVisible: false
+    property bool inviteInProgress: false
+    property bool moreMenuVisible: false
+    property bool roomsLoading: false
+    property bool sortMenuVisible: false
+    property bool initialRoomPopulationComplete: false
+    property bool pendingRoomResponseFinished: false
+    property bool roomOptionsMenuOpen: false
+    readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
+    readonly property bool desktopBuild:
+        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
+    property bool fullscreenLandscapeVideo:
+        roomView.fullscreenVideoActive && width > height
+    readonly property bool mediaViewerOpen: roomView.imageViewerOpen
     property bool roomAvatarRequestsEnabled: true
+    property bool selectedRoomEncrypted: false
+    property bool showConversation: false
+    property bool showingCreate: false
+    property bool showingCreateSpace: false
+    property bool wideLayout: width >= units.gu(75)
+
+    // Integer state
+    property int notificationRequestSerial: 0
+    property int pendingRoomIndex: 0
+    property int rtcTimelineEventSerial: 0
+
+    // Real-valued state
+    readonly property real maximumSidebarWidthGu: 48
+    readonly property real minimumSidebarWidthGu: 22
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property string inviteRoomId: ""
+    property string inviteRoomName: ""
+    property string inviteStatus: ""
+    property string inviteUserId: ""
+    property string pendingNotificationEventId: ""
+    property string selectedPreview: "Your Matrix client starts here."
+    property string storageResult: ""
+    property string selectedRoom: "Welcome to Astro"
+    property string selectedRoomAvatarUrl: ""
+    property string selectedRoomId: ""
+    property string selectedRoomKind: ""
+
+    // Colour values
+    readonly property color christmasMenuGold: "#FFD477"
+    readonly property color christmasMenuRed: "#A8323C"
+    readonly property color christmasMenuRedSelected: "#C94349"
+    readonly property color christmasMenuText: "#FFF5E5"
+
+    // Object and collection references
+    property var backend
+    property var chatPreferences
+    property var mainRoot
+    property var mediaPreferences
+    property var pendingRoomIds: []
+    property var pendingRoomQueue: []
+    property var rtcAudioStatesByRoom: ({})
+    property var rtcCallStatesByRoom: ({})
+    property var rtcMembershipBaselineRooms: ({})
+    property var rtcMembershipsByRoom: ({})
+    property var rtcTimelineEventsByRoom: ({})
+    property var themeManager
+
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: ChatPage themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
@@ -24,63 +88,40 @@ Item {
             "navigation:", root.themeManager ? root.themeManager.values["navigation.background"] : "<no manager>",
             "header:", root.themeManager ? root.themeManager.values["header.background"] : "<no manager>")
     }
-    property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
-    readonly property color christmasMenuRed: "#A8323C"
-    readonly property color christmasMenuRedSelected: "#C94349"
-    readonly property color christmasMenuGold: "#FFD477"
-    readonly property color christmasMenuText: "#FFF5E5"
-    property var mainRoot
-    readonly property bool mediaViewerOpen: roomView.imageViewerOpen
 
-    property bool wideLayout: width >= units.gu(75)
-    readonly property bool desktopBuild:
-        typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
-    readonly property real minimumSidebarWidthGu: 22
-    readonly property real maximumSidebarWidthGu: 48
-    property bool fullscreenLandscapeVideo:
-        roomView.fullscreenVideoActive && width > height
-    property bool showConversation: false
-    property bool showingCreate: false
-    property bool showingCreateSpace: false
-    property bool creatingRoom: false
+    function recordRtcTimelineEvent(roomId, eventType, body) {
+        if (!roomId || !body)
+            return
+        var updated = ({})
+        for (var key in root.rtcTimelineEventsByRoom)
+            updated[key] = root.rtcTimelineEventsByRoom[key]
+        var events = (updated[roomId] || []).slice(0)
+        root.rtcTimelineEventSerial += 1
+        events.push({
+            eventId: "rtc-local:" + roomId + ":" + root.rtcTimelineEventSerial,
+            body: body,
+            timestamp: Date.now(),
+            type: eventType
+        })
+        if (events.length > 100)
+            events.splice(0, events.length - 100)
+        updated[roomId] = events
+        root.rtcTimelineEventsByRoom = updated
+    }
 
-    property string selectedRoomId: ""
-    property string selectedRoom: "Welcome to Astro"
-    property string selectedPreview: "Your Matrix client starts here."
-    property string selectedRoomAvatarUrl: ""
-    property string selectedRoomKind: ""
-    property bool selectedRoomEncrypted: false
+    function rtcParticipantMap(memberships) {
+        var result = ({})
+        for (var memberIndex = 0;
+             memberIndex < memberships.length;
+             memberIndex++) {
+            var member = memberships[memberIndex]
+            var sender = String(member.sender || "")
+            if (sender && !result[sender])
+                result[sender] = String(member.display_name || sender)
+        }
+        return result
+    }
 
-    // MatrixRTC membership snapshots, indexed by room ID.
-    property var rtcMembershipsByRoom: ({})
-    property var rtcCallStatesByRoom: ({})
-
-    // LiveKit audio state and participants, indexed by room ID.
-    property var rtcAudioStatesByRoom: ({})
-
-    // Notification navigation request passed to RoomView.
-    property string pendingNotificationEventId: ""
-    property int notificationRequestSerial: 0
-    property string storageResult: ""
-
-    property bool roomsLoading: false
-    // True only after the authoritative initial Matrix room snapshot has
-    // been applied to the model, including all paced UI batches.
-    property bool initialRoomPopulationComplete: false
-    property bool moreMenuVisible: false
-    property bool sortMenuVisible: false
-    property bool inviteDialogVisible: false
-    property string inviteRoomId: ""
-    property string inviteRoomName: ""
-    property string inviteUserId: ""
-    property string inviteStatus: ""
-    property bool inviteInProgress: false
-
-    // True while a room's Invite / notification options menu is open.
-    property bool roomOptionsMenuOpen: false
 
     // Keep the room ordering choice across app restarts. Qt.labs.settings
     // stores this in the application's private settings location.
@@ -162,6 +203,18 @@ Item {
         return displayName || matrixIdentity || "Participant"
     }
 
+    // Clear both the visible search field and the room navigator filter.
+    // Reset any active input-method pre-edit first so stale composition text
+    // cannot keep the displayed query or filtered room list alive.
+    function clearChatSearch() {
+        Qt.inputMethod.reset()
+        chatSearchField.text = ""
+        chatSearchField.cursorPosition = 0
+        roomNavigator.searchText = ""
+        roomNavigator.rebuild()
+        chatSearchField.forceActiveFocus()
+    }
+
     // Dismiss the search keyboard without clearing the search.
     function dismissSearchKeyboard() {
         chatSearchField.focus = false
@@ -188,11 +241,6 @@ Item {
         id: roomModel
     }
 
-    // Queue room snapshots and apply them over several UI turns.
-    property var pendingRoomQueue: []
-    property int pendingRoomIndex: 0
-    property bool pendingRoomResponseFinished: false
-    property var pendingRoomIds: []
 
     Timer {
         id: roomPopulationTimer
@@ -270,6 +318,19 @@ function roomNameForId(id) {
     }
 
     return id
+}
+
+function roomAvatarForId(id) {
+    if (!id)
+        return ""
+
+    for (var i = 0; i < roomModel.count; i++) {
+        var room = roomModel.get(i)
+        if (room.roomId === id)
+            return String(room.avatarUrl || "")
+    }
+
+    return ""
 }
 
 function roomIsEncrypted(id) {
@@ -356,14 +417,17 @@ function openNotification(roomId, eventId) {
 }
 
 function roomDataForModel(room) {
+    // String values (keep kind before preview because preview depends on it).
     var roomName = room.name || room.room_id || "Unnamed room"
     var kind = room.kind || "room"
-    var memberCount = Number(room.human_member_count || room.member_count || 0)
     var preview = room.topic || (
         kind === "space" ? "Matrix Space" :
         kind === "dm" ? "Direct message" :
         "Matrix room"
     )
+
+    // Numeric values
+    var memberCount = Number(room.human_member_count || room.member_count || 0)
 
     if (kind === "space")
         preview = "Space · " + preview
@@ -650,8 +714,82 @@ function loadRooms(json, finished) {
                     if (!item.room_id)
                         continue
 
-                    if (Array.isArray(item.memberships))
-                        updatedMemberships[item.room_id] = item.memberships
+                    if (Array.isArray(item.memberships)) {
+                        var previousMemberships =
+                            root.rtcMembershipsByRoom[item.room_id] || []
+                        var currentMemberships = item.memberships
+                        var baselineEstablished =
+                            root.rtcMembershipBaselineRooms[item.room_id] === true
+
+                        if (baselineEstablished) {
+                            var previousParticipants =
+                                root.rtcParticipantMap(previousMemberships)
+                            var currentParticipants =
+                                root.rtcParticipantMap(currentMemberships)
+                            var previousSenders = Object.keys(previousParticipants)
+                            var currentSenders = Object.keys(currentParticipants)
+
+                            if (previousSenders.length === 0 &&
+                                    currentSenders.length > 0) {
+                                root.recordRtcTimelineEvent(
+                                    item.room_id, "started", "Call started"
+                                )
+                                for (var joinIndex = 0;
+                                     joinIndex < currentSenders.length;
+                                     joinIndex++) {
+                                    var joiningSender = currentSenders[joinIndex]
+                                    root.recordRtcTimelineEvent(
+                                        item.room_id, "joined",
+                                        currentParticipants[joiningSender] + " joined the call"
+                                    )
+                                }
+                            } else if (previousSenders.length > 0 &&
+                                       currentSenders.length === 0) {
+                                for (var leaveIndex = 0;
+                                     leaveIndex < previousSenders.length;
+                                     leaveIndex++) {
+                                    var leavingSender = previousSenders[leaveIndex]
+                                    root.recordRtcTimelineEvent(
+                                        item.room_id, "left",
+                                        previousParticipants[leavingSender] + " left the call"
+                                    )
+                                }
+                                root.recordRtcTimelineEvent(
+                                    item.room_id, "ended", "Call ended"
+                                )
+                            } else {
+                                for (var newIndex = 0;
+                                     newIndex < currentSenders.length;
+                                     newIndex++) {
+                                    var newSender = currentSenders[newIndex]
+                                    if (!previousParticipants[newSender]) {
+                                        root.recordRtcTimelineEvent(
+                                            item.room_id, "joined",
+                                            currentParticipants[newSender] + " joined the call"
+                                        )
+                                    }
+                                }
+                                for (var oldIndex = 0;
+                                     oldIndex < previousSenders.length;
+                                     oldIndex++) {
+                                    var oldSender = previousSenders[oldIndex]
+                                    if (!currentParticipants[oldSender]) {
+                                        root.recordRtcTimelineEvent(
+                                            item.room_id, "left",
+                                            previousParticipants[oldSender] + " left the call"
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        updatedMemberships[item.room_id] = currentMemberships
+                        var baselines = ({})
+                        for (var baselineRoom in root.rtcMembershipBaselineRooms)
+                            baselines[baselineRoom] = true
+                        baselines[item.room_id] = true
+                        root.rtcMembershipBaselineRooms = baselines
+                    }
 
                     updatedCallStates[item.room_id] = {
                         slotAvailable: item.slot_available === true,
@@ -662,6 +800,11 @@ function loadRooms(json, finished) {
                 if (updates.length > 0) {
                     root.rtcMembershipsByRoom = updatedMemberships
                     root.rtcCallStatesByRoom = updatedCallStates
+
+                    // Incoming-call rings are only actionable while their
+                    // caller still has a live MatrixRTC membership.
+                    if (root.mainRoot && root.mainRoot.showPendingLiveIncomingCalls)
+                        root.mainRoot.showPendingLiveIncomingCalls()
 
                     console.log(
                         "ASTRO RTC: Updated room call states:",
@@ -695,6 +838,8 @@ function loadRooms(json, finished) {
                                 speaking: participant.speaking === true,
                                 audioLevel: Number(participant.audioLevel || 0),
                                 hasTrack: participant.hasTrack === true,
+                                microphoneAvailable: participant.microphoneAvailable === true,
+                                microphoneMuted: participant.microphoneMuted !== false,
                                 encryptionStatus: participant.encryptionStatus || ""
                             }
                         }),
@@ -767,6 +912,11 @@ function loadRooms(json, finished) {
                             audioLevel: Number(event.audio_level || 0),
                             hasTrack: participantIndex >= 0 &&
                                       participants[participantIndex].hasTrack === true,
+                            microphoneAvailable: participantIndex >= 0 &&
+                                      participants[participantIndex].microphoneAvailable === true,
+                            microphoneMuted: participantIndex >= 0
+                                ? participants[participantIndex].microphoneMuted !== false
+                                : true,
                             encryptionStatus: participantIndex >= 0
                                 ? (participants[participantIndex].encryptionStatus ||
                                    pendingEncryptionStatus)
@@ -796,6 +946,13 @@ function loadRooms(json, finished) {
                                 state.pendingEncryptionStates.splice(staleIndex, 1)
                         }
 
+                    } else if (event.type === "microphone_state_changed") {
+                        if (participantIndex >= 0) {
+                            participants[participantIndex].microphoneAvailable =
+                                event.microphone_available === true
+                            participants[participantIndex].microphoneMuted =
+                                event.microphone_muted !== false
+                        }
                     } else if (event.type === "track_subscribed") {
                         if (participantIndex >= 0) {
                             participants[participantIndex].hasTrack = true
@@ -821,6 +978,8 @@ function loadRooms(json, finished) {
                                 speaking: false,
                                 audioLevel: 0,
                                 hasTrack: true,
+                                microphoneAvailable: false,
+                                microphoneMuted: true,
                                 encryptionStatus: trackEncryptionStatus
                             })
                         }
@@ -1278,12 +1437,8 @@ function loadRooms(json, finished) {
                                 width: parent.width
                                 height: units.gu(5)
 
-                                spacing: units.gu(0.5)
-
                                 Rectangle {
-                                    width: parent.width -
-                                           units.gu(5.5)
-
+                                    width: parent.width
                                     height: parent.height
 
                                     radius: units.gu(1)
@@ -1297,7 +1452,9 @@ function loadRooms(json, finished) {
                                         anchors {
                                             fill: parent
                                             leftMargin: units.gu(1)
-                                            rightMargin: units.gu(1)
+                                            rightMargin: chatSearchField.displayText.length > 0
+                                                         ? units.gu(5)
+                                                         : units.gu(1)
                                         }
 
                                         color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["text.primary"] : "white")
@@ -1327,34 +1484,41 @@ function loadRooms(json, finished) {
                                             enabled: false
                                         }
                                     }
-                                }
 
-                                Rectangle {
-                                    width: units.gu(5)
-                                    height: parent.height
+                                    // The clear affordance is part of the search field:
+                                    // it has no separate background, border or button surface.
+                                    Item {
+                                        width: units.gu(4.5)
+                                        anchors {
+                                            right: parent.right
+                                            top: parent.top
+                                            bottom: parent.bottom
+                                        }
 
-                                    radius: units.gu(1)
-                                    color: root.christmasThemeActive ? root.christmasMenuRed : (root.themeManager ? root.themeManager.values["background.surface_raised"] : (root.themeManager ? root.themeManager.values["chat.menu_background"] : "#263744"))
-                                    border.color: root.christmasThemeActive ? root.christmasMenuGold : "transparent"
-                                    border.width: root.christmasThemeActive ? units.dp(1.2) : 0
+                                        opacity: chatSearchField.displayText.length > 0 ? 1 : 0
+                                        enabled: chatSearchField.displayText.length > 0
 
-                                    Text {
+                                        Behavior on opacity {
+                                            NumberAnimation {
+                                                duration: 160
+                                                easing.type: Easing.OutCubic
+                                            }
+                                        }
 
-                                        font.family: root.themeFontFamily
-                                        anchors.centerIn: parent
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "×"
+                                            color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
+                                            font.family: root.themeFontFamily
+                                            font.pixelSize: units.gu(3 * root.themeTextScale)
+                                        }
 
-                                        text: "×"
-                                        color: root.christmasThemeActive ? root.christmasMenuText : (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
-
-                                        font.pixelSize: units.gu(3 * root.themeTextScale)
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-
-                                        onClicked: {
-                                            chatSearchField.text = ""
-                                            chatSearchField.forceActiveFocus()
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: parent.enabled
+                                            onClicked: {
+                                                root.clearChatSearch()
+                                            }
                                         }
                                     }
                                 }
@@ -1821,17 +1985,63 @@ function loadRooms(json, finished) {
 
                         color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
 
-                        Button {
+                        Rectangle {
+                            id: sidebarSettingsSurface
+
                             anchors {
                                 fill: parent
                                 margins: units.gu(1)
                             }
 
-                            text: "Settings"
+                            radius: units.gu(1.2)
+                            color: settingsMouseArea.pressed || settingsMouseArea.containsMouse
+                                   ? (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342")
+                                   : (root.themeManager ? root.themeManager.values["background.surface"] : "#17232E")
+                            border.width: units.dp(1)
+                            border.color: settingsMouseArea.containsMouse
+                                          ? (root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA")
+                                          : (root.themeManager ? root.themeManager.values["navigation.border"] : "#34495A")
+                            opacity: !root.mainRoot || !root.mainRoot.matrixRestoring ? 1 : 0.55
 
-                            enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
-                            onClicked: {
-                                root.mainRoot.showingSettings = true
+                            Behavior on color {
+                                ColorAnimation { duration: 130 }
+                            }
+
+                            Behavior on border.color {
+                                ColorAnimation { duration: 130 }
+                            }
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: units.gu(1.2)
+
+                                Text {
+                                    text: "⚙"
+                                    color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(2.4)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+
+                                Text {
+                                    text: "Settings"
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                    font.weight: Font.Medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+
+                            MouseArea {
+                                id: settingsMouseArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
+
+                                onClicked: {
+                                    root.mainRoot.showingSettings = true
+                                }
                             }
                         }
                     }
@@ -1902,12 +2112,16 @@ function loadRooms(json, finished) {
                 backend: root.backend
                 themeManager: root.themeManager
                 mediaPreferences: root.mediaPreferences
+                chatPreferences: root.chatPreferences
                 roomId: root.selectedRoomId
+                conversationActive: root.showConversation
                 roomName: root.selectedRoom
                 avatarUrl: root.selectedRoomAvatarUrl
                 isEncrypted: root.selectedRoomEncrypted
                 rtcMemberships:
                     root.rtcMembershipsByRoom[root.selectedRoomId] || []
+                rtcTimelineEvents:
+                    root.rtcTimelineEventsByRoom[root.selectedRoomId] || []
                 rtcCallState:
                     root.rtcCallStatesByRoom[root.selectedRoomId] || ({})
                 rtcAudioState:
@@ -1928,6 +2142,7 @@ function loadRooms(json, finished) {
 
                 onBackRequested: {
                     roomView.collapseRtcParticipants()
+                    roomView.releaseTimelineForNavigation()
                     root.showConversation = false
                 }
 

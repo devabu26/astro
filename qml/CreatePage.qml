@@ -4,37 +4,45 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
-    property var backend
-    property var themeManager
+    // Boolean state
     property bool creating: false
     property bool encrypted: true
-    property string statusMessage: ""
     property bool statusIsError: false
+
+    // Real-valued state
+    readonly property real textScale:
+        themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    property string statusMessage: ""
+    readonly property string themeFont:
+        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+
+    // Colour values
+    readonly property color accentColour:
+        themeManager ? themeManager.values["components.accent"] : "#65B9D6"
+    readonly property color borderColour:
+        themeManager ? themeManager.values["components.border"] : "#40566A"
+    readonly property color headerColour:
+        themeManager ? themeManager.values["header.background"] : "#1B2935"
+    readonly property color pageColour:
+        themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color primaryText:
+        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText:
+        themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
+    readonly property color surfaceColour:
+        themeManager ? themeManager.values["background.surface"] : "#1B2935"
+
+    // Object references
+    property var backend
+    property var themeManager
 
     signal backRequested()
     signal chatCreated(string roomId, string userId)
     signal createSpaceRequested()
     signal createRoomRequested()
-
-    readonly property color pageColour:
-        themeManager ? themeManager.values["background.page"] : "#101820"
-    readonly property color headerColour:
-        themeManager ? themeManager.values["header.background"] : "#1B2935"
-    readonly property color primaryText:
-        themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color secondaryText:
-        themeManager ? themeManager.values["text.secondary"] : "#A9BAC6"
-    readonly property color accentColour:
-        themeManager ? themeManager.values["components.accent"] : "#65B9D6"
-    readonly property color surfaceColour:
-        themeManager ? themeManager.values["background.surface"] : "#1B2935"
-    readonly property color borderColour:
-        themeManager ? themeManager.values["components.border"] : "#40566A"
-    readonly property string themeFont:
-        themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    readonly property real textScale:
-        themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
     function submit() {
         var userId = usernameField.text.trim()

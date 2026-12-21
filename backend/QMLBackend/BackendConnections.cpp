@@ -771,6 +771,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestReleaseRoomTimeline,
+       m_storageWorker,
+       &StorageWorker::deactivateRoomTimeline,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestRefreshRoomTimelineWorker,
        m_storageWorker,
        &StorageWorker::refreshRoomTimeline,
@@ -1171,11 +1179,14 @@ Backend::Backend(QObject *parent)
        this,
        [this](
            const QString &roomId,
+           quint64 requestId,
            const QString &json,
            const QString &error
        )
        {
-           emit matrixTimelineRetrieved(roomId, json, error);
+           if (requestId != 0 && m_timelineRequestIds.value(roomId, 0) != requestId)
+               return;
+           emit matrixTimelineRetrieved(roomId, requestId, json, error);
        }
    );
 
@@ -1185,11 +1196,14 @@ Backend::Backend(QObject *parent)
         this,
         [this](
             const QString &roomId,
+            quint64 requestId,
             const QString &json,
             const QString &error
         )
         {
-            emit matrixOlderTimelineRetrieved(roomId, json, error);
+            if (requestId != 0 && m_timelineRequestIds.value(roomId, 0) != requestId)
+                return;
+            emit matrixOlderTimelineRetrieved(roomId, requestId, json, error);
         }
     );
 

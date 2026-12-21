@@ -6,33 +6,42 @@ import QtQuick.Layouts 1.3
 Item {
     id: root
 
-    property var backend
-    property var themeManager
-    property var notificationPreferences
-    property var loginAnimationPreferences
-    property var generalPreferences
-    property var mediaPreferences
-    property var audioPreferences
     signal backRequested()
 
-    property string selectedCategory: ""
+    // Boolean state
     property bool wideLayout: width >= units.gu(90)
 
-    readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
-    readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
-    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
-    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color headerText: themeManager ? themeManager.values["header.text"] : "#F4F6F8"
-    readonly property color headerIcon: themeManager ? themeManager.values["header.icon"] : "#F4F6F8"
-    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+    // Real-valued state
+    readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
+    readonly property real headingTextSize: themeManager ? themeManager.values["text.heading_size"] : 2.8
+    readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
+
+    // String state
+    property string selectedCategory: ""
     readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
-    readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
-    readonly property real headingTextSize: themeManager ? themeManager.values["text.heading_size"] : 2.8
 
+    // Colour values
+    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
+    readonly property color headerIcon: themeManager ? themeManager.values["header.icon"] : "#F4F6F8"
+    readonly property color headerText: themeManager ? themeManager.values["header.text"] : "#F4F6F8"
+    readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+
+    // Object and collection references
+    property var audioPreferences
+    property var chatPreferences
+    property var backend
+    property var generalPreferences
+    property var loginAnimationPreferences
+    property var mediaPreferences
+    property var notificationPreferences
+    property var themeManager
     property var categories: [
+
         { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
         { name: "Account", subtitle: "Matrix identity and sign-in", symbol: "♙" },
         { name: "Appearance", subtitle: "Themes, colours and chat layout", symbol: "◐" },
@@ -44,6 +53,127 @@ Item {
         { name: "Media & Storage", subtitle: "Images, stickers, downloads and cache", symbol: "▧" },
         { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
     ]
+
+    property string pendingSearchSettingId: ""
+    property string settingsSearchText: ""
+    property var settingsSearchResults: []
+
+    SettingsSearchManager {
+        id: settingsSearchManager
+
+        // Refresh an active query whenever a lazy settings page registers
+        // additional definitions. Without this, results can remain stale.
+        onEntriesChanged: root.updateSettingsSearch()
+        onLiveTargetsChanged: Qt.callLater(root.revealPendingSearchTarget)
+    }
+
+    // Each category has a lightweight discovery host, independent of its visual Loader.
+    SettingsPageDiscovery {
+        id: generalSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "General"
+        definitionsComponent: generalSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: accountSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Account"
+        definitionsComponent: accountSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: appearanceSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Appearance"
+        definitionsComponent: appearanceSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: notificationsSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Notifications"
+        definitionsComponent: notificationsSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: securitySettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Privacy & Security"
+        definitionsComponent: securitySettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: chatsSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Chats & Rooms"
+        definitionsComponent: chatsSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: callsSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Calls"
+        definitionsComponent: callsSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: mediaSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Media & Storage"
+        definitionsComponent: mediaSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    function updateSettingsSearch() {
+        settingsSearchResults = settingsSearchManager.search(settingsSearchText)
+    }
+
+    function revealPendingSearchTarget() {
+        if (pendingSearchSettingId === "")
+            return
+
+        var target = settingsSearchManager.targetFor(pendingSearchSettingId)
+        if (!target || !target.reveal)
+            return
+
+        target.reveal()
+        pendingSearchSettingId = ""
+    }
+
+    function openSearchResult(entry) {
+        settingsSearchText = ""
+        settingsSearchResults = []
+        pendingSearchSettingId = entry.id
+        selectCategory(entry.category)
+
+        // Existing pages reveal immediately; lazy pages reveal when their
+        // target registers with SettingsSearchManager.
+        Qt.callLater(root.revealPendingSearchTarget)
+    }
 
     function selectCategory(name) {
         if (selectedCategory !== name)
@@ -59,6 +189,7 @@ Item {
     }
 
     Component.onCompleted: {
+        updateSettingsSearch()
         if (wideLayout)
             selectedCategory = "General"
     }
@@ -83,7 +214,7 @@ Item {
         Rectangle {
             id: header
             width: parent.width
-            height: units.gu(8)
+            height: units.gu(14)
             color: root.panelColor
 
             Row {
@@ -136,6 +267,7 @@ Item {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.2)
+                    width: Math.max(units.gu(13), parent.width * 0.36)
 
                     Text {
 
@@ -159,6 +291,18 @@ Item {
                         font.pixelSize: units.gu(root.smallTextSize)
                     }
                 }
+
+                TextField {
+                    id: settingsSearchField
+                    width: Math.max(units.gu(18), parent.width - units.gu(27))
+                    anchors.verticalCenter: parent.verticalCenter
+                    placeholderText: "Search all settings…"
+                    text: root.settingsSearchText
+                    onTextChanged: {
+                        root.settingsSearchText = text
+                        root.updateSettingsSearch()
+                    }
+                }
             }
         }
 
@@ -166,6 +310,9 @@ Item {
         Row {
             width: parent.width
             height: parent.height - header.height
+            // Search is a dedicated page state: don't leave the category
+            // navigation or the selected settings page visible underneath.
+            visible: root.settingsSearchText.trim().length === 0
             spacing: 0
 
             // Category navigation
@@ -359,7 +506,12 @@ Item {
                             visible: root.selectedCategory === "General"
                             height: visible ? implicitHeight : 0
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: settingsSearchManager
+                                registerDefinition: false
+                                settingId: "general.language"
+                                Rectangle {
                                 width: parent.width
                                 height: units.gu(8)
                                 radius: units.gu(root.themeManager
@@ -425,6 +577,8 @@ Item {
                                         }
                                     }
                                 }
+                            
+                                }
                             }
                         }
 
@@ -439,8 +593,10 @@ Item {
                             source: Qt.resolvedUrl("AccountSettingsPage.qml")
 
                             onLoaded: {
-                                if (item)
+                                if (item) {
                                     item.backend = root.backend
+                                    item.searchManager = settingsSearchManager
+                                }
                                 item.themeManager = root.themeManager
                             }
                         }
@@ -493,17 +649,244 @@ Item {
                             Column {
                                 id: chatRoomsContent
                                 width: parent.width
-                                spacing: units.gu(1)
+                                spacing: units.gu(1.5)
 
-                            Text {
+                                Text {
+                                    width: parent.width
+                                    text: "MESSAGING"
+                                    color: root.accentColor
+                                    font.family: root.themeFont
+                                    font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                                    font.bold: true
+                                }
 
-                                font.family: root.themeFont
-                                width: parent.width
-                                text: "Chat and room preferences will be added here when the functionality is implemented."
-                                color: root.secondaryText
-                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
-                                wrapMode: Text.WordWrap
-                            }
+                                Repeater {
+                                    model: [
+                                        {
+                                            key: "sendReadReceiptsEnabled",
+                                            title: "Read receipts",
+                                            description: "Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference.",
+                                            fallback: true
+                                        },
+                                        {
+                                            key: "typingIndicatorsEnabled",
+                                            title: "Typing indicators",
+                                            description: "Send typing notifications while you write, and show typing activity from other room members.",
+                                            fallback: true
+                                        },
+                                        {
+                                            key: "groupConsecutiveMessages",
+                                            title: "Group consecutive messages",
+                                            description: "Group consecutive messages from the same person to make conversations easier to scan.",
+                                            fallback: true
+                                        },
+                                    ]
+
+                                    delegate: SearchableSetting {
+                                        width: chatRoomsContent.width
+                                        searchManager: settingsSearchManager
+                                        registerDefinition: false
+                                        settingId: "chats." + (modelData.key === "sendReadReceiptsEnabled" ? "readReceipts" : modelData.key === "typingIndicatorsEnabled" ? "typingIndicators" : "groupMessages")
+                                        Rectangle {
+                                        width: chatRoomsContent.width
+                                        height: chatOptionContent.implicitHeight + units.gu(3)
+                                        radius: units.gu(1.5)
+                                        color: root.panelColor
+                                        border.width: units.dp(1)
+                                        border.color: root.themeManager
+                                            ? root.themeManager.values["settings.card_border"] : "#344653"
+
+                                        Column {
+                                            id: chatOptionContent
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.top: parent.top
+                                            anchors.margins: units.gu(1.5)
+                                            spacing: units.gu(0.6)
+
+                                            Row {
+                                                width: parent.width
+                                                spacing: units.gu(1)
+
+                                                Column {
+                                                    width: parent.width - chatOptionSwitch.width - units.gu(1)
+                                                    spacing: units.gu(0.3)
+
+                                                    Text {
+                                                        width: parent.width
+                                                        text: modelData.title
+                                                        color: root.primaryText
+                                                        font.family: root.themeFont
+                                                        font.pixelSize: units.gu(1.8 * root.bodyTextSize / 1.8)
+                                                        font.bold: true
+                                                        wrapMode: Text.WordWrap
+                                                    }
+
+                                                    Text {
+                                                        width: parent.width
+                                                        text: modelData.description
+                                                        color: root.secondaryText
+                                                        font.family: root.themeFont
+                                                        font.pixelSize: units.gu(1.5 * root.bodyTextSize / 1.8)
+                                                        wrapMode: Text.WordWrap
+                                                    }
+                                                }
+
+                                                Switch {
+                                                    id: chatOptionSwitch
+                                                    checked: root.chatPreferences
+                                                        ? root.chatPreferences[modelData.key]
+                                                        : modelData.fallback
+
+                                                    onCheckedChanged: {
+                                                        if (root.chatPreferences &&
+                                                            root.chatPreferences[modelData.key] !== checked)
+                                                            root.chatPreferences[modelData.key] = checked
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    }
+                                }
+
+                                SearchableSetting {
+                                    width: parent.width
+                                    searchManager: settingsSearchManager
+                                    registerDefinition: false
+                                    settingId: "chats.messageAvatars"
+                                    Rectangle {
+                                    width: chatRoomsContent.width
+                                    height: avatarModeColumn.implicitHeight + units.gu(3)
+                                    radius: units.gu(1.5)
+                                    color: root.panelColor
+                                    border.width: units.dp(1)
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["settings.card_border"] : "#344653"
+
+                                    Column {
+                                        id: avatarModeColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.5)
+                                        spacing: units.gu(0.8)
+
+                                        Text {
+                                            width: parent.width
+                                            text: "Message avatars"
+                                            color: root.primaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.8 * root.bodyTextSize / 1.8)
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            width: parent.width
+                                            text: "Choose when sender profile pictures appear in the conversation."
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(1.5 * root.bodyTextSize / 1.8)
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        Rectangle {
+                                            width: parent.width
+                                            height: units.gu(5)
+                                            radius: units.gu(0.9)
+                                            color: root.themeManager
+                                                ? root.themeManager.values["background.surface_raised"] : "#263744"
+                                            border.color: avatarModeMenu.visible
+                                                ? root.accentColor
+                                                : (root.themeManager
+                                                   ? root.themeManager.values["settings.card_border"] : "#526575")
+                                            Text {
+                                                anchors.left: parent.left
+                                                anchors.leftMargin: units.gu(1.3)
+                                                anchors.right: avatarModeChevron.left
+                                                anchors.rightMargin: units.gu(1)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: !root.chatPreferences ||
+                                                    root.chatPreferences.messageAvatarDisplayMode === "default"
+                                                    ? "Default"
+                                                    : root.chatPreferences.messageAvatarDisplayMode === "all"
+                                                      ? "All — show every message" : "None"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                id: avatarModeChevron
+                                                anchors.right: parent.right
+                                                anchors.rightMargin: units.gu(1.3)
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                text: avatarModeMenu.visible ? "⌃" : "⌄"
+                                                color: root.secondaryText
+                                                font.pixelSize: units.gu(2.2)
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                onClicked: avatarModeMenu.visible = !avatarModeMenu.visible
+                                            }
+                                        }
+                                        Column {
+                                            id: avatarModeMenu
+                                            width: parent.width
+                                            visible: false
+                                            spacing: units.gu(0.3)
+                                            Repeater {
+                                                model: [
+                                                    { value: "default", label: "Default", detail: "Show an avatar at the start of each sender's message group." },
+                                                    { value: "all", label: "All", detail: "Show an avatar beside every message." },
+                                                    { value: "none", label: "None", detail: "Hide message avatars." }
+                                                ]
+                                                delegate: Rectangle {
+                                                    width: avatarModeMenu.width
+                                                    height: units.gu(5.2)
+                                                    radius: units.gu(0.7)
+                                                    color: root.chatPreferences &&
+                                                        root.chatPreferences.messageAvatarDisplayMode === modelData.value
+                                                        ? (root.themeManager
+                                                           ? root.themeManager.values["background.surface_raised"] : "#263744")
+                                                        : "transparent"
+                                                    Column {
+                                                        anchors.left: parent.left
+                                                        anchors.right: parent.right
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        anchors.leftMargin: units.gu(1)
+                                                        anchors.rightMargin: units.gu(1)
+                                                        spacing: units.gu(0.1)
+                                                        Text {
+                                                            width: parent.width
+                                                            text: modelData.label
+                                                            color: root.primaryText
+                                                            font.family: root.themeFont
+                                                            font.bold: true
+                                                            font.pixelSize: units.gu(1.55 * root.bodyTextSize / 1.8)
+                                                        }
+                                                        Text {
+                                                            width: parent.width
+                                                            text: modelData.detail
+                                                            color: root.secondaryText
+                                                            font.family: root.themeFont
+                                                            font.pixelSize: units.gu(1.25 * root.bodyTextSize / 1.8)
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: {
+                                                            if (root.chatPreferences)
+                                                                root.chatPreferences.messageAvatarDisplayMode = modelData.value
+                                                            avatarModeMenu.visible = false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                
+                                    }
+                                }
                             }
                         }
 
@@ -517,6 +900,7 @@ Item {
 
                         // CALLS
                         Flickable {
+                            id: callsSettingsFlickable
                             width: parent.width
                             height: visible ? (root.selectedCategory === "About Astro"
                                 ? detailViewport.height
@@ -540,7 +924,13 @@ Item {
                                     font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
                                     font.bold: true
                                 }
-                                Rectangle {
+                                SearchableSetting {
+                                    width: parent.width
+                                    searchManager: settingsSearchManager
+                                    registerDefinition: false
+                                    settingId: "calls.microphone"
+
+                                    Rectangle {
                                     width: parent.width
                                     height: microphoneGainColumn.implicitHeight + units.gu(3)
                                     radius: units.gu(1.5)
@@ -647,12 +1037,14 @@ Item {
                                             wrapMode: Text.WordWrap
                                         }
                                     }
+                                    }
                                 }
 
                                 CallAudioProcessingSettingsPage {
                                     width: parent.width
                                     themeManager: root.themeManager
                                     audioPreferences: root.audioPreferences
+                                    searchManager: settingsSearchManager
                                 }
                             }
                         }
@@ -698,6 +1090,7 @@ Item {
             anchors.fill: parent
             themeManager: root.themeManager
             mediaPreferences: root.mediaPreferences
+            searchManager: settingsSearchManager
         }
     }
 
@@ -720,6 +1113,7 @@ Item {
             themeManager: root.themeManager
             loginAnimationPreferences: root.loginAnimationPreferences
             sideBannerPreferences: root.loginAnimationPreferences
+            searchManager: settingsSearchManager
         }
     }
 
@@ -731,6 +1125,7 @@ Component {
             width: parent.width
             backend: root.backend
             notificationPreferences: root.notificationPreferences
+            searchManager: settingsSearchManager
         }
     }
 
@@ -741,9 +1136,477 @@ Component {
             themeManager: root.themeManager
             width: parent.width
             backend: root.backend
+            searchManager: settingsSearchManager
         }
     }
 
+    // Declarative setting definitions stay alive while category pages are unloaded.
+    // Visual page wrappers use only the stable ID to register their live target.
+    Component {
+        id: generalSettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "general.language"
+                            title: "Language"
+                            description: "Choose the language used by Astro."
+                            keywords: "language locale translation localization"
+                            category: "General"
+                            pageKey: "General"
+                            sectionId: "Language"
+                        }
+        }
+    }
+
+    Component {
+        id: accountSettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "account.displayName"
+                            title: "Display name"
+                            description: "Change the Matrix display name shown to other people."
+                            keywords: "profile name identity matrix"
+                            category: "Account"
+                            pageKey: "Account"
+                            sectionId: "Profile"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "account.profilePicture"
+                            title: "Profile picture"
+                            description: "Change the profile picture associated with your Matrix account."
+                            keywords: "avatar photo image upload"
+                            category: "Account"
+                            pageKey: "Account"
+                            sectionId: "Profile"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "account.logout"
+                            title: "Log out of Matrix"
+                            description: "Sign out of the active Matrix account."
+                            keywords: "sign out session logout"
+                            category: "Account"
+                            pageKey: "Account"
+                            sectionId: "Session"
+                        }
+        }
+    }
+
+    Component {
+        id: appearanceSettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.theme"
+                            title: "Theme"
+                            description: "Choose the visual theme used throughout Astro."
+                            keywords: "colour color palette dark light theme"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Theme"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.loginAnimations"
+                            title: "Login-page animations"
+                            description: "Show decorative theme animations on the storage and Matrix login screens."
+                            keywords: "motion animation login background"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Login-page animations"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.sideDecorations"
+                            title: "Side decorations"
+                            description: "Configure decorative side banners, their design and visibility."
+                            keywords: "decoration banner side display design"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Side decorations"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.patternDensity"
+                            title: "Pattern density"
+                            description: "Adjust the density of decorative patterns."
+                            keywords: "pattern density decoration"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Side decorations"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.decorationWidth"
+                            title: "Decoration width"
+                            description: "Adjust the width of side decorations."
+                            keywords: "width banner decoration"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Side decorations"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.decorationOpacity"
+                            title: "Decoration opacity"
+                            description: "Adjust the opacity of side decorations."
+                            keywords: "opacity transparency banner"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Side decorations"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.decorationDisplay"
+                            title: "Decoration display"
+                            description: "Choose where side decorations are shown."
+                            keywords: "side banner display theme default all rooms login off"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Side decorations"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "appearance.decorationDesign"
+                            title: "Decoration design"
+                            description: "Choose the visual style used for side decorations."
+                            keywords: "side banner design style botanical gothic deco circuit stripes"
+                            category: "Appearance"
+                            pageKey: "Appearance"
+                            sectionId: "Side decorations"
+                        }
+        }
+    }
+
+    Component {
+        id: notificationsSettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "notifications.push"
+                            title: "Push notifications"
+                            description: "Allow the Matrix server to send notifications through the Ubuntu push service."
+                            keywords: "push background closed alerts"
+                            category: "Notifications"
+                            pageKey: "Notifications"
+                            sectionId: "Push notifications"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "notifications.banners"
+                            title: "Banner notifications"
+                            description: "Show notification banners inside Astro while you are using the app."
+                            keywords: "banner in-app alerts"
+                            category: "Notifications"
+                            pageKey: "Notifications"
+                            sectionId: "Banner notifications"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "notifications.callerName"
+                            title: "Show caller name"
+                            description: "Include the verified caller's Matrix display name in incoming-call push notifications."
+                            keywords: "caller name incoming call privacy"
+                            category: "Notifications"
+                            pageKey: "Notifications"
+                            sectionId: "Incoming calls"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "notifications.privacy"
+                            title: "Notification privacy"
+                            description: "Choose how much information Astro includes in message notifications and previews."
+                            keywords: "privacy message preview lock screen"
+                            category: "Notifications"
+                            pageKey: "Notifications"
+                            sectionId: "Notification privacy"
+                        }
+        }
+    }
+
+    Component {
+        id: securitySettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.backgroundActivity"
+                            title: "Allow Astro to run in the background"
+                            description: "Allow background activity so Astro can receive notifications and maintain services."
+                            keywords: "background battery activity"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Background activity"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.encryptedStorage"
+                            title: "Encrypted Astro storage"
+                            description: "Lock your local storage to secure your Astro data."
+                            keywords: "encrypted vault storage local data"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Astro storage"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.requirePassword"
+                            title: "Require password at startup"
+                            description: "Require your storage password when Astro starts."
+                            keywords: "password startup unlock authentication"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Astro storage"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.lock"
+                            title: "Lock Astro"
+                            description: "Lock the local Astro storage now."
+                            keywords: "lock vault secure"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Astro storage"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.roomKeyTransfer"
+                            title: "Room encryption keys"
+                            description: "Import or export password-protected Matrix room keys."
+                            keywords: "room keys encryption import export backup"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Encryption"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.verifiedOnly"
+                            title: "Only send to verified users"
+                            description: "In encrypted rooms, share decryption keys only with devices trusted through verification."
+                            keywords: "verified trusted cross-signed devices encryption"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Encrypted rooms"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.unverifiedCalls"
+                            title: "Allow calls with unverified devices"
+                            description: "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner."
+                            keywords: "unverified devices calls media keys trust"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Encrypted calls"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.registeredDevices"
+                            title: "Registered devices"
+                            description: "Review and manage devices registered to your Matrix account."
+                            keywords: "sessions devices rename revoke sign out"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Registered devices"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "security.deleteAll"
+                            title: "Delete Everything"
+                            description: "Permanently delete encrypted Astro storage, your Matrix session and local Matrix data."
+                            keywords: "delete erase remove reset wipe"
+                            category: "Privacy & Security"
+                            pageKey: "Privacy & Security"
+                            sectionId: "Delete data"
+                        }
+        }
+    }
+
+    Component {
+        id: chatsSettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "chats.messageAvatars"
+                            title: "Message avatars"
+                            description: "Show avatars alongside messages in chats."
+                            keywords: "avatar sender profile image messages"
+                            category: "Chats & Rooms"
+                            pageKey: "Chats & Rooms"
+                            sectionId: "Messages"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "chats.readReceipts"
+                            title: "Read receipts"
+                            description: "Let other people know when you have read their messages."
+                            keywords: "read receipts seen message"
+                            category: "Chats & Rooms"
+                            pageKey: "Chats & Rooms"
+                            sectionId: "Messaging"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "chats.typingIndicators"
+                            title: "Typing indicators"
+                            description: "Send typing notifications and show typing activity from other room members."
+                            keywords: "typing notifications activity"
+                            category: "Chats & Rooms"
+                            pageKey: "Chats & Rooms"
+                            sectionId: "Messaging"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "chats.groupMessages"
+                            title: "Group consecutive messages"
+                            description: "Group consecutive messages from the same person."
+                            keywords: "message grouping conversation layout"
+                            category: "Chats & Rooms"
+                            pageKey: "Chats & Rooms"
+                            sectionId: "Messaging"
+                        }
+        }
+    }
+
+    Component {
+        id: callsSettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "calls.microphone"
+                            title: "Microphone source and volume"
+                            description: "Choose the microphone input and adjust outgoing microphone level."
+                            keywords: "input device source gain volume sensitivity boost"
+                            category: "Calls"
+                            pageKey: "Calls"
+                            sectionId: "Microphone"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "calls.audio.echoCancellationEnabled"
+                            title: "Echo cancellation"
+                            description: "Reduces the sound of other participants coming back through your microphone."
+                            keywords: "audio call microphone processing enhancement echo"
+                            category: "Calls"
+                            pageKey: "Calls"
+                            sectionId: "Audio processing"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "calls.audio.noiseSuppressionEnabled"
+                            title: "Noise suppression"
+                            description: "Reduces background noise such as fans, traffic and room noise."
+                            keywords: "audio call microphone processing enhancement noise"
+                            category: "Calls"
+                            pageKey: "Calls"
+                            sectionId: "Audio processing"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "calls.audio.highPassFilterEnabled"
+                            title: "High-pass filter"
+                            description: "Reduces low-frequency rumble, handling noise and microphone vibration."
+                            keywords: "audio call microphone processing enhancement filter"
+                            category: "Calls"
+                            pageKey: "Calls"
+                            sectionId: "Audio processing"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "calls.audio.automaticMicrophoneGainEnabled"
+                            title: "Automatic microphone gain"
+                            description: "Automatically adjusts microphone sensitivity as your speaking volume changes."
+                            keywords: "audio call microphone processing enhancement volume gain"
+                            category: "Calls"
+                            pageKey: "Calls"
+                            sectionId: "Audio processing"
+                        }
+        }
+    }
+
+    Component {
+        id: mediaSettingsDefinitionsComponent
+
+        Item {
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "media.linkPreviews"
+                            title: "Show link previews"
+                            description: "Automatically show webpage titles, descriptions and images for links shared in chats."
+                            keywords: "webpage preview URL images description"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "Link previews"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "media.gifSupport"
+                            title: "Enable GIF support"
+                            description: "Show the GIF finder in chats and allow searching and sending animated GIFs."
+                            keywords: "animated images gif search send"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF support"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "media.gifOptions"
+                            title: "GIF options"
+                            description: "Configure GIF search behaviour and related options."
+                            keywords: "gif preferences options"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF options"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "media.gifSources"
+                            title: "GIF sources"
+                            description: "Choose which services appear in combined GIF searches."
+                            keywords: "providers services sources search"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF sources"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "media.mastodonInstances"
+                            title: "Additional Fediverse instances"
+                            description: "Search public GIF hashtags on extra Mastodon-compatible servers."
+                            keywords: "fediverse mastodon instances servers domains"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF sources"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "media.threadiverseInstances"
+                            title: "Additional Lemmy and PieFed instances"
+                            description: "Add public instances to include them in GIF searches and Popular GIFs."
+                            keywords: "lemmy piefed threadiverse instances"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF sources"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "media.communities"
+                            title: "Fediverse communities"
+                            description: "Choose communities used for GIF discovery."
+                            keywords: "fediverse communities hashtags"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF sources"
+                        }
+        }
+    }
     Component {
         id: callAudioProcessingComponent
 
@@ -751,6 +1614,7 @@ Component {
             width: parent.width
             themeManager: root.themeManager
             audioPreferences: root.audioPreferences
+            searchManager: settingsSearchManager
         }
     }
 
@@ -761,6 +1625,111 @@ Component {
             themeManager: root.themeManager
             width: parent.width
             backend: root.backend
+        }
+    }
+
+    Rectangle {
+        id: settingsSearchPanel
+        visible: root.settingsSearchText.trim().length > 0
+        z: 1000
+        // Occupy the complete content area while searching. The header
+        // remains available for editing or clearing the query.
+        x: 0
+        y: header.height
+        width: root.width
+        height: Math.max(0, root.height - header.height)
+        radius: 0
+        color: root.raisedColor
+        border.color: root.themeManager
+                      ? root.themeManager.values["settings.card_border"] : "#405464"
+        border.width: 1
+        clip: true
+
+        Column {
+            id: searchResultsColumn
+            anchors.fill: parent
+            anchors.margins: units.gu(1)
+            spacing: units.gu(0.5)
+
+            Text {
+                width: parent.width
+                height: units.gu(3)
+                verticalAlignment: Text.AlignVCenter
+                text: (root.settingsSearchResults.length > 0
+                       ? "SETTINGS RESULTS" : "NO MATCHING SETTINGS")
+                      + " · " + settingsSearchManager.entries.length + " INDEXED"
+                color: root.secondaryText
+                font.family: root.themeFont
+                font.pixelSize: units.gu(1.25)
+                font.bold: true
+                leftPadding: units.gu(0.5)
+            }
+
+            ListView {
+                id: searchResultsList
+                width: parent.width
+                height: Math.max(0, parent.height - units.gu(4))
+                visible: root.settingsSearchResults.length > 0
+                clip: true
+                model: root.settingsSearchResults
+                spacing: units.gu(0.5)
+                boundsBehavior: Flickable.StopAtBounds
+
+                delegate: Rectangle {
+                    width: searchResultsList.width
+                    height: units.gu(7)
+                    radius: units.gu(1)
+                    color: searchResultMouse.pressed ? root.panelColor : "transparent"
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(1)
+                        anchors.rightMargin: units.gu(1)
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: units.gu(0.2)
+
+                        Text {
+                            width: parent.width
+                            text: modelData.title
+                            color: root.primaryText
+                            font.family: root.themeFont
+                            font.pixelSize: units.gu(root.bodyTextSize)
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            width: parent.width
+                            text: modelData.category + " · " + modelData.description
+                            color: root.secondaryText
+                            font.family: root.themeFont
+                            font.pixelSize: units.gu(root.smallTextSize)
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    MouseArea {
+                        id: searchResultMouse
+                        anchors.fill: parent
+                        onClicked: root.openSearchResult(modelData)
+                    }
+                }
+            }
+
+            Text {
+                width: parent.width
+                visible: root.settingsSearchResults.length === 0
+                height: visible ? Math.max(units.gu(4), implicitHeight + units.gu(1)) : 0
+                text: settingsSearchManager.entries.length === 0
+                      ? "No settings have been registered yet. Open a settings section, then search again."
+                      : "No settings match this search. Try a different keyword."
+                color: root.secondaryText
+                font.family: root.themeFont
+                font.pixelSize: units.gu(root.smallTextSize)
+                wrapMode: Text.WordWrap
+                leftPadding: units.gu(0.5)
+                verticalAlignment: Text.AlignVCenter
+            }
         }
     }
 

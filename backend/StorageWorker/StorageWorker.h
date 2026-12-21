@@ -13,18 +13,21 @@
 #include <QMutex>
 #include <QCamera>
 #include <QPointer>
-#include <QPointer>
 #include <QAudioInput>
 #include <QAudioOutput>
 #include <QAudioDeviceInfo>
 #include <QAudioFormat>
 #include <QIODevice>
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include <QThreadPool>
 #include <QProcess>
 #endif
 #include <cstdint>
 
 class RtcCameraVideoSurface;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+class PulseAudioScreenShareCapture;
+#endif
 class QVideoFrame;
 class QImage;
 class QOpenGLContext;
@@ -98,6 +101,7 @@ public slots:
 
     void setPushToken(const QString &token);
     void setPushPrivacyLevel(const QString &privacyLevel);
+    void setPushShowCallerName(bool enabled);
     void setPushNotificationsEnabled(bool enabled);
 
 
@@ -126,12 +130,13 @@ public slots:
     void fetchMatrixRooms();
     void syncMatrixRooms();
     void resumeMatrixSync();
-    void fetchRoomTimeline(const QString &roomId);
+    void fetchRoomTimeline(const QString &roomId, quint64 requestId);
+    void deactivateRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
     void inviteUserToRoom(const QString &roomId, const QString &userId);
     void setRoomNotificationsMuted(const QString &roomId, bool muted);
-    void paginateRoomTimeline(const QString &roomId);
+    void paginateRoomTimeline(const QString &roomId, quint64 requestId);
     void markRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     void watchRoomTyping(const QString &roomId);
@@ -344,12 +349,14 @@ signals:
 
     void matrixTimelineUpdated(
         const QString &roomId,
+        quint64 requestId,
         const QString &json,
         const QString &error
     );
 
     void matrixOlderTimelineUpdated(
         const QString &roomId,
+        quint64 requestId,
         const QString &json,
         const QString &error
     );
@@ -659,9 +666,14 @@ private:
     QByteArray m_rtcRemoteAudioReferencePending;
     bool m_loggedFirstRemoteRtcAudioFrame = false;
 
-    QAudioInput *m_rtcScreenShareAudioInput = nullptr;
-    QIODevice *m_rtcScreenShareAudioDevice = nullptr;
-    int m_rtcScreenShareAudioChannels = 2;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    std::unique_ptr<PulseAudioScreenShareCapture> m_rtcScreenShareAudioCapture;
+    QTimer *m_rtcScreenShareAudioTimer = nullptr;
+    // One bounded CPU-only conversion job at a time; all Matrix/LiveKit FFI
+    // remains serialized on this StorageWorker thread.
+    QThreadPool m_rtcScreenShareConversionPool;
+    QAtomicInt m_rtcScreenShareConversionPending{0};
+#endif
     QByteArray m_rtcScreenShareAudioBuffer;
     QString m_rtcScreenShareAudioRoomId;
     QElapsedTimer m_rtcScreenShareAudioDiagnosticsTimer;
@@ -674,6 +686,7 @@ private:
     // Retained push notification configuration.
     QByteArray m_pushToken;
     QString m_pushPrivacyLevel = "sender_room";
+    bool m_pushShowCallerName = true;
     bool m_pushNotificationsEnabled = true;
 
     // Polls retained timeline subscriptions on this worker's thread.

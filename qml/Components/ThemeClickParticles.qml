@@ -7,7 +7,10 @@ import Astro.Backend 1.0
 Item {
     id: root
 
+    // String state
     property string effect: "none"
+
+    // Colour values
     property color primaryColour: "#E58EAC"
     property color secondaryColour: "#F6C5D5"
 

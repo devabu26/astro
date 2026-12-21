@@ -7,14 +7,112 @@ import QtGraphicalEffects 1.0
 
 Item {
     id: root
-
-    property var themeManager
+    property bool actionTrayVisible: false
+    property bool collapsed: false
     readonly property bool desktopBuild:
         BuildInfo.isDesktop
-    readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
+    property bool imageInViewport: true
+    readonly property bool isActiveVideoPlayback:
+        root.isVideo && root.videoRequestKey !== "" &&
+        root.sharedPlaybackKey === root.videoRequestKey
+    property bool isEncrypted: false
+    property bool isFile: false
+    property bool isImage: false
+    property bool isOwn: false
+    property bool isSticker: false
+    property bool isVideo: false
+    property bool messageSelected: false
+    property bool searchResultSelected: false
+    property bool selectionToolbarVisible: false
+    property bool showAvatar: true
+    property bool showSenderName: true
+    property bool swipeClosingGesture: false
+    property bool tapSelectionAllowed: true
+    property bool tapSelectionWasAllowed: false
+    property bool touchMoved: false
+    property bool touchSelectionMode: false
+    property bool touchSwipeHandled: false
+    readonly property int readReceiptCount: root.readReceiptReaders.length
+    property int touchSelectionAnchor: -1
+    property real actionTrayRevealDistance: units.gu(23)
+    readonly property real mediaCornerRadius: units.gu(
+        root.themeManager
+            ? root.themeManager.values["components.message_corner_radius"]
+            : 1.5
+    )
+    property real mediaSwipeLastDx: 0
+    property real swipeOffset: 0
+    property real swipeProgress: 0
+    property real swipeStartOffset: 0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property real touchPressX: 0
+    property real touchPressY: 0
+    property double fileSize: 0
     readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+    property string avatarUrl: ""
+    property string body: ""
+    property string fileMimeType: ""
+    property string fileName: ""
+    property string formattedBody: ""
+    property string imageUrl: ""
+    property string msgtype: "m.text"
+    property string reactionsJson: "[]"
+    property string readReceiptsJson: "[]"
+    property string searchHighlight: ""
+    property string selectionId: ""
+    property string sender: ""
+    property string senderDisplayName: ""
+    property string sharedPlaybackKey: ""
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property string timestamp: ""
+    property string videoMediaSourceJson: ""
+    property string videoMimeType: ""
+    property string videoRequestKey: ""
+    property string videoThumbnailUrl: ""
+    readonly property color mentionAccentColor: themeManager
+        ? themeManager.values["chat.mention"]
+        : "#A78BFA"
+    readonly property color replyAccentColor: themeManager ? themeManager.values["chat.reply_accent"] : "#83D9A5"
+    property var backend
+    property var fullscreenHost
+    readonly property var linkPreviewUrls:
+        root.isEncrypted || !root.mediaPreferences ||
+        !root.mediaPreferences.linkPreviewsEnabled ||
+        root.isImage || root.isVideo || root.isSticker
+            ? [] : root.webLinks(root.body + "\n" + root.formattedBody)
+    property var mediaPreferences
+    readonly property var readReceiptReaders: {
+        try {
+            var receipts = JSON.parse(root.readReceiptsJson || "[]")
+            return Array.isArray(receipts) ? receipts : []
+        } catch (error) {
+            return []
+        }
+    }
+    property var receiptPopoverInstance: null
+    property var sharedVideoOutput: null
+    property var sharedVideoPlayer: null
+    property var themeManager
+    readonly property var usernameColours: themeManager
+        && themeManager.values["chat.username_colours"]
+        && themeManager.values["chat.username_colours"].length > 0
+            ? themeManager.values["chat.username_colours"]
+            : ["#A78BFA"]
+
+
+    function usernameColour(userId) {
+        var identity = String(userId || "")
+        if (identity.length === 0)
+            return themeManager ? themeManager.values["components.accent"] : "#A78BFA"
+
+        var hash = 2166136261
+        for (var i = 0; i < identity.length; ++i) {
+            hash ^= identity.charCodeAt(i)
+            hash = Math.imul(hash, 16777619) >>> 0
+        }
+        return root.usernameColours[hash % root.usernameColours.length]
+    }
+
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
@@ -45,22 +143,27 @@ Item {
         var owner
     )
 
-    property string sender: ""
-    property string senderDisplayName: ""
-    property string avatarUrl: ""
-    property bool showAvatar: true
-
-    property string body: ""
-    property string formattedBody: ""
-    readonly property color mentionAccentColor: themeManager
-        ? themeManager.values["components.accent"]
-        : "#A78BFA"
+    function webLinks(value) {
+        var matches = String(value || "").match(/https?:\/\/[^\s<>"']+/ig) || []
+        var results = []
+        for (var i = 0; i < matches.length && results.length < 3; i++) {
+            var candidate = matches[i].replace(/&amp;/gi, "&").replace(/[),.!?;:]+$/, "")
+            // Matrix user mentions are identity links, not web pages. Previewing
+            // matrix.to/#/@user:server can expose an irrelevant homeserver card.
+            var isMatrixUserMention =
+                /^https?:\/\/matrix\.to\/#\/(?:%40|@)[^/?#]+/i.test(candidate)
+            if (candidate && !isMatrixUserMention &&
+                    results.indexOf(candidate) === -1)
+                results.push(candidate)
+        }
+        return results
+    }
     function escapeMentionHtml(value) {
         return String(value).replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#39;")
+            .replace(/\\x27/g, "&#39;")
     }
 
     function decodeMentionHtml(value) {
@@ -73,6 +176,81 @@ Item {
             .replace(/&#39;/g, "'")
     }
 
+    function highlightedSearchText(value) {
+        var text = String(value || "")
+        var needle = String(root.searchHighlight || "")
+        if (needle.length === 0)
+            return root.escapeMentionHtml(text)
+
+        var lowerText = text.toLocaleLowerCase()
+        var lowerNeedle = needle.toLocaleLowerCase()
+        var output = ""
+        var cursor = 0
+        var position = lowerText.indexOf(lowerNeedle)
+
+        while (position !== -1) {
+            output += root.escapeMentionHtml(text.substring(cursor, position))
+            var highlightColor = root.searchResultSelected ? "#D6A52B" : "#F5D76E"
+            output += '<span style="background-color:' + highlightColor + '; color:#202020;">' +
+                root.escapeMentionHtml(text.substring(position, position + needle.length)) +
+                '</span>'
+            cursor = position + needle.length
+            position = lowerText.indexOf(lowerNeedle, cursor)
+        }
+
+        output += root.escapeMentionHtml(text.substring(cursor))
+        return output
+    }
+
+    function highlightedPlainBody() {
+        return root.applyThemeFontToHtml(
+            root.highlightedSearchText(root.body).replace(/\n/g, "<br/>")
+        )
+    }
+
+    function applyThemeFontToHtml(value) {
+        var html = String(value || "")
+        var family = String(root.themeFontFamily || "Ubuntu")
+            .replace(/&/g, "&amp;").replace(/"/g, "&quot;")
+            .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+
+        // QTextDocument does not consistently inherit TextEdit.font.family
+        // through arbitrary Matrix HTML. A <font face> tag is supported by
+        // Qt's rich-text parser and applies to nested formatting elements.
+        html = html.replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
+        html = html.replace(/\sface\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "")
+        html = html.replace(/\sstyle\s*=\s*(["'])([\s\S]*?)\1/gi,
+            function (whole, quote, style) {
+                var kept = []
+                var declarations = style.split(";")
+                for (var i = 0; i < declarations.length; ++i) {
+                    var declaration = declarations[i].trim()
+                    if (!declaration)
+                        continue
+                    var property = declaration.split(":")[0].trim().toLowerCase()
+                    if (property === "font-family" || property === "font")
+                        continue
+                    kept.push(declaration)
+                }
+                return kept.length
+                    ? " style=" + quote + kept.join("; ") + quote
+                    : ""
+            })
+        return '<font face="' + family + '">' + html + "</font>"
+    }
+
+    function themedFormattedBody() {
+        var html = root.applyThemeFontToHtml(root.formattedBody)
+        var accent = String(root.mentionAccentColor)
+        var linkPattern = /<a\b([^>]*\bhref\s*=\s*(["'])https:\/\/matrix\.to\/#\/([^"']+)\2[^>]*)>([\s\S]*?)<\/a>/gi
+        return html.replace(linkPattern, function (whole, attributes, quote, target, label) {
+            var identity = String(target || "")
+            if (identity.indexOf("@") !== 0 && identity.toLowerCase().indexOf("%40") !== 0)
+                return whole
+            return "<a" + attributes + '<font color="' + accent + '">' +
+                label + "</font></a>"
+        })
+    }
     function highlightedFormattedBody() {
         var body = String(root.body || "")
         var html = String(root.formattedBody || "")
@@ -95,60 +273,40 @@ Item {
             var position = prefix.length
             if (position < cursor || body.substr(position, label.length) !== label)
                 continue
-            output += root.escapeMentionHtml(body.substring(cursor, position))
+            output += root.highlightedSearchText(body.substring(cursor, position))
             output += '<font color="' + accent + '">' +
-                root.escapeMentionHtml(label) + '</font>'
+                root.highlightedSearchText(label) + '</font>'
             cursor = position + label.length
         }
-        output += root.escapeMentionHtml(body.substring(cursor))
-        return output.replace(/\n/g, "<br/>")
+        output += root.highlightedSearchText(body.substring(cursor))
+        return root.applyThemeFontToHtml(
+            output.replace(/\n/g, "<br/>")
+        )
     }
-    property string timestamp: ""
-    property string reactionsJson: "[]"
-    property string readReceiptsJson: "[]"
-    readonly property var readReceiptReaders: {
-        try {
-            var receipts = JSON.parse(root.readReceiptsJson || "[]")
-            return Array.isArray(receipts) ? receipts : []
-        } catch (error) {
-            return []
-        }
+    function fileTypeLabel() {
+        var mime = String(root.fileMimeType || "").toLowerCase()
+        if (mime.length > 0 && mime.indexOf("/") >= 0 &&
+                mime !== "application/octet-stream" &&
+                mime !== "application/x-unknown")
+            return mime.split("/")[1].toUpperCase()
+        var name = String(root.fileName || root.body || "")
+        var dot = name.lastIndexOf(".")
+        return dot >= 0 && dot < name.length - 1
+            ? name.substring(dot + 1).toUpperCase() : "FILE"
     }
-    readonly property int readReceiptCount: root.readReceiptReaders.length
-    property string imageUrl: ""
-    property bool imageInViewport: true
-    property bool isImage: false
-    property bool isSticker: false
-    property bool isVideo: false
 
-    property var backend
-    property var fullscreenHost
-    property string videoRequestKey: ""
-    property string videoMediaSourceJson: ""
-    property string videoThumbnailUrl: ""
-    property string videoMimeType: ""
-    property var sharedVideoPlayer: null
-    property var sharedVideoOutput: null
-    property string sharedPlaybackKey: ""
-    readonly property bool isActiveVideoPlayback:
-        root.isVideo && root.videoRequestKey !== "" &&
-        root.sharedPlaybackKey === root.videoRequestKey
-
-    property bool isOwn: false
-    property bool isEncrypted: false
-    property bool collapsed: false
-    property bool selectionToolbarVisible: false
-    property string selectionId: ""
-    property bool actionTrayVisible: false
-    property string msgtype: "m.text"
-    property bool touchSwipeHandled: false
-    property real swipeOffset: 0
-    property real actionTrayRevealDistance: units.gu(23)
-    property real swipeStartOffset: 0
-    property real swipeProgress: 0
-    property bool swipeClosingGesture: false
-    property real mediaSwipeLastDx: 0
-    property var receiptPopoverInstance: null
+    function formattedFileSize() {
+        var size = Number(root.fileSize || 0)
+        if (!isFinite(size) || size <= 0)
+            return ""
+        if (size >= 1073741824)
+            return (size / 1073741824).toFixed(1) + " GB"
+        if (size >= 1048576)
+            return (size / 1048576).toFixed(1) + " MB"
+        if (size >= 1024)
+            return (size / 1024).toFixed(1) + " KB"
+        return Math.round(size) + " B"
+    }
 
     function toggleReceiptPopover() {
         if (receiptPopoverInstance && receiptPopoverInstance.visible) {
@@ -306,15 +464,6 @@ Item {
             easing.type: Easing.OutCubic
         }
     }
-
-    property bool touchSelectionMode: false
-    property int touchSelectionAnchor: -1
-    property real touchPressX: 0
-    property real touchPressY: 0
-    property bool tapSelectionAllowed: true
-    property bool tapSelectionWasAllowed: false
-    property bool touchMoved: false
-    property bool messageSelected: false
 
     function beginMediaSwipe() {
         root.messageTouched(root.selectionId)
@@ -694,6 +843,34 @@ Item {
             // The existing MultiPointTouchArea intentionally ignores mouse
             // input. Use a passive pointer handler for desktop dragging so
             // ordinary clicks and text selection continue to work.
+            // Use a directional pointer handler for touch swipes as well.
+            // MultiPointTouchArea can lose the gesture to the room Flickable
+            // before its late grab() call; DragHandler arbitrates the gesture
+            // by axis, leaving vertical room scrolling with the Flickable.
+            QtQuick12.DragHandler {
+                id: touchMessageSwipe
+                enabled: !root.desktopBuild && !root.touchSelectionMode
+                target: null
+                acceptedButtons: Qt.NoButton
+                acceptedDevices: QtQuick12.PointerDevice.TouchScreen
+                xAxis.enabled: true
+                yAxis.enabled: false
+
+                onActiveChanged: {
+                    if (active)
+                        root.beginMediaSwipe()
+                    else
+                        root.finishMediaSwipe(false)
+                }
+
+                onTranslationChanged: {
+                    if (active)
+                        root.updateMediaSwipe(translation.x, translation.y)
+                }
+
+                onCanceled: root.finishMediaSwipe(true)
+            }
+
             QtQuick12.DragHandler {
                 id: desktopMessageSwipe
                 enabled: root.desktopBuild && !root.touchSelectionMode
@@ -703,11 +880,10 @@ Item {
                                  QtQuick12.PointerDevice.TouchPad
 
                 onActiveChanged: {
-                    if (active) {
+                    if (active)
                         root.beginMediaSwipe()
-                    } else {
+                    else
                         root.finishMediaSwipe(false)
-                    }
                 }
 
                 onTranslationChanged: {
@@ -756,21 +932,33 @@ Item {
                           ? "You"
                           : (root.senderDisplayName || root.sender)
 
-                    color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+                    visible: root.showSenderName
+                    color: root.usernameColour(root.sender)
                     font.bold: true
                     font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.username_size"] : 1.5) * root.themeTextScale)
 
                     elide: Text.ElideRight
                 }
 
+                Repeater {
+                    model: root.linkPreviewUrls
+
+                    delegate: LinkPreview {
+                        width: messageContent.width
+                        url: modelData
+                        themeManager: root.themeManager
+                    }
+                }
+
                 MessageImage {
                     width: root.isSticker
                         ? Math.min(parent.width, root.actionTrayRevealDistance)
-                        : parent.width
+                        : Math.min(parent.width, units.gu(42))
 
                     imageHeightLimit: root.isSticker
                         ? root.actionTrayRevealDistance
-                        : units.gu(40)
+                        : units.gu(32)
+                    cornerRadius: root.mediaCornerRadius
 
                     source: root.imageUrl
                     inViewport: root.imageInViewport
@@ -784,15 +972,16 @@ Item {
 
                 Loader {
                     width: parent.width
-                    height: root.isVideo ? units.gu(25) : 0
+                    height: root.isVideo ? Math.min(parent.width * 9 / 16, units.gu(25)) : 0
                     active: root.isVideo
                     visible: root.isVideo
 
                     sourceComponent: Component {
                     MessageVideo {
                         themeManager: root.themeManager
-                        width: parent.width
-                        height: units.gu(25)
+                        width: Math.min(parent.width, units.gu(42))
+                        height: parent.height
+                        cornerRadius: root.mediaCornerRadius
 
                         backend: root.backend
                         requestKey: root.videoRequestKey
@@ -838,12 +1027,86 @@ Item {
                     }
                 }
 
+                Rectangle {
+                    id: fileAttachmentCard
+                    width: Math.min(parent.width, units.gu(42))
+                    height: units.gu(9)
+                    radius: root.mediaCornerRadius
+                    visible: root.isFile
+                    color: root.themeManager
+                        ? root.themeManager.values["media.background"]
+                        : "#182631"
+                    border.width: units.gu(0.15)
+                    border.color: root.themeManager
+                        ? root.themeManager.values["components.border"]
+                        : "#40515D"
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        spacing: units.gu(1)
+
+                        Rectangle {
+                            width: units.gu(7)
+                            height: width
+                            radius: Math.max(units.gu(0.8), root.mediaCornerRadius * 0.65)
+                            color: root.themeManager
+                                ? root.themeManager.values["media.control_background"]
+                                : "#304653"
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "📄"
+                                font.pixelSize: units.gu(3.2)
+                            }
+                        }
+
+                        Column {
+                            width: parent.width - units.gu(9)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: units.gu(0.35)
+
+                            Text {
+                                width: parent.width
+                                text: root.fileName || root.body || "Attachment"
+                                color: root.themeManager
+                                    ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.65 * root.themeTextScale)
+                                font.bold: true
+                                elide: Text.ElideMiddle
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: root.fileTypeLabel() +
+                                    (root.formattedFileSize() !== ""
+                                        ? " · " + root.formattedFileSize() : "")
+                                color: root.themeManager
+                                    ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                                elide: Text.ElideRight
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    width: parent.width
+                    height: (root.isImage || root.isVideo || root.isFile) &&
+                            bodyTextContainer.visible ? units.gu(1.25) : 0
+                }
+
                 Item {
                     id: bodyTextContainer
 
                     width: parent.width
                     height: bodyText.height
-                    visible: !root.isSticker
+                    visible: !root.isSticker &&
+                             !(root.isFile &&
+                               (root.body === "" || root.body === root.fileName))
                     Text {
                         font.family: root.themeFontFamily
                         id: encryptionLock
@@ -870,22 +1133,33 @@ Item {
                         width: parent.width - x
                         height: Math.max(font.pixelSize * 1.5, contentHeight)
 
+                        // Keep Matrix rich-text markup stable while searching.
+                        // Rebuilding formatted messages from their plain body
+                        // changes wrapping and delegate heights across the list,
+                        // which makes a virtualised ListView visibly jump.
+                        // Plain-text messages can still be highlighted without
+                        // discarding their original formatting. Both plain and Matrix
+                        // rich-text bodies are wrapped with the active theme font
+                        // because QTextDocument may ignore TextEdit.font.family.
                         text: root.isEncrypted
                               ? "Encrypted message — unable to decrypt"
                               : (root.formattedBody
-                                 ? root.highlightedFormattedBody()
-                                 : root.body)
+                                 ? root.themedFormattedBody()
+                                 : root.highlightedPlainBody())
 
                         color: root.isEncrypted
                                ? (root.themeManager ? root.themeManager.values["chat.encrypted_indicator"] : (root.themeManager ? root.themeManager.values["chat.encryption_accent"] : "#A9D6ED"))
                                : root.themeManager ? root.themeManager.values[root.isOwn ? "chat.message_sent_text" : "chat.message_received_text"] : "white"
                         selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
 
-                        font.family: root.emojiMessageFontFamily()
+                        font.family: root.themeFontFamily
                         font.italic: root.isEncrypted
                         font.pixelSize: root.emojiMessageFontSize()
                         wrapMode: TextEdit.Wrap
-                        textFormat: root.formattedBody ? TextEdit.RichText : TextEdit.PlainText
+                        // Keep one rendering mode across search open/close.
+                        // Plain messages are escaped by highlightedPlainBody(),
+                        // while formattedBody retains its Matrix-provided markup.
+                        textFormat: TextEdit.RichText
                         readOnly: true
                         selectByMouse: true
                         persistentSelection: true
@@ -937,12 +1211,26 @@ Item {
 
                             // Ignore vertical movement. Only a clearly
                             // horizontal gesture may move the bubble.
+                            // Claim horizontal reply gestures earlier. The
+                            // room viewport's vertical Flickable can otherwise
+                            // steal a shallow sideways movement before the
+                            // message has a chance to reveal its action tray.
                             var horizontalSwipe =
-                                Math.abs(dx) > units.gu(0.35) &&
-                                Math.abs(dx) > Math.abs(dy) * 1.05
+                                Math.abs(dx) > units.gu(0.25) &&
+                                Math.abs(dx) > Math.abs(dy) * 0.85
+                            var verticalScroll =
+                                Math.abs(dy) > units.gu(0.35) &&
+                                Math.abs(dy) > Math.abs(dx) * 1.15
 
-                            if (horizontalSwipe)
+                            if (horizontalSwipe) {
+                                // Claim only deliberate horizontal swipes. The
+                                // parent room ListView must retain vertical
+                                // gestures so scrolling works over message text.
+                                gesture.grab()
                                 root.touchSwipeHandled = true
+                            } else if (verticalScroll) {
+                                gesture.ungrab()
+                            }
 
                             if (root.touchSwipeHandled) {
                                 var movingOpposite =
@@ -1154,7 +1442,7 @@ Item {
 
                         Text {
 
-                            font.family: root.themeFontFamily
+                            font.family: root.themeManager ? root.themeManager.values["emoji.font_family"] : "Noto Color Emoji [GOOG]"
                             anchors.centerIn: parent
                             text: modelData.glyph
                             color: root.themeManager ? root.themeManager.values["text.primary"] : "white"

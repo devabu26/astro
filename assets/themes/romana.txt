@@ -57,6 +57,7 @@ message_received_text=#38234F
 composer_background=#FBF6E9
 composer_text=#38234F
 link=#B58A32
+mention=#A65B66
 reply_background=#FBF6E9
 quote_background=#FBF6E9
 code_background=#F1E8D8
@@ -280,6 +281,8 @@ category_active=#E5D9EF
 action_danger=#A65B66
 
 [chat]
+# Stable, deterministic colours used for timeline usernames.
+username_colours=[#B58A32, #66805B, #A65B66, #A58B64, #8061A5, #8A719D]
 # Room call status indicators: local user joined / call active in room
 call_joined_indicator=#C49A45
 call_ongoing_indicator=#80629B

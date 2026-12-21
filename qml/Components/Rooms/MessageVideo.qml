@@ -7,38 +7,51 @@ Item {
     id: root
 
 
-    property var themeManager
+    // Boolean state
+    property bool controlsVisible: true
+    property bool destinationPickerOpen: false
     readonly property bool desktopBuild:
         typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
-
-    property string requestKey: ""
-    property string mediaSourceJson: ""
-    property string mimeType: ""
-    property string thumbnailUrl: ""
-    property var backend
-    property var fullscreenHost
-
-    // The player and output are owned by RoomView and shared by all videos.
-    property var sharedPlayer: null
-    property var sharedVideoOutput: null
-    property string sharedPlaybackKey: ""
-
+    property bool downloading: false
+    property bool exporting: false
     readonly property bool isActivePlayback:
         root.sharedPlaybackKey !== "" &&
         root.sharedPlaybackKey === root.requestKey
-
     readonly property bool displayedPlaying:
         root.isActivePlayback &&
         root.sharedPlayer &&
         root.sharedPlayer.playbackState === MediaPlayer.PlayingState
+    property bool playbackFinished: false
 
+    // Integer playback values
+    readonly property int displayedDuration:
+        root.isActivePlayback && root.sharedPlayer
+        ? root.sharedPlayer.duration : 0
     readonly property int displayedPosition:
         root.isActivePlayback && root.sharedPlayer
         ? root.sharedPlayer.position : 0
 
-    readonly property int displayedDuration:
-        root.isActivePlayback && root.sharedPlayer
-        ? root.sharedPlayer.duration : 0
+    // Real-valued state
+    property real cornerRadius: units.gu(1.5)
+
+    // String state
+    property string errorMessage: ""
+    property string exportStatus: ""
+    property string mediaSourceJson: ""
+    property string mimeType: ""
+    property string pendingExportUrl: ""
+    property string requestKey: ""
+    property string sharedPlaybackKey: ""
+    property string thumbnailUrl: ""
+    property string videoUrl: ""
+
+    // Object references
+    property var activeTransfer: null
+    property var backend
+    property var fullscreenHost
+    property var sharedPlayer: null
+    property var sharedVideoOutput: null
+    property var themeManager
 
     signal fullscreenRequested(
         var output,
@@ -60,24 +73,13 @@ Item {
         var owner
     )
 
-    property string videoUrl: ""
-    property bool downloading: false
-    property bool exporting: false
-    property bool destinationPickerOpen: false
-    property string pendingExportUrl: ""
-    property string exportStatus: ""
-    property var activeTransfer: null
-    property bool playbackFinished: false
-    property string errorMessage: ""
-    property bool controlsVisible: true
-
     signal playbackStarted()
     signal swipeStarted()
     signal swipeMoved(real dx, real dy)
     signal swipeEnded(bool cancelled)
 
     width: parent ? parent.width : units.gu(40)
-    height: units.gu(25)
+    height: parent ? parent.height : units.gu(25)
 
     function requestVideo() {
         if (root.videoUrl !== "") {
@@ -307,7 +309,7 @@ function togglePlayback() {
 
     Rectangle {
         anchors.fill: parent
-        radius: units.gu(1)
+        radius: root.cornerRadius
         color: root.isActivePlayback ? "transparent" : root.themeManager ? root.themeManager.values["media.background"] : "#080D12"
         clip: true
 
@@ -395,11 +397,13 @@ function togglePlayback() {
             anchors.centerIn: parent
             z: 2
 
-            width: units.gu(9)
-            height: units.gu(9)
+            width: units.gu(11)
+            height: units.gu(11)
             radius: width / 2
 
-            color: root.themeManager ? root.themeManager.values["media.control_background"] : "#BB263744"
+            color: root.themeManager ? root.themeManager.values["media.control_background"] : "#E6263744"
+            border.width: units.gu(0.25)
+            border.color: "#FFFFFF"
 
             visible: !root.downloading &&
                      root.controlsVisible &&
@@ -407,7 +411,9 @@ function togglePlayback() {
                       !root.displayedPlaying)
 
             Canvas {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -units.gu(0.55)
                 width: units.gu(3.5)
                 height: units.gu(4)
                 visible: !root.playbackFinished
@@ -417,9 +423,11 @@ function togglePlayback() {
                     ctx.clearRect(0, 0, width, height)
                     ctx.fillStyle = root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                     ctx.beginPath()
-                    ctx.moveTo(0, 0)
-                    ctx.lineTo(width, height / 2)
-                    ctx.lineTo(0, height)
+                    // Centre the triangle by its visual centroid, not
+                    // by the bounding box (the pointed tip extends right).
+                    ctx.moveTo(width * 0.3, 0)
+                    ctx.lineTo(width * 0.9, height / 2)
+                    ctx.lineTo(width * 0.3, height)
                     ctx.closePath()
                     ctx.fill()
                 }
@@ -432,6 +440,18 @@ function togglePlayback() {
                 color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                 font.pixelSize: units.gu(4)
                 visible: root.playbackFinished
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: units.gu(1.1)
+                text: root.playbackFinished ? "REPLAY" : "PLAY"
+                color: "#FFFFFF"
+                font.family: root.themeManager
+                    ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                font.bold: true
+                font.pixelSize: units.gu(1.25)
             }
 
             MouseArea {

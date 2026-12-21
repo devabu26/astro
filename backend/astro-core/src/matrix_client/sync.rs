@@ -1,5 +1,31 @@
 use super::*;
 
+async fn sync_room_avatar_to_push_gateway(
+    client: &Client,
+    room_id: &str,
+    avatar_url: Option<&str>,
+) {
+    let Some(access_token) = client.access_token() else { return; };
+    let body = serde_json::json!({
+        "homeserver": client.homeserver().to_string(),
+        "room_id": room_id,
+        "avatar_url": avatar_url
+    });
+    let result = client.http_client()
+        .put("https://astro-push-gateway.devabu.workers.dev/v1/room/avatar")
+        .bearer_auth(access_token)
+        .header("Content-Type", "application/json")
+        .body(body.to_string())
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await;
+    match result {
+        Ok(response) if response.status().is_success() => {}
+        Ok(response) => eprintln!("ASTRO PUSH: room avatar sync returned HTTP {}", response.status()),
+        Err(_) => eprintln!("ASTRO PUSH: room avatar sync request failed"),
+    }
+}
+
 impl MatrixClientManager {
     /// Temporarily stop the continuous sync task while importing room keys.
     /// MatrixRTC sticky-event renewal is intentionally left running.
@@ -660,9 +686,11 @@ impl MatrixClientManager {
             // Build room metadata in parallel, with a small concurrency limit
             // to avoid overwhelming the local SQLite store on large accounts.
             let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
+            let avatar_sync_client = client.clone();
             let mut room_entries = futures_util::stream::iter(
                 joined_rooms.into_iter().enumerate().map(|(index, room)| {
                     let current_user_id = current_user_id.clone();
+                    let avatar_sync_client = avatar_sync_client.clone();
                     let top_level_space_activity = top_level_space_activity.clone();
                     let parents = std::mem::take(&mut parents_by_index[index]);
                     async move {
@@ -748,6 +776,19 @@ impl MatrixClientManager {
 
                             (name, avatar_url, info.joined_members_count() as usize)
                         };
+
+                        if !is_dm && !is_space {
+                            let room_avatar = info.avatar_url().map(ToString::to_string);
+                            let avatar_client = avatar_sync_client.clone();
+                            let avatar_room_id = room_id.clone();
+                            tokio::spawn(async move {
+                                sync_room_avatar_to_push_gateway(
+                                    &avatar_client,
+                                    &avatar_room_id,
+                                    room_avatar.as_deref(),
+                                ).await;
+                            });
+                        }
 
                         let unread = room.unread_notification_counts();
                         let last_activity = room.latest_event_timestamp().map(|timestamp| timestamp.get());
@@ -880,6 +921,11 @@ impl MatrixClientManager {
         // can register duplicate room-cache state.
         if let Some(timeline) = self.timelines.get(room_id) {
             let runtime = std::sync::Arc::clone(&self.runtime);
+            let reached_start = self.timeline_reached_start
+                .lock()
+                .ok()
+                .and_then(|state| state.get(room_id).copied())
+                .unwrap_or(false);
 
             let (json, update_stream) = runtime.block_on(async {
                 // A room can be reopened after a previous member/profile fetch
@@ -919,7 +965,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     "room_id": room_id,
                     "messages": messages,
                     "members": members,
-                    "reached_start": false
+                    "reached_start": reached_start
                 })
                 .to_string();
 
@@ -949,7 +995,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
         }
 
 
-        let (timeline, json, update_stream) = self.runtime.block_on(async {
+        let (timeline, json, update_stream, reached_start) = self.runtime.block_on(async {
             let timeline = TimelineBuilder::new(&room)
                 .with_unable_to_decrypt_hook(Arc::clone(&self.utd_hook))
                 .track_read_marker_and_receipts(TimelineReadReceiptTracking::MessageLikeEvents)
@@ -957,11 +1003,92 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 .await
                 .map_err(|error| format!("Could not build room timeline: {error}"))?;
 
-            // Load the latest 20 historical events before subscribing.
-            let reached_start = timeline
-                .paginate_backwards(20)
-                .await
-                .map_err(|error| format!("Could not load room history: {error}"))?;
+            // The SDK pagination limit counts raw timeline items, not only
+            // events Astro can render. State events and other unsupported item
+            // types are filtered by timeline_item_to_json(), so one page of 60
+            // SDK items can produce a much smaller visible timeline. Continue
+            // paging until we have 60 renderable rows or have reached the room's
+            // beginning.
+            let mut pagination_pages = 0usize;
+            let reached_start = loop {
+                pagination_pages += 1;
+                let (before_items, _before_updates) = timeline.subscribe().await;
+                let before_item_count = before_items.len();
+                let before_oldest_event_id = before_items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+
+                let mut sdk_reached_start = timeline
+                    .paginate_backwards(60)
+                    .await
+                    .map_err(|error| format!("Could not load room history: {error}"))?;
+
+                let (mut items, _updates) = timeline.subscribe().await;
+                let mut after_item_count = items.len();
+                let mut after_oldest_event_id = items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+                let mut made_progress = after_item_count > before_item_count
+                    || after_oldest_event_id != before_oldest_event_id;
+
+                // In live mode the SDK may first satisfy its lazy-pagination
+                // bookkeeping from the in-memory timeline and return false
+                // without reaching the event cache. Its documented contract
+                // requires a subsequent call to perform actual back-pagination.
+                if !sdk_reached_start && !made_progress {
+                    tokio::task::yield_now().await;
+                    sdk_reached_start = timeline
+                        .paginate_backwards(60)
+                        .await
+                        .map_err(|error| format!("Could not continue loading room history: {error}"))?;
+                    let (retry_items, _retry_updates) = timeline.subscribe().await;
+                    items = retry_items;
+                    after_item_count = items.len();
+                    after_oldest_event_id = items.iter().find_map(|item| {
+                        item.as_event()
+                            .and_then(|event| event.event_id().map(ToString::to_string))
+                    });
+                    made_progress = after_item_count > before_item_count
+                        || after_oldest_event_id != before_oldest_event_id;
+                }
+
+                let renderable_count = items
+                    .iter()
+                    .filter_map(|item| {
+                        timeline_item_to_json(
+                            item.as_ref(),
+                            own_user_id.as_deref(),
+                            &receipt_profiles,
+                        )
+                    })
+                    .count();
+
+                if renderable_count >= 60 || sdk_reached_start {
+                    break sdk_reached_start;
+                }
+
+                if !made_progress {
+                    // A single stalled request is not proof that the room has
+                    // reached its beginning. Keep pagination available so a
+                    // later explicit request can retry across transient gaps.
+                    eprintln!(
+                        "ASTRO: Initial room pagination stalled after {after_item_count} SDK items; leaving older history available"
+                    );
+                    break false;
+                }
+
+                // Keep room opening bounded even when history contains a very
+                // large run of events that Astro cannot render. Remaining
+                // history can be loaded later through explicit user scrolling.
+                if pagination_pages >= 10 {
+                    eprintln!(
+                        "ASTRO: Initial room pagination reached its 10-page limit; leaving older history available"
+                    );
+                    break false;
+                }
+            };
 
             // Timeline sender profiles are not guaranteed to be available
             // until the room member list has been synchronised. Without this,
@@ -1000,11 +1127,15 @@ let members: Vec<serde_json::Value> = receipt_profiles
             })
             .to_string();
 
-            Ok::<_, String>((timeline, json, Box::pin(updates) as TimelineUpdateStream))
+            Ok::<_, String>((timeline, json, Box::pin(updates) as TimelineUpdateStream, reached_start))
         })?;
 
         // Keep the timeline for pagination and its stream for live updates.
         self.timelines.insert(room_id.to_owned(), timeline);
+        self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not update room pagination state".to_string())?
+            .insert(room_id.to_owned(), reached_start);
         self.timeline_update_streams
             .insert(room_id.to_owned(), update_stream);
 
@@ -1015,6 +1146,39 @@ let members: Vec<serde_json::Value> = receipt_profiles
         }
 
         Ok(json)
+    }
+
+    /// Release an inactive room's in-memory timeline and update subscription.
+    /// Matrix history remains in the persistent SDK store and is reloaded on demand.
+    pub fn deactivate_room_timeline(&mut self, room_id: &str) -> Result<(), String> {
+        if room_id.trim().is_empty() {
+            return Err("Room ID is empty".to_string());
+        }
+
+        self.timeline_update_streams.remove(room_id);
+        self.timelines.remove(room_id);
+        self.timeline_member_profiles.remove(room_id);
+        if let Ok(mut state) = self.timeline_reached_start.lock() {
+            state.remove(room_id);
+        }
+
+        let mut active_room = self
+            .active_timeline_room
+            .lock()
+            .map_err(|_| "Could not update active Matrix timeline room".to_string())?;
+        if active_room.as_deref() == Some(room_id) {
+            *active_room = None;
+        }
+        drop(active_room);
+
+        let mut pending = self
+            .pending_timeline_recovery
+            .lock()
+            .map_err(|_| "Could not update pending Matrix timeline recovery".to_string())?;
+        pending.retain(|pending_room| pending_room.as_str() != room_id);
+
+        eprintln!("ASTRO: Released inactive room timeline: {room_id}");
+        Ok(())
     }
 
     /// Purge one room's SDK event cache and reload its existing timeline.
@@ -1069,7 +1233,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
         // Timeline and its observer. The SDK resets the existing room state
         // and notifies live observers; building another Timeline here would
         // attempt to register a duplicate room cache state.
-        let (json, update_stream) = self.runtime.block_on(async {
+        let (json, update_stream, reached_start) = self.runtime.block_on(async {
             client
                 .event_cache()
                 .ok_or_else(|| "Matrix event cache is unavailable".to_string())?
@@ -1079,11 +1243,62 @@ let members: Vec<serde_json::Value> = receipt_profiles
 
             eprintln!("ASTRO DEBUG: Purged Matrix SDK event cache for room: {room_id}");
 
-            // Reload history through the existing Timeline and cache handle.
-            let reached_start = timeline
-                .paginate_backwards(20)
-                .await
-                .map_err(|error| format!("Could not reload room history: {error}"))?;
+            // Reload enough raw SDK items to obtain 20 renderable messages.
+            // Unsupported event-code/state items are filtered during
+            // serialization and must not consume the visible refresh target.
+            let mut pagination_pages = 0usize;
+            let reached_start = loop {
+                pagination_pages += 1;
+                let (before_items, _before_updates) = timeline.subscribe().await;
+                let before_item_count = before_items.len();
+                let before_oldest_event_id = before_items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+
+                let sdk_reached_start = timeline
+                    .paginate_backwards(20)
+                    .await
+                    .map_err(|error| format!("Could not reload room history: {error}"))?;
+
+                let (items, _updates) = timeline.subscribe().await;
+                let after_item_count = items.len();
+                let after_oldest_event_id = items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+                let made_progress = after_item_count > before_item_count
+                    || after_oldest_event_id != before_oldest_event_id;
+
+                let renderable_count = items
+                    .iter()
+                    .filter_map(|item| {
+                        timeline_item_to_json(
+                            item.as_ref(),
+                            own_user_id.as_deref(),
+                            &receipt_profiles,
+                        )
+                    })
+                    .count();
+
+                if renderable_count >= 20 || sdk_reached_start {
+                    break sdk_reached_start;
+                }
+
+                if !made_progress {
+                    eprintln!(
+                        "ASTRO: Room refresh pagination stalled after {after_item_count} SDK items; stopping safely"
+                    );
+                    break true;
+                }
+
+                if pagination_pages >= 5 {
+                    eprintln!(
+                        "ASTRO: Room refresh pagination reached its 5-page limit; leaving older history available"
+                    );
+                    break false;
+                }
+            };
 
             eprintln!(
                 "ASTRO REFRESH TRACE: Pagination completed; reached_start={reached_start}"
@@ -1118,8 +1333,13 @@ let members: Vec<serde_json::Value> = receipt_profiles
             })
             .to_string();
 
-            Ok::<_, String>((json, Box::pin(updates) as TimelineUpdateStream))
+            Ok::<_, String>((json, Box::pin(updates) as TimelineUpdateStream, reached_start))
         })?;
+
+        self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not update room pagination state".to_string())?
+            .insert(room_id.to_owned(), reached_start);
 
         // Replace only Astro's subscription. The SDK Timeline itself remains
         // in self.timelines and continues owning the existing cache state.
@@ -1156,26 +1376,117 @@ let members: Vec<serde_json::Value> = receipt_profiles
             .get(room_id)
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
-        self.runtime.block_on(async {
-            let reached_start = timeline
-                .paginate_backwards(20)
+        let already_reached_start = self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not read room pagination state".to_string())?
+            .get(room_id)
+            .copied()
+            .unwrap_or(false);
+
+        if already_reached_start {
+            return Ok(serde_json::json!({
+                "room_id": room_id,
+                "messages": [],
+                "reached_start": true,
+                "is_delta": true,
+                "pagination_stalled": false
+            }).to_string());
+        }
+
+        let (json, reached_start) = self.runtime.block_on(async {
+            // Capture the oldest event and raw item count before pagination.
+            // A page may contain only non-renderable Matrix events, so progress
+            // is measured against the SDK timeline rather than visible rows.
+            let (before_items, _before_updates) = timeline.subscribe().await;
+            let before_item_count = before_items.len();
+            let old_boundary_event_id = before_items.iter().find_map(|item| {
+                item.as_event()
+                    .and_then(|event| event.event_id().map(ToString::to_string))
+            });
+
+            // Keep UI-facing history pages deliberately small. Each page is
+            // converted to JSON and materialised by QML, so large SDK pages
+            // create noticeable main-thread work even though pagination itself
+            // runs on the storage worker.
+            let mut sdk_reached_start = timeline
+                .paginate_backwards(8)
                 .await
                 .map_err(|error| format!("Could not load older room history: {error}"))?;
 
-            let (items, _updates) = timeline.subscribe().await;
+            let (mut items, _updates) = timeline.subscribe().await;
+            let mut after_item_count = items.len();
+            let mut after_oldest_event_id = items.iter().find_map(|item| {
+                item.as_event()
+                    .and_then(|event| event.event_id().map(ToString::to_string))
+            });
+            let mut made_progress = after_item_count > before_item_count
+                || after_oldest_event_id != old_boundary_event_id;
 
+            // The first live-timeline call can only advance lazy-pagination
+            // bookkeeping and deliberately return false. The SDK expects the
+            // next call to reach the shared event-cache paginator. Retry once
+            // here so a single user gesture (and a search scan page) can cross
+            // that internal boundary without requiring another scroll gesture.
+            if !sdk_reached_start && !made_progress {
+                tokio::task::yield_now().await;
+                sdk_reached_start = timeline
+                    .paginate_backwards(8)
+                    .await
+                    .map_err(|error| format!("Could not continue loading older room history: {error}"))?;
+                let (retry_items, _retry_updates) = timeline.subscribe().await;
+                items = retry_items;
+                after_item_count = items.len();
+                after_oldest_event_id = items.iter().find_map(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                });
+                made_progress = after_item_count > before_item_count
+                    || after_oldest_event_id != old_boundary_event_id;
+            }
+            // Keep a no-progress response distinct from the SDK's
+            // definitive end-of-history signal. Pagination can be retried
+            // later; only the SDK may mark this timeline exhausted.
+            let pagination_stalled = !sdk_reached_start && !made_progress;
+            let reached_start = sdk_reached_start;
+
+            let boundary_index = old_boundary_event_id.as_ref().and_then(|boundary| {
+                items.iter().position(|item| {
+                    item.as_event()
+                        .and_then(|event| event.event_id().map(ToString::to_string))
+                        .as_deref() == Some(boundary.as_str())
+                })
+            });
+            let is_delta = boundary_index.is_some();
+            let new_item_count = boundary_index.unwrap_or(items.len());
             let messages: Vec<serde_json::Value> = items
                 .iter()
+                .take(new_item_count)
                 .filter_map(|item| timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles))
                 .collect();
 
-            Ok(serde_json::json!({
+            if pagination_stalled {
+                eprintln!(
+                    "ASTRO: Older room pagination made no progress after {after_item_count} SDK items; keeping history available for retry"
+                );
+            }
+
+            let json = serde_json::json!({
                 "room_id": room_id,
                 "messages": messages,
-                "reached_start": reached_start
+                "reached_start": reached_start,
+                "is_delta": is_delta,
+                "pagination_stalled": pagination_stalled
             })
-            .to_string())
-        })
+            .to_string();
+
+            Ok::<_, String>((json, reached_start))
+        })?;
+
+        self.timeline_reached_start
+            .lock()
+            .map_err(|_| "Could not update room pagination state".to_string())?
+            .insert(room_id.to_owned(), reached_start);
+        Ok(json)
     }
 
     /// Send a read receipt for the latest event in a room timeline.
@@ -1388,23 +1699,22 @@ let members: Vec<serde_json::Value> = receipt_profiles
             self.timeline_update_streams
                 .insert(room_id.clone(), Box::pin(update_stream) as TimelineUpdateStream);
 
-            let mut recovered_count = 0usize;
+            let mut recovered_updates = 0usize;
 
             for item in items.iter() {
-                if let Some(message) =
-                    timeline_item_to_json(item.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                {
-                    updates.push(serde_json::json!({
-                        "room_id": room_id,
-                        "operation": "upsert",
-                        "message": message
-                    }));
-                    recovered_count += 1;
+                if let Some(mut update) = timeline_item_update_to_json(
+                    item.as_ref(),
+                    own_user_id.as_deref(),
+                    &receipt_profiles,
+                ) {
+                    update["room_id"] = serde_json::json!(room_id);
+                    updates.push(update);
+                    recovered_updates += 1;
                 }
             }
 
             eprintln!(
-                "ASTRO DEBUG: Room timeline snapshot recovery queued {recovered_count} messages: {room_id}"
+                "ASTRO DEBUG: Room timeline snapshot recovery queued {recovered_updates} updates: {room_id}"
             );
         }
 
@@ -1433,37 +1743,37 @@ let members: Vec<serde_json::Value> = receipt_profiles
                         | VectorDiff::PushFront { value }
                         | VectorDiff::Insert { value, .. }
                         | VectorDiff::Set { value, .. } => {
-                            if let Some(message) =
-                                timeline_item_to_json(value.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                            {
-                                updates.push(serde_json::json!({
-                                    "room_id": room_id,
-                                    "operation": "upsert",
-                                    "message": message
-                                }));
+                            if let Some(mut update) = timeline_item_update_to_json(
+                                value.as_ref(),
+                                own_user_id.as_deref(),
+                                &receipt_profiles,
+                            ) {
+                                update["room_id"] = serde_json::json!(room_id);
+                                updates.push(update);
                             }
                         }
 
                         VectorDiff::Append { values }
                         | VectorDiff::Reset { values } => {
                             // Reset contains the current vector snapshot.
-                            // Upsert its events without deleting QML history:
-                            // that model may also contain older paginated items.
+                            // Apply its event updates and explicit redaction
+                            // tombstones without treating absent rows as deleted:
+                            // QML may also contain older paginated history.
                             for value in values.iter() {
-                                if let Some(message) =
-                                    timeline_item_to_json(value.as_ref(), own_user_id.as_deref(), &receipt_profiles)
-                                {
-                                    updates.push(serde_json::json!({
-                                        "room_id": room_id,
-                                        "operation": "upsert",
-                                        "message": message
-                                    }));
+                                if let Some(mut update) = timeline_item_update_to_json(
+                                    value.as_ref(),
+                                    own_user_id.as_deref(),
+                                    &receipt_profiles,
+                                ) {
+                                    update["room_id"] = serde_json::json!(room_id);
+                                    updates.push(update);
                                 }
                             }
                         }
 
-                        // Structural removals are deliberately not applied
-                        // to QML, which may contain separately paginated history.
+                        // Remove/Pop/Truncate/Clear describe changes to the
+                        // SDK's bounded live window, not deletion of Matrix events.
+                        // A real redaction arrives as Set and is handled above.
                         _ => {}
                     }
                 }

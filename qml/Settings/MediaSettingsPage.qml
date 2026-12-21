@@ -5,17 +5,28 @@ import QtQuick.Layouts 1.3
 Item {
     id: root
 
-    property var themeManager
-    property var mediaPreferences
+    property var searchManager
+
+    // Boolean state
     property bool gifOptionsExpanded: false
 
-    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
-    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    // Real-valued state
     readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
+
+    // String state
+    property string customFediverseInstanceError: ""
+    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    // Colour values
+    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+
+    // Object references
+    property var mediaPreferences
+    property var themeManager
 
     function customFediverseInstances() {
         if (!mediaPreferences)
@@ -65,8 +76,6 @@ Item {
         values.splice(index, 1)
         mediaPreferences.gifFediverseCustomInstancesJson = JSON.stringify(values)
     }
-    
-    property string customFediverseInstanceError: ""
     
     function customThreadiverseInstances(kind) {
         if (!mediaPreferences)
@@ -143,6 +152,90 @@ Item {
 
                         Text {
                             width: parent.width
+                            text: "LINK PREVIEWS"
+                            color: root.accentColor
+                            font.family: root.themeFont
+                            font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
+                            font.bold: true
+                        }
+
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.linkPreviews"
+                            Rectangle {
+                            width: parent.width
+                            height: units.gu(8)
+                            radius: units.gu(1.2)
+                            color: root.themeManager
+                                ? root.themeManager.values["background.surface"] : "#1B2935"
+                            border.color: root.themeManager
+                                ? root.themeManager.values["components.border"] : "#30414E"
+                            border.width: units.gu(0.1)
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.margins: units.gu(1.5)
+                                spacing: units.gu(1)
+
+                                Column {
+                                    width: parent.width - units.gu(9)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: units.gu(0.3)
+
+                                    Text {
+                                        width: parent.width
+                                        text: "Show link previews"
+                                        color: root.primaryText
+                                        font.family: root.themeFont
+                                        font.pixelSize: units.gu(root.bodyTextSize)
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        text: "Automatically show webpage titles, descriptions and images for links shared in chats."
+                                        color: root.secondaryText
+                                        font.family: root.themeFont
+                                        font.pixelSize: units.gu(root.smallTextSize)
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: units.gu(5)
+                                    height: units.gu(3)
+                                    radius: units.gu(1.5)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    color: root.mediaPreferences && root.mediaPreferences.linkPreviewsEnabled
+                                        ? root.accentColor : root.raisedColor
+
+                                    Rectangle {
+                                        width: units.gu(2.2)
+                                        height: units.gu(2.2)
+                                        radius: width / 2
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        x: root.mediaPreferences && root.mediaPreferences.linkPreviewsEnabled
+                                            ? parent.width - width - units.gu(0.4) : units.gu(0.4)
+                                        color: "#FFFFFF"
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: {
+                                            if (root.mediaPreferences)
+                                                root.mediaPreferences.linkPreviewsEnabled =
+                                                    !root.mediaPreferences.linkPreviewsEnabled
+                                        }
+                                    }
+                                }
+                            }
+                        
+                            }
+                        }
+
+                        Text {
+                            width: parent.width
                             text: "GIF SUPPORT"
                             color: root.accentColor
                             font.family: root.themeFont
@@ -150,7 +243,12 @@ Item {
                             font.bold: true
                         }
 
-                        Rectangle {
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.gifSupport"
+                            Rectangle {
                             width: parent.width
                             height: units.gu(8)
                             radius: units.gu(1.2)
@@ -216,11 +314,18 @@ Item {
                                     }
                                 }
                             }
+                        
+                            }
                         }
 
                         // Keep the enable switch visible on its own. All
                         // provider and instance controls live in this disclosure.
-                        Rectangle {
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.gifOptions"
+                            Rectangle {
                             width: mediaContent.width
                             height: units.gu(6)
                             radius: units.gu(1)
@@ -256,6 +361,8 @@ Item {
                                 anchors.fill: parent
                                 onClicked: root.gifOptionsExpanded = !root.gifOptionsExpanded
                             }
+                        
+                            }
                         }
 
                         Column {
@@ -287,7 +394,13 @@ Item {
                             wrapMode: Text.WordWrap
                         }
 
-                        Repeater {
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.gifSources"
+                    beforeReveal: function() { root.gifOptionsExpanded = true }
+                            Repeater {
                             model: [
                                 { key: "gifWikimediaEnabled", name: "Wikimedia Commons", detail: "Openly licensed media from Wikimedia Commons." },
                                 { key: "gifOpenverseEnabled", name: "Openverse", detail: "Searches openly licensed images and GIFs." },
@@ -364,6 +477,8 @@ Item {
                                     }
                                 }
                             }
+                        
+                            }
                         }
 
                         // User-managed Mastodon-compatible search instances.
@@ -381,7 +496,13 @@ Item {
                                 ? root.themeManager.values["components.border"] : "#30414E"
                             border.width: units.gu(0.1)
 
-                            Column {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "media.mastodonInstances"
+                    beforeReveal: function() { root.gifOptionsExpanded = true }
+                                Column {
                                 id: mastodonInstancesContent
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -501,6 +622,8 @@ Item {
                                         }
                                     }
                                 }
+                            
+                                }
                             }
                         }
 
@@ -519,7 +642,13 @@ Item {
                                 ? root.themeManager.values["components.border"] : "#30414E"
                             border.width: units.gu(0.1)
 
-                            Column {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "media.threadiverseInstances"
+                    beforeReveal: function() { root.gifOptionsExpanded = true }
+                                Column {
                                 id: threadiverseInstancesContent
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -742,13 +871,21 @@ Item {
                                     visible: text !== ""
                                     wrapMode: Text.WordWrap
                                 }
+                            
+                                }
                             }
                         }
 
                         // Collapsible community filters keep the GIF
                         // source list compact while exposing per-community
                         // controls for Lemmy and PieFed discovery.
-                        Rectangle {
+                        SearchableSetting {
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.communities"
+                    beforeReveal: function() { root.gifOptionsExpanded = true; if (root.mediaPreferences) root.mediaPreferences.gifFediverseCommunityOptionsExpanded = true }
+                            width: parent.width
+                            Rectangle {
                             width: mediaContent.width
                             height: root.mediaPreferences &&
                                     root.mediaPreferences.gifSupportEnabled &&
@@ -805,6 +942,8 @@ Item {
                                         root.mediaPreferences.gifFediverseCommunityOptionsExpanded =
                                             !root.mediaPreferences.gifFediverseCommunityOptionsExpanded
                                 }
+                            }
+                        
                             }
                         }
 

@@ -1,5 +1,8 @@
 
 #include "StorageWorker.h"
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include "PulseAudioScreenShareCapture.h"
+#endif
 
 #include <QDir>
 #include <QFileInfo>
@@ -16,6 +19,10 @@
 StorageWorker::StorageWorker(QObject *parent)
     : QObject(parent)
 {
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    m_rtcScreenShareConversionPool.setMaxThreadCount(1);
+    m_rtcScreenShareConversionPool.setExpiryTimeout(1000);
+#endif
     // Timeline updates are polled on the worker thread, keeping
     // Matrix SDK operations away from the QML-facing thread.
     m_timelinePollTimer = new QTimer(this);
@@ -121,6 +128,13 @@ StorageWorker::~StorageWorker()
     if (m_rtcScreenShareStopPollTimer)
         m_rtcScreenShareStopPollTimer->stop();
     stopRtcScreenShareCapture(QString(), true);
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    // Join any CPU-only conversion before destroying this receiver or closing
+    // the Matrix client used by the serialized submission callback.
+    m_rtcScreenShareConversionPool.clear();
+    m_rtcScreenShareConversionPool.waitForDone();
+    m_rtcScreenShareConversionPending.storeRelease(0);
+#endif
     if (m_rtcMicrophoneInput) {
         m_rtcMicrophoneInput->stop();
         m_rtcMicrophoneInput->deleteLater();

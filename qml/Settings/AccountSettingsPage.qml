@@ -5,19 +5,25 @@ import Lomiri.Content 1.1
 Item {
     id: root
 
-    property var backend
-    property var themeManager
+    property var searchManager
 
-    property string matrixUserId: ""
-    property string matrixDisplayName: ""
-    property string matrixAvatarUri: ""
-    property string matrixAvatarData: ""
+    // Boolean state
+    property bool profileActionBusy: false
+    property bool profileLoading: false
+
+    // String state
     property string displayNameDraft: ""
+    property string matrixAvatarData: ""
+    property string matrixAvatarUri: ""
+    property string matrixDisplayName: ""
+    property string matrixUserId: ""
     property string profileError: ""
     property string profileStatus: ""
-    property bool profileLoading: false
-    property bool profileActionBusy: false
+
+    // Object references
     property var activeProfileTransfer: null
+    property var backend
+    property var themeManager
 
     function refreshAccountProfile() {
         if (!root.backend)
@@ -197,6 +203,11 @@ Item {
                 }
                 spacing: units.gu(2)
 
+                SearchableSetting {
+                    width: units.gu(12)
+                    searchManager: root.searchManager
+                    registerDefinition: false
+                    settingId: "account.profilePicture"
                 Item {
                     id: profileAvatar
                     width: units.gu(12)
@@ -280,6 +291,7 @@ Item {
                         }
                     }
                 }
+                }
 
                 Column {
                     width: parent.width - units.gu(14)
@@ -351,7 +363,12 @@ Item {
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.displayName"
+            Rectangle {
             width: parent.width
             height: units.gu(5)
             radius: units.gu(1)
@@ -382,6 +399,8 @@ Item {
                     visible: displayNameField.text.length === 0
                     enabled: false
                 }
+            }
+        
             }
         }
 
@@ -415,7 +434,12 @@ Item {
             fontSize: "small"
         }
 
-        Button {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.logout"
+            Button {
             width: parent.width
             text: "Log out of Matrix"
             color: UbuntuColors.orange
@@ -423,6 +447,8 @@ Item {
             onClicked: {
                 if (root.backend)
                     root.backend.logoutMatrix()
+            }
+        
             }
         }
 

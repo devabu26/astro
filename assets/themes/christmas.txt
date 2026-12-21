@@ -57,6 +57,7 @@ message_received_text=#FFF5E5
 composer_background=#203B2C
 composer_text=#FFF5E5
 link=#F4C96B
+mention=#E87570
 reply_background=#354F3D
 quote_background=#354F3D
 code_background=#101D18
@@ -231,6 +232,8 @@ muted=#B7C6B8
 info=#E1E2D5
 
 [chat]
+# Stable, deterministic colours used for timeline usernames.
+username_colours=[#F0C56B, #ADDCAF, #EBC66F, #E87570, #536B57, #8B7046, #477C68, #F0C66E, #83C995]
 menu_background=#294033
 menu_border=#617A63
 menu_hover=#354F3D

@@ -5,25 +5,29 @@ import Lomiri.Components 1.3
 Flickable {
     id: root
 
+    property var searchManager
+
     contentWidth: width
     contentHeight: contentColumn.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
 
-    property var themeManager
-    property var backend
-    property var notificationPreferences
-
+    // Colour values
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
     readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
     readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
-
+    // Object and collection references
+    property var backend
+    property var notificationPreferences
+    property var themeManager
     property var privacyOptions: [
+
+
         {
             value: "sender_room",
             title: "Sender and room only",
@@ -56,7 +60,12 @@ Flickable {
             wrapMode: Text.WordWrap
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.push"
+            Rectangle {
             width: parent.width
             height: pushContent.height + units.gu(3)
             radius: units.gu(1)
@@ -116,9 +125,16 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.banners"
+            Rectangle {
             width: parent.width
             height: bannerContent.height + units.gu(3)
             radius: units.gu(1)
@@ -175,6 +191,8 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
         Text {
@@ -184,6 +202,84 @@ Flickable {
             color: root.secondaryText
             font.pixelSize: units.gu(1.5)
             wrapMode: Text.WordWrap
+        }
+
+        Text {
+            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+            width: parent.width
+            text: "Incoming call notifications"
+            color: root.primaryText
+            font.pixelSize: units.gu(2.2)
+            font.bold: true
+            wrapMode: Text.WordWrap
+        }
+
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.callerName"
+            Rectangle {
+            width: parent.width
+            height: callerNameContent.height + units.gu(3)
+            radius: units.gu(1)
+            color: root.panelColor
+            border.width: units.dp(1)
+            border.color: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
+
+            Column {
+                id: callerNameContent
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: units.gu(1.5)
+                spacing: units.gu(0.6)
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Column {
+                        width: parent.width - callerNameSwitch.width - units.gu(1)
+                        spacing: units.gu(0.3)
+
+                        Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                            width: parent.width
+                            text: "Show caller name"
+                            color: root.primaryText
+                            font.pixelSize: units.gu(1.8)
+                            font.bold: true
+                            wrapMode: Text.WordWrap
+                        }
+
+                        Text {
+                            font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                            width: parent.width
+                            text: "Include the verified caller's Matrix display name in incoming-call push notifications. Room names and message contents are never included."
+                            color: root.secondaryText
+                            font.pixelSize: units.gu(1.5)
+                            wrapMode: Text.WordWrap
+                        }
+                    }
+
+                    Switch {
+                        id: callerNameSwitch
+                        checked: root.notificationPreferences.showCallerNameInCallNotifications
+
+                        onCheckedChanged: {
+                            if (root.notificationPreferences
+                                    && checked !== root.notificationPreferences.showCallerNameInCallNotifications) {
+                                root.notificationPreferences.showCallerNameInCallNotifications = checked
+                                if (root.backend)
+                                    root.backend.setPushShowCallerName(checked)
+                            }
+                        }
+                    }
+                }
+            }
+        
+            }
         }
 
         Text {
@@ -205,7 +301,12 @@ Flickable {
             wrapMode: Text.WordWrap
         }
 
-        Repeater {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.privacy"
+            Repeater {
             model: root.privacyOptions
 
             delegate: Rectangle {
@@ -271,6 +372,8 @@ Flickable {
                           root.backend.setPushPrivacyLevel(modelData.value)
                     }
                 }
+            }
+        
             }
         }
 

@@ -95,7 +95,8 @@ int main(int argc, char **argv)
     const int rowBytes = width * 4;
     QByteArray frame(rowBytes * height, Qt::Uninitialized);
     QTimer timer;
-    timer.setInterval(33);
+    timer.setTimerType(Qt::PreciseTimer);
+    timer.setInterval(33); // ~30 FPS; precise timers avoid early capture ticks.
 
     // "pause" stops frame production but deliberately retains the Mir
     // screencast and connection. "stop" is reserved for final process cleanup.

@@ -13,7 +13,6 @@ Item {
     id: root
 
 
-    property var themeManager
     // The parent controls when the animation starts and stops.
     property bool active: false
     property bool exitPending: false
@@ -23,6 +22,9 @@ Item {
     // expressed in this component's coordinates.
     property real targetX: units.gu(4)
     property real targetY: units.gu(12)
+
+    // Object references
+    property var themeManager
 
     // Keep the animation above the rest of the ChatPage.
     anchors.fill: parent

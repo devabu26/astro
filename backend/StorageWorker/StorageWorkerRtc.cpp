@@ -1,5 +1,8 @@
 
 #include "StorageWorker.h"
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include "PulseAudioScreenShareCapture.h"
+#endif
 
 #include <QMutexLocker>
 #include <thread>
@@ -37,6 +40,8 @@
 #include <QAtomicInt>
 #include <QMetaObject>
 #include <QThread>
+#include <QThreadPool>
+#include <QRunnable>
 #include <QVector>
 #include <QSharedPointer>
 #include <QCoreApplication>
@@ -44,6 +49,7 @@
 #include <QProcess>
 #include <QtEndian>
 #include <limits>
+#include <memory>
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include <unistd.h>
 #endif
@@ -319,41 +325,47 @@ bool transformI420Frame(
 }
 
 
-bool mirRgbaFrameToI420AndCopy(
+struct ScreenShareI420FrameOwner
+{
+    AstroRtcI420Frame *frame = nullptr;
+
+    ~ScreenShareI420FrameOwner()
+    {
+        if (frame)
+            astro_matrix_free_rtc_screenshare_frame(frame);
+    }
+};
+
+
+bool mirRgbaFrameToI420(
     const uchar *source, int sourceStride, int width, int height,
-    QByteArray &rgbaSnapshot,
-    uchar *yOut, int strideY, uchar *uOut, int strideU, uchar *vOut, int strideV
+    uchar *yOut, int strideY,
+    uchar *uOut, int strideU,
+    uchar *vOut, int strideV
 )
 {
-    if (!source || width < 2 || height < 2 || (width & 1) || (height & 1) ||
-        sourceStride < width * 4 || !yOut || !uOut || !vOut ||
+    if (!source || !yOut || !uOut || !vOut ||
+        width < 2 || height < 2 || (width & 1) || (height & 1) ||
+        sourceStride < width * 4 ||
         strideY < width || strideU < width / 2 || strideV < width / 2)
         return false;
-
-    const int frameBytes = width * height * 4;
-    if (rgbaSnapshot.size() != frameBytes)
-        rgbaSnapshot.resize(frameBytes);
-    uchar *snapshot = reinterpret_cast<uchar *>(rgbaSnapshot.data());
 
     auto clamp = [](int value) -> uchar {
         return static_cast<uchar>(qBound(0, value, 255));
     };
-
     for (int row = 0; row < height; ++row) {
         const uchar *sourceRow = source + (height - 1 - row) * sourceStride;
-        std::memcpy(snapshot + row * width * 4, sourceRow,
-                    static_cast<size_t>(width * 4));
+        uchar *destinationRow = yOut + row * strideY;
 #if defined(__aarch64__) || defined(__ARM_NEON)
-        rgbaToYRowNeon(sourceRow, yOut + row * strideY, width);
+        rgbaToYRowNeon(sourceRow, destinationRow, width);
 #else
         for (int col = 0; col < width; ++col) {
             const uchar *pixel = sourceRow + col * 4;
-            yOut[row * strideY + col] = clamp(
+            destinationRow[col] = clamp(
                 ((66 * pixel[0] + 129 * pixel[1] + 25 * pixel[2] + 128) >> 8) + 16);
         }
 #endif
     }
-
     for (int row = 0; row < height; row += 2) {
         const uchar *row0 = source + (height - 1 - row) * sourceStride;
         const uchar *row1 = source + (height - 2 - row) * sourceStride;
@@ -2531,21 +2543,26 @@ void StorageWorker::checkRtcBackgroundCameraUnload(
 
 void StorageWorker::finishRtcBackgroundCameraStop()
 {
+    // String identifiers
     QString stoppedRoomId;
     QString restartRoomId;
     QString restartDeviceId;
+    QString startVideoRoomId;
     QString stopVideoRoomId;
     QString stopAudioRoomId;
-    bool stopVideoAfterUnload = false;
-    bool stopAudioAfterUnload = false;
-    bool startVideoAfterUnload = false;
-    QString startVideoRoomId;
-    int startVideoWidth = 0;
-    int startVideoHeight = 0;
-    bool switchCameraAfterUnload = false;
     QString switchCameraRoomId;
     QString switchCameraDeviceId;
+
+    // Boolean state
     bool restart = false;
+    bool startVideoAfterUnload = false;
+    bool stopAudioAfterUnload = false;
+    bool stopVideoAfterUnload = false;
+    bool switchCameraAfterUnload = false;
+
+    // Numeric dimensions
+    int startVideoHeight = 0;
+    int startVideoWidth = 0;
 
     {
         QMutexLocker locker(&m_rtcCameraFrameMutex);
@@ -3040,15 +3057,9 @@ void StorageWorker::startRtcScreenShare(
         beginRtcScreenShareUnpublish(roomId, message);
     };
 
-    if (includeDeviceAudio) {
-        QString audioError;
-        if (!startRtcScreenShareAudioCapture(roomId, &audioError)) {
-            failStart(audioError.isEmpty()
-                ? QStringLiteral("Could not start device audio capture")
-                : audioError);
-            return;
-        }
-    }
+    // Publish the LiveKit audio track before opening PulseAudio capture.
+    // Starting capture first can deliver readyRead before the sender exists;
+    // the first rejected frame then tears down capture for the whole share.
 
     // Start the isolated capture process. It alone connects to Mir and owns
     // the screencast; this worker only consumes its framed stdout stream.
@@ -3086,6 +3097,15 @@ void StorageWorker::startRtcScreenShare(
                     error = QStringLiteral("Could not republish the LiveKit screen-share track");
                 failStart(error);
                 return;
+            }
+            if (includeDeviceAudio) {
+                QString audioError;
+                if (!startRtcScreenShareAudioCapture(roomId, &audioError)) {
+                    failStart(audioError.isEmpty()
+                        ? QStringLiteral("Could not start device audio capture")
+                        : audioError);
+                    return;
+                }
             }
             m_rtcScreenShareStartPending = false;
             m_rtcScreenShareResumePending = true;
@@ -3132,6 +3152,10 @@ void StorageWorker::startRtcScreenShare(
 
     m_rtcScreenShareHelper = new QProcess(this);
     m_rtcScreenShareHelper->setProcessChannelMode(QProcess::SeparateChannels);
+    // QProcess does not expose QIODevice::setReadBufferSize() in the
+    // Qt version shipped by Ubuntu Touch. readyReadStandardOutput drains the
+    // pipe into the frame parser, which discards stale complete frames and
+    // retains only an incomplete tail when conversion is busy.
     connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardOutput,
             this, &StorageWorker::captureRtcScreenShareFrame);
     connect(m_rtcScreenShareHelper, &QProcess::readyReadStandardError,
@@ -3278,6 +3302,20 @@ void StorageWorker::captureRtcScreenShareFrame()
                 beginRtcScreenShareUnpublish(roomId, error);
                 return;
             }
+            if (m_rtcScreenShareIncludeDeviceAudio) {
+                QString audioError;
+                if (!startRtcScreenShareAudioCapture(
+                        m_rtcScreenShareRoomId, &audioError)) {
+                    const QString roomId = m_rtcScreenShareRoomId;
+                    stopRtcScreenShareCapture(roomId);
+                    beginRtcScreenShareUnpublish(
+                        roomId,
+                        audioError.isEmpty()
+                            ? QStringLiteral("Could not start device audio capture")
+                            : audioError);
+                    return;
+                }
+            }
         }
         m_rtcScreenShareHelperHeaderReady = true;
         m_rtcScreenSharePerfWindow.start();
@@ -3293,9 +3331,15 @@ void StorageWorker::captureRtcScreenShareFrame()
     const int width = m_rtcScreenShareWidth;
     const int height = m_rtcScreenShareHeight;
     const quint32 expectedBytes = static_cast<quint32>(width * height * 4);
-    while (m_rtcScreenShareHelperBuffer.size() >= 4) {
-        const quint32 frameBytes = qFromBigEndian<quint32>(
-            reinterpret_cast<const uchar *>(m_rtcScreenShareHelperBuffer.constData()));
+    // Drain every complete frame currently available, but process only the
+    // newest one. Replaying stale frames after a slow conversion adds latency
+    // instead of helping; preserve an incomplete tail for the next read.
+    int consumedBytes = 0;
+    int newestFrameOffset = -1;
+    while (m_rtcScreenShareHelperBuffer.size() - consumedBytes >= 4) {
+        const uchar *lengthData = reinterpret_cast<const uchar *>(
+            m_rtcScreenShareHelperBuffer.constData() + consumedBytes);
+        const quint32 frameBytes = qFromBigEndian<quint32>(lengthData);
         if (frameBytes != expectedBytes) {
             const QString roomId = m_rtcScreenShareRoomId;
             stopRtcScreenShareCapture(roomId);
@@ -3303,77 +3347,136 @@ void StorageWorker::captureRtcScreenShareFrame()
                 roomId, QStringLiteral("The Mir helper sent a malformed frame"));
             return;
         }
-        if (m_rtcScreenShareHelperBuffer.size() < 4 + static_cast<int>(frameBytes))
-            return;
-        const QByteArray frame = m_rtcScreenShareHelperBuffer.mid(
-            4, static_cast<int>(frameBytes));
-        m_rtcScreenShareHelperBuffer.remove(0, 4 + static_cast<int>(frameBytes));
-
-        const QByteArray roomBytes = m_rtcScreenShareRoomId.toUtf8();
-        AstroRtcI420Frame *i420Frame = nullptr;
-        uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;
-        uint32_t strideY = 0, strideU = 0, strideV = 0;
-        char *frameError = nullptr;
-        const int32_t createResult = astro_matrix_create_rtc_screenshare_frame(
-            static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-            &i420Frame, &planeY, &strideY, &planeU, &strideU,
-            &planeV, &strideV, &frameError);
-        QString failure;
-        if (frameError) {
-            failure = QString::fromUtf8(frameError);
-            astro_string_free(frameError);
-        } else if (createResult < 0 || !i420Frame ||
-                   !planeY || !planeU || !planeV) {
-            failure = QStringLiteral("Could not allocate a LiveKit I420 screen frame");
-        }
-        if (!failure.isEmpty()) {
-            if (i420Frame)
-                astro_matrix_free_rtc_screenshare_frame(i420Frame);
-            const QString roomId = m_rtcScreenShareRoomId;
-            stopRtcScreenShareCapture(roomId);
-            beginRtcScreenShareUnpublish(roomId, failure);
-            return;
-        }
-
-        const bool converted = mirRgbaFrameToI420AndCopy(
-            reinterpret_cast<const uchar *>(frame.constData()),
-            width * 4, width, height, m_rtcScreenShareLastFrame,
-            planeY, static_cast<int>(strideY),
-            planeU, static_cast<int>(strideU),
-            planeV, static_cast<int>(strideV));
-        if (!converted) {
-            astro_matrix_free_rtc_screenshare_frame(i420Frame);
-            const QString roomId = m_rtcScreenShareRoomId;
-            stopRtcScreenShareCapture(roomId);
-            beginRtcScreenShareUnpublish(
-                roomId, QStringLiteral("Could not convert the Mir frame to I420"));
-            return;
-        }
-
-        const int32_t pushResult = astro_matrix_submit_rtc_screenshare_frame(
-            m_matrixClient, roomBytes.constData(), i420Frame, &frameError);
-        if (frameError) {
-            failure = QString::fromUtf8(frameError);
-            astro_string_free(frameError);
-        } else if (pushResult < 0) {
-            failure = QStringLiteral("LiveKit rejected the screen-share frame");
-        }
-        if (!failure.isEmpty()) {
-            const QString roomId = m_rtcScreenShareRoomId;
-            stopRtcScreenShareCapture(roomId);
-            beginRtcScreenShareUnpublish(roomId, failure);
-            return;
-        }
-        ++m_rtcScreenSharePerfFrames;
-        m_rtcScreenShareLastFrameSent.restart();
-        if (m_rtcScreenShareStartPending ||
-            m_rtcScreenShareResumePending) {
-            m_rtcScreenShareStartPending = false;
-            m_rtcScreenShareResumePending = false;
-            emit matrixRtcScreenShareActionFinished(
-                m_rtcScreenShareRoomId, QString());
-        }
+        const int completeFrameBytes = 4 + static_cast<int>(frameBytes);
+        if (m_rtcScreenShareHelperBuffer.size() - consumedBytes < completeFrameBytes)
+            break;
+        newestFrameOffset = consumedBytes + 4;
+        consumedBytes += completeFrameBytes;
     }
+
+    if (newestFrameOffset < 0)
+        return;
+
+    // Do not copy a frame that cannot be converted yet. Keep only the
+    // incomplete tail in the parser buffer, then transfer ownership of the
+    // completed-frame storage directly to the conversion task.
+    if (!m_rtcScreenShareConversionPending.testAndSetOrdered(0, 1)) {
+        m_rtcScreenShareHelperBuffer.remove(0, consumedBytes);
+        return;
+    }
+
+    QByteArray trailingBytes;
+    if (consumedBytes < m_rtcScreenShareHelperBuffer.size()) {
+        trailingBytes = m_rtcScreenShareHelperBuffer.mid(consumedBytes);
+    }
+    auto rgbaBuffer = std::make_shared<QByteArray>();
+    rgbaBuffer->swap(m_rtcScreenShareHelperBuffer);
+    m_rtcScreenShareHelperBuffer = std::move(trailingBytes);
+
+    const QString roomId = m_rtcScreenShareRoomId;
+    const quint64 generation = m_rtcScreenShareGeneration;
+    const qsizetype rgbaFrameOffset = newestFrameOffset;
+    StorageWorker *worker = this;
+    QRunnable *task = QRunnable::create(
+        [worker, roomId, generation, width, height, rgbaBuffer, rgbaFrameOffset]() {
+            auto frameOwner = std::make_shared<ScreenShareI420FrameOwner>();
+            uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;
+            uint32_t strideY = 0, strideU = 0, strideV = 0;
+            char *frameError = nullptr;
+            const int32_t createResult =
+                astro_matrix_create_rtc_screenshare_frame(
+                    static_cast<uint32_t>(width),
+                    static_cast<uint32_t>(height),
+                    &frameOwner->frame, &planeY, &strideY,
+                    &planeU, &strideU, &planeV, &strideV,
+                    &frameError);
+            QString allocationFailure;
+            if (frameError) {
+                allocationFailure = QString::fromUtf8(frameError);
+                astro_string_free(frameError);
+            } else if (createResult < 0 || !frameOwner->frame ||
+                       !planeY || !planeU || !planeV ||
+                       strideY < static_cast<uint32_t>(width) ||
+                       strideU < static_cast<uint32_t>(width / 2) ||
+                       strideV < static_cast<uint32_t>(width / 2)) {
+                allocationFailure = QStringLiteral("Could not allocate a LiveKit I420 screen frame");
+            }
+
+            const bool converted = allocationFailure.isEmpty() &&
+                mirRgbaFrameToI420(
+                    reinterpret_cast<const uchar *>(
+                        rgbaBuffer->constData() + rgbaFrameOffset),
+                    width * 4, width, height,
+                    planeY, static_cast<int>(strideY),
+                    planeU, static_cast<int>(strideU),
+                    planeV, static_cast<int>(strideV));
+
+            const bool queued = QMetaObject::invokeMethod(
+                worker,
+                [worker, roomId, generation, frameOwner, converted, allocationFailure]() {
+                    auto releasePending = [worker]() {
+                        worker->m_rtcScreenShareConversionPending.storeRelease(0);
+                    };
+                    if (generation != worker->m_rtcScreenShareGeneration ||
+                        worker->m_rtcScreenShareRoomId != roomId ||
+                        !worker->m_matrixClient) {
+                        releasePending();
+                        return;
+                    }
+                    auto failFrame = [worker, roomId, &releasePending](
+                        const QString &message) {
+                        worker->stopRtcScreenShareCapture(roomId);
+                        worker->beginRtcScreenShareUnpublish(roomId, message);
+                        releasePending();
+                    };
+                    if (!allocationFailure.isEmpty()) {
+                        failFrame(allocationFailure);
+                        return;
+                    }
+                    if (!converted) {
+                        failFrame(QStringLiteral("Could not convert the Mir frame to I420"));
+                        return;
+                    }
+
+                    const QByteArray roomBytes = roomId.toUtf8();
+                    char *submitError = nullptr;
+                    AstroRtcI420Frame *submittedFrame = frameOwner->frame;
+                    frameOwner->frame = nullptr; // submit consumes the frame on success and failure
+                    const int32_t pushResult =
+                        astro_matrix_submit_rtc_screenshare_frame(
+                            worker->m_matrixClient, roomBytes.constData(),
+                            submittedFrame, &submitError);
+                    QString failure;
+                    if (submitError) {
+                        failure = QString::fromUtf8(submitError);
+                        astro_string_free(submitError);
+                    } else if (pushResult < 0) {
+                        failure = QStringLiteral("LiveKit rejected the screen-share frame");
+                    }
+                    if (!failure.isEmpty()) {
+                        failFrame(failure);
+                        return;
+                    }
+                    ++worker->m_rtcScreenSharePerfFrames;
+                    worker->m_rtcScreenShareLastFrameSent.restart();
+                    if (worker->m_rtcScreenShareStartPending ||
+                        worker->m_rtcScreenShareResumePending) {
+                        worker->m_rtcScreenShareStartPending = false;
+                        worker->m_rtcScreenShareResumePending = false;
+                        emit worker->matrixRtcScreenShareActionFinished(
+                            roomId, QString());
+                    }
+                    releasePending();
+                },
+                Qt::QueuedConnection);
+            if (!queued)
+                worker->m_rtcScreenShareConversionPending.storeRelease(0);
+        });
+    if (!task) {
+        m_rtcScreenShareConversionPending.storeRelease(0);
+        return;
+    }
+    m_rtcScreenShareConversionPool.start(task);
 #endif
 }
 
@@ -3422,17 +3525,20 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     // or the later LiveKit FFI request.
     QElapsedTimer stopStageTimer;
     stopStageTimer.start();
-    if (m_rtcScreenShareAudioInput) {
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: stopping device audio input";
-        m_rtcScreenShareAudioInput->stop();
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: device audio input stopped"
-                << "elapsedMs:" << stopStageTimer.restart();
-        m_rtcScreenShareAudioInput->deleteLater();
-        m_rtcScreenShareAudioInput = nullptr;
-    } else {
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: no device audio input to stop";
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    if (m_rtcScreenShareAudioTimer) {
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: stopping selective audio timer";
+        m_rtcScreenShareAudioTimer->stop();
+        m_rtcScreenShareAudioTimer->deleteLater();
+        m_rtcScreenShareAudioTimer = nullptr;
     }
-    m_rtcScreenShareAudioDevice = nullptr;
+    if (m_rtcScreenShareAudioCapture) {
+        m_rtcScreenShareAudioCapture->stop();
+        m_rtcScreenShareAudioCapture.reset();
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: selective PulseAudio capture stopped"
+                << "elapsedMs:" << stopStageTimer.restart();
+    }
+#endif
     m_rtcScreenShareAudioBuffer.clear();
     m_rtcScreenShareAudioRoomId.clear();
 
@@ -3625,59 +3731,13 @@ bool StorageWorker::startRtcScreenShareAudioCapture(
     QString *error
 )
 {
-    const auto makeFormat = [](int channels) {
-        QAudioFormat format;
-        format.setSampleRate(48000);
-        format.setChannelCount(channels);
-        format.setSampleSize(16);
-        format.setCodec(QStringLiteral("audio/pcm"));
-        format.setByteOrder(QAudioFormat::LittleEndian);
-        format.setSampleType(QAudioFormat::SignedInt);
-        return format;
-    };
-
-    const QList<QAudioDeviceInfo> devices =
-        QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
-    QAudioDeviceInfo monitor;
-    QAudioFormat format;
-    int inputChannels = 0;
-
-    // Ubuntu Touch can expose the playback monitor as mono on some audio
-    // configurations. Prefer stereo, but accept mono and duplicate each
-    // sample into stereo before handing frames to LiveKit.
-    for (const QAudioDeviceInfo &device : devices) {
-        const QString name = device.deviceName();
-        if (!name.contains(QStringLiteral("monitor"), Qt::CaseInsensitive))
-            continue;
-
-        const QAudioFormat stereo = makeFormat(2);
-        const QAudioFormat mono = makeFormat(1);
-        if (device.isFormatSupported(stereo)) {
-            monitor = device;
-            format = stereo;
-            inputChannels = 2;
-            if (name.contains(QStringLiteral("primary_output.monitor"),
-                              Qt::CaseInsensitive))
-                break;
-        } else if (inputChannels != 2 && device.isFormatSupported(mono)) {
-            monitor = device;
-            format = mono;
-            inputChannels = 1;
-        }
-    }
-
-    if (monitor.isNull()) {
-        if (error) {
-            *error = QStringLiteral(
-                "No 48 kHz PulseAudio playback monitor supporting mono or stereo PCM is available");
-        }
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    m_rtcScreenShareAudioCapture.reset(new PulseAudioScreenShareCapture);
+    if (!m_rtcScreenShareAudioCapture->start(error)) {
+        m_rtcScreenShareAudioCapture.reset();
         return false;
     }
 
-    m_rtcScreenShareAudioChannels = inputChannels;
-
-    m_rtcScreenShareAudioInput = new QAudioInput(monitor, format, this);
-    m_rtcScreenShareAudioInput->setBufferSize(3840);
     m_rtcScreenShareAudioRoomId = roomId;
     m_rtcScreenShareAudioBuffer.clear();
     m_rtcScreenShareAudioDiagnosticBytes = 0;
@@ -3685,124 +3745,54 @@ bool StorageWorker::startRtcScreenShareAudioCapture(
     m_rtcScreenShareAudioDiagnosticSquares = 0.0L;
     m_rtcScreenShareAudioDiagnosticSamples = 0;
     m_rtcScreenShareAudioDiagnosticsTimer.start();
-    m_rtcScreenShareAudioInput->setNotifyInterval(1000);
-    m_rtcScreenShareAudioDevice = m_rtcScreenShareAudioInput->start();
 
-    // start() can successfully open the monitor while it is idle because
-    // no playback samples are available yet. IdleState is not an open failure;
-    // readyRead will fire when playback data becomes available.
-    if (!m_rtcScreenShareAudioDevice ||
-        m_rtcScreenShareAudioInput->error() != QAudio::NoError ||
-        m_rtcScreenShareAudioInput->state() == QAudio::StoppedState) {
-        qWarning() << "ASTRO_SCREEN_SHARE_AUDIO: QAudioInput failed to open"
-                   << "device:" << monitor.deviceName()
-                   << "error:" << static_cast<int>(m_rtcScreenShareAudioInput->error())
-                   << "state:" << static_cast<int>(m_rtcScreenShareAudioInput->state())
-                   << "deviceReturned:" << (m_rtcScreenShareAudioDevice != nullptr);
-        if (error) {
-            *error = QStringLiteral("PulseAudio playback monitor could not be opened: %1")
-                .arg(monitor.deviceName());
-        }
-        if (m_rtcScreenShareAudioInput) {
-            m_rtcScreenShareAudioInput->stop();
-            m_rtcScreenShareAudioInput->deleteLater();
-            m_rtcScreenShareAudioInput = nullptr;
-        }
-        m_rtcScreenShareAudioDevice = nullptr;
-        m_rtcScreenShareAudioRoomId.clear();
-        return false;
-    }
+    m_rtcScreenShareAudioTimer = new QTimer(this);
+    // Application audio is packetized into 10 ms PCM frames. Avoid the
+    // coalescing permitted by Qt's default coarse timer under light load.
+    m_rtcScreenShareAudioTimer->setTimerType(Qt::PreciseTimer);
+    m_rtcScreenShareAudioTimer->setInterval(10);
+    connect(m_rtcScreenShareAudioTimer, &QTimer::timeout,
+            this, &StorageWorker::captureRtcScreenShareAudio);
+    m_rtcScreenShareAudioTimer->start();
 
-    connect(
-        m_rtcScreenShareAudioDevice,
-        &QIODevice::readyRead,
-        this,
-        &StorageWorker::captureRtcScreenShareAudio
-    );
-    connect(
-        m_rtcScreenShareAudioInput,
-        &QAudioInput::notify,
-        this,
-        [this]() {
-            if (!m_rtcScreenShareAudioInput)
-                return;
-            qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: input notify"
-                    << "state:" << static_cast<int>(m_rtcScreenShareAudioInput->state())
-                    << "error:" << static_cast<int>(m_rtcScreenShareAudioInput->error())
-                    << "processedUs:" << m_rtcScreenShareAudioInput->processedUSecs()
-                    << "bytesReady:" << (m_rtcScreenShareAudioDevice
-                        ? m_rtcScreenShareAudioDevice->bytesAvailable() : -1);
-        }
-    );
-    connect(
-        m_rtcScreenShareAudioInput,
-        &QAudioInput::stateChanged,
-        this,
-        [this](QAudio::State state) {
-            qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: input state changed"
-                    << "state:" << static_cast<int>(state)
-                    << "error:" << (m_rtcScreenShareAudioInput
-                        ? static_cast<int>(m_rtcScreenShareAudioInput->error()) : -1);
-        }
-    );
-
-    qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: capture opened"
-            << "device:" << monitor.deviceName()
-            << "state:" << static_cast<int>(m_rtcScreenShareAudioInput->state())
-            << "error:" << static_cast<int>(m_rtcScreenShareAudioInput->error())
-            << "bufferSize:" << m_rtcScreenShareAudioInput->bufferSize()
-            << "processedUs:" << m_rtcScreenShareAudioInput->processedUSecs();
-    qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: capturing playback monitor:"
-            << monitor.deviceName();
+    qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: selective PulseAudio capture started"
+            << "monitoredStreams:" << m_rtcScreenShareAudioCapture->monitoredStreamCount()
+            << "format: 48 kHz stereo S16LE";
     return true;
+#else
+    if (error) *error = QStringLiteral("Selective PulseAudio screen-share capture is available only on Ubuntu Touch");
+    return false;
+#endif
 }
 
 
 void StorageWorker::captureRtcScreenShareAudio()
 {
-    if (!m_rtcScreenShareAudioDevice || !m_matrixClient ||
-        m_rtcScreenShareAudioRoomId.isEmpty())
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    if (!m_rtcScreenShareAudioCapture || !m_matrixClient || m_rtcScreenShareAudioRoomId.isEmpty())
         return;
 
-    const QByteArray incoming = m_rtcScreenShareAudioDevice->readAll();
+    const QByteArray incoming = m_rtcScreenShareAudioCapture->takeFrame();
+    if (incoming.isEmpty())
+        return;
+
     m_rtcScreenShareAudioDiagnosticBytes += static_cast<quint64>(incoming.size());
     m_rtcScreenShareAudioBuffer.append(incoming);
 
-    // LiveKit expects 10 ms of 48 kHz stereo, signed 16-bit PCM.
-    // A mono PulseAudio monitor supplies 480 samples per frame; duplicate
-    // those samples into left/right channels without resampling.
+    // PulseAudio converts each monitored application stream to 48 kHz stereo S16LE.
     constexpr int outputSampleCount = 960;
-    const int inputChannels = qBound(1, m_rtcScreenShareAudioChannels, 2);
-    const int inputSampleCount = 480 * inputChannels;
-    const int frameBytes = inputSampleCount * static_cast<int>(sizeof(qint16));
+    constexpr int frameBytes = outputSampleCount * int(sizeof(qint16));
     while (m_rtcScreenShareAudioBuffer.size() >= frameBytes) {
         QVector<qint16> samples(outputSampleCount);
-        const auto *inputSamples = reinterpret_cast<const qint16 *>(
-            m_rtcScreenShareAudioBuffer.constData()
-        );
-        if (inputChannels == 2) {
-            std::memcpy(
-                samples.data(),
-                inputSamples,
-                static_cast<size_t>(frameBytes)
-            );
-        } else {
-            for (int i = 0; i < 480; ++i) {
-                samples[i * 2] = inputSamples[i];
-                samples[i * 2 + 1] = inputSamples[i];
-            }
-        }
+        std::memcpy(samples.data(), m_rtcScreenShareAudioBuffer.constData(),
+                    static_cast<size_t>(frameBytes));
         m_rtcScreenShareAudioBuffer.remove(0, frameBytes);
 
-        // Apply gain only to the playback-monitor track. Saturate to signed
-        // 16-bit PCM so boosting cannot wrap samples or corrupt the stream.
         const qreal gain = m_rtcScreenShareAudioGain;
         if (!qFuzzyCompare(gain, 1.0)) {
             for (qint16 &sample : samples) {
                 const qreal amplified = std::round(static_cast<qreal>(sample) * gain);
-                sample = static_cast<qint16>(
-                    qBound<qreal>(-32768.0, amplified, 32767.0)
-                );
+                sample = static_cast<qint16>(qBound<qreal>(-32768.0, amplified, 32767.0));
             }
         }
 
@@ -3817,26 +3807,21 @@ void StorageWorker::captureRtcScreenShareAudio()
         const QByteArray roomBytes = m_rtcScreenShareAudioRoomId.toUtf8();
         char *error = nullptr;
         const int32_t result = astro_matrix_push_rtc_screenshare_audio_frame(
-            m_matrixClient,
-            roomBytes.constData(),
+            m_matrixClient, roomBytes.constData(),
             reinterpret_cast<const int16_t *>(samples.constData()),
-            static_cast<uint64_t>(samples.size()),
-            &error
+            static_cast<uint64_t>(samples.size()), &error
         );
-
         if (error || result < 0) {
-            const QString message = error
-                ? QString::fromUtf8(error)
+            const QString message = error ? QString::fromUtf8(error)
                 : QStringLiteral("LiveKit rejected a screen-share audio frame");
-            if (error)
-                astro_string_free(error);
+            if (error) astro_string_free(error);
             qWarning() << "ASTRO_SCREEN_SHARE_AUDIO: capture stopped:" << message;
-            if (m_rtcScreenShareAudioInput) {
-                m_rtcScreenShareAudioInput->stop();
-                m_rtcScreenShareAudioInput->deleteLater();
-                m_rtcScreenShareAudioInput = nullptr;
+            if (m_rtcScreenShareAudioTimer) {
+                m_rtcScreenShareAudioTimer->stop();
+                m_rtcScreenShareAudioTimer->deleteLater();
+                m_rtcScreenShareAudioTimer = nullptr;
             }
-            m_rtcScreenShareAudioDevice = nullptr;
+            m_rtcScreenShareAudioCapture.reset();
             m_rtcScreenShareAudioBuffer.clear();
             m_rtcScreenShareAudioRoomId.clear();
             return;
@@ -3844,31 +3829,24 @@ void StorageWorker::captureRtcScreenShareAudio()
         ++m_rtcScreenShareAudioDiagnosticFrames;
     }
 
-    if (m_rtcScreenShareAudioDiagnosticsTimer.isValid() &&
-        m_rtcScreenShareAudioDiagnosticsTimer.elapsed() >= 1000) {
+    if (m_rtcScreenShareAudioDiagnosticsTimer.isValid() && m_rtcScreenShareAudioDiagnosticsTimer.elapsed() >= 1000) {
         const double rms = m_rtcScreenShareAudioDiagnosticSamples > 0
-            ? std::sqrt(static_cast<double>(
-                m_rtcScreenShareAudioDiagnosticSquares /
-                m_rtcScreenShareAudioDiagnosticSamples))
+            ? std::sqrt(static_cast<double>(m_rtcScreenShareAudioDiagnosticSquares / m_rtcScreenShareAudioDiagnosticSamples))
             : 0.0;
-        qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: capture stats"
+        qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: selective capture stats"
                 << "inputBytes:" << m_rtcScreenShareAudioDiagnosticBytes
                 << "submittedFrames:" << m_rtcScreenShareAudioDiagnosticFrames
                 << "rms:" << rms
                 << "bufferedBytes:" << m_rtcScreenShareAudioBuffer.size()
-                << "inputState:" << (m_rtcScreenShareAudioInput
-                    ? static_cast<int>(m_rtcScreenShareAudioInput->state()) : -1)
-                << "inputError:" << (m_rtcScreenShareAudioInput
-                    ? static_cast<int>(m_rtcScreenShareAudioInput->error()) : -1);
+                << "monitoredStreams:" << m_rtcScreenShareAudioCapture->monitoredStreamCount();
         m_rtcScreenShareAudioDiagnosticBytes = 0;
         m_rtcScreenShareAudioDiagnosticFrames = 0;
         m_rtcScreenShareAudioDiagnosticSquares = 0.0L;
         m_rtcScreenShareAudioDiagnosticSamples = 0;
         m_rtcScreenShareAudioDiagnosticsTimer.restart();
     }
+#endif
 }
-
-
 
 void StorageWorker::setApplicationActive(bool active)
 {
@@ -3977,12 +3955,14 @@ void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId, bool
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: invalidated capture generation"
             << "generation:" << m_rtcScreenShareGeneration;
 
-    if (m_rtcScreenShareAudioInput) {
-        m_rtcScreenShareAudioInput->stop();
-        m_rtcScreenShareAudioInput->deleteLater();
-        m_rtcScreenShareAudioInput = nullptr;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    if (m_rtcScreenShareAudioTimer) {
+        m_rtcScreenShareAudioTimer->stop();
+        m_rtcScreenShareAudioTimer->deleteLater();
+        m_rtcScreenShareAudioTimer = nullptr;
     }
-    m_rtcScreenShareAudioDevice = nullptr;
+    m_rtcScreenShareAudioCapture.reset();
+#endif
     m_rtcScreenShareAudioBuffer.clear();
     m_rtcScreenShareAudioRoomId.clear();
 
@@ -4038,8 +4018,13 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
 
     if ((m_rtcScreenShareTimer &&
          m_rtcScreenShareRoomId == roomId) ||
-        (m_rtcScreenShareAudioInput &&
-         m_rtcScreenShareAudioRoomId == roomId)) {
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+        (m_rtcScreenShareAudioCapture &&
+         m_rtcScreenShareAudioRoomId == roomId)
+#else
+        false
+#endif
+        ) {
         stopRtcScreenShareCapture();
     }
     stopRtcCamera();
@@ -4125,7 +4110,7 @@ void StorageWorker::setRtcScreenShareAudioGain(qreal gain)
 {
     if (!std::isfinite(gain))
         return;
-    m_rtcScreenShareAudioGain = qBound<qreal>(1.0, gain, 3.0);
+    m_rtcScreenShareAudioGain = qBound<qreal>(0.0, gain, 3.0);
     qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: outgoing gain updated"
             << m_rtcScreenShareAudioGain;
 }

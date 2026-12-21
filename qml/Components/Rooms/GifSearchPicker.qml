@@ -6,64 +6,94 @@ import "GifSearchSynonyms.js" as GifSearchSynonyms
 
 Rectangle {
     id: picker
-    property var themeManager
-    property var mediaPreferences
-    // Do not decode GIFs or create MediaHub players while the app is inactive.
+    // Boolean state
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
-    property int requestedSourceCount: 0
-    property string searchText: ""
-    property string currentSearchQuery: ""
-    property string errorText: ""
-    property bool loading: false
-    property int requestSerial: 0
-    property int pendingSourceRequests: 0
-    property int fediversePendingRequests: 0
-    property int fediverseTotalRequests: 0
-    property int fediverseFailedRequests: 0
-    property var fediverseNextCursors: ({})
     property bool fediversePaginationActive: false
-    property int iaNextPage: 0
-    property bool iaPaginationActive: false
-    property int gifCitiesNextOffset: 0
     property bool gifCitiesPaginationActive: false
-    property var fediverseCooldownUntil: ({})
-    property int iaPendingMetadata: 0
-    property var iaMetadataQueue: []
-    property int iaMetadataInFlight: 0
-    property int iaMetadataMaxConcurrent: 2
-    property var activeXhrs: []
-    // Remember failed media URLs for this picker lifetime to avoid repeat requests.
-    property var failedPreviewUrls: ({})
-    property var wikimediaResolvingUrls: ({})
-    property var failedSources: []
-    property var selectedMedia: null
-    // Pause animated frame updates before handling viewer actions.
-    property bool viewerAnimationPaused: false
-    property bool videoPlaybackConfirmed: false
-    property string videoPlaybackError: ""
-    signal gifSelected(string url, string title, string attribution, string mediaKind)
-    signal dismissed()
-    property bool showingRecent: false
+    property bool iaPaginationActive: false
+    property bool loading: false
+    property bool loadingMoreResults: false
+    property bool popularLoading: false
+    property bool rankingAdditionalBatchActive: false
     property bool showingFavourites: false
     property bool showingPopular: true
-    property bool popularLoading: false
-    property int popularPendingRequests: 0
-    property var popularCandidates: []
-    property int resultPageSize: 60
-    property int visibleResultLimit: 60
-    // Keep each pagination round as a separate ranked batch so later pages
-    // cannot reorder results that the user has already seen.
-    property bool rankingAdditionalBatchActive: false
-    property int rankingAdditionalBatchStart: 0
-    property string openverseNextUrl: ""
-    property bool loadingMoreResults: false
+    property bool showingRecent: false
+    property bool videoPlaybackConfirmed: false
+    property bool viewerAnimationPaused: false
+
+    // Integer counters and limits
+    property int fediverseFailedRequests: 0
+    property int fediversePendingRequests: 0
+    property int fediverseTotalRequests: 0
+    property int gifCitiesNextOffset: 0
+    property int iaMetadataInFlight: 0
+    property int iaMetadataMaxConcurrent: 2
+    property int iaNextPage: 0
+    property int iaPendingMetadata: 0
     property int paginationPendingProviders: 0
-    // One shared window drives all delegates; computing it separately in every
-    // delegate caused needless binding churn while GridView.contentY changed.
+    property int pendingSourceRequests: 0
+    property int popularPendingRequests: 0
     property int previewWindowStart: Math.max(0,
         Math.floor(gifGrid.contentY / Math.max(1, gifGrid.cellHeight)) * 2 - 2)
+    property int rankingAdditionalBatchStart: 0
+    property int requestSerial: 0
+    property int requestedSourceCount: 0
+    property int resultPageSize: 60
+    property int visibleResultLimit: 60
 
+    // String state
+    property string currentSearchQuery: ""
+    property string errorText: ""
+    property string openverseNextUrl: ""
+    property string searchText: ""
+    property string videoPlaybackError: ""
+
+    // Object and collection references
+    property var activeXhrs: []
+    property var failedPreviewUrls: ({})
+    property var failedSources: []
+
+    readonly property var explicitNsfwTerms: [
+        "nsfw", "not safe for work", "porn", "porno", "pornography",
+        "pornographic", "hentai", "rule 34", "rule34", "xxx", "x rated",
+        "x-rated", "adult content", "adult video", "adult videos",
+        "adult entertainment", "adult film", "adult films", "adult material",
+        "explicit content", "sexually explicit", "sexual content",
+        "sexual activity", "sexual acts", "sex scene", "sex scenes",
+        "sex tape", "sex video", "sex videos", "onlyfans", "pornhub",
+        "xvideos", "xnxx", "redtube", "brazzers", "camgirl", "camsite",
+        "webcam sex", "phone sex", "cybersex", "masturbation",
+        "masturbate", "masturbating", "masturbated", "cumshot", "cum shots",
+        "blowjob", "blow job", "handjob", "hand job", "anal sex",
+        "gangbang", "gang bang", "threesome", "threeway", "orgy",
+        "orgies", "bukkake", "deep throat", "deepthroat", "fisting",
+        "fist fucking", "cunnilingus", "fellatio", "ejaculation",
+        "ejaculating", "semen", "genital exposure", "genitalia exposed",
+        "upskirt", "underage sexual", "child sexual abuse",
+        "child pornography", "bestiality", "zoophilia"
+    ]
+    readonly property var contextualNsfwTerms: [
+        "nude", "nudes", "nudity", "naked", "topless", "erotic",
+        "erotica", "erotism", "fetish", "fetishes", "bdsm", "bondage",
+        "dominatrix", "lingerie", "stripper", "stripping", "striptease",
+        "voyeur", "voyeurism", "penis", "vagina", "vulva", "genitals",
+        "genital", "nipples", "nipple", "breasts", "breast", "areola",
+        "buttocks", "anus", "anal", "sex", "pubic", "pubes", "sexualised",
+        "sexualized", "shemale", "futanari", "incest", "prostitute",
+        "prostitution", "escort service"
+    ]
+    property var fediverseCooldownUntil: ({})
+    property var fediverseNextCursors: ({})
+    property var iaMetadataQueue: []
+    property var mediaPreferences
+    property var popularCandidates: []
+    property var selectedMedia: null
+    property var themeManager
+    property var wikimediaResolvingUrls: ({})
+
+    signal gifSelected(string url, string title, string attribution, string mediaKind)
+    signal dismissed()
     // The media viewer writes favourites while this picker is hidden. Reload
     // the shared Settings value whenever the picker returns to the foreground.
     onVisibleChanged: {
@@ -1712,35 +1742,7 @@ Rectangle {
     // useful source of candidates, but also contains profanity, slurs and
     // ambiguous words; those are intentionally excluded from this filter.
     // Match normalised whole words/phrases, never arbitrary substrings.
-    readonly property var explicitNsfwTerms: [
-        "nsfw", "not safe for work", "porn", "porno", "pornography",
-        "pornographic", "hentai", "rule 34", "rule34", "xxx", "x rated",
-        "x-rated", "adult content", "adult video", "adult videos",
-        "adult entertainment", "adult film", "adult films", "adult material",
-        "explicit content", "sexually explicit", "sexual content",
-        "sexual activity", "sexual acts", "sex scene", "sex scenes",
-        "sex tape", "sex video", "sex videos", "onlyfans", "pornhub",
-        "xvideos", "xnxx", "redtube", "brazzers", "camgirl", "camsite",
-        "webcam sex", "phone sex", "cybersex", "masturbation",
-        "masturbate", "masturbating", "masturbated", "cumshot", "cum shots",
-        "blowjob", "blow job", "handjob", "hand job", "anal sex",
-        "gangbang", "gang bang", "threesome", "threeway", "orgy",
-        "orgies", "bukkake", "deep throat", "deepthroat", "fisting",
-        "fist fucking", "cunnilingus", "fellatio", "ejaculation",
-        "ejaculating", "semen", "genital exposure", "genitalia exposed",
-        "upskirt", "underage sexual", "child sexual abuse",
-        "child pornography", "bestiality", "zoophilia"
-    ]
-    readonly property var contextualNsfwTerms: [
-        "nude", "nudes", "nudity", "naked", "topless", "erotic",
-        "erotica", "erotism", "fetish", "fetishes", "bdsm", "bondage",
-        "dominatrix", "lingerie", "stripper", "stripping", "striptease",
-        "voyeur", "voyeurism", "penis", "vagina", "vulva", "genitals",
-        "genital", "nipples", "nipple", "breasts", "breast", "areola",
-        "buttocks", "anus", "anal", "sex", "pubic", "pubes", "sexualised",
-        "sexualized", "shemale", "futanari", "incest", "prostitute",
-        "prostitution", "escort service"
-    ]
+
 
     function metadataContainsTerm(text, term) {
         var haystack = " " + normaliseSearchText(text) + " "

@@ -5,24 +5,26 @@ import "emoji-data.js" as EmojiData
 
 Rectangle {
     id: picker
-
-    property var themeManager
-
-    signal reactionSelected(string reactionKey)
-    signal dismissed()
-
     property string pickerTitle: "React to message"
     property string searchText: ""
     property string selectedCategory: "all"
-
-    // Shared across the reaction and composer pickers, and persisted between
-    // app launches. Re-selecting an emoji moves it to the front.
-    Settings {
-        id: emojiPickerSettings
-        category: "AstroEmojiPicker"
-        property string recentEmojisJson: "[]"
-    }
-
+    property var categories: [
+        { key: "recent", icon: "🕘", label: "Recent" },
+        { key: "all", icon: "✨", label: "All" },
+        { key: "faces", icon: "😀", label: "Faces" },
+        { key: "people", icon: "🧑", label: "People" },
+        { key: "hands", icon: "👋", label: "Hands" },
+        { key: "hearts", icon: "❤️", label: "Hearts" },
+        { key: "animals", icon: "🐱", label: "Animals" },
+        { key: "nature", icon: "🌿", label: "Nature" },
+        { key: "food", icon: "🍕", label: "Food" },
+        { key: "travel", icon: "🚀", label: "Travel" },
+        { key: "activities", icon: "⚽", label: "Activities" },
+        { key: "objects", icon: "💡", label: "Objects" },
+        { key: "symbols", icon: "🔣", label: "Symbols" },
+        { key: "flags", icon: "🏳️", label: "Flags" }
+    ]
+    property var emojiList: EmojiData.emojiList
     readonly property var recentEmojiList: {
         try {
             var values = JSON.parse(emojiPickerSettings.recentEmojisJson || "[]")
@@ -30,6 +32,21 @@ Rectangle {
         } catch (error) {
             return []
         }
+    }
+    property var themeManager
+
+
+    // String state
+    // Object references
+    signal reactionSelected(string reactionKey)
+    signal dismissed()
+
+    // Shared across the reaction and composer pickers, and persisted between
+    // app launches. Re-selecting an emoji moves it to the front.
+    Settings {
+        id: emojiPickerSettings
+        category: "AstroEmojiPicker"
+        property string recentEmojisJson: "[]"
     }
 
     function recordRecentEmoji(emoji) {
@@ -57,25 +74,6 @@ Rectangle {
     border.width: 1
     border.color: (picker.themeManager ? picker.themeManager.values["emoji.panel_border"] : "#587184")
     clip: true
-
-    property var categories: [
-        { key: "recent", icon: "🕘", label: "Recent" },
-        { key: "all", icon: "✨", label: "All" },
-        { key: "faces", icon: "😀", label: "Faces" },
-        { key: "people", icon: "🧑", label: "People" },
-        { key: "hands", icon: "👋", label: "Hands" },
-        { key: "hearts", icon: "❤️", label: "Hearts" },
-        { key: "animals", icon: "🐱", label: "Animals" },
-        { key: "nature", icon: "🌿", label: "Nature" },
-        { key: "food", icon: "🍕", label: "Food" },
-        { key: "travel", icon: "🚀", label: "Travel" },
-        { key: "activities", icon: "⚽", label: "Activities" },
-        { key: "objects", icon: "💡", label: "Objects" },
-        { key: "symbols", icon: "🔣", label: "Symbols" },
-        { key: "flags", icon: "🏳️", label: "Flags" }
-    ]
-
-    property var emojiList: EmojiData.emojiList
 
     // Use a real Qt ListModel for the GridView. Qt 5.12's handling of
     // JavaScript object arrays as visual models is inconsistent across

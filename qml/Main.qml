@@ -1,8 +1,8 @@
 
 import QtQuick 2.7
-import QtMultimedia 5.12
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
+import QtMultimedia 5.0
 import Astro.Backend 1.0
 import "Components"
 import "Settings"
@@ -18,6 +18,66 @@ MainView {
     // =========================================================
     // Application properties
     // =========================================================
+
+    // Boolean state
+    property bool applicationWasBackgrounded: false
+    readonly property bool applicationActive:
+        Qt.application.state === Qt.ApplicationActive
+    property bool existingStorage: astroBackend.hasExistingStorage()
+    property bool incomingCall: false
+    property bool matrixAuthenticated: false
+    property bool matrixRestoring: false
+    property bool matrixRoomsReady: false
+    property bool pendingEncryptedActivitySync: false
+    property bool pendingIncomingCallPush: false
+    property bool showingCallPage: false
+    property bool showingSettings: false
+    readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
+        (chatPage && chatPage.initialRoomPopulationComplete)
+    property bool startupRoutingDecided: false
+    property bool startupUnlockPending: false
+
+    // Timestamp values
+    property double lastEncryptedActivitySyncAt: 0
+    property double lastNotificationUrlAt: 0
+    property double pendingIncomingCallExpiry: 0
+
+    // Real-valued state
+    property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
+    property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
+
+    // String state
+    property string callRoomId: ""
+    property string callRoomName: ""
+    property string lastNotificationUrl: ""
+    property string pendingIncomingCallAvatarRequestKey: ""
+    property string pendingIncomingCallIntent: "unknown"
+    property string pendingIncomingCallNotificationRoomId: ""
+    property string pendingIncomingCallNotificationTag: ""
+    property string activeIncomingCallNotificationTag: ""
+    property string pendingIncomingCallSender: ""
+    property string pendingNotificationCallAction: ""
+    property string pendingNotificationCallActionEventId: ""
+    property string pendingNotificationCallActionRoomId: ""
+    property string pendingNotificationCallTag: ""
+    property string pendingNotificationEventId: ""
+    property string pendingNotificationRoomId: ""
+    property string sideBannerDensity: loginAnimationPreferences.sideBannerDensity
+    property string sideBannerDisplay:
+        loginAnimationPreferences.sideBannerDisplay === "theme"
+            ? (astroThemeManager.values["side_banners.display"] || "none")
+            : loginAnimationPreferences.sideBannerDisplay
+    property string sideBannerStyle:
+        loginAnimationPreferences.sideBannerStyle === "theme"
+            ? (astroThemeManager.themeId === "gothic" ? "gothic"
+               : astroThemeManager.themeId === "romana" ? "botanical"
+               : astroThemeManager.themeId === "christmas" ? "deco" : "minimal")
+            : loginAnimationPreferences.sideBannerStyle
+    property string storageResult:
+        "Enter your storage passphrase to continue."
+
+    // Object and collection references
+    property var pendingLiveIncomingCalls: []
 
     ThemeManager {
         id: astroThemeManager
@@ -44,51 +104,6 @@ MainView {
             "navigation:", astroThemeManager.values["navigation.background"],
             "header:", astroThemeManager.values["header.background"])
     }
-    property string storageResult:
-        "Enter your storage passphrase to continue."
-
-    property bool existingStorage: astroBackend.hasExistingStorage()
-    // Keep the login page unloaded while a passwordless startup unlock is
-    // actually in progress. It is loaded immediately if the attempt cannot
-    // start or if storage/session restoration fails.
-    property bool startupUnlockPending: false
-    property bool startupRoutingDecided: false
-    property bool matrixAuthenticated: false
-    property bool matrixRestoring: false
-    property bool applicationWasBackgrounded: false
-    readonly property bool applicationActive:
-        Qt.application.state === Qt.ApplicationActive
-    property bool matrixRoomsReady: false
-    // Decorative effects stay paused until cached/network room population settles.
-    readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
-        (chatPage && chatPage.initialRoomPopulationComplete)
-    property bool showingSettings: false
-    property bool showingCallPage: false
-    property bool incomingCall: false
-    property string callRoomId: ""
-    property string callRoomName: ""
-    property string pendingNotificationRoomId: ""
-    property string pendingNotificationEventId: ""
-    property string lastNotificationUrl: ""
-    property double lastNotificationUrlAt: 0
-    property bool pendingIncomingCallPush: false
-    property string pendingIncomingCallSender: ""
-    property string pendingIncomingCallIntent: "unknown"
-    property double pendingIncomingCallExpiry: 0
-    property string sideBannerDisplay:
-        loginAnimationPreferences.sideBannerDisplay === "theme"
-            ? (astroThemeManager.values["side_banners.display"] || "none")
-            : loginAnimationPreferences.sideBannerDisplay
-    property string sideBannerStyle:
-        loginAnimationPreferences.sideBannerStyle === "theme"
-            ? (astroThemeManager.themeId === "gothic" ? "gothic"
-               : astroThemeManager.themeId === "romana" ? "botanical"
-               : astroThemeManager.themeId === "christmas" ? "deco" : "minimal")
-            : loginAnimationPreferences.sideBannerStyle
-    property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
-    property real sideBannerOpacity: loginAnimationPreferences.sideBannerOpacity
-    property string sideBannerDensity: loginAnimationPreferences.sideBannerDensity
-
     function maybeShowChristmasThemePrompt() {
         var year = new Date().getFullYear()
         if (new Date().getMonth() !== 11 || loginAnimationPreferences.christmasThemePromptYear >= year) return
@@ -135,6 +150,7 @@ MainView {
                 }
 
                 root.applicationWasBackgrounded = false
+                Qt.callLater(root.showPendingLiveIncomingCalls)
             } else {
                 if (root.matrixAuthenticated)
                     root.applicationWasBackgrounded = true
@@ -145,14 +161,20 @@ MainView {
     Settings {
         id: loginAnimationPreferences
         category: "Appearance"
+        // Boolean state
         property bool loginAnimationsEnabled: true
+
+        // Integer state
         property int christmasThemePromptYear: 0
-        // "theme" follows the active theme; explicit selections persist.
-        property string sideBannerDisplay: "theme"
-        property string sideBannerStyle: "theme"
-        property string sideBannerDensity: "normal"
+
+        // Real-valued state
         property real sideBannerOpacity: 0.82
         property real sideBannerWidth: 2.4
+
+        // String state: "theme" follows the active theme; explicit selections persist.
+        property string sideBannerDensity: "normal"
+        property string sideBannerDisplay: "theme"
+        property string sideBannerStyle: "theme"
     }
 
     Settings {
@@ -162,22 +184,28 @@ MainView {
     }
 
     Settings {
+        id: chatPreferences
+        category: "Chats & Rooms"
+        property bool sendReadReceiptsEnabled: true
+        property bool typingIndicatorsEnabled: true
+        property bool groupConsecutiveMessages: true
+        property string messageAvatarDisplayMode: "default"
+    }
+
+    Settings {
         id: mediaPreferences
         category: "Media"
+        // Boolean preferences
         property bool gifSupportEnabled: true
+        property bool linkPreviewsEnabled: true
         property bool gifWikimediaEnabled: true
         property bool gifOpenverseEnabled: true
         property bool gifCitiesEnabled: true
         property bool gifFediverseEnabled: true
         property bool gifPixelfedEnabled: true
-        // JSON array of additional public Mastodon-compatible domains.
-        property string gifFediverseCustomInstancesJson: "[]"
-        // JSON arrays of additional public Lemmy and PieFed domains.
-        property string gifLemmyCustomInstancesJson: "[]"
-        property string gifPieFedCustomInstancesJson: "[]"
-        property bool gifFediverseNsfwEnabled: false
         // Specialist Threadiverse community searches are enabled by default
         // to preserve the current broad reaction/meme GIF discovery behaviour.
+        property bool gifFediverseNsfwEnabled: false
         property bool gifFediverseReactionGifsEnabled: true
         property bool gifFediverseGifsEnabled: true
         property bool gifFediverseMemesEnabled: true
@@ -195,6 +223,13 @@ MainView {
         property bool gifFediverseTenforwardEnabled: true
         property bool gifFediverseGreentextEnabled: true
         property bool gifFediverseCommunityOptionsExpanded: false
+
+        // String preferences
+        // JSON array of additional public Mastodon-compatible domains.
+        property string gifFediverseCustomInstancesJson: "[]"
+        // JSON arrays of additional public Lemmy and PieFed domains.
+        property string gifLemmyCustomInstancesJson: "[]"
+        property string gifPieFedCustomInstancesJson: "[]"
     }
 
     Settings {
@@ -211,14 +246,43 @@ MainView {
     Settings {
         id: notificationPreferences
         category: "Notifications"
-        property string privacyLevel: "sender_room"
-        property bool pushNotificationsEnabled: true
+        // Boolean preferences
         property bool bannerNotificationsEnabled: true
+        property bool pushNotificationsEnabled: true
+        property bool showCallerNameInCallNotifications: true
+
+        // String preferences
+        property string privacyLevel: "sender_room"
 
         onBannerNotificationsEnabledChanged: {
             if (!bannerNotificationsEnabled && notificationBanner)
                 notificationBanner.clearNotifications()
         }
+    }
+
+    function requestEncryptedActivitySync() {
+        if (!pendingEncryptedActivitySync)
+            return
+
+        if (!matrixAuthenticated)
+            return
+
+        // Multiple encrypted events can produce a burst of generic pushes.
+        // A single sync restart is enough to catch up with all of them.
+        var now = Date.now()
+        if (lastEncryptedActivitySyncAt > 0
+            && now - lastEncryptedActivitySyncAt < 15000)
+            return
+
+        pendingEncryptedActivitySync = false
+        lastEncryptedActivitySyncAt = now
+        console.info("ASTRO PUSH: requesting Matrix sync to decrypt encrypted activity")
+        astroBackend.resumeMatrixSync()
+    }
+
+    onMatrixAuthenticatedChanged: {
+        if (matrixAuthenticated && pendingEncryptedActivitySync)
+            Qt.callLater(root.requestEncryptedActivitySync)
     }
 
     function handlePushNotification(payload) {
@@ -242,46 +306,47 @@ MainView {
 
                 if (callExpiry > 0 && callExpiry <= Date.now()) {
                     notificationPushClient.clearPersistent([
-                        data.tag || ("astro-call-" + callEventId)
+                        "astro-call-" + callEventId
                     ])
                     return
                 }
 
-                if (Qt.application.state === Qt.ApplicationActive) {
-                    if (root.matrixAuthenticated && root.matrixRoomsReady) {
-                        incomingCallBanner.showIncomingCall(
-                            data.sender || "Someone",
-                            callRoomId,
-                            callEventId,
-                            data.call_intent || "unknown",
-                            callExpiry
-                        )
-                        notificationPushClient.clearPersistent([
-                            data.tag || ("astro-call-" + callEventId)
-                        ])
-                    } else {
-                        pendingNotificationRoomId = callRoomId
-                        pendingNotificationEventId = callEventId
-                        pendingIncomingCallPush = true
-                        pendingIncomingCallSender = data.sender || "Someone"
-                        pendingIncomingCallIntent = data.call_intent || "unknown"
-                        pendingIncomingCallExpiry = callExpiry
-                        root.openPendingNotificationIfReady()
-                    }
-                }
+                // Preserve the persistent notification tag so the matching
+                // in-app call banner can clear the correct card when handled.
+                root.pendingIncomingCallNotificationTag = notification.tag || envelope.tag || ""
+                root.pendingIncomingCallNotificationRoomId = callRoomId
+
+                // A push is an untrusted wake-up hint, never proof of a call.
+                // Only the authenticated Matrix sync handler may create the
+                // actionable incoming-call banner after validating the ring.
+                root.pendingEncryptedActivitySync = true
+                root.requestEncryptedActivitySync()
                 return
             }
 
-            if (!notificationPreferences.bannerNotificationsEnabled)
-                return
+            if (data.kind === "rtc_membership") {
+                // Keep the stable membership notification tag for the
+                // in-app banner; the membership event ID may differ from the
+                // eventual ring event ID, so correlate by room.
+                root.pendingIncomingCallNotificationTag = notification.tag || envelope.tag || ""
+                root.pendingIncomingCallNotificationRoomId =
+                    data.room_id || envelope.room_id || ""
 
-            notificationBanner.showNotification(
-                card.summary || data.sender || "New message",
-                card.body || data.body || "You have a new message",
-                data.room_id || envelope.room_id || "",
-                data.event_id || envelope.event_id || "",
-                data.room_name || envelope.room_name || ""
-            )
+                // MatrixRTC membership is only a wake-up hint. Let the Rust
+                // sync handler validate the live state and resolve the caller.
+                root.pendingEncryptedActivitySync = true
+                root.requestEncryptedActivitySync()
+                return
+            }
+
+            // Push payloads are wake-up hints only. They may contain ciphertext,
+            // stale previews, or data that has not passed authenticated Matrix
+            // decryption. Never create an in-app banner from the push itself.
+            // The backend notification signal is emitted only after sync has
+            // authenticated and decrypted the event.
+            root.pendingEncryptedActivitySync = true
+            root.requestEncryptedActivitySync()
+            return
         } catch (error) {
             console.warn(
                 "ASTRO: Could not parse push notification:",
@@ -339,12 +404,24 @@ MainView {
 
         pendingNotificationRoomId = values.room_id
         pendingNotificationEventId = values.event_id || ""
+        if (values.kind === "call") {
+            root.pendingIncomingCallNotificationTag = values.notification_tag || ""
+            root.pendingIncomingCallNotificationRoomId = values.room_id
+        }
+
+        if (values.kind === "call"
+            && (values.call_action === "accept" || values.call_action === "decline")) {
+            root.pendingNotificationCallAction = values.call_action
+            root.pendingNotificationCallActionRoomId = values.room_id
+            root.pendingNotificationCallActionEventId = values.event_id || ""
+            root.pendingNotificationCallTag = values.notification_tag || ""
+        }
 
         if (values.kind === "call") {
-            pendingIncomingCallPush = true
-            pendingIncomingCallSender = values.sender || "Someone"
-            pendingIncomingCallIntent = values.call_intent || "unknown"
-            pendingIncomingCallExpiry = Number(values.expires_at_ms) || 0
+            // Notification URLs are also untrusted. Open the room if possible,
+            // but wait for Matrix sync/decryption to authenticate the ring.
+            root.pendingEncryptedActivitySync = true
+            root.requestEncryptedActivitySync()
         }
 
         root.openPendingNotificationIfReady()
@@ -357,10 +434,232 @@ MainView {
             root.handleNotificationUrl(args[i])
     }
 
+    function requestIncomingCallAvatar(call) {
+        if (!call || !call.event_id)
+            return
+
+        // The banner is populated before this asynchronous request starts.
+        // Only request an avatar for the currently displayed call, and avoid
+        // issuing the same request again if duplicate ring events arrive.
+        var eventId = String(call.event_id)
+        if (incomingCallBanner.eventId !== eventId)
+            return
+
+        var requestKey = "incoming-call:" + eventId
+        if (root.pendingIncomingCallAvatarRequestKey === requestKey)
+            return
+
+        // Keep an already loaded avatar when duplicate ring events arrive.
+        // A failed request clears the pending key, allowing a later duplicate
+        // event to make one fresh attempt.
+        if (incomingCallBanner.avatarUrl !== "")
+            return
+
+        if (!astroBackend) {
+            console.warn("ASTRO_CALL_AVATAR: backend unavailable")
+            return
+        }
+
+        var avatarUri = String(call.avatar_url || "")
+        if (!avatarUri) {
+            console.info(
+                "ASTRO_CALL_AVATAR: caller has no avatar URI",
+                "eventId:", eventId
+            )
+            return
+        }
+
+        root.pendingIncomingCallAvatarRequestKey = requestKey
+        console.info(
+            "ASTRO_CALL_AVATAR: requesting incoming caller avatar",
+            "eventId:", eventId
+        )
+        astroBackend.requestSenderAvatar(requestKey, avatarUri)
+    }
+
+    function removePendingLiveIncomingCall(roomId, eventId) {
+        var remaining = []
+        var pending = root.pendingLiveIncomingCalls || []
+        for (var i = 0; i < pending.length; i++) {
+            var call = pending[i]
+            if (!call || call.room_id !== roomId || call.event_id !== eventId)
+                remaining.push(call)
+        }
+        root.pendingLiveIncomingCalls = remaining
+    }
+
+    function showPendingLiveIncomingCalls() {
+        if (Qt.application.state !== Qt.ApplicationActive
+            || !root.matrixAuthenticated
+            || !root.matrixRoomsReady)
+            return
+
+        var pending = root.pendingLiveIncomingCalls || []
+        var waitingForMembershipSnapshot = []
+
+        for (var i = 0; i < pending.length; i++) {
+            var call = pending[i]
+            if (!call || !call.room_id || !call.event_id)
+                continue
+
+            if (call.expires_at_ms > 0 && call.expires_at_ms <= Date.now()) {
+                if (root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                    if (root.pendingIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.pendingIncomingCallNotificationTag
+                        ])
+                    root.pendingIncomingCallNotificationTag = ""
+                    root.pendingIncomingCallNotificationRoomId = ""
+                }
+                continue
+            }
+
+            // The ring can remain within its advertised lifetime after the
+            // caller has already ended the call. Wait for the current
+            // MatrixRTC snapshot, then require the caller's live membership.
+            var baselineReady = chatPage.rtcMembershipBaselineRooms[call.room_id] === true
+            if (!baselineReady) {
+                waitingForMembershipSnapshot.push(call)
+                continue
+            }
+
+            var memberships = chatPage.rtcMembershipsByRoom[call.room_id] || []
+            var callerStillPresent = false
+            for (var memberIndex = 0; memberIndex < memberships.length; memberIndex++) {
+                if (memberships[memberIndex].sender === call.sender) {
+                    callerStillPresent = true
+                    break
+                }
+            }
+
+            if (!callerStillPresent) {
+                if (root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                    if (root.pendingIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.pendingIncomingCallNotificationTag
+                        ])
+                    root.pendingIncomingCallNotificationTag = ""
+                    root.pendingIncomingCallNotificationRoomId = ""
+                }
+                notificationPushClient.clearPersistent([
+                    "astro-call-" + call.event_id
+                ])
+                if (incomingCallBanner.roomId === call.room_id
+                    && incomingCallBanner.eventId === call.event_id) {
+                    incomingCallAlert.alertRequested = false
+                    incomingCallAlert.stop()
+                    incomingCallBanner.clear()
+                    if (root.activeIncomingCallNotificationTag)
+                        notificationPushClient.clearPersistent([
+                            root.activeIncomingCallNotificationTag
+                        ])
+                    root.activeIncomingCallNotificationTag = ""
+                }
+                if (root.pendingNotificationCallActionRoomId === call.room_id
+                    && root.pendingNotificationCallActionEventId === call.event_id) {
+                    root.pendingNotificationCallAction = ""
+                    root.pendingNotificationCallActionRoomId = ""
+                    root.pendingNotificationCallActionEventId = ""
+                    root.pendingNotificationCallTag = ""
+                    root.pendingNotificationRoomId = ""
+                    root.pendingNotificationEventId = ""
+                }
+                continue
+            }
+
+            // Require the caller to remain present across a short
+            // confirmation window before showing UI or playing audio. The
+            // first membership snapshot after startup can briefly contain
+            // stale state while Matrix finishes reconciling the room.
+            var confirmedSince = Number(call.membership_confirmed_since_ms || 0)
+            if (!confirmedSince) {
+                call.membership_confirmed_since_ms = Date.now()
+                waitingForMembershipSnapshot.push(call)
+                root.incomingCallMembershipConfirmationTimer.restart()
+                continue
+            }
+            if (Date.now() - confirmedSince < 750) {
+                waitingForMembershipSnapshot.push(call)
+                root.incomingCallMembershipConfirmationTimer.restart()
+                continue
+            }
+
+            // Keep tracking the live ring after displaying its banner.
+            // Later membership updates must be able to clear the banner when
+            // the caller hangs up from another Matrix client.
+            waitingForMembershipSnapshot.push(call)
+
+            // A push and the live sync handler can report the same ring.
+            // Avoid covering an already active call with a duplicate banner.
+            if (root.showingCallPage && root.callRoomId === call.room_id) {
+                notificationPushClient.clearPersistent([
+                    "astro-call-" + call.event_id
+                ])
+                continue
+            }
+
+            if (root.pendingNotificationCallAction
+                && root.pendingNotificationCallActionRoomId === call.room_id
+                && root.pendingNotificationCallActionEventId === call.event_id) {
+                var requestedAction = root.pendingNotificationCallAction
+                var notificationTag = root.pendingNotificationCallTag
+                root.pendingNotificationCallAction = ""
+                root.pendingNotificationCallActionRoomId = ""
+                root.pendingNotificationCallActionEventId = ""
+                root.pendingNotificationCallTag = ""
+                root.pendingNotificationRoomId = ""
+                root.pendingNotificationEventId = ""
+                incomingCallBanner.clear()
+                if (notificationTag)
+                    notificationPushClient.clearPersistent([notificationTag])
+                if (requestedAction === "accept")
+                    incomingCallBanner.acceptRequested(call.room_id, call.event_id)
+                else
+                    incomingCallBanner.declineRequested(call.room_id, call.event_id)
+                continue
+            }
+
+            if (root.pendingIncomingCallNotificationTag
+                && root.pendingIncomingCallNotificationRoomId === call.room_id) {
+                root.activeIncomingCallNotificationTag =
+                    root.pendingIncomingCallNotificationTag
+                root.pendingIncomingCallNotificationTag = ""
+                root.pendingIncomingCallNotificationRoomId = ""
+            }
+
+            // Establish the banner event ID before starting the asynchronous
+            // avatar request. A fast backend response must not be discarded
+            // because the banner has not been populated yet.
+            incomingCallBanner.showIncomingCall(
+                call.display_name || call.sender || "Someone",
+                call.room_id,
+                call.event_id,
+                call.call_intent || "unknown",
+                call.expires_at_ms || 0
+            )
+            root.requestIncomingCallAvatar(call)
+        }
+
+        // Do not discard a live ring just because its membership snapshot has
+        // not arrived yet. The snapshot update calls this function again.
+        root.pendingLiveIncomingCalls = waitingForMembershipSnapshot
+    }
+
+    // Recheck membership after the confirmation window even if no further
+    // membership update arrives. This prevents an initial stale snapshot from
+    // briefly ringing before the authoritative state replaces it.
+    Timer {
+        id: incomingCallMembershipConfirmationTimer
+        interval: 750
+        repeat: false
+        onTriggered: root.showPendingLiveIncomingCalls()
+    }
+
     function openPendingNotificationIfReady() {
         if (!matrixAuthenticated
             || !matrixRoomsReady
-            || !pendingNotificationRoomId)
+            || !pendingNotificationRoomId
+            || root.pendingNotificationCallAction)
             return
 
         var roomId = pendingNotificationRoomId
@@ -388,16 +687,14 @@ MainView {
                 ])
                 return
             }
-            incomingCallBanner.showIncomingCall(
-                callSender,
-                roomId,
-                eventId,
-                callIntent,
-                callExpiry
-            )
+            // A notification tap is not evidence that the call is
+            // active. Never create a banner or start the ringtone from this
+            // navigation path; the authenticated live-sync path performs the
+            // membership check before presenting an incoming call.
             notificationPushClient.clearPersistent([
                 "astro-call-" + eventId
             ])
+            chatPage.openNotification(roomId, eventId)
             return
         }
 
@@ -412,6 +709,47 @@ MainView {
 
     Backend {
         id: astroBackend
+    }
+
+    Connections {
+        target: astroBackend
+        onSenderAvatarRetrieved: {
+            var expectedKey = "incoming-call:" +
+                    String(incomingCallBanner.eventId || "")
+            if (!incomingCallBanner.eventId
+                || requestKey !== expectedKey
+                || requestKey !== root.pendingIncomingCallAvatarRequestKey)
+                return
+
+            // Clear the in-flight key only after confirming this response
+            // belongs to the banner that is still on screen.
+            root.pendingIncomingCallAvatarRequestKey = ""
+            incomingCallBanner.avatarUrl = dataUrl
+            console.info(
+                "ASTRO_CALL_AVATAR: incoming caller image received",
+                "eventId:", incomingCallBanner.eventId,
+                "dataUrlLength:", String(dataUrl || "").length
+            )
+        }
+
+        onSenderAvatarFailed: {
+            var expectedKey = "incoming-call:" +
+                    String(incomingCallBanner.eventId || "")
+            if (requestKey !== root.pendingIncomingCallAvatarRequestKey)
+                return
+
+            root.pendingIncomingCallAvatarRequestKey = ""
+            console.warn(
+                "ASTRO_CALL_AVATAR: incoming caller image request failed",
+                "eventId:", incomingCallBanner.eventId,
+                "error:", error
+            )
+
+            // Do not retry in a tight loop. A subsequent duplicate/live ring
+            // update can safely retry now that the pending key is cleared.
+            if (requestKey !== expectedKey)
+                return
+        }
     }
 
     // Keep native Qt Quick window/exposure diagnostics attached while testing
@@ -645,6 +983,7 @@ MainView {
             notificationPreferences.pushNotificationsEnabled = true
             notificationPreferences.bannerNotificationsEnabled = true
             mediaPreferences.gifSupportEnabled = true
+            mediaPreferences.linkPreviewsEnabled = true
             mediaPreferences.gifWikimediaEnabled = true
             mediaPreferences.gifOpenverseEnabled = true
             mediaPreferences.gifCitiesEnabled = true
@@ -694,6 +1033,7 @@ MainView {
             chatPage.loadRooms(json, finished)
             root.matrixRoomsReady = true
             root.openPendingNotificationIfReady()
+            root.showPendingLiveIncomingCalls()
         }
 
         // -----------------------------------------------------
@@ -726,31 +1066,33 @@ MainView {
                 return
             }
 
-            // Incoming MatrixRTC rings are separate from ordinary message
-            // notifications. Only surface them while Astro is foregrounded.
+            // Preserve live MatrixRTC rings until the app is active.
+            // The backend drains its event queue on every poll, so dropping
+            // this batch while backgrounded would permanently lose the banner.
             var incomingCalls = data.incoming_calls || []
-            if (Qt.application.state === Qt.ApplicationActive) {
+            if (incomingCalls.length > 0) {
+                var pendingCalls = root.pendingLiveIncomingCalls.slice(0)
                 for (var callIndex = 0; callIndex < incomingCalls.length; callIndex++) {
                     var incomingCall = incomingCalls[callIndex]
-
-                    // Do not cover an active call with a duplicate ring
-                    // generated when another participant joins the room.
-                    if (root.showingCallPage
-                        && root.callRoomId === incomingCall.room_id) {
+                    if (!incomingCall || !incomingCall.room_id || !incomingCall.event_id)
                         continue
-                    }
 
-                    incomingCallBanner.showIncomingCall(
-                        incomingCall.sender,
-                        incomingCall.room_id,
-                        incomingCall.event_id,
-                        incomingCall.call_intent,
-                        incomingCall.expires_at_ms
-                    )
-                    notificationPushClient.clearPersistent([
-                        "astro-call-" + incomingCall.event_id
-                    ])
+                    var alreadyQueued = false
+                    for (var queuedIndex = 0; queuedIndex < pendingCalls.length; queuedIndex++) {
+                        if (pendingCalls[queuedIndex].event_id === incomingCall.event_id) {
+                            alreadyQueued = true
+                            break
+                        }
+                    }
+                    if (!alreadyQueued)
+                        pendingCalls.push(incomingCall)
                 }
+                // Keep the queue bounded if a device remains backgrounded
+                // through many calls; expired entries are pruned on delivery.
+                if (pendingCalls.length > 16)
+                    pendingCalls = pendingCalls.slice(pendingCalls.length - 16)
+                root.pendingLiveIncomingCalls = pendingCalls
+                root.showPendingLiveIncomingCalls()
             }
 
             var events = data.verification_requests || []
@@ -901,6 +1243,7 @@ MainView {
             generalPreferences: generalPreferences
             mediaPreferences: mediaPreferences
             audioPreferences: audioPreferences
+            chatPreferences: chatPreferences
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
@@ -924,6 +1267,7 @@ MainView {
             backend: astroBackend
             themeManager: astroThemeManager
             mediaPreferences: mediaPreferences
+            chatPreferences: chatPreferences
             roomAvatarRequestsEnabled: !root.matrixRestoring
 
             visible: astroBackend.storageReady &&
@@ -948,6 +1292,7 @@ MainView {
             audioPreferences: audioPreferences
             roomId: root.callRoomId
             roomName: root.callRoomName
+            peerAvatarUrl: chatPage.roomAvatarForId(root.callRoomId)
             roomEncrypted: chatPage.roomIsEncrypted(root.callRoomId)
             directCall: chatPage.roomIsDirect(root.callRoomId)
             autoHangup: chatPage.roomIsDirect(root.callRoomId) &&
@@ -964,15 +1309,97 @@ MainView {
             // grabToImage() rendering is required to keep publishing.
             // Hide the page when it is not the active interface to avoid
             // drawing its call controls and video tiles underneath ChatPage.
+            // Keep the popped-out participant as a floating overlay even
+            // after leaving the dedicated call page. The CallPage remains
+            // instantiated and only its participant overlay is shown then.
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
-                     root.showingCallPage
-            enabled: root.showingCallPage
-            z: root.showingCallPage ? 1 : 0
+                     (root.showingCallPage ||
+                      callPage.poppedOutParticipantKey.length > 0)
+            enabled: root.showingCallPage ||
+                     callPage.poppedOutParticipantKey.length > 0
+            z: root.showingCallPage ? 1 :
+               (callPage.poppedOutParticipantKey.length > 0 ? 250 : 0)
 
             onBackRequested: {
                 root.showingCallPage = false
                 root.incomingCall = false
+            }
+        }
+
+        // Persistent return-to-call indicator while browsing chats.
+        Rectangle {
+            id: activeCallIndicator
+            z: 200
+            visible: astroBackend.storageReady && root.matrixAuthenticated &&
+                     chatPage.visible && !root.showingCallPage && callPage.callActive
+            width: Math.min(parent.width - units.gu(4), units.gu(38))
+            height: units.gu(5.5)
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: units.gu(1)
+            radius: units.gu(1.4)
+            color: astroThemeManager.values["call.surface_raised"] || "#172530"
+            border.width: 1
+            border.color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: units.gu(1.5)
+                anchors.rightMargin: units.gu(1)
+                spacing: units.gu(1)
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "●"
+                    color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
+                    font.pixelSize: units.gu(1.5)
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - units.gu(14))
+                    spacing: units.gu(0.1)
+                    Text {
+                        width: parent.width
+                        text: "Call in progress"
+                        color: astroThemeManager.values["text.primary"] || "white"
+                        font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                        font.pixelSize: units.gu(1.35)
+                        font.bold: true
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        width: parent.width
+                        text: root.callRoomName || "Active call"
+                        color: astroThemeManager.values["text.secondary"] || "#B8C8D4"
+                        font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                        font.pixelSize: units.gu(1.1)
+                        elide: Text.ElideRight
+                    }
+                }
+                Item { width: units.gu(0.5); height: 1 }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: callPage.formattedCallDuration()
+                    color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
+                    font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                    font.pixelSize: units.gu(1.4)
+                    font.bold: true
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Return  ›"
+                    color: astroThemeManager.values["text.primary"] || "white"
+                    font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
+                    font.pixelSize: units.gu(1.25)
+                    font.bold: true
+                }
+            }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: {
+                    root.showingSettings = false
+                    root.showingCallPage = true
+                }
             }
         }
     }
@@ -1079,16 +1506,31 @@ MainView {
         }
 
         onDismissRequested: {
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            root.removePendingLiveIncomingCall(roomId, eventId)
+            incomingCallAlert.alertRequested = false
+            incomingCallAlert.stop()
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
         }
 
         onCallExpired: {
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            incomingCallAlert.alertRequested = false
+            incomingCallAlert.stop()
+            // The in-app ring has expired, but keep the native card as a
+            // missed-call reminder until the user dismisses it.
+            root.activeIncomingCallNotificationTag = ""
         }
 
         onAcceptRequested: {
+            root.removePendingLiveIncomingCall(roomId, eventId)
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
             root.showingSettings = false
             root.incomingCall = true
             root.openCallPage(
@@ -1099,8 +1541,13 @@ MainView {
         }
 
         onDeclineRequested: {
+            root.removePendingLiveIncomingCall(roomId, eventId)
+            incomingCallAlert.alertRequested = false
             incomingCallAlert.stop()
-            notificationPushClient.clearPersistent(["astro-call-" + eventId])
+            var tag = root.activeIncomingCallNotificationTag
+                || "astro-call-" + eventId
+            notificationPushClient.clearPersistent([tag])
+            root.activeIncomingCallNotificationTag = ""
             astroBackend.declineRtcCall(roomId, eventId)
         }
     }

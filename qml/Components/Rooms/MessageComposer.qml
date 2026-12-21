@@ -6,11 +6,44 @@ import Lomiri.Components 1.3
 Rectangle {
     id: root
 
-    property var themeManager
+    // Boolean state
+    property bool attachmentBusy: false
+    property bool attachmentMenuVisible: false
+    readonly property bool desktopBuild: BuildInfo.isDesktop
+    property bool gifSupportEnabled: true
+    readonly property bool inlineActionsAvailable:
+        root.desktopBuild && inputFrame.width >= units.gu(44)
+    property bool pasteVisible: false
+    property bool sending: false
+    property bool typingNoticeActive: false
+
+    // Integer state
+    property int mentionHighlightIndex: 0
+    property int mentionStart: -1
+
+    // Real-valued state
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    property string contextLabel: ""
+    property string contextMode: ""
+    property string mentionQuery: ""
+    property string mentionTrackedText: ""
+    property string statusText: ""
+    property string typingText: ""
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    // Colour values
     readonly property color composerBackground: themeManager ? themeManager.values["chat.composer_background"] : "#1B2935"
     readonly property color composerText: themeManager ? themeManager.values["chat.composer_text"] : "#F4F6F8"
+
+    // Object, collection and alias references
+    property alias attachmentButtonItem: attachButton
+    property var mentionSuggestions: []
+    property var mentionTokens: []
+    property var roomMembers: []
+    property var selectedMentionIds: []
+    property var themeManager
 
     height: inputFrame.height + units.gu(3) +
             (root.statusText !== "" ? units.gu(2.5) : 0) +
@@ -24,33 +57,6 @@ Rectangle {
     signal gifRequested()
     signal contextCancelRequested()
     signal typingChanged(bool typing)
-
-    property bool sending: false
-    property bool gifSupportEnabled: true
-    property bool pasteVisible: false
-    property bool attachmentBusy: false
-    property bool attachmentMenuVisible: false
-    readonly property bool desktopBuild:
-        BuildInfo.isDesktop
-    readonly property bool inlineActionsAvailable:
-        root.desktopBuild && inputFrame.width >= units.gu(44)
-    property string statusText: ""
-    property string contextMode: ""
-    property string contextLabel: ""
-    property string typingText: ""
-    property bool typingNoticeActive: false
-    property var roomMembers: []
-    property var mentionSuggestions: []
-    property var selectedMentionIds: []
-    property string mentionQuery: ""
-    property int mentionStart: -1
-    property int mentionHighlightIndex: 0
-    property var mentionTokens: []
-    property string mentionTrackedText: ""
-
-    // Expose the plus button so RoomView can position its
-    // unclipped attachment-menu overlay relative to it.
-    property alias attachmentButtonItem: attachButton
 
     function updateTypingActivity() {
         var hasMessage = root.currentMessage().trim().length > 0 &&
@@ -88,8 +94,15 @@ Rectangle {
         if (message === "" || root.sending || root.attachmentBusy)
             return
 
-        root.stopTypingNotice()
+        // Collection values
         var selectedMentions = []
+        var members = root.roomMembers || []
+        var candidates = []
+
+        // Lookup map
+        var nameCounts = ({})
+
+        root.stopTypingNotice()
         for (var i = 0; i < root.mentionTokens.length; ++i) {
             var token = root.mentionTokens[i]
             var messageStart = token.start - leadingWhitespace.length
@@ -106,9 +119,6 @@ Rectangle {
         // Recognise a complete @display-name typed directly into the
         // composer. An exact username at end-of-message must not require
         // selecting the suggestion or typing a trailing space.
-        var members = root.roomMembers || []
-        var candidates = []
-        var nameCounts = ({})
         for (var j = 0; j < members.length; ++j) {
             var member = members[j]
             var userId = String(member.user_id || "")

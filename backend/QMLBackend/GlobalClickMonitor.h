@@ -23,7 +23,12 @@ signals:
 
 private:
     void attachToWindow(QQuickWindow *window);
-    QPointer<QQuickWindow> m_window;
-    QPointF m_pressPosition;
+    // Boolean state
     bool m_primaryPressed = false;
+
+    // Value state
+    QPointF m_pressPosition;
+
+    // QObject reference
+    QPointer<QQuickWindow> m_window;
 };

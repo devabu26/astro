@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.3.5 LANGUAGES C CXX)
+project(astro VERSION 1.4.0 LANGUAGES C CXX)
 
 # Automatically create moc files
 # Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
@@ -8,12 +8,13 @@ if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
     set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
+    pkg_check_modules(PULSEAUDIO REQUIRED libpulse)
 else()
     set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
 endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    link_directories(${MIR1CLIENT_LIBRARY_DIRS})
+    link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${PULSEAUDIO_LIBRARY_DIRS})
 endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -92,7 +93,13 @@ else()
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 endif()
 
-install(DIRECTORY assets DESTINATION ${DATA_DIR})
+# The bundled fonts are compiled into AstroBackend through Qt resources.
+# Keep their licence and attribution files in assets, but do not install a
+# second copy of the font binaries alongside the embedded resources.
+install(DIRECTORY assets DESTINATION ${DATA_DIR}
+    PATTERN "*.ttf.b64" EXCLUDE
+    PATTERN "NotoColorEmoji.ttf" EXCLUDE
+)
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
 install(FILES README.md LICENSE THIRD_PARTY_NOTICES.md SUPPORT.md DESTINATION ${DATA_DIR})
 
@@ -168,13 +175,20 @@ add_library(AstroBackend MODULE
     assets/fonts/noto-color-emoji.qrc
 )
 
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_sources(AstroBackend PRIVATE
+        backend/StorageWorker/PulseAudioScreenShareCapture.cpp
+        backend/StorageWorker/PulseAudioScreenShareCapture.h
+    )
+endif()
+
 target_include_directories(AstroBackend PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/backend
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
+    target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS} ${PULSEAUDIO_INCLUDE_DIRS})
     target_compile_definitions(AstroBackend PRIVATE ASTRO_PLATFORM_UBUNTU_TOUCH)
 endif()
 
@@ -190,7 +204,8 @@ target_link_libraries(AstroBackend
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    target_link_libraries(AstroBackend PRIVATE ${MIR1CLIENT_LIBRARIES})
+    target_link_libraries(AstroBackend PRIVATE ${MIR1CLIENT_LIBRARIES} ${PULSEAUDIO_LIBRARIES})
+    target_compile_options(AstroBackend PRIVATE ${PULSEAUDIO_CFLAGS_OTHER})
 endif()
 
 install(

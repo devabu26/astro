@@ -8,100 +8,201 @@ import Astro.Backend 1.0
 
 Item {
     id: root
-
-    property var backend
-    property var themeManager
-    property var audioPreferences: null
+    property double callStartedAtMs: 0
+    property int callDurationSeconds: 0
+    property bool audioStarted: false
+    property bool autoHangup: false
+    readonly property bool callActive:
+        audioState.active === true || audioStarted
+    property bool cameraResolutionMenuVisible: false
+    property bool connectionTonePlayed: false
+    property bool connectionToneRequested: false
+    property bool directCall: false
+    property bool displayModeMenuVisible: false
+    property bool incomingCall: false
+    property bool localSpeaking: false
+    property bool membershipJoined: false
+    property bool muted: false
+    property bool nativeCameraRunning: false
+    property bool pendingMuted: false
+    property bool remoteAnswered: false
+    property bool ringbackRequested: false
+    property bool roomEncrypted: false
+    property bool screenShareAudioGainMenuVisible: false
+    property bool screenShareAudioRequested: false
+    property bool screenShareChoiceVisible: false
+    property bool screenShareStarted: false
+    property bool callControlsVisible: true
+    property bool poppedOutParticipantIsLocal: false
+    property bool videoStarted: false
+    property int cameraResolutionHeight: 640
+    property int cameraResolutionWidth: 480
+    property real localAudioLevel: 0
+    property real poppedOutParticipantX: 0
+    property real poppedOutParticipantY: 0
+    property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    property string actionError: ""
+    property string displayMode: "grid"
+    property string nativeCameraDeviceId: ""
+    property string nativeCameraRoomId: ""
+    property string peerAvatarUrl: ""
+    property string pendingOperation: ""
+    property string poppedOutParticipantIdentity: ""
+    property string poppedOutParticipantKey: ""
+    property string poppedOutParticipantName: ""
+    property string ringbackSource: ""
     property string roomId: ""
     property string roomName: ""
-    property bool directCall: false
-    // Only one-to-one DMs should automatically end when the other side leaves
-    // or fails to answer. Group DMs remain active for their other participants.
-    property bool autoHangup: false
-    property bool incomingCall: false
-    property bool roomEncrypted: false
+    property string screenShareRoomId: ""
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    property var audioPreferences: null
     property var audioState: ({})
-    // Authoritative MatrixRTC membership state shared with the room view.
-    property var membershipState: ({})
-    // MatrixRTC membership profiles provide the MXC avatar URI for each user.
+    property var backend
+    property var cameraResolutions: []
     property var memberships: []
+    property var membershipState: ({})
     property var participantAvatarCache: ({})
     property var participantAvatarCacheUris: ({})
     property var participantAvatarRequests: ({})
-    // Remote video renderers are created only for tiles inside the visible call stage.
-    property string displayMode: "grid"
-    property bool displayModeMenuVisible: false
-    property bool showLocalCamera: true
+    property var participantNameplatePositions: ({})
+    readonly property var participants:
+        audioState.participants || []
     property var recentSpeakerIdentities: []
+    property var themeManager
 
-    property string pendingOperation: ""
-    property string actionError: ""
 
-    property bool audioStarted: false
-    property bool membershipJoined: false
-    property bool muted: false
-    property bool pendingMuted: false
-    // LiveKit's local participant audio level, refreshed by the existing RTC poll.
-    property real localAudioLevel: 0
-    property bool localSpeaking: false
-    property bool videoStarted: false
-    property bool cameraResolutionMenuVisible: false
-    property bool screenShareAudioGainMenuVisible: false
-    property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
-    property int cameraResolutionWidth: 480
-    property int cameraResolutionHeight: 640
-    property var cameraResolutions: []
-    property bool screenShareStarted: false
-    property string screenShareRoomId: ""
-    property bool screenShareChoiceVisible: false
-    property bool screenShareAudioRequested: false
-    property bool nativeCameraRunning: false
-    property string nativeCameraDeviceId: ""
-    property string nativeCameraRoomId: ""
-    property bool remoteAnswered: false
-    property bool connectionTonePlayed: false
-    property bool connectionToneRequested: false
-    property string ringbackSource: ""
-    property bool ringbackRequested: false
+    function participantNameplatePosition(identity) {
+        return participantNameplatePositions[String(identity || "")] || ({ x: 0.02, y: 0.98 })
+    }
+
+    function saveParticipantNameplatePosition(identity, x, y, tileWidth, tileHeight, labelWidth, labelHeight) {
+        identity = String(identity || "")
+        if (!identity || tileWidth <= 0 || tileHeight <= 0)
+            return
+        var positions = Object.assign({}, participantNameplatePositions)
+        positions[identity] = {
+            x: Math.max(0, Math.min(1, x / Math.max(1, tileWidth - labelWidth))),
+            y: Math.max(0, Math.min(1, y / Math.max(1, tileHeight - labelHeight)))
+        }
+        participantNameplatePositions = positions
+    }
 
     signal backRequested()
     signal remoteVideoCleared(string identity, string source)
 
-    readonly property var participants:
-        audioState.participants || []
-
-    readonly property bool callActive:
-        audioState.active === true || audioStarted
-
     // Active-speaker layout only adds value when there are multiple remote
     // participants to arrange. A single participant always uses the normal
     // full-stage grid tile.
-    readonly property bool activeSpeakerAvailable:
-        participants.length > 1
-
     function participantDisplayList() {
-        var source = participants || []
-        if (displayMode !== "activeSpeaker")
-            return source
+        var remoteParticipants = participants || []
+        var localTile = videoStarted
+                ? { identity: "", name: "You", isLocal: true,
+                    speaking: false, microphoneAvailable: true,
+                    microphoneMuted: muted }
+                : null
+        if (displayMode === "grid")
+            return localTile ? [localTile].concat(remoteParticipants) : remoteParticipants
+
         var ordered = []
         var seen = ({})
+        var limit = displayMode === "focus" ? 1 : 4
         for (var h = 0; h < recentSpeakerIdentities.length; ++h) {
             var identity = String(recentSpeakerIdentities[h] || "")
-            for (var p = 0; p < source.length; ++p) {
-                if (String(source[p].identity || "") === identity && !seen[identity]) {
-                    ordered.push(source[p]); seen[identity] = true; break
+            for (var p = 0; p < remoteParticipants.length; ++p) {
+                if (String(remoteParticipants[p].identity || "") === identity && !seen[identity]) {
+                    ordered.push(remoteParticipants[p]); seen[identity] = true; break
                 }
             }
-            if (ordered.length >= 4) break
+            if (ordered.length >= limit) break
         }
-        for (var i = 0; i < source.length && ordered.length < 4; ++i) {
-            var fallbackIdentity = String(source[i].identity || "")
-            if (!seen[fallbackIdentity]) { ordered.push(source[i]); seen[fallbackIdentity] = true }
+        for (var i = 0; i < remoteParticipants.length && ordered.length < limit; ++i) {
+            var fallbackIdentity = String(remoteParticipants[i].identity || "")
+            if (!seen[fallbackIdentity]) { ordered.push(remoteParticipants[i]); seen[fallbackIdentity] = true }
         }
+        if (localTile && displayMode !== "focus")
+            ordered.push(localTile)
+        else if (ordered.length === 0 && localTile)
+            ordered.push(localTile)
         return ordered
+    }
+
+    function callControlsMayAutoHide() {
+        return callActive || membershipJoined
+    }
+
+    function updateCallControlsAutoHide() {
+        if (callControlsMayAutoHide()) {
+            callControlsHideTimer.restart()
+        } else {
+            callControlsHideTimer.stop()
+            callControlsVisible = true
+        }
+    }
+
+    function revealCallControls() {
+        callControlsVisible = true
+        updateCallControlsAutoHide()
+    }
+
+    function formattedCallDuration() {
+        var total = Math.max(0, callDurationSeconds)
+        var hours = Math.floor(total / 3600)
+        var minutes = Math.floor((total % 3600) / 60)
+        var seconds = total % 60
+        function twoDigits(value) { return value < 10 ? "0" + value : String(value) }
+        return hours > 0 ? twoDigits(hours) + ":" + twoDigits(minutes) + ":" + twoDigits(seconds)
+                         : twoDigits(minutes) + ":" + twoDigits(seconds)
+    }
+
+    function participantKey(participant) {
+        return participant && participant.isLocal === true
+                ? "__local_camera__" : String(participant && participant.identity || "")
+    }
+
+    function isParticipantPoppedOut(participant) {
+        return poppedOutParticipantKey.length > 0 &&
+                participantKey(participant) === poppedOutParticipantKey
+    }
+
+    function participantGridCount() {
+        var list = participantDisplayList()
+        var count = 0
+        for (var i = 0; i < list.length; ++i) {
+            if (!isParticipantPoppedOut(list[i]))
+                ++count
+        }
+        return count
+    }
+
+    function participantGridIndex(participantIndex) {
+        var list = participantDisplayList()
+        var visibleIndex = 0
+        for (var i = 0; i < participantIndex; ++i) {
+            if (!isParticipantPoppedOut(list[i]))
+                ++visibleIndex
+        }
+        return visibleIndex
+    }
+
+    function popOutParticipant(participant) {
+        if (!participant)
+            return
+        poppedOutParticipantKey = participantKey(participant)
+        poppedOutParticipantIdentity = String(participant.identity || "")
+        poppedOutParticipantIsLocal = participant.isLocal === true
+        poppedOutParticipantName = participant.isLocal === true
+                ? "You" : participantDisplayName(participant.identity, participant.name)
+        poppedOutParticipantX = Math.max(units.gu(2), width - units.gu(22))
+        poppedOutParticipantY = units.gu(10)
+    }
+
+    function restorePoppedOutParticipant() {
+        poppedOutParticipantKey = ""
+        poppedOutParticipantIdentity = ""
+        poppedOutParticipantIsLocal = false
+        poppedOutParticipantName = ""
     }
 
     function recordRecentSpeakers() {
@@ -251,10 +352,30 @@ Item {
     onMembershipsChanged: requestVisibleParticipantAvatars()
     onParticipantsChanged: {
         requestVisibleParticipantAvatars()
-        if (!activeSpeakerAvailable && displayMode === "activeSpeaker")
-            displayMode = "grid"
+        if (poppedOutParticipantKey.length > 0 && !poppedOutParticipantIsLocal) {
+            var stillPresent = false
+            for (var i = 0; i < participants.length; ++i) {
+                if (String(participants[i].identity || "") === poppedOutParticipantIdentity) {
+                    stillPresent = true
+                    break
+                }
+            }
+            if (!stillPresent)
+                restorePoppedOutParticipant()
+        }
     }
-
+    onCallActiveChanged: {
+        if (callActive) {
+            if (callStartedAtMs <= 0)
+                callStartedAtMs = Date.now()
+            callDurationSeconds = Math.max(0, Math.floor((Date.now() - callStartedAtMs) / 1000))
+        } else {
+            callStartedAtMs = 0
+            callDurationSeconds = 0
+        }
+        updateCallControlsAutoHide()
+    }
+    onMembershipJoinedChanged: updateCallControlsAutoHide()
     onMutedChanged: {
         if (muted) {
             localAudioLevel = 0
@@ -264,6 +385,7 @@ Item {
 
     onRoomIdChanged: {
         recentSpeakerIdentities = []
+        restorePoppedOutParticipant()
         displayModeMenuVisible = false
         localAudioLevel = 0
         localSpeaking = false
@@ -522,7 +644,7 @@ Item {
     }
 
     function setScreenShareAudioGain(gain) {
-        screenShareAudioGain = Math.max(1.0, Math.min(3.0, Number(gain)))
+        screenShareAudioGain = Math.max(0.0, Math.min(3.0, Number(gain)))
         if (backend)
             backend.setRtcScreenShareAudioGain(screenShareAudioGain)
     }
@@ -823,7 +945,7 @@ Item {
 
     Timer {
         id: noAnswerTimer
-        interval: 30000
+        interval: 90000
         repeat: false
         onTriggered: {
             if (!root.directCall || root.remoteAnswered)
@@ -882,6 +1004,7 @@ Item {
 
     Component.onCompleted: {
         restoreCameraResolution()
+        revealCallControls()
         console.info(
             "ASTRO_CALL_RINGBACK: audio capabilities",
             "source:", ringbackSource
@@ -900,6 +1023,9 @@ Item {
     }
 
     onVideoStartedChanged: {
+        if (!videoStarted && poppedOutParticipantIsLocal)
+            restorePoppedOutParticipant()
+
         if (videoStarted) {
             // Native libhybris owns capture directly. It bypasses the QtUbuntu
             // QCamera control that unloads when the app is backgrounded.
@@ -1266,7 +1392,12 @@ Item {
                                      "participantTiles:", root.participants.length)
                     }
 
-                    if (event.type === "track_unsubscribed") {
+                    if (event.type === "camera_muted") {
+                        // LiveKit may keep a muted camera track subscribed. Clear
+                        // its last decoded frame just as we do on unsubscribe, so
+                        // the avatar fallback is shown instead of a frozen image.
+                        root.remoteVideoCleared(event.identity, "camera")
+                    } else if (event.type === "track_unsubscribed") {
                         if (event.is_camera === true)
                             root.remoteVideoCleared(event.identity, "camera")
                         if (event.is_screenshare === true)
@@ -1300,60 +1431,148 @@ Item {
         }
     }
 
-    // Keep the draggable preview container visible as soon as video is
-    // enabled. The background/border remains visible even while the camera
-    // QObject is being created or if Qt has not delivered its first frame.
+    // Any participant tile can be popped out into this movable overlay.
+    // Its original grid tile is temporarily removed, avoiding duplicate
+    // subscriptions/renderers for the same participant stream.
     Item {
-        id: localCameraPreview
+        id: poppedOutVideo
         z: 50
-        x: parent.width - width - units.gu(2)
-        y: units.gu(10)
+        x: root.poppedOutParticipantX
+        y: root.poppedOutParticipantY
         width: units.gu(20)
         height: width * 4 / 3
-        visible: root.videoStarted && root.showLocalCamera
+        visible: root.poppedOutParticipantKey.length > 0 &&
+                 (root.poppedOutParticipantIsLocal
+                  ? root.videoStarted
+                  : root.participants.some(function(p) {
+                        return String(p.identity || "") === root.poppedOutParticipantIdentity
+                    }))
 
         Rectangle {
             anchors.fill: parent
-            color: (root.themeManager ? root.themeManager.values["call.surface"] : "#182630")
-            border.width: units.gu(0.25)
-            border.color: (root.themeManager ? root.themeManager.values["call.border"] : "#8DA5B5")
+            color: root.themeColor("call.surface", "#182630")
             radius: units.gu(0.8)
         }
 
-        // Render the local camera stream in the existing draggable preview.
-        // Keep this item here (rather than creating a second preview container)
-        // so the established geometry, drag handling and unique IDs are reused.
         RtcVideoItem {
-            id: localCameraPreviewVideo
+            id: poppedOutVideoRenderer
             anchors.fill: parent
             backend: root.backend
             roomId: root.roomId
-            identity: ""
+            identity: root.poppedOutParticipantIdentity
             source: "camera"
             visible: true
         }
 
-        // Drag and flick the local camera preview within the call page.
-        MouseArea {
-            id: localCameraPreviewDrag
+        // Keep the participant identity visible until the popped-out
+        // renderer has decoded its first camera frame. The grid tile has
+        // this fallback already; the floating renderer needs its own copy.
+        Item {
+            id: poppedOutAvatarFallback
             anchors.fill: parent
-            drag.target: localCameraPreview
+            z: 2
+            visible: !poppedOutVideoRenderer ||
+                     poppedOutVideoRenderer.hasFrame !== true
+
+            property string participantName: root.poppedOutParticipantIsLocal
+                ? "You"
+                : root.participantDisplayName(
+                      root.poppedOutParticipantIdentity,
+                      root.poppedOutParticipantName)
+
+            Component.onCompleted: {
+                if (!root.poppedOutParticipantIsLocal)
+                    root.requestParticipantAvatar(
+                        root.poppedOutParticipantIdentity,
+                        root.participantAvatarMxc(root.poppedOutParticipantIdentity))
+            }
+            onParticipantNameChanged: {
+                if (!root.poppedOutParticipantIsLocal)
+                    root.requestParticipantAvatar(
+                        root.poppedOutParticipantIdentity,
+                        root.participantAvatarMxc(root.poppedOutParticipantIdentity))
+            }
+
+            Column {
+                anchors.centerIn: parent
+                width: parent.width
+                spacing: units.gu(1)
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.min(parent.width * 0.48, units.gu(10))
+                    height: width
+                    radius: width / 2
+                    color: root.themeColor("call.action_background", "#426B8A")
+                    clip: true
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.participantInitial(
+                                  poppedOutAvatarFallback.participantName)
+                        color: root.themeColor("text.primary", "white")
+                        font.pixelSize: parent.width * 0.38
+                        font.bold: true
+                        visible: poppedOutAvatarImage.status !== Image.Ready
+                    }
+
+                    Image {
+                        id: poppedOutAvatarImage
+                        anchors.fill: parent
+                        source: root.poppedOutParticipantIsLocal ? "" :
+                            (root.participantAvatarCache[
+                                root.poppedOutParticipantIdentity] || "")
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: status === Image.Ready
+                    }
+                }
+
+                Text {
+                    width: parent.width - units.gu(2)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: poppedOutAvatarFallback.participantName
+                    color: root.themeColor("text.primary", "white")
+                    font.family: root.themeFontFamily
+                    font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                }
+            }
+        }
+
+        Connections {
+            target: root
+            onRemoteVideoCleared: {
+                if (!root.poppedOutParticipantIsLocal &&
+                        identity === root.poppedOutParticipantIdentity &&
+                        source === "camera" && poppedOutVideoRenderer)
+                    poppedOutVideoRenderer.clearFrame()
+            }
+        }
+
+        MouseArea {
+            id: poppedOutVideoDrag
+            anchors.fill: parent
+            anchors.bottomMargin: units.gu(4)
+            drag.target: poppedOutVideo
             drag.axis: Drag.XAndYAxis
             drag.minimumX: 0
-            drag.maximumX: Math.max(0, root.width - localCameraPreview.width)
+            drag.maximumX: Math.max(0, root.width - poppedOutVideo.width)
             drag.minimumY: 0
-            drag.maximumY: Math.max(0, root.height - localCameraPreview.height)
-
+            drag.maximumY: Math.max(0, root.height - poppedOutVideo.height)
             property real lastPointerX: 0
             property real lastPointerY: 0
             property real velocityX: 0
             property real velocityY: 0
             property double lastSampleTime: 0
-            property real flickTargetX: localCameraPreview.x
-            property real flickTargetY: localCameraPreview.y
+            property real flickTargetX: poppedOutVideo.x
+            property real flickTargetY: poppedOutVideo.y
 
             onPressed: {
-                previewFlick.stop()
+                poppedOutVideoFlick.stop()
                 var point = mapToItem(root, mouse.x, mouse.y)
                 lastPointerX = point.x
                 lastPointerY = point.y
@@ -1365,82 +1584,110 @@ Item {
             onPositionChanged: {
                 if (!pressed)
                     return
-
                 var point = mapToItem(root, mouse.x, mouse.y)
                 var now = Date.now()
                 var elapsed = now - lastSampleTime
-
                 if (elapsed > 0) {
-                    var sampleX = (point.x - lastPointerX) / elapsed
-                    var sampleY = (point.y - lastPointerY) / elapsed
-
-                    // Smooth noisy touch samples while retaining the flick.
-                    velocityX = velocityX * 0.55 + sampleX * 0.45
-                    velocityY = velocityY * 0.55 + sampleY * 0.45
+                    velocityX = velocityX * 0.55 +
+                            ((point.x - lastPointerX) / elapsed) * 0.45
+                    velocityY = velocityY * 0.55 +
+                            ((point.y - lastPointerY) / elapsed) * 0.45
                 }
-
                 lastPointerX = point.x
                 lastPointerY = point.y
                 lastSampleTime = now
             }
 
             onReleased: {
-                var maxVelocity = 2.4
-                var vx = Math.max(-maxVelocity,
-                                  Math.min(maxVelocity, velocityX))
-                var vy = Math.max(-maxVelocity,
-                                  Math.min(maxVelocity, velocityY))
-                var projection = 190
-
-                flickTargetX = Math.max(
-                    0,
-                    Math.min(root.width - localCameraPreview.width,
-                             localCameraPreview.x + vx * projection)
-                )
-                flickTargetY = Math.max(
-                    0,
-                    Math.min(root.height - localCameraPreview.height,
-                             localCameraPreview.y + vy * projection)
-                )
-
-                var distance = Math.sqrt(
-                    Math.pow(flickTargetX - localCameraPreview.x, 2) +
-                    Math.pow(flickTargetY - localCameraPreview.y, 2)
-                )
-
-                if (distance > units.gu(1))
-                    previewFlick.start()
+                var limit = 2.4
+                flickTargetX = Math.max(0, Math.min(
+                    root.width - poppedOutVideo.width,
+                    poppedOutVideo.x + Math.max(-limit, Math.min(limit, velocityX)) * 190))
+                flickTargetY = Math.max(0, Math.min(
+                    root.height - poppedOutVideo.height,
+                    poppedOutVideo.y + Math.max(-limit, Math.min(limit, velocityY)) * 190))
+                if (Math.abs(flickTargetX - poppedOutVideo.x) +
+                        Math.abs(flickTargetY - poppedOutVideo.y) > units.gu(1))
+                    poppedOutVideoFlick.start()
             }
 
             ParallelAnimation {
-                id: previewFlick
-
+                id: poppedOutVideoFlick
                 NumberAnimation {
-                    target: localCameraPreview
+                    target: poppedOutVideo
                     property: "x"
-                    to: localCameraPreviewDrag.flickTargetX
+                    to: poppedOutVideoDrag.flickTargetX
                     duration: 420
                     easing.type: Easing.OutCubic
                 }
-
                 NumberAnimation {
-                    target: localCameraPreview
+                    target: poppedOutVideo
                     property: "y"
-                    to: localCameraPreviewDrag.flickTargetY
+                    to: poppedOutVideoDrag.flickTargetY
                     duration: 420
                     easing.type: Easing.OutCubic
                 }
             }
         }
+
+        Rectangle {
+            z: 2
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            height: units.gu(4)
+            color: "#B8172530"
+            radius: units.gu(0.7)
+            Text {
+                anchors.left: parent.left
+                anchors.leftMargin: units.gu(1)
+                anchors.right: restorePoppedOutButton.left
+                anchors.rightMargin: units.gu(1)
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.poppedOutParticipantName
+                color: "white"
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                elide: Text.ElideRight
+            }
+            Rectangle {
+                id: restorePoppedOutButton
+                anchors.right: parent.right
+                anchors.rightMargin: units.gu(0.5)
+                anchors.verticalCenter: parent.verticalCenter
+                width: units.gu(3)
+                height: units.gu(3)
+                radius: units.gu(0.5)
+                color: root.themeColor("call.control_idle", "#40596D")
+                Text { anchors.centerIn: parent; text: "×"; color: "white"; font.pixelSize: units.gu(2.2) }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: root.restorePoppedOutParticipant()
+                }
+            }
+        }
+
+        // Render the outline after the video renderer and overlays so the
+        // popped-out tile keeps a crisp border above live camera frames.
+        Rectangle {
+            anchors.fill: parent
+            z: 20
+            color: "transparent"
+            radius: units.gu(0.8)
+            border.width: units.gu(0.25)
+            border.color: root.themeColor("call.border", "#8DA5B5")
+        }
     }
 
     Rectangle {
         anchors.fill: parent
+        visible: root.showingCallPage
         color: root.themeManager ? root.themeManager.values["background.page"] : (root.themeManager ? root.themeManager.values["call.video_surface"] : "#101820")
     }
 
     Column {
         anchors.fill: parent
+        visible: root.showingCallPage
         spacing: 0
 
         // Header
@@ -1497,13 +1744,22 @@ Item {
                         elide: Text.ElideRight
                     }
 
-                    Text {
-
-                        font.family: root.themeFontFamily
-                        width: parent.width
-                        text: "MatrixRTC"
-                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
-                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                    Row {
+                        spacing: units.gu(1)
+                        Text {
+                            font.family: root.themeFontFamily
+                            text: "MatrixRTC"
+                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
+                            font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                        }
+                        Text {
+                            font.family: root.themeFontFamily
+                            visible: root.callActive
+                            text: root.formattedCallDuration()
+                            color: root.themeColor("call.success_bright", "#8DE0AD")
+                            font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                            font.weight: Font.DemiBold
+                        }
                     }
                 }
 
@@ -1557,9 +1813,19 @@ Item {
         // Main call stage
         Rectangle {
             width: parent.width
-            height: parent.height -
+            // Give the participant stage the controls' space when the
+            // control tray is hidden, so video can use the full area below
+            // the call header.
+            height: Math.max(0, parent.height -
                     units.gu(8) -
-                    units.gu(19)
+                    (root.callControlsVisible ? units.gu(19) : 0))
+
+            Behavior on height {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.InOutQuad
+                }
+            }
             color: (root.themeManager ? root.themeManager.values["call.video_surface"] : "#101820")
 
             Column {
@@ -1567,22 +1833,113 @@ Item {
                 width: parent.width - units.gu(4)
                 spacing: units.gu(2)
 
-                Rectangle {
+                // Keep the pulse ring outside the clipped avatar item.
+                // The inner Rectangle uses the same simple clipping pattern
+                // as RoomView's known-good conversation avatar.
+                Item {
+                    id: callPeerAvatar
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: units.gu(15)
                     height: units.gu(15)
-                    radius: width / 2
-                    color: (root.themeManager ? root.themeManager.values["call.video_surface_alt"] : "#263F52")
                     visible: root.participants.length === 0
 
-                    Text {
-
-                        font.family: root.themeFontFamily
+                    Rectangle {
+                        id: outgoingCallPulse
                         anchors.centerIn: parent
-                        text: "A"
-                        color: (root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1")
-                        font.pixelSize: units.gu(6 * root.themeTextScale)
-                        font.bold: true
+                        width: parent.width
+                        height: parent.height
+                        radius: width / 2
+                        color: "transparent"
+                        border.width: units.dp(2)
+                        border.color: root.themeColor("call.accent", "#299BFF")
+                        opacity: 0
+                        scale: 1.0
+                        visible: root.directCall && !root.incomingCall &&
+                                 (root.pendingOperation === "join" ||
+                                  root.pendingOperation === "start" || root.callActive) &&
+                                 !root.remoteAnswered
+
+                        SequentialAnimation {
+                            running: outgoingCallPulse.visible
+                            loops: Animation.Infinite
+                            ParallelAnimation {
+                                NumberAnimation {
+                                    target: outgoingCallPulse
+                                    property: "scale"
+                                    from: 1.0
+                                    to: 1.42
+                                    duration: 3000
+                                    easing.type: Easing.OutCubic
+                                }
+                                NumberAnimation {
+                                    target: outgoingCallPulse
+                                    property: "opacity"
+                                    from: 0.9
+                                    to: 0.0
+                                    duration: 3000
+                                    easing.type: Easing.OutCubic
+                                }
+                            }
+                            PropertyAction { target: outgoingCallPulse; property: "scale"; value: 1.0 }
+                            PropertyAction { target: outgoingCallPulse; property: "opacity"; value: 0.0 }
+                        }
+                    }
+
+                    Rectangle {
+                        id: callPeerAvatarClip
+                        anchors.fill: parent
+                        radius: width / 2
+                        color: root.remoteAnswered
+                               ? root.themeColor("call.video_surface_alt", "#263F52")
+                               : "#59636B"
+                        clip: true
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.participantInitial(root.roomName || "A")
+                            color: root.remoteAnswered
+                                   ? root.themeColor("call.video_text", "#D8E7F1")
+                                   : "#D0D3D5"
+                            font.family: root.themeFontFamily
+                            font.pixelSize: units.gu(6 * root.themeTextScale)
+                            font.bold: true
+                            visible: callPeerAvatarSource.status !== Image.Ready
+                        }
+
+                        Image {
+                            id: callPeerAvatarSource
+                            anchors.fill: parent
+                            source: root.peerAvatarUrl
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            visible: false
+                        }
+
+                        // Restore the circular alpha mask that previously
+                        // produced the correct avatar shape.
+                        OpacityMask {
+                            id: callPeerAvatarMask
+                            anchors.fill: parent
+                            source: callPeerAvatarSource
+                            maskSource: Rectangle {
+                                width: callPeerAvatarClip.width
+                                height: callPeerAvatarClip.height
+                                radius: width / 2
+                                color: "white"
+                            }
+                            visible: callPeerAvatarSource.status === Image.Ready
+                        }
+
+                        // Darken the unanswered avatar without changing its
+                        // colours or running a separate image effect.
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: width / 2
+                            color: "black"
+                            opacity: root.remoteAnswered ? 0.0 : 0.45
+                            visible: callPeerAvatarSource.status === Image.Ready
+                        }
                     }
                 }
 
@@ -1664,27 +2021,35 @@ Item {
                     model: root.participantDisplayList()
 
                     delegate: Rectangle {
-                        property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
-                        width: activeSpeakerLayout
-                            ? (index === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
-                            : (root.participants.length === 1 ? parent.width
+                        id: participantTile
+                        property string participantIdentity: String(modelData.identity || "")
+                        property bool localParticipant: modelData.isLocal === true
+                        property bool poppedOut: root.isParticipantPoppedOut(modelData)
+                        property bool activeSpeakerLayout: root.displayMode !== "grid"
+                        property bool participantSpeaking: localParticipant
+                            ? root.localSpeaking : modelData.speaking === true
+                        property int displayedParticipantCount: root.participantGridCount()
+                        property int visibleParticipantIndex: root.participantGridIndex(index)
+                        visible: !poppedOut
+                        width: poppedOut ? 0 : (activeSpeakerLayout
+                            ? (visibleParticipantIndex === 0 ? parent.width : (parent.width - 2 * parent.spacing) / 3)
+                            : (displayedParticipantCount === 1 ? parent.width
                                : (parent.width - ((parent.width >= units.gu(65) ? 3 : 2) - 1) * parent.spacing) /
-                                 (parent.width >= units.gu(65) ? 3 : 2))
-                        height: activeSpeakerLayout
-                                ? (index === 0 ? Math.max(units.gu(22), participantFlickable.height * 0.62)
+                                 (parent.width >= units.gu(65) ? 3 : 2)))
+                        height: poppedOut ? 0 : (activeSpeakerLayout
+                                ? (visibleParticipantIndex === 0 ? Math.max(units.gu(22), participantFlickable.height * 0.62)
                                                : Math.max(units.gu(10), participantFlickable.height * 0.25))
-                                : (root.participants.length === 1
+                                : (displayedParticipantCount === 1
                                    ? participantFlickable.height - 2 * participantGrid.anchors.margins
-                                   : Math.max(units.gu(14), Math.min(participantFlickable.height * 0.48, width * 0.72)))
-                        radius: root.participants.length === 1
-                                ? 0 : units.gu(1)
+                                   : Math.max(units.gu(14), Math.min(participantFlickable.height * 0.48, width * 0.72))))
+                        radius: displayedParticipantCount === 1 ? 0 : units.gu(1)
                         clip: true
-                        color: modelData.speaking === true
+                        color: participantSpeaking
                             ? root.themeColor("call.action_joined", "#294C43")
                             : root.themeColor("call.surface_alt", "#263B4A")
-                        border.width: root.participants.length === 1
+                        border.width: displayedParticipantCount === 1
                                     ? 0
-                                    : (modelData.speaking === true
+                                    : (participantSpeaking
                                         ? units.gu(0.2) : 0)
                         border.color: root.themeColor("call.video_border", "#65D69B")
 
@@ -1695,7 +2060,9 @@ Item {
                             anchors.fill: parent
                             // Activate only while this tile intersects the viewport.
                             // The renderer is destroyed when scrolled well out of view.
-                            active: root.callActive &&
+                            active: (root.callActive ||
+                                     (participantTile.localParticipant && root.videoStarted)) &&
+                                    !participantTile.poppedOut &&
                                     parent.y + parent.height > participantFlickable.contentY &&
                                     parent.y < participantFlickable.contentY + participantFlickable.height
                             visible: status === Loader.Ready
@@ -1704,7 +2071,7 @@ Item {
                                     anchors.fill: parent
                                     backend: root.backend
                                     roomId: root.roomId
-                                    identity: modelData.identity
+                                    identity: modelData.identity || ""
                                     source: "camera"
                                     visible: true
                                 }
@@ -1731,7 +2098,15 @@ Item {
                                             remoteVideoLoader.item.clearFrame()
                                     })
                                 } else if (source === "screenshare") {
+                                    // A screen-share track can temporarily occupy the
+                                    // participant's video presentation. Clear the tile's
+                                    // active renderer as well as the legacy screen-share
+                                    // placeholder so the avatar is shown immediately.
+                                    // If the camera track is still active, its next frame
+                                    // will naturally replace the avatar again.
                                     Qt.callLater(function() {
+                                        if (remoteVideoLoader.item)
+                                            remoteVideoLoader.item.clearFrame()
                                         if (remoteScreenVideo)
                                             remoteScreenVideo.clearFrame()
                                     })
@@ -1748,7 +2123,7 @@ Item {
                             visible: !remoteVideoLoader.item ||
                                      remoteVideoLoader.item.hasFrame !== true
 
-                            property real avatarSize: root.participants.length === 1
+                            property real avatarSize: participantTile.displayedParticipantCount === 1
                                 ? Math.min(Math.min(parent.width, parent.height) * 0.44,
                                            units.gu(32))
                                 : units.gu(8)
@@ -1776,7 +2151,7 @@ Item {
                                     color: root.themeColor("text.primary", "white")
                                     font.pixelSize: parent.parent.avatarSize * 0.38
                                     font.bold: true
-                                    visible: !participantAvatarMask.visible
+                                    visible: participantAvatarImage.status !== Image.Ready
                                 }
 
                                 Image {
@@ -1787,20 +2162,7 @@ Item {
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     cache: true
-                                }
-
-                                OpacityMask {
-                                    id: participantAvatarMask
-                                    anchors.fill: parent
-                                    source: participantAvatarImage
-                                    maskSource: Rectangle {
-                                        width: participantAvatarMask.width
-                                        height: participantAvatarMask.height
-                                        radius: width / 2
-                                        color: root.themeColor("text.primary", "white")
-                                    }
-                                    cached: true
-                                    visible: participantAvatarImage.status === Image.Ready
+                                    visible: status === Image.Ready
                                 }
                             }
 
@@ -1833,20 +2195,188 @@ Item {
                                 }
 
                                 Text {
-                                    text: root.participantDisplayName(
-                                        parent.parent.participantIdentity, modelData.name)
-                                    color: root.themeColor("text.primary", "white")
-                                    font.family: root.themeFontFamily
-                                    font.pixelSize: units.gu(2 * root.themeTextScale)
-                                }
-
-                                Text {
-                                    text: modelData.speaking === true ? "Speaking" : "Connected"
-                                    color: modelData.speaking === true
+                                    text: participantTile.participantSpeaking ? "Speaking" : "Connected"
+                                    color: participantTile.participantSpeaking
                                         ? root.themeColor("call.success_bright", "#8DE0AD")
                                         : root.themeColor("call.muted_text", "#A9BAC6")
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            id: popOutParticipantButton
+                            anchors.right: parent.right
+                            anchors.top: parent.top
+                            anchors.margins: units.gu(0.7)
+                            z: 30
+                            width: units.gu(3.6)
+                            height: width
+                            radius: units.gu(0.7)
+                            color: "#B8172530"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "↗"
+                                color: "white"
+                                font.pixelSize: units.gu(1.9)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: root.popOutParticipant(modelData)
+                            }
+                        }
+
+                        // Match the renderer's centred KeepAspectRatio rectangle.
+                        // The nameplate is parented to this item so it cannot be
+                        // dragged into the tile's letterboxed background.
+                        Item {
+                            id: participantVideoArea
+                            anchors.centerIn: parent
+                            property real frameAspectRatio:
+                                remoteVideoLoader.item && remoteVideoLoader.item.frameHeight > 0
+                                ? remoteVideoLoader.item.frameWidth / remoteVideoLoader.item.frameHeight
+                                : parent.width / Math.max(1, parent.height)
+                            width: Math.min(parent.width, parent.height * frameAspectRatio)
+                            height: Math.min(parent.height, parent.width / Math.max(0.001, frameAspectRatio))
+                            visible: remoteVideoLoader.item && remoteVideoLoader.item.hasFrame === true
+                        }
+
+                        // A draggable nameplate stays entirely inside the visible
+                        // incoming picture, not the surrounding participant tile.
+                        Rectangle {
+                            id: participantNameplate
+                            parent: participantVideoArea
+                            z: 20
+                            property string participantName:
+                                root.participantDisplayName(participantTile.participantIdentity, modelData.name)
+                            property var savedPosition:
+                                root.participantNameplatePosition(participantTile.participantIdentity)
+                            x: Math.max(0, Math.min(parent.width - width,
+                                savedPosition.x * Math.max(0, parent.width - width)))
+                            y: Math.max(0, Math.min(parent.height - height,
+                                savedPosition.y * Math.max(0, parent.height - height)))
+                            width: Math.min(parent.width - units.gu(2), Math.max(units.gu(12),
+                                nameplateText.implicitWidth + units.gu(3.5)))
+                            height: units.gu(4.4)
+                            radius: units.gu(0.65)
+                            color: root.themeColor("call.nameplate_background", "#172530")
+                            border.width: units.gu(0.1)
+                            border.color: root.themeColor("call.border", "#8DA5B5")
+                            opacity: 0.94
+
+                            Text {
+                                id: nameplateText
+                                anchors.fill: parent
+                                anchors.leftMargin: units.gu(1.5)
+                                anchors.rightMargin: microphoneStateIcon.width + units.gu(2.2)
+                                verticalAlignment: Text.AlignVCenter
+                                horizontalAlignment: Text.AlignHCenter
+                                text: participantNameplate.participantName
+                                color: root.themeColor("call.nameplate_text", "#FFFFFF")
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.5 * root.themeTextScale)
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+
+                            Text {
+                                id: microphoneStateIcon
+                                anchors.right: parent.right
+                                anchors.rightMargin: units.gu(0.8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.microphoneAvailable === true &&
+                                      modelData.microphoneMuted === false ? "🎤" : "🔇"
+                                color: modelData.microphoneAvailable === true &&
+                                       modelData.microphoneMuted === false
+                                    ? root.themeColor("call.nameplate_text", "#FFFFFF")
+                                    : root.themeColor("call.warning_bright", "#FFC66D")
+                                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                opacity: 0.98
+                            }
+
+                            MouseArea {
+                                id: nameplateDrag
+                                anchors.fill: parent
+                                drag.target: participantNameplate
+                                drag.axis: Drag.XAndYAxis
+                                drag.minimumX: 0
+                                drag.maximumX: Math.max(0, participantVideoArea.width - participantNameplate.width)
+                                drag.minimumY: 0
+                                drag.maximumY: Math.max(0, participantVideoArea.height - participantNameplate.height)
+                                property real lastPointerX: 0
+                                property real lastPointerY: 0
+                                property real velocityX: 0
+                                property real velocityY: 0
+                                property double lastSampleTime: 0
+                                property real flickTargetX: participantNameplate.x
+                                property real flickTargetY: participantNameplate.y
+
+                                onPressed: {
+                                    nameplateFlick.stop()
+                                    var point = mapToItem(participantTile, mouse.x, mouse.y)
+                                    lastPointerX = point.x
+                                    lastPointerY = point.y
+                                    lastSampleTime = Date.now()
+                                    velocityX = 0
+                                    velocityY = 0
+                                }
+                                onPositionChanged: {
+                                    if (!pressed)
+                                        return
+                                    var point = mapToItem(participantTile, mouse.x, mouse.y)
+                                    var now = Date.now()
+                                    var elapsed = now - lastSampleTime
+                                    if (elapsed > 0) {
+                                        velocityX = velocityX * 0.55 +
+                                                ((point.x - lastPointerX) / elapsed) * 0.45
+                                        velocityY = velocityY * 0.55 +
+                                                ((point.y - lastPointerY) / elapsed) * 0.45
+                                    }
+                                    lastPointerX = point.x
+                                    lastPointerY = point.y
+                                    lastSampleTime = now
+                                }
+                                onReleased: {
+                                    var limit = 2.0
+                                    flickTargetX = Math.max(0, Math.min(
+                                        participantVideoArea.width - participantNameplate.width,
+                                        participantNameplate.x + Math.max(-limit, Math.min(limit, velocityX)) * 150))
+                                    flickTargetY = Math.max(0, Math.min(
+                                        participantVideoArea.height - participantNameplate.height,
+                                        participantNameplate.y + Math.max(-limit, Math.min(limit, velocityY)) * 150))
+                                    if (Math.abs(flickTargetX - participantNameplate.x) +
+                                            Math.abs(flickTargetY - participantNameplate.y) > units.gu(1))
+                                        nameplateFlick.start()
+                                    else
+                                        root.saveParticipantNameplatePosition(
+                                            participantTile.participantIdentity,
+                                            participantNameplate.x, participantNameplate.y,
+                                            participantVideoArea.width, participantVideoArea.height,
+                                            participantNameplate.width, participantNameplate.height)
+                                }
+
+                                ParallelAnimation {
+                                    id: nameplateFlick
+                                    NumberAnimation {
+                                        target: participantNameplate
+                                        property: "x"
+                                        to: nameplateDrag.flickTargetX
+                                        duration: 380
+                                        easing.type: Easing.OutCubic
+                                    }
+                                    NumberAnimation {
+                                        target: participantNameplate
+                                        property: "y"
+                                        to: nameplateDrag.flickTargetY
+                                        duration: 380
+                                        easing.type: Easing.OutCubic
+                                    }
+                                    onStopped: root.saveParticipantNameplatePosition(
+                                        participantTile.participantIdentity,
+                                        participantNameplate.x, participantNameplate.y,
+                                        participantVideoArea.width, participantVideoArea.height,
+                                        participantNameplate.width, participantNameplate.height)
                                 }
                             }
                         }
@@ -1858,12 +2388,30 @@ Item {
 
         // Controls
         Rectangle {
+            id: callControlsPanel
+            z: 100
             width: parent.width
-            height: units.gu(19)
+            // Collapse the tray with its controls. The participant stage
+            // above expands into this space while the tray is hidden.
+            height: root.callControlsVisible ? units.gu(19) : 0
+            opacity: 1
+            enabled: root.callControlsVisible
+
+            Behavior on height {
+                NumberAnimation {
+                    duration: 260
+                    easing.type: Easing.InOutQuad
+                }
+            }
             color: (root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530")
 
             Column {
                 anchors.fill: parent
+                opacity: root.callControlsVisible ? 1 : 0
+                enabled: root.callControlsVisible
+                Behavior on opacity {
+                    NumberAnimation { duration: 320; easing.type: Easing.InOutQuad }
+                }
                 anchors.margins: units.gu(2)
                 spacing: units.gu(1)
 
@@ -2224,6 +2772,56 @@ Item {
             }
         }
     }
+    // Only the bottom third of the participant stage is a gesture
+    // target for showing/hiding controls. Taps elsewhere remain available
+    // to the video tiles and their interactions.
+    MouseArea {
+        anchors.fill: parent
+        z: 101
+        propagateComposedEvents: true
+        onPressed: {
+            var stageTop = units.gu(8)
+            var stageBottom = callControlsPanel.y
+            var stageHeight = Math.max(0, stageBottom - stageTop)
+            var inBottomThird = stageHeight > 0 &&
+                    mouse.y >= stageTop + stageHeight * 2 / 3 &&
+                    mouse.y < stageBottom
+
+            if (inBottomThird) {
+                if (root.callControlsVisible &&
+                        root.callControlsMayAutoHide()) {
+                    callControlsHideTimer.stop()
+                    root.callControlsVisible = false
+                } else {
+                    root.revealCallControls()
+                }
+            }
+            mouse.accepted = false
+        }
+    }
+
+    Timer {
+        id: callControlsHideTimer
+        interval: 5000
+        repeat: false
+        onTriggered: {
+            // Never hide join/accept controls while the user is still
+            // preparing to enter a call. Auto-hide starts only after local
+            // MatrixRTC membership or active call audio is established.
+            if (!root.callControlsMayAutoHide()) {
+                root.callControlsVisible = true
+                stop()
+                return
+            }
+            if (root.displayModeMenuVisible || root.cameraResolutionMenuVisible ||
+                    root.screenShareAudioGainMenuVisible || root.screenShareChoiceVisible) {
+                restart()
+                return
+            }
+            root.callControlsVisible = false
+        }
+    }
+
     // Dismiss the display menu when the user taps elsewhere. Keep this
     // below the menu itself and propagate the click so underlying call
     // controls remain usable on the same tap.
@@ -2254,7 +2852,7 @@ Item {
         z: 1100
         visible: root.displayModeMenuVisible
         width: Math.min(root.width - units.gu(4), units.gu(34))
-        height: units.gu(24)
+        height: units.gu(29)
         radius: units.gu(1)
         color: root.themeColor("call.surface_raised", "#172530")
         border.color: root.themeColor("call.border", "#60798C")
@@ -2268,9 +2866,11 @@ Item {
             spacing: units.gu(0.7)
             Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
             Repeater {
-                model: root.activeSpeakerAvailable
-                       ? [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
-                       : [ { value: "grid", label: "Grid view", detail: "Show the participant" } ]
+                model: [
+                    { value: "grid", label: "Grid view", detail: "Show all participants" },
+                    { value: "activeSpeaker", label: "Speaker view", detail: "Prioritise the active speaker" },
+                    { value: "focus", label: "Focus view", detail: "Show one participant prominently" }
+                ]
                 delegate: Rectangle {
                     width: displayModeColumn.width
                     height: units.gu(6)
@@ -2287,25 +2887,13 @@ Item {
                     MouseArea { anchors.fill: parent; onClicked: { root.displayMode = modelData.value; root.displayModeMenuVisible = false; root.recordRecentSpeakers() } }
                 }
             }
-            Rectangle {
+            Text {
                 width: parent.width
-                height: units.gu(5)
-                radius: units.gu(0.6)
-                color: root.themeColor("call.surface_alt", "#263B4A")
-                Row {
-                    anchors.fill: parent
-                    anchors.leftMargin: units.gu(1)
-                    anchors.rightMargin: units.gu(1)
-                    spacing: units.gu(1)
-                    Text { width: parent.width - units.gu(5); anchors.verticalCenter: parent.verticalCenter; text: "Show local camera"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.pixelSize: units.gu(1.3 * root.themeTextScale) }
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: units.gu(3.5); height: units.gu(2); radius: units.gu(1)
-                        color: root.showLocalCamera ? root.themeColor("call.action_success", "#315D48") : root.themeColor("call.control_idle", "#40596D")
-                        Rectangle { width: units.gu(1.5); height: width; radius: width / 2; anchors.verticalCenter: parent.verticalCenter; x: root.showLocalCamera ? parent.width - width - units.gu(0.25) : units.gu(0.25); color: "white" }
-                    }
-                }
-                MouseArea { anchors.fill: parent; onClicked: root.showLocalCamera = !root.showLocalCamera }
+                text: "Your camera appears as a regular tile. Use ↗ on any tile to pop it out."
+                color: root.themeColor("text.secondary", "#B8C8D4")
+                font.family: root.themeFontFamily
+                font.pixelSize: units.gu(1.2 * root.themeTextScale)
+                wrapMode: Text.WordWrap
             }
         }
     }
@@ -2315,11 +2903,25 @@ Item {
         running: root.callActive && root.displayMode === "activeSpeaker"
         onTriggered: root.recordRecentSpeakers()
     }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.callActive
+        onTriggered: {
+            if (root.callStartedAtMs <= 0)
+                root.callStartedAtMs = Date.now()
+            root.callDurationSeconds = Math.max(0, Math.floor((Date.now() - root.callStartedAtMs) / 1000))
+        }
+    }
 
     // Camera resolution picker, populated from the selected camera's
     // native libhybris preview-size enumeration.
     Rectangle {
         id: cameraResolutionMenu
+        // Parent the overlay to the controls panel so the trigger and popup
+        // share a coordinate space. A negative local y intentionally lets
+        // the popup extend above the panel into the call stage.
+        parent: callControlsPanel
         z: 1000
         visible: root.cameraResolutionMenuVisible
         width: units.gu(29)
@@ -2330,12 +2932,11 @@ Item {
         border.width: 1
         // Centre the picker over the camera control rather than aligning
         // its left edge with the button. Keep it immediately above the button.
-        x: Math.max(0, Math.min(root.width - width,
-                                cameraControl.mapToItem(root,
-                                                       cameraControl.width / 2, 0).x
-                                - width / 2))
-        y: Math.max(0, cameraControl.mapToItem(root, 0, 0).y
-                       - height - units.gu(0.4))
+        x: Math.max(0, Math.min(callControlsPanel.width - width,
+                                cameraControl.mapToItem(callControlsPanel,
+                                    cameraControl.width / 2, 0).x - width / 2))
+        y: cameraControl.mapToItem(callControlsPanel, 0, 0).y
+           - height - units.gu(0.4)
 
         Column {
             anchors.fill: parent
@@ -2426,6 +3027,7 @@ Item {
     // Live gain control for audio captured from the device playback monitor.
     Rectangle {
         id: screenShareAudioGainMenu
+        parent: callControlsPanel
         z: 1001
         visible: root.screenShareAudioGainMenuVisible &&
                  root.screenShareStarted && root.screenShareAudioRequested
@@ -2435,11 +3037,11 @@ Item {
         color: root.themeColor("call.surface_raised", "#172530")
         border.color: root.themeColor("call.border", "#60798C")
         border.width: 1
-        x: Math.max(0, Math.min(root.width - width,
-                                screenShareControl.mapToItem(root,
+        x: Math.max(0, Math.min(callControlsPanel.width - width,
+                                screenShareControl.mapToItem(callControlsPanel,
                                     screenShareControl.width / 2, 0).x - width / 2))
-        y: Math.max(0, screenShareControl.mapToItem(root, 0, 0).y
-                       - height - units.gu(0.4))
+        y: screenShareControl.mapToItem(callControlsPanel, 0, 0).y
+           - height - units.gu(0.4)
 
         Column {
             anchors.fill: parent
@@ -2477,7 +3079,7 @@ Item {
 
             Slider {
                 width: parent.width
-                minimumValue: 1.0
+                minimumValue: 0.0
                 maximumValue: 3.0
                 stepSize: 0.05
                 live: true
@@ -2489,7 +3091,7 @@ Item {
                 width: parent.width
                 Text {
                     width: parent.width / 2
-                    text: "100% Normal"
+                    text: "0% Muted"
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.1 * root.themeTextScale)
@@ -2506,7 +3108,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "Boosting can cause clipping when the source is already loud."
+                text: "0% mutes shared device audio. Boosting can cause clipping when the source is already loud."
                 color: root.themeColor("text.secondary", "#b8c8d4")
                 wrapMode: Text.WordWrap
                 font.family: root.themeFontFamily

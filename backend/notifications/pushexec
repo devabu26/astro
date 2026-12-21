@@ -1,11 +1,228 @@
 #!/usr/bin/python3
+import base64
+import hashlib
+import json
+import os
 import shutil
+import stat
 import sys
+import time
 
 if len(sys.argv) != 3:
     raise SystemExit(2)
 
 source, destination = sys.argv[1:3]
 
-with open(source, "rb") as src, open(destination, "wb") as dst:
-    shutil.copyfileobj(src, dst)
+
+def avatar_cache_directory():
+    home = os.environ.get("HOME")
+    if not home:
+        return None
+    return os.path.join(home, ".cache", "astro.madabu", "avatars")
+
+
+def cleanup_old_avatars():
+    directory = avatar_cache_directory()
+    if not directory:
+        return
+    now = time.time()
+    try:
+        for entry in os.scandir(directory):
+            if not entry.name.startswith("notification-"):
+                continue
+            try:
+                info = entry.stat(follow_symlinks=False)
+                if stat.S_ISREG(info.st_mode) and now - info.st_mtime > 7 * 24 * 60 * 60:
+                    os.unlink(entry.path)
+            except OSError:
+                continue
+    except OSError:
+        pass
+
+
+def find_cached_avatar(message):
+    user_id = message.get("sender_user_id") if isinstance(message, dict) else None
+    if not isinstance(user_id, str) or not user_id or len(user_id) > 255:
+        return None
+    home = os.environ.get("HOME")
+    if not home:
+        return None
+    directory = os.path.join(home, ".cache", "astro.madabu", "avatars")
+    user_key = hashlib.sha256(user_id.encode("utf-8")).hexdigest()
+    try:
+        candidates = []
+        for entry in os.scandir(directory):
+            if not entry.name.startswith(user_key + "-"):
+                continue
+            try:
+                info = entry.stat(follow_symlinks=False)
+                if not stat.S_ISREG(info.st_mode) or not (0 < info.st_size <= 32 * 1024):
+                    continue
+                flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+                descriptor = os.open(entry.path, flags)
+                with os.fdopen(descriptor, "rb") as image_file:
+                    header = image_file.read(12)
+                valid_image = (entry.name.endswith(".png") and header.startswith(b"\x89PNG\r\n\x1a\n"))
+                valid_image = valid_image or (entry.name.endswith(".jpg") and header.startswith(b"\xff\xd8\xff"))
+                valid_image = valid_image or (entry.name.endswith(".webp") and len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP")
+                if valid_image:
+                    candidates.append((info.st_mtime, entry.path))
+            except OSError:
+                continue
+        return max(candidates)[1] if candidates else None
+    except OSError:
+        return None
+
+
+def materialize_cached_avatar(message, card):
+    cached_path = find_cached_avatar(message)
+    if not cached_path:
+        return None, "not_cached"
+    try:
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        descriptor = os.open(cached_path, flags)
+        with os.fdopen(descriptor, "rb") as image_file:
+            info = os.fstat(image_file.fileno())
+            if not stat.S_ISREG(info.st_mode) or not (0 < info.st_size <= 24 * 1024):
+                return None, "cached_file_invalid"
+            image = image_file.read(24 * 1024 + 1)
+        if len(image) != info.st_size or len(image) > 24 * 1024:
+            return None, "cached_file_invalid"
+    except OSError:
+        return None, "cached_file_unreadable"
+
+    mime_types = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".webp": "image/webp",
+    }
+    extension = os.path.splitext(cached_path)[1].lower()
+    mime_type = mime_types.get(extension)
+    if mime_type is None:
+        return None, "cached_type_unsupported"
+
+    # Keep notification-ready copies inside Astro's writable app cache.
+    # The push helper's AppArmor profile may deny writes to shared /tmp.
+    card["avatar_base64"] = base64.b64encode(image).decode("ascii")
+    card["avatar_mime_type"] = mime_type
+    path, status = save_avatar(card)
+    return path, "cached" if path else "cached_" + status
+
+
+def save_avatar(card):
+    encoded = card.pop("avatar_base64", None)
+    mime_type = card.pop("avatar_mime_type", None)
+    if not isinstance(encoded, str):
+        return None, "not_supplied"
+    if len(encoded) > 32768:
+        return None, "base64_too_large"
+    extensions = {
+        "image/jpeg": (".jpg", lambda data: data.startswith(b"\xff\xd8\xff")),
+        "image/png": (".png", lambda data: data.startswith(b"\x89PNG\r\n\x1a\n")),
+        "image/webp": (".webp", lambda data: (
+            len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+        ))
+    }
+    selected = extensions.get(mime_type)
+    if selected is None:
+        return None, "unsupported_mime_type"
+    try:
+        image = base64.b64decode(encoded, validate=True)
+    except (ValueError, base64.binascii.Error):
+        return None, "invalid_base64"
+    if not image:
+        return None, "empty_image"
+    if len(image) > 24 * 1024:
+        return None, "image_too_large"
+    if not selected[1](image):
+        return None, "image_signature_mismatch"
+
+    directory = avatar_cache_directory()
+    if not directory:
+        return None, "home_unavailable"
+    try:
+        os.makedirs(directory, mode=0o700, exist_ok=True)
+    except OSError:
+        return None, "cache_directory_create_failed"
+
+    digest = hashlib.sha256(image).hexdigest()
+    path = os.path.join(directory, "notification-" + digest + selected[0])
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    try:
+        descriptor = os.open(path, flags, 0o644)
+    except FileExistsError:
+        try:
+            descriptor = os.open(
+                path,
+                os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                | getattr(os, "O_NONBLOCK", 0)
+            )
+            with os.fdopen(descriptor, "rb") as existing:
+                if not stat.S_ISREG(os.fstat(existing.fileno()).st_mode):
+                    return None, "existing_path_not_regular"
+                if existing.read(24 * 1024 + 1) != image:
+                    return None, "existing_file_mismatch"
+        except OSError:
+            return None, "existing_file_unreadable"
+    except OSError:
+        return None, "file_create_failed"
+    else:
+        try:
+            with os.fdopen(descriptor, "wb") as output:
+                output.write(image)
+                output.flush()
+                os.fchmod(output.fileno(), 0o644)
+        except OSError:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            return None, "file_write_failed"
+    cleanup_old_avatars()
+    return path, "saved"
+
+
+
+try:
+    with open(source, "r", encoding="utf-8") as src:
+        payload = json.load(src)
+
+    message = payload.get("message")
+    notification = payload.get("notification")
+    card = notification.get("card") if isinstance(notification, dict) else None
+
+    if (isinstance(message, dict)
+            and message.get("kind") in (
+                "incoming_call", "rtc_membership", "message", "encrypted_activity"
+            )
+            and isinstance(card, dict)):
+        # Calls always use the telephone SVG. Sender avatars are reserved
+        # for message notifications and are materialised in the app cache.
+        package_dir = os.path.dirname(os.path.realpath(__file__))
+        kind = message.get("kind")
+        if kind in ("incoming_call", "rtc_membership"):
+            card["icon"] = os.path.join(
+                package_dir, "assets", "call-notification.svg"
+            )
+        else:
+            supplied_mime_type = card.get("avatar_mime_type")
+            avatar_path, avatar_status = save_avatar(card)
+            if not avatar_path:
+                avatar_path, avatar_status = materialize_cached_avatar(message, card)
+            print("ASTRO PUSH EXEC: avatar materialization", {
+                "kind": kind,
+                "status": avatar_status,
+                "mime_type": supplied_mime_type or "missing",
+                "saved": bool(avatar_path)
+            }, file=sys.stderr)
+            if avatar_path:
+                card["icon"] = avatar_path
+        with open(destination, "w", encoding="utf-8") as dst:
+            json.dump(payload, dst, separators=(",", ":"))
+    else:
+        shutil.copyfile(source, destination)
+except (OSError, ValueError, TypeError):
+    # Never prevent delivery because optional icon decoration failed.
+    shutil.copyfile(source, destination)

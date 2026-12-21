@@ -1,4 +1,4 @@
-import QtQuick 2.7
+import QtQuick 2.15
 import QtQuick.Controls 2.3 as QQC2
 import QtGraphicalEffects 1.0
 import QtMultimedia 5.8
@@ -9,26 +9,132 @@ import "BuildInfo.js" as BuildInfo
 
 Item {
     id: root
-
-    // Persisted media preferences shared by the settings page and room UI.
-    property var mediaPreferences
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
+    property bool attachmentBatchActive: false
+    property bool attachmentPickerOpen: false
+    property bool composerEmojiPickerVisible: false
+    property bool composerGifPickerVisible: false
+    property bool conversationActive: true
+    property bool deleteConfirmationVisible: false
+    property bool deleteRequestInFlight: false
+    readonly property bool desktopBuild:
+        BuildInfo.isDesktop
+    property bool followLatestMessages: true
+    property bool fullscreenControlsVisible: true
+    readonly property bool fullscreenVideoActive:
+        fullscreenVideoOutput !== null
     readonly property bool gifSupportEnabled:
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
-
-    // Lets the app-level theme decoration stay out of the fullscreen media viewer.
+    property bool hasMoreHistory: true
     readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
-
-    // Current MatrixRTC memberships and LiveKit state for this room.
-    property var rtcMemberships: []
-    property var rtcCallState: ({})
-    property var rtcAudioState: ({})
-
-    // Room-scoped Matrix typing state.
+    property bool isAtBottom: true
+    property bool isEncrypted: false
+    property bool isLoadingInitial: roomId !== ""
+    property bool isLoadingOlder: false
+    property bool leaveConfirmationVisible: false
+    property bool leavingRoom: false
+    property bool olderPaginationConsumedThisGesture: false
+    property bool pendingInitialScroll: false
+    property bool reactionPickerVisible: false
+    property bool readReceiptSent: false
+    property bool roomMenuVisible: false
+    property bool roomSearchOlderRequestPending: false
+    property bool roomSearchScanning: false
+    property bool roomSearchSessionActive: false
+    property bool roomSearchVisible: false
+    property bool sendReadReceiptsEnabled: true
+    property bool timelineAnchorRestorePending: false
+    property bool userScrolledTowardHistory: false
+    property bool wideLayout: false
+    property int attachmentCompletedCount: 0
+    property int attachmentPendingCount: 0
+    property int attachmentRequestSerial: 0
+    property int attachmentSuccessfulCount: 0
+    property int pendingInitialScrollSerial: 0
+    property int receiptPresentationRevision: 0
+    property int roomSearchCurrentIndex: -1
+    property int roomSearchPendingRowIndex: 0
+    property int roomSearchResultCount: 0
+    property int targetPaginationStartCount: -1
+    property int targetRequestSerial: 0
+    property int timelineAnchorRestoreSerial: 0
+    property int userScrollSerial: 0
+    property real previousMessageContentHeight: 0
+    property real previousObservedContentY: 0
+    property real reactionPickerX: 0
+    property real reactionPickerY: 0
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    property string activeVideoKey: ""
+    property string attachmentBatchRoomId: ""
+    property string attachmentCaption: ""
+    property string attachmentLastError: ""
+    property string avatarFallbackColour: root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"
+    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
+    property string avatarUrl: ""
+    property string composerContextEventId: ""
+    property string openMessageActionsId: ""
+    property string pendingDeleteBody: ""
+    property string pendingDeleteEventId: ""
+    property string pendingDeleteRoomId: ""
+    property string pendingGifAttribution: ""
+    property string pendingGifDownloadKey: ""
+    property string pendingGifRoomId: ""
+    property string pendingGifTitle: ""
+    property string pendingSharedVideoKey: ""
+    property string pendingSharedVideoUrl: ""
+    property string pendingTargetEventId: ""
+    property string reactionPickerEventId: ""
+    property string roomId: ""
+    property string roomLeaveError: ""
+    property string roomName: "Welcome to Astro"
+    property string roomSearchNavigatedEventId: ""
+    property string roomSearchPendingNeedle: ""
+    property string roomSearchQuery: ""
+    property string roomSearchStatus: ""
+    property string selectedMessageEventId: ""
+    property string targetEventId: ""
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+    property string timelineLoadError: ""
+    property string timelineRoomId: ""
     property string typingRoomId: ""
-    property var typingUserIds: []
+    property var activeAttachmentTransfer: null
+    property var backend
+    property var chatPreferences
+    property var mediaPreferences
+    property var activeMessageBubble: null
+    property var activeVideoOutputHost: null
+    property var activeVideoOwner: null
+    property var attachmentRequests: ({})
+    property var fullscreenVideoDownloadItem: null
+    property var fullscreenVideoOriginalParent: null
+    property var fullscreenVideoOutput: null
+    property var fullscreenVideoPlayer: null
+    property var pendingOlderTimelineRequestId: null
+    property var pendingSharedVideoHost: null
+    property var pendingSharedVideoOwner: null
     property var roomMembers: []
+    property var roomSearchHistoryCache: []
+    property var roomSearchHistoryPages: []
+    property var roomSearchMatchIds: []
+    property var roomSearchPendingMatches: []
+    property var roomSearchPendingRows: []
+    property var roomSearchResultDiscoveryIndices: ({})
+    property var roomSearchResultRows: ({})
+    property var roomSearchScannedEventIds: ({})
+    property var roomSearchTransientEventIds: []
+    property var roomSharedVideoOutput: roomSharedVideoOutputItem
+    property var roomSharedVideoPlayer: null
+    property var rtcAudioState: ({})
+    property var rtcCallState: ({})
+    property var rtcMemberships: []
+    property var rtcTimelineEvents: []
+    property var senderAvatarCache: ({})
+    property var senderAvatarRequests: ({})
+    property var themeManager
+    property var typingUserIds: []
+
 
     onRtcMembershipsChanged: root.requestRtcParticipantAvatars()
     onBackendChanged: root.refreshReadReceiptPreference()
@@ -51,7 +157,8 @@ Item {
         if (!root.backend)
             return
 
-        var targetRoomId = root.visible && root.roomId !== ""
+        var targetRoomId = root.visible && root.roomId !== "" &&
+                (!root.chatPreferences || root.chatPreferences.typingIndicatorsEnabled)
                 ? root.roomId : ""
         if (targetRoomId === root.typingRoomId)
             return
@@ -106,13 +213,6 @@ Item {
 
 
 
-    property bool composerEmojiPickerVisible: false
-    property bool composerGifPickerVisible: false
-    property string pendingGifDownloadKey: ""
-    property string pendingGifRoomId: ""
-    property string pendingGifTitle: ""
-    property string pendingGifAttribution: ""
-
     function openGifPicker() {
         if (!root.gifSupportEnabled || !root.backend || root.roomId === "" || messageComposer.sending ||
             messageComposer.attachmentBusy || root.attachmentBatchActive)
@@ -143,31 +243,10 @@ Item {
     }
 
     // Active reply/edit target.
-    property string composerContextEventId: ""
-
     // Pending message deletion.
-    property string pendingDeleteRoomId: ""
-    property string pendingDeleteEventId: ""
-    property string pendingDeleteBody: ""
-    property bool deleteConfirmationVisible: false
-    property bool deleteRequestInFlight: false
-
-
     // ---------------------------------------------------------
     // Matrix attachment upload state
     // ---------------------------------------------------------
-
-    property bool attachmentPickerOpen: false
-    property var activeAttachmentTransfer: null
-    property string attachmentCaption: ""
-    property bool attachmentBatchActive: false
-    property string attachmentBatchRoomId: ""
-    property int attachmentRequestSerial: 0
-    property int attachmentPendingCount: 0
-    property int attachmentCompletedCount: 0
-    property int attachmentSuccessfulCount: 0
-    property string attachmentLastError: ""
-    property var attachmentRequests: ({})
 
     function openAttachmentPicker(caption) {
         if (!root.backend ||
@@ -279,12 +358,6 @@ Item {
     // RoomView owns one active player and one persistent video output.
     // A fresh MediaPlayer is created for each new video because the Ubuntu
     // Touch AAL/media-hub backend can stall when its source is replaced.
-    property string activeVideoKey: ""
-    property var activeVideoOwner: null
-    property var activeVideoOutputHost: null
-    property var roomSharedVideoPlayer: null
-    property var roomSharedVideoOutput: roomSharedVideoOutputItem
-
     Component {
         id: sharedVideoPlayerComponent
 
@@ -349,11 +422,6 @@ Item {
             root.roomSharedVideoPlayer = null
         }
     }
-
-    property string pendingSharedVideoKey: ""
-    property string pendingSharedVideoUrl: ""
-    property var pendingSharedVideoHost: null
-    property var pendingSharedVideoOwner: null
 
     // Keep the VideoOutput directly attached to its active message host.
     // This avoids an independently positioned overlay in Flickable content.
@@ -444,68 +512,571 @@ Item {
         }
     }
 
-    property var backend
     onThemeManagerChanged: {
         console.log("ASTRO_THEME_DIAG: RoomView themeManager:",
             root.themeManager ? root.themeManager.themeId : "NULL",
             "page:", root.themeManager ? root.themeManager.values["background.page"] : "<no manager>",
             "header:", root.themeManager ? root.themeManager.values["header.background"] : "<no manager>")
     }
-    property var themeManager
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    readonly property string avatarRadiusMode: themeManager ? themeManager.values["avatars.radius"] : "circle"
     function avatarRadius(size) {
         if (root.avatarRadiusMode === "square") return 0
         if (root.avatarRadiusMode === "rounded") return units.gu(1.2)
         return size / 2
     }
 
-    property string openMessageActionsId: ""
-    property var activeMessageBubble: null
-    property string reactionPickerEventId: ""
-    property real reactionPickerX: 0
-    property real reactionPickerY: 0
-    property bool reactionPickerVisible: false
-    property string roomId: ""
-    property string roomName: "Welcome to Astro"
-    property bool isEncrypted: false
-    property string avatarUrl: ""
-    property string avatarFallbackColour: root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"
-
     // Event requested by an in-app notification.
-    property string targetEventId: ""
-    property int targetRequestSerial: 0
-    property string pendingTargetEventId: ""
-    property int targetPaginationStartCount: -1
-
-
     // Sender avatar cache, indexed by Matrix MXC URI.
-    property var senderAvatarCache: ({})
-    property var senderAvatarRequests: ({})
-    property bool wideLayout: false
-    readonly property bool desktopBuild:
-        BuildInfo.isDesktop
-
     // Timeline loading state.
-    property bool isLoadingInitial: roomId !== ""
-    property bool isLoadingOlder: false
-    property bool hasMoreHistory: true
-    property bool pendingInitialScroll: false
-    property bool roomMenuVisible: false
-    property bool leavingRoom: false
-    property bool leaveConfirmationVisible: false
-    property string roomLeaveError: ""
-    property string timelineLoadError: ""
+    // Invalidates deferred anchor restores when a newer restore or user scroll takes over.
+    // In-room message search. Search walks the decrypted timeline backwards
+    // in normal pagination batches, rather than relying on server-side search
+    // (which cannot reliably index end-to-end encrypted message bodies).
+    // Search history is held outside the virtualised visible timeline.
+    // Search-only rows are tracked separately so result navigation never
+    // removes/reinserts the previous result while the user is moving through matches.
+    // Search-only pages are retained as role maps for later normal pagination.
+    // Search work is sliced across event-loop turns to keep scrolling and input responsive.
+    function releaseTimelineForNavigation() {
+        var inactiveRoomId = root.roomId
+        if (inactiveRoomId === "")
+            return
+
+        root.clearRoomSearch()
+        root.roomSearchVisible = false
+        root.selectedMessageEventId = ""
+        root.openMessageActionsId = ""
+        root.reactionPickerVisible = false
+        root.reactionPickerEventId = ""
+        root.isLoadingOlder = false
+        root.pendingOlderTimelineRequestId = null
+        root.isLoadingInitial = false
+        root.pendingTargetEventId = ""
+        root.targetPaginationStartCount = -1
+
+        // Keep only the newest 60 visible events while the room is inactive.
+        if (messageModel.count > 60)
+            messageModel.remove(0, messageModel.count - 60)
+
+        if (root.backend)
+            root.backend.releaseRoomTimeline(inactiveRoomId)
+    }
+
+    function restoreCachedRoomHistory(limit) {
+        var availableRows = []
+        for (var pageIndex = roomSearchHistoryPages.length - 1;
+             pageIndex >= 0; pageIndex--) {
+            var page = roomSearchHistoryPages[pageIndex]
+            for (var rowIndex = 0; rowIndex < page.length; rowIndex++)
+                availableRows.push(page[rowIndex])
+        }
+        for (var cachedIndex = 0; cachedIndex < roomSearchHistoryCache.length; cachedIndex++)
+            availableRows.push(roomSearchHistoryCache[cachedIndex])
+        if (availableRows.length === 0)
+            return 0
+
+        var timelineAnchor = root.captureTimelineAnchor()
+        var anchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
+        var anchorOffset = timelineAnchor ? timelineAnchor.offset : 0
+        var scrollSerialAtRestore = timelineAnchor
+            ? timelineAnchor.scrollSerial : root.userScrollSerial
+        var count = limit > 0 ? Math.min(limit, availableRows.length) : availableRows.length
+        var batch = availableRows.slice(0, count)
+        roomSearchHistoryPages = []
+        roomSearchHistoryCache = availableRows.slice(count)
+
+        // Rows restored from the search cache become ordinary history.
+        // Remove them from the transient set so closing search cannot remove
+        // content that has now been incorporated into the real timeline.
+        var restoredTransientIds = ({})
+        for (var restoredIndex = 0; restoredIndex < batch.length; restoredIndex++)
+            restoredTransientIds[String(batch[restoredIndex].eventId || "")] = true
+        var remainingTransientIds = []
+        for (var transientIndex = 0;
+             transientIndex < roomSearchTransientEventIds.length;
+             transientIndex++) {
+            var transientId = String(roomSearchTransientEventIds[transientIndex])
+            if (restoredTransientIds[transientId] !== true)
+                remainingTransientIds.push(transientId)
+        }
+        roomSearchTransientEventIds = remainingTransientIds
+        if (roomSearchNavigatedEventId !== "" &&
+                restoredTransientIds[roomSearchNavigatedEventId] === true)
+            roomSearchNavigatedEventId = ""
+
+        var insertedCount = 0
+        var existingIds = ({})
+        for (var existingIndex = 0; existingIndex < messageModel.count; existingIndex++) {
+            var existingId = String(messageModel.get(existingIndex).eventId || "")
+            if (existingId !== "")
+                existingIds[existingId] = true
+        }
+        for (var i = batch.length - 1; i >= 0; i--) {
+            var row = batch[i]
+            var eventId = String(row.eventId || "")
+            if (eventId === "" || existingIds[eventId] === true)
+                continue
+            messageModel.insert(0, row)
+            existingIds[eventId] = true
+            root.requestRoomMessageRichContent(row)
+            insertedCount++
+        }
+
+        if (insertedCount > 0 && anchorEventId !== "") {
+            Qt.callLater(function() {
+                if (root.userScrollSerial !== scrollSerialAtRestore)
+                    return
+                root.restoreTimelineAnchor(anchorEventId, anchorOffset, scrollSerialAtRestore)
+            })
+        }
+        return insertedCount
+    }
+
+    function clearRoomSearch() {
+        // Remove every row introduced solely to display a search result, in one
+        // descending pass. Rows restored into ordinary history are removed from
+        // this set by restoreCachedRoomHistory().
+        var transientIds = ({})
+        for (var transientIndex = 0;
+             transientIndex < roomSearchTransientEventIds.length;
+             transientIndex++)
+            transientIds[String(roomSearchTransientEventIds[transientIndex])] = true
+        for (var rowIndex = messageModel.count - 1; rowIndex >= 0; rowIndex--) {
+            var rowId = String(messageModel.get(rowIndex).eventId || "")
+            if (transientIds[rowId] === true)
+                messageModel.remove(rowIndex)
+        }
+        roomSearchTransientEventIds = []
+        roomSearchNavigatedEventId = ""
+        roomSearchSessionActive = false
+        roomSearchQuery = ""
+        roomSearchMatchIds = []
+        roomSearchResultDiscoveryIndices = ({})
+        roomSearchResultCount = 0
+        roomSearchResultRows = ({})
+        roomSearchCurrentIndex = -1
+        roomSearchScannedEventIds = ({})
+        roomSearchScanning = false
+        roomSearchWorkTimer.stop()
+        // Preserve the pending marker if pagination is already in flight so
+        // its response can still be cached after search closes.
+        var delayedSearchPage = roomSearchNextPageTimer.running
+        roomSearchNextPageTimer.stop()
+        if (delayedSearchPage)
+            roomSearchOlderRequestPending = false
+        roomSearchPendingRows = []
+        roomSearchPendingMatches = []
+        roomSearchPendingRowIndex = 0
+        roomSearchStatus = ""
+    }
+
+    function restoreTimelineAnchorAttempt(eventId, viewportOffset,
+                                          expectedScrollSerial,
+                                          restoreSerial, attempt,
+                                          fallbackContentY, fallbackContentHeight) {
+        if (restoreSerial !== root.timelineAnchorRestoreSerial ||
+                (expectedScrollSerial !== undefined &&
+                 expectedScrollSerial !== root.userScrollSerial) ||
+                messageList.moving) {
+            // An obsolete retry must never clear the pending flag belonging
+            // to a newer anchor restoration.
+            if (restoreSerial === root.timelineAnchorRestoreSerial)
+                root.timelineAnchorRestorePending = false
+            return false
+        }
+
+        var index = -1
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") === eventId) {
+                index = i
+                break
+            }
+        }
+        if (index < 0 || attempt >= 8) {
+            // If the original visible row is unavailable, leave the ListView
+            // where it is. A content-height delta is not a reliable substitute:
+            // rows can be inserted, removed, or remeasured above the viewport,
+            // so applying it can jump to an unrelated position.
+            root.timelineAnchorRestorePending = false
+            return false
+        }
+
+        var delegate = messageList.itemAtIndex(index)
+        if (!delegate) {
+            // The visible anchor may briefly have no delegate while ListView
+            // reconciles the newly inserted model rows. Retry after layout;
+            // never reposition the ListView to instantiate it.
+            Qt.callLater(function() {
+                root.restoreTimelineAnchorAttempt(
+                    eventId, viewportOffset, expectedScrollSerial,
+                    restoreSerial, attempt + 1,
+                    fallbackContentY, fallbackContentHeight
+                )
+            })
+            return true
+        }
+
+        var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+        var maximumY = Math.max(
+            0, messageList.contentHeight - messageList.height
+        )
+        messageList.contentY = Math.max(
+            0, Math.min(maximumY, position.y - viewportOffset)
+        )
+        root.timelineAnchorRestorePending = false
+        return true
+    }
+
+    function restoreTimelineAnchor(eventId, viewportOffset, expectedScrollSerial,
+                                   fallbackContentY, fallbackContentHeight) {
+        if (!eventId ||
+                (expectedScrollSerial !== undefined &&
+                 expectedScrollSerial !== root.userScrollSerial))
+            return false
+
+        root.timelineAnchorRestoreSerial++
+        var restoreSerial = root.timelineAnchorRestoreSerial
+        root.timelineAnchorRestorePending = true
+        return root.restoreTimelineAnchorAttempt(
+            eventId, viewportOffset, expectedScrollSerial,
+            restoreSerial, 0, fallbackContentY, fallbackContentHeight
+        )
+    }
+
+    function roomMessageRowFromEvent(message) {
+        var eventId = message.event_id || message.eventId || ""
+        var date = new Date(Number(message.timestamp))
+        var dateInfo = root.messageDateInfo(date)
+        return {
+            eventId: eventId,
+            sender: message.sender || "",
+            senderDisplayName: message.sender_display_name || message.senderDisplayName || "",
+            senderAvatarUri: message.sender_avatar || message.senderAvatarUri || "",
+            senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || message.senderAvatarUri || ""),
+            body: message.body || "",
+            formattedBody: message.formatted_body || message.formattedBody || "",
+            timestamp: date.toLocaleTimeString(),
+            timestampMs: Number(message.timestamp) || Number(message.timestampMs) || 0,
+            dateKey: dateInfo.key,
+            dateLabel: dateInfo.label,
+            imageUrl: roomMedia.cachedMessageImage(root.roomId, eventId),
+            mediaSourceJson: message.media_source ? JSON.stringify(message.media_source) : (message.mediaSourceJson || ""),
+            mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
+            mediaFileName: message.media_file_name || message.mediaFileName || "",
+            mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+            mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || ""),
+            mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
+            mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
+            videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, eventId),
+            msgtype: message.msgtype || "m.text",
+            isOwn: message.is_own === true || message.isOwn === true,
+            isEncrypted: message.is_encrypted === true || message.isEncrypted === true,
+            reactionsJson: typeof message.reactionsJson === "string" ? message.reactionsJson : JSON.stringify(message.reactions || []),
+            readReceiptsJson: typeof message.readReceiptsJson === "string" ? message.readReceiptsJson : root.prepareReceiptReaders(message.read_receipts || [])
+        }
+    }
+
+    function requestRoomMessageRichContent(row) {
+        if (!row)
+            return
+        root.requestSenderAvatar(row.sender || "", row.senderAvatarUri || "")
+        if (row.msgtype === "m.image" || row.msgtype === "m.sticker") {
+            try {
+                var imageSource = row.mediaSourceJson ? JSON.parse(row.mediaSourceJson) : null
+                roomMedia.requestMessageImage(row.eventId, imageSource)
+            } catch (imageError) { }
+        }
+        if (row.msgtype === "m.video" && row.mediaThumbnailSourceJson) {
+            try {
+                var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson)
+                roomMedia.requestMessageThumbnail(row.eventId, thumbnailSource, row.mediaThumbnailWidth || 480, row.mediaThumbnailHeight || 270)
+            } catch (thumbnailError) { }
+        }
+    }
+
+    function findRoomMessageIndex(eventId) {
+        // Search pages are older than the current visible timeline. Keep the
+        // lookup ID-based: event timestamps can be skewed and are not a safe
+        // ordering key for binary search.
+        for (var i = 0; i < messageModel.count; i++) {
+            if (String(messageModel.get(i).eventId || "") === eventId)
+                return i
+        }
+        return -1
+    }
+
+    function roomSearchResultAt(index) {
+        if (index < 0 || index >= roomSearchResultCount)
+            return ""
+        return roomSearchMatchIds[roomSearchResultCount - 1 - index] || ""
+    }
+
+    function roomSearchIndexOfResult(eventId) {
+        if (!eventId)
+            return -1
+        var discoveryIndex = roomSearchResultDiscoveryIndices[eventId]
+        if (discoveryIndex === undefined)
+            return -1
+        return roomSearchResultCount - 1 - Number(discoveryIndex)
+    }
+
+    function startRoomSearch(query) {
+        if (roomSearchSessionActive)
+            clearRoomSearch()
+        var cleaned = String(query || "").trim()
+        roomSearchQuery = cleaned
+        roomSearchMatchIds = []
+        roomSearchResultDiscoveryIndices = ({})
+        roomSearchResultCount = 0
+        roomSearchResultRows = ({})
+        roomSearchCurrentIndex = -1
+        roomSearchScannedEventIds = ({})
+        selectedMessageEventId = ""
+        roomSearchScanning = cleaned.length > 0
+        roomSearchSessionActive = roomSearchScanning
+        roomSearchNavigatedEventId = ""
+        if (cleaned.length === 0) {
+            roomSearchStatus = ""
+            return
+        }
+
+        roomSearchStatus = "Searching message history…"
+        continueRoomSearch()
+    }
+
+    function scanRoomSearchRow(row, needle, pageMatches) {
+        var eventId = String(row.eventId || "")
+        if (eventId === "" || roomSearchScannedEventIds[eventId] === true)
+            return
+        roomSearchScannedEventIds[eventId] = true
+        if (String(row.body || "").toLocaleLowerCase().indexOf(needle) === -1)
+            return
+        pageMatches.push(eventId)
+        roomSearchResultRows[eventId] = row
+    }
+
+    function scanRoomSearchRows(rows, needle, pageMatches, newestFirst) {
+        if (newestFirst) {
+            for (var i = rows.length - 1; i >= 0; i--)
+                scanRoomSearchRow(rows[i], needle, pageMatches)
+        } else {
+            for (var j = 0; j < rows.length; j++)
+                scanRoomSearchRow(rows[j], needle, pageMatches)
+        }
+    }
+
+    function continueRoomSearch(pageRows) {
+        if (!roomSearchScanning || roomSearchQuery.length === 0 ||
+                roomSearchWorkTimer.running)
+            return
+
+        var rows = []
+        if (typeof pageRows === "undefined") {
+            // Preserve newest-to-oldest discovery order, but process only a
+            // small slice per event-loop turn rather than monopolising QML.
+            for (var modelIndex = messageModel.count - 1; modelIndex >= 0; modelIndex--)
+                rows.push(messageModel.get(modelIndex))
+            for (var cacheIndex = roomSearchHistoryCache.length - 1; cacheIndex >= 0; cacheIndex--)
+                rows.push(roomSearchHistoryCache[cacheIndex])
+            for (var pageIndex = 0; pageIndex < roomSearchHistoryPages.length; pageIndex++) {
+                var page = roomSearchHistoryPages[pageIndex]
+                for (var rowIndex = page.length - 1; rowIndex >= 0; rowIndex--)
+                    rows.push(page[rowIndex])
+            }
+        } else {
+            for (var pageRowIndex = pageRows.length - 1; pageRowIndex >= 0; pageRowIndex--)
+                rows.push(pageRows[pageRowIndex])
+        }
+
+        roomSearchPendingRows = rows
+        roomSearchPendingRowIndex = 0
+        roomSearchPendingMatches = []
+        roomSearchPendingNeedle = roomSearchQuery.toLocaleLowerCase()
+        roomSearchWorkTimer.start()
+    }
+
+    function processRoomSearchBatch() {
+        if (!roomSearchScanning || roomSearchQuery.length === 0) {
+            roomSearchPendingRows = []
+            roomSearchPendingMatches = []
+            return
+        }
+
+        // A dozen rows per frame keeps the UI responsive on lower-powered
+        // devices while still making steady progress through large rooms.
+        var batchEnd = Math.min(
+            roomSearchPendingRowIndex + 12,
+            roomSearchPendingRows.length
+        )
+        while (roomSearchPendingRowIndex < batchEnd) {
+            scanRoomSearchRow(
+                roomSearchPendingRows[roomSearchPendingRowIndex],
+                roomSearchPendingNeedle,
+                roomSearchPendingMatches
+            )
+            roomSearchPendingRowIndex++
+        }
+
+        if (roomSearchPendingRowIndex < roomSearchPendingRows.length) {
+            roomSearchWorkTimer.start()
+            return
+        }
+
+        var pageMatches = roomSearchPendingMatches
+        roomSearchPendingRows = []
+        roomSearchPendingMatches = []
+        roomSearchPendingRowIndex = 0
+
+        for (var matchIndex = 0; matchIndex < pageMatches.length; matchIndex++) {
+            var matchId = pageMatches[matchIndex]
+            roomSearchResultDiscoveryIndices[matchId] = roomSearchMatchIds.length
+            roomSearchMatchIds.push(matchId)
+        }
+        roomSearchResultCount = roomSearchMatchIds.length
+
+        var selectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
+        if (selectedIndex >= 0)
+            roomSearchCurrentIndex = selectedIndex
+        else if (roomSearchCurrentIndex < 0 && roomSearchResultCount > 0)
+            navigateRoomSearchResult(0)
+
+        if (hasMoreHistory) {
+            roomSearchStatus = roomSearchResultCount +
+                (roomSearchResultCount === 1 ? " match · searching older history…" :
+                                                " matches · searching older history…")
+            if (!isLoadingOlder && backend && roomId !== "") {
+                roomSearchOlderRequestPending = true
+                // Give rendering/input another frame before requesting the next
+                // SDK page; this prevents continuous search work starving UI.
+                roomSearchNextPageTimer.start()
+            }
+            return
+        }
+
+        roomSearchScanning = false
+        roomSearchScannedEventIds = ({})
+        roomSearchStatus = roomSearchResultCount +
+            (roomSearchResultCount === 1 ? " match found" : " matches found")
+        var finalSelectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
+        if (finalSelectedIndex >= 0)
+            roomSearchCurrentIndex = finalSelectedIndex
+        else if (roomSearchResultCount > 0)
+            navigateRoomSearchResult(0)
+    }
+
+    Timer {
+        id: olderPaginationCooldownTimer
+        interval: 350
+        repeat: false
+    }
+
+    Timer {
+        id: roomSearchWorkTimer
+        interval: 16
+        repeat: false
+        onTriggered: root.processRoomSearchBatch()
+    }
+
+    Timer {
+        id: roomSearchNextPageTimer
+        interval: 250
+        repeat: false
+        onTriggered: {
+            if (!root.roomSearchScanning || !root.roomSearchSessionActive ||
+                    !root.roomSearchOlderRequestPending || root.isLoadingOlder ||
+                    !root.backend || root.roomId === "")
+                return
+            root.isLoadingOlder = true
+            root.pendingOlderTimelineRequestId = root.backend.requestOlderRoomTimeline(root.roomId)
+        }
+    }
+
+    function navigateRoomSearchResult(resultIndex) {
+        if (roomSearchResultCount === 0)
+            return
+        var safeIndex = Math.max(0, Math.min(resultIndex, roomSearchResultCount - 1))
+        var eventId = roomSearchResultAt(safeIndex)
+        if (!eventId)
+            return
+
+        // Search pages are fetched strictly before the normal timeline
+        // boundary. Keep at most one search-only row, at the front of the
+        // model; timestamps are not a reliable ordering key for Matrix events.
+        if (roomSearchNavigatedEventId !== "" &&
+                roomSearchNavigatedEventId !== eventId) {
+            var oldTransientIndex = findRoomMessageIndex(roomSearchNavigatedEventId)
+            if (oldTransientIndex >= 0)
+                messageModel.remove(oldTransientIndex)
+            var retainedTransientIds = []
+            for (var transientIndex = 0;
+                 transientIndex < roomSearchTransientEventIds.length;
+                 transientIndex++) {
+                if (String(roomSearchTransientEventIds[transientIndex]) !==
+                        roomSearchNavigatedEventId)
+                    retainedTransientIds.push(roomSearchTransientEventIds[transientIndex])
+            }
+            roomSearchTransientEventIds = retainedTransientIds
+            roomSearchNavigatedEventId = ""
+        }
+
+        var messageIndex = findRoomMessageIndex(eventId)
+        if (messageIndex < 0) {
+            var row = roomSearchResultRows[eventId]
+            if (!row)
+                return
+
+            messageIndex = 0
+            messageModel.insert(messageIndex, row)
+            roomSearchTransientEventIds.push(eventId)
+            roomSearchNavigatedEventId = eventId
+            requestRoomMessageRichContent(row)
+        }
+
+        roomSearchCurrentIndex = safeIndex
+        selectedMessageEventId = eventId
+        // Search navigation owns the viewport until the user closes search.
+        // Do not let live timeline growth or deferred layout changes restore
+        // the normal "follow newest messages" behaviour.
+        followLatestMessages = false
+        // The temporary row is inserted at the historical boundary. Wait for
+        // ListView to process the mutation, then position exactly once.
+        Qt.callLater(function() {
+            if (root.selectedMessageEventId !== eventId)
+                return
+            var currentIndex = root.findRoomMessageIndex(eventId)
+            if (currentIndex >= 0)
+                messageList.positionViewAtIndex(currentIndex, ListView.Center)
+        })
+    }
+
+    function scrollToRoomSearchResult(eventId, resultIndex) {
+        if (roomSearchCurrentIndex !== resultIndex || roomSearchResultAt(resultIndex) !== eventId)
+            return
+        var messageIndex = findRoomMessageIndex(eventId)
+        if (messageIndex >= 0) {
+            followLatestMessages = false
+            messageList.positionViewAtIndex(messageIndex, ListView.Center)
+        }
+    }
+
+    function moveRoomSearchResult(direction) {
+        if (roomSearchResultCount === 0)
+            return
+
+        var next = roomSearchCurrentIndex + direction
+        if (next < 0)
+            next = roomSearchResultCount - 1
+        else if (next >= roomSearchResultCount)
+            next = 0
+        navigateRoomSearchResult(next)
+    }
 
     // Scroll state.
-    property bool isAtBottom: true
-    property real previousMessageContentHeight: 0
-    property bool readReceiptSent: false
-    property bool sendReadReceiptsEnabled: true
-    property string selectedMessageEventId: ""
-
+    // Auto-follow is a user-intent state, not merely a proximity calculation.
+    // Once the user scrolls upwards, content remeasurement/new events must not
+    // pull them back to the newest message until they deliberately return there.
+    // Normal history pagination must be caused by a deliberate upward gesture.
+    // Content growth or anchor restoration at y=0 must not drain the whole room.
+    // Prevent a single drag/flick from cascading through multiple history pages.
     Connections {
         target: root.backend
         ignoreUnknownSignals: true
@@ -556,6 +1127,7 @@ Item {
     }
 
     function refreshTimeline() {
+        root.clearRoomSearch()
         if (
             !root.backend ||
             root.roomId === "" ||
@@ -578,6 +1150,10 @@ Item {
 
         root.stopSharedVideo()
       messageModel.clear()
+        root.roomSearchHistoryCache = []
+        root.roomSearchHistoryPages = []
+        root.roomSearchSessionActive = false
+        root.roomSearchOlderRequestPending = false
         messageList.contentY = 0
 
         // Prepare the initial timeline response path.
@@ -588,6 +1164,9 @@ Item {
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
         root.isAtBottom = true
+        root.followLatestMessages = true
+        root.previousObservedContentY = 0
+        root.userScrollSerial++
         root.previousMessageContentHeight = 0
         root.timelineLoadError = ""
 
@@ -615,10 +1194,10 @@ Item {
                 root.pendingTargetEventId)
                 continue
 
-            var delegate = messageRepeater.itemAt(i)
+            var delegate = messageList.itemAtIndex(i)
 
-            // Wait for the Repeater delegate to be laid out.
             if (!delegate) {
+                messageList.positionViewAtIndex(i, ListView.Center)
                 Qt.callLater(root.tryNavigateToPendingEvent)
                 return
             }
@@ -688,7 +1267,8 @@ Item {
             root.pendingTargetEventId
         )
 
-        root.backend.requestOlderRoomTimeline(root.roomId)
+        root.pendingOlderTimelineRequestId =
+            root.backend.requestOlderRoomTimeline(root.roomId)
     }
 
     onTargetRequestSerialChanged: {
@@ -702,14 +1282,6 @@ Item {
     signal callRequested(string roomId, string roomName)
     signal joinCallRequested(string roomId, string roomName)
     signal sendMessageRequested(string roomId, string message)
-
-    property var fullscreenVideoOutput: null
-    readonly property bool fullscreenVideoActive:
-        fullscreenVideoOutput !== null
-    property var fullscreenVideoOriginalParent: null
-    property var fullscreenVideoPlayer: null
-    property var fullscreenVideoDownloadItem: null
-    property bool fullscreenControlsVisible: true
 
     function formatVideoTime(milliseconds) {
         var totalSeconds = Math.floor(Math.max(0, milliseconds) / 1000)
@@ -1048,14 +1620,48 @@ Item {
     }
 
     function scrollToBottom() {
-        var bottomPosition = Math.max(
-            0,
-            messageList.contentHeight - messageList.height
-        )
+        if (messageModel.count === 0)
+            return
 
+        // Explicit navigation to the latest event re-enables auto-follow.
+        root.followLatestMessages = true
         bottomScrollAnimation.stop()
-        bottomScrollAnimation.to = bottomPosition
-        bottomScrollAnimation.start()
+        var requestScrollSerial = root.userScrollSerial
+        messageList.positionViewAtEnd()
+
+        // Layout can settle after the first positioning request. Do not let
+        // this deferred correction override a newer user scroll gesture.
+        Qt.callLater(function() {
+            if (root.userScrollSerial !== requestScrollSerial ||
+                    !root.followLatestMessages)
+                return
+            messageList.positionViewAtEnd()
+            root.updateBottomState()
+        })
+    }
+
+    // Capture the first genuinely visible message before a batch mutates the
+    // model. This protects the reader's viewport when decryption or live
+    // timeline updates insert an older event ahead of the current position.
+    function captureTimelineAnchor() {
+        for (var i = 0; i < messageModel.count; i++) {
+            var delegate = messageList.itemAtIndex(i)
+            if (!delegate)
+                continue
+            var position = delegate.mapToItem(messageList.contentItem, 0, 0)
+            if (position.y + delegate.height <= messageList.contentY ||
+                    position.y >= messageList.contentY + messageList.height)
+                continue
+            var eventId = String(messageModel.get(i).eventId || "")
+            if (eventId === "")
+                continue
+            return {
+                eventId: eventId,
+                offset: position.y - messageList.contentY,
+                scrollSerial: root.userScrollSerial
+            }
+        }
+        return null
     }
 
     function updateBottomState() {
@@ -1064,15 +1670,38 @@ Item {
             messageList.contentHeight - messageList.height
         )
 
-        root.isAtBottom =
+        // Prefer Flickable's own edge state: ListView can adjust its
+        // origin while delegates are inserted or resized, so contentY alone
+        // is not always a reliable measure of whether the viewport is at end.
+        // Keep a small proximity allowance for fractional delegate/layout
+        // rounding on Ubuntu Touch.
+        root.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
 
-        root.markRoomReadIfAtBottom()
+        // ListView may settle its end-state one frame after a model/layout
+        // change. Recheck after that layout pass so a newly reached bottom
+        // reliably advances the room's read receipt.
+        var receiptRoomId = root.roomId
+        Qt.callLater(function() {
+            if (root.roomId !== receiptRoomId)
+                return
+            var settledBottom = Math.max(
+                0, messageList.contentHeight - messageList.height
+            )
+            root.isAtBottom = messageList.atYEnd ||
+                messageList.contentY >= settledBottom - units.gu(5)
+            root.markRoomReadIfAtBottom()
+        })
     }
 
     function refreshReadReceiptPreference() {
-        if (!root.backend || root.roomId === "") { root.sendReadReceiptsEnabled = true; return; }
-        root.sendReadReceiptsEnabled = root.backend.roomSendsReadReceipts(root.roomId)
+        if (!root.backend || root.roomId === "") {
+            root.sendReadReceiptsEnabled = false
+            return
+        }
+        root.sendReadReceiptsEnabled =
+            (!root.chatPreferences || root.chatPreferences.sendReadReceiptsEnabled) &&
+            root.backend.roomSendsReadReceipts(root.roomId)
     }
 
     function toggleReadReceiptPreference() {
@@ -1085,6 +1714,14 @@ Item {
     }
 
     function markRoomReadIfAtBottom() {
+        // Do not rely solely on a cached edge flag: ListView can update
+        // contentY/atYEnd after the signal that originally changed the model.
+        var bottomPosition = Math.max(
+            0, messageList.contentHeight - messageList.height
+        )
+        root.isAtBottom = messageList.atYEnd ||
+            messageList.contentY >= bottomPosition - units.gu(5)
+
         if (!root.isAtBottom) {
             root.readReceiptSent = false
             return
@@ -1095,7 +1732,8 @@ Item {
             root.isLoadingInitial ||
             root.pendingInitialScroll ||
             !root.backend ||
-            root.roomId === ""
+            root.roomId === "" ||
+            (root.chatPreferences && !root.chatPreferences.sendReadReceiptsEnabled)
         ) {
             return
         }
@@ -1110,8 +1748,8 @@ Item {
 
         root.selectedMessageEventId = selectionId
 
-        for (var i = 0; i < messageRepeater.count; i++) {
-            var delegate = messageRepeater.itemAt(i)
+        for (var i = 0; i < messageModel.count; i++) {
+            var delegate = messageList.itemAtIndex(i)
 
             if (
                 delegate &&
@@ -1138,8 +1776,8 @@ Item {
 
         var previousSelectionId = root.selectedMessageEventId
 
-        for (var i = 0; i < messageRepeater.count; i++) {
-            var delegate = messageRepeater.itemAt(i)
+        for (var i = 0; i < messageModel.count; i++) {
+            var delegate = messageList.itemAtIndex(i)
 
             if (
                 delegate &&
@@ -1158,8 +1796,8 @@ Item {
         var currentSelectionId = root.selectedMessageEventId
 
         if (currentSelectionId !== "") {
-            for (var i = 0; i < messageRepeater.count; i++) {
-                var delegate = messageRepeater.itemAt(i)
+            for (var i = 0; i < messageModel.count; i++) {
+                var delegate = messageList.itemAtIndex(i)
 
                 if (delegate &&
                         delegate.messageSelectionId === currentSelectionId) {
@@ -1186,14 +1824,24 @@ Item {
         if (root.isLoadingInitial)
             return
 
-        var bottomPosition = Math.max(
-            0,
-            messageList.contentHeight - messageList.height
-        )
-
-        messageList.contentY = bottomPosition
+        // Initial layout must not override a scroll gesture made after this
+        // room's timeline was requested. This can happen when the first batch
+        // has rendered but delegate sizing is still settling.
+        var userMovedDuringInitialLoad =
+            root.userScrollSerial !== root.pendingInitialScrollSerial
 
         root.pendingInitialScroll = false
+        if (userMovedDuringInitialLoad) {
+            root.followLatestMessages = false
+            root.previousObservedContentY = messageList.contentY
+            root.updateBottomState()
+            return
+        }
+
+        root.followLatestMessages = true
+        messageList.positionViewAtEnd()
+        root.previousObservedContentY = messageList.contentY
+
         root.updateBottomState()
 
         console.log(
@@ -1212,7 +1860,15 @@ Item {
     // Older-message pagination
     // =====================================
 
-    function maybeLoadOlderMessages() {
+    function maybeLoadOlderMessages(userInitiated, force) {
+        if (userInitiated !== true)
+            return
+
+        // Give the view a short settling window between automatic history
+        // pages. Explicit button presses remain immediate.
+        if (force !== true && olderPaginationCooldownTimer.running)
+            return
+
         if (!root.backend)
             return
 
@@ -1225,17 +1881,34 @@ Item {
         if (root.isLoadingOlder)
             return
 
-        if (!root.hasMoreHistory || messageModel.count === 0)
+        if (force !== true && root.olderPaginationConsumedThisGesture)
             return
 
-        if (messageList.contentY <= units.gu(6)) {
+        if ((!root.hasMoreHistory && root.roomSearchHistoryCache.length === 0 && root.roomSearchHistoryPages.length === 0) ||
+            messageModel.count === 0)
+            return
+
+        if (root.roomSearchScanning)
+            return
+
+        // A manual button press is an explicit request and must not depend
+        // on the current scroll offset. Gesture-triggered pagination remains
+        // restricted to the history edge.
+        if (force === true || messageList.contentY <= units.gu(6)) {
+            if (root.roomSearchHistoryCache.length > 0 || root.roomSearchHistoryPages.length > 0) {
+                root.restoreCachedRoomHistory(60)
+                return
+            }
             root.isLoadingOlder = true
+            if (force !== true)
+                root.olderPaginationConsumedThisGesture = true
 
             console.log(
                 "ASTRO: Requesting older messages for",
                 root.roomId
             )
 
+            root.pendingOlderTimelineRequestId =
             root.backend.requestOlderRoomTimeline(root.roomId)
         }
     }
@@ -1296,6 +1969,66 @@ Item {
                 root.requestSenderAvatar(sender, uri)
             }
         }
+    }
+
+    // A read receipt may be attached by the Matrix SDK to a non-message
+    // event (for example, a call or membership event). Those events are
+    // rendered as compact RoomEventBubbles, so carry their receipts back to
+    // the latest preceding message authored by us.
+    function displayedReadReceiptsJson(messageIndex) {
+        var revision = root.receiptPresentationRevision
+        var target = messageModel.get(messageIndex)
+        if (!target || !target.isOwn || target.msgtype === "m.room.event")
+            return target ? (target.readReceiptsJson || "[]") : "[]"
+
+        var readers = []
+        var seen = ({})
+
+        function addReaders(json) {
+            var parsed = []
+            try { parsed = JSON.parse(json || "[]") } catch (error) { parsed = [] }
+            if (!Array.isArray(parsed))
+                return
+            for (var r = 0; r < parsed.length; r++) {
+                var reader = parsed[r]
+                var userId = String(reader.user_id || "")
+                if (userId === "" || seen[userId])
+                    continue
+                seen[userId] = true
+                readers.push(reader)
+            }
+        }
+
+        addReaders(target.readReceiptsJson)
+
+        // Timeline rows are chronological. For each receipt-bearing room
+        // event, find the nearest preceding actual message from this account.
+        for (var eventIndex = messageIndex + 1;
+             eventIndex < messageModel.count; eventIndex++) {
+            var eventRow = messageModel.get(eventIndex)
+            if (eventRow.msgtype !== "m.room.event" || !eventRow.isOwn)
+                continue
+
+            var eventReaders = []
+            try { eventReaders = JSON.parse(eventRow.readReceiptsJson || "[]") }
+            catch (error) { eventReaders = [] }
+            if (!Array.isArray(eventReaders) || eventReaders.length === 0)
+                continue
+
+            var latestOwnMessageIndex = -1
+            for (var previous = eventIndex - 1; previous >= 0; previous--) {
+                var previousRow = messageModel.get(previous)
+                if (previousRow.isOwn && previousRow.msgtype !== "m.room.event") {
+                    latestOwnMessageIndex = previous
+                    break
+                }
+            }
+
+            if (latestOwnMessageIndex === messageIndex)
+                addReaders(eventRow.readReceiptsJson)
+        }
+
+        return JSON.stringify(readers)
     }
 
     function prepareReceiptReaders(receipts) {
@@ -1377,6 +2110,86 @@ Item {
         id: messageModel
     }
 
+    function applyRtcTimelineEvents() {
+        var events = root.rtcTimelineEvents || []
+        var rtcTimelineAnchor = root.captureTimelineAnchor()
+        var insertedRtcEvent = false
+        for (var eventIndex = 0; eventIndex < events.length; eventIndex++) {
+            var rtcEvent = events[eventIndex]
+            var eventId = String(rtcEvent.eventId || "")
+            if (eventId === "")
+                continue
+
+            var alreadyPresent = false
+            for (var existingIndex = 0;
+                 existingIndex < messageModel.count;
+                 existingIndex++) {
+                if (messageModel.get(existingIndex).eventId === eventId) {
+                    alreadyPresent = true
+                    break
+                }
+            }
+            if (alreadyPresent)
+                continue
+
+            var timestampMs = Number(rtcEvent.timestamp) || Date.now()
+            var date = new Date(timestampMs)
+            var dateInfo = root.messageDateInfo(date)
+            var messageData = {
+                eventId: eventId,
+                sender: "",
+                senderDisplayName: "",
+                senderAvatarUri: "",
+                senderAvatarUrl: "",
+                body: String(rtcEvent.body || ""),
+                formattedBody: "",
+                timestamp: date.toLocaleTimeString(),
+                timestampMs: timestampMs,
+                dateKey: dateInfo.key,
+                dateLabel: dateInfo.label,
+                imageUrl: "",
+                mediaSourceJson: "",
+                mediaMimetype: "",
+                mediaFileName: "",
+                mediaFileSize: 0,
+                mediaThumbnailSourceJson: "",
+                mediaThumbnailWidth: 0,
+                mediaThumbnailHeight: 0,
+                videoThumbnailUrl: "",
+                msgtype: "m.room.event",
+                isOwn: false,
+                isEncrypted: false,
+                reactionsJson: "[]",
+                readReceiptsJson: "[]"
+            }
+
+            var insertionIndex = messageModel.count
+            for (var position = 0; position < messageModel.count; position++) {
+                if (Number(messageModel.get(position).timestampMs) > timestampMs) {
+                    insertionIndex = position
+                    break
+                }
+            }
+            messageModel.insert(insertionIndex, messageData)
+            insertedRtcEvent = true
+        }
+
+        if (insertedRtcEvent && rtcTimelineAnchor) {
+            (function(anchor, expectedRoomId) {
+                Qt.callLater(function() {
+                    if (root.roomId === expectedRoomId &&
+                            root.userScrollSerial === anchor.scrollSerial) {
+                        root.restoreTimelineAnchor(
+                            anchor.eventId, anchor.offset, anchor.scrollSerial
+                        )
+                    }
+                })
+            })(rtcTimelineAnchor, root.roomId)
+        }
+    }
+
+    onRtcTimelineEventsChanged: root.applyRtcTimelineEvents()
+
     // =====================================
     // Room switching
     // =====================================
@@ -1402,12 +2215,35 @@ Item {
         }
     }
 
+    onConversationActiveChanged: {
+        if (root.conversationActive && root.roomId !== "") {
+            root.isLoadingInitial = true
+            root.isLoadingOlder = false
+        } else if (!root.conversationActive) {
+            root.isLoadingInitial = false
+            root.isLoadingOlder = false
+        }
+    }
+
     onRoomIdChanged: {
+        root.pendingOlderTimelineRequestId = null
+        root.timelineAnchorRestoreSerial++
+        root.timelineAnchorRestorePending = false
+        root.userScrolledTowardHistory = false
+        var previousTimelineRoomId = root.timelineRoomId
+        if (previousTimelineRoomId !== "" && previousTimelineRoomId !== root.roomId
+            && root.backend) {
+            root.backend.releaseRoomTimeline(previousTimelineRoomId)
+        }
+        root.timelineRoomId = root.roomId
+
         root.refreshReadReceiptPreference()
         root.collapseRtcParticipants()
         root.requestRtcParticipantAvatars()
 
         root.roomMenuVisible = false
+        root.roomSearchVisible = false
+        root.clearRoomSearch()
         root.timelineLoadError = ""
         root.selectedMessageEventId = ""
         bottomScrollAnimation.stop()
@@ -1415,6 +2251,10 @@ Item {
         root.stopSharedVideo()
         root.roomMembers = []
       messageModel.clear()
+        root.roomSearchHistoryCache = []
+        root.roomSearchHistoryPages = []
+        root.roomSearchSessionActive = false
+        root.roomSearchOlderRequestPending = false
         messageComposer.clearInput()
         root.updateRoomTypingSubscription()
         messageComposer.sending = false
@@ -1437,6 +2277,9 @@ Item {
         isLoadingOlder = false
         isLoadingInitial = roomId !== ""
         isAtBottom = true
+        followLatestMessages = true
+        previousObservedContentY = 0
+        userScrollSerial++
         previousMessageContentHeight = 0
         readReceiptSent = false
         pendingInitialScroll = false
@@ -1460,7 +2303,7 @@ Item {
         }
 
         onMatrixTimelineRetrieved: {
-            if (roomId !== root.roomId)
+            if (roomId !== root.roomId || !root.conversationActive)
                 return
 
             if (error !== "") {
@@ -1491,6 +2334,10 @@ Item {
                 root.timelineLoadError = ""
                 root.stopSharedVideo()
       messageModel.clear()
+                root.roomSearchHistoryCache = []
+                root.roomSearchHistoryPages = []
+                root.roomSearchSessionActive = false
+                root.roomSearchOlderRequestPending = false
 
                 root.hasMoreHistory =
                     result.reached_start !== true
@@ -1499,6 +2346,7 @@ Item {
 
                 // Keep the initial-loading state active until
                 // the message layout is ready for scrolling.
+                root.pendingInitialScrollSerial = root.userScrollSerial
                 root.pendingInitialScroll = true
 
                 for (var i = 0; i < messages.length; i++) {
@@ -1558,6 +2406,8 @@ Item {
                             ? JSON.stringify(message.media_source)
                             : "",
                         mediaMimetype: message.media_mimetype || "",
+                        mediaFileName: message.media_file_name || message.mediaFileName || "",
+                        mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
@@ -1572,12 +2422,14 @@ Item {
                     })
                 }
 
+                root.receiptPresentationRevision++
                 console.log(
                     "ASTRO: Loaded",
                     messageModel.count,
                     "messages for",
                     roomId
                 )
+                root.applyRtcTimelineEvents()
 
                 // Allow the Flickable and delegates to finish
                 // their initial layout before scrolling.
@@ -1607,187 +2459,241 @@ Item {
         // =====================================
 
         onMatrixOlderTimelineRetrieved: {
-            if (roomId !== root.roomId)
+            if (roomId !== root.roomId || !root.conversationActive || root.isLoadingInitial ||
+                    requestId !== root.pendingOlderTimelineRequestId)
                 return
+            root.pendingOlderTimelineRequestId = null
 
             if (error !== "") {
                 root.isLoadingOlder = false
+                root.roomSearchOlderRequestPending = false
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
-
-                console.log(
-                    "ASTRO: Older timeline retrieval failed:",
-                    error
-                )
+                if (root.roomSearchScanning) {
+                    root.roomSearchScanning = false
+                    root.roomSearchScannedEventIds = ({})
+                    root.roomSearchStatus = "Search stopped: could not load older history"
+                }
+                console.log("ASTRO: Older timeline retrieval failed:", error)
                 return
             }
 
             try {
                 var result = JSON.parse(json)
                 var messages = result.messages || []
+                var searchRequestAfterClose =
+                    root.roomSearchOlderRequestPending && !root.roomSearchSessionActive
+                root.roomSearchOlderRequestPending = false
+
+                // Search pages stay outside messageModel. Keep lightweight role
+                // maps for matches and for later normal pagination, but do not
+                // create delegates or start avatar/media downloads.
+                if (root.roomSearchSessionActive && root.roomSearchScanning) {
+                    var searchPageRows = []
+                    var pageSeenIds = ({})
+                    for (var searchIndex = 0; searchIndex < messages.length; searchIndex++) {
+                        var searchEventId = String(messages[searchIndex].event_id || "")
+                        if (searchEventId === "" ||
+                                root.roomSearchScannedEventIds[searchEventId] === true ||
+                                pageSeenIds[searchEventId] === true)
+                            continue
+                        pageSeenIds[searchEventId] = true
+                        searchPageRows.push(root.roomMessageRowFromEvent(messages[searchIndex]))
+                    }
+                    if (searchPageRows.length > 0)
+                        root.roomSearchHistoryPages.push(searchPageRows)
+                    root.hasMoreHistory = result.reached_start !== true
+                    root.isLoadingOlder = false
+                    if (result.pagination_stalled === true) {
+                        // Do not immediately request the same stalled page in
+                        // an unbounded search loop. Leave normal pagination
+                        // available so the user can retry explicitly.
+                        root.roomSearchScanning = false
+                        root.roomSearchScannedEventIds = ({})
+                        root.roomSearchStatus = roomSearchResultCount +
+                            (roomSearchResultCount === 1
+                                ? " match · search paused (history page stalled)"
+                                : " matches · search paused (history page stalled)")
+                        return
+                    }
+                    root.continueRoomSearch(searchPageRows)
+                    return
+                }
+
+                // If the user closed search while a page was in flight, retain
+                // that page for normal pagination without adding it to the view.
+                if (searchRequestAfterClose) {
+                    var deferredRows = []
+                    var deferredSeenIds = ({})
+                    for (var visibleIndex = 0; visibleIndex < messageModel.count; visibleIndex++) {
+                        var visibleId = String(messageModel.get(visibleIndex).eventId || "")
+                        if (visibleId !== "")
+                            deferredSeenIds[visibleId] = true
+                    }
+                    for (var cachePageIndex = 0;
+                         cachePageIndex < root.roomSearchHistoryPages.length;
+                         cachePageIndex++) {
+                        var cachePage = root.roomSearchHistoryPages[cachePageIndex]
+                        for (var cacheRowIndex = 0; cacheRowIndex < cachePage.length; cacheRowIndex++)
+                            deferredSeenIds[String(cachePage[cacheRowIndex].eventId || "")] = true
+                    }
+                    for (var legacyCacheIndex = 0;
+                         legacyCacheIndex < root.roomSearchHistoryCache.length;
+                         legacyCacheIndex++)
+                        deferredSeenIds[String(root.roomSearchHistoryCache[legacyCacheIndex].eventId || "")] = true
+                    for (var deferredIndex = 0; deferredIndex < messages.length; deferredIndex++) {
+                        var deferredId = String(messages[deferredIndex].event_id || "")
+                        if (deferredId === "" || deferredSeenIds[deferredId] === true)
+                            continue
+                        deferredSeenIds[deferredId] = true
+                        deferredRows.push(root.roomMessageRowFromEvent(messages[deferredIndex]))
+                    }
+                    if (deferredRows.length > 0)
+                        root.roomSearchHistoryPages.push(deferredRows)
+                    root.hasMoreHistory = result.reached_start !== true
+                    root.isLoadingOlder = false
+                    return
+                }
 
                 var oldContentHeight = messageList.contentHeight
                 var oldContentY = messageList.contentY
+                var timelineAnchor = root.captureTimelineAnchor()
+                var scrollSerialAtAnchor = timelineAnchor
+                    ? timelineAnchor.scrollSerial : root.userScrollSerial
+                var scrollAnchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
+                var scrollAnchorOffset = timelineAnchor ? timelineAnchor.offset : 0
 
-                // Record all currently displayed event IDs.
+                var isDeltaPage = result.is_delta === true
                 var seenEventIds = ({})
-
-                for (var i = 0; i < messageModel.count; i++) {
-                    var existingId = messageModel.get(i).eventId
-
-                    if (existingId !== "")
-                        seenEventIds[existingId] = true
+                if (!isDeltaPage) {
+                    for (var i = 0; i < messageModel.count; i++) {
+                        var existingId = messageModel.get(i).eventId
+                        if (existingId !== "")
+                            seenEventIds[existingId] = true
+                    }
                 }
 
-                // Find the first existing event in the
-                // updated complete timeline.
-                var firstLoadedIndex = -1
-
-                for (var j = 0; j < messages.length; j++) {
-                    var candidateId =
-                        messages[j].event_id || ""
-
-                    if (
-                        candidateId !== "" &&
-                        seenEventIds[candidateId] === true
-                    ) {
-                        firstLoadedIndex = j
-                        break
+                // Delta pages contain only events before the known boundary.
+                // A full snapshot (is_delta=false) may have no event-ID overlap
+                // if the SDK timeline was rebuilt. In that case merge the whole
+                // snapshot and rely on event-ID de-duplication below. Timestamps
+                // are not a safe ordering/boundary key for Matrix events.
+                var firstLoadedIndex = messages.length
+                if (isDeltaPage) {
+                    for (var j = 0; j < messages.length; j++) {
+                        var candidateId = String(messages[j].event_id || "")
+                        if (candidateId !== "" && seenEventIds[candidateId] === true) {
+                            firstLoadedIndex = j
+                            break
+                        }
+                    }
+                } else {
+                    for (var fullIndex = 0; fullIndex < messages.length; fullIndex++) {
+                        var fullEventId = String(messages[fullIndex].event_id || "")
+                        if (fullEventId !== "" && seenEventIds[fullEventId] === true) {
+                            firstLoadedIndex = fullIndex
+                            break
+                        }
                     }
                 }
 
                 var insertedCount = 0
 
                 if (firstLoadedIndex >= 0) {
-                    // Insert older events in chronological order.
                     for (var k = 0; k < firstLoadedIndex; k++) {
                         var message = messages[k]
                         var eventId = message.event_id || ""
-
-                        if (
-                            eventId === "" ||
-                            seenEventIds[eventId] === true
-                        ) {
+                        if (eventId === "" || seenEventIds[eventId] === true)
                             continue
-                        }
 
-                        var date = new Date(
-                            Number(message.timestamp)
-                        )
+                        var date = new Date(Number(message.timestamp))
                         var dateInfo = root.messageDateInfo(date)
-
-                        root.requestSenderAvatar(
-                            message.sender || "",
-                            message.sender_avatar || ""
-                        )
-                        if (
-                        (message.msgtype || "m.text") === "m.image" ||
-                        (message.msgtype || "m.text") === "m.sticker"
-                    ) {
-                            roomMedia.requestMessageImage(
-                                message.event_id || "",
-                                message.media_source || null
-                            )
+                        root.requestSenderAvatar(message.sender || "", message.sender_avatar || "")
+                        if ((message.msgtype || "m.text") === "m.image" ||
+                                (message.msgtype || "m.text") === "m.sticker") {
+                            roomMedia.requestMessageImage(eventId, message.media_source || null)
                         }
                         if ((message.msgtype || "m.text") === "m.video" && message.media_thumbnail_source) {
                             roomMedia.requestMessageThumbnail(
-                                message.event_id || "",
-                                message.media_thumbnail_source,
+                                eventId, message.media_thumbnail_source,
                                 message.media_thumbnail_width || 480,
                                 message.media_thumbnail_height || 270
                             )
                         }
 
-                        messageModel.insert(insertedCount, {
+                        var rowData = {
                             eventId: eventId,
                             sender: message.sender || "",
                             senderDisplayName: message.sender_display_name || "",
                             senderAvatarUri: message.sender_avatar || "",
-                            senderAvatarUrl: root.cachedSenderAvatar(
-                                message.sender_avatar || ""
-                            ),
+                            senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || ""),
                             body: message.body || "",
                             formattedBody: message.formatted_body || "",
                             timestamp: date.toLocaleTimeString(),
                             timestampMs: Number(message.timestamp),
                             dateKey: dateInfo.key,
                             dateLabel: dateInfo.label,
-                            imageUrl: roomMedia.cachedMessageImage(root.roomId, message.event_id || ""),
-                            mediaSourceJson: message.media_source
-                            ? JSON.stringify(message.media_source)
-                            : "",
+                            imageUrl: roomMedia.cachedMessageImage(root.roomId, eventId),
+                            mediaSourceJson: message.media_source ? JSON.stringify(message.media_source) : "",
                             mediaMimetype: message.media_mimetype || "",
+                            mediaFileName: message.media_file_name || message.mediaFileName || "",
+                            mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
                             mediaThumbnailSourceJson: message.media_thumbnail_source
-                                ? JSON.stringify(message.media_thumbnail_source)
-                                : "",
+                                ? JSON.stringify(message.media_thumbnail_source) : "",
                             mediaThumbnailWidth: Number(message.media_thumbnail_width) || 480,
                             mediaThumbnailHeight: Number(message.media_thumbnail_height) || 270,
-                            videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, message.event_id || ""),
+                            videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, eventId),
                             msgtype: message.msgtype || "m.text",
                             isOwn: message.is_own === true,
                             isEncrypted: message.is_encrypted === true,
-                        reactionsJson: JSON.stringify(message.reactions || []),
-                        readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
-                        })
-
+                            reactionsJson: JSON.stringify(message.reactions || []),
+                            readReceiptsJson: root.prepareReceiptReaders(message.read_receipts || [])
+                        }
+                        messageModel.insert(insertedCount, rowData)
                         seenEventIds[eventId] = true
                         insertedCount++
                     }
-
-                } else {
-                    console.log(
-                        "ASTRO: Could not find an overlap between loaded messages and the updated timeline"
-                    )
                 }
 
-                // Stop when the beginning has been reached,
-                // or when no additional messages were inserted.
-                root.hasMoreHistory =
-                    result.reached_start !== true
-
-                console.log(
-                    "ASTRO: Inserted",
-                    insertedCount,
-                    "older messages for",
-                    root.roomId
-                )
+                root.receiptPresentationRevision++
+                root.hasMoreHistory = result.reached_start !== true
+                console.log("ASTRO: Inserted", insertedCount, "older messages for", roomId)
 
                 Qt.callLater(function() {
                     if (root.roomId !== roomId)
                         return
-
                     root.isLoadingOlder = false
-
+                    olderPaginationCooldownTimer.start()
                     Qt.callLater(function() {
                         if (root.roomId !== roomId)
                             return
-
-                        // Account for the newly inserted messages
-                        // and the disappearing loading indicator.
-                        var heightDifference =
-                            messageList.contentHeight -
-                            oldContentHeight
-
-                        // Preserve the visible reading position.
-                        messageList.contentY = Math.max(
-                            0,
-                            oldContentY + heightDifference
-                        )
-
+                        if (root.userScrollSerial === scrollSerialAtAnchor &&
+                                !messageList.moving) {
+                            if (scrollAnchorEventId !== "") {
+                                // Restore after ListView has reconciled the
+                                // inserted delegates; the deferred fallback
+                                // uses the settled content-height delta.
+                                root.restoreTimelineAnchor(
+                                    scrollAnchorEventId, scrollAnchorOffset,
+                                    scrollSerialAtAnchor, oldContentY, oldContentHeight
+                                )
+                            } else {
+                                var settledHeightDifference =
+                                    messageList.contentHeight - oldContentHeight
+                                messageList.contentY = Math.max(
+                                    0, oldContentY + settledHeightDifference
+                                )
+                            }
+                        }
                         root.updateBottomState()
                         root.tryNavigateToPendingEvent()
                     })
                 })
-
             } catch (parseError) {
                 root.isLoadingOlder = false
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
-
-                console.log(
-                    "ASTRO: Could not parse older timeline:",
-                    parseError
-                )
+                console.log("ASTRO: Could not parse older timeline:", parseError)
             }
         }
 
@@ -1796,16 +2702,21 @@ Item {
         // =====================================
 
         onMatrixLiveTimelineUpdated: {
-            if (root.roomId === "")
+            if (root.roomId === "" || !root.conversationActive)
                 return
 
             try {
                 var result = JSON.parse(json)
                 var updates = result.updates || []
+                // Keep a stable visible row across the complete live-update
+                // batch. Some updates are decrypted historical events and are
+                // inserted before the viewport rather than at the newest end.
+                var liveTimelineAnchor = root.captureTimelineAnchor()
 
                 // Only follow incoming messages automatically
                 // when the user was already at the bottom.
-                var shouldStickToBottom = root.isAtBottom
+                var shouldStickToBottom =
+                    root.followLatestMessages && root.isAtBottom
                 var addedLatestMessage = false
 
                 for (var u = 0; u < updates.length; u++) {
@@ -1814,12 +2725,130 @@ Item {
                     if (update.room_id !== root.roomId)
                         continue
 
-                    if (
-                        update.operation !== "upsert" ||
-                        !update.message
-                    ) {
+                    if (update.operation === "remove") {
+                        var redactedEventId = String(update.event_id || "")
+                        if (redactedEventId === "")
+                            continue
+
+                        // A redaction is an event-level deletion, unlike an
+                        // SDK live-window eviction. Preserve the first visible
+                        // surviving event so removing a row above the viewport
+                        // does not cause another apparent timeline jump.
+                        var redactionAnchorEventId = ""
+                        var redactionAnchorOffset = 0
+                        var redactionScrollSerial = root.userScrollSerial
+                        for (var anchorIndex = 0;
+                             anchorIndex < messageModel.count; anchorIndex++) {
+                            var anchorDelegate = messageList.itemAtIndex(anchorIndex)
+                            if (!anchorDelegate)
+                                continue
+                            var anchorPosition = anchorDelegate.mapToItem(
+                                messageList.contentItem, 0, 0
+                            )
+                            if (anchorPosition.y + anchorDelegate.height
+                                    <= messageList.contentY
+                                    || anchorPosition.y >= messageList.contentY
+                                        + messageList.height)
+                                continue
+                            var candidateAnchorId = String(
+                                messageModel.get(anchorIndex).eventId || ""
+                            )
+                            if (candidateAnchorId === ""
+                                    || candidateAnchorId === redactedEventId)
+                                continue
+                            redactionAnchorEventId = candidateAnchorId
+                            redactionAnchorOffset =
+                                anchorPosition.y - messageList.contentY
+                            break
+                        }
+
+                        // Remove it from the visible model and any search-only
+                        // history cached for restore.
+                        for (var removeIndex = messageModel.count - 1;
+                             removeIndex >= 0; removeIndex--) {
+                            if (String(messageModel.get(removeIndex).eventId || "")
+                                    === redactedEventId) {
+                                messageModel.remove(removeIndex)
+                            }
+                        }
+
+                        var retainedSearchHistory = []
+                        for (var historyIndex = 0;
+                             historyIndex < roomSearchHistoryCache.length;
+                             historyIndex++) {
+                            var cachedRow = roomSearchHistoryCache[historyIndex]
+                            if (String(cachedRow.eventId || "") !== redactedEventId)
+                                retainedSearchHistory.push(cachedRow)
+                        }
+                        roomSearchHistoryCache = retainedSearchHistory
+
+                        var retainedSearchPages = []
+                        for (var searchPageIndex = 0;
+                             searchPageIndex < root.roomSearchHistoryPages.length;
+                             searchPageIndex++) {
+                            var retainedPage = []
+                            var sourcePage = root.roomSearchHistoryPages[searchPageIndex]
+                            for (var sourceRowIndex = 0;
+                                 sourceRowIndex < sourcePage.length;
+                                 sourceRowIndex++) {
+                                if (String(sourcePage[sourceRowIndex].eventId || "") !== redactedEventId)
+                                    retainedPage.push(sourcePage[sourceRowIndex])
+                            }
+                            retainedSearchPages.push(retainedPage)
+                        }
+                        root.roomSearchHistoryPages = retainedSearchPages
+                        delete root.roomSearchResultRows[redactedEventId]
+
+                        if (root.roomSearchSessionActive) {
+                            var selectedSearchEventId = root.selectedMessageEventId
+                            var redactedMatchIndex =
+                                root.roomSearchResultDiscoveryIndices[redactedEventId]
+                            if (redactedMatchIndex !== undefined) {
+                                root.roomSearchMatchIds.splice(Number(redactedMatchIndex), 1)
+                                delete root.roomSearchResultDiscoveryIndices[redactedEventId]
+                                for (var remapIndex = Number(redactedMatchIndex);
+                                     remapIndex < root.roomSearchMatchIds.length;
+                                     remapIndex++) {
+                                    root.roomSearchResultDiscoveryIndices[
+                                        root.roomSearchMatchIds[remapIndex]
+                                    ] = remapIndex
+                                }
+                                root.roomSearchResultCount = root.roomSearchMatchIds.length
+                            }
+                            var retainedSelectedIndex =
+                                root.roomSearchIndexOfResult(selectedSearchEventId)
+                            if (retainedSelectedIndex >= 0)
+                                root.roomSearchCurrentIndex = retainedSelectedIndex
+                            else if (root.roomSearchCurrentIndex >= root.roomSearchResultCount)
+                                root.roomSearchCurrentIndex = root.roomSearchResultCount - 1
+                        }
+                        if (root.roomSearchNavigatedEventId === redactedEventId)
+                            root.roomSearchNavigatedEventId = ""
+                        if (root.selectedMessageEventId === redactedEventId)
+                            root.selectedMessageEventId = ""
+                        if (root.openMessageActionsId === redactedEventId)
+                            root.openMessageActionsId = ""
+                        if (root.reactionPickerEventId === redactedEventId) {
+                            root.reactionPickerEventId = ""
+                            root.reactionPickerVisible = false
+                        }
+
+                        if (redactionAnchorEventId !== "") {
+                            (function(anchorId, anchorOffset, scrollSerial) {
+                                Qt.callLater(function() {
+                                    root.restoreTimelineAnchor(
+                                        anchorId, anchorOffset, scrollSerial
+                                    )
+                                })
+                            })(redactionAnchorEventId, redactionAnchorOffset,
+                               redactionScrollSerial)
+                        }
+
                         continue
                     }
+
+                    if (update.operation !== "upsert" || !update.message)
+                        continue
 
                     var message = update.message
                     var eventId = message.event_id || ""
@@ -1889,6 +2918,8 @@ Item {
                             ? JSON.stringify(message.media_source)
                             : "",
                         mediaMimetype: message.media_mimetype || "",
+                        mediaFileName: message.media_file_name || message.mediaFileName || "",
+                        mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
@@ -1946,6 +2977,7 @@ Item {
                     }
                 }
 
+                root.receiptPresentationRevision++
                 // Do not interrupt someone reading older messages.
                 // Only scroll automatically if they were already
                 // at the bottom before the new message arrived.
@@ -1959,6 +2991,20 @@ Item {
                         if (root.roomId === updatedRoomId)
                             root.scrollToBottom()
                     })
+                } else if (liveTimelineAnchor) {
+                    // Restore after ListView has processed the whole model
+                    // batch, not once per inserted event. A user gesture that
+                    // starts meanwhile always takes precedence.
+                    (function(anchor) {
+                        Qt.callLater(function() {
+                            if (root.roomId === roomId &&
+                                    root.userScrollSerial === anchor.scrollSerial) {
+                                root.restoreTimelineAnchor(
+                                    anchor.eventId, anchor.offset, anchor.scrollSerial
+                                )
+                            }
+                        })
+                    })(liveTimelineAnchor)
                 }
 
             } catch (parseError) {
@@ -2410,12 +3456,44 @@ Item {
                         z: 9
                     }
 
+                    // Open message search for this room.
+                    Rectangle {
+                        id: roomSearchButton
+                        anchors {
+                            right: roomMenuButton.left
+                            rightMargin: units.gu(1)
+                            verticalCenter: parent.verticalCenter
+                        }
+                        width: units.gu(5)
+                        height: units.gu(5)
+                        radius: root.avatarRadius(width)
+                        color: roomSearchMouse.pressed
+                               ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B")
+                               : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "⌕"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(3.2 * root.themeTextScale)
+                        }
+                        MouseArea {
+                            id: roomSearchMouse
+                            anchors.fill: parent
+                            onClicked: {
+                                root.roomMenuVisible = false
+                                root.roomSearchVisible = !root.roomSearchVisible
+                                if (!root.roomSearchVisible)
+                                    root.clearRoomSearch()
+                            }
+                        }
+                    }
+
                     // Open the dedicated audio call page.
                     Rectangle {
                         id: callButton
 
                         anchors {
-                            right: roomMenuButton.left
+                            right: roomSearchButton.left
                             rightMargin: units.gu(1)
                             verticalCenter: parent.verticalCenter
                         }
@@ -2646,6 +3724,192 @@ Item {
                     }
                 }
 
+                // Search controls stay within the room, above its timeline.
+                Rectangle {
+                    id: roomSearchPanel
+                    width: parent.width
+                    height: root.roomSearchVisible ? units.gu(10) : 0
+                    visible: root.roomSearchVisible
+                    clip: true
+                    color: root.themeManager ? root.themeManager.values["background.surface"] : "#172530"
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        spacing: units.gu(1)
+
+                        Rectangle {
+                            width: parent.width - units.gu(18)
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+                            border.color: root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184"
+
+                            QQC2.TextField {
+                                id: roomSearchInput
+                                anchors {
+                                    fill: parent
+                                }
+                                verticalAlignment: TextInput.AlignVCenter
+                                leftPadding: units.gu(1.5)
+                                rightPadding: units.gu(1.5)
+                                topPadding: 0
+                                bottomPadding: 0
+                                background: Item {}
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                selectedTextColor: "white"
+                                selectionColor: root.themeManager ? root.themeManager.values["accent"] : "#3978B8"
+                                font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                font.family: root.themeFontFamily
+                                clip: true
+                                focus: root.roomSearchVisible
+                                selectByMouse: true
+                                placeholderText: "Search messages"
+                                placeholderTextColor: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                                onAccepted: root.startRoomSearch(text)
+                            }
+                        }
+
+                        Rectangle {
+                            width: units.gu(5)
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: searchGoMouse.pressed
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342")
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⌕"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(2.4)
+                            }
+                            MouseArea {
+                                id: searchGoMouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.startRoomSearch(roomSearchInput.text)
+                                    roomSearchInput.focus = true
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            width: units.gu(5)
+                            height: units.gu(5)
+                            radius: units.gu(1)
+                            color: searchCloseMouse.pressed
+                                   ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                                   : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "×"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                                font.pixelSize: units.gu(2.5)
+                            }
+                            MouseArea {
+                                id: searchCloseMouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.roomSearchVisible = false
+                                    root.clearRoomSearch()
+                                    root.selectedMessageEventId = ""
+                                }
+                            }
+                        }
+                    }
+
+                    Text {
+                        anchors {
+                            left: parent.left
+                            leftMargin: units.gu(1.5)
+                            right: roomSearchNextButton.left
+                            rightMargin: units.gu(1)
+                            bottom: parent.bottom
+                            bottomMargin: units.gu(0.4)
+                        }
+                        height: units.gu(3)
+                        verticalAlignment: Text.AlignVCenter
+                        text: {
+                            var hasSelection = root.roomSearchCurrentIndex >= 0 &&
+                                root.roomSearchResultCount > 0
+                            var counter = hasSelection
+                                ? (root.roomSearchCurrentIndex + 1) + " of " +
+                                  root.roomSearchResultCount
+                                : (root.roomSearchResultCount > 0
+                                   ? root.roomSearchResultCount + " matches"
+                                   : "")
+                            if (root.roomSearchScanning) {
+                                if (counter !== "")
+                                    return counter + "  ·  Searching older history…"
+                                return "Searching message history…"
+                            }
+                            return counter !== "" ? counter : root.roomSearchStatus
+                        }
+                        color: root.roomSearchScanning
+                               ? (root.themeManager ? root.themeManager.values["components.accent"] : "#83B8E8")
+                               : (root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5")
+                        font.bold: root.roomSearchScanning
+                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                        elide: Text.ElideRight
+                    }
+
+                    Rectangle {
+                        id: roomSearchPreviousButton
+                        anchors {
+                            right: roomSearchNextButton.left
+                            rightMargin: units.gu(0.5)
+                            bottom: parent.bottom
+                            bottomMargin: units.gu(0.5)
+                        }
+                        width: units.gu(4)
+                        height: units.gu(3)
+                        radius: units.gu(0.7)
+                        color: roomSearchPreviousMouse.pressed
+                               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                               : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "↑"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(1.8)
+                        }
+                        MouseArea {
+                            id: roomSearchPreviousMouse
+                            anchors.fill: parent
+                            enabled: root.roomSearchResultCount > 0
+                            onClicked: root.moveRoomSearchResult(-1)
+                        }
+                    }
+
+                    Rectangle {
+                        id: roomSearchNextButton
+                        anchors {
+                            right: parent.right
+                            rightMargin: units.gu(1)
+                            bottom: parent.bottom
+                            bottomMargin: units.gu(0.5)
+                        }
+                        width: units.gu(4)
+                        height: units.gu(3)
+                        radius: units.gu(0.7)
+                        color: roomSearchNextMouse.pressed
+                               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                               : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: "↓"
+                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            font.pixelSize: units.gu(1.8)
+                        }
+                        MouseArea {
+                            id: roomSearchNextMouse
+                            anchors.fill: parent
+                            enabled: root.roomSearchResultCount > 0
+                            onClicked: root.moveRoomSearchResult(1)
+                        }
+                    }
+                }
+
                 // MatrixRTC participant strip and expandable list.
                 RtcParticipants {
                     id: rtcParticipants
@@ -2670,233 +3934,29 @@ Item {
 
                     height: parent.height -
                             units.gu(8) -
+                            roomSearchPanel.height -
                             rtcParticipants.height -
                             messageComposer.height
 
-                    Flickable {
+                    ListView {
                         id: messageList
 
                         anchors.fill: parent
-
-                        contentWidth: width
-                        contentHeight: messageColumn.height
-
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-
-                        // Keep normal Flickable momentum; the scrollbar provides
-                        // precise positioning without making wheel movement sluggish.
-                        maximumFlickVelocity: 2500
-                        flickDeceleration: 1500
-
-                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
-                            id: messageListScrollBar
-                            policy: (root.desktopBuild || root.wideLayout)
-                                    ? QQC2.ScrollBar.AlwaysOn
-                                    : QQC2.ScrollBar.AlwaysOff
-                            interactive: true
-                            width: units.dp(10)
-                            z: 20
-
-                            background: Rectangle {
-                                implicitWidth: units.dp(10)
-                                radius: width / 2
-                                color: root.themeManager
-                                       ? root.themeManager.values["scrollbar.track"]
-                                       : "#26FFFFFF"
-                            }
-
-                            contentItem: Rectangle {
-                                implicitWidth: units.dp(6)
-                                radius: width / 2
-                                color: (messageListScrollBar.hovered ||
-                                        messageListScrollBar.pressed)
-                                       ? (root.themeManager
-                                          ? root.themeManager.values["scrollbar.thumb_hover"]
-                                          : "#FFFFFF")
-                                       : (root.themeManager
-                                          ? root.themeManager.values["scrollbar.thumb"]
-                                          : "#D0D0D0")
-                            }
-                        }
-
-                        onContentYChanged: {
-                            root.updateBottomState()
-                            root.maybeLoadOlderMessages()
-                        }
-
-                        onHeightChanged: {
-                            var shouldStayAtBottom = root.isAtBottom
-
-                            Qt.callLater(function() {
-                                if (shouldStayAtBottom) {
-                                    messageList.contentY = Math.max(
-                                        0,
-                                        messageList.contentHeight -
-                                            messageList.height
-                                    )
-                                }
-
-                                root.updateBottomState()
-                            })
-                        }
-
-                        onContentHeightChanged: {
-                            var oldHeight =
-                                root.previousMessageContentHeight
-
-                            var wasAtBottom =
-                                oldHeight > 0 &&
-                                messageList.contentY >=
-                                    Math.max(
-                                        0,
-                                        oldHeight - messageList.height
-                                    ) - units.gu(5)
-
-                            root.previousMessageContentHeight =
-                                messageList.contentHeight
-
-                            if (
-                                root.pendingInitialScroll &&
-                                !root.isLoadingInitial
-                            ) {
-                                Qt.callLater(function() {
-                                    root.finishInitialScroll()
-                                })
-                            } else if (wasAtBottom) {
-                                // Keep the viewport anchored immediately
-                                // when media changes the timeline height.
-                                messageList.contentY = Math.max(
-                                    0,
-                                    messageList.contentHeight -
-                                        messageList.height
-                                )
-                                root.updateBottomState()
-                            } else {
-                                root.updateBottomState()
-                            }
-                        }
-
-                        onMovementEnded: {
-                            root.updateBottomState()
-                            root.maybeLoadOlderMessages()
-                        }
-
-                        // Tapping unused chat space clears message
-                        // selection and dismisses the composer keyboard.
-                        MouseArea {
-                            anchors.fill: parent
-                            z: 0
-
-                            onClicked: {
-                                for (var i = 0; i < messageRepeater.count; i++) {
-                                    var delegate = messageRepeater.itemAt(i)
-
-                                    if (delegate)
-                                        delegate.clearMessageSelection()
-                                }
-
-                                messageComposer.dismissKeyboard()
-                            }
-                        }
-
-                        Column {
-                            id: messageColumn
-                            z: root.activeVideoKey !== "" ? 2 : 0
-
-                            width: messageList.width
-                            spacing: units.gu(1)
-
-                            // =====================================
-                            // Older-history loading indicator
-                            // =====================================
-
-                            Item {
-                                width: parent.width
-
-                                height: root.isLoadingOlder
-                                        ? units.gu(7)
-                                        : 0
-
-                                visible: root.isLoadingOlder
-
-                                LoadingIndicator {
-                                    themeManager: root.themeManager
-                                    anchors.fill: parent
-
-                                    label: "Loading older messages…"
-                                    spinnerSize: units.gu(3)
-                                    labelSize: units.gu(1.5)
-
-                                    active: root.isLoadingOlder
-                                }
-                            }
-
-                            // Manual history loading. This is particularly
-                            // useful when the initial five messages do not
-                            // fill the screen and cannot be scrolled.
-                            Rectangle {
-                                width: parent.width
-                                height: root.hasMoreHistory &&
-                                        !root.isLoadingOlder
-                                        ? units.gu(5)
-                                        : 0
-
-                                visible: root.hasMoreHistory &&
-                                         !root.isLoadingOlder
-
-                                radius: units.gu(1)
-                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-
-                                Text {
-
-                                    font.family: root.themeFontFamily
-                                    anchors.centerIn: parent
-                                    text: "Load older messages"
-                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
-                                }
-
-                                MouseArea {
-                                    anchors.fill: parent
-
-                                    onClicked: {
-                                        root.maybeLoadOlderMessages()
-                                    }
-                                }
-                            }
-
-                            Item {
-                                width: parent.width
-                                height: units.gu(2)
-                            }
-
-                            Text {
-
-                                font.family: root.themeFontFamily
-                                visible: messageModel.count === 0 &&
-                                         !root.isLoadingInitial
-
-                                width: parent.width
-
-                                text: root.timelineLoadError !== ""
-                                      ? "Couldn't load messages. Use the menu to retry."
-                                      : "No messages to display"
-                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-
-                                horizontalAlignment: Text.AlignHCenter
-                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
-                            }
-
-                            // =====================================
-                            // Message list
-                            // =====================================
-
-                            Repeater {
-                                id: messageRepeater
-                                model: messageModel
-
-                                delegate: Item {
+                        model: messageModel
+                        // Keep the active search match inside a narrow central
+                        // viewport band. Unlike a one-shot positionViewAtIndex(),
+                        // this remains valid when delegates resize or the model
+                        // inserts/removes the transient row used for navigation.
+                        currentIndex: root.roomSearchSessionActive
+                                      ? root.findRoomMessageIndex(root.selectedMessageEventId)
+                                      : -1
+                        highlightFollowsCurrentItem: true
+                        preferredHighlightBegin: height * 0.4
+                        preferredHighlightEnd: height * 0.6
+                        highlightRangeMode: root.roomSearchSessionActive
+                                            ? ListView.StrictlyEnforceRange
+                                            : ListView.NoHighlightRange
+                        delegate: Item {
                                     id: messageDelegate
 
                                     property string messageSelectionId:
@@ -2911,27 +3971,122 @@ Item {
                                     width: messageList.width
                                     height: messageDelegateColumn.height
 
+                                    // A message can resize after it has entered
+                                    // the model (formatted text, media metadata,
+                                    // reactions, etc.). If that happens entirely
+                                    // above the viewport, compensate contentY by
+                                    // the same height delta so the visible anchor
+                                    // stays at the same screen position.
+                                    property real previousMeasuredHeight: 0
+
+                                    Component.onCompleted: {
+                                        previousMeasuredHeight = height
+                                    }
+
+                                    onHeightChanged: {
+                                        var oldHeight = previousMeasuredHeight
+                                        previousMeasuredHeight = height
+                                        if (oldHeight <= 0)
+                                            return
+
+                                        var heightDelta = height - oldHeight
+                                        if (Math.abs(heightDelta) < 0.5)
+                                            return
+
+                                        // When following the newest messages,
+                                        // the ListView's bottom-follow logic owns
+                                        // content growth. Do not apply a second
+                                        // correction in that case.
+                                        if (root.followLatestMessages &&
+                                                root.isAtBottom)
+                                            return
+
+                                        // A direct anchor restore owns viewport
+                                        // positioning until its target delegate
+                                        // has been measured. Avoid applying a
+                                        // second, competing height correction.
+                                        if (root.timelineAnchorRestorePending ||
+                                                messageList.moving)
+                                            return
+
+                                        // Only rows wholly above the viewport can
+                                        // move the visible content when they
+                                        // change height. A partially visible row
+                                        // keeps its own top edge fixed.
+                                        if (messageDelegate.y + oldHeight <=
+                                                messageList.contentY + 1) {
+                                            messageList.contentY = Math.max(
+                                                0,
+                                                messageList.contentY + heightDelta
+                                            )
+                                        }
+                                    }
+
                                     Column {
                                         id: messageDelegateColumn
 
                                         width: parent.width
                                         spacing: units.gu(0.5)
 
-                                        Text {
-
-                                            font.family: root.themeFontFamily
+                                        Item {
                                             width: parent.width
-
+                                            height: visible ? units.gu(4.5) : 0
                                             visible: index === 0 ||
                                                 messageModel.get(index - 1).dateKey !== model.dateKey
 
-                                            text: model.dateLabel
+                                            Row {
+                                                anchors.fill: parent
+                                                anchors.leftMargin: units.gu(2)
+                                                anchors.rightMargin: units.gu(2)
+                                                spacing: units.gu(1)
 
-                                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-                                            font.pixelSize: units.gu(1.6 * root.themeTextScale)
-                                            font.bold: true
+                                                Rectangle {
+                                                    width: Math.max(units.gu(2),
+                                                        (parent.width - datePill.width - units.gu(2)) / 2)
+                                                    height: units.gu(0.12)
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    color: root.themeManager
+                                                        ? root.themeManager.values["components.border"]
+                                                        : "#405362"
+                                                }
 
-                                            horizontalAlignment: Text.AlignHCenter
+                                                Rectangle {
+                                                    id: datePill
+                                                    width: dateLabel.implicitWidth + units.gu(3)
+                                                    height: units.gu(3)
+                                                    radius: height / 2
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    color: root.themeManager
+                                                        ? root.themeManager.values["background.surface"]
+                                                        : "#1B2935"
+                                                    border.width: units.gu(0.1)
+                                                    border.color: root.themeManager
+                                                        ? root.themeManager.values["components.border"]
+                                                        : "#405362"
+
+                                                    Text {
+                                                        id: dateLabel
+                                                        anchors.centerIn: parent
+                                                        text: model.dateLabel
+                                                        color: root.themeManager
+                                                            ? root.themeManager.values["text.secondary"]
+                                                            : "#A8B7C5"
+                                                        font.family: root.themeFontFamily
+                                                        font.pixelSize: units.gu(1.4 * root.themeTextScale)
+                                                        font.bold: true
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    width: Math.max(units.gu(2),
+                                                        (parent.width - datePill.width - units.gu(2)) / 2)
+                                                    height: units.gu(0.12)
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    color: root.themeManager
+                                                        ? root.themeManager.values["components.border"]
+                                                        : "#405362"
+                                                }
+                                            }
                                         }
 
                                         RoomEventBubble {
@@ -2939,11 +4094,13 @@ Item {
                                             width: messageList.width
                                             visible: model.msgtype === "m.room.event"
                                             body: model.body
+                                            timestamp: model.timestamp
                                         }
 
                                         MessageBubble {
                                             id: messageBubbleItem
                                             themeManager: root.themeManager
+                                            mediaPreferences: root.mediaPreferences
 
                                             collapsed: model.msgtype === "m.room.event"
 
@@ -3049,14 +4206,31 @@ Item {
                                             senderDisplayName: model.senderDisplayName
                                             msgtype: model.msgtype
                                             avatarUrl: model.senderAvatarUrl
-                                            showAvatar: index === 0 ||
-                                                messageModel.get(index - 1).sender !== model.sender
+                                            showAvatar: !root.chatPreferences ||
+                                                root.chatPreferences.messageAvatarDisplayMode === "all" ||
+                                                (root.chatPreferences.messageAvatarDisplayMode !== "none" &&
+                                                 ((!root.chatPreferences.groupConsecutiveMessages) ||
+                                                  index === 0 ||
+                                                  messageModel.get(index - 1).dateKey !== model.dateKey ||
+                                                  messageModel.get(index - 1).sender !== model.sender ||
+                                                  messageModel.get(index - 1).msgtype === "m.room.event" ||
+                                                  model.msgtype === "m.room.event"))
+                                            showSenderName: (!root.chatPreferences || !root.chatPreferences.groupConsecutiveMessages) ||
+                                                index === 0 ||
+                                                messageModel.get(index - 1).dateKey !== model.dateKey ||
+                                                messageModel.get(index - 1).sender !== model.sender ||
+                                                messageModel.get(index - 1).msgtype === "m.room.event" ||
+                                                model.msgtype === "m.room.event"
                                             imageUrl: model.imageUrl
                                             isImage: model.msgtype === "m.image" ||
                                                 model.msgtype === "m.sticker"
                                             isSticker: model.msgtype === "m.sticker"
 
                                             isVideo: model.msgtype === "m.video"
+                                            isFile: model.msgtype === "m.file"
+                                            fileName: model.mediaFileName || model.body || "Attachment"
+                                            fileMimeType: model.mediaMimetype || ""
+                                            fileSize: model.mediaFileSize || 0
                                             backend: root.backend
                                             videoRequestKey: JSON.stringify([
                                                 root.roomId,
@@ -3112,13 +4286,96 @@ Item {
 
                                             body: model.body
                                             formattedBody: model.formattedBody || ""
+                                            searchHighlight: root.roomSearchQuery
+                                            searchResultSelected: root.roomSearchCurrentIndex >= 0 &&
+                                                model.eventId === root.roomSearchResultAt(root.roomSearchCurrentIndex)
                                             timestamp: model.timestamp
                                             reactionsJson: model.reactionsJson
-                                            readReceiptsJson: model.readReceiptsJson
+                                            readReceiptsJson: root.displayedReadReceiptsJson(index)
 
                                             isOwn: model.isOwn
                                             isEncrypted: model.isEncrypted
                                         }
+                                    }
+                                }
+
+                        header: Component {
+                            Item {
+                                width: messageList.width
+                                height: messageHeaderColumn.implicitHeight + units.gu(1)
+                                Column {
+                                    id: messageHeaderColumn
+                                    width: parent.width
+                                    spacing: units.gu(1)
+                                    // =====================================
+                            // Older-history loading indicator
+                            // =====================================
+
+                            Item {
+                                width: parent.width
+
+                                // Search pagination must not add/remove a
+                                // header row above the visible messages: that
+                                // changes every delegate's y-position on each
+                                // page and produces a visible jump before the
+                                // viewport anchor can be restored.
+                                height: root.isLoadingOlder &&
+                                        !root.roomSearchScanning
+                                        ? units.gu(7)
+                                        : 0
+
+                                visible: root.isLoadingOlder &&
+                                         !root.roomSearchScanning
+
+                                LoadingIndicator {
+                                    themeManager: root.themeManager
+                                    anchors.fill: parent
+
+                                    label: "Loading older messages…"
+                                    spinnerSize: units.gu(3)
+                                    labelSize: units.gu(1.5)
+
+                                    active: root.isLoadingOlder
+                                }
+                            }
+
+                            // Manual history loading. This is particularly
+                            // useful when the initial five messages do not
+                            // fill the screen and cannot be scrolled.
+                            Rectangle {
+                                width: parent.width
+                                // Keep the manual pagination control out
+                                // of the layout for the whole search scan.
+                                // Toggling its height around each request moves
+                                // the message repeater even when no messages
+                                // above the viewport have changed.
+                                height: root.hasMoreHistory &&
+                                        !root.isLoadingOlder &&
+                                        !root.roomSearchScanning
+                                        ? units.gu(5)
+                                        : 0
+
+                                visible: root.hasMoreHistory &&
+                                         !root.isLoadingOlder &&
+                                         !root.roomSearchScanning
+
+                                radius: units.gu(1)
+                                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+
+                                Text {
+
+                                    font.family: root.themeFontFamily
+                                    anchors.centerIn: parent
+                                    text: "Load older messages"
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                                    font.pixelSize: units.gu(1.6 * root.themeTextScale)
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+
+                                    onClicked: {
+                                        root.maybeLoadOlderMessages(true, true)
                                     }
                                 }
                             }
@@ -3127,9 +4384,229 @@ Item {
                                 width: parent.width
                                 height: units.gu(2)
                             }
+
+                            Text {
+
+                                font.family: root.themeFontFamily
+                                visible: messageModel.count === 0 &&
+                                         !root.isLoadingInitial
+
+                                width: parent.width
+
+                                text: root.timelineLoadError !== ""
+                                      ? "Couldn't load messages. Use the menu to retry."
+                                      : "No messages to display"
+                                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+
+                                horizontalAlignment: Text.AlignHCenter
+                                font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                            }
+
+                            // =====================================
+                            // Message list
+                            // =====================================
+                                }
+                            }
+                        }
+
+                        footer: Component {
+                            Item {
+                                width: messageList.width
+                                height: units.gu(3)
+                            }
+                        }
+
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        maximumFlickVelocity: 2500
+                        flickDeceleration: 1500
+                        spacing: 0
+                        // Keep one viewport of delegates ready ahead of the
+                        // user's scroll position without retaining full history.
+                        cacheBuffer: height
+
+                        // Wheel/trackpad input does not reliably set
+                        // Flickable.dragging or flicking. Invalidate deferred
+                        // viewport restores as soon as a wheel gesture arrives.
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: {
+                                root.userScrollSerial++
+                                root.followLatestMessages = false
+                                root.timelineAnchorRestoreSerial++
+                                root.timelineAnchorRestorePending = false
+                            }
+                        }
+
+                        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                            id: messageListScrollBar
+                            policy: (root.desktopBuild || root.wideLayout)
+                                    ? QQC2.ScrollBar.AlwaysOn
+                                    : QQC2.ScrollBar.AlwaysOff
+                            interactive: true
+                            onPressedChanged: {
+                                if (pressed) {
+                                    root.userScrollSerial++
+                                    root.followLatestMessages = false
+                                }
+                            }
+                            width: units.dp(10)
+                            z: 20
+                            background: Rectangle {
+                                implicitWidth: units.dp(10)
+                                radius: width / 2
+                                color: root.themeManager
+                                       ? root.themeManager.values["scrollbar.track"]
+                                       : "#26FFFFFF"
+                            }
+                            contentItem: Rectangle {
+                                implicitWidth: units.dp(6)
+                                radius: width / 2
+                                color: (messageListScrollBar.hovered ||
+                                        messageListScrollBar.pressed)
+                                       ? (root.themeManager
+                                          ? root.themeManager.values["scrollbar.thumb_hover"]
+                                          : "#FFFFFF")
+                                       : (root.themeManager
+                                          ? root.themeManager.values["scrollbar.thumb"]
+                                          : "#D0D0D0")
+                            }
+                        }
+
+                        onContentYChanged: {
+                            var currentContentY = messageList.contentY
+                            var userDrivenScroll = messageList.dragging ||
+                                messageList.flicking || messageListScrollBar.pressed
+
+                            if (userDrivenScroll &&
+                                    Math.abs(currentContentY -
+                                             root.previousObservedContentY) > 0.5) {
+                                root.userScrollSerial++
+                                root.timelineAnchorRestoreSerial++
+                                root.timelineAnchorRestorePending = false
+
+                                // Only an explicit gesture completion at the
+                                // actual bottom may re-enable auto-follow.
+                                // Content growth can move contentY while a drag
+                                // is active, so proximity here is not evidence
+                                // that the user intentionally returned to bottom.
+                                if (currentContentY < root.previousObservedContentY)
+                                    root.followLatestMessages = false
+                            }
+
+                            if (userDrivenScroll &&
+                                    currentContentY < root.previousObservedContentY - 0.5)
+                                root.userScrolledTowardHistory = true
+
+                            root.previousObservedContentY = currentContentY
+                            root.updateBottomState()
+
+                            // Pagination is deferred until onMovementEnded.
+                            // Starting a request mid-drag changes the model
+                            // under the finger and can make ListView restore
+                            // an earlier content position.
+                        }
+                        onHeightChanged: {
+                            // A viewport resize must not fight an active drag or
+                            // flick. The user may be deliberately reading history.
+                            var shouldStayAtBottom = root.followLatestMessages &&
+                                !root.roomSearchSessionActive &&
+                                root.isAtBottom && !messageList.moving &&
+                                !root.roomSearchScanning && !root.isLoadingOlder
+                            var scrollSerialAtSchedule = root.userScrollSerial
+                            Qt.callLater(function() {
+                                if (shouldStayAtBottom &&
+                                           root.userScrollSerial === scrollSerialAtSchedule &&
+                                           root.followLatestMessages &&
+                                           !root.roomSearchSessionActive &&
+                                           !messageList.moving &&
+                                           !root.roomSearchScanning && !root.isLoadingOlder) {
+                                    messageList.positionViewAtEnd()
+                                }
+                                root.updateBottomState()
+                            })
+                        }
+                        onContentHeightChanged: {
+                            var oldHeight = root.previousMessageContentHeight
+                            var wasAtBottom = root.followLatestMessages &&
+                                !root.roomSearchSessionActive &&
+                                oldHeight > 0 &&
+                                messageList.contentHeight > oldHeight &&
+                                messageList.contentY >= Math.max(
+                                    0, oldHeight - messageList.height
+                                ) - 1
+                            root.previousMessageContentHeight = messageList.contentHeight
+                            if (root.pendingInitialScroll && !root.isLoadingInitial) {
+                                Qt.callLater(function() { root.finishInitialScroll() })
+                            } else if (wasAtBottom &&
+                                       !messageList.moving &&
+                                       !root.roomSearchScanning && !root.isLoadingOlder) {
+                                // Only follow growth when the view was already at
+                                // the old end and the user is not actively scrolling.
+                                messageList.positionViewAtEnd()
+                                root.updateBottomState()
+                            } else {
+                                root.updateBottomState()
+                            }
+                        }
+                        onDraggingChanged: {
+                            if (messageList.dragging) {
+                                // A fresh user drag may request one new page;
+                                // content changes during this drag cannot retrigger it.
+                                if (!root.isLoadingOlder)
+                                    root.olderPaginationConsumedThisGesture = false
+                                root.timelineAnchorRestoreSerial++
+                                root.timelineAnchorRestorePending = false
+                                // Invalidate deferred history-anchor restores
+                                // as soon as the user's finger takes control,
+                                // before asynchronous delegate sizing can move
+                                // the ListView's content position.
+                                root.userScrollSerial++
+                                root.followLatestMessages = false
+                            }
+                        }
+                        onMovementEnded: {
+                            root.previousObservedContentY = messageList.contentY
+                            root.updateBottomState()
+                            if (!root.roomSearchSessionActive &&
+                                    root.isAtBottom &&
+                                    messageList.contentY >= Math.max(
+                                        0, messageList.contentHeight - messageList.height
+                                    ) - 1) {
+                                root.followLatestMessages = true
+                            }
+
+                            // Paginate only after a real upward gesture reaches
+                            // the top. Model insertions, delegate remeasurement,
+                            // and anchor restoration can no longer trigger a
+                            // chain of automatic requests while contentY is zero.
+                            var reachedHistoryEdge = root.userScrolledTowardHistory &&
+                                messageList.contentY <= units.gu(6)
+                            root.userScrolledTowardHistory = false
+                            if (reachedHistoryEdge)
+                                root.maybeLoadOlderMessages(true)
+                        }
+
+                        // Preserve the old blank-space tap behaviour without
+                        // putting a full-size MouseArea over virtualised rows.
+                        TapHandler {
+                            onTapped: {
+                                var index = messageList.indexAt(
+                                    point.position.x,
+                                    point.position.y + messageList.contentY
+                                )
+                                if (index >= 0)
+                                    return
+
+                                for (var i = 0; i < messageModel.count; i++) {
+                                    var delegate = messageList.itemAtIndex(i)
+                                    if (delegate)
+                                        delegate.clearMessageSelection()
+                                }
+                                messageComposer.dismissKeyboard()
+                            }
                         }
                     }
-
                     // =====================================
                     // Scroll-to-bottom button
                     // =====================================
@@ -3229,7 +4706,8 @@ Item {
                     width: parent.width
 
                     onTypingChanged: {
-                        if (root.backend && root.typingRoomId !== "")
+                        if (root.backend && root.typingRoomId !== "" &&
+                                (!root.chatPreferences || root.chatPreferences.typingIndicatorsEnabled))
                             root.backend.setRoomTyping(root.typingRoomId, typing)
                     }
 
@@ -3767,7 +5245,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
                             text: "↓"
-                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                            color: root.themeManager ? root.themeManager.values["media.control_text"] : "#FFFFFF"
                             font.pixelSize: units.gu(3.5 * root.themeTextScale)
                         }
 

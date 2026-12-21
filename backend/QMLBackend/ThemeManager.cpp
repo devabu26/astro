@@ -13,9 +13,55 @@
 #include <QUrl>
 #include <QDate>
 #include <QFont>
+#include <QFontDatabase>
+#include <QStringList>
 #include <QGuiApplication>
 
 namespace {
+
+void registerBundledFont(const QString &resourcePath)
+{
+    QFile fontResource(resourcePath);
+    if (!fontResource.open(QIODevice::ReadOnly)) {
+        qWarning() << "ASTRO_THEME: cannot open bundled font:" << resourcePath;
+        return;
+    }
+
+    const QByteArray fontData = QByteArray::fromBase64(fontResource.readAll());
+    if (fontData.isEmpty()) {
+        qWarning() << "ASTRO_THEME: bundled font is empty or invalid:" << resourcePath;
+        return;
+    }
+
+    const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
+    if (fontId < 0) {
+        qWarning() << "ASTRO_THEME: Qt could not register bundled font:" << resourcePath;
+        return;
+    }
+
+    qInfo() << "ASTRO_THEME: registered bundled font" << resourcePath
+            << QFontDatabase::applicationFontFamilies(fontId);
+}
+
+void registerBundledFonts()
+{
+    static const bool registered = []() {
+        const QStringList resources = {
+            QStringLiteral(":/fonts/tinos/Tinos-Regular.ttf.b64"),
+            QStringLiteral(":/fonts/tinos/Tinos-Bold.ttf.b64"),
+            QStringLiteral(":/fonts/tinos/Tinos-Italic.ttf.b64"),
+            QStringLiteral(":/fonts/tinos/Tinos-BoldItalic.ttf.b64"),
+            QStringLiteral(":/fonts/pixelify-sans/PixelifySans-wght.ttf.b64"),
+            QStringLiteral(":/fonts/grenze-gotisch/GrenzeGotisch-Regular.ttf.b64"),
+            QStringLiteral(":/fonts/mountains-of-christmas/MountainsofChristmas-Regular.ttf.b64"),
+            QStringLiteral(":/fonts/mountains-of-christmas/MountainsofChristmas-Bold.ttf.b64")
+        };
+        for (const QString &resource : resources)
+            registerBundledFont(resource);
+        return true;
+    }();
+    Q_UNUSED(registered);
+}
 
 bool isDecember()
 {
@@ -78,6 +124,12 @@ QVariantMap defaultThemeValues()
         {"chat.composer_background", "#1B2935"},
         {"chat.composer_text", "#F4F6F8"},
         {"chat.link", "#A78BFA"},
+        {"chat.mention", "#D96B75"},
+        {"chat.username_colours", QVariantList{
+            QStringLiteral("#A78BFA"), QStringLiteral("#55B8E8"),
+            QStringLiteral("#70D69B"), QStringLiteral("#E5AE55"),
+            QStringLiteral("#E58B91"), QStringLiteral("#83D9A5")
+        }},
         {"chat.reply_background", "#223342"},
         {"chat.quote_background", "#223342"},
         {"chat.code_background", "#101820"},
@@ -382,6 +434,8 @@ bool isNumericKey(const QString &key)
 ThemeManager::ThemeManager(QObject *parent)
     : QObject(parent)
 {
+    // Register bundled theme fonts before applying any theme family names.
+    registerBundledFonts();
     setDefaults();
 }
 
@@ -803,6 +857,31 @@ bool ThemeManager::loadTheme(const QUrl &url)
         // every supported setting starts with a built-in fallback value.
         if (!candidate.contains(fullKey))
             continue;
+
+        if (fullKey == QStringLiteral("chat.username_colours")) {
+            QString listText = raw;
+            if (listText.startsWith('[') && listText.endsWith(']'))
+                listText = listText.mid(1, listText.length() - 2).trimmed();
+
+            const QStringList entries = listText.split(
+                QRegularExpression(QStringLiteral("[,;]"))
+            );
+            QVariantList colours;
+            bool valid = !entries.isEmpty() && entries.size() <= 32;
+            for (const QString &entry : entries) {
+                const QString colour = entry.trimmed();
+                if (!colourPattern.match(colour).hasMatch()) {
+                    valid = false;
+                    break;
+                }
+                const QString normalised = colour.toUpper();
+                if (!colours.contains(normalised))
+                    colours.append(normalised);
+            }
+            if (valid && !colours.isEmpty())
+                candidate.insert(fullKey, colours);
+            continue;
+        }
 
         if (isColourKey(fullKey)) {
             if (colourPattern.match(raw).hasMatch()) {

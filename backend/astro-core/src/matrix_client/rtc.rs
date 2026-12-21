@@ -401,6 +401,37 @@ impl MatrixClientManager {
                                 response.response.event_id,
                                 recipients.len()
                             );
+
+                            // Send a separate authenticated wake-up request. The
+                            // relay fetches this exact event and verifies its sender,
+                            // membership reference and current joined recipients.
+                            if let Some(access_token) = client.access_token() {
+                                let relay_body = serde_json::json!({
+                                    "homeserver": client.homeserver().to_string(),
+                                    "room_id": room.room_id().as_str(),
+                                    "event_id": response.response.event_id.as_str(),
+                                    "membership_event_id": notification_event_id.as_str()
+                                }).to_string();
+                                let relay_result = client.http_client()
+                                    .post("https://astro-push-gateway.devabu.workers.dev/v1/call/notify")
+                                    .bearer_auth(access_token)
+                                    .header("Content-Type", "application/json")
+                                    .body(relay_body)
+                                    .timeout(Duration::from_secs(5))
+                                    .send()
+                                    .await;
+                                match relay_result {
+                                    Ok(relay_response) if relay_response.status().is_success() => {
+                                        eprintln!("ASTRO RTC CALL: authenticated call relay accepted ring event");
+                                    }
+                                    Ok(relay_response) => {
+                                        eprintln!("ASTRO RTC CALL: authenticated call relay declined request (HTTP {})", relay_response.status());
+                                    }
+                                    Err(_) => {
+                                        eprintln!("ASTRO RTC CALL: authenticated call relay request failed");
+                                    }
+                                }
+                            }
                         },
                         Err(error) => eprintln!(
                             "ASTRO RTC CALL: failed to send MSC4075 incoming-call notification: {error}"
@@ -423,6 +454,20 @@ impl MatrixClientManager {
                     "notify_type": "ring",
                     "call_id": room.room_id().as_str()
                 });
+
+                // Cinny Web and other matrix-js-sdk clients may still listen
+                // for the stable legacy event name. Publish that compatibility
+                // alias as well as the MSC4075 namespaced event above.
+                match room.send_raw("m.call.notify", legacy_content.clone()).await {
+                    Ok(response) => eprintln!(
+                        "ASTRO RTC CALL: sent stable legacy call.notify {} to {} other room member(s)",
+                        response.response.event_id,
+                        recipients.len()
+                    ),
+                    Err(error) => eprintln!(
+                        "ASTRO RTC CALL: failed to send stable legacy call.notify: {error}"
+                    ),
+                }
 
                 match room.send_raw(
                     "org.matrix.msc4075.call.notify",
@@ -1045,7 +1090,7 @@ impl MatrixClientManager {
             // A small bounded queue limits latency and drops stale samples rather
             // than allowing audio backpressure to stall screen capture.
             let (audio_sender, mut audio_receiver) =
-                tokio::sync::mpsc::channel::<Vec<i16>>(5);
+                tokio::sync::mpsc::channel::<Vec<i16>>(20);
             let audio_source_for_task = audio_source.clone();
             runtime.spawn(async move {
                 while let Some(samples) = audio_receiver.recv().await {
@@ -1884,7 +1929,65 @@ impl MatrixClientManager {
                             subscribed = publication.is_subscribed(),
                             "LiveKit remote track published"
                         );
-                        None
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": true,
+                                "microphone_muted": publication.is_muted()
+                            }))
+                        } else {
+                            None
+                        }
+                    }
+                    RoomEvent::TrackUnpublished { participant, publication } => {
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": false,
+                                "microphone_muted": true
+                            }))
+                        } else {
+                            None
+                        }
+                    }
+                    RoomEvent::TrackMuted { participant, publication } => {
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": true,
+                                "microphone_muted": true
+                            }))
+                        } else if publication.source() == TrackSource::Camera {
+                            // Muting a camera does not necessarily unsubscribe its
+                            // track. Tell the UI to discard the last decoded frame so
+                            // the participant avatar becomes visible immediately.
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "camera_muted",
+                                "identity": participant.identity().to_string()
+                            }))
+                        } else {
+                            None
+                        }
+                    }
+                    RoomEvent::TrackUnmuted { participant, publication } => {
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": true,
+                                "microphone_muted": false
+                            }))
+                        } else {
+                            None
+                        }
                     }
                     RoomEvent::TrackSubscriptionFailed { participant, track_sid, error } => {
                         tracing::error!(

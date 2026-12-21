@@ -176,6 +176,7 @@ impl MatrixClientManager {
             timelines: HashMap::new(),
             timeline_update_streams: HashMap::new(),
             timeline_member_profiles: HashMap::new(),
+            timeline_reached_start: Arc::new(Mutex::new(HashMap::new())),
             last_unread_counts: HashMap::new(),
             last_unread_check: None,
             verification_requests,

@@ -5,50 +5,60 @@ import QtQuick.Layouts 1.3
 Flickable {
     id: root
 
+    property var searchManager
+
     contentWidth: width
     contentHeight: securityContent.implicitHeight
     clip: true
     boundsBehavior: Flickable.StopAtBounds
 
 
-    property var themeManager
-    property var backend
-
+    // Boolean state
+    property bool backgroundActivityExpanded: true
+    property bool matrixSecurityExpanded: false
     property bool dangerZoneExpanded: false
-
-    readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
-    readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
-    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property color primaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4"
-    readonly property color secondaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_secondary"] : "#385267"
-    readonly property color verificationButtonColor: root.themeManager ? root.themeManager.values["settings.button_success"] : "#286B65"
-    readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
-    readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
-
-
-    property var matrixDevices: []
-    property bool matrixDevicesLoading: false
-    property string matrixDevicesError: ""
-    property string deviceActionMessage: ""
-    property var keyTransfer: null
-    property string keyExportPath: ""
-    property string keyImportUrl: ""
-    property bool keyExportUsingDesktopDialog: false
+    property bool deviceRenameInProgress: false
+    property bool deviceRevocationInProgress: false
     property bool keyExportDialogVisible: false
+    property bool keyExportPickerVisible: false
+    property bool keyExportUsingDesktopDialog: false
     property bool keyImportDialogVisible: false
     property bool keyImportPickerVisible: false
-    property bool keyExportPickerVisible: false
     property bool keyTransferBusy: false
-    property string keyTransferMessage: ""
-    property string keyTransferError: ""
+    property bool matrixDevicesLoading: false
 
+    // String state
+    property string deviceActionMessage: ""
+    property string devicePendingRenameId: ""
+    property string devicePendingRenameName: ""
+    property string deviceRenameError: ""
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
-    property bool deviceRevocationInProgress: false
     property string deviceRevocationError: ""
+    property string keyExportPath: ""
+    property string keyImportUrl: ""
+    property string keyTransferError: ""
+    property string keyTransferMessage: ""
+    property string matrixDevicesError: ""
+
+    // Colour values
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
+    readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
+    readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
+    readonly property color primaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color secondaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_secondary"] : "#385267"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property color verificationButtonColor: root.themeManager ? root.themeManager.values["settings.button_success"] : "#286B65"
+
+    // Object and collection references
+    property var backend
+    property var keyTransfer: null
+    property var matrixDevices: []
+    property var themeManager
 
     function prepareKeyImportDialog() {
         keyImportPassword.text = ""
@@ -146,11 +156,6 @@ Flickable {
             pad(date.getMinutes())
     }
 
-
-    property string devicePendingRenameId: ""
-    property string devicePendingRenameName: ""
-    property bool deviceRenameInProgress: false
-    property string deviceRenameError: ""
 
     function beginDeviceRename(device) {
         if (!device)
@@ -311,15 +316,51 @@ Flickable {
                             width: parent.width
                             spacing: units.gu(1)
 
-                            Text {
-                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                text: "BACKGROUND ACTIVITY"
-                                color: root.accentColor
-                                font.pixelSize: units.gu(1.4)
-                                font.bold: true
+                            Rectangle {
+                                width: parent.width
+                                height: units.gu(6)
+                                radius: units.gu(1.5)
+                                color: root.raisedColor
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: units.gu(2)
+                                    anchors.rightMargin: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text {
+                                        width: parent.width - units.gu(4)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "BACKGROUND ACTIVITY & ASTRO STORAGE"
+                                        color: root.accentColor
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                        font.pixelSize: units.gu(1.5)
+                                        font.bold: true
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.backgroundActivityExpanded ? "▲" : "▼"
+                                        color: root.secondaryText
+                                        font.pixelSize: units.gu(1.5)
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.backgroundActivityExpanded = !root.backgroundActivityExpanded
+                                }
                             }
 
-                            Rectangle {
+                            Column {
+                                width: parent.width
+                                visible: root.backgroundActivityExpanded
+                                spacing: units.gu(1)
+
+
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.backgroundActivity"
+                                Rectangle {
                                 width: parent.width
                                 height: backgroundActivityInfo.height +
                                         units.gu(3)
@@ -378,9 +419,16 @@ Flickable {
                                         }
                                     }
                                 }
+                            
+                                }
                             }
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.encryptedStorage"
+                                Rectangle {
                                 width: parent.width
                                 height: units.gu(9)
                                 radius: units.gu(1.5)
@@ -410,9 +458,16 @@ Flickable {
                                         wrapMode: Text.WordWrap
                                     }
                                 }
+                            
+                                }
                             }
 
-                            Row {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.requirePassword"
+                                Row {
                                 width: parent.width
                                 spacing: units.gu(2)
 
@@ -450,21 +505,7 @@ Flickable {
                                             root.backend.setRequireStoragePasswordAtStartup(checked)
                                     }
                                 }
-                            }
-
-                            Item {
-                                width: 1
-                                height: units.gu(1)
-                            }
-
-                            Button {
-                                width: parent.width
-                                text: "Lock Astro"
-                                color: root.primaryButtonColor
-
-                                onClicked: {
-                                    if (root.backend)
-                                        root.backend.closeStorage()
+                            
                                 }
                             }
 
@@ -473,15 +514,77 @@ Flickable {
                                 height: units.gu(1)
                             }
 
-                            Text {
-                                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                text: "MATRIX SECURITY"
-                                color: root.accentColor
-                                font.pixelSize: units.gu(1.4)
-                                font.bold: true
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.lock"
+                                Button {
+                                width: parent.width
+                                text: "Lock Astro"
+                                color: root.primaryButtonColor
+
+                                onClicked: {
+                                    if (root.backend)
+                                        root.backend.closeStorage()
+                                }
+                            
+                                }
+                            }
+
+                            Item {
+                                width: 1
+                                height: units.gu(1)
+                            }
+
+                            
                             }
 
                             Rectangle {
+                                width: parent.width
+                                height: units.gu(6)
+                                radius: units.gu(1.5)
+                                color: root.raisedColor
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: units.gu(2)
+                                    anchors.rightMargin: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text {
+                                        width: parent.width - units.gu(4)
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: "MATRIX SECURITY"
+                                        color: root.accentColor
+                                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                                        font.pixelSize: units.gu(1.5)
+                                        font.bold: true
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+                                    Text {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: root.matrixSecurityExpanded ? "▲" : "▼"
+                                        color: root.secondaryText
+                                        font.pixelSize: units.gu(1.5)
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.matrixSecurityExpanded = !root.matrixSecurityExpanded
+                                }
+                            }
+
+                            Column {
+                                width: parent.width
+                                visible: root.matrixSecurityExpanded
+                                spacing: units.gu(1)
+
+
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.roomKeyTransfer"
+                                Rectangle {
                                 width: parent.width
                                 height: keyTransferCard.implicitHeight + units.gu(4)
                                 radius: units.gu(1.5)
@@ -571,6 +674,8 @@ Flickable {
                                         wrapMode: Text.WordWrap
                                     }
                                 }
+                            
+                                }
                             }
 
                             Text {
@@ -591,7 +696,12 @@ Flickable {
                                 wrapMode: Text.WordWrap
                             }
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.verifiedOnly"
+                                Rectangle {
                                 width: parent.width
                                 height: verifiedRecipientInfo.implicitHeight +
                                         units.gu(4)
@@ -666,6 +776,8 @@ Flickable {
                                         wrapMode: Text.WordWrap
                                     }
                                 }
+                            
+                                }
                             }
 
                             Text {
@@ -677,7 +789,12 @@ Flickable {
                                 font.bold: true
                             }
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.unverifiedCalls"
+                                Rectangle {
                                 width: parent.width
                                 height: rtcTrustInfo.implicitHeight + units.gu(4)
                                 radius: units.gu(1.5)
@@ -751,6 +868,8 @@ Flickable {
                                         wrapMode: Text.WordWrap
                                     }
                                 }
+                            
+                                }
                             }
 
                             Text {
@@ -812,7 +931,12 @@ Flickable {
                                 font.pixelSize: units.gu(1.4)
                             }
 
-                            Repeater {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.registeredDevices"
+                                Repeater {
                                 model: root.matrixDevices
 
                                 delegate: Rectangle {
@@ -919,6 +1043,8 @@ Flickable {
                                         }
                                     }
                                 }
+                            
+                                }
                             }
 
                             Text {
@@ -934,6 +1060,9 @@ Flickable {
                             Item {
                                 width: 1
                                 height: units.gu(2)
+                            }
+
+                            
                             }
 
                             Button {
@@ -953,12 +1082,20 @@ Flickable {
                                 visible: root.dangerZoneExpanded
                                 spacing: units.gu(1.5)
 
-                                Button {
+                                SearchableSetting {
+                                    width: parent.width
+                                    searchManager: root.searchManager
+                                    registerDefinition: false
+                                    settingId: "security.deleteAll"
+                    beforeReveal: function() { root.dangerZoneExpanded = true }
+                                    Button {
                                     width: parent.width
                                     text: "Delete Everything"
                                     color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
 
                                     onClicked: resetOverlay.visible = true
+                                
+                                    }
                                 }
 
                                 Text {

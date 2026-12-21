@@ -44,6 +44,18 @@ bool RtcVideoItem::hasFrame() const
     return !m_image.isNull();
 }
 
+int RtcVideoItem::frameWidth() const
+{
+    QMutexLocker locker(&m_imageMutex);
+    return m_image.width();
+}
+
+int RtcVideoItem::frameHeight() const
+{
+    QMutexLocker locker(&m_imageMutex);
+    return m_image.height();
+}
+
 void RtcVideoItem::setRoomId(const QString &roomId)
 {
     if (m_roomId == roomId) {

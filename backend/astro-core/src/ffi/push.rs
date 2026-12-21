@@ -6,6 +6,7 @@ pub unsafe extern "C" fn astro_matrix_register_push_token(
     handle: *mut MatrixClientManager,
     push_token: *const c_char,
     privacy_level: *const c_char,
+    show_caller_name: i32,
     error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() {
@@ -28,7 +29,7 @@ pub unsafe extern "C" fn astro_matrix_register_push_token(
         }
 
         let manager = unsafe { &*handle };
-        manager.register_push_token(push_token, privacy_level)
+        manager.register_push_token(push_token, privacy_level, show_caller_name != 0)
     }));
 
     match result {

@@ -87,6 +87,7 @@ int32_t astro_matrix_register_push_token(
     AstroMatrixClient *handle,
     const char *push_token,
     const char *privacy_level,
+    int32_t show_caller_name,
     char **error_out
 );
 
@@ -285,6 +286,12 @@ char *astro_matrix_get_room_timeline_json(
 );
 
 char *astro_matrix_refresh_room_timeline_json(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    char **error_out
+);
+
+int32_t astro_matrix_deactivate_room_timeline(
     AstroMatrixClient *handle,
     const char *room_id,
     char **error_out

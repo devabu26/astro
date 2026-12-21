@@ -5,23 +5,24 @@ Item {
     id: root
 
 
+    // Boolean state
+    property bool busy: false
+    property bool isOutgoing: false
+
+    // String state
+    property string errorMessage: ""
+    property string flowId: ""
+    property string roomId: ""
+    property string userId: ""
+    property string verificationState: "request"
+
+    // Object and collection references
+    property var emojis: []
     property var themeManager
+
     anchors.fill: parent
     visible: false
     z: 1000
-
-    // Verification request details
-    property string userId: ""
-    property string flowId: ""
-    property string roomId: ""
-    property bool isOutgoing: false
-
-    // Verification state
-    property string verificationState: "request"
-    property var emojis: []
-
-    property bool busy: false
-    property string errorMessage: ""
 
     signal acceptRequested(string userId, string flowId)
     signal cancelRequested(string userId, string flowId)
