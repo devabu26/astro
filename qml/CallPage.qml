@@ -2292,15 +2292,20 @@ Item {
             z: 100
             width: parent.width
             height: units.gu(19)
-            opacity: root.callControlsVisible ? 1 : 0
-            enabled: root.callControlsVisible
+            // Keep the full-width call surface in place when the
+            // controls fade, so the space behind the hidden buttons remains
+            // covered by the panel background.
+            opacity: 1
+            enabled: true
             color: (root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530")
-            Behavior on opacity {
-                NumberAnimation { duration: 320; easing.type: Easing.InOutQuad }
-            }
 
             Column {
                 anchors.fill: parent
+                opacity: root.callControlsVisible ? 1 : 0
+                enabled: root.callControlsVisible
+                Behavior on opacity {
+                    NumberAnimation { duration: 320; easing.type: Easing.InOutQuad }
+                }
                 anchors.margins: units.gu(2)
                 spacing: units.gu(1)
 
