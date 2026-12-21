@@ -27,7 +27,6 @@ Flickable {
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
     property string deviceRevocationError: ""
-    property string deviceRevocationPassword: ""
     property string keyExportPath: ""
     property string keyImportUrl: ""
     property string keyTransferError: ""
