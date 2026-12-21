@@ -3442,17 +3442,20 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     // or the later LiveKit FFI request.
     QElapsedTimer stopStageTimer;
     stopStageTimer.start();
-    if (m_rtcScreenShareAudioInput) {
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: stopping device audio input";
-        m_rtcScreenShareAudioInput->stop();
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: device audio input stopped"
-                << "elapsedMs:" << stopStageTimer.restart();
-        m_rtcScreenShareAudioInput->deleteLater();
-        m_rtcScreenShareAudioInput = nullptr;
-    } else {
-        qInfo() << "ASTRO_SCREEN_SHARE_STOP: no device audio input to stop";
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    if (m_rtcScreenShareAudioTimer) {
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: stopping selective audio timer";
+        m_rtcScreenShareAudioTimer->stop();
+        m_rtcScreenShareAudioTimer->deleteLater();
+        m_rtcScreenShareAudioTimer = nullptr;
     }
-    m_rtcScreenShareAudioDevice = nullptr;
+    if (m_rtcScreenShareAudioCapture) {
+        m_rtcScreenShareAudioCapture->stop();
+        m_rtcScreenShareAudioCapture.reset();
+        qInfo() << "ASTRO_SCREEN_SHARE_STOP: selective PulseAudio capture stopped"
+                << "elapsedMs:" << stopStageTimer.restart();
+    }
+#endif
     m_rtcScreenShareAudioBuffer.clear();
     m_rtcScreenShareAudioRoomId.clear();
 
@@ -3667,7 +3670,6 @@ bool StorageWorker::startRtcScreenShareAudioCapture(
     m_rtcScreenShareAudioTimer->start();
 
     qInfo() << "ASTRO_SCREEN_SHARE_AUDIO: selective PulseAudio capture started"
-            << "excludedProcessId:" << QCoreApplication::applicationPid()
             << "monitoredStreams:" << m_rtcScreenShareAudioCapture->monitoredStreamCount()
             << "format: 48 kHz stereo S16LE";
     return true;
@@ -3867,12 +3869,14 @@ void StorageWorker::stopRtcScreenShareCapture(const QString &releaseRoomId, bool
     qInfo() << "ASTRO_SCREEN_SHARE_STOP: invalidated capture generation"
             << "generation:" << m_rtcScreenShareGeneration;
 
-    if (m_rtcScreenShareAudioInput) {
-        m_rtcScreenShareAudioInput->stop();
-        m_rtcScreenShareAudioInput->deleteLater();
-        m_rtcScreenShareAudioInput = nullptr;
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+    if (m_rtcScreenShareAudioTimer) {
+        m_rtcScreenShareAudioTimer->stop();
+        m_rtcScreenShareAudioTimer->deleteLater();
+        m_rtcScreenShareAudioTimer = nullptr;
     }
-    m_rtcScreenShareAudioDevice = nullptr;
+    m_rtcScreenShareAudioCapture.reset();
+#endif
     m_rtcScreenShareAudioBuffer.clear();
     m_rtcScreenShareAudioRoomId.clear();
 
@@ -3928,8 +3932,13 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
 
     if ((m_rtcScreenShareTimer &&
          m_rtcScreenShareRoomId == roomId) ||
-        (m_rtcScreenShareAudioInput &&
-         m_rtcScreenShareAudioRoomId == roomId)) {
+#ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+        (m_rtcScreenShareAudioCapture &&
+         m_rtcScreenShareAudioRoomId == roomId)
+#else
+        false
+#endif
+        ) {
         stopRtcScreenShareCapture();
     }
     stopRtcCamera();
