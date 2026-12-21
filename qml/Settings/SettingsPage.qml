@@ -1037,65 +1037,94 @@ Component {
         x: root.wideLayout ? Math.min(units.gu(38), root.width * 0.36) : units.gu(2)
         y: header.height + units.gu(1)
         width: root.wideLayout ? Math.max(units.gu(32), root.width - x - units.gu(2)) : root.width - units.gu(4)
-        height: Math.min(units.gu(42), searchResultsColumn.implicitHeight + units.gu(2))
+        // Size from the result count, not from a Column anchored to this
+        // Rectangle (whose implicitHeight would otherwise collapse).
+        height: Math.min(units.gu(42),
+                         units.gu(5) + Math.max(1, root.settingsSearchResults.length) * units.gu(7))
         radius: units.gu(1.5)
         color: root.raisedColor
         border.color: root.themeManager ? root.themeManager.values["settings.card_border"] : "#405464"
         border.width: 1
         clip: true
 
-        Column {
-            id: searchResultsColumn
+        Flickable {
+            id: searchResultsFlickable
             anchors.fill: parent
             anchors.margins: units.gu(1)
-            spacing: units.gu(0.5)
+            contentWidth: width
+            contentHeight: searchResultsColumn.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
 
-            Text {
-                width: parent.width
-                text: (root.settingsSearchResults.length > 0 ? "SETTINGS RESULTS" : "NO MATCHING SETTINGS") + " · " + root.settingsSearchManager.entries.length + " INDEXED"
-                color: root.secondaryText
-                font.family: root.themeFont
-                font.pixelSize: units.gu(1.25)
-                font.bold: true
-                leftPadding: units.gu(0.5)
-            }
+            Column {
+                id: searchResultsColumn
+                width: searchResultsFlickable.width
+                spacing: units.gu(0.5)
 
-            Repeater {
-                model: root.settingsSearchResults
-                delegate: Rectangle {
-                    width: searchResultsColumn.width
-                    height: units.gu(7)
-                    radius: units.gu(1)
-                    color: searchResultMouse.pressed ? root.panelColor : "transparent"
+                Text {
+                    width: parent.width
+                    height: units.gu(3)
+                    verticalAlignment: Text.AlignVCenter
+                    text: (root.settingsSearchResults.length > 0 ? "SETTINGS RESULTS" : "NO MATCHING SETTINGS") + " · " + root.settingsSearchManager.entries.length + " INDEXED"
+                    color: root.secondaryText
+                    font.family: root.themeFont
+                    font.pixelSize: units.gu(1.25)
+                    font.bold: true
+                    leftPadding: units.gu(0.5)
+                }
 
-                    Column {
-                        anchors.fill: parent
-                        anchors.leftMargin: units.gu(1)
-                        anchors.rightMargin: units.gu(1)
-                        spacing: units.gu(0.2)
-                        Text {
-                            width: parent.width
-                            text: modelData.title
-                            color: root.primaryText
-                            font.family: root.themeFont
-                            font.pixelSize: units.gu(root.bodyTextSize)
-                            font.bold: true
-                            elide: Text.ElideRight
+                Repeater {
+                    model: root.settingsSearchResults
+                    delegate: Rectangle {
+                        width: searchResultsColumn.width
+                        height: units.gu(7)
+                        radius: units.gu(1)
+                        color: searchResultMouse.pressed ? root.panelColor : "transparent"
+
+                        Column {
+                            anchors.fill: parent
+                            anchors.leftMargin: units.gu(1)
+                            anchors.rightMargin: units.gu(1)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: units.gu(0.2)
+                            Text {
+                                width: parent.width
+                                text: modelData.title
+                                color: root.primaryText
+                                font.family: root.themeFont
+                                font.pixelSize: units.gu(root.bodyTextSize)
+                                font.bold: true
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                width: parent.width
+                                text: modelData.category + " · " + modelData.description
+                                color: root.secondaryText
+                                font.family: root.themeFont
+                                font.pixelSize: units.gu(root.smallTextSize)
+                                elide: Text.ElideRight
+                            }
                         }
-                        Text {
-                            width: parent.width
-                            text: modelData.category + " · " + modelData.description
-                            color: root.secondaryText
-                            font.family: root.themeFont
-                            font.pixelSize: units.gu(root.smallTextSize)
-                            elide: Text.ElideRight
+                        MouseArea {
+                            id: searchResultMouse
+                            anchors.fill: parent
+                            onClicked: root.openSearchResult(modelData)
                         }
                     }
-                    MouseArea {
-                        id: searchResultMouse
-                        anchors.fill: parent
-                        onClicked: root.openSearchResult(modelData)
-                    }
+                }
+
+                Text {
+                    width: parent.width
+                    visible: root.settingsSearchResults.length === 0
+                    text: root.settingsSearchManager.entries.length === 0
+                          ? "Settings are still being discovered. Open a settings section and try again."
+                          : "Try a different keyword or a shorter search."
+                    color: root.secondaryText
+                    font.family: root.themeFont
+                    font.pixelSize: units.gu(root.smallTextSize)
+                    wrapMode: Text.WordWrap
+                    leftPadding: units.gu(0.5)
+                    height: visible ? implicitHeight + units.gu(1) : 0
                 }
             }
         }
