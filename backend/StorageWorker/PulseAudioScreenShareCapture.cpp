@@ -1,6 +1,8 @@
 #include "PulseAudioScreenShareCapture.h"
 
 #include <pulse/pulseaudio.h>
+#include <pulse/introspect.h>
+#include <pulse/thread-mainloop.h>
 
 #include <algorithm>
 #include <cstdint>
