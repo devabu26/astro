@@ -68,7 +68,7 @@ QtObject {
         if (needle.length === 0)
             return []
 
-        var terms = needle.split(/\\s+/)
+        var terms = needle.split(/\s+/)
         var results = []
         for (var i = 0; i < entries.length; ++i) {
             var entry = entries[i]
