@@ -3,19 +3,25 @@ import Lomiri.Components 1.3
 
 Flickable {
     id: root
-    property var backend
-    property var themeManager
-    readonly property var diagnostics: backend ? backend.networkDiagnostics : null
-
-    readonly property color panelColor: themeManager ? themeManager.values["background.surface"] : "#1B2935"
-    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#A78BFA"
-    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property color borderColor: themeManager ? themeManager.values["components.border"] : "#30414E"
-    readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    // Real-valued state
     readonly property real bodySize: themeManager ? themeManager.values["text.body_size"] : 1.8
     readonly property real smallSize: themeManager ? themeManager.values["text.small_size"] : 1.3
+
+    // String state
+    readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
+    // Colour values
+    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color borderColor: themeManager ? themeManager.values["components.border"] : "#30414E"
+    readonly property color panelColor: themeManager ? themeManager.values["background.surface"] : "#1B2935"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+
+    // Object references
+    readonly property var diagnostics: backend ? backend.networkDiagnostics : null
+    property var backend
+    property var themeManager
 
     contentWidth: width
     contentHeight: contentColumn.implicitHeight + units.gu(2)
