@@ -22,7 +22,10 @@ Flickable {
     // Object and collection references
     property var backend
     property var notificationPreferences
+    property var themeManager
     property var privacyOptions: [
+        // Privacy presentation options
+
 
         {
             value: "sender_room",
