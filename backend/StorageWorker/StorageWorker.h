@@ -19,6 +19,7 @@
 #include <QAudioFormat>
 #include <QIODevice>
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
+#include <QThreadPool>
 #include <QProcess>
 #endif
 #include <cstdint>
@@ -668,6 +669,10 @@ private:
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     std::unique_ptr<PulseAudioScreenShareCapture> m_rtcScreenShareAudioCapture;
     QTimer *m_rtcScreenShareAudioTimer = nullptr;
+    // One bounded CPU-only conversion job at a time; all Matrix/LiveKit FFI
+    // remains serialized on this StorageWorker thread.
+    QThreadPool m_rtcScreenShareConversionPool;
+    QAtomicInt m_rtcScreenShareConversionPending{0};
 #endif
     QByteArray m_rtcScreenShareAudioBuffer;
     QString m_rtcScreenShareAudioRoomId;

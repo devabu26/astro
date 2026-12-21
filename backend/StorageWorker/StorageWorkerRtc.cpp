@@ -40,6 +40,8 @@
 #include <QAtomicInt>
 #include <QMetaObject>
 #include <QThread>
+#include <QThreadPool>
+#include <QRunnable>
 #include <QVector>
 #include <QSharedPointer>
 #include <QCoreApplication>
@@ -322,46 +324,42 @@ bool transformI420Frame(
 }
 
 
-bool mirRgbaFrameToI420AndCopy(
+bool mirRgbaFrameToI420(
     const uchar *source, int sourceStride, int width, int height,
-    QByteArray &rgbaSnapshot,
-    uchar *yOut, int strideY, uchar *uOut, int strideU, uchar *vOut, int strideV
+    QByteArray &output
 )
 {
     if (!source || width < 2 || height < 2 || (width & 1) || (height & 1) ||
-        sourceStride < width * 4 || !yOut || !uOut || !vOut ||
-        strideY < width || strideU < width / 2 || strideV < width / 2)
+        sourceStride < width * 4)
         return false;
-
-    const int frameBytes = width * height * 4;
-    if (rgbaSnapshot.size() != frameBytes)
-        rgbaSnapshot.resize(frameBytes);
-    uchar *snapshot = reinterpret_cast<uchar *>(rgbaSnapshot.data());
-
+    const int ySize = width * height;
+    const int chromaSize = ySize / 4;
+    const int outputSize = ySize + chromaSize * 2;
+    if (output.size() != outputSize)
+        output.resize(outputSize);
+    uchar *yOut = reinterpret_cast<uchar *>(output.data());
+    uchar *uOut = yOut + ySize;
+    uchar *vOut = uOut + chromaSize;
     auto clamp = [](int value) -> uchar {
         return static_cast<uchar>(qBound(0, value, 255));
     };
-
     for (int row = 0; row < height; ++row) {
         const uchar *sourceRow = source + (height - 1 - row) * sourceStride;
-        std::memcpy(snapshot + row * width * 4, sourceRow,
-                    static_cast<size_t>(width * 4));
 #if defined(__aarch64__) || defined(__ARM_NEON)
-        rgbaToYRowNeon(sourceRow, yOut + row * strideY, width);
+        rgbaToYRowNeon(sourceRow, yOut + row * width, width);
 #else
         for (int col = 0; col < width; ++col) {
             const uchar *pixel = sourceRow + col * 4;
-            yOut[row * strideY + col] = clamp(
+            yOut[row * width + col] = clamp(
                 ((66 * pixel[0] + 129 * pixel[1] + 25 * pixel[2] + 128) >> 8) + 16);
         }
 #endif
     }
-
     for (int row = 0; row < height; row += 2) {
         const uchar *row0 = source + (height - 1 - row) * sourceStride;
         const uchar *row1 = source + (height - 2 - row) * sourceStride;
-        uchar *uRow = uOut + (row / 2) * strideU;
-        uchar *vRow = vOut + (row / 2) * strideV;
+        uchar *uRow = uOut + (row / 2) * (width / 2);
+        uchar *vRow = vOut + (row / 2) * (width / 2);
 #if defined(__aarch64__) || defined(__ARM_NEON)
         rgbaToChromaRowsNeon(row0, row1, uRow, vRow, width);
 #else
@@ -378,6 +376,7 @@ bool mirRgbaFrameToI420AndCopy(
 #endif
     }
     return true;
+}
 }
 
 }
@@ -3348,72 +3347,122 @@ void StorageWorker::captureRtcScreenShareFrame()
         newestFrameOffset, static_cast<int>(expectedBytes));
     m_rtcScreenShareHelperBuffer.remove(0, consumedBytes);
 
-    {
-        const QByteArray roomBytes = m_rtcScreenShareRoomId.toUtf8();
-        AstroRtcI420Frame *i420Frame = nullptr;
-        uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;
-        uint32_t strideY = 0, strideU = 0, strideV = 0;
-        char *frameError = nullptr;
-        const int32_t createResult = astro_matrix_create_rtc_screenshare_frame(
-            static_cast<uint32_t>(width), static_cast<uint32_t>(height),
-            &i420Frame, &planeY, &strideY, &planeU, &strideU,
-            &planeV, &strideV, &frameError);
-        QString failure;
-        if (frameError) {
-            failure = QString::fromUtf8(frameError);
-            astro_string_free(frameError);
-        } else if (createResult < 0 || !i420Frame ||
-                   !planeY || !planeU || !planeV) {
-            failure = QStringLiteral("Could not allocate a LiveKit I420 screen frame");
-        }
-        if (!failure.isEmpty()) {
-            if (i420Frame)
-                astro_matrix_free_rtc_screenshare_frame(i420Frame);
-            const QString roomId = m_rtcScreenShareRoomId;
-            stopRtcScreenShareCapture(roomId);
-            beginRtcScreenShareUnpublish(roomId, failure);
-            return;
-        }
-
-        const bool converted = mirRgbaFrameToI420AndCopy(
-            reinterpret_cast<const uchar *>(frame.constData()),
-            width * 4, width, height, m_rtcScreenShareLastFrame,
-            planeY, static_cast<int>(strideY),
-            planeU, static_cast<int>(strideU),
-            planeV, static_cast<int>(strideV));
-        if (!converted) {
-            astro_matrix_free_rtc_screenshare_frame(i420Frame);
-            const QString roomId = m_rtcScreenShareRoomId;
-            stopRtcScreenShareCapture(roomId);
-            beginRtcScreenShareUnpublish(
-                roomId, QStringLiteral("Could not convert the Mir frame to I420"));
-            return;
-        }
-
-        const int32_t pushResult = astro_matrix_submit_rtc_screenshare_frame(
-            m_matrixClient, roomBytes.constData(), i420Frame, &frameError);
-        if (frameError) {
-            failure = QString::fromUtf8(frameError);
-            astro_string_free(frameError);
-        } else if (pushResult < 0) {
-            failure = QStringLiteral("LiveKit rejected the screen-share frame");
-        }
-        if (!failure.isEmpty()) {
-            const QString roomId = m_rtcScreenShareRoomId;
-            stopRtcScreenShareCapture(roomId);
-            beginRtcScreenShareUnpublish(roomId, failure);
-            return;
-        }
-        ++m_rtcScreenSharePerfFrames;
-        m_rtcScreenShareLastFrameSent.restart();
-        if (m_rtcScreenShareStartPending ||
-            m_rtcScreenShareResumePending) {
-            m_rtcScreenShareStartPending = false;
-            m_rtcScreenShareResumePending = false;
-            emit matrixRtcScreenShareActionFinished(
-                m_rtcScreenShareRoomId, QString());
-        }
+    // Keep the worker event loop responsive for the 10 ms application-audio
+    // capture tick. Only RGBA-to-I420 CPU work runs in the bounded pool;
+    // all Matrix/LiveKit FFI stays serialized on this worker.
+    if (!m_rtcScreenShareConversionPending.testAndSetOrdered(0, 1))
+        return;
+    const QString roomId = m_rtcScreenShareRoomId;
+    const quint64 generation = m_rtcScreenShareGeneration;
+    const QByteArray rgbaFrame = frame;
+    StorageWorker *worker = this;
+    QRunnable *task = QRunnable::create(
+        [worker, roomId, generation, width, height, rgbaFrame]() {
+            QByteArray i420;
+            const bool converted = mirRgbaFrameToI420(
+                reinterpret_cast<const uchar *>(rgbaFrame.constData()),
+                width * 4, width, height, i420);
+            const bool queued = QMetaObject::invokeMethod(
+                worker,
+                [worker, roomId, generation, width, height, i420, converted]() {
+                    auto releasePending = [worker]() {
+                        worker->m_rtcScreenShareConversionPending.storeRelease(0);
+                    };
+                    if (generation != worker->m_rtcScreenShareGeneration ||
+                        worker->m_rtcScreenShareRoomId != roomId ||
+                        !worker->m_matrixClient) {
+                        releasePending();
+                        return;
+                    }
+                    auto failFrame = [worker, roomId, &releasePending](
+                        const QString &message) {
+                        worker->stopRtcScreenShareCapture(roomId);
+                        worker->beginRtcScreenShareUnpublish(roomId, message);
+                        releasePending();
+                    };
+                    if (!converted) {
+                        failFrame(QStringLiteral("Could not convert the Mir frame to I420"));
+                        return;
+                    }
+                    AstroRtcI420Frame *i420Frame = nullptr;
+                    uint8_t *planeY = nullptr, *planeU = nullptr, *planeV = nullptr;
+                    uint32_t strideY = 0, strideU = 0, strideV = 0;
+                    char *frameError = nullptr;
+                    const int32_t createResult =
+                        astro_matrix_create_rtc_screenshare_frame(
+                            static_cast<uint32_t>(width),
+                            static_cast<uint32_t>(height),
+                            &i420Frame, &planeY, &strideY,
+                            &planeU, &strideU, &planeV, &strideV,
+                            &frameError);
+                    QString failure;
+                    if (frameError) {
+                        failure = QString::fromUtf8(frameError);
+                        astro_string_free(frameError);
+                    } else if (createResult < 0 || !i420Frame ||
+                               !planeY || !planeU || !planeV ||
+                               strideY < static_cast<uint32_t>(width) ||
+                               strideU < static_cast<uint32_t>(width / 2) ||
+                               strideV < static_cast<uint32_t>(width / 2)) {
+                        failure = QStringLiteral("Could not allocate a LiveKit I420 screen frame");
+                    }
+                    if (!failure.isEmpty()) {
+                        if (i420Frame)
+                            astro_matrix_free_rtc_screenshare_frame(i420Frame);
+                        failFrame(failure);
+                        return;
+                    }
+                    const uchar *sourceY =
+                        reinterpret_cast<const uchar *>(i420.constData());
+                    const uchar *sourceU = sourceY + width * height;
+                    const uchar *sourceV = sourceU + (width * height / 4);
+                    for (int row = 0; row < height; ++row)
+                        std::memcpy(planeY + row * strideY,
+                                    sourceY + row * width,
+                                    static_cast<size_t>(width));
+                    for (int row = 0; row < height / 2; ++row) {
+                        std::memcpy(planeU + row * strideU,
+                                    sourceU + row * (width / 2),
+                                    static_cast<size_t>(width / 2));
+                        std::memcpy(planeV + row * strideV,
+                                    sourceV + row * (width / 2),
+                                    static_cast<size_t>(width / 2));
+                    }
+                    const QByteArray roomBytes = roomId.toUtf8();
+                    const int32_t pushResult =
+                        astro_matrix_submit_rtc_screenshare_frame(
+                            worker->m_matrixClient, roomBytes.constData(),
+                            i420Frame, &frameError);
+                    if (frameError) {
+                        failure = QString::fromUtf8(frameError);
+                        astro_string_free(frameError);
+                    } else if (pushResult < 0) {
+                        failure = QStringLiteral("LiveKit rejected the screen-share frame");
+                    }
+                    if (!failure.isEmpty()) {
+                        failFrame(failure);
+                        return;
+                    }
+                    ++worker->m_rtcScreenSharePerfFrames;
+                    worker->m_rtcScreenShareLastFrameSent.restart();
+                    if (worker->m_rtcScreenShareStartPending ||
+                        worker->m_rtcScreenShareResumePending) {
+                        worker->m_rtcScreenShareStartPending = false;
+                        worker->m_rtcScreenShareResumePending = false;
+                        emit worker->matrixRtcScreenShareActionFinished(
+                            roomId, QString());
+                    }
+                    releasePending();
+                },
+                Qt::QueuedConnection);
+            if (!queued)
+                worker->m_rtcScreenShareConversionPending.storeRelease(0);
+        });
+    if (!task) {
+        m_rtcScreenShareConversionPending.storeRelease(0);
+        return;
     }
+    m_rtcScreenShareConversionPool.start(task);
 #endif
 }
 
