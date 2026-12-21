@@ -160,14 +160,20 @@ MainView {
     Settings {
         id: loginAnimationPreferences
         category: "Appearance"
+        // Boolean state
         property bool loginAnimationsEnabled: true
+
+        // Integer state
         property int christmasThemePromptYear: 0
-        // "theme" follows the active theme; explicit selections persist.
-        property string sideBannerDisplay: "theme"
-        property string sideBannerStyle: "theme"
-        property string sideBannerDensity: "normal"
+
+        // Real-valued state
         property real sideBannerOpacity: 0.82
         property real sideBannerWidth: 2.4
+
+        // String state: "theme" follows the active theme; explicit selections persist.
+        property string sideBannerDensity: "normal"
+        property string sideBannerDisplay: "theme"
+        property string sideBannerStyle: "theme"
     }
 
     Settings {
@@ -179,6 +185,7 @@ MainView {
     Settings {
         id: mediaPreferences
         category: "Media"
+        // Boolean preferences
         property bool gifSupportEnabled: true
         property bool linkPreviewsEnabled: true
         property bool gifWikimediaEnabled: true
@@ -186,14 +193,9 @@ MainView {
         property bool gifCitiesEnabled: true
         property bool gifFediverseEnabled: true
         property bool gifPixelfedEnabled: true
-        // JSON array of additional public Mastodon-compatible domains.
-        property string gifFediverseCustomInstancesJson: "[]"
-        // JSON arrays of additional public Lemmy and PieFed domains.
-        property string gifLemmyCustomInstancesJson: "[]"
-        property string gifPieFedCustomInstancesJson: "[]"
-        property bool gifFediverseNsfwEnabled: false
         // Specialist Threadiverse community searches are enabled by default
         // to preserve the current broad reaction/meme GIF discovery behaviour.
+        property bool gifFediverseNsfwEnabled: false
         property bool gifFediverseReactionGifsEnabled: true
         property bool gifFediverseGifsEnabled: true
         property bool gifFediverseMemesEnabled: true
@@ -211,6 +213,13 @@ MainView {
         property bool gifFediverseTenforwardEnabled: true
         property bool gifFediverseGreentextEnabled: true
         property bool gifFediverseCommunityOptionsExpanded: false
+
+        // String preferences
+        // JSON array of additional public Mastodon-compatible domains.
+        property string gifFediverseCustomInstancesJson: "[]"
+        // JSON arrays of additional public Lemmy and PieFed domains.
+        property string gifLemmyCustomInstancesJson: "[]"
+        property string gifPieFedCustomInstancesJson: "[]"
     }
 
     Settings {
