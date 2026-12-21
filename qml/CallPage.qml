@@ -68,7 +68,7 @@ Item {
 
 
     function participantNameplatePosition(identity) {
-        return participantNameplatePositions[String(identity || "")] || ({ x: 0.03, y: 0.84 })
+        return participantNameplatePositions[String(identity || "")] || ({ x: 0.02, y: 0.98 })
     }
 
     function saveParticipantNameplatePosition(identity, x, y, tileWidth, tileHeight, labelWidth, labelHeight) {
@@ -1943,10 +1943,26 @@ Item {
                             }
                         }
 
-                        // A draggable, independently positioned nameplate is
-                        // kept above both the live camera and avatar fallback.
+                        // Match the renderer's centred KeepAspectRatio rectangle.
+                        // The nameplate is parented to this item so it cannot be
+                        // dragged into the tile's letterboxed background.
+                        Item {
+                            id: participantVideoArea
+                            anchors.centerIn: parent
+                            property real frameAspectRatio:
+                                remoteVideoLoader.item && remoteVideoLoader.item.frameHeight > 0
+                                ? remoteVideoLoader.item.frameWidth / remoteVideoLoader.item.frameHeight
+                                : parent.width / Math.max(1, parent.height)
+                            width: Math.min(parent.width, parent.height * frameAspectRatio)
+                            height: Math.min(parent.height, parent.width / Math.max(0.001, frameAspectRatio))
+                            visible: remoteVideoLoader.item && remoteVideoLoader.item.hasFrame === true
+                        }
+
+                        // A draggable nameplate stays entirely inside the visible
+                        // incoming picture, not the surrounding participant tile.
                         Rectangle {
                             id: participantNameplate
+                            parent: participantVideoArea
                             z: 20
                             property string participantName:
                                 root.participantDisplayName(participantTile.participantIdentity, modelData.name)
@@ -1956,9 +1972,9 @@ Item {
                                 savedPosition.x * Math.max(0, parent.width - width)))
                             y: Math.max(0, Math.min(parent.height - height,
                                 savedPosition.y * Math.max(0, parent.height - height)))
-                            width: Math.min(parent.width - units.gu(2), Math.max(units.gu(10),
-                                nameplateText.implicitWidth + units.gu(3)))
-                            height: units.gu(3.6)
+                            width: Math.min(parent.width - units.gu(2), Math.max(units.gu(12),
+                                nameplateText.implicitWidth + units.gu(3.5)))
+                            height: units.gu(4.4)
                             radius: units.gu(0.65)
                             color: root.themeColor("call.nameplate_background", "#172530")
                             border.width: units.gu(0.1)
@@ -1968,14 +1984,14 @@ Item {
                             Text {
                                 id: nameplateText
                                 anchors.fill: parent
-                                anchors.leftMargin: units.gu(1.2)
-                                anchors.rightMargin: microphoneStateIcon.width + units.gu(2.0)
+                                anchors.leftMargin: units.gu(1.5)
+                                anchors.rightMargin: microphoneStateIcon.width + units.gu(2.2)
                                 verticalAlignment: Text.AlignVCenter
                                 horizontalAlignment: Text.AlignHCenter
                                 text: participantNameplate.participantName
                                 color: root.themeColor("call.nameplate_text", "#FFFFFF")
                                 font.family: root.themeFontFamily
-                                font.pixelSize: units.gu(1.35 * root.themeTextScale)
+                                font.pixelSize: units.gu(1.5 * root.themeTextScale)
                                 font.bold: true
                                 elide: Text.ElideRight
                             }
@@ -1991,7 +2007,7 @@ Item {
                                        modelData.microphoneMuted === false
                                     ? root.themeColor("call.nameplate_text", "#FFFFFF")
                                     : root.themeColor("call.warning_bright", "#FFC66D")
-                                font.pixelSize: units.gu(1.55 * root.themeTextScale)
+                                font.pixelSize: units.gu(1.7 * root.themeTextScale)
                                 opacity: 0.98
                             }
 
@@ -2001,9 +2017,9 @@ Item {
                                 drag.target: participantNameplate
                                 drag.axis: Drag.XAndYAxis
                                 drag.minimumX: 0
-                                drag.maximumX: Math.max(0, participantTile.width - participantNameplate.width)
+                                drag.maximumX: Math.max(0, participantVideoArea.width - participantNameplate.width)
                                 drag.minimumY: 0
-                                drag.maximumY: Math.max(0, participantTile.height - participantNameplate.height)
+                                drag.maximumY: Math.max(0, participantVideoArea.height - participantNameplate.height)
                                 property real lastPointerX: 0
                                 property real lastPointerY: 0
                                 property real velocityX: 0
@@ -2040,10 +2056,10 @@ Item {
                                 onReleased: {
                                     var limit = 2.0
                                     flickTargetX = Math.max(0, Math.min(
-                                        participantTile.width - participantNameplate.width,
+                                        participantVideoArea.width - participantNameplate.width,
                                         participantNameplate.x + Math.max(-limit, Math.min(limit, velocityX)) * 150))
                                     flickTargetY = Math.max(0, Math.min(
-                                        participantTile.height - participantNameplate.height,
+                                        participantVideoArea.height - participantNameplate.height,
                                         participantNameplate.y + Math.max(-limit, Math.min(limit, velocityY)) * 150))
                                     if (Math.abs(flickTargetX - participantNameplate.x) +
                                             Math.abs(flickTargetY - participantNameplate.y) > units.gu(1))
@@ -2052,7 +2068,7 @@ Item {
                                         root.saveParticipantNameplatePosition(
                                             participantTile.participantIdentity,
                                             participantNameplate.x, participantNameplate.y,
-                                            participantTile.width, participantTile.height,
+                                            participantVideoArea.width, participantVideoArea.height,
                                             participantNameplate.width, participantNameplate.height)
                                 }
 
@@ -2075,7 +2091,7 @@ Item {
                                     onStopped: root.saveParticipantNameplatePosition(
                                         participantTile.participantIdentity,
                                         participantNameplate.x, participantNameplate.y,
-                                        participantTile.width, participantTile.height,
+                                        participantVideoArea.width, participantVideoArea.height,
                                         participantNameplate.width, participantNameplate.height)
                                 }
                             }
