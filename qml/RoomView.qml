@@ -101,6 +101,7 @@ Item {
     property string typingRoomId: ""
     property var activeAttachmentTransfer: null
     property var backend
+    property var mediaPreferences
     property var activeMessageBubble: null
     property var activeVideoOutputHost: null
     property var activeVideoOwner: null
