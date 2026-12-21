@@ -203,6 +203,18 @@ Item {
         return displayName || matrixIdentity || "Participant"
     }
 
+    // Clear both the visible search field and the room navigator filter.
+    // Reset any active input-method pre-edit first so stale composition text
+    // cannot keep the displayed query or filtered room list alive.
+    function clearChatSearch() {
+        Qt.inputMethod.reset()
+        chatSearchField.text = ""
+        chatSearchField.cursorPosition = 0
+        roomNavigator.searchText = ""
+        roomNavigator.rebuild()
+        chatSearchField.forceActiveFocus()
+    }
+
     // Dismiss the search keyboard without clearing the search.
     function dismissSearchKeyboard() {
         chatSearchField.focus = false
@@ -1505,8 +1517,7 @@ function loadRooms(json, finished) {
                                             anchors.fill: parent
                                             enabled: parent.enabled
                                             onClicked: {
-                                                chatSearchField.text = ""
-                                                chatSearchField.forceActiveFocus()
+                                                root.clearChatSearch()
                                             }
                                         }
                                     }
