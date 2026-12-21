@@ -11,19 +11,19 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
 
 
-    property var themeManager
-    property var backend
-    property var notificationPreferences
-
+    // Colour values
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
     readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
     readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
-
+    // Object and collection references
+    property var backend
+    property var notificationPreferences
     property var privacyOptions: [
+
         {
             value: "sender_room",
             title: "Sender and room only",
