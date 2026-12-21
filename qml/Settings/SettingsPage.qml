@@ -67,7 +67,7 @@ Item {
         onLiveTargetsChanged: root.revealPendingSearchTarget()
     }
 
-    // Calls metadata is kept alive independently of the visible Calls page.
+    // Keep lightweight setting definitions alive while category pages are unloaded.
     SettingsPageDiscovery {
         id: callsSettingsDiscovery
         width: 0
@@ -82,18 +82,27 @@ Item {
         settingsSearchResults = settingsSearchManager.search(settingsSearchText)
     }
 
+    function revealPendingSearchTarget() {
+        if (pendingSearchSettingId === "")
+            return
+
+        var target = settingsSearchManager.targetFor(pendingSearchSettingId)
+        if (!target || !target.reveal)
+            return
+
+        target.reveal()
+        pendingSearchSettingId = ""
+    }
+
     function openSearchResult(entry) {
         settingsSearchText = ""
         settingsSearchResults = []
+        pendingSearchSettingId = entry.id
         selectCategory(entry.category)
 
-        // Give the selected category a turn to become visible before asking
-        // its live setting wrapper to reveal itself inside its scroll area.
-        Qt.callLater(function() {
-            var target = settingsSearchManager.targetFor(entry.id)
-            if (target && target.reveal)
-                target.reveal()
-        })
+        // Existing pages reveal immediately; lazy pages reveal when their
+        // target registers with SettingsSearchManager.
+        Qt.callLater(root.revealPendingSearchTarget)
     }
 
     function selectCategory(name) {

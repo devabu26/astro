@@ -877,9 +877,10 @@ Item {
                         // source list compact while exposing per-community
                         // controls for Lemmy and PieFed discovery.
                         SearchableSetting {
-                            searchManager: "root.searchManager"
+                            searchManager: root.searchManager
                             registerDefinition: false
                             settingId: "media.communities"
+                            width: parent.width
                             Rectangle {
                             width: mediaContent.width
                             height: root.mediaPreferences &&

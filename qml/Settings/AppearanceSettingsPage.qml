@@ -363,10 +363,11 @@ Flickable {
                         font.pixelSize: units.gu(1.5)
                     }
                     SearchableSetting {
-                        searchManager: "root.searchManager"
+                        searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationDisplay"
-                         {
+                        width: parent.width
+                        Flow {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -404,10 +405,11 @@ Flickable {
                         font.pixelSize: units.gu(1.5)
                     }
                     SearchableSetting {
-                        searchManager: "root.searchManager"
+                        searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationDesign"
-                         {
+                        width: parent.width
+                        Flow {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -445,10 +447,11 @@ Flickable {
                         font.pixelSize: units.gu(1.5)
                     }
                     SearchableSetting {
-                        searchManager: "root.searchManager"
+                        searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.patternDensity"
-                         {
+                        width: parent.width
+                        Flow {
                         width: parent.width
                         spacing: units.gu(0.5)
                         Repeater {
@@ -485,10 +488,11 @@ Flickable {
                         font.pixelSize: units.gu(1.4)
                     }
                     SearchableSetting {
-                        searchManager: "root.searchManager"
+                        searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationWidth"
-                         {
+                        width: parent.width
+                        Slider {
                         width: parent.width
                         minimumValue: 1.2
                         maximumValue: 5.0
@@ -505,10 +509,11 @@ Flickable {
                         font.pixelSize: units.gu(1.4)
                     }
                     SearchableSetting {
-                        searchManager: "root.searchManager"
+                        searchManager: root.searchManager
                         registerDefinition: false
                         settingId: "appearance.decorationOpacity"
-                         {
+                        width: parent.width
+                        Slider {
                         width: parent.width
                         minimumValue: 0.15
                         maximumValue: 1.0
