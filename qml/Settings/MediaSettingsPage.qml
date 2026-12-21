@@ -5,6 +5,8 @@ import QtQuick.Layouts 1.3
 Item {
     id: root
 
+    property var searchManager
+
     // Boolean state
     property bool gifOptionsExpanded: false
 
@@ -157,7 +159,18 @@ Item {
                             font.bold: true
                         }
 
-                        Rectangle {
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.linkPreviews"
+                            title: "Show link previews"
+                            description: "Automatically show webpage titles, descriptions and images for links shared in chats."
+                            keywords: "link previews webpage URL images description"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "Link previews"
+                            Rectangle {
                             width: parent.width
                             height: units.gu(8)
                             radius: units.gu(1.2)
@@ -223,6 +236,8 @@ Item {
                                     }
                                 }
                             }
+                        
+                            }
                         }
 
                         Text {
@@ -234,7 +249,18 @@ Item {
                             font.bold: true
                         }
 
-                        Rectangle {
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.gifSupport"
+                            title: "Enable GIF support"
+                            description: "Show the GIF finder in chats and allow searching and sending animated GIFs."
+                            keywords: "GIF animated search finder send"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF support"
+                            Rectangle {
                             width: parent.width
                             height: units.gu(8)
                             radius: units.gu(1.2)
@@ -299,6 +325,8 @@ Item {
                                         }
                                     }
                                 }
+                            }
+                        
                             }
                         }
 
