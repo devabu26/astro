@@ -412,7 +412,18 @@ Item {
                             wrapMode: Text.WordWrap
                         }
 
-                        Repeater {
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.gifSources"
+                            title: "GIF sources"
+                            description: "Choose which services appear in combined GIF searches."
+                            keywords: "GIF sources services providers search"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF sources"
+                            Repeater {
                             model: [
                                 { key: "gifWikimediaEnabled", name: "Wikimedia Commons", detail: "Openly licensed media from Wikimedia Commons." },
                                 { key: "gifOpenverseEnabled", name: "Openverse", detail: "Searches openly licensed images and GIFs." },
@@ -489,6 +500,8 @@ Item {
                                     }
                                 }
                             }
+                        
+                            }
                         }
 
                         // User-managed Mastodon-compatible search instances.
@@ -506,7 +519,18 @@ Item {
                                 ? root.themeManager.values["components.border"] : "#30414E"
                             border.width: units.gu(0.1)
 
-                            Column {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "media.mastodonInstances"
+                                title: "Additional Fediverse instances"
+                                description: "Search public GIF hashtags on extra Mastodon-compatible servers."
+                                keywords: "Fediverse Mastodon instances servers domains"
+                                category: "Media & Storage"
+                                pageKey: "Media & Storage"
+                                sectionId: "GIF sources"
+                                Column {
                                 id: mastodonInstancesContent
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -626,6 +650,8 @@ Item {
                                         }
                                     }
                                 }
+                            
+                                }
                             }
                         }
 
@@ -644,7 +670,18 @@ Item {
                                 ? root.themeManager.values["components.border"] : "#30414E"
                             border.width: units.gu(0.1)
 
-                            Column {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "media.threadiverseInstances"
+                                title: "Additional Lemmy and PieFed instances"
+                                description: "Add public instances to include them in GIF searches and Popular GIFs."
+                                keywords: "Lemmy PieFed Threadiverse instances servers"
+                                category: "Media & Storage"
+                                pageKey: "Media & Storage"
+                                sectionId: "GIF sources"
+                                Column {
                                 id: threadiverseInstancesContent
                                 anchors.left: parent.left
                                 anchors.right: parent.right
@@ -866,6 +903,8 @@ Item {
                                     font.pixelSize: units.gu(root.smallTextSize)
                                     visible: text !== ""
                                     wrapMode: Text.WordWrap
+                                }
+                            
                                 }
                             }
                         }
