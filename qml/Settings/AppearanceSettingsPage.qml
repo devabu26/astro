@@ -4,6 +4,8 @@ import Lomiri.Components 1.3
 Flickable {
     id: root
 
+    property var searchManager
+
     contentWidth: width
     contentHeight: contentColumn.implicitHeight
     clip: true
@@ -58,7 +60,18 @@ Flickable {
             font.pixelSize: units.gu(2)
         }
 
-        Item {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "appearance.theme"
+            title: "Theme"
+            description: "Choose the visual theme used throughout Astro."
+            keywords: "theme colour color palette appearance"
+            category: "Appearance"
+            pageKey: "Appearance"
+            sectionId: "Theme"
+            Item {
             id: themeSelector
             width: parent.width
             height: themeSelectorColumn.implicitHeight
@@ -153,6 +166,8 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
         Text {
@@ -193,7 +208,18 @@ Flickable {
             }
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "appearance.loginAnimations"
+            title: "Login-page animations"
+            description: "Show decorative theme animations on the storage and Matrix login screens."
+            keywords: "login animation motion storage screen"
+            category: "Appearance"
+            pageKey: "Appearance"
+            sectionId: "Login-page animations"
+            Rectangle {
             width: parent.width
             height: units.gu(9)
             radius: units.gu(root.themeManager ? root.themeManager.values["components.corner_radius"] : 1.5)
@@ -261,6 +287,8 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
 
@@ -283,7 +311,18 @@ Flickable {
                     anchors.rightMargin: units.gu(1.5)
                     spacing: units.gu(1)
 
-                    Column {
+                    SearchableSetting {
+                        width: parent.width
+                        searchManager: root.searchManager
+                        registerDefinition: false
+                        settingId: "appearance.sideDecorations"
+                        title: "Side decorations"
+                        description: "Configure decorative side banners and their appearance."
+                        keywords: "side decorations banners display design pattern width opacity"
+                        category: "Appearance"
+                        pageKey: "Appearance"
+                        sectionId: "Side decorations"
+                        Column {
                         width: parent.width - units.gu(4)
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: units.gu(0.2)
@@ -299,6 +338,8 @@ Flickable {
                             color: root.mutedText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(1.2)
+                        }
+                    
                         }
                     }
                     Text {
