@@ -45,7 +45,7 @@ struct PulseAudioScreenShareCapture::Impl
         auto *self = static_cast<Impl *>(userdata);
         if (pa_context_get_state(context) == PA_CONTEXT_FAILED ||
             pa_context_get_state(context) == PA_CONTEXT_TERMINATED) {
-            self->queryFailed = true;
+            self->running = false;
         }
         pa_threaded_mainloop_signal(self->mainloop, 0);
     }
@@ -57,7 +57,7 @@ struct PulseAudioScreenShareCapture::Impl
         if (eol == 0 && info && info->monitor_source_name)
             self->monitorSources[info->index] = info->monitor_source_name;
         if (eol < 0) {
-            self->finishRefresh(false);
+            self->finishRefresh();
         } else if (eol > 0) {
             self->beginSinkInputQuery();
         }
@@ -70,7 +70,7 @@ struct PulseAudioScreenShareCapture::Impl
         if (eol == 0 && info)
             self->addSinkInput(info);
         if (eol < 0) {
-            self->finishRefresh(false);
+            self->finishRefresh();
         } else if (eol > 0) {
             for (auto it = self->streams.begin(); it != self->streams.end();) {
                 if (self->seenStreams.find(it->first) == self->seenStreams.end()) {
@@ -81,7 +81,7 @@ struct PulseAudioScreenShareCapture::Impl
                     ++it;
                 }
             }
-            self->finishRefresh(true);
+            self->finishRefresh();
         }
     }
 
@@ -163,7 +163,7 @@ struct PulseAudioScreenShareCapture::Impl
         }
     }
 
-    void finishRefresh(bool)
+    void finishRefresh()
     {
         refreshInProgress = false;
         if (refreshAgain) {
@@ -180,7 +180,7 @@ struct PulseAudioScreenShareCapture::Impl
         if (operation)
             pa_operation_unref(operation);
         else
-            finishRefresh(false);
+            finishRefresh();
     }
 
     void requestRefresh()
@@ -200,7 +200,7 @@ struct PulseAudioScreenShareCapture::Impl
         if (operation)
             pa_operation_unref(operation);
         else
-            finishRefresh(false);
+            finishRefresh();
     }
 
     void removeStream(uint32_t index)
