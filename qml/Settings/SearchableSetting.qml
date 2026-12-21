@@ -3,6 +3,9 @@ import QtQuick 2.7
 Item {
     id: root
 
+    // Existing callers may continue to provide eager visual children. New
+    // declarations can instead supply settingComponent, which stays dormant
+    // until the owning page asks for its visual representation.
     default property alias contentData: content.data
 
     property var searchManager
@@ -20,10 +23,14 @@ Item {
     property bool available: true
     property string availabilityDescription: ""
 
-    // The containing page owns expansion, scrolling and visual highlighting.
+    property Component settingComponent
+    property bool visualActive: false
+
     signal navigateRequested(var searchEntry)
 
-    implicitHeight: content.childrenRect.height
+    implicitHeight: settingComponent
+                    ? visualLoader.implicitHeight
+                    : content.childrenRect.height
 
     Item {
         id: content
@@ -31,13 +38,20 @@ Item {
         anchors.right: parent.right
         anchors.top: parent.top
         height: childrenRect.height
+        visible: !root.settingComponent
     }
 
-    function register() {
-        if (!searchManager || settingId === "" || title === "" || category === "")
-            return
+    Loader {
+        id: visualLoader
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
+        active: root.settingComponent !== null && root.visualActive
+        sourceComponent: root.settingComponent
+    }
 
-        searchManager.registerSetting({
+    function metadata() {
+        return {
             id: settingId,
             title: title,
             description: description,
@@ -51,7 +65,15 @@ Item {
             groupDescription: groupDescription,
             available: available,
             availabilityDescription: availabilityDescription
-        }, root)
+        }
+    }
+
+    function register() {
+        if (!searchManager || settingId === "")
+            return
+        searchManager.registerDefinition(metadata(), root)
+        if (visualLoader.item)
+            searchManager.registerTarget(settingId, root)
     }
 
     function navigate(searchEntry) {
@@ -60,8 +82,10 @@ Item {
 
     Component.onCompleted: register()
     Component.onDestruction: {
-        if (searchManager && settingId !== "")
-            searchManager.unregisterSetting(settingId, root)
+        if (searchManager && settingId !== "") {
+            searchManager.unregisterDefinition(settingId, root)
+            searchManager.unregisterTarget(settingId, root)
+        }
     }
 
     onSearchManagerChanged: register()
@@ -78,4 +102,16 @@ Item {
     onGroupDescriptionChanged: register()
     onAvailableChanged: register()
     onAvailabilityDescriptionChanged: register()
+
+    onVisualActiveChanged: {
+        if (visualActive && settingComponent)
+            searchManager.registerTarget(settingId, root)
+        else if (searchManager)
+            searchManager.unregisterTarget(settingId, root)
+    }
+
+    onSettingComponentChanged: {
+        if (!settingComponent && searchManager)
+            searchManager.unregisterTarget(settingId, root)
+    }
 }

@@ -3,16 +3,16 @@ import QtQuick 2.7
 QtObject {
     id: root
 
+    // Definitions are independent of page lifetime. Targets exist only while
+    // the corresponding visual setting is instantiated.
     property var entries: []
+    property var liveTargets: []
 
-    // Each live wrapper owns its registration. This prevents one instance from
-    // unregistering a newer instance that happens to use the same stable ID.
-    function registerSetting(record, owner) {
+    function normalize(record) {
         if (!record || !record.id || !record.title || !record.category)
-            return
+            return null
 
-        var next = entries.slice(0)
-        var normalized = {
+        return {
             id: String(record.id),
             title: String(record.title),
             description: record.description ? String(record.description) : "",
@@ -26,41 +26,89 @@ QtObject {
             groupDescription: record.groupDescription ? String(record.groupDescription) : "",
             available: record.available !== false,
             availabilityDescription: record.availabilityDescription
-                                   ? String(record.availabilityDescription) : "",
-            owner: owner
+                                   ? String(record.availabilityDescription) : ""
         }
+    }
 
-        var replaced = false
+    // Register searchable metadata. The owner check prevents an older
+    // definition from unregistering a replacement with the same stable ID.
+    function registerDefinition(record, owner) {
+        var normalized = normalize(record)
+        if (!normalized)
+            return
+
+        var next = entries.slice(0)
+        var found = false
         for (var i = 0; i < next.length; ++i) {
             if (next[i].id === normalized.id) {
-                next[i] = normalized
-                replaced = true
+                next[i] = { record: normalized, owner: owner }
+                found = true
                 break
             }
         }
-        if (!replaced)
-            next.push(normalized)
-
+        if (!found)
+            next.push({ record: normalized, owner: owner })
         entries = next
     }
 
-    function unregisterSetting(settingId, owner) {
+    function unregisterDefinition(settingId, owner) {
         if (!settingId)
             return
-
         var next = []
-        var changed = false
         for (var i = 0; i < entries.length; ++i) {
-            var entry = entries[i]
-            if (entry.id === String(settingId) &&
-                    (!owner || entry.owner === owner)) {
-                changed = true
-            } else {
-                next.push(entry)
+            var item = entries[i]
+            if (item.record.id !== String(settingId) || item.owner !== owner)
+                next.push(item)
+        }
+        entries = next
+    }
+
+    // Live targets are deliberately separate from searchable definitions.
+    function registerTarget(settingId, target) {
+        if (!settingId || !target)
+            return
+        var next = liveTargets.slice(0)
+        for (var i = 0; i < next.length; ++i) {
+            if (next[i].id === String(settingId)) {
+                next[i] = { id: String(settingId), target: target }
+                liveTargets = next
+                return
             }
         }
-        if (changed)
-            entries = next
+        next.push({ id: String(settingId), target: target })
+        liveTargets = next
+    }
+
+    function unregisterTarget(settingId, target) {
+        if (!settingId)
+            return
+        var next = []
+        for (var i = 0; i < liveTargets.length; ++i) {
+            var item = liveTargets[i]
+            if (item.id !== String(settingId) || item.target !== target)
+                next.push(item)
+        }
+        liveTargets = next
+    }
+
+    function targetFor(settingId) {
+        for (var i = 0; i < liveTargets.length; ++i) {
+            if (liveTargets[i].id === String(settingId))
+                return liveTargets[i].target
+        }
+        return null
+    }
+
+    // Compatibility for wrappers using the original registration API.
+    function registerSetting(record, owner) {
+        registerDefinition(record, owner)
+        if (record && record.id)
+            registerTarget(record.id, owner)
+    }
+
+    function unregisterSetting(settingId, owner) {
+        unregisterDefinition(settingId, owner)
+        unregisterTarget(settingId, owner)
     }
 
     function search(query, categoryFilter) {
@@ -68,10 +116,10 @@ QtObject {
         if (needle.length === 0)
             return []
 
-        var terms = needle.split(/\s+/)
+        var terms = needle.split(/\\s+/)
         var results = []
         for (var i = 0; i < entries.length; ++i) {
-            var entry = entries[i]
+            var entry = entries[i].record
             if (categoryFilter && entry.category !== categoryFilter)
                 continue
 
@@ -105,10 +153,8 @@ QtObject {
 
             if (matches) {
                 var result = {}
-                for (var key in entry) {
-                    if (key !== "owner")
-                        result[key] = entry[key]
-                }
+                for (var key in entry)
+                    result[key] = entry[key]
                 result.score = score
                 results.push(result)
             }
