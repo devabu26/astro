@@ -6,16 +6,22 @@ Column {
     id: root
 
 
-    property var themeManager
-    property string documentTitle: ""
-    property url documentUrl: ""
-    property string documentText: ""
-    property string errorMessage: ""
+    // Boolean state
     property bool loading: false
-    property var activeRequest: null
-
     readonly property bool isMarkdown: documentTitle !== "License"
+
+    // String state
+    property string documentText: ""
+    property string documentTitle: ""
+    property string errorMessage: ""
     readonly property string renderedDocument: isMarkdown
+
+    // URL state
+    property url documentUrl: ""
+
+    // Object references
+    property var activeRequest: null
+    property var themeManager
         ? MarkdownRenderer.markdownToHtml(documentText)
         : documentText
 
