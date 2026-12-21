@@ -11,44 +11,47 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
 
 
-    property var themeManager
-    property var backend
-
+    // Boolean state
     property bool dangerZoneExpanded: false
-
-    readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
-    readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
-    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
-    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property color primaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4"
-    readonly property color secondaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_secondary"] : "#385267"
-    readonly property color verificationButtonColor: root.themeManager ? root.themeManager.values["settings.button_success"] : "#286B65"
-    readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
-    readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
-
-
-    property var matrixDevices: []
-    property bool matrixDevicesLoading: false
-    property string matrixDevicesError: ""
-    property string deviceActionMessage: ""
-    property var keyTransfer: null
-    property string keyExportPath: ""
-    property string keyImportUrl: ""
-    property bool keyExportUsingDesktopDialog: false
+    property bool deviceRevocationInProgress: false
     property bool keyExportDialogVisible: false
+    property bool keyExportPickerVisible: false
+    property bool keyExportUsingDesktopDialog: false
     property bool keyImportDialogVisible: false
     property bool keyImportPickerVisible: false
-    property bool keyExportPickerVisible: false
     property bool keyTransferBusy: false
-    property string keyTransferMessage: ""
-    property string keyTransferError: ""
+    property bool matrixDevicesLoading: false
 
+    // String state
+    property string deviceActionMessage: ""
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
-    property bool deviceRevocationInProgress: false
     property string deviceRevocationError: ""
+    property string deviceRevocationPassword: ""
+    property string keyExportPath: ""
+    property string keyImportUrl: ""
+    property string keyTransferError: ""
+    property string keyTransferMessage: ""
+    property string matrixDevicesError: ""
+
+    // Colour values
+    readonly property color accentColor: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+    readonly property color cancelButtonColor: root.themeManager ? root.themeManager.values["settings.button_cancel"] : "#344451"
+    readonly property color dangerButtonColor: root.themeManager ? root.themeManager.values["settings.button_danger"] : "#854653"
+    readonly property color pageColor: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
+    readonly property color primaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+    readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color secondaryButtonColor: root.themeManager ? root.themeManager.values["settings.button_secondary"] : "#385267"
+    readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property color verificationButtonColor: root.themeManager ? root.themeManager.values["settings.button_success"] : "#286B65"
+
+    // Object and collection references
+    property var backend
+    property var keyTransfer: null
+    property var matrixDevices: []
+    property var themeManager
 
     function prepareKeyImportDialog() {
         keyImportPassword.text = ""
