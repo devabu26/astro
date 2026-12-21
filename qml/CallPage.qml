@@ -2762,19 +2762,22 @@ Item {
             }
         }
     }
-    // Tapping the participant stage toggles the controls. Taps on the
-    // control tray itself are left to the tray's own buttons.
+    // Only the bottom third of the participant stage is a gesture
+    // target for showing/hiding controls. Taps elsewhere remain available
+    // to the video tiles and their interactions.
     MouseArea {
         anchors.fill: parent
         z: 101
         propagateComposedEvents: true
         onPressed: {
-            var trayPoint = callControlsPanel.mapFromItem(root, mouse.x, mouse.y)
-            var insideTray = trayPoint.x >= 0 && trayPoint.y >= 0 &&
-                    trayPoint.x < callControlsPanel.width &&
-                    trayPoint.y < callControlsPanel.height
+            var stageTop = units.gu(8)
+            var stageBottom = callControlsPanel.y
+            var stageHeight = Math.max(0, stageBottom - stageTop)
+            var inBottomThird = stageHeight > 0 &&
+                    mouse.y >= stageTop + stageHeight * 2 / 3 &&
+                    mouse.y < stageBottom
 
-            if (!insideTray) {
+            if (inBottomThird) {
                 if (root.callControlsVisible &&
                         root.callControlsMayAutoHide()) {
                     callControlsHideTimer.stop()
