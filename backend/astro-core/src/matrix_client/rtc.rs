@@ -1929,7 +1929,56 @@ impl MatrixClientManager {
                             subscribed = publication.is_subscribed(),
                             "LiveKit remote track published"
                         );
-                        None
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": true,
+                                "microphone_muted": publication.is_muted()
+                            }))
+                        } else {
+                            None
+                        }
+                    }
+                    RoomEvent::TrackUnpublished { participant, publication } => {
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": false,
+                                "microphone_muted": true
+                            }))
+                        } else {
+                            None
+                        }
+                    }
+                    RoomEvent::TrackMuted { participant, publication } => {
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": true,
+                                "microphone_muted": true
+                            }))
+                        } else {
+                            None
+                        }
+                    }
+                    RoomEvent::TrackUnmuted { participant, publication } => {
+                        if publication.source() == TrackSource::Microphone {
+                            Some(serde_json::json!({
+                                "room_id": room_id,
+                                "type": "microphone_state_changed",
+                                "identity": participant.identity().to_string(),
+                                "microphone_available": true,
+                                "microphone_muted": false
+                            }))
+                        } else {
+                            None
+                        }
                     }
                     RoomEvent::TrackSubscriptionFailed { participant, track_sid, error } => {
                         tracing::error!(

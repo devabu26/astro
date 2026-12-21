@@ -824,6 +824,8 @@ function loadRooms(json, finished) {
                                 speaking: participant.speaking === true,
                                 audioLevel: Number(participant.audioLevel || 0),
                                 hasTrack: participant.hasTrack === true,
+                                microphoneAvailable: participant.microphoneAvailable === true,
+                                microphoneMuted: participant.microphoneMuted !== false,
                                 encryptionStatus: participant.encryptionStatus || ""
                             }
                         }),
@@ -896,6 +898,11 @@ function loadRooms(json, finished) {
                             audioLevel: Number(event.audio_level || 0),
                             hasTrack: participantIndex >= 0 &&
                                       participants[participantIndex].hasTrack === true,
+                            microphoneAvailable: participantIndex >= 0 &&
+                                      participants[participantIndex].microphoneAvailable === true,
+                            microphoneMuted: participantIndex >= 0
+                                ? participants[participantIndex].microphoneMuted !== false
+                                : true,
                             encryptionStatus: participantIndex >= 0
                                 ? (participants[participantIndex].encryptionStatus ||
                                    pendingEncryptionStatus)
@@ -925,6 +932,13 @@ function loadRooms(json, finished) {
                                 state.pendingEncryptionStates.splice(staleIndex, 1)
                         }
 
+                    } else if (event.type === "microphone_state_changed") {
+                        if (participantIndex >= 0) {
+                            participants[participantIndex].microphoneAvailable =
+                                event.microphone_available === true
+                            participants[participantIndex].microphoneMuted =
+                                event.microphone_muted !== false
+                        }
                     } else if (event.type === "track_subscribed") {
                         if (participantIndex >= 0) {
                             participants[participantIndex].hasTrack = true
@@ -950,6 +964,8 @@ function loadRooms(json, finished) {
                                 speaking: false,
                                 audioLevel: 0,
                                 hasTrack: true,
+                                microphoneAvailable: false,
+                                microphoneMuted: true,
                                 encryptionStatus: trackEncryptionStatus
                             })
                         }

@@ -1979,7 +1979,7 @@ Item {
                                 id: nameplateText
                                 anchors.fill: parent
                                 anchors.leftMargin: units.gu(1.2)
-                                anchors.rightMargin: units.gu(1.2)
+                                anchors.rightMargin: microphoneStateIcon.width + units.gu(2.0)
                                 verticalAlignment: Text.AlignVCenter
                                 horizontalAlignment: Text.AlignHCenter
                                 text: participantNameplate.participantName
@@ -1988,6 +1988,21 @@ Item {
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                 font.bold: true
                                 elide: Text.ElideRight
+                            }
+
+                            Text {
+                                id: microphoneStateIcon
+                                anchors.right: parent.right
+                                anchors.rightMargin: units.gu(0.8)
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.microphoneAvailable === true &&
+                                      modelData.microphoneMuted === false ? "🎤" : "🔇"
+                                color: modelData.microphoneAvailable === true &&
+                                       modelData.microphoneMuted === false
+                                    ? root.themeColor("call.nameplate_text", "#FFFFFF")
+                                    : root.themeColor("call.warning_bright", "#FFC66D")
+                                font.pixelSize: units.gu(1.55 * root.themeTextScale)
+                                opacity: 0.98
                             }
 
                             MouseArea {
