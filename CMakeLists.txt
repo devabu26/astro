@@ -8,12 +8,13 @@ if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
     set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
+    pkg_check_modules(PULSEAUDIO REQUIRED libpulse)
 else()
     set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
 endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    link_directories(${MIR1CLIENT_LIBRARY_DIRS})
+    link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${PULSEAUDIO_LIBRARY_DIRS})
 endif()
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
@@ -174,7 +175,7 @@ target_include_directories(AstroBackend PRIVATE
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS})
+    target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS} ${PULSEAUDIO_INCLUDE_DIRS})
     target_compile_definitions(AstroBackend PRIVATE ASTRO_PLATFORM_UBUNTU_TOUCH)
 endif()
 
@@ -190,7 +191,8 @@ target_link_libraries(AstroBackend
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    target_link_libraries(AstroBackend PRIVATE ${MIR1CLIENT_LIBRARIES})
+    target_link_libraries(AstroBackend PRIVATE ${MIR1CLIENT_LIBRARIES} ${PULSEAUDIO_LIBRARIES})
+    target_compile_options(AstroBackend PRIVATE ${PULSEAUDIO_CFLAGS_OTHER})
 endif()
 
 install(
