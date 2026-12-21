@@ -8,8 +8,8 @@ import Astro.Backend 1.0
 
 Item {
     id: root
-    readonly property bool activeSpeakerAvailable:
-        participants.length > 1
+    property double callStartedAtMs: 0
+    property int callDurationSeconds: 0
     property bool audioStarted: false
     property bool autoHangup: false
     readonly property bool callActive:
@@ -101,11 +101,12 @@ Item {
                     speaking: false, microphoneAvailable: true,
                     microphoneMuted: muted }
                 : null
-        if (displayMode !== "activeSpeaker")
+        if (displayMode === "grid")
             return localTile ? [localTile].concat(remoteParticipants) : remoteParticipants
 
         var ordered = []
         var seen = ({})
+        var limit = displayMode === "focus" ? 1 : 4
         for (var h = 0; h < recentSpeakerIdentities.length; ++h) {
             var identity = String(recentSpeakerIdentities[h] || "")
             for (var p = 0; p < remoteParticipants.length; ++p) {
@@ -113,15 +114,27 @@ Item {
                     ordered.push(remoteParticipants[p]); seen[identity] = true; break
                 }
             }
-            if (ordered.length >= 4) break
+            if (ordered.length >= limit) break
         }
-        for (var i = 0; i < remoteParticipants.length && ordered.length < 4; ++i) {
+        for (var i = 0; i < remoteParticipants.length && ordered.length < limit; ++i) {
             var fallbackIdentity = String(remoteParticipants[i].identity || "")
             if (!seen[fallbackIdentity]) { ordered.push(remoteParticipants[i]); seen[fallbackIdentity] = true }
         }
-        if (localTile)
+        if (localTile && displayMode !== "focus")
+            ordered.push(localTile)
+        else if (ordered.length === 0 && localTile)
             ordered.push(localTile)
         return ordered
+    }
+
+    function formattedCallDuration() {
+        var total = Math.max(0, callDurationSeconds)
+        var hours = Math.floor(total / 3600)
+        var minutes = Math.floor((total % 3600) / 60)
+        var seconds = total % 60
+        function twoDigits(value) { return value < 10 ? "0" + value : String(value) }
+        return hours > 0 ? twoDigits(hours) + ":" + twoDigits(minutes) + ":" + twoDigits(seconds)
+                         : twoDigits(minutes) + ":" + twoDigits(seconds)
     }
 
     function participantKey(participant) {
@@ -320,8 +333,6 @@ Item {
     onMembershipsChanged: requestVisibleParticipantAvatars()
     onParticipantsChanged: {
         requestVisibleParticipantAvatars()
-        if (!activeSpeakerAvailable && displayMode === "activeSpeaker")
-            displayMode = "grid"
         if (poppedOutParticipantKey.length > 0 && !poppedOutParticipantIsLocal) {
             var stillPresent = false
             for (var i = 0; i < participants.length; ++i) {
@@ -332,6 +343,16 @@ Item {
             }
             if (!stillPresent)
                 restorePoppedOutParticipant()
+        }
+    }
+    onCallActiveChanged: {
+        if (callActive) {
+            if (callStartedAtMs <= 0)
+                callStartedAtMs = Date.now()
+            callDurationSeconds = Math.max(0, Math.floor((Date.now() - callStartedAtMs) / 1000))
+        } else {
+            callStartedAtMs = 0
+            callDurationSeconds = 0
         }
     }
     onMutedChanged: {
@@ -1611,13 +1632,22 @@ Item {
                         elide: Text.ElideRight
                     }
 
-                    Text {
-
-                        font.family: root.themeFontFamily
-                        width: parent.width
-                        text: "MatrixRTC"
-                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
-                        font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                    Row {
+                        spacing: units.gu(1)
+                        Text {
+                            font.family: root.themeFontFamily
+                            text: "MatrixRTC"
+                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
+                            font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                        }
+                        Text {
+                            font.family: root.themeFontFamily
+                            visible: root.callActive
+                            text: root.formattedCallDuration()
+                            color: root.themeColor("call.success_bright", "#8DE0AD")
+                            font.pixelSize: units.gu(1.3 * root.themeTextScale)
+                            font.weight: Font.DemiBold
+                        }
                     }
                 }
 
@@ -1873,7 +1903,7 @@ Item {
                         property string participantIdentity: String(modelData.identity || "")
                         property bool localParticipant: modelData.isLocal === true
                         property bool poppedOut: root.isParticipantPoppedOut(modelData)
-                        property bool activeSpeakerLayout: root.displayMode === "activeSpeaker"
+                        property bool activeSpeakerLayout: root.displayMode !== "grid"
                         property bool participantSpeaking: localParticipant
                             ? root.localSpeaking : modelData.speaking === true
                         property int displayedParticipantCount: root.participantGridCount()
@@ -2633,7 +2663,7 @@ Item {
         z: 1100
         visible: root.displayModeMenuVisible
         width: Math.min(root.width - units.gu(4), units.gu(34))
-        height: units.gu(24)
+        height: units.gu(29)
         radius: units.gu(1)
         color: root.themeColor("call.surface_raised", "#172530")
         border.color: root.themeColor("call.border", "#60798C")
@@ -2647,9 +2677,11 @@ Item {
             spacing: units.gu(0.7)
             Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
             Repeater {
-                model: root.activeSpeakerAvailable
-                       ? [ { value: "grid", label: "Grid view", detail: "Show all participants" }, { value: "activeSpeaker", label: "Active speaker", detail: "Large speaker + 3 recent speakers" } ]
-                       : [ { value: "grid", label: "Grid view", detail: "Show the participant" } ]
+                model: [
+                    { value: "grid", label: "Grid view", detail: "Show all participants" },
+                    { value: "activeSpeaker", label: "Speaker view", detail: "Prioritise the active speaker" },
+                    { value: "focus", label: "Focus view", detail: "Show one participant prominently" }
+                ]
                 delegate: Rectangle {
                     width: displayModeColumn.width
                     height: units.gu(6)
@@ -2681,6 +2713,16 @@ Item {
         repeat: true
         running: root.callActive && root.displayMode === "activeSpeaker"
         onTriggered: root.recordRecentSpeakers()
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.callActive
+        onTriggered: {
+            if (root.callStartedAtMs <= 0)
+                root.callStartedAtMs = Date.now()
+            root.callDurationSeconds = Math.max(0, Math.floor((Date.now() - root.callStartedAtMs) / 1000))
+        }
     }
 
     // Camera resolution picker, populated from the selected camera's
