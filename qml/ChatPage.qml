@@ -1973,17 +1973,65 @@ function loadRooms(json, finished) {
 
                         color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
 
-                        Button {
+                        Rectangle {
+                            id: sidebarSettingsSurface
+
                             anchors {
                                 fill: parent
                                 margins: units.gu(1)
                             }
 
-                            text: "Settings"
+                            radius: units.gu(1.2)
+                            color: settingsMouseArea.pressed
+                                   ? (root.themeManager ? root.themeManager.values["navigation.selected"] : "#293C4C")
+                                   : settingsMouseArea.containsMouse
+                                     ? (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342")
+                                     : (root.themeManager ? root.themeManager.values["background.surface"] : "#17232E")
+                            border.width: units.dp(1)
+                            border.color: settingsMouseArea.containsMouse
+                                          ? (root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA")
+                                          : (root.themeManager ? root.themeManager.values["navigation.border"] : "#34495A")
+                            opacity: !root.mainRoot || !root.mainRoot.matrixRestoring ? 1 : 0.55
 
-                            enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
-                            onClicked: {
-                                root.mainRoot.showingSettings = true
+                            Behavior on color {
+                                ColorAnimation { duration: 130 }
+                            }
+
+                            Behavior on border.color {
+                                ColorAnimation { duration: 130 }
+                            }
+
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: units.gu(1.2)
+
+                                Text {
+                                    text: "⚙"
+                                    color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(2.4)
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+
+                                Text {
+                                    text: "Settings"
+                                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.7 * root.themeTextScale)
+                                    font.weight: Font.Medium
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+                            }
+
+                            MouseArea {
+                                id: settingsMouseArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
+
+                                onClicked: {
+                                    root.mainRoot.showingSettings = true
+                                }
                             }
                         }
                     }
