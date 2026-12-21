@@ -19,31 +19,6 @@ MainView {
     // Application properties
     // =========================================================
 
-    ThemeManager {
-        id: astroThemeManager
-
-        Component.onCompleted: {
-            setThemeDirectory(Qt.resolvedUrl("../assets/themes/"))
-            root.logThemeDiagnostics("ThemeManager ready")
-            if (lastError())
-                console.warn("ASTRO_THEME: Could not initialise themes:", lastError())
-            Qt.callLater(root.maybeShowChristmasThemePrompt)
-        }
-    }
-
-    function logThemeDiagnostics(source) {
-        if (!astroThemeManager) {
-            console.warn("ASTRO_THEME_DIAG:", source, "ThemeManager is NULL")
-            return
-        }
-        console.log("ASTRO_THEME_DIAG:", source,
-            "theme:", astroThemeManager.themeId,
-            "name:", astroThemeManager.themeName,
-            "page:", astroThemeManager.values["background.page"],
-            "surface:", astroThemeManager.values["background.surface"],
-            "navigation:", astroThemeManager.values["navigation.background"],
-            "header:", astroThemeManager.values["header.background"])
-    }
     // Boolean state
     property bool applicationWasBackgrounded: false
     readonly property bool applicationActive:
@@ -103,6 +78,31 @@ MainView {
     // Object and collection references
     property var pendingLiveIncomingCalls: []
 
+    ThemeManager {
+        id: astroThemeManager
+
+        Component.onCompleted: {
+            setThemeDirectory(Qt.resolvedUrl("../assets/themes/"))
+            root.logThemeDiagnostics("ThemeManager ready")
+            if (lastError())
+                console.warn("ASTRO_THEME: Could not initialise themes:", lastError())
+            Qt.callLater(root.maybeShowChristmasThemePrompt)
+        }
+    }
+
+    function logThemeDiagnostics(source) {
+        if (!astroThemeManager) {
+            console.warn("ASTRO_THEME_DIAG:", source, "ThemeManager is NULL")
+            return
+        }
+        console.log("ASTRO_THEME_DIAG:", source,
+            "theme:", astroThemeManager.themeId,
+            "name:", astroThemeManager.themeName,
+            "page:", astroThemeManager.values["background.page"],
+            "surface:", astroThemeManager.values["background.surface"],
+            "navigation:", astroThemeManager.values["navigation.background"],
+            "header:", astroThemeManager.values["header.background"])
+    }
     function maybeShowChristmasThemePrompt() {
         var year = new Date().getFullYear()
         if (new Date().getMonth() !== 11 || loginAnimationPreferences.christmasThemePromptYear >= year) return
