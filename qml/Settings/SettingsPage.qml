@@ -54,6 +54,53 @@ Item {
         { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
     ]
 
+    property string settingsSearchText: ""
+    property var settingsSearchResults: []
+    readonly property var settingsIndex: [
+        { title: "Language", category: "General", description: "Choose Astro's display language.", keywords: "translation locale" },
+        { title: "Account details", category: "Account", description: "Manage your Matrix identity.", keywords: "profile username matrix id" },
+        { title: "Theme", category: "Appearance", description: "Choose Astro's theme and colours.", keywords: "dark light palette midnight nebula evergreen porcelain" },
+        { title: "Message text size", category: "Appearance", description: "Adjust message typography.", keywords: "font scaling" },
+        { title: "Notifications", category: "Notifications", description: "Manage message alerts and sounds.", keywords: "alerts push mute" },
+        { title: "Read receipts", category: "Chats & Rooms", description: "Choose whether Astro sends read receipts.", keywords: "seen ticks" },
+        { title: "Typing indicators", category: "Chats & Rooms", description: "Show and send typing indicators.", keywords: "composing" },
+        { title: "Message grouping", category: "Chats & Rooms", description: "Group consecutive messages from the same sender.", keywords: "bubbles combine" },
+        { title: "Message avatars", category: "Chats & Rooms", description: "Choose Default, All or None for message avatars.", keywords: "profile pictures sender images" },
+        { title: "Background activity", category: "Privacy & Security", description: "Control Astro's background activity.", keywords: "run battery" },
+        { title: "Encrypted Astro storage", category: "Privacy & Security", description: "Manage encrypted local storage.", keywords: "vault data encryption" },
+        { title: "Require password at startup", category: "Privacy & Security", description: "Require your storage password when starting.", keywords: "lock unlock password" },
+        { title: "Room encryption data", category: "Privacy & Security", description: "Import or export Matrix room encryption data.", keywords: "keys recovery backup restore" },
+        { title: "Chat encryption trust", category: "Privacy & Security", description: "Control sending messages to verified users.", keywords: "verified devices" },
+        { title: "Registered devices", category: "Privacy & Security", description: "Review, verify, rename or sign out Matrix devices.", keywords: "sessions revoke logout" },
+        { title: "Delete all Astro data", category: "Privacy & Security", description: "Permanently remove local Astro data and the Matrix session.", keywords: "reset wipe remove everything" },
+        { title: "Microphone and audio", category: "Calls", description: "Configure call audio preferences.", keywords: "speaker microphone input output" },
+        { title: "Camera and video", category: "Calls", description: "Configure camera and video behaviour.", keywords: "webcam resolution" },
+        { title: "Screen sharing", category: "Calls", description: "Configure screen sharing and shared audio.", keywords: "display capture share" },
+        { title: "Network diagnostics", category: "Network Diagnostics", description: "Inspect connection and bearer information.", keywords: "connectivity network" },
+        { title: "Media and cache", category: "Media & Storage", description: "Manage media, downloads and cached content.", keywords: "images videos files storage clear" }
+    ]
+
+    function updateSettingsSearch() {
+        var query = settingsSearchText.trim().toLowerCase()
+        var results = []
+        if (query.length > 0) {
+            for (var i = 0; i < settingsIndex.length; ++i) {
+                var entry = settingsIndex[i]
+                var searchable = (entry.title + " " + entry.category + " " +
+                                  entry.description + " " + entry.keywords).toLowerCase()
+                if (searchable.indexOf(query) !== -1)
+                    results.push(entry)
+            }
+        }
+        settingsSearchResults = results
+    }
+
+    function openSearchResult(entry) {
+        settingsSearchText = ""
+        settingsSearchResults = []
+        selectCategory(entry.category)
+    }
+
     function selectCategory(name) {
         if (selectedCategory !== name)
             selectedCategory = name
@@ -92,7 +139,7 @@ Item {
         Rectangle {
             id: header
             width: parent.width
-            height: units.gu(8)
+            height: units.gu(14)
             color: root.panelColor
 
             Row {
@@ -145,6 +192,7 @@ Item {
                 Column {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.2)
+                    width: Math.max(units.gu(13), parent.width * 0.36)
 
                     Text {
 
@@ -166,6 +214,18 @@ Item {
                                   root.selectedCategory)
                         color: root.secondaryText
                         font.pixelSize: units.gu(root.smallTextSize)
+                    }
+                }
+
+                TextField {
+                    id: settingsSearchField
+                    width: Math.max(units.gu(18), parent.width - units.gu(27))
+                    anchors.verticalCenter: parent.verticalCenter
+                    placeholderText: "Search all settings…"
+                    text: root.settingsSearchText
+                    onTextChanged: {
+                        root.settingsSearchText = text
+                        root.updateSettingsSearch()
                     }
                 }
             }
@@ -984,6 +1044,77 @@ Component {
             themeManager: root.themeManager
             width: parent.width
             backend: root.backend
+        }
+    }
+
+    Rectangle {
+        id: settingsSearchPanel
+        visible: root.settingsSearchText.trim().length > 0
+        z: 90
+        x: root.wideLayout ? Math.min(units.gu(38), root.width * 0.36) : units.gu(2)
+        y: header.height + units.gu(1)
+        width: root.wideLayout ? Math.max(units.gu(32), root.width - x - units.gu(2)) : root.width - units.gu(4)
+        height: Math.min(units.gu(42), searchResultsColumn.implicitHeight + units.gu(2))
+        radius: units.gu(1.5)
+        color: root.raisedColor
+        border.color: root.themeManager ? root.themeManager.values["settings.card_border"] : "#405464"
+        border.width: 1
+        clip: true
+
+        Column {
+            id: searchResultsColumn
+            anchors.fill: parent
+            anchors.margins: units.gu(1)
+            spacing: units.gu(0.5)
+
+            Text {
+                width: parent.width
+                text: root.settingsSearchResults.length > 0 ? "SETTINGS RESULTS" : "NO MATCHING SETTINGS"
+                color: root.secondaryText
+                font.family: root.themeFont
+                font.pixelSize: units.gu(1.25)
+                font.bold: true
+                leftPadding: units.gu(0.5)
+            }
+
+            Repeater {
+                model: root.settingsSearchResults
+                delegate: Rectangle {
+                    width: searchResultsColumn.width
+                    height: units.gu(7)
+                    radius: units.gu(1)
+                    color: searchResultMouse.pressed ? root.panelColor : "transparent"
+
+                    Column {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(1)
+                        anchors.rightMargin: units.gu(1)
+                        spacing: units.gu(0.2)
+                        Text {
+                            width: parent.width
+                            text: modelData.title
+                            color: root.primaryText
+                            font.family: root.themeFont
+                            font.pixelSize: units.gu(root.bodyTextSize)
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            width: parent.width
+                            text: modelData.category + " · " + modelData.description
+                            color: root.secondaryText
+                            font.family: root.themeFont
+                            font.pixelSize: units.gu(root.smallTextSize)
+                            elide: Text.ElideRight
+                        }
+                    }
+                    MouseArea {
+                        id: searchResultMouse
+                        anchors.fill: parent
+                        onClicked: root.openSearchResult(modelData)
+                    }
+                }
+            }
         }
     }
 
