@@ -21,7 +21,7 @@ public:
     bool start(QString *error);
     void stop();
     QByteArray takeFrame();
-    int monitoredStreamCount() const;
+    int monitoredStreamCount();
 
 private:
     struct Impl;
