@@ -5,6 +5,8 @@ import Lomiri.Components 1.3
 Flickable {
     id: root
 
+    property var searchManager
+
     contentWidth: width
     contentHeight: contentColumn.implicitHeight
     clip: true
@@ -58,7 +60,18 @@ Flickable {
             wrapMode: Text.WordWrap
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.push"
+            title: "Push notifications"
+            description: "Allow the Matrix server to send notifications through the Ubuntu push service."
+            keywords: "push background alerts"
+            category: "Notifications"
+            pageKey: "Notifications"
+            sectionId: "Push notifications"
+            Rectangle {
             width: parent.width
             height: pushContent.height + units.gu(3)
             radius: units.gu(1)
@@ -118,9 +131,22 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.banners"
+            title: "Banner notifications"
+            description: "Show notification banners inside Astro while you are using the app."
+            keywords: "banner in-app alerts"
+            category: "Notifications"
+            pageKey: "Notifications"
+            sectionId: "Banner notifications"
+            Rectangle {
             width: parent.width
             height: bannerContent.height + units.gu(3)
             radius: units.gu(1)
@@ -177,6 +203,8 @@ Flickable {
                     }
                 }
             }
+        
+            }
         }
 
         Text {
@@ -198,7 +226,18 @@ Flickable {
             wrapMode: Text.WordWrap
         }
 
-        Rectangle {
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "notifications.callerName"
+            title: "Show caller name"
+            description: "Include the verified caller's Matrix display name in incoming-call push notifications."
+            keywords: "caller name incoming call privacy"
+            category: "Notifications"
+            pageKey: "Notifications"
+            sectionId: "Incoming calls"
+            Rectangle {
             width: parent.width
             height: callerNameContent.height + units.gu(3)
             radius: units.gu(1)
@@ -256,6 +295,8 @@ Flickable {
                         }
                     }
                 }
+            }
+        
             }
         }
 
