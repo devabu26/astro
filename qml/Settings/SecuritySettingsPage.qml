@@ -973,7 +973,18 @@ Flickable {
                                 font.pixelSize: units.gu(1.4)
                             }
 
-                            Repeater {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: root.searchManager
+                                registerDefinition: false
+                                settingId: "security.registeredDevices"
+                                title: "Registered devices"
+                                description: "Review and manage devices registered to your Matrix account."
+                                keywords: "sessions devices rename revoke sign out"
+                                category: "Privacy & Security"
+                                pageKey: "Privacy & Security"
+                                sectionId: "Registered devices"
+                                Repeater {
                                 model: root.matrixDevices
 
                                 delegate: Rectangle {
@@ -1079,6 +1090,8 @@ Flickable {
                                                 root.beginDeviceRevocation(modelData)
                                         }
                                     }
+                                }
+                            
                                 }
                             }
 
