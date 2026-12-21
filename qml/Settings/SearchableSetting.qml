@@ -27,6 +27,7 @@ Item {
     property Component settingComponent
     property bool visualActive: false
     property var beforeReveal
+    property color highlightColor: "#4A90E2"
 
     // Track the previous registration so changing the manager or stable ID
     // cannot leave stale entries behind.
@@ -38,6 +39,23 @@ Item {
     implicitHeight: settingComponent
                     ? visualLoader.implicitHeight
                     : content.childrenRect.height
+
+    Rectangle {
+        id: searchHighlight
+        anchors.fill: parent
+        z: -1
+        radius: units.gu(1)
+        color: root.highlightColor
+        opacity: 0
+
+        NumberAnimation on opacity {
+            id: highlightAnimation
+            from: 0.24
+            to: 0
+            duration: 1800
+            easing.type: Easing.OutCubic
+        }
+    }
 
     Item {
         id: content
@@ -141,6 +159,8 @@ Item {
         var targetY = Math.max(0, position.y - units.gu(2))
         var maximumY = Math.max(0, scrollArea.contentHeight - scrollArea.height)
         scrollArea.contentY = Math.min(targetY, maximumY)
+        searchHighlight.opacity = 0.24
+        highlightAnimation.restart()
         return true
     }
 
