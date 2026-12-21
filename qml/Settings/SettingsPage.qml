@@ -6,33 +6,34 @@ import QtQuick.Layouts 1.3
 Item {
     id: root
 
-    property var backend
-    property var themeManager
-    property var notificationPreferences
-    property var loginAnimationPreferences
-    property var generalPreferences
-    property var mediaPreferences
-    property var audioPreferences
-    signal backRequested()
-
-    property string selectedCategory: ""
+    // Boolean state
     property bool wideLayout: width >= units.gu(90)
 
-    readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
-    readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
-    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
-    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
-    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
-    readonly property color headerText: themeManager ? themeManager.values["header.text"] : "#F4F6F8"
-    readonly property color headerIcon: themeManager ? themeManager.values["header.icon"] : "#F4F6F8"
-    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+    // Real-valued state
+    readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
+    readonly property real headingTextSize: themeManager ? themeManager.values["text.heading_size"] : 2.8
+    readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
+
+    // String state
+    property string selectedCategory: ""
     readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
-    readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
-    readonly property real headingTextSize: themeManager ? themeManager.values["text.heading_size"] : 2.8
 
+    // Colour values
+    readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
+    readonly property color headerIcon: themeManager ? themeManager.values["header.icon"] : "#F4F6F8"
+    readonly property color headerText: themeManager ? themeManager.values["header.text"] : "#F4F6F8"
+    readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color panelColor: themeManager ? themeManager.values["header.background"] : "#1B2935"
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color raisedColor: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+
+    // Object and collection references
+    property var audioPreferences
+    property var backend
     property var categories: [
+
         { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
         { name: "Account", subtitle: "Matrix identity and sign-in", symbol: "♙" },
         { name: "Appearance", subtitle: "Themes, colours and chat layout", symbol: "◐" },
