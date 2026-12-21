@@ -5,10 +5,15 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
-    property string source: ""
-    property real imageHeightLimit: units.gu(32)
-    property real cornerRadius: units.gu(1.5)
+    // Boolean state
     property bool inViewport: true
+
+    // Real-valued dimensions
+    property real cornerRadius: units.gu(1.5)
+    property real imageHeightLimit: units.gu(32)
+
+    // String state
+    property string source: ""
 
     signal imageClicked(string imageUrl)
     signal swipeStarted()
