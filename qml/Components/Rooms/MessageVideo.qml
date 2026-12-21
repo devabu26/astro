@@ -7,39 +7,51 @@ Item {
     id: root
 
 
-    property var themeManager
-    property real cornerRadius: units.gu(1.5)
+    // Boolean state
+    property bool controlsVisible: true
+    property bool destinationPickerOpen: false
     readonly property bool desktopBuild:
         typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
-
-    property string requestKey: ""
-    property string mediaSourceJson: ""
-    property string mimeType: ""
-    property string thumbnailUrl: ""
-    property var backend
-    property var fullscreenHost
-
-    // The player and output are owned by RoomView and shared by all videos.
-    property var sharedPlayer: null
-    property var sharedVideoOutput: null
-    property string sharedPlaybackKey: ""
-
+    property bool downloading: false
+    property bool exporting: false
     readonly property bool isActivePlayback:
         root.sharedPlaybackKey !== "" &&
         root.sharedPlaybackKey === root.requestKey
-
     readonly property bool displayedPlaying:
         root.isActivePlayback &&
         root.sharedPlayer &&
         root.sharedPlayer.playbackState === MediaPlayer.PlayingState
+    property bool playbackFinished: false
 
+    // Integer playback values
+    readonly property int displayedDuration:
+        root.isActivePlayback && root.sharedPlayer
+        ? root.sharedPlayer.duration : 0
     readonly property int displayedPosition:
         root.isActivePlayback && root.sharedPlayer
         ? root.sharedPlayer.position : 0
 
-    readonly property int displayedDuration:
-        root.isActivePlayback && root.sharedPlayer
-        ? root.sharedPlayer.duration : 0
+    // Real-valued state
+    property real cornerRadius: units.gu(1.5)
+
+    // String state
+    property string errorMessage: ""
+    property string exportStatus: ""
+    property string mediaSourceJson: ""
+    property string mimeType: ""
+    property string pendingExportUrl: ""
+    property string requestKey: ""
+    property string sharedPlaybackKey: ""
+    property string thumbnailUrl: ""
+    property string videoUrl: ""
+
+    // Object references
+    property var activeTransfer: null
+    property var backend
+    property var fullscreenHost
+    property var sharedPlayer: null
+    property var sharedVideoOutput: null
+    property var themeManager
 
     signal fullscreenRequested(
         var output,
