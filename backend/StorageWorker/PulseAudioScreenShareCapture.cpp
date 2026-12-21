@@ -208,11 +208,22 @@ struct PulseAudioScreenShareCapture::Impl
             state->handle, &Impl::streamReadCallback, state.get()
         );
 
+        pa_buffer_attr bufferAttributes;
+        bufferAttributes.maxlength = static_cast<uint32_t>(
+            pa_usec_to_bytes(120000, &sampleSpec)
+        );
+        bufferAttributes.tlength = static_cast<uint32_t>(-1);
+        bufferAttributes.prebuf = static_cast<uint32_t>(-1);
+        bufferAttributes.minreq = static_cast<uint32_t>(-1);
+        bufferAttributes.fragsize = static_cast<uint32_t>(
+            pa_usec_to_bytes(10000, &sampleSpec)
+        );
+
         if (pa_stream_set_monitor_stream(state->handle, info->index) < 0 ||
             pa_stream_connect_record(
                 state->handle,
                 source->second.c_str(),
-                nullptr,
+                &bufferAttributes,
                 PA_STREAM_ADJUST_LATENCY
             ) < 0) {
             pa_stream_set_state_callback(state->handle, nullptr, nullptr);
