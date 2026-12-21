@@ -128,9 +128,22 @@ Item {
         return ordered
     }
 
+    function callControlsMayAutoHide() {
+        return callActive || membershipJoined
+    }
+
+    function updateCallControlsAutoHide() {
+        if (callControlsMayAutoHide()) {
+            callControlsHideTimer.restart()
+        } else {
+            callControlsHideTimer.stop()
+            callControlsVisible = true
+        }
+    }
+
     function revealCallControls() {
         callControlsVisible = true
-        callControlsHideTimer.restart()
+        updateCallControlsAutoHide()
     }
 
     function formattedCallDuration() {
@@ -360,7 +373,9 @@ Item {
             callStartedAtMs = 0
             callDurationSeconds = 0
         }
+        updateCallControlsAutoHide()
     }
+    onMembershipJoinedChanged: updateCallControlsAutoHide()
     onMutedChanged: {
         if (muted) {
             localAudioLevel = 0
@@ -2664,6 +2679,14 @@ Item {
         interval: 5000
         repeat: false
         onTriggered: {
+            // Never hide join/accept controls while the user is still
+            // preparing to enter a call. Auto-hide starts only after local
+            // MatrixRTC membership or active call audio is established.
+            if (!root.callControlsMayAutoHide()) {
+                root.callControlsVisible = true
+                stop()
+                return
+            }
             if (root.displayModeMenuVisible || root.cameraResolutionMenuVisible ||
                     root.screenShareAudioGainMenuVisible || root.screenShareChoiceVisible) {
                 restart()
