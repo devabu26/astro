@@ -54,6 +54,7 @@ MainView {
     property string pendingIncomingCallIntent: "unknown"
     property string pendingIncomingCallNotificationRoomId: ""
     property string pendingIncomingCallNotificationTag: ""
+    property string activeIncomingCallNotificationTag: ""
     property string pendingIncomingCallSender: ""
     property string pendingNotificationCallAction: ""
     property string pendingNotificationCallActionEventId: ""
