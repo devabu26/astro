@@ -19,6 +19,8 @@ Item {
     property string groupId: ""
     property string groupTitle: ""
     property string groupDescription: ""
+    property bool registerDefinition: true
+    property bool registerTarget: true
     property bool available: true
     property string availabilityDescription: ""
 
@@ -96,7 +98,10 @@ Item {
             return
         }
 
-        manager.registerDefinition(metadata(), root)
+        if (registerDefinition)
+            manager.registerDefinition(metadata(), root)
+        else
+            manager.unregisterDefinition(id, root)
         registeredSearchManager = manager
         registeredSettingId = id
 
@@ -104,7 +109,7 @@ Item {
                 || visualLoader.item !== null
                 || (settingComponent !== null && visualActive)
 
-        if (hasVisualTarget)
+        if (registerTarget && hasVisualTarget)
             manager.registerTarget(id, root)
         else
             manager.unregisterTarget(id, root)
@@ -155,6 +160,8 @@ Item {
     onGroupIdChanged: syncRegistration()
     onGroupTitleChanged: syncRegistration()
     onGroupDescriptionChanged: syncRegistration()
+    onRegisterDefinitionChanged: syncRegistration()
+    onRegisterTargetChanged: syncRegistration()
     onAvailableChanged: syncRegistration()
     onAvailabilityDescriptionChanged: syncRegistration()
     onVisualActiveChanged: syncRegistration()
