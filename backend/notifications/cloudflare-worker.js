@@ -1224,6 +1224,53 @@ export default {
             }
         }
 
+        if (url.pathname === "/v1/room/avatar" && request.method === "PUT") {
+            let body;
+            try { body = await readJsonBody(request, 8192); } catch (_) {
+                return jsonResponse({ error: "Invalid or oversized JSON body" }, 400);
+            }
+            try {
+                const session = await authenticatedMatrixSession(request, body);
+                if (!session || !validMatrixId(body.room_id, "!")
+                    || (body.avatar_url !== null && body.avatar_url !== undefined
+                        && (typeof body.avatar_url !== "string" || !parseMxcUri(body.avatar_url)))) {
+                    return jsonResponse({ error: "Invalid authenticated room avatar request" }, 400);
+                }
+                const id = registrationId(session.userId, session.deviceId);
+                const registrationValue = await env.ASTRO_PUSH_DEDUP.get(id);
+                if (!registrationValue) return jsonResponse({ error: "Push device is not registered" }, 404);
+                const registration = await decryptRegistration(env, registrationValue);
+                if (registration.app_id !== ASTRO_APP_ID) {
+                    return jsonResponse({ error: "Invalid push registration" }, 403);
+                }
+                const avatarKey = roomAvatarKey(id, body.room_id);
+                if (!body.avatar_url) {
+                    await env.ASTRO_PUSH_DEDUP.delete(avatarKey);
+                    return jsonResponse({ synced: true, removed: true });
+                }
+                const joined = await matrixGet(session.homeserver, session.token,
+                    "rooms/" + encodeURIComponent(body.room_id) + "/joined_members");
+                if (!joined.joined || !joined.joined[session.userId]) {
+                    return jsonResponse({ error: "Device is not joined to this room" }, 403);
+                }
+                const avatar = await fetchMxcAvatarThumbnail(
+                    body.avatar_url, session.homeserver, session.token
+                );
+                if (!avatar || typeof avatar.base64 !== "string"
+                    || avatar.base64.length > 90000
+                    || !/^image\\/(png|jpeg|webp)$/.test(avatar.mimeType)) {
+                    return jsonResponse({ error: "Could not retrieve a supported room thumbnail" }, 502);
+                }
+                await env.ASTRO_PUSH_DEDUP.put(avatarKey, JSON.stringify(avatar), {
+                    expirationTtl: CALL_REGISTRATION_TTL_SECONDS
+                });
+                return jsonResponse({ synced: true });
+            } catch (error) {
+                console.error("ASTRO PUSH: room avatar sync failed", { reason: String(error).slice(0, 160) });
+                return jsonResponse({ error: "Room avatar sync failed" }, 502);
+            }
+        }
+
         if (url.pathname === "/v1/call/notify" && request.method === "POST") {
             let body;
             try { body = await readJsonBody(request); } catch (_) {
