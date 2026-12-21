@@ -5,10 +5,15 @@ import QtQuick 2.7
 Item {
     id: root
 
+    // Boolean state
+    property bool fallingLeavesEnabled: false
+
+    // String state
     property string animationStyle: "none"
+
+    // Colour values
     property color accentColour: "#C34E78"
     property color secondaryColour: "#E58EAC"
-    property bool fallingLeavesEnabled: false
 
     anchors.fill: parent
     visible: animationStyle !== "none"
