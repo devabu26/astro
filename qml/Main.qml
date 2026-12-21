@@ -184,6 +184,15 @@ MainView {
     }
 
     Settings {
+        id: chatPreferences
+        category: "Chats & Rooms"
+        property bool sendReadReceiptsEnabled: true
+        property bool typingIndicatorsEnabled: true
+        property bool groupConsecutiveMessages: true
+        property bool showMessageAvatars: true
+    }
+
+    Settings {
         id: mediaPreferences
         category: "Media"
         // Boolean preferences
@@ -1234,6 +1243,7 @@ MainView {
             generalPreferences: generalPreferences
             mediaPreferences: mediaPreferences
             audioPreferences: audioPreferences
+            chatPreferences: chatPreferences
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
@@ -1257,6 +1267,7 @@ MainView {
             backend: astroBackend
             themeManager: astroThemeManager
             mediaPreferences: mediaPreferences
+            chatPreferences: chatPreferences
             roomAvatarRequestsEnabled: !root.matrixRestoring
 
             visible: astroBackend.storageReady &&
