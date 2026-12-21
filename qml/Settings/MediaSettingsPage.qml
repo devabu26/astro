@@ -332,7 +332,18 @@ Item {
 
                         // Keep the enable switch visible on its own. All
                         // provider and instance controls live in this disclosure.
-                        Rectangle {
+                        SearchableSetting {
+                            width: parent.width
+                            searchManager: root.searchManager
+                            registerDefinition: false
+                            settingId: "media.gifOptions"
+                            title: "GIF options"
+                            description: "Configure GIF search behaviour and related options."
+                            keywords: "GIF preferences options search behaviour"
+                            category: "Media & Storage"
+                            pageKey: "Media & Storage"
+                            sectionId: "GIF options"
+                            Rectangle {
                             width: mediaContent.width
                             height: units.gu(6)
                             radius: units.gu(1)
@@ -367,6 +378,8 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: root.gifOptionsExpanded = !root.gifOptionsExpanded
+                            }
+                        
                             }
                         }
 
