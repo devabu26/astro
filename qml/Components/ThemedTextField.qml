@@ -4,23 +4,30 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
-    property alias text: input.text
-    property alias echoMode: input.echoMode
-    property alias inputMethodHints: input.inputMethodHints
+    // Real-valued state
+    property real fontScale: themeManager
+        ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    property string fontFamily: themeManager
+        ? themeManager.values["text.font_family"] : "Ubuntu"
     property string placeholderText: ""
+
+    // Colour values
     property color fieldBackground: themeManager
         ? themeManager.values["login.input_background"] : "#F5F7F9"
+    property color fieldBorder: themeManager
+        ? themeManager.values["components.border"] : "#D5DEE5"
     property color fieldText: themeManager
         ? themeManager.values["text.primary"] : "#17232E"
     property color placeholderColor: themeManager
         ? themeManager.values["text.secondary"] : "#5F7180"
-    property color fieldBorder: themeManager
-        ? themeManager.values["components.border"] : "#D5DEE5"
+
+    // Alias and object references
+    property alias echoMode: input.echoMode
+    property alias inputMethodHints: input.inputMethodHints
+    property alias text: input.text
     property var themeManager
-    property string fontFamily: themeManager
-        ? themeManager.values["text.font_family"] : "Ubuntu"
-    property real fontScale: themeManager
-        ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
     signal accepted()
 
