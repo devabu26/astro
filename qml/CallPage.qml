@@ -1451,8 +1451,6 @@ Item {
         Rectangle {
             anchors.fill: parent
             color: root.themeColor("call.surface", "#182630")
-            border.width: units.gu(0.25)
-            border.color: root.themeColor("call.border", "#8DA5B5")
             radius: units.gu(0.8)
         }
 
@@ -1668,6 +1666,17 @@ Item {
                     onClicked: root.restorePoppedOutParticipant()
                 }
             }
+        }
+
+        // Render the outline after the video renderer and overlays so the
+        // popped-out tile keeps a crisp border above live camera frames.
+        Rectangle {
+            anchors.fill: parent
+            z: 20
+            color: "transparent"
+            radius: units.gu(0.8)
+            border.width: units.gu(0.25)
+            border.color: root.themeColor("call.border", "#8DA5B5")
         }
     }
 
