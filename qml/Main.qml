@@ -1309,11 +1309,17 @@ MainView {
             // grabToImage() rendering is required to keep publishing.
             // Hide the page when it is not the active interface to avoid
             // drawing its call controls and video tiles underneath ChatPage.
+            // Keep the popped-out participant as a floating overlay even
+            // after leaving the dedicated call page. The CallPage remains
+            // instantiated and only its participant overlay is shown then.
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
-                     root.showingCallPage
-            enabled: root.showingCallPage
-            z: root.showingCallPage ? 1 : 0
+                     (root.showingCallPage ||
+                      callPage.poppedOutParticipantKey.length > 0)
+            enabled: root.showingCallPage ||
+                     callPage.poppedOutParticipantKey.length > 0
+            z: root.showingCallPage ? 1 :
+               (callPage.poppedOutParticipantKey.length > 0 ? 250 : 0)
 
             onBackRequested: {
                 root.showingCallPage = false

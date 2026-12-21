@@ -1682,11 +1682,13 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        visible: root.showingCallPage
         color: root.themeManager ? root.themeManager.values["background.page"] : (root.themeManager ? root.themeManager.values["call.video_surface"] : "#101820")
     }
 
     Column {
         anchors.fill: parent
+        visible: root.showingCallPage
         spacing: 0
 
         // Header
