@@ -16,6 +16,9 @@ Item {
 
     // Boolean state
     property bool creatingRoom: false
+    property bool initialRoomPopulationComplete: false
+    property bool pendingRoomResponseFinished: false
+    property bool roomOptionsMenuOpen: false
     readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
     readonly property bool desktopBuild:
         typeof astroDesktopBuild !== "undefined" && astroDesktopBuild
@@ -30,6 +33,8 @@ Item {
     property bool wideLayout: width >= units.gu(75)
 
     // Integer state
+    property int notificationRequestSerial: 0
+    property int pendingRoomIndex: 0
     property int rtcTimelineEventSerial: 0
 
     // Real-valued state
@@ -39,7 +44,9 @@ Item {
 
     // String state
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property string pendingNotificationEventId: ""
     property string selectedPreview: "Your Matrix client starts here."
+    property string storageResult: ""
     property string selectedRoom: "Welcome to Astro"
     property string selectedRoomAvatarUrl: ""
     property string selectedRoomId: ""
@@ -55,6 +62,9 @@ Item {
     property var backend
     property var mainRoot
     property var mediaPreferences
+    property var pendingRoomIds: []
+    property var pendingRoomQueue: []
+    property var rtcAudioStatesByRoom: ({})
     property var rtcCallStatesByRoom: ({})
     property var rtcMembershipBaselineRooms: ({})
     property var rtcMembershipsByRoom: ({})
@@ -102,18 +112,7 @@ Item {
         return result
     }
 
-    // LiveKit audio state and participants, indexed by room ID.
-    property var rtcAudioStatesByRoom: ({})
-
-    // Notification navigation request passed to RoomView.
-    property string pendingNotificationEventId: ""
-    property int notificationRequestSerial: 0
-    property string storageResult: ""
-
     property bool roomsLoading: false
-    // True only after the authoritative initial Matrix room snapshot has
-    // been applied to the model, including all paced UI batches.
-    property bool initialRoomPopulationComplete: false
     property bool moreMenuVisible: false
     property bool sortMenuVisible: false
     property bool inviteDialogVisible: false
@@ -123,8 +122,6 @@ Item {
     property string inviteStatus: ""
     property bool inviteInProgress: false
 
-    // True while a room's Invite / notification options menu is open.
-    property bool roomOptionsMenuOpen: false
 
     // Keep the room ordering choice across app restarts. Qt.labs.settings
     // stores this in the application's private settings location.
@@ -232,11 +229,6 @@ Item {
         id: roomModel
     }
 
-    // Queue room snapshots and apply them over several UI turns.
-    property var pendingRoomQueue: []
-    property int pendingRoomIndex: 0
-    property bool pendingRoomResponseFinished: false
-    property var pendingRoomIds: []
 
     Timer {
         id: roomPopulationTimer
