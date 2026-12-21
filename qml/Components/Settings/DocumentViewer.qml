@@ -15,15 +15,15 @@ Column {
     property string documentTitle: ""
     property string errorMessage: ""
     readonly property string renderedDocument: isMarkdown
+            ? MarkdownRenderer.markdownToHtml(documentText)
+            : documentText
 
     // URL state
     property url documentUrl: ""
 
     // Object references
     property var activeRequest: null
-    property var themeManager
-        ? MarkdownRenderer.markdownToHtml(documentText)
-        : documentText
+    property var themeManager: null
 
     width: parent ? parent.width : units.gu(40)
     spacing: units.gu(1)
