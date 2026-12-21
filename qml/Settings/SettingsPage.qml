@@ -1038,47 +1038,55 @@ Component {
         }
     }
 
+    // All settings categories are indexed here without constructing their
+    // visual pages. The page-specific controls remain lazy-loaded, so profile,
+    // device and media services are not started merely by opening Settings.
     Component {
         id: callsSettingsDiscoveryComponent
 
         Item {
             Repeater {
                 model: [
-                    {
-                        id: "calls.microphone",
-                        title: "Microphone source and volume",
-                        description: "Choose the microphone input and adjust outgoing microphone level.",
-                        keywords: "input device source gain volume sensitivity boost",
-                        section: "Microphone"
-                    },
-                    {
-                        id: "calls.audio.echoCancellationEnabled",
-                        title: "Echo cancellation",
-                        description: "Reduces the sound of other participants coming back through your microphone.",
-                        keywords: "audio call microphone processing enhancement echo",
-                        section: "Audio processing"
-                    },
-                    {
-                        id: "calls.audio.noiseSuppressionEnabled",
-                        title: "Noise suppression",
-                        description: "Reduces background noise such as fans, traffic and room noise.",
-                        keywords: "audio call microphone processing enhancement noise",
-                        section: "Audio processing"
-                    },
-                    {
-                        id: "calls.audio.highPassFilterEnabled",
-                        title: "High-pass filter",
-                        description: "Reduces low-frequency rumble, handling noise and microphone vibration.",
-                        keywords: "audio call microphone processing enhancement filter",
-                        section: "Audio processing"
-                    },
-                    {
-                        id: "calls.audio.automaticMicrophoneGainEnabled",
-                        title: "Automatic microphone gain",
-                        description: "Automatically adjusts microphone sensitivity as your speaking volume changes. Disable this to keep using the manual microphone volume control.",
-                        keywords: "audio call microphone processing enhancement volume gain",
-                        section: "Audio processing"
-                    }
+                    { id: "general.language", title: "Language", description: "Choose the language used by Astro.", keywords: "language locale translation localization", category: "General", section: "Language" },
+                    { id: "general.accessibility", title: "Accessibility", description: "Accessibility and interface behaviour preferences.", keywords: "accessibility readable text size motion reduce", category: "General", section: "Accessibility" },
+                    { id: "account.displayName", title: "Display name", description: "Change the Matrix display name shown to other people.", keywords: "profile name identity matrix", category: "Account", section: "Profile" },
+                    { id: "account.profilePicture", title: "Profile picture", description: "Change the profile picture associated with your Matrix account.", keywords: "avatar photo image upload", category: "Account", section: "Profile" },
+                    { id: "account.logout", title: "Log out of Matrix", description: "Sign out of the active Matrix account.", keywords: "sign out session logout", category: "Account", section: "Session" },
+                    { id: "appearance.theme", title: "Theme", description: "Choose the visual theme used throughout Astro.", keywords: "colour color palette dark light theme", category: "Appearance", section: "Theme" },
+                    { id: "appearance.loginAnimations", title: "Login-page animations", description: "Show decorative theme animations on the storage and Matrix login screens.", keywords: "motion animation login background", category: "Appearance", section: "Login-page animations" },
+                    { id: "appearance.sideDecorations", title: "Side decorations", description: "Configure decorative side banners, their design and visibility.", keywords: "decoration banner side display design", category: "Appearance", section: "Side decorations" },
+                    { id: "appearance.patternDensity", title: "Pattern density", description: "Adjust the density of decorative patterns.", keywords: "pattern density decoration", category: "Appearance", section: "Side decorations" },
+                    { id: "appearance.decorationWidth", title: "Decoration width", description: "Adjust the width of side decorations.", keywords: "width banner decoration", category: "Appearance", section: "Side decorations" },
+                    { id: "appearance.decorationOpacity", title: "Decoration opacity", description: "Adjust the opacity of side decorations.", keywords: "opacity transparency banner", category: "Appearance", section: "Side decorations" },
+                    { id: "notifications.push", title: "Push notifications", description: "Allow the Matrix server to send notifications through the Ubuntu push service.", keywords: "push background closed alerts", category: "Notifications", section: "Push notifications" },
+                    { id: "notifications.banners", title: "Banner notifications", description: "Show notification banners inside Astro while you are using the app.", keywords: "banner in-app alerts", category: "Notifications", section: "Banner notifications" },
+                    { id: "notifications.callerName", title: "Show caller name", description: "Include the verified caller's Matrix display name in incoming-call push notifications.", keywords: "caller name incoming call privacy", category: "Notifications", section: "Incoming calls" },
+                    { id: "notifications.privacy", title: "Notification privacy", description: "Choose how much information Astro includes in message notifications and previews.", keywords: "privacy message preview lock screen", category: "Notifications", section: "Notification privacy" },
+                    { id: "security.backgroundActivity", title: "Allow Astro to run in the background", description: "Allow background activity so Astro can receive notifications and maintain services.", keywords: "background battery activity", category: "Privacy & Security", section: "Background activity" },
+                    { id: "security.encryptedStorage", title: "Encrypted Astro storage", description: "Lock your local storage to secure your Astro data.", keywords: "encrypted vault storage local data", category: "Privacy & Security", section: "Astro storage" },
+                    { id: "security.requirePassword", title: "Require password at startup", description: "Require your storage password when Astro starts.", keywords: "password startup unlock authentication", category: "Privacy & Security", section: "Astro storage" },
+                    { id: "security.lock", title: "Lock Astro", description: "Lock the local Astro storage now.", keywords: "lock vault secure", category: "Privacy & Security", section: "Astro storage" },
+                    { id: "security.roomKeyTransfer", title: "Room encryption keys", description: "Import or export password-protected Matrix room keys.", keywords: "room keys encryption import export backup", category: "Privacy & Security", section: "Encryption" },
+                    { id: "security.verifiedOnly", title: "Only send to verified users", description: "In encrypted rooms, share decryption keys only with devices trusted through verification.", keywords: "verified trusted cross-signed devices encryption", category: "Privacy & Security", section: "Encrypted rooms" },
+                    { id: "security.unverifiedCalls", title: "Allow calls with unverified devices", description: "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner.", keywords: "unverified devices calls media keys trust", category: "Privacy & Security", section: "Encrypted calls" },
+                    { id: "security.registeredDevices", title: "Registered devices", description: "Review and manage devices registered to your Matrix account.", keywords: "sessions devices rename revoke sign out", category: "Privacy & Security", section: "Registered devices" },
+                    { id: "security.deleteAll", title: "Delete Everything", description: "Permanently delete encrypted Astro storage, your Matrix session and local Matrix data.", keywords: "delete erase remove reset wipe", category: "Privacy & Security", section: "Delete data" },
+                    { id: "security.matrixPassword", title: "Matrix account password", description: "Enter your Matrix account password for device management actions.", keywords: "password account authentication", category: "Privacy & Security", section: "Account security" },
+                    { id: "media.linkPreviews", title: "Show link previews", description: "Automatically show webpage titles, descriptions and images for links shared in chats.", keywords: "webpage preview URL images description", category: "Media & Storage", section: "Link previews" },
+                    { id: "media.gifSupport", title: "Enable GIF support", description: "Show the GIF finder in chats and allow searching and sending animated GIFs.", keywords: "animated images gif search send", category: "Media & Storage", section: "GIF support" },
+                    { id: "media.gifOptions", title: "GIF options", description: "Configure GIF search behaviour and related options.", keywords: "gif preferences options", category: "Media & Storage", section: "GIF options" },
+                    { id: "media.gifSources", title: "GIF sources", description: "Choose which services appear in combined GIF searches.", keywords: "providers services sources search", category: "Media & Storage", section: "GIF sources" },
+                    { id: "media.mastodonInstances", title: "Additional Fediverse instances", description: "Search public GIF hashtags on extra Mastodon-compatible servers.", keywords: "fediverse mastodon instances servers domains", category: "Media & Storage", section: "GIF sources" },
+                    { id: "media.threadiverseInstances", title: "Additional Lemmy and PieFed instances", description: "Add public instances to include them in GIF searches and Popular GIFs.", keywords: "lemmy piefed threadiverse instances", category: "Media & Storage", section: "GIF sources" },
+                    { id: "media.communities", title: "Fediverse communities", description: "Choose communities used for GIF discovery.", keywords: "fediverse communities hashtags", category: "Media & Storage", section: "GIF sources" },
+                    { id: "chats.messageAvatars", title: "Message avatars", description: "Show avatars alongside messages in chats.", keywords: "avatar sender profile image messages", category: "Chats & Rooms", section: "Messages" },
+                    { id: "chats.messageBehaviour", title: "Message behaviour", description: "Configure message and room behaviour.", keywords: "chat room messages formatting display", category: "Chats & Rooms", section: "Messages" },
+                    { id: "chats.roomBehaviour", title: "Room behaviour", description: "Configure room presentation and interaction preferences.", keywords: "rooms conversations display behaviour", category: "Chats & Rooms", section: "Rooms" },
+                    { id: "calls.microphone", title: "Microphone source and volume", description: "Choose the microphone input and adjust outgoing microphone level.", keywords: "input device source gain volume sensitivity boost", category: "Calls", section: "Microphone" },
+                    { id: "calls.audio.echoCancellationEnabled", title: "Echo cancellation", description: "Reduces the sound of other participants coming back through your microphone.", keywords: "audio call microphone processing enhancement echo", category: "Calls", section: "Audio processing" },
+                    { id: "calls.audio.noiseSuppressionEnabled", title: "Noise suppression", description: "Reduces background noise such as fans, traffic and room noise.", keywords: "audio call microphone processing enhancement noise", category: "Calls", section: "Audio processing" },
+                    { id: "calls.audio.highPassFilterEnabled", title: "High-pass filter", description: "Reduces low-frequency rumble, handling noise and microphone vibration.", keywords: "audio call microphone processing enhancement filter", category: "Calls", section: "Audio processing" },
+                    { id: "calls.audio.automaticMicrophoneGainEnabled", title: "Automatic microphone gain", description: "Automatically adjusts microphone sensitivity as your speaking volume changes.", keywords: "audio call microphone processing enhancement volume gain", category: "Calls", section: "Audio processing" }
                 ]
 
                 delegate: SearchableSetting {
@@ -1087,15 +1095,11 @@ Component {
                     title: modelData.title
                     description: modelData.description
                     keywords: modelData.keywords
-                    category: "Calls"
-                    pageKey: "Calls"
+                    category: modelData.category
+                    pageKey: modelData.category
                     sectionId: modelData.section
-                    groupId: modelData.section === "Microphone"
-                              ? "calls.microphone" : "calls.audio-processing"
+                    groupId: modelData.category.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "." + modelData.section.toLowerCase().replace(/[^a-z0-9]+/g, "-")
                     groupTitle: modelData.section
-                    groupDescription: modelData.section === "Microphone"
-                                      ? "Microphone input and outgoing level."
-                                      : "Microphone enhancement options used during calls."
                 }
             }
         }
