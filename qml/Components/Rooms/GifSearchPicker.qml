@@ -53,6 +53,36 @@ Rectangle {
     property var activeXhrs: []
     property var failedPreviewUrls: ({})
     property var failedSources: []
+
+    readonly property var explicitNsfwTerms: [
+        "nsfw", "not safe for work", "porn", "porno", "pornography",
+        "pornographic", "hentai", "rule 34", "rule34", "xxx", "x rated",
+        "x-rated", "adult content", "adult video", "adult videos",
+        "adult entertainment", "adult film", "adult films", "adult material",
+        "explicit content", "sexually explicit", "sexual content",
+        "sexual activity", "sexual acts", "sex scene", "sex scenes",
+        "sex tape", "sex video", "sex videos", "onlyfans", "pornhub",
+        "xvideos", "xnxx", "redtube", "brazzers", "camgirl", "camsite",
+        "webcam sex", "phone sex", "cybersex", "masturbation",
+        "masturbate", "masturbating", "masturbated", "cumshot", "cum shots",
+        "blowjob", "blow job", "handjob", "hand job", "anal sex",
+        "gangbang", "gang bang", "threesome", "threeway", "orgy",
+        "orgies", "bukkake", "deep throat", "deepthroat", "fisting",
+        "fist fucking", "cunnilingus", "fellatio", "ejaculation",
+        "ejaculating", "semen", "genital exposure", "genitalia exposed",
+        "upskirt", "underage sexual", "child sexual abuse",
+        "child pornography", "bestiality", "zoophilia"
+    ]
+    readonly property var contextualNsfwTerms: [
+        "nude", "nudes", "nudity", "naked", "topless", "erotic",
+        "erotica", "erotism", "fetish", "fetishes", "bdsm", "bondage",
+        "dominatrix", "lingerie", "stripper", "stripping", "striptease",
+        "voyeur", "voyeurism", "penis", "vagina", "vulva", "genitals",
+        "genital", "nipples", "nipple", "breasts", "breast", "areola",
+        "buttocks", "anus", "anal", "sex", "pubic", "pubes", "sexualised",
+        "sexualized", "shemale", "futanari", "incest", "prostitute",
+        "prostitution", "escort service"
+    ]
     property var fediverseCooldownUntil: ({})
     property var fediverseNextCursors: ({})
     property var iaMetadataQueue: []
@@ -1712,35 +1742,7 @@ Rectangle {
     // useful source of candidates, but also contains profanity, slurs and
     // ambiguous words; those are intentionally excluded from this filter.
     // Match normalised whole words/phrases, never arbitrary substrings.
-    readonly property var explicitNsfwTerms: [
-        "nsfw", "not safe for work", "porn", "porno", "pornography",
-        "pornographic", "hentai", "rule 34", "rule34", "xxx", "x rated",
-        "x-rated", "adult content", "adult video", "adult videos",
-        "adult entertainment", "adult film", "adult films", "adult material",
-        "explicit content", "sexually explicit", "sexual content",
-        "sexual activity", "sexual acts", "sex scene", "sex scenes",
-        "sex tape", "sex video", "sex videos", "onlyfans", "pornhub",
-        "xvideos", "xnxx", "redtube", "brazzers", "camgirl", "camsite",
-        "webcam sex", "phone sex", "cybersex", "masturbation",
-        "masturbate", "masturbating", "masturbated", "cumshot", "cum shots",
-        "blowjob", "blow job", "handjob", "hand job", "anal sex",
-        "gangbang", "gang bang", "threesome", "threeway", "orgy",
-        "orgies", "bukkake", "deep throat", "deepthroat", "fisting",
-        "fist fucking", "cunnilingus", "fellatio", "ejaculation",
-        "ejaculating", "semen", "genital exposure", "genitalia exposed",
-        "upskirt", "underage sexual", "child sexual abuse",
-        "child pornography", "bestiality", "zoophilia"
-    ]
-    readonly property var contextualNsfwTerms: [
-        "nude", "nudes", "nudity", "naked", "topless", "erotic",
-        "erotica", "erotism", "fetish", "fetishes", "bdsm", "bondage",
-        "dominatrix", "lingerie", "stripper", "stripping", "striptease",
-        "voyeur", "voyeurism", "penis", "vagina", "vulva", "genitals",
-        "genital", "nipples", "nipple", "breasts", "breast", "areola",
-        "buttocks", "anus", "anal", "sex", "pubic", "pubes", "sexualised",
-        "sexualized", "shemale", "futanari", "incest", "prostitute",
-        "prostitution", "escort service"
-    ]
+
 
     function metadataContainsTerm(text, term) {
         var haystack = " " + normaliseSearchText(text) + " "
