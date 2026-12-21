@@ -425,7 +425,18 @@ Item {
                             visible: root.selectedCategory === "General"
                             height: visible ? implicitHeight : 0
 
-                            Rectangle {
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: settingsSearchManager
+                                registerDefinition: false
+                                settingId: "general.language"
+                                title: "Language"
+                                description: "Choose the language used by Astro."
+                                keywords: "language locale translation"
+                                category: "General"
+                                pageKey: "General"
+                                sectionId: "Language"
+                                Rectangle {
                                 width: parent.width
                                 height: units.gu(8)
                                 radius: units.gu(root.themeManager
@@ -490,6 +501,8 @@ Item {
                                             }
                                         }
                                     }
+                                }
+                            
                                 }
                             }
                         }
@@ -656,7 +669,18 @@ Item {
                                     }
                                 }
 
-                                Rectangle {
+                                SearchableSetting {
+                                    width: parent.width
+                                    searchManager: settingsSearchManager
+                                    registerDefinition: false
+                                    settingId: "chats.messageAvatars"
+                                    title: "Message avatars"
+                                    description: "Choose when sender profile pictures appear in conversations."
+                                    keywords: "avatars sender profile pictures messages"
+                                    category: "Chats & Rooms"
+                                    pageKey: "Chats & Rooms"
+                                    sectionId: "Messages"
+                                    Rectangle {
                                     width: chatRoomsContent.width
                                     height: avatarModeColumn.implicitHeight + units.gu(3)
                                     radius: units.gu(1.5)
@@ -784,6 +808,8 @@ Item {
                                                 }
                                             }
                                         }
+                                    }
+                                
                                     }
                                 }
                             }
