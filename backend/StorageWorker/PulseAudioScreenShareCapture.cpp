@@ -151,11 +151,14 @@ struct PulseAudioScreenShareCapture::Impl
             if (alignedLength > 0) {
                 if (data) state->pendingBytes.append(static_cast<const char *>(data), static_cast<int>(alignedLength));
                 else state->pendingBytes.append(QByteArray(static_cast<int>(alignedLength), '\0'));
-                const auto capturedAt = Clock::now();
+                const int completeFrames = state->pendingBytes.size() / kFrameBytes;
+                auto frameTime = Clock::now() -
+                    std::chrono::milliseconds(10 * std::max(0, completeFrames - 1));
                 while (state->pendingBytes.size() >= kFrameBytes) {
                     QueuedFrame queued;
                     std::memcpy(queued.samples.data(), state->pendingBytes.constData(), kFrameBytes);
-                    queued.capturedAt = capturedAt;
+                    queued.capturedAt = frameTime;
+                    frameTime += std::chrono::milliseconds(10);
                     state->frames.push_back(std::move(queued));
                     state->pendingBytes.remove(0, kFrameBytes);
                     while (state->frames.size() > 12) state->frames.pop_front();
