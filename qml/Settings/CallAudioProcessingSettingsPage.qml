@@ -7,14 +7,18 @@ Column {
     width: parent ? parent.width : 0
     spacing: 0
 
-    property var themeManager
-    property var audioPreferences
+    // String state
+    readonly property string themeFont: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
 
+    // Colour values
+    readonly property color borderColor: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
     readonly property color panelColor: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
     readonly property color primaryText: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-    readonly property color borderColor: root.themeManager ? root.themeManager.values["settings.card_border"] : "#344653"
-    readonly property string themeFont: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+
+    // Object references
+    property var audioPreferences
+    property var themeManager
 
     function preference(key, fallback) {
         return root.audioPreferences ? root.audioPreferences[key] : fallback
