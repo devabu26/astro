@@ -4,10 +4,12 @@ import Lomiri.Components 1.3
 Item {
     id: root
 
-    property var themeManager
-
+    // String state
     property string body: ""
     property string timestamp: ""
+
+    // Object references
+    property var themeManager
 
     width: parent ? parent.width : 0
     height: eventText.implicitHeight + units.gu(1.5)
