@@ -93,7 +93,13 @@ else()
         DESTINATION "${CMAKE_INSTALL_DATADIR}/applications")
 endif()
 
-install(DIRECTORY assets DESTINATION ${DATA_DIR})
+# The bundled fonts are compiled into AstroBackend through Qt resources.
+# Keep their licence and attribution files in assets, but do not install a
+# second copy of the font binaries alongside the embedded resources.
+install(DIRECTORY assets DESTINATION ${DATA_DIR}
+    PATTERN "*.ttf.b64" EXCLUDE
+    PATTERN "NotoColorEmoji.ttf" EXCLUDE
+)
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
 install(FILES README.md LICENSE THIRD_PARTY_NOTICES.md SUPPORT.md DESTINATION ${DATA_DIR})
 
