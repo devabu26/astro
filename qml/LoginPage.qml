@@ -7,16 +7,23 @@ import "Components"
 Item {
     id: root
 
-    property var backend
-    property var themeManager
+    // Boolean state
+    property bool deletingData: false
+    property bool existingStorage: false
     property bool loginAnimationsEnabled: true
+    property bool showDeleteConfirmation: false
+
+    // Real-valued state
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    // String state
+    property string storageResult: "Enter your storage passphrase to continue."
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
-    property bool existingStorage: false
-    property string storageResult: "Enter your storage passphrase to continue."
-    property bool showDeleteConfirmation: false
-    property bool deletingData: false
+
+    // Object references
+    property var backend
+    property var themeManager
 
     // Opens or creates encrypted Astro storage.
     function openAstroStorage() {
