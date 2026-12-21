@@ -169,6 +169,13 @@ add_library(AstroBackend MODULE
     assets/fonts/noto-color-emoji.qrc
 )
 
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_sources(AstroBackend PRIVATE
+        backend/StorageWorker/PulseAudioScreenShareCapture.cpp
+        backend/StorageWorker/PulseAudioScreenShareCapture.h
+    )
+endif()
+
 target_include_directories(AstroBackend PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/backend
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend
