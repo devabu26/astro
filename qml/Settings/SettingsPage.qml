@@ -505,8 +505,10 @@ Item {
                             source: Qt.resolvedUrl("AccountSettingsPage.qml")
 
                             onLoaded: {
-                                if (item)
+                                if (item) {
                                     item.backend = root.backend
+                                    item.searchManager = settingsSearchManager
+                                }
                                 item.themeManager = root.themeManager
                             }
                         }
@@ -824,6 +826,7 @@ Item {
                                 SearchableSetting {
                                     width: parent.width
                                     searchManager: settingsSearchManager
+                                    registerDefinition: false
                                     settingId: "calls.microphone"
                                     title: "Microphone source and volume"
                                     description: "Choose the microphone input and adjust outgoing microphone level."
@@ -992,6 +995,7 @@ Item {
             anchors.fill: parent
             themeManager: root.themeManager
             mediaPreferences: root.mediaPreferences
+            searchManager: settingsSearchManager
         }
     }
 
@@ -1014,6 +1018,7 @@ Item {
             themeManager: root.themeManager
             loginAnimationPreferences: root.loginAnimationPreferences
             sideBannerPreferences: root.loginAnimationPreferences
+            searchManager: settingsSearchManager
         }
     }
 
@@ -1025,6 +1030,7 @@ Component {
             width: parent.width
             backend: root.backend
             notificationPreferences: root.notificationPreferences
+            searchManager: settingsSearchManager
         }
     }
 
