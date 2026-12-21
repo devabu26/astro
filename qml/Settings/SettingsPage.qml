@@ -269,6 +269,9 @@ Item {
         Row {
             width: parent.width
             height: parent.height - header.height
+            // Search is a dedicated page state: don't leave the category
+            // navigation or the selected settings page visible underneath.
+            visible: root.settingsSearchText.trim().length === 0
             spacing: 0
 
             // Category navigation
@@ -1098,14 +1101,13 @@ Component {
         id: settingsSearchPanel
         visible: root.settingsSearchText.trim().length > 0
         z: 1000
-        x: root.wideLayout ? Math.min(units.gu(38), root.width * 0.36) : units.gu(2)
-        y: header.height + units.gu(1)
-        width: root.wideLayout
-               ? Math.max(units.gu(32), root.width - x - units.gu(2))
-               : root.width - units.gu(4)
-        height: Math.min(units.gu(42),
-                         units.gu(7) + Math.max(1, root.settingsSearchResults.length) * units.gu(7))
-        radius: units.gu(1.5)
+        // Occupy the complete content area while searching. The header
+        // remains available for editing or clearing the query.
+        x: 0
+        y: header.height
+        width: root.width
+        height: Math.max(0, root.height - header.height)
+        radius: 0
         color: root.raisedColor
         border.color: root.themeManager
                       ? root.themeManager.values["settings.card_border"] : "#405464"
@@ -1135,9 +1137,7 @@ Component {
             ListView {
                 id: searchResultsList
                 width: parent.width
-                height: root.settingsSearchResults.length > 0
-                        ? Math.max(0, parent.height - units.gu(4))
-                        : 0
+                height: Math.max(0, parent.height - units.gu(4))
                 visible: root.settingsSearchResults.length > 0
                 clip: true
                 model: root.settingsSearchResults
