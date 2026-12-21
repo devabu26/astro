@@ -5,21 +5,24 @@ Item {
     id: root
 
 
-    property var themeManager
-    property var backend
-    property string roomId: ""
+    // Boolean state
+    property bool imageViewerOpen: false
 
+    // String state
+    property string roomId: ""
+    property string viewedEventId: ""
+    property string viewedFileName: "media"
+    property string viewedImageUrl: ""
+    property string viewedMediaSourceJson: ""
+    property string viewedMimeType: "application/octet-stream"
+
+    // Object and collection references
+    property var backend
     property var imageCache: ({})
     property var imageRequests: ({})
     property var thumbnailCache: ({})
     property var thumbnailRequests: ({})
-
-    property string viewedImageUrl: ""
-    property string viewedEventId: ""
-    property string viewedMediaSourceJson: ""
-    property string viewedMimeType: "application/octet-stream"
-    property string viewedFileName: "media"
-    property bool imageViewerOpen: false
+    property var themeManager
 
 
     signal imageReady(string targetRoomId, string eventId, string dataUrl)
