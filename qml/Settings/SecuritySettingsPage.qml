@@ -13,6 +13,7 @@ Flickable {
 
     // Boolean state
     property bool dangerZoneExpanded: false
+    property bool deviceRenameInProgress: false
     property bool deviceRevocationInProgress: false
     property bool keyExportDialogVisible: false
     property bool keyExportPickerVisible: false
@@ -24,6 +25,9 @@ Flickable {
 
     // String state
     property string deviceActionMessage: ""
+    property string devicePendingRenameId: ""
+    property string devicePendingRenameName: ""
+    property string deviceRenameError: ""
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
     property string deviceRevocationError: ""
@@ -148,11 +152,6 @@ Flickable {
             pad(date.getMinutes())
     }
 
-
-    property string devicePendingRenameId: ""
-    property string devicePendingRenameName: ""
-    property bool deviceRenameInProgress: false
-    property string deviceRenameError: ""
 
     function beginDeviceRename(device) {
         if (!device)
