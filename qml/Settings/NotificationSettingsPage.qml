@@ -24,7 +24,6 @@ Flickable {
     property var notificationPreferences
     property var themeManager
     property var privacyOptions: [
-        // Privacy presentation options
 
 
         {
