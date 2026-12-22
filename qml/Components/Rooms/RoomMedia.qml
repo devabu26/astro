@@ -27,7 +27,8 @@ Item {
     property string activeAudioRequestKey: ""
     property string activeAudioMimeType: ""
     property bool audioUsesSoundEffect: false
-    property bool audioSoundEffectRequested: false
+    property bool wavAudioLoaded: false
+    property bool wavAudioPlaying: false
     property string audioErrorMessage: ""
     property bool audioLoading: false
     property int audioPosition: 0
@@ -70,11 +71,10 @@ Item {
 
         if (root.activeAudioEventId === eventId) {
             if (root.audioUsesSoundEffect) {
-                if (wavAudioPlayer.playing) {
-                    wavAudioPlayer.stop()
-                    root.audioSoundEffectRequested = false
-                } else if (wavAudioPlayer.status === SoundEffect.Ready) {
-                    wavAudioPlayer.play()
+                if (root.wavAudioPlaying) {
+                    root.backend.pauseWavPlayback()
+                } else if (root.wavAudioLoaded) {
+                    root.backend.resumeWavPlayback()
                 } else if (!root.audioLoading) {
                     root.requestAudio(eventId, mediaSource, mimeType)
                 }
@@ -88,12 +88,14 @@ Item {
             return
         }
 
-        if (root.backend)
+        if (root.backend) {
             root.backend.cancelAudioWaveform()
+            root.backend.stopWavPlayback()
+        }
         audioPlayer.stop()
         audioPlayer.source = ""
-        wavAudioPlayer.stop()
-        root.audioSoundEffectRequested = false
+        root.wavAudioLoaded = false
+        root.wavAudioPlaying = false
         root.activeAudioEventId = eventId
         root.activeAudioRequestKey = root.messageImageKey(root.roomId, eventId)
         root.activeAudioMimeType = normalizedMime
@@ -124,7 +126,7 @@ Item {
         if (root.activeAudioEventId !== eventId)
             return false
         return root.audioUsesSoundEffect
-            ? wavAudioPlayer.playing
+            ? root.wavAudioPlaying
             : audioPlayer.playbackState === MediaPlayer.PlayingState
     }
 
@@ -135,16 +137,22 @@ Item {
     function seekAudio(eventId, fraction) {
         if (root.activeAudioEventId !== eventId || root.audioDuration <= 0)
             return
-        audioPlayer.seek(Math.max(0, Math.min(1, fraction)) * root.audioDuration)
+        var targetPosition = Math.max(0, Math.min(1, fraction)) * root.audioDuration
+        if (root.audioUsesSoundEffect)
+            root.backend.seekWavPlayback(targetPosition)
+        else
+            audioPlayer.seek(targetPosition)
     }
 
     function stopAudio() {
-        if (root.backend)
+        if (root.backend) {
             root.backend.cancelAudioWaveform()
+            root.backend.stopWavPlayback()
+        }
         audioPlayer.stop()
         audioPlayer.source = ""
-        wavAudioPlayer.stop()
-        root.audioSoundEffectRequested = false
+        root.wavAudioLoaded = false
+        root.wavAudioPlaying = false
         root.audioUsesSoundEffect = false
         root.activeAudioEventId = ""
         root.activeAudioRequestKey = ""
@@ -288,28 +296,6 @@ Item {
         )
     }
 
-    // PCM WAV playback uses SoundEffect: on Ubuntu Touch the normal
-    // MediaPlayer/MediaHub backend has failed to recognise valid PCM WAV
-    // files, including the format used by Astro voice recordings.
-    SoundEffect {
-        id: wavAudioPlayer
-        loops: 1
-        onStatusChanged: {
-            if (status === SoundEffect.Ready && root.audioSoundEffectRequested) {
-                root.audioSoundEffectRequested = false
-                root.audioLoading = false
-                play()
-            } else if (status === SoundEffect.Error) {
-                root.audioSoundEffectRequested = false
-                root.audioLoading = false
-                root.audioErrorMessage = i18n.tr("This WAV audio file could not be played.")
-                console.warn("ASTRO_AUDIO_PLAYBACK: SoundEffect could not load WAV",
-                             source)
-            }
-        }
-        onPlayingChanged: root.audioPlaybackStateChanged()
-    }
-
     MediaPlayer {
         id: audioPlayer
         audioRole: MediaPlayer.MusicRole
@@ -376,12 +362,9 @@ Item {
             root.audioWaveformLevels = []
             root.backend.requestAudioWaveform(requestKey, fileUrl, 40)
             if (root.audioUsesSoundEffect) {
-                wavAudioPlayer.source = fileUrl
-                root.audioSoundEffectRequested = true
-                if (wavAudioPlayer.status === SoundEffect.Ready) {
-                    root.audioSoundEffectRequested = false
-                    wavAudioPlayer.play()
-                }
+                root.wavAudioLoaded = root.backend.startWavPlayback(fileUrl)
+                if (!root.wavAudioLoaded)
+                    root.audioLoading = false
             } else {
                 audioPlayer.source = fileUrl
                 audioPlayer.play()
@@ -407,6 +390,34 @@ Item {
                 return
             root.audioWaveformLevels = []
             console.warn("ASTRO_AUDIO_WAVEFORM: could not decode waveform:", error)
+        }
+
+        onWavPlaybackUpdated: {
+            if (!root.audioUsesSoundEffect || !root.activeAudioEventId)
+                return
+            root.audioPosition = positionMs
+            root.audioDuration = durationMs
+            root.wavAudioPlaying = playing
+            root.audioLoading = false
+            root.audioPlaybackStateChanged()
+        }
+
+        onWavPlaybackFinished: {
+            if (!root.audioUsesSoundEffect || !root.activeAudioEventId)
+                return
+            root.wavAudioPlaying = false
+            root.audioPosition = 0
+            root.audioPlaybackStateChanged()
+        }
+
+        onWavPlaybackFailed: {
+            if (!root.audioUsesSoundEffect || !root.activeAudioEventId)
+                return
+            root.wavAudioLoaded = false
+            root.wavAudioPlaying = false
+            root.audioLoading = false
+            root.audioErrorMessage = error
+            root.audioPlaybackStateChanged()
         }
 
         onMessagePdfRetrieved: {
