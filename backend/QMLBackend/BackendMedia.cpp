@@ -30,6 +30,7 @@
 #include <QPointer>
 #include <QMetaObject>
 #include <functional>
+#include <utility>
 
 namespace {
 class GifClassificationRunnable final : public QRunnable
