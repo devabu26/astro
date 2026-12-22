@@ -147,6 +147,8 @@ Item {
         if (!root.applicationActive) {
             console.info("[AstroBackground] Suspending room video playback")
             root.stopSharedVideo()
+            if (root.voiceRecordingRoomId !== "")
+                root.discardVoiceRecording()
         }
     }
 
@@ -1138,6 +1140,11 @@ Item {
     Connections {
         target: root.backend
         ignoreUnknownSignals: true
+
+        function onStorageReadyChanged() {
+            if (!root.backend || !root.backend.storageReady)
+                root.discardVoiceRecording()
+        }
 
         function onVoiceRecordingStateChanged(recording) {
             messageComposer.voiceRecording = recording
