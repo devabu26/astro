@@ -1194,8 +1194,7 @@ Item {
                                 MouseArea {
                                     anchors.fill: parent
                                     enabled: root.audioIsActive &&
-                                             root.audioController.audioDuration > 0 &&
-                                             !root.audioController.audioUsesSoundEffect
+                                             root.audioController.audioDuration > 0
                                     onPressed: root.audioController.seekAudio(
                                         root.audioEventId, mouse.x / width)
                                     onPositionChanged: {
