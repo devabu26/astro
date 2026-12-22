@@ -290,10 +290,10 @@ set_target_properties(AstroBackend PROPERTIES
     BUILD_RPATH "${ASTRO_ORT_ROOT}/lib"
     INSTALL_RPATH "$ORIGIN"
 )
-install(FILES "${ASTRO_ORT_LIBRARY}"
-    DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
-# The ELF SONAME is libonnxruntime.so.1; ship that loader name as well as
-# the versioned payload so DT_NEEDED resolves on Ubuntu Touch.
+# The ELF SONAME is libonnxruntime.so.1, which is the name recorded
+# in AstroBackend's DT_NEEDED entry. Install the payload once under that
+# loader name; installing both the versioned filename and SONAME would put
+# two full copies of the same large shared library in every Click package.
 install(FILES "${ASTRO_ORT_LIBRARY}"
     DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
     RENAME "libonnxruntime.so.1")
