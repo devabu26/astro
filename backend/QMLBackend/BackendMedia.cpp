@@ -338,7 +338,7 @@ void Backend::startWavPlaybackOutput(bool resumeAfterStart)
         m_wavPlaybackOutput = nullptr;
     }
 
-    const QAudioFormat format = m_voiceAudioFormat;
+    const QAudioFormat format = m_wavPlaybackFormat;
     const QAudioDeviceInfo device = QAudioDeviceInfo::defaultOutputDevice();
     if (device.isNull() || !device.isFormatSupported(format)) {
         emit wavPlaybackFailed(
@@ -469,7 +469,7 @@ bool Backend::startWavPlayback(const QString &fileUrl)
     m_wavPlaybackDataBytes = dataBytes;
     m_wavPlaybackBytesPerSecond = byteRate;
     m_wavPlaybackBasePositionMs = 0;
-    m_voiceAudioFormat = format;
+    m_wavPlaybackFormat = format;
     startWavPlaybackOutput(false);
     return m_wavPlaybackOutput != nullptr;
 }
