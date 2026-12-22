@@ -31,6 +31,24 @@
 #include <QMetaObject>
 #include <functional>
 
+namespace {
+class GifClassificationRunnable final : public QRunnable
+{
+public:
+    explicit GifClassificationRunnable(std::function<void()> task)
+        : m_task(std::move(task)) {}
+
+    void run() override
+    {
+        if (m_task)
+            m_task();
+    }
+
+private:
+    std::function<void()> m_task;
+};
+} // namespace
+
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -493,7 +511,7 @@ void Backend::classifyGifFile(
     ++m_pendingGifClassifications;
     const QString path = url.toLocalFile();
     const QPointer<Backend> guard(this);
-    m_gifClassifierPool->start(QRunnable::create(
+    m_gifClassifierPool->start(new GifClassificationRunnable(
         [guard, requestKey, path]() {
             const GifNsfwResult result = GifNsfwClassifier::classify(path);
             if (!guard)
