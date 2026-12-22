@@ -40,8 +40,13 @@ during the build and its SHA-256 is verified before packaging.
 
 The model weights are redistributed unmodified. Astro's build fails if the
 download fails or the checksum differs; users do not need network access to
-obtain the model after installing the application. The ONNX Runtime library
-and inference integration are tracked separately from this model asset.
+obtain the model after installing the application. Astro bundles the ONNX Runtime 1.32.0 CPU shared library for Linux AArch64
+(Ubuntu Touch) and x86-64 (desktop). The exact upstream release archives are
+pinned by SHA-256 in CMakeLists.txt and verified before extraction. The runtime
+is installed beside AstroBackend and loaded through the plugin's relative
+runtime search path. Microsoft's complete upstream third-party notices are
+shipped in `assets/licenses/onnxruntime-ThirdPartyNotices.txt`; the runtime's
+MIT licence is included in `assets/licenses/onnxruntime-LICENSE.txt`.
 
 ## Bundled fonts
 
