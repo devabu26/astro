@@ -79,10 +79,7 @@ The complete licence texts are also shipped with Astro under the corresponding
 `assets/` directories. The Rust software dependency inventory is generated
 from the locked dependency graph by running
 `python3 scripts/generate-third-party-software.py`; review its output and resolve
-unknown licence declarations before release. The native Qt, GLib, Mir and
-Ubuntu Touch framework dependencies are supplied by the build/runtime platform
-and must be checked against the exact target image or distribution package
-metadata. They are not relicensed or bundled as independent Astro assets. The local MP4/GIFV frame decoder also links against the platform-provided FFmpeg libraries (libavformat, libavcodec, libavutil and libswscale); these are not bundled by Astro. Their exact build configuration, enabled codecs and licence metadata are determined by the target distribution packages. The decoder uses FFmpeg only to read downloaded media locally and extract bounded representative frames; no media is sent to an external classification service.
+unknown licence declarations before release. The native Qt, Qt Multimedia, GLib, Mir and Ubuntu Touch framework dependencies are supplied by the build/runtime platform and must be checked against the exact target image or distribution package metadata. They are not relicensed or bundled as independent Astro assets. MP4/GIFV frame sampling uses Qt Multimedia's QMediaPlayer and QVideoProbe APIs with the platform-provided multimedia backend; Astro does not bundle or link an FFmpeg decoder. The sampler reads downloaded media locally and extracts a bounded set of representative frames; no media is sent to an external classification service.
 
 ## Updating these notices
 
