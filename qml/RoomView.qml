@@ -856,7 +856,7 @@ Item {
         }
         if (row.msgtype === "m.video" && (row.mediaThumbnailSourceJson || row.mediaSourceJson)) {
             try {
-                var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson)
+                var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson || row.mediaSourceJson)
                 roomMedia.requestMessageThumbnail(row.eventId, thumbnailSource, row.mediaThumbnailWidth || 480, row.mediaThumbnailHeight || 270)
             } catch (thumbnailError) { }
         }
@@ -2497,7 +2497,7 @@ Item {
                     if ((message.msgtype || "m.text") === "m.video" && (message.media_thumbnail_source || message.media_source)) {
                         roomMedia.requestMessageThumbnail(
                             message.event_id || "",
-                            message.media_thumbnail_source,
+                            message.media_thumbnail_source || message.media_source,
                             message.media_thumbnail_width || 480,
                             message.media_thumbnail_height || 270
                         )
