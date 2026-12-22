@@ -6,13 +6,17 @@ Item {
     property string avatarUrl: ""
     property string roomName: ""
     property string roomId: ""
+    property string roomKind: "room"
+    property var childRooms: []
     property var backend
     property var themeManager
     property bool showingMembers: false
+    property bool showingChildren: false
     property var membersModel: []
     property bool membersLoading: false
     property string membersError: ""
     signal backRequested()
+    signal childRoomInformationRequested(string roomId)
 
     readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property real textScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
@@ -111,6 +115,8 @@ Item {
                         onClicked: {
                             if (root.showingMembers)
                                 root.showingMembers = false
+                            else if (root.showingChildren)
+                                root.showingChildren = false
                             else
                                 root.backRequested()
                         }
@@ -119,7 +125,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.showingMembers ? "Members" : "Room information"
+                    text: root.showingMembers ? "Members" : root.showingChildren ? "Child rooms" : "Room information"
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2.5 * root.textScale)
@@ -137,7 +143,7 @@ Item {
                 anchors.centerIn: parent
                 width: Math.min(parent.width - units.gu(6), units.gu(36))
                 spacing: units.gu(2)
-                visible: !root.showingMembers
+                visible: !root.showingMembers && !root.showingChildren
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -224,6 +230,54 @@ Item {
                     }
                 }
 
+                Text {
+                    width: parent.width
+                    text: root.roomKind === "space" ? "SPACE" : "ROOM"
+                    horizontalAlignment: Text.AlignHCenter
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.4 * root.textScale)
+                    font.bold: true
+                }
+
+                Rectangle {
+                    visible: root.roomKind === "space"
+                    width: parent.width
+                    height: units.gu(6)
+                    radius: units.gu(1)
+                    color: root.surface
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(2)
+                        anchors.rightMargin: units.gu(2)
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Child rooms"
+                            color: root.primaryText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(2 * root.textScale)
+                        }
+                        Item { width: 1; height: 1 }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: String(root.childRooms.length)
+                            color: root.secondaryText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(1.7 * root.textScale)
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "›"
+                            color: root.secondaryText
+                            font.pixelSize: units.gu(3)
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.showingChildren = true
+                    }
+                }
+
                 Rectangle {
                     width: parent.width
                     height: units.gu(6)
@@ -252,6 +306,89 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: root.openMembers()
+                    }
+                }
+            }
+
+            Column {
+                anchors.fill: parent
+                visible: root.showingChildren
+                spacing: units.gu(0.5)
+
+                Text {
+                    visible: root.childRooms.length === 0
+                    width: parent.width
+                    topPadding: units.gu(3)
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "No child rooms found"
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(2 * root.textScale)
+                }
+
+                ListView {
+                    width: parent.width
+                    height: parent.height
+                    clip: true
+                    model: root.childRooms
+                    spacing: units.gu(0.5)
+                    delegate: Rectangle {
+                        width: parent.width
+                        height: units.gu(7)
+                        color: childMouse.pressed
+                            ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                            : "transparent"
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: units.gu(2)
+                            anchors.rightMargin: units.gu(2)
+                            spacing: units.gu(1.5)
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: units.gu(5)
+                                height: width
+                                radius: width / 2
+                                color: root.surface
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: (modelData.name || "#").charAt(0).toUpperCase()
+                                    color: root.primaryText
+                                    font.family: root.fontFamily
+                                    font.bold: true
+                                }
+                                Image {
+                                    anchors.fill: parent
+                                    source: modelData.avatarUrl || ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    visible: status === Image.Ready
+                                }
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - units.gu(8)
+                                Text {
+                                    width: parent.width
+                                    text: modelData.name || modelData.roomId
+                                    color: root.primaryText
+                                    font.family: root.fontFamily
+                                    font.pixelSize: units.gu(1.9 * root.textScale)
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    width: parent.width
+                                    text: modelData.kind === "space" ? "Space" : "Room"
+                                    color: root.secondaryText
+                                    font.family: root.fontFamily
+                                    font.pixelSize: units.gu(1.4 * root.textScale)
+                                }
+                            }
+                        }
+                        MouseArea {
+                            id: childMouse
+                            anchors.fill: parent
+                            onClicked: root.childRoomInformationRequested(modelData.roomId)
+                        }
                     }
                 }
             }
