@@ -167,15 +167,22 @@ Item {
     function openSearchResult(entry) {
         settingsSearchText = ""
         settingsSearchResults = []
+        settingsSearchManager.clearHighlights()
         pendingSearchSettingId = entry.id
-        selectCategory(entry.category)
+        selectCategory(entry.category, true)
 
         // Existing pages reveal immediately; lazy pages reveal when their
         // target registers with SettingsSearchManager.
         Qt.callLater(root.revealPendingSearchTarget)
     }
 
-    function selectCategory(name) {
+    function selectCategory(name, preservePendingSearch) {
+        // A pending target is only valid for the category selected by the
+        // search result. Manual navigation invalidates it so a delayed lazy
+        // registration cannot resurrect an old blue highlight.
+        if (preservePendingSearch !== true)
+            pendingSearchSettingId = ""
+        settingsSearchManager.clearHighlights()
         if (selectedCategory !== name)
             selectedCategory = name
     }
