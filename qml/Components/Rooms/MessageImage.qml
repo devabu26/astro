@@ -10,6 +10,7 @@ Item {
 
     // Real-valued dimensions
     property real cornerRadius: units.gu(1.5)
+    property color outlineColor: "#40515D"
     property real imageHeightLimit: units.gu(32)
 
     // String state
@@ -110,4 +111,15 @@ Item {
                     }
                 }
             }
+
+    // A restrained edge keeps transparent/bright image and GIF content
+    // distinct from the chat background without adding another card surface.
+    Rectangle {
+        anchors.fill: parent
+        radius: root.cornerRadius
+        color: "transparent"
+        border.width: 1
+        border.color: root.outlineColor
+        z: 2
+    }
 }
