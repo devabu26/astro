@@ -182,7 +182,14 @@ void Backend::startVoiceRecording()
 
     const QStringList codecs = m_voiceRecorder->supportedAudioCodecs();
     const QStringList containers = m_voiceRecorder->supportedContainers();
-    if (!codecs.contains(QStringLiteral("audio/pcm")) ||
+    QString pcmCodec;
+    for (const QString &codec : codecs) {
+        if (codec.compare(QStringLiteral("audio/pcm"), Qt::CaseInsensitive) == 0) {
+            pcmCodec = codec;
+            break;
+        }
+    }
+    if (pcmCodec.isEmpty() ||
         !containers.contains(QStringLiteral("wav"), Qt::CaseInsensitive)) {
         emit voiceRecordingFailed(
             QStringLiteral("This device does not provide the PCM/WAV recording format")
@@ -191,7 +198,7 @@ void Backend::startVoiceRecording()
     }
 
     QAudioEncoderSettings settings;
-    settings.setCodec(QStringLiteral("audio/pcm"));
+    settings.setCodec(pcmCodec);
     settings.setSampleRate(48000);
     settings.setChannelCount(1);
     settings.setBitRate(96000);
