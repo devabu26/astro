@@ -8,6 +8,10 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
+#include <QFile>
+
+#include <cmath>
+#include <string>
 #include <QStandardPaths>
 #include <QVector>
 
@@ -59,8 +63,9 @@ struct Runtime
                 return;
             }
 
+            const QByteArray encodedModelPath = QFile::encodeName(modelPath);
             session.reset(new Ort::Session(
-                env, modelPath.toStdWString().c_str(), options));
+                env, encodedModelPath.constData(), options));
             Ort::AllocatorWithDefaultOptions allocator;
             auto input = session->GetInputNameAllocated(0, allocator);
             auto output = session->GetOutputNameAllocated(0, allocator);
