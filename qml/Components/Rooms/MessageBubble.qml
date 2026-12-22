@@ -1113,12 +1113,16 @@ Item {
                     visible: root.isFile
                     // Attachment cards belong to the chat palette, not the
                     // intentionally dark full-screen media-player palette.
-                    color: root.themeManager
-                        ? root.themeManager.values["chat.message_received"]
-                        : "#FFFFFF"
+                    color: root.isAudio
+                        ? (root.themeManager
+                           ? root.themeManager.values["media.background"] : "#17131D")
+                        : (root.themeManager
+                           ? root.themeManager.values["chat.message_received"] : "#FFFFFF")
                     border.width: units.gu(0.15)
                     border.color: root.themeManager
-                        ? root.themeManager.values["components.border"]
+                        ? (root.isAudio
+                           ? root.themeManager.values["media.accent_secondary"]
+                           : root.themeManager.values["components.border"])
                         : "#40515D"
 
                     Row {
@@ -1131,7 +1135,9 @@ Item {
                             height: width
                             radius: Math.max(units.gu(0.8), root.mediaCornerRadius * 0.65)
                             color: root.themeManager
-                                ? root.themeManager.values["background.surface_raised"]
+                                ? (root.isAudio
+                                   ? root.themeManager.values["media.control_background"]
+                                   : root.themeManager.values["background.surface_raised"])
                                 : "#EEF1F4"
                             anchors.verticalCenter: parent.verticalCenter
 
@@ -1190,7 +1196,7 @@ Item {
                                 width: parent.width
                                 text: root.fileName || root.body || "Attachment"
                                 color: root.themeManager
-                                    ? root.themeManager.values["chat.message_received_text"] : "#202020"
+                                    ? root.themeManager.values["text.primary"] : "#202020"
                                 font.family: root.themeFontFamily
                                 font.pixelSize: units.gu(1.65 * root.themeTextScale)
                                 font.bold: true
@@ -1210,7 +1216,7 @@ Item {
                                       (root.formattedFileSize() !== ""
                                           ? " · " + root.formattedFileSize() : "")
                                 color: root.themeManager
-                                    ? root.themeManager.values["chat.message_received_text"] : "#606060"
+                                    ? root.themeManager.values["text.secondary"] : "#606060"
                                 font.family: root.themeFontFamily
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                 elide: Text.ElideRight
