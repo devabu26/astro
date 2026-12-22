@@ -1316,6 +1316,14 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    connect(
+        this,
+        &Backend::requestFetchMessagePdf,
+        m_storageWorker,
+        &StorageWorker::fetchMessagePdf,
+        Qt::QueuedConnection
+    );
+
     // =========================================================
     // Storage worker response connections
     // =========================================================
@@ -1826,6 +1834,15 @@ Backend::Backend(QObject *parent)
             emit messageVideoFailed(requestKey, error);
         }
     );
+
+    connect(m_storageWorker, &StorageWorker::messagePdfRetrieved,
+            this, [this](const QString &key, const QString &url) {
+        emit messagePdfRetrieved(key, url);
+    });
+    connect(m_storageWorker, &StorageWorker::messagePdfFailed,
+            this, [this](const QString &key, const QString &error) {
+        emit messagePdfFailed(key, error);
+    });
 
     // ---------------------------------------------------------
     // Start the worker thread after all connections exist.
