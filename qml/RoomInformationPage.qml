@@ -36,6 +36,20 @@ Item {
 
     Connections {
         target: root.backend
+        function onSenderAvatarRetrieved(requestKey, dataUrl) {
+            var prefix = root.roomId + "|"
+            if (requestKey.indexOf(prefix) !== 0)
+                return
+            var userId = requestKey.substring(prefix.length)
+            var updated = root.membersModel.slice(0)
+            for (var i = 0; i < updated.length; ++i) {
+                if (updated[i].user_id === userId) {
+                    updated[i].avatar_data_url = dataUrl
+                    root.membersModel = updated
+                    break
+                }
+            }
+        }
         function onMatrixRoomMembersRetrieved(roomId, json, error) {
             if (roomId !== root.roomId || !root.showingMembers)
                 return
@@ -46,7 +60,14 @@ Item {
             }
             try {
                 var result = JSON.parse(json)
-                root.membersModel = result.members || []
+                var members = result.members || []
+                for (var i = 0; i < members.length; ++i) {
+                    members[i].avatar_data_url = ""
+                    if (members[i].avatar_url && root.backend)
+                        root.backend.requestSenderAvatar(root.roomId + "|" + members[i].user_id,
+                                                         members[i].avatar_url)
+                }
+                root.membersModel = members
             } catch (e) {
                 root.membersError = "Could not read the room member list"
             }
@@ -258,6 +279,14 @@ Item {
                                     font.family: root.fontFamily
                                     font.bold: true
                                     font.pixelSize: units.gu(2.2)
+                                    visible: !modelData.avatar_data_url
+                                }
+                                Image {
+                                    anchors.fill: parent
+                                    source: modelData.avatar_data_url || ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    visible: !!modelData.avatar_data_url
                                 }
                             }
                             Column {
