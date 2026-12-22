@@ -21,6 +21,28 @@ are retained in the accompanying licence file. The synonym data has been
 filtered and transformed for Astro; no endorsement by the upstream projects
 is implied.
 
+## NSFW image-classification model
+
+Astro bundles the Yahoo OpenNSFW ResNet-50 model in ONNX format for local
+image classification. The model is downloaded from the immutable
+[opennsfw-onnx model-v1 release](https://github.com/gawryco/opennsfw-onnx/releases/tag/model-v1)
+during the build and its SHA-256 is verified before packaging.
+
+- File: `assets/models/open-nsfw.onnx`
+- Upstream: [Yahoo open_nsfw](https://github.com/yahoo/open_nsfw), distributed
+  in ONNX form by [gawryco/opennsfw-onnx](https://github.com/gawryco/opennsfw-onnx)
+- Model copyright: Copyright (c) 2016 Yahoo Inc.
+- Licence: BSD 2-Clause; complete notice:
+  [assets/licenses/open_nsfw-BSD-2-Clause.txt](assets/licenses/open_nsfw-BSD-2-Clause.txt)
+- SHA-256:
+  `864bb37bf8863564b87eb330ab8c785a79a773f4e7c43cb96db52ed8611305fa`
+- Size: 23,590,724 bytes (approximately 22.5 MiB)
+
+The model weights are redistributed unmodified. Astro's build fails if the
+download fails or the checksum differs; users do not need network access to
+obtain the model after installing the application. The ONNX Runtime library
+and inference integration are tracked separately from this model asset.
+
 ## Bundled fonts
 
 Each font remains separately licensed. Its complete licence text is included
