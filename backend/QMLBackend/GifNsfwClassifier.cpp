@@ -17,8 +17,6 @@
 #include <QVector>
 
 #include <algorithm>
-#include <array>
-#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -188,7 +186,7 @@ GifNsfwResult GifNsfwClassifier::classify(const QString &filePath)
     if (isMp4) {
         // Temporary: MP4/GIFV frame sampling is disabled while we remove the
         // FFmpeg dependency and evaluate a Qt Multimedia replacement. Treat
-        // these files as unclassified rather than blocking GIF downloads.
+        // these files as accepted without an NSFW score for now.
         result.status = GifNsfwResult::Safe;
         return result;
     }
@@ -196,7 +194,7 @@ GifNsfwResult GifNsfwClassifier::classify(const QString &filePath)
     QImageReader reader(filePath);
     reader.setDecideFormatFromContent(true);
     if (reader.format().toLower() != "gif") {
-        result.error = QStringLiteral("The downloaded file is not a supported GIF or MP4");
+        result.error = QStringLiteral("The downloaded file is not a supported GIF");
         return result;
     }
 
