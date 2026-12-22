@@ -8,6 +8,12 @@
 #include <QFileInfo>
 #include <QImage>
 #include <QImageReader>
+#include <QMediaContent>
+#include <QMediaPlayer>
+#include <QVideoProbe>
+#include <QVideoFrame>
+#include <QEventLoop>
+#include <QTimer>
 #include <QFile>
 
 #include <cmath>
@@ -17,6 +23,7 @@
 #include <QVector>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <vector>
 
@@ -168,6 +175,124 @@ bool scoreImage(const QImage &source, float *score, QString *error)
 }
 
 
+bool sampleVideoFrames(const QString &filePath, QVector<QImage> *frames,
+                       QString *error)
+{
+    if (!frames || !error)
+        return false;
+
+    QMediaPlayer player;
+    QVideoProbe probe;
+    if (!probe.setSource(&player)) {
+        *error = QStringLiteral("Qt Multimedia could not attach a video frame probe");
+        return false;
+    }
+
+    QString playbackError;
+    QEventLoop loadLoop;
+    QTimer loadTimer;
+    loadTimer.setSingleShot(true);
+
+    QObject::connect(&player, &QMediaPlayer::mediaStatusChanged,
+                     &loadLoop, [&loadLoop](QMediaPlayer::MediaStatus status) {
+        if (status == QMediaPlayer::LoadedMedia ||
+            status == QMediaPlayer::InvalidMedia ||
+            status == QMediaPlayer::NoMedia) {
+            loadLoop.quit();
+        }
+    });
+    QObject::connect(&player,
+                     QOverload<QMediaPlayer::Error>::of(&QMediaPlayer::error),
+                     &loadLoop, [&player, &playbackError, &loadLoop](QMediaPlayer::Error) {
+        playbackError = player.errorString();
+        loadLoop.quit();
+    });
+    QObject::connect(&loadTimer, &QTimer::timeout,
+                     &loadLoop, &QEventLoop::quit);
+
+    player.setMuted(true);
+    player.setVolume(0);
+    player.setMedia(QMediaContent(QUrl::fromLocalFile(filePath)));
+    loadTimer.start(10000);
+    if (player.mediaStatus() != QMediaPlayer::LoadedMedia &&
+        player.mediaStatus() != QMediaPlayer::InvalidMedia) {
+        loadLoop.exec();
+    }
+    loadTimer.stop();
+
+    if (player.mediaStatus() != QMediaPlayer::LoadedMedia) {
+        *error = playbackError.isEmpty()
+            ? QStringLiteral("Qt Multimedia could not load this video")
+            : playbackError;
+        player.stop();
+        return false;
+    }
+
+    const qint64 duration = player.duration();
+    if (duration <= 0) {
+        *error = QStringLiteral("Qt Multimedia did not report a valid video duration");
+        player.stop();
+        return false;
+    }
+
+    const int sampleCount = std::min(kMaximumFrames, 8);
+    frames->clear();
+    frames->reserve(sampleCount);
+
+    for (int sample = 0; sample < sampleCount; ++sample) {
+        const qint64 targetMs = qMin(
+            duration - 1,
+            qMax<qint64>(0, ((qint64(sample) * 2 + 1) * duration) /
+                              (qint64(sampleCount) * 2)));
+
+        QImage captured;
+        QEventLoop frameLoop;
+        QTimer frameTimer;
+        frameTimer.setSingleShot(true);
+
+        const QMetaObject::Connection frameConnection = QObject::connect(
+            &probe, &QVideoProbe::videoFrameProbed,
+            &frameLoop, [&captured, &frameLoop, targetMs](const QVideoFrame &frame) {
+                if (!frame.isValid())
+                    return;
+                const qint64 timestamp = frame.startTime();
+                if (timestamp >= 0 && timestamp + 500000 < targetMs * 1000)
+                    return;
+                const QImage image = frame.image().isNull()
+                    ? frameToImage(frame) : frame.image();
+                if (image.isNull())
+                    return;
+                captured = image;
+                frameLoop.quit();
+            });
+
+        QObject::connect(&frameTimer, &QTimer::timeout,
+                         &frameLoop, &QEventLoop::quit);
+        player.setPosition(targetMs);
+        player.play();
+        frameTimer.start(3000);
+        frameLoop.exec();
+        frameTimer.stop();
+        QObject::disconnect(frameConnection);
+        player.pause();
+
+        if (captured.isNull()) {
+            *error = QStringLiteral("Qt Multimedia did not provide a frame at a sampled position");
+            player.stop();
+            return false;
+        }
+        frames->append(captured);
+    }
+
+    player.stop();
+    if (frames->isEmpty()) {
+        *error = QStringLiteral("Qt Multimedia did not decode any video frames");
+        return false;
+    }
+    return true;
+}
+
+
 } // namespace
 
 GifNsfwResult GifNsfwClassifier::classify(const QString &filePath)
@@ -184,10 +309,20 @@ GifNsfwResult GifNsfwClassifier::classify(const QString &filePath)
     const bool isMp4 = signature.size() >= 12 &&
                        signature.mid(4, 4) == QByteArray("ftyp", 4);
     if (isMp4) {
-        // Temporary: MP4/GIFV frame sampling is disabled while we remove the
-        // FFmpeg dependency and evaluate a Qt Multimedia replacement. Treat
-        // these files as accepted without an NSFW score for now.
-        result.status = GifNsfwResult::Safe;
+        QVector<QImage> frames;
+        if (!sampleVideoFrames(filePath, &frames, &result.error))
+            return result;
+
+        float maximumScore = 0.0f;
+        for (const QImage &frame : frames) {
+            float score = 0.0f;
+            if (!scoreImage(frame, &score, &result.error))
+                return result;
+            maximumScore = std::max(maximumScore, score);
+        }
+        result.score = maximumScore;
+        result.status = maximumScore >= kUnsafeThreshold
+            ? GifNsfwResult::Unsafe : GifNsfwResult::Safe;
         return result;
     }
 
