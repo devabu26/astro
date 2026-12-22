@@ -392,6 +392,7 @@ bool Backend::setRoomSendReadReceipts(const QString &roomId, bool enabled)
 
 Backend::~Backend()
 {
+    stopWavPlayback();
     cancelVoiceRecording();
 
     // Finish classifier jobs before QObject members and queued callbacks are
