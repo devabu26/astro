@@ -19,6 +19,8 @@ Item {
     readonly property real audioProgress: root.audioIsActive &&
         root.audioController.audioDuration > 0
             ? root.audioController.audioPosition / root.audioController.audioDuration : 0
+    readonly property var audioWaveformLevels: root.audioController
+        ? root.audioController.audioWaveformFor(root.audioEventId) : []
     property bool actionTrayVisible: false
     property bool collapsed: false
     readonly property bool desktopBuild:
@@ -74,6 +76,16 @@ Item {
     property string formattedBody: ""
     property string imageUrl: ""
     property string mediaSourceJson: ""
+
+    Component.onCompleted: root.requestOwnAudioWaveform()
+    onMediaSourceJsonChanged: root.requestOwnAudioWaveform()
+    onIsAudioChanged: root.requestOwnAudioWaveform()
+
+    function requestOwnAudioWaveform() {
+        if (root.isAudio && root.audioController && root.mediaSourceJson)
+            root.audioController.requestMessageAudioWaveform(
+                root.audioEventId, root.mediaSourceJson, root.fileMimeType)
+    }
     property string msgtype: "m.text"
     property string reactionsJson: "[]"
     property string readReceiptsJson: "[]"
@@ -1170,10 +1182,9 @@ Item {
                                 Repeater {
                                     model: 40
                                     delegate: Rectangle {
-                                        property real level: root.audioController &&
-                                            root.audioController.audioWaveformLevels &&
-                                            root.audioController.audioWaveformLevels.length > index
-                                                ? Number(root.audioController.audioWaveformLevels[index])
+                                        property real level: root.audioWaveformLevels &&
+                                            root.audioWaveformLevels.length > index
+                                                ? Number(root.audioWaveformLevels[index])
                                                 : 0.08
                                         width: Math.max(units.gu(0.12),
                                             (audioWaveform.width / 40) * 0.48)
