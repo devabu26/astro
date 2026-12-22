@@ -10,6 +10,7 @@ Rectangle {
     // Boolean state
     property bool attachmentBusy: false
     property bool attachmentMenuVisible: false
+    property bool formattingVisible: false
     readonly property bool desktopBuild: BuildInfo.isDesktop
     property bool gifSupportEnabled: true
     readonly property bool inlineActionsAvailable:
@@ -68,6 +69,25 @@ Rectangle {
     signal voiceStopRequested()
     signal voiceDiscardRequested()
     signal voiceSendRequested(string fileUrl, int durationMs)
+
+    function applyFormatting(marker) {
+        if (root.sending || root.attachmentBusy || root.voiceRecording ||
+                root.voiceRecordingFileUrl !== "")
+            return
+        var start = Math.min(messageInput.selectionStart, messageInput.selectionEnd)
+        var end = Math.max(messageInput.selectionStart, messageInput.selectionEnd)
+        var selected = start !== end
+        var value = selected ? messageInput.text.substring(start, end) : ""
+        var replacement = marker + value + marker
+        messageInput.forceActiveFocus()
+        messageInput.remove(start, end)
+        messageInput.insert(start, replacement)
+        messageInput.cursorPosition = selected
+                ? start + replacement.length : start + marker.length
+        Qt.inputMethod.show()
+        root.formattingVisible = true
+        root.pasteVisible = false
+    }
 
     function updateSelectionClipboardActions() {
         // Selection changes must not open the editing menu. It is shown only
@@ -822,6 +842,60 @@ Rectangle {
                     root.pasteVisible = false
                     root.attachmentMenuVisible = false
                     root.attachRequested("")
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: formattingToolbar
+        visible: root.formattingVisible
+        z: 150
+        anchors.left: inputFrame.left
+        anchors.right: inputFrame.right
+        anchors.bottom: inputFrame.top
+        anchors.bottomMargin: units.gu(0.5)
+        height: units.gu(5)
+        radius: units.gu(1.2)
+        color: root.themeManager
+            ? root.themeManager.values["chat.control_background"] : "#354B5B"
+        border.color: root.themeManager
+            ? root.themeManager.values["chat.control_border"] : "#587184"
+
+        Row {
+            anchors.fill: parent
+            anchors.margins: units.gu(0.35)
+            spacing: units.gu(0.25)
+            Repeater {
+                model: [
+                    { label: "B", marker: "**", bold: true, italic: false },
+                    { label: "I", marker: "*", bold: false, italic: true },
+                    { label: "S", marker: "~~", bold: false, italic: false },
+                    { label: "</>", marker: "`", bold: false, italic: false }
+                ]
+                delegate: Rectangle {
+                    width: (parent.width - units.gu(1)) / 4
+                    height: parent.height
+                    radius: units.gu(0.8)
+                    color: formatMouse.pressed
+                        ? (root.themeManager
+                            ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                        : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: root.themeManager
+                            ? root.themeManager.values["text.primary"] : "white"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                        font.bold: modelData.bold
+                        font.italic: modelData.italic
+                    }
+                    MouseArea {
+                        id: formatMouse
+                        anchors.fill: parent
+                        onClicked: root.applyFormatting(modelData.marker)
+                    }
                 }
             }
         }
