@@ -4238,7 +4238,11 @@ Item {
                                             isSticker: model.msgtype === "m.sticker"
 
                                             isVideo: model.msgtype === "m.video"
-                                            isFile: model.msgtype === "m.file"
+                                            isFile: model.msgtype === "m.file" || model.msgtype === "m.audio"
+                                            isAudio: model.msgtype === "m.audio" ||
+                                                String(model.mediaMimetype || "").toLowerCase().indexOf("audio/") === 0
+                                            audioController: roomMedia
+                                            audioEventId: model.eventId
                                             fileName: model.mediaFileName || model.body || "Attachment"
                                             fileMimeType: model.mediaMimetype || ""
                                             mediaSourceJson: model.mediaSourceJson || ""
@@ -4290,6 +4294,16 @@ Item {
                                                     model.mediaMimetype,
                                                     model.body
                                                 )
+                                            }
+                                            onAudioPlaybackRequested: {
+                                                messageComposer.dismissKeyboard()
+                                                try {
+                                                    var audioSource = mediaSourceJson
+                                                        ? JSON.parse(mediaSourceJson) : null
+                                                    roomMedia.toggleAudio(eventId, audioSource, mimeType)
+                                                } catch (audioError) {
+                                                    console.log("ASTRO: Invalid audio media source:", audioError)
+                                                }
                                             }
                                             onFileClicked: {
                                                 messageComposer.dismissKeyboard()
