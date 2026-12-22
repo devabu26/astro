@@ -22,6 +22,7 @@
 #include <QAudioRecorder>
 #include <QAudioEncoderSettings>
 #include <QMediaRecorder>
+#include <QMultimedia>
 #include <QImage>
 #include <QBuffer>
 #include <QByteArray>
@@ -166,6 +167,13 @@ void Backend::startVoiceRecording()
         );
         return;
     }
+
+    // Remove stale plaintext recordings left by an interrupted app session.
+    QDir staleRecordings(recordingDirectory);
+    const QStringList staleFiles =
+        staleRecordings.entryList(QDir::Files | QDir::NoDotAndDotDot);
+    for (const QString &staleFile : staleFiles)
+        staleRecordings.remove(staleFile);
 
     const QString path = QDir(recordingDirectory).filePath(
         QUuid::createUuid().toString(QUuid::WithoutBraces) +
