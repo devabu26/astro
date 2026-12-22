@@ -1081,10 +1081,49 @@ Item {
                                 : "#304653"
                             anchors.verticalCenter: parent.verticalCenter
 
+                            Canvas {
+                                id: audioPlayGlyph
+                                anchors.centerIn: parent
+                                width: units.gu(2.7)
+                                height: units.gu(2.7)
+                                visible: root.isAudio && !root.audioIsLoading
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.clearRect(0, 0, width, height)
+                                    ctx.fillStyle = root.themeManager
+                                        ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                    if (root.audioIsPlaying) {
+                                        ctx.fillRect(width * 0.12, height * 0.12,
+                                                     width * 0.25, height * 0.76)
+                                        ctx.fillRect(width * 0.63, height * 0.12,
+                                                     width * 0.25, height * 0.76)
+                                    } else {
+                                        ctx.beginPath()
+                                        ctx.moveTo(width * 0.2, height * 0.08)
+                                        ctx.lineTo(width * 0.88, height * 0.5)
+                                        ctx.lineTo(width * 0.2, height * 0.92)
+                                        ctx.closePath()
+                                        ctx.fill()
+                                    }
+                                }
+                                Connections {
+                                    target: root
+                                    onAudioIsPlayingChanged: audioPlayGlyph.requestPaint()
+                                    onAudioIsLoadingChanged: audioPlayGlyph.requestPaint()
+                                }
+                            }
                             Text {
                                 anchors.centerIn: parent
-                                text: root.isAudio ? (root.audioIsLoading ? "…" : (root.audioIsPlaying ? "Ⅱ" : "▶")) : "📄"
+                                visible: !root.isAudio
+                                text: "📄"
                                 font.pixelSize: units.gu(3.2)
+                            }
+                            ActivityIndicator {
+                                anchors.centerIn: parent
+                                visible: root.isAudio && root.audioIsLoading
+                                running: visible
+                                width: units.gu(2.5)
+                                height: width
                             }
                         }
 
@@ -1122,27 +1161,47 @@ Item {
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                 elide: Text.ElideRight
                             }
-                            Rectangle {
+                            Item {
+                                id: audioWaveform
                                 visible: root.isAudio
                                 width: parent.width
-                                height: units.gu(0.45)
-                                radius: height / 2
-                                color: root.themeManager
-                                    ? root.themeManager.values["media.control_background"] : "#304653"
-                                Rectangle {
-                                    width: parent.width * Math.max(0, Math.min(1, root.audioProgress))
-                                    height: parent.height
-                                    radius: parent.radius
-                                    color: root.themeManager
-                                        ? root.themeManager.values["components.accent"] : "#5AA9E6"
+                                height: units.gu(3.8)
+
+                                Repeater {
+                                    model: 40
+                                    delegate: Rectangle {
+                                        property real level: 0.18 +
+                                            0.82 * Math.abs(Math.sin((index + 1) * 12.9898 +
+                                                root.audioEventId.length * 7.13) *
+                                                Math.cos((index + 3) * 4.141))
+                                        width: Math.max(units.gu(0.12),
+                                            (audioWaveform.width / 40) * 0.48)
+                                        height: Math.max(units.gu(0.35),
+                                            audioWaveform.height * level * 0.82)
+                                        x: index * audioWaveform.width / 40
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        radius: width / 2
+                                        color: (index / 40) <= root.audioProgress &&
+                                               root.audioIsActive
+                                            ? (root.themeManager
+                                                ? root.themeManager.values["components.accent"] : "#5AA9E6")
+                                            : (root.themeManager
+                                                ? root.themeManager.values["media.control_background"] : "#536675")
+                                    }
                                 }
+
                                 MouseArea {
                                     anchors.fill: parent
                                     enabled: root.audioIsActive &&
                                              root.audioController.audioDuration > 0 &&
                                              !root.audioController.audioUsesSoundEffect
-                                    onClicked: root.audioController.seekAudio(
+                                    onPressed: root.audioController.seekAudio(
                                         root.audioEventId, mouse.x / width)
+                                    onPositionChanged: {
+                                        if (pressed)
+                                            root.audioController.seekAudio(
+                                                root.audioEventId, mouse.x / width)
+                                    }
                                 }
                             }
 
