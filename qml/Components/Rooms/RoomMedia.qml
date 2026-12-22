@@ -301,7 +301,6 @@ Item {
         }
         root.pdfErrorMessage = ""
         root.viewedPdfPageImage = image
-        pdfReader.pageImageUrl = image
         pdfReader.currentPage = pageNumber
         pdfReader.renderedScale = scaleFactor
         root.pdfLoading = false
