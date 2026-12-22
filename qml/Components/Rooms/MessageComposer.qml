@@ -634,6 +634,19 @@ Rectangle {
             onSelectionEndChanged: root.updateSelectionClipboardActions()
             onPreeditTextChanged: root.updateTypingActivity()
 
+            // TapHandler uses a passive pointer grab, so a long press can
+            // expose editing actions without interfering with caret placement,
+            // text selection, or normal typing in the TextEdit.
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+                onLongPressed: {
+                    if (!root.sending && !root.attachmentBusy &&
+                            !root.voiceRecording &&
+                            root.voiceRecordingFileUrl === "")
+                        root.pasteVisible = true
+                }
+            }
+
             Keys.onPressed: {
                 if (root.mentionSuggestions.length > 0 &&
                         (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
@@ -999,13 +1012,14 @@ Rectangle {
 
             Repeater {
                 model: [
+                    { label: "Cut", action: "cut" },
                     { label: "Copy", action: "copy" },
                     { label: "Select All", action: "selectAll" },
                     { label: "Paste", action: "paste" }
                 ]
 
                 delegate: Rectangle {
-                    width: (parent.width - units.gu(1)) / 3
+                    width: (parent.width - units.gu(1.5)) / 4
                     height: parent.height
                     radius: units.gu(1)
                     color: toolbarMouse.pressed
@@ -1028,12 +1042,16 @@ Rectangle {
                         id: toolbarMouse
                         anchors.fill: parent
 
-                        enabled: modelData.action !== "copy" ||
+                        enabled: (modelData.action !== "copy" &&
+                                  modelData.action !== "cut") ||
                                  messageInput.selectionStart !==
                                  messageInput.selectionEnd
 
                         onClicked: {
-                            if (modelData.action === "copy") {
+                            if (modelData.action === "cut") {
+                                messageInput.cut()
+                                root.pasteVisible = false
+                            } else if (modelData.action === "copy") {
                                 messageInput.copy()
                                 root.pasteVisible = false
                             } else if (modelData.action === "selectAll") {
