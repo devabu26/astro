@@ -12,6 +12,7 @@
 #include <QMediaPlayer>
 #include <QVideoProbe>
 #include <QVideoFrame>
+#include <QAbstractVideoBuffer>
 #include <QEventLoop>
 #include <QTimer>
 #include <QFile>
@@ -183,6 +184,11 @@ QImage videoFrameToImage(const QVideoFrame &source)
 
     const int width = frame.width();
     const int height = frame.height();
+    if (width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+        static_cast<qint64>(width) * height > 4 * 1024 * 1024) {
+        frame.unmap();
+        return QImage();
+    }
     const QVideoFrame::PixelFormat pixelFormat = frame.pixelFormat();
     const QImage::Format imageFormat =
         QVideoFrame::imageFormatFromPixelFormat(pixelFormat);
@@ -314,7 +320,7 @@ bool sampleVideoFrames(const QString &filePath, QVector<QImage> *frames,
         return false;
     }
 
-    const int sampleCount = std::min(kMaximumFrames, 8);
+    const int sampleCount = kMaximumFrames;
     frames->clear();
     frames->reserve(sampleCount);
 
