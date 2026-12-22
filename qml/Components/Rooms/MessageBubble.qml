@@ -1197,14 +1197,16 @@ Item {
                                         x: index * audioWaveform.width / 40
                                         anchors.verticalCenter: parent.verticalCenter
                                         radius: width / 2
-                                        // Use a hue contrast rather than a subtle
-                                        // brightness change: played audio is blue,
-                                        // while the remaining waveform stays neutral
-                                        // grey (including in the Gothic theme).
-                                        color: root.audioIsActive &&
+                                        // Each theme defines its own played and
+                                        // remaining waveform colours.
+                                        color: root.themeManager
+                                            ? (root.audioIsActive &&
                                                (index / 40) <= root.audioProgress
-                                            ? "#4A9EFF"
-                                            : "#747B86"
+                                                ? root.themeManager.values["media.audio_waveform_played"]
+                                                : root.themeManager.values["media.audio_waveform_unplayed"])
+                                            : (root.audioIsActive &&
+                                               (index / 40) <= root.audioProgress
+                                                ? "#4A9EFF" : "#747B86")
                                     }
                                 }
 
