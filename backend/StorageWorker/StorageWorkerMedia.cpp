@@ -995,12 +995,48 @@ void StorageWorker::fetchMessageVideo(
     }
 
     QMimeDatabase mimeDatabase;
+    const QString normalizedMimeType =
+        mimeType.section(QLatin1Char(';'), 0, 0).trimmed().toLower();
 
-    QString suffix =
-        mimeDatabase.mimeTypeForName(mimeType).preferredSuffix();
-
-    if (suffix.isEmpty() || suffix == QStringLiteral("bin")) {
-        suffix = QStringLiteral("mp4");
+    // Prefer conventional extensions for audio formats. Some MIME databases
+    // report audio/mpeg as .mpga, for example, while media backends commonly
+    // identify MP3 files through the .mp3 extension.
+    QString suffix;
+    if (normalizedMimeType == QStringLiteral("audio/mpeg") ||
+        normalizedMimeType == QStringLiteral("audio/mp3") ||
+        normalizedMimeType == QStringLiteral("audio/x-mpeg")) {
+        suffix = QStringLiteral("mp3");
+    } else if (normalizedMimeType == QStringLiteral("audio/mp4") ||
+               normalizedMimeType == QStringLiteral("audio/x-m4a")) {
+        suffix = QStringLiteral("m4a");
+    } else if (normalizedMimeType == QStringLiteral("audio/aac") ||
+               normalizedMimeType == QStringLiteral("audio/x-aac")) {
+        suffix = QStringLiteral("aac");
+    } else if (normalizedMimeType == QStringLiteral("audio/flac") ||
+               normalizedMimeType == QStringLiteral("audio/x-flac")) {
+        suffix = QStringLiteral("flac");
+    } else if (normalizedMimeType == QStringLiteral("audio/wav") ||
+               normalizedMimeType == QStringLiteral("audio/x-wav") ||
+               normalizedMimeType == QStringLiteral("audio/wave")) {
+        suffix = QStringLiteral("wav");
+    } else if (normalizedMimeType == QStringLiteral("audio/ogg") ||
+               normalizedMimeType == QStringLiteral("audio/opus") ||
+               normalizedMimeType == QStringLiteral("audio/vorbis")) {
+        suffix = QStringLiteral("ogg");
+    } else if (normalizedMimeType == QStringLiteral("audio/webm")) {
+        suffix = QStringLiteral("webm");
+    } else if (normalizedMimeType == QStringLiteral("audio/3gpp")) {
+        suffix = QStringLiteral("3gp");
+    } else if (normalizedMimeType.startsWith(QStringLiteral("audio/"))) {
+        suffix = mimeDatabase.mimeTypeForName(normalizedMimeType)
+                     .preferredSuffix();
+        if (suffix.isEmpty() || suffix == QStringLiteral("bin"))
+            suffix = QStringLiteral("audio");
+    } else {
+        suffix = mimeDatabase.mimeTypeForName(normalizedMimeType)
+                     .preferredSuffix();
+        if (suffix.isEmpty() || suffix == QStringLiteral("bin"))
+            suffix = QStringLiteral("mp4");
     }
 
     // The request key gives each cached media request a stable filename.
