@@ -13,9 +13,8 @@ struct GifNsfwResult
 class GifNsfwClassifier
 {
 public:
-    // Samples at most eight frames from animated GIFs and returns the highest
-    // unsafe probability. MP4/GIFV classification is temporarily bypassed
-    // while a Qt Multimedia frame-sampling implementation is evaluated.
+    // Samples at most eight frames from animated GIFs or MP4/GIFV videos and
+    // returns the highest unsafe probability using the bundled ONNX model.
     // The caller must run this on a worker thread.
     static GifNsfwResult classify(const QString &filePath);
 };
