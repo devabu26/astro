@@ -695,10 +695,15 @@ Rectangle {
                 // away from TextEdit. A normal tap therefore keeps native
                 // caret placement, focus and keyboard behaviour.
                 onTapped: {
-                    // TextEdit's native tap-to-focus path is unreliable on
-                    // Ubuntu Touch when the passive long-press handler is
-                    // installed. Explicitly request focus and show the IME.
+                    // Explicitly map the tap back to a TextEdit character
+                    // position. On Ubuntu Touch, the passive TapHandler can
+                    // receive the tap without the TextEdit updating its caret.
+                    var tappedPosition = messageInput.positionAt(
+                        point.position.x, point.position.y
+                    )
                     messageInput.forceActiveFocus()
+                    messageInput.cursorPosition = tappedPosition
+                    messageInput.deselect()
                     Qt.inputMethod.show()
                     if (root.pasteVisible)
                         root.pasteVisible = false
