@@ -2570,8 +2570,9 @@ Item {
                     return
                 }
 
-                var oldContentHeight = messageList.contentHeight
-                var oldContentY = messageList.contentY
+                // Capture a real visible message before prepending history.
+                // If no delegate is available, leave viewport positioning to
+                // ListView rather than estimating it from total content height.
                 var timelineAnchor = root.captureTimelineAnchor()
                 var scrollSerialAtAnchor = timelineAnchor
                     ? timelineAnchor.scrollSerial : root.userScrollSerial
@@ -2685,18 +2686,13 @@ Item {
                         if (root.userScrollSerial === scrollSerialAtAnchor &&
                                 !messageList.moving) {
                             if (scrollAnchorEventId !== "") {
-                                // Restore after ListView has reconciled the
-                                // inserted delegates; the deferred fallback
-                                // uses the settled content-height delta.
+                                // Restore only against the same visible event.
+                                // A total-height delta is not a safe substitute:
+                                // asynchronous media/text sizing can change rows
+                                // elsewhere and send the viewport to the wrong place.
                                 root.restoreTimelineAnchor(
                                     scrollAnchorEventId, scrollAnchorOffset,
-                                    scrollSerialAtAnchor, oldContentY, oldContentHeight
-                                )
-                            } else {
-                                var settledHeightDifference =
-                                    messageList.contentHeight - oldContentHeight
-                                messageList.contentY = Math.max(
-                                    0, oldContentY + settledHeightDifference
+                                    scrollSerialAtAnchor
                                 )
                             }
                         }
