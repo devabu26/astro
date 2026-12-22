@@ -588,7 +588,7 @@ void Backend::requestAudioWaveform(
         const int sampleRate = format.sampleRate();
 
         if (channels <= 0 || channels > 8 || sampleRate <= 0 ||
-            (sampleSize != 8 && sampleSize != 16 && sampleSize != 32) ||
+            (sampleSize != 8 && sampleSize != 16 && sampleSize != 24 && sampleSize != 32) ||
             (format.sampleType() != QAudioFormat::SignedInt &&
              format.sampleType() != QAudioFormat::UnSignedInt &&
              !(format.sampleType() == QAudioFormat::Float && sampleSize == 32))) {
@@ -635,6 +635,17 @@ void Backend::requestAudioWaveform(
                             : qFromBigEndian<quint16>(
                                   reinterpret_cast<const uchar *>(sample));
                         normalized = static_cast<qint16>(raw) / 32768.0;
+                    } else if (sampleSize == 24) {
+                        quint32 raw = format.byteOrder() == QAudioFormat::LittleEndian
+                            ? (static_cast<quint32>(static_cast<quint8>(sample[0])) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[1])) << 8) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[2])) << 16))
+                            : (static_cast<quint32>(static_cast<quint8>(sample[2])) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[1])) << 8) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[0])) << 16));
+                        if (raw & 0x00800000)
+                            raw |= 0xff000000;
+                        normalized = static_cast<qint32>(raw) / 8388608.0;
                     } else {
                         const quint32 raw = format.byteOrder() == QAudioFormat::LittleEndian
                             ? qFromLittleEndian<quint32>(
@@ -653,6 +664,16 @@ void Backend::requestAudioWaveform(
                             : qFromBigEndian<quint16>(
                                   reinterpret_cast<const uchar *>(sample));
                         normalized = (static_cast<qreal>(raw) - 32768.0) / 32768.0;
+                    } else if (sampleSize == 24) {
+                        const quint32 raw = format.byteOrder() == QAudioFormat::LittleEndian
+                            ? (static_cast<quint32>(static_cast<quint8>(sample[0])) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[1])) << 8) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[2])) << 16))
+                            : (static_cast<quint32>(static_cast<quint8>(sample[2])) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[1])) << 8) |
+                               (static_cast<quint32>(static_cast<quint8>(sample[0])) << 16));
+                        normalized = (static_cast<qreal>(raw) - 8388608.0) /
+                                     8388608.0;
                     } else {
                         const quint32 raw = format.byteOrder() == QAudioFormat::LittleEndian
                             ? qFromLittleEndian<quint32>(
@@ -698,7 +719,7 @@ void Backend::requestAudioWaveform(
         for (qreal value : m_audioWaveformEnvelope)
             peak = qMax(peak, value);
 
-        if (sourceCount > 0 && peak > 0.000001) {
+        if (sourceCount > 0) {
             levels.reserve(sampleCount);
             for (int i = 0; i < sampleCount; ++i) {
                 const int first = i * sourceCount / sampleCount;
@@ -707,7 +728,9 @@ void Backend::requestAudioWaveform(
                 qreal sectionPeak = 0.0;
                 for (int j = first; j < qMin(last, sourceCount); ++j)
                     sectionPeak = qMax(sectionPeak, m_audioWaveformEnvelope.at(j));
-                levels.append(qBound<qreal>(0.035, sectionPeak / peak, 1.0));
+                const qreal normalizedLevel = peak > 0.000001
+                    ? sectionPeak / peak : 0.035;
+                levels.append(qBound<qreal>(0.035, normalizedLevel, 1.0));
             }
         }
 
