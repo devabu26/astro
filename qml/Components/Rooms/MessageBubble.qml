@@ -184,7 +184,7 @@ Item {
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
-            .replace(/\x27/g, "&#39;")
+            .replace(/'/g, "&#39;")
     }
 
     function decodeMentionHtml(value) {
