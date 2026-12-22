@@ -1271,7 +1271,7 @@ Item {
                                                 return 0
                                             return Math.max(0, Math.min(1,
                                                 Number(root.audioController.audioPosition) /
-                                                Number(root.audioController.audioDuration)))
+                                                Number(root.audioController.audioDuration))) + tick * 0
                                         }
                                         width: Math.max(units.gu(0.12),
                                             (audioWaveform.width / 40) * 0.48)
