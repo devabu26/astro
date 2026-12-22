@@ -184,6 +184,48 @@ fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
     None
 }
 
+
+#[cfg(test)]
+mod voice_waveform_tests {
+    use super::wav_voice_waveform;
+
+    fn pcm_wav(samples: &[i16]) -> Vec<u8> {
+        let data_size = (samples.len() * 2) as u32;
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data_size).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&48000u32.to_le_bytes());
+        wav.extend_from_slice(&96000u32.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&data_size.to_le_bytes());
+        for sample in samples {
+            wav.extend_from_slice(&sample.to_le_bytes());
+        }
+        wav
+    }
+
+    #[test]
+    fn waveform_uses_real_pcm_peak_levels() {
+        let wav = pcm_wav(&[0, 16384, -32768, 0]);
+        let waveform = wav_voice_waveform(&wav, 2).unwrap();
+        assert_eq!(waveform, vec![0.5, 1.0]);
+    }
+
+    #[test]
+    fn waveform_rejects_non_wav_and_empty_audio() {
+        assert!(wav_voice_waveform(b"not a wav", 16).is_none());
+        let wav = pcm_wav(&[]);
+        assert!(wav_voice_waveform(&wav, 16).is_none());
+    }
+}
+
+
 impl MatrixClientManager {
     pub fn create_direct_chat(
         &self,
@@ -734,7 +776,7 @@ impl MatrixClientManager {
         let room = client.get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
-        let file_size = matrix_sdk::ruma::UInt::try_from(data.len())
+        let file_size = matrix_sdk::ruma::UInt::try_from(data.len() as u64)
             .map_err(|_| "Voice recording size is outside the Matrix metadata range".to_string())?;
         let config = matrix_sdk::attachment::AttachmentConfig::new()
             .info(matrix_sdk::attachment::AttachmentInfo::Voice(
