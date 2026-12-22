@@ -162,6 +162,7 @@ public:
     );
     Q_INVOKABLE void requestMessagePdf(const QString &requestKey, const QString &mediaSourceJson);
     Q_INVOKABLE void requestAudioWaveform(const QString &requestKey, const QString &fileUrl, int sampleCount = 40);
+    Q_INVOKABLE void cancelAudioWaveform();
     Q_INVOKABLE void startVoiceRecording();
     Q_INVOKABLE void stopVoiceRecording();
     Q_INVOKABLE void cancelVoiceRecording();
