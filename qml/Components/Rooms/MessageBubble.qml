@@ -24,6 +24,15 @@ Item {
         ignoreUnknownSignals: true
         onAudioPlaybackStateChanged: root.audioProgressRevision++
     }
+    // Poll playback position while active. Qt 5 does not consistently
+    // reevaluate nested Repeater delegate bindings from controller signals,
+    // so this keeps the played portion of the waveform moving on every tick.
+    Timer {
+        interval: 100
+        repeat: true
+        running: root.audioIsPlaying
+        onTriggered: root.audioProgressRevision++
+    }
     readonly property real audioProgress: {
         // Keep an explicit dependency on the playback tick. Some Qt 5 QML
         // bindings do not reliably invalidate when the only use of a
