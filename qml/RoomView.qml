@@ -4895,6 +4895,9 @@ Item {
                         if (!root.backend || root.roomId === "")
                             return
                         root.voiceRecordingRoomId = root.roomId
+                        messageComposer.stopTypingNotice()
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
                         messageComposer.statusText = ""
                         root.backend.startVoiceRecording()
                     }
