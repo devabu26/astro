@@ -1127,7 +1127,9 @@ Item {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
-                                    enabled: root.audioIsActive && root.audioController.audioDuration > 0
+                                    enabled: root.audioIsActive &&
+                                             root.audioController.audioDuration > 0 &&
+                                             !root.audioController.audioUsesSoundEffect
                                     onClicked: root.audioController.seekAudio(
                                         root.audioEventId, mouse.x / width)
                                 }
@@ -1139,7 +1141,9 @@ Item {
                                 text: root.audioIsActive
                                     ? root.audioController.formatAudioTime(root.audioController.audioPosition) +
                                       " / " + root.audioController.formatAudioTime(root.audioController.audioDuration)
-                                    : root.fileTypeLabel()
+                                    : (root.audioController && root.audioController.audioUsesSoundEffect
+                                        ? i18n.tr("WAV audio")
+                                        : root.fileTypeLabel())
                                 color: root.themeManager
                                     ? root.themeManager.values["text.secondary"] : "#A9BAC6"
                                 font.family: root.themeFontFamily
