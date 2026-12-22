@@ -25,7 +25,7 @@ namespace {
 constexpr int kFrameSize = 224;
 constexpr int kResizeSize = 256;
 constexpr int kMaximumFrames = 8;
-constexpr float kUnsafeThreshold = 0.327f;
+constexpr float kUnsafeThreshold = 0.5f;
 
 struct Runtime
 {
@@ -94,14 +94,20 @@ bool scoreImage(const QImage &source, float *score, QString *error)
         return false;
     }
 
-    // Match the Yahoo Caffe preprocessing pipeline: 256x256 resize, JPEG
-    // round-trip, centre crop, RGB->BGR, then subtract [104,117,123].
+    // Match the pinned ONNX model's reference preprocessing:
+    // resize 256x256, centre-crop 224x224, JPEG round-trip, RGB->BGR,
+    // subtract [104,117,123]. The model consumes NHWC, not NCHW.
     QImage resized = source.convertToFormat(QImage::Format_RGB888)
                          .scaled(kResizeSize, kResizeSize,
                                  Qt::IgnoreAspectRatio, Qt::SmoothTransformation);
+    QImage cropped = resized.copy(
+        (kResizeSize - kFrameSize) / 2,
+        (kResizeSize - kFrameSize) / 2,
+        kFrameSize, kFrameSize
+    );
     QByteArray jpeg;
     QBuffer buffer(&jpeg);
-    if (!buffer.open(QIODevice::WriteOnly) || !resized.save(&buffer, "JPEG", 75)) {
+    if (!buffer.open(QIODevice::WriteOnly) || !cropped.save(&buffer, "JPEG", 75)) {
         *error = QStringLiteral("Could not preprocess a GIF frame");
         return false;
     }
@@ -110,28 +116,23 @@ bool scoreImage(const QImage &source, float *score, QString *error)
         *error = QStringLiteral("Could not decode a preprocessed GIF frame");
         return false;
     }
-    const QImage crop = decoded.copy(
-        (kResizeSize - kFrameSize) / 2,
-        (kResizeSize - kFrameSize) / 2,
-        kFrameSize, kFrameSize
-    ).convertToFormat(QImage::Format_RGB888);
+    const QImage image = decoded.convertToFormat(QImage::Format_RGB888);
 
-    std::vector<float> input(3 * kFrameSize * kFrameSize);
+    // NHWC, with BGR channels and the model's training mean subtracted.
+    std::vector<float> input(kFrameSize * kFrameSize * 3);
     for (int y = 0; y < kFrameSize; ++y) {
-        const uchar *line = crop.constScanLine(y);
+        const uchar *line = image.constScanLine(y);
         for (int x = 0; x < kFrameSize; ++x) {
             const int pixel = x * 3;
-            const int index = y * kFrameSize + x;
-            input[index] = float(line[pixel + 2]) - 104.0f; // B
-            input[kFrameSize * kFrameSize + index] =
-                float(line[pixel + 1]) - 117.0f; // G
-            input[2 * kFrameSize * kFrameSize + index] =
-                float(line[pixel]) - 123.0f; // R
+            const int index = (y * kFrameSize + x) * 3;
+            input[index] = float(line[pixel + 2]) - 104.0f;
+            input[index + 1] = float(line[pixel + 1]) - 117.0f;
+            input[index + 2] = float(line[pixel]) - 123.0f;
         }
     }
 
     try {
-        const std::array<int64_t, 4> shape{{1, 3, kFrameSize, kFrameSize}};
+        const std::array<int64_t, 4> shape{{1, kFrameSize, kFrameSize, 3}};
         auto memory = Ort::MemoryInfo::CreateCpu(
             OrtArenaAllocator, OrtMemTypeDefault);
         auto tensor = Ort::Value::CreateTensor<float>(
