@@ -181,6 +181,9 @@ caption_text=#100D16
 caption_background=#DD09070E
 accent=#A0A0A0
 accent_secondary=#B99AE8
+# Audio waveform playback progress and remaining audio.
+audio_waveform_played=#4A9EFF
+audio_waveform_unplayed=#747B86
 progress_track=#71647D
 progress_fill=#D0B47A
 button_background=#B99AE8
