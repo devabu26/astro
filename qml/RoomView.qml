@@ -83,7 +83,6 @@ Item {
     property string pendingGifLocalUrl: ""
     property string pendingGifMediaKind: "gif"
     property bool pendingGifAllowNsfw: false
-    property string pendingGifClassificationKey: ""
     property string pendingGifRoomId: ""
     property string pendingGifTitle: ""
     property string pendingSharedVideoKey: ""
