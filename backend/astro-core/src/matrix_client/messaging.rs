@@ -55,33 +55,83 @@ fn utf16_range_to_byte_range(message: &str, start: usize, length: usize) -> Opti
     Some((byte_start?, byte_end?))
 }
 
-fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)]) -> String {
-    let mut links = mention_links.to_vec();
-    links.sort_by_key(|(start, _, _)| *start);
+fn render_formatted_inline(
+    message: &str,
+    mention_links: &[(usize, usize, String)],
+) -> String {
     let mut output = String::new();
     let mut cursor = 0usize;
+    let mut links = mention_links.to_vec();
+    links.sort_by_key(|(start, _, _)| *start);
 
-    for (start, end, user_id) in links {
-        if start < cursor || end <= start || end > message.len()
-            || !message.is_char_boundary(start) || !message.is_char_boundary(end)
-        {
+    while cursor < message.len() {
+        if let Some((start, end, user_id)) = links.iter().find(|(start, end, _)| {
+            *start == cursor && *end > *start && *end <= message.len()
+                && message.is_char_boundary(*end)
+        }) {
+            let label = &message[*start..*end];
+            if label.starts_with('@') {
+                let href = format!("https://matrix.to/#/{user_id}");
+                output.push_str(&format!(
+                    "<a href=\"{}\">{}</a>",
+                    escape_matrix_html(&href),
+                    escape_matrix_html(label)
+                ));
+                cursor = *end;
+                continue;
+            }
+        }
+
+        let formats = [
+            ("**", "<strong>", "</strong>"),
+            ("~~", "<del>", "</del>"),
+            ("`", "<code>", "</code>"),
+            ("*", "<em>", "</em>"),
+            ("_", "<em>", "</em>"),
+        ];
+        let mut matched = false;
+        for (marker, open, close) in formats {
+            if message[cursor..].starts_with(marker) {
+                let inner_start = cursor + marker.len();
+                if let Some(relative_end) = message[inner_start..].find(marker) {
+                    let inner_end = inner_start + relative_end;
+                    if inner_end > inner_start && message.is_char_boundary(inner_end) {
+                        output.push_str(open);
+                        output.push_str(&render_formatted_inline(
+                            &message[inner_start..inner_end],
+                            &[],
+                        ));
+                        output.push_str(close);
+                        cursor = inner_end + marker.len();
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if matched {
             continue;
         }
-        let label = &message[start..end];
-        if !label.starts_with('@') {
-            continue;
+
+        let ch = message[cursor..].chars().next().expect("cursor is within message");
+        if ch == '\\n' {
+            output.push_str("<br />");
+        } else {
+            output.push_str(&escape_matrix_html(&ch.to_string()));
         }
-        output.push_str(&escape_matrix_html(&message[cursor..start]));
-        let href = format!("https://matrix.to/#/{user_id}");
-        output.push_str(&format!(
-            "<a href=\"{}\">{}</a>",
-            escape_matrix_html(&href),
-            escape_matrix_html(label)
-        ));
-        cursor = end;
+        cursor += ch.len_utf8();
     }
-    output.push_str(&escape_matrix_html(&message[cursor..]));
-    output.replace('\n', "<br />")
+    output
+}
+
+fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)]) -> String {
+    render_formatted_inline(message, mention_links)
+}
+
+fn contains_supported_formatting(message: &str) -> bool {
+    ["**", "~~", "`", "*", "_"].iter().any(|marker| {
+        message.match_indices(marker).count() >= 2
+    })
 }
 
 #[cfg(test)]
@@ -392,7 +442,8 @@ impl MatrixClientManager {
                     Some((byte_start, byte_end, user_id.to_string()))
                 })
                 .collect();
-            let mut content = if mention_links.is_empty() {
+            let mut content = if mention_links.is_empty()
+                && !contains_supported_formatting(message) {
                 RoomMessageEventContent::text_plain(message.to_owned())
             } else {
                 RoomMessageEventContent::text_html(
