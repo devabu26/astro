@@ -1475,7 +1475,13 @@ Item {
                 x: root.swipeOffset > 0
                    ? units.gu(0.7)
                    : parent.width - width - units.gu(0.7)
-                y: Math.max(units.gu(0.5), (parent.height - height) / 2)
+                // Keep the complete tray inside the message row. When the
+                // row is shorter than the tray (the common case), align the
+                // tray bottom with the row bottom so the menu opens upward
+                // instead of being clipped by the timeline at the viewport edge.
+                y: parent.height >= height + units.gu(1)
+                   ? (parent.height - height) / 2
+                   : parent.height - height - units.gu(0.5)
 
                 width: units.gu(25)
                 height: quickReactionBar.height + units.gu(0.7) +
