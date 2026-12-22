@@ -11,6 +11,7 @@
 #include <QFile>
 
 #include <cmath>
+#include <cerrno>
 #include <string>
 #include <QStandardPaths>
 #include <QStringList>
