@@ -4123,7 +4123,6 @@ Item {
                         id: messageList
 
                         anchors.fill: parent
-                        onHeightChanged: root.updateBottomState()
                         model: messageModel
                         // Keep the active search match inside a narrow central
                         // viewport band. Unlike a one-shot positionViewAtIndex(),
