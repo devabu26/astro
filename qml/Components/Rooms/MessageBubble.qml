@@ -27,6 +27,12 @@ Item {
     readonly property bool isActiveVideoPlayback:
         root.isVideo && root.videoRequestKey !== "" &&
         root.sharedPlaybackKey === root.videoRequestKey
+    // Media sent without a caption should sit directly on the timeline; the
+    // media component provides its own controls/surface where one is needed.
+    readonly property bool isMediaOnlyMessage:
+        (root.isImage || root.isVideo || root.isFile || root.isAudio || root.isSticker) &&
+        (!root.body || root.body === root.fileName) &&
+        !String(root.formattedBody || "").trim()
     property bool isEncrypted: false
     property bool isFile: false
     property bool isImage: false
@@ -913,7 +919,8 @@ Item {
 
             radius: units.gu(root.themeManager ? root.themeManager.values["components.message_corner_radius"] : 1.5)
 
-            color: root.isActiveVideoPlayback
+            color: (root.isActiveVideoPlayback ||
+                    (root.isMediaOnlyMessage && root.swipeProgress <= 0))
                    ? "transparent"
                    : Qt.tint(
                        Qt.lighter(
@@ -924,7 +931,11 @@ Item {
                        ),
                        Qt.rgba(root.replyAccentColor.r, root.replyAccentColor.g, root.replyAccentColor.b, root.swipeProgress * 0.55)
                    )
-            border.width: root.messageSelected ? units.gu(0.25) : units.gu(root.themeManager ? root.themeManager.values["components.border_width"] : 0)
+            border.width: root.messageSelected
+                          ? units.gu(0.25)
+                          : (root.isMediaOnlyMessage
+                             ? 0
+                             : units.gu(root.themeManager ? root.themeManager.values["components.border_width"] : 0))
             border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
             Column {
                 id: messageContent
