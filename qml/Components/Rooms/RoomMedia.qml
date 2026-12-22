@@ -466,20 +466,33 @@ Item {
     }
 
     function openPdfViewer(fileUrl, fileName) {
+        // Clear the previous raster before opening. Reopening the same cached
+        // PDF can produce the exact same data URL; clearing first ensures the
+        // Image element observes a fresh source transition on every open.
+        root.viewedPdfPageImage = ""
         root.viewedPdfUrl = fileUrl || ""
         root.viewedPdfName = fileName || "document.pdf"
         root.pdfLoading = true
         root.pdfErrorMessage = ""
         root.pdfViewerOpen = true
+
         var count = root.backend ? root.backend.openPdfDocument(root.viewedPdfUrl) : 0
         if (count <= 0) {
             root.pdfLoading = false
             root.pdfErrorMessage = i18n.tr("This PDF could not be opened.")
+            console.warn("ASTRO_PDF: could not open document", root.viewedPdfUrl)
             return
         }
+
         pdfReader.pageCount = count
         pdfReader.currentPage = 0
-        root.renderPdfPage(0, 2.5)
+        // Let the modal reader complete its open/layout transition before
+        // asking Poppler for the first page. This also avoids racing a previous
+        // asynchronous Image load when the same document is reopened.
+        Qt.callLater(function() {
+            if (root.pdfViewerOpen && root.viewedPdfUrl === fileUrl)
+                root.renderPdfPage(0, 2.5)
+        })
     }
 
     function renderPdfPage(pageNumber, scaleFactor) {
