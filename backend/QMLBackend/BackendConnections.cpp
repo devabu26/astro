@@ -765,6 +765,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestFetchRoomMembers,
+       m_storageWorker,
+       &StorageWorker::fetchRoomMembers,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestFetchRoomTimeline,
        m_storageWorker,
        &StorageWorker::fetchRoomTimeline,
@@ -1181,6 +1189,13 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomMembersUpdated,
+       this,
+       &Backend::matrixRoomMembersRetrieved
+   );
 
    // Forward room timeline results to QML.
    connect(
