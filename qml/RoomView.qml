@@ -800,15 +800,6 @@ Item {
                 roomMedia.requestMessageImage(row.eventId, imageSource)
             } catch (imageError) { }
         }
-        if (row.msgtype === "m.file" &&
-                (String(row.mediaMimetype || "").toLowerCase() === "application/pdf" ||
-                 String(row.mediaFileName || row.body || "").toLowerCase().endsWith(".pdf"))) {
-            try {
-                var pdfSource = row.mediaSourceJson ? JSON.parse(row.mediaSourceJson) : null
-                roomMedia.requestMessagePdf(row.eventId, pdfSource,
-                                            row.mediaFileName || row.body || "document.pdf")
-            } catch (pdfError) { }
-        }
         if (row.msgtype === "m.video" && row.mediaThumbnailSourceJson) {
             try {
                 var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson)
