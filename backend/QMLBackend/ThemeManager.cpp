@@ -253,6 +253,8 @@ QVariantMap defaultThemeValues()
         {"media.accent_secondary", "#D6AAFF"},
         {"media.progress_track", "#657580"},
         {"media.progress_fill", "#55B8E8"},
+        {"media.audio_waveform_played", "#4A9EFF"},
+        {"media.audio_waveform_unplayed", "#747B86"},
         {"media.button_background", "#245B78"},
         {"media.button_text", "#FFFFFF"},
         {"media.annotation", "#245B78"},
