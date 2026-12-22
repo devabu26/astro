@@ -16,6 +16,7 @@ class StorageWorker;
 class NotificationManager;
 class NetworkDiagnostics;
 class QNetworkAccessManager;
+class QThreadPool;
 
 class Backend : public QObject
 {
@@ -725,6 +726,8 @@ private:
     NotificationManager *m_notificationManager = nullptr;
     NetworkDiagnostics *m_networkDiagnostics = nullptr;
     QNetworkAccessManager *m_gifNetworkAccessManager = nullptr;
+    QThreadPool *m_gifClassifierPool = nullptr;
+    int m_pendingGifClassifications = 0;
 
     // Direct libhybris preview callbacks remain independent of Qt Quick.
     NativeAalCamera *m_nativeRtcCamera = nullptr;
