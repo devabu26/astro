@@ -290,6 +290,14 @@ set_target_properties(AstroBackend PROPERTIES
     BUILD_RPATH "${ASTRO_ORT_ROOT}/lib"
     INSTALL_RPATH "$ORIGIN"
 )
+# The bundled FFmpeg libraries have their own dependencies (for example,
+# libavformat -> libbluray -> libudfread). DT_RUNPATH is not inherited when
+# resolving a dependency's dependencies, so the plugin's $ORIGIN RUNPATH
+# cannot find these siblings. Use the legacy DT_RPATH on the plugin so its
+# bundled-library search path also applies to the complete dependency tree.
+set_property(TARGET AstroBackend APPEND_STRING PROPERTY
+    LINK_FLAGS " -Wl,--disable-new-dtags"
+)
 # The ELF SONAME is libonnxruntime.so.1, which is the name recorded
 # in AstroBackend's DT_NEEDED entry. Install the payload once under that
 # loader name; installing both the versioned filename and SONAME would put
