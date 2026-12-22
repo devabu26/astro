@@ -26,6 +26,8 @@ Item {
     property string activeAudioEventId: ""
     property string activeAudioRequestKey: ""
     property string activeAudioMimeType: ""
+    property bool audioUsesSoundEffect: false
+    property bool audioSoundEffectRequested: false
     property string audioErrorMessage: ""
     property bool audioLoading: false
     property int audioPosition: 0
@@ -60,21 +62,39 @@ Item {
     function toggleAudio(eventId, mediaSource, mimeType) {
         if (!root.backend || !root.roomId || !eventId || !mediaSource)
             return
+        var normalizedMime = String(mimeType || "audio/ogg").toLowerCase().split(";")[0]
+        var useSoundEffect = normalizedMime === "audio/wav" ||
+                             normalizedMime === "audio/x-wav" ||
+                             normalizedMime === "audio/wave"
+
         if (root.activeAudioEventId === eventId) {
-            if (audioPlayer.playbackState === MediaPlayer.PlayingState)
+            if (root.audioUsesSoundEffect) {
+                if (wavAudioPlayer.playing) {
+                    wavAudioPlayer.stop()
+                    root.audioSoundEffectRequested = false
+                } else if (wavAudioPlayer.status === SoundEffect.Ready) {
+                    wavAudioPlayer.play()
+                } else if (!root.audioLoading) {
+                    root.requestAudio(eventId, mediaSource, mimeType)
+                }
+            } else if (audioPlayer.playbackState === MediaPlayer.PlayingState) {
                 audioPlayer.pause()
-            else if (audioPlayer.source.toString() !== "")
+            } else if (audioPlayer.source.toString() !== "") {
                 audioPlayer.play()
-            else if (!root.audioLoading)
+            } else if (!root.audioLoading) {
                 root.requestAudio(eventId, mediaSource, mimeType)
+            }
             return
         }
 
         audioPlayer.stop()
         audioPlayer.source = ""
+        wavAudioPlayer.stop()
+        root.audioSoundEffectRequested = false
         root.activeAudioEventId = eventId
         root.activeAudioRequestKey = root.messageImageKey(root.roomId, eventId)
-        root.activeAudioMimeType = mimeType || "audio/ogg"
+        root.activeAudioMimeType = normalizedMime
+        root.audioUsesSoundEffect = useSoundEffect
         root.audioPosition = 0
         root.audioDuration = 0
         root.audioErrorMessage = ""
@@ -97,8 +117,11 @@ Item {
     }
 
     function audioIsPlaying(eventId) {
-        return root.activeAudioEventId === eventId &&
-               audioPlayer.playbackState === MediaPlayer.PlayingState
+        if (root.activeAudioEventId !== eventId)
+            return false
+        return root.audioUsesSoundEffect
+            ? wavAudioPlayer.playing
+            : audioPlayer.playbackState === MediaPlayer.PlayingState
     }
 
     function audioIsLoading(eventId) {
@@ -114,6 +137,9 @@ Item {
     function stopAudio() {
         audioPlayer.stop()
         audioPlayer.source = ""
+        wavAudioPlayer.stop()
+        root.audioSoundEffectRequested = false
+        root.audioUsesSoundEffect = false
         root.activeAudioEventId = ""
         root.activeAudioRequestKey = ""
         root.activeAudioMimeType = ""
@@ -255,6 +281,28 @@ Item {
         )
     }
 
+    // PCM WAV playback uses SoundEffect: on Ubuntu Touch the normal
+    // MediaPlayer/MediaHub backend has failed to recognise valid PCM WAV
+    // files, including the format used by Astro voice recordings.
+    SoundEffect {
+        id: wavAudioPlayer
+        loops: 1
+        onStatusChanged: {
+            if (status === SoundEffect.Ready && root.audioSoundEffectRequested) {
+                root.audioSoundEffectRequested = false
+                root.audioLoading = false
+                play()
+            } else if (status === SoundEffect.Error) {
+                root.audioSoundEffectRequested = false
+                root.audioLoading = false
+                root.audioErrorMessage = i18n.tr("This WAV audio file could not be played.")
+                console.warn("ASTRO_AUDIO_PLAYBACK: SoundEffect could not load WAV",
+                             source)
+            }
+        }
+        onPlayingChanged: root.audioPlaybackStateChanged()
+    }
+
     MediaPlayer {
         id: audioPlayer
         audioRole: MediaPlayer.MusicRole
@@ -318,8 +366,17 @@ Item {
             console.info("ASTRO_AUDIO_PLAYBACK: downloaded media",
                          "url:", fileUrl,
                          "mime:", root.activeAudioMimeType)
-            audioPlayer.source = fileUrl
-            audioPlayer.play()
+            if (root.audioUsesSoundEffect) {
+                wavAudioPlayer.source = fileUrl
+                root.audioSoundEffectRequested = true
+                if (wavAudioPlayer.status === SoundEffect.Ready) {
+                    root.audioSoundEffectRequested = false
+                    wavAudioPlayer.play()
+                }
+            } else {
+                audioPlayer.source = fileUrl
+                audioPlayer.play()
+            }
         }
 
         onMessageVideoFailed: {
