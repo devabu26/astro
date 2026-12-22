@@ -525,6 +525,21 @@ void Backend::requestMessageVideo(
 }
 
 
+
+void Backend::cancelAudioWaveform()
+{
+    if (m_audioWaveformDecoder) {
+        disconnect(m_audioWaveformDecoder, nullptr, this, nullptr);
+        m_audioWaveformDecoder->stop();
+        m_audioWaveformDecoder->deleteLater();
+        m_audioWaveformDecoder = nullptr;
+    }
+    m_audioWaveformRequestKey.clear();
+    m_audioWaveformEnvelope.clear();
+    m_audioWaveformBucketEnergy = 0.0;
+    m_audioWaveformBucketFrames = 0;
+}
+
 void Backend::requestAudioWaveform(
     const QString &requestKey,
     const QString &fileUrl,
