@@ -929,7 +929,7 @@ Rectangle {
 
         anchors {
             right: inputFrame.right
-            bottom: inputFrame.top
+            bottom: root.formattingVisible ? formattingToolbar.top : inputFrame.top
             bottomMargin: units.gu(0.2)
         }
 
