@@ -1002,26 +1002,50 @@ Item {
                     }
                 }
 
-                MessageImage {
+                Item {
+                    id: imageWithTimestamp
                     width: root.isSticker
                         ? Math.min(parent.width, root.actionTrayRevealDistance)
                         : Math.min(parent.width, units.gu(42))
+                    height: image.height + imageTimestamp.height
+                    visible: root.isImage && root.imageUrl !== ""
 
-                    imageHeightLimit: root.isSticker
-                        ? root.actionTrayRevealDistance
-                        : units.gu(32)
-                    cornerRadius: root.mediaCornerRadius
-                    outlineColor: root.themeManager
-                        ? root.themeManager.values["components.border"] : "#40515D"
+                    MessageImage {
+                        id: image
+                        width: parent.width
+                        imageHeightLimit: root.isSticker
+                            ? root.actionTrayRevealDistance
+                            : units.gu(32)
+                        cornerRadius: root.mediaCornerRadius
+                        outlineColor: root.themeManager
+                            ? root.themeManager.values["components.border"] : "#40515D"
+                        source: root.imageUrl
+                        inViewport: root.imageInViewport
 
-                    source: root.imageUrl
-                    inViewport: root.imageInViewport
-                    visible: root.isImage && source !== ""
+                        onImageClicked: root.imageClicked(imageUrl)
+                        onSwipeStarted: root.beginMediaSwipe()
+                        onSwipeMoved: root.updateMediaSwipe(dx, dy)
+                        onSwipeEnded: root.finishMediaSwipe(cancelled)
+                    }
 
-                    onImageClicked: root.imageClicked(imageUrl)
-                    onSwipeStarted: root.beginMediaSwipe()
-                    onSwipeMoved: root.updateMediaSwipe(dx, dy)
-                    onSwipeEnded: root.finishMediaSwipe(cancelled)
+                    Text {
+                        id: imageTimestamp
+                        anchors.top: image.bottom
+                        anchors.right: parent.right
+                        width: parent.width
+                        height: units.gu(2.8)
+                        text: root.timestamp
+                        color: root.themeManager
+                            ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu(
+                            (root.themeManager
+                                ? root.themeManager.values["text.timestamp_size"] : 1.3) *
+                            root.themeTextScale
+                        )
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignRight
+                    }
                 }
 
                 Loader {
