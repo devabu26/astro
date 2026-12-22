@@ -13,73 +13,8 @@ else()
     set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
 endif()
 
-# Decode short animated MP4/GIFV clips locally for the NSFW classifier.
+# The NSFW classifier currently samples animated GIFs only.
 find_package(PkgConfig REQUIRED)
-if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    include(ExternalProject)
-
-    # Build a private FFmpeg runtime for local GIFV/MP4 classification. The
-    # Ubuntu Noble system build enables AMQP and pulls in librabbitmq even
-    # though Astro never opens network streams. Build the same 6.1 ABI without
-    # network protocols or optional external libraries.
-    set(ASTRO_FFMPEG_VERSION "n6.1.7")
-    set(ASTRO_FFMPEG_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg-install")
-    set(ASTRO_FFMPEG_SOURCE_DIR "${CMAKE_CURRENT_BINARY_DIR}/ffmpeg-src")
-    set(ASTRO_FFMPEG_CONFIGURE_ARGS
-        --prefix=${ASTRO_FFMPEG_INSTALL_DIR}
-        --cc=${CMAKE_C_COMPILER}
-        --ld=${CMAKE_C_COMPILER}
-        --arch=aarch64
-        --target-os=linux
-        --enable-cross-compile
-        --enable-shared
-        --disable-static
-        --enable-pic
-        --disable-programs
-        --disable-doc
-        --disable-debug
-        --disable-autodetect
-        --disable-network
-        --disable-protocol=amqp
-        --disable-librabbitmq
-        --disable-libbluray
-        --disable-x86asm
-    )
-    if(CMAKE_SYSROOT)
-        list(APPEND ASTRO_FFMPEG_CONFIGURE_ARGS --sysroot=${CMAKE_SYSROOT})
-    endif()
-    if(CMAKE_C_FLAGS)
-        list(APPEND ASTRO_FFMPEG_CONFIGURE_ARGS --extra-cflags=${CMAKE_C_FLAGS})
-    endif()
-    if(CMAKE_EXE_LINKER_FLAGS)
-        list(APPEND ASTRO_FFMPEG_CONFIGURE_ARGS --extra-ldflags=${CMAKE_EXE_LINKER_FLAGS})
-    endif()
-
-    ExternalProject_Add(astro_ffmpeg
-        GIT_REPOSITORY https://github.com/FFmpeg/FFmpeg.git
-        GIT_TAG ${ASTRO_FFMPEG_VERSION}
-        GIT_SHALLOW TRUE
-        SOURCE_DIR ${ASTRO_FFMPEG_SOURCE_DIR}
-        BINARY_DIR ${ASTRO_FFMPEG_SOURCE_DIR}
-        INSTALL_DIR ${ASTRO_FFMPEG_INSTALL_DIR}
-        CONFIGURE_COMMAND <SOURCE_DIR>/configure ${ASTRO_FFMPEG_CONFIGURE_ARGS}
-        BUILD_COMMAND make -j2
-        INSTALL_COMMAND make install
-        BUILD_IN_SOURCE TRUE
-        UPDATE_COMMAND ""
-    )
-
-    set(ASTRO_FFMPEG_INCLUDE_DIR "${ASTRO_FFMPEG_INSTALL_DIR}/include")
-    set(ASTRO_FFMPEG_LIBRARY_DIR "${ASTRO_FFMPEG_INSTALL_DIR}/lib")
-    set(ASTRO_FFMPEG_LIBRARIES
-        "${ASTRO_FFMPEG_LIBRARY_DIR}/libavformat.so"
-        "${ASTRO_FFMPEG_LIBRARY_DIR}/libavcodec.so"
-        "${ASTRO_FFMPEG_LIBRARY_DIR}/libswscale.so"
-        "${ASTRO_FFMPEG_LIBRARY_DIR}/libavutil.so")
-else()
-    pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
-        libavformat libavcodec libavutil libswscale)
-endif()
 pkg_check_modules(POPPLER REQUIRED IMPORTED_TARGET poppler-qt5)
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
@@ -353,11 +288,8 @@ set_target_properties(AstroBackend PROPERTIES
     BUILD_RPATH "${ASTRO_ORT_ROOT}/lib"
     INSTALL_RPATH "$ORIGIN"
 )
-# The bundled FFmpeg libraries have their own dependencies (for example,
-# libavformat -> libbluray -> libudfread). DT_RUNPATH is not inherited when
-# resolving a dependency's dependencies, so the plugin's $ORIGIN RUNPATH
-# cannot find these siblings. Use the legacy DT_RPATH on the plugin so its
-# bundled-library search path also applies to the complete dependency tree.
+# Use the legacy DT_RPATH so the plugin's bundled ONNX Runtime library
+# can be resolved relative to AstroBackend on Ubuntu Touch.
 set_property(TARGET AstroBackend APPEND_STRING PROPERTY
     LINK_FLAGS " -Wl,--disable-new-dtags"
 )
@@ -440,14 +372,6 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
             DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
     endforeach()
 
-endif()
-
-if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    target_include_directories(AstroBackend PRIVATE "${ASTRO_FFMPEG_INCLUDE_DIR}")
-    target_link_libraries(AstroBackend PRIVATE ${ASTRO_FFMPEG_LIBRARIES})
-    add_dependencies(AstroBackend astro_ffmpeg)
-else()
-    target_link_libraries(AstroBackend PRIVATE PkgConfig::FFMPEG)
 endif()
 
 target_link_libraries(AstroBackend
