@@ -326,6 +326,7 @@ Item {
             isVoice: true
         }
         root.attachmentRequests = requests
+        messageComposer.stopVoicePreview()
         root.attachmentBatchRoomId = root.roomId
         root.attachmentBatchActive = true
         root.attachmentPendingCount = 1
