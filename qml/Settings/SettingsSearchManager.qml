@@ -139,6 +139,18 @@ QtObject {
         return null
     }
 
+    // Clear transient search navigation state from every live setting before
+    // the user browses to another category or starts a different search.
+    function clearHighlights() {
+        for (var i = 0; i < liveTargets.length; ++i) {
+            var targets = liveTargets[i].targets
+            for (var j = 0; j < targets.length; ++j) {
+                if (targets[j] && targets[j].clearHighlight)
+                    targets[j].clearHighlight()
+            }
+        }
+    }
+
     // Compatibility with the original wrapper registration API.
     function registerSetting(record, owner) {
         registerDefinition(record, owner)
