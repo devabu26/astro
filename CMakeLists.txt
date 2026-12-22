@@ -391,9 +391,13 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
             message(FATAL_ERROR "Could not determine runtime SONAME for ${ASTRO_MEDIA_DEPENDENCY}")
         endif()
         set(ASTRO_MEDIA_SONAME "${CMAKE_MATCH_1}")
-        install(FILES "${ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY}"
-            DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
-            RENAME "${ASTRO_MEDIA_SONAME}")
+        configure_file(
+            "${ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY}"
+            "${ASTRO_FFMPEG_RUNTIME_DIR}/${ASTRO_MEDIA_SONAME}"
+            COPYONLY
+        )
+        install(FILES "${ASTRO_FFMPEG_RUNTIME_DIR}/${ASTRO_MEDIA_SONAME}"
+            DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
     endforeach()
 endif()
 
