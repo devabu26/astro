@@ -4089,6 +4089,15 @@ Item {
                                     width: messageList.width
                                     height: messageDelegateColumn.height
 
+                                    // ListView delegates are sibling items. A high
+                                    // z on MessageBubble alone cannot raise its
+                                    // action tray above neighbouring delegates;
+                                    // raise the entire active row in the content
+                                    // item's stacking order while its menu is open.
+                                    z: root.openMessageActionsId !== "" &&
+                                       root.openMessageActionsId === messageDelegate.messageSelectionId
+                                       ? 1000 : 0
+
                                     // A message can resize after it has entered
                                     // the model (formatted text, media metadata,
                                     // reactions, etc.). If that happens entirely
