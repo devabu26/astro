@@ -5461,11 +5461,10 @@ Item {
                 messageComposer.statusText = "GIF download cancelled because the room changed"
                 return
             }
-            // GIF inference is local and asynchronous. Respect the existing
-            // explicit adult-content opt-in; GIFV/MP4 is not yet supported by
-            // this image-frame classifier and is not mislabelled as classified.
-            if (!root.pendingGifAllowNsfw &&
-                    root.pendingGifMediaKind !== "video") {
+            // GIF inference is local and asynchronous. When adult content is
+            // disabled, unsupported media (including GIFV/MP4) receives an
+            // "unknown" verdict and is not allowed through as if it were safe.
+            if (!root.pendingGifAllowNsfw) {
                 root.pendingGifClassificationKey = requestKey
                 root.pendingGifLocalUrl = fileUrl
                 messageComposer.statusText = "Checking GIF safety…"
