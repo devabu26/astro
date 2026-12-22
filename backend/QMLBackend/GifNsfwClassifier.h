@@ -13,7 +13,8 @@ struct GifNsfwResult
 class GifNsfwClassifier
 {
 public:
-    // Samples at most eight frames and returns the highest unsafe probability.
+    // Samples at most eight frames from GIF or MP4/GIFV and returns the highest
+    // unsafe probability. Video decoding is performed locally with FFmpeg.
     // The caller must run this on a worker thread.
     static GifNsfwResult classify(const QString &filePath);
 };
