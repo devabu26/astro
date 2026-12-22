@@ -312,6 +312,31 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_compile_definitions(AstroBackend PRIVATE ASTRO_PLATFORM_UBUNTU_TOUCH)
 endif()
 
+# Poppler Qt5 and its core library are not guaranteed to exist on the
+# Ubuntu Touch runtime image. Bundle both SONAMEs beside AstroBackend.
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    foreach(ASTRO_POPPLER_COMPONENT poppler-qt5 poppler)
+        find_library(ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY
+            NAMES ${ASTRO_POPPLER_COMPONENT}
+            HINTS ${POPPLER_LIBRARY_DIRS})
+        if(NOT ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY)
+            message(FATAL_ERROR "Could not locate Poppler runtime library: ${ASTRO_POPPLER_COMPONENT}")
+        endif()
+        execute_process(
+            COMMAND ${CMAKE_READELF} -d "${ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY}"
+            OUTPUT_VARIABLE ASTRO_POPPLER_DYNAMIC_SECTION
+            RESULT_VARIABLE ASTRO_POPPLER_READELF_RESULT)
+        if(NOT ASTRO_POPPLER_READELF_RESULT EQUAL 0 OR
+           NOT ASTRO_POPPLER_DYNAMIC_SECTION MATCHES "SONAME.*\\[(lib${ASTRO_POPPLER_COMPONENT}\\.so\\.[^]]+)\\]")
+            message(FATAL_ERROR "Could not determine Poppler SONAME for ${ASTRO_POPPLER_COMPONENT}")
+        endif()
+        set(ASTRO_POPPLER_SONAME "${CMAKE_MATCH_1}")
+        install(FILES "${ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY}"
+            DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
+            RENAME "${ASTRO_POPPLER_SONAME}")
+    endforeach()
+endif()
+
 # Ubuntu Touch's Click runtime does not guarantee that the FFmpeg
 # shared libraries used by the build image are installed on the device.
 # Bundle the FFmpeg runtime SONAMEs beside AstroBackend; its $ORIGIN RPATH
