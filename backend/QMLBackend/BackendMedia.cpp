@@ -910,7 +910,7 @@ void Backend::requestAudioWaveform(
             ++m_audioWaveformBucketFrames;
             if (m_audioWaveformBucketFrames >= m_audioWaveformFramesPerBucket) {
                 if (m_audioWaveformEnvelope.size() < 360000) {
-                    m_audioWaveformEnvelope.append(qSqrt(
+                    m_audioWaveformEnvelope.append(std::sqrt(
                         m_audioWaveformBucketEnergy /
                         m_audioWaveformBucketFrames));
                 }
@@ -926,7 +926,7 @@ void Backend::requestAudioWaveform(
 
         if (m_audioWaveformBucketFrames > 0 &&
             m_audioWaveformEnvelope.size() < 360000) {
-            m_audioWaveformEnvelope.append(qSqrt(
+            m_audioWaveformEnvelope.append(std::sqrt(
                 m_audioWaveformBucketEnergy /
                 m_audioWaveformBucketFrames));
         }
