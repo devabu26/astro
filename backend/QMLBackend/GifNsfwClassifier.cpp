@@ -175,6 +175,23 @@ bool scoreImage(const QImage &source, float *score, QString *error)
 }
 
 
+QImage videoFrameToImage(const QVideoFrame &source)
+{
+    QVideoFrame frame(source);
+    if (!frame.isValid() || !frame.map(QAbstractVideoBuffer::ReadOnly))
+        return QImage();
+
+    const QImage::Format format =
+        QVideoFrame::imageFormatFromPixelFormat(frame.pixelFormat());
+    QImage image;
+    if (format != QImage::Format_Invalid && frame.planeCount() == 1) {
+        image = QImage(frame.bits(), frame.width(), frame.height(),
+                       frame.bytesPerLine(), format).copy();
+    }
+    frame.unmap();
+    return image;
+}
+
 bool sampleVideoFrames(const QString &filePath, QVector<QImage> *frames,
                        QString *error)
 {
@@ -229,6 +246,11 @@ bool sampleVideoFrames(const QString &filePath, QVector<QImage> *frames,
     }
 
     const qint64 duration = player.duration();
+    if (!player.isSeekable()) {
+        *error = QStringLiteral("This video backend does not support seeking for frame sampling");
+        player.stop();
+        return false;
+    }
     if (duration <= 0) {
         *error = QStringLiteral("Qt Multimedia did not report a valid video duration");
         player.stop();
@@ -258,8 +280,7 @@ bool sampleVideoFrames(const QString &filePath, QVector<QImage> *frames,
                 const qint64 timestamp = frame.startTime();
                 if (timestamp >= 0 && timestamp + 500000 < targetMs * 1000)
                     return;
-                const QImage image = frame.image().isNull()
-                    ? frameToImage(frame) : frame.image();
+                const QImage image = videoFrameToImage(frame);
                 if (image.isNull())
                     return;
                 captured = image;
