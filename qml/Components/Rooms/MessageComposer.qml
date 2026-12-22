@@ -927,7 +927,8 @@ Rectangle {
         anchors {
             left: inputFrame.left
             right: inputFrame.right
-            bottom: root.statusText !== ""
+            bottom: (root.statusText !== "" || root.voiceRecording ||
+                     root.voiceRecordingFileUrl !== "")
                     ? attachmentStatusLabel.top
                     : (root.contextLabel !== ""
                        ? contextLabelText.top : inputFrame.top)
