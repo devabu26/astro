@@ -1274,6 +1274,7 @@ MainView {
             themeManager: astroThemeManager
             mediaPreferences: mediaPreferences
             chatPreferences: chatPreferences
+            generalPreferences: generalPreferences
             roomAvatarRequestsEnabled: !root.matrixRestoring
 
             visible: astroBackend.storageReady &&
