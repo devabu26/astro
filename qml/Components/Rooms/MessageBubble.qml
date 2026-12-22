@@ -16,9 +16,23 @@ Item {
         root.audioController.audioIsPlaying(root.audioEventId)
     readonly property bool audioIsLoading: root.audioIsActive &&
         root.audioController.audioIsLoading(root.audioEventId)
-    readonly property real audioProgress: root.audioIsActive &&
-        root.audioController.audioDuration > 0
-            ? root.audioController.audioPosition / root.audioController.audioDuration : 0
+    // RoomMedia emits this signal for every playback-position update.
+    // Track it explicitly so waveform delegates refresh as playback advances.
+    property int audioProgressRevision: 0
+    Connections {
+        target: root.audioController
+        ignoreUnknownSignals: true
+        onAudioPlaybackStateChanged: root.audioProgressRevision++
+    }
+    readonly property real audioProgress: {
+        var revision = root.audioProgressRevision
+        if (!root.audioIsActive || !root.audioController ||
+                root.audioController.audioDuration <= 0)
+            return 0
+        return Math.max(0, Math.min(1,
+            Number(root.audioController.audioPosition) /
+            Number(root.audioController.audioDuration)))
+    }
     readonly property var audioWaveformLevels: root.audioController
         ? root.audioController.audioWaveformFor(root.audioEventId) : []
     property bool actionTrayVisible: false
@@ -1201,11 +1215,11 @@ Item {
                                         // remaining waveform colours.
                                         color: root.themeManager
                                             ? (root.audioIsActive &&
-                                               (index / 40) <= root.audioProgress
+                                               ((index + 0.5) / 40) <= root.audioProgress
                                                 ? root.themeManager.values["media.audio_waveform_played"]
                                                 : root.themeManager.values["media.audio_waveform_unplayed"])
                                             : (root.audioIsActive &&
-                                               (index / 40) <= root.audioProgress
+                                               ((index + 0.5) / 40) <= root.audioProgress
                                                 ? "#4A9EFF" : "#747B86")
                                     }
                                 }
