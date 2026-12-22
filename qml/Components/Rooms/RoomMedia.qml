@@ -25,6 +25,7 @@ Item {
     property string pdfErrorMessage: ""
     property string activeAudioEventId: ""
     property string activeAudioRequestKey: ""
+    property string activeAudioMimeType: ""
     property string audioErrorMessage: ""
     property bool audioLoading: false
     property int audioPosition: 0
@@ -73,6 +74,7 @@ Item {
         audioPlayer.source = ""
         root.activeAudioEventId = eventId
         root.activeAudioRequestKey = root.messageImageKey(root.roomId, eventId)
+        root.activeAudioMimeType = mimeType || "audio/ogg"
         root.audioPosition = 0
         root.audioDuration = 0
         root.audioErrorMessage = ""
@@ -114,6 +116,7 @@ Item {
         audioPlayer.source = ""
         root.activeAudioEventId = ""
         root.activeAudioRequestKey = ""
+        root.activeAudioMimeType = ""
         root.audioLoading = false
         root.audioPosition = 0
         root.audioDuration = 0
@@ -277,7 +280,11 @@ Item {
         onError: {
             if (error !== MediaPlayer.NoError) {
                 root.audioLoading = false
-                root.audioErrorMessage = errorString
+                root.audioErrorMessage = errorString ||
+                    i18n.tr("The audio playback service reported an error.")
+                console.warn("ASTRO_AUDIO_PLAYBACK: MediaPlayer error",
+                             error, root.audioErrorMessage,
+                             "source:", audioPlayer.source)
             }
         }
     }
@@ -308,6 +315,9 @@ Item {
             if (requestKey !== root.activeAudioRequestKey || !root.activeAudioEventId)
                 return
             root.audioLoading = false
+            console.info("ASTRO_AUDIO_PLAYBACK: downloaded media",
+                         "url:", fileUrl,
+                         "mime:", root.activeAudioMimeType)
             audioPlayer.source = fileUrl
             audioPlayer.play()
         }
