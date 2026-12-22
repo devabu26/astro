@@ -20,6 +20,7 @@
 #include <QDebug>
 #include <QVideoFrame>
 #include <QAudioInput>
+#include <QAudioOutput>
 #include <QAudioDecoder>
 #include <QAudioBuffer>
 #include <QtEndian>
@@ -322,6 +323,216 @@ void Backend::cancelVoiceRecording()
         QFile::remove(m_voiceRecordingPath);
     m_voiceRecordingPath.clear();
     emit voiceRecordingStateChanged(false);
+}
+
+
+void Backend::startWavPlaybackOutput(bool resumeAfterStart)
+{
+    if (!m_wavPlaybackFile || !m_wavPlaybackFile->isOpen() ||
+        m_wavPlaybackBytesPerSecond <= 0)
+        return;
+
+    if (m_wavPlaybackOutput) {
+        m_wavPlaybackOutput->stop();
+        m_wavPlaybackOutput->deleteLater();
+        m_wavPlaybackOutput = nullptr;
+    }
+
+    const QAudioFormat format = m_voiceAudioFormat;
+    const QAudioDeviceInfo device = QAudioDeviceInfo::defaultOutputDevice();
+    if (device.isNull() || !device.isFormatSupported(format)) {
+        emit wavPlaybackFailed(
+            QStringLiteral("This device cannot play the recording's PCM format")
+        );
+        return;
+    }
+
+    m_wavPlaybackOutput = new QAudioOutput(device, format, this);
+    QAudioOutput *output = m_wavPlaybackOutput;
+    output->setNotifyInterval(100);
+
+    connect(output, &QAudioOutput::notify, this, [this, output]() {
+        if (output != m_wavPlaybackOutput || !m_wavPlaybackBytesPerSecond)
+            return;
+        const qint64 elapsed = output->processedUSecs() / 1000;
+        const qint64 position = qMin(
+            m_wavPlaybackDataBytes * 1000 / m_wavPlaybackBytesPerSecond,
+            m_wavPlaybackBasePositionMs + elapsed);
+        emit wavPlaybackUpdated(
+            position,
+            m_wavPlaybackDataBytes * 1000 / m_wavPlaybackBytesPerSecond,
+            output->state() == QAudio::ActiveState);
+    });
+
+    connect(output, &QAudioOutput::stateChanged, this,
+            [this, output](QAudio::State state) {
+        if (output != m_wavPlaybackOutput || state != QAudio::IdleState)
+            return;
+
+        const qint64 duration =
+            m_wavPlaybackDataBytes * 1000 / m_wavPlaybackBytesPerSecond;
+        const qint64 position = m_wavPlaybackBasePositionMs +
+                                output->processedUSecs() / 1000;
+        if (position >= duration - 40) {
+            if (m_wavPlaybackFile)
+                m_wavPlaybackFile->seek(m_wavPlaybackDataOffset);
+            m_wavPlaybackBasePositionMs = 0;
+            output->stop();
+            output->deleteLater();
+            m_wavPlaybackOutput = nullptr;
+            emit wavPlaybackUpdated(0, duration, false);
+            emit wavPlaybackFinished();
+        } else {
+            emit wavPlaybackUpdated(position, duration, false);
+        }
+    });
+
+    if (!m_wavPlaybackFile->seek(
+            m_wavPlaybackDataOffset +
+            m_wavPlaybackBasePositionMs * m_wavPlaybackBytesPerSecond / 1000)) {
+        output->deleteLater();
+        m_wavPlaybackOutput = nullptr;
+        emit wavPlaybackFailed(QStringLiteral("Could not seek within the WAV recording"));
+        return;
+    }
+
+    output->start(m_wavPlaybackFile);
+    if (resumeAfterStart)
+        output->suspend();
+    emit wavPlaybackUpdated(
+        m_wavPlaybackBasePositionMs,
+        m_wavPlaybackDataBytes * 1000 / m_wavPlaybackBytesPerSecond,
+        !resumeAfterStart);
+}
+
+bool Backend::startWavPlayback(const QString &fileUrl)
+{
+    stopWavPlayback();
+
+    const QUrl url(fileUrl);
+    if (!url.isLocalFile()) {
+        emit wavPlaybackFailed(QStringLiteral("The WAV recording path is invalid"));
+        return false;
+    }
+
+    QFile *file = new QFile(url.toLocalFile(), this);
+    if (!file->open(QIODevice::ReadOnly)) {
+        delete file;
+        emit wavPlaybackFailed(QStringLiteral("Could not open the WAV recording"));
+        return false;
+    }
+
+    QByteArray header = file->read(44);
+    if (header.size() != 44 ||
+        header.mid(0, 4) != "RIFF" ||
+        header.mid(8, 4) != "WAVE" ||
+        header.mid(12, 4) != "fmt " ||
+        header.mid(36, 4) != "data") {
+        file->close();
+        delete file;
+        emit wavPlaybackFailed(QStringLiteral("The WAV recording has an unsupported header"));
+        return false;
+    }
+
+    const auto *bytes = reinterpret_cast<const uchar *>(header.constData());
+    const quint16 encoding = qFromLittleEndian<quint16>(bytes + 20);
+    const quint16 channels = qFromLittleEndian<quint16>(bytes + 22);
+    const quint32 sampleRate = qFromLittleEndian<quint32>(bytes + 24);
+    const quint32 byteRate = qFromLittleEndian<quint32>(bytes + 28);
+    const quint16 blockAlign = qFromLittleEndian<quint16>(bytes + 32);
+    const quint16 bitsPerSample = qFromLittleEndian<quint16>(bytes + 34);
+    const quint32 dataBytes = qFromLittleEndian<quint32>(bytes + 40);
+
+    if (encoding != 1 || channels == 0 || channels > 2 ||
+        sampleRate == 0 || bitsPerSample != 16 ||
+        blockAlign != channels * 2 ||
+        byteRate != sampleRate * blockAlign ||
+        dataBytes == 0 || dataBytes > static_cast<quint64>(file->size() - 44)) {
+        file->close();
+        delete file;
+        emit wavPlaybackFailed(
+            QStringLiteral("Only standard 16-bit PCM WAV recordings are supported")
+        );
+        return false;
+    }
+
+    QAudioFormat format;
+    format.setCodec(QStringLiteral("audio/pcm"));
+    format.setSampleRate(static_cast<int>(sampleRate));
+    format.setChannelCount(channels);
+    format.setSampleSize(bitsPerSample);
+    format.setSampleType(QAudioFormat::SignedInt);
+    format.setByteOrder(QAudioFormat::LittleEndian);
+
+    m_wavPlaybackFile = file;
+    m_wavPlaybackDataOffset = 44;
+    m_wavPlaybackDataBytes = dataBytes;
+    m_wavPlaybackBytesPerSecond = byteRate;
+    m_wavPlaybackBasePositionMs = 0;
+    m_voiceAudioFormat = format;
+    startWavPlaybackOutput(false);
+    return m_wavPlaybackOutput != nullptr;
+}
+
+void Backend::pauseWavPlayback()
+{
+    if (!m_wavPlaybackOutput)
+        return;
+    m_wavPlaybackOutput->suspend();
+    const qint64 position = m_wavPlaybackBasePositionMs +
+                            m_wavPlaybackOutput->processedUSecs() / 1000;
+    emit wavPlaybackUpdated(
+        position,
+        m_wavPlaybackDataBytes * 1000 / m_wavPlaybackBytesPerSecond,
+        false);
+}
+
+void Backend::resumeWavPlayback()
+{
+    if (m_wavPlaybackOutput) {
+        m_wavPlaybackOutput->resume();
+        emit wavPlaybackUpdated(
+            m_wavPlaybackBasePositionMs +
+                m_wavPlaybackOutput->processedUSecs() / 1000,
+            m_wavPlaybackDataBytes * 1000 / m_wavPlaybackBytesPerSecond,
+            true);
+    } else if (m_wavPlaybackFile) {
+        startWavPlaybackOutput(false);
+    }
+}
+
+void Backend::seekWavPlayback(qint64 positionMs)
+{
+    if (!m_wavPlaybackFile || m_wavPlaybackBytesPerSecond <= 0)
+        return;
+
+    const bool wasPaused = m_wavPlaybackOutput &&
+                           m_wavPlaybackOutput->state() == QAudio::SuspendedState;
+    const qint64 duration =
+        m_wavPlaybackDataBytes * 1000 / m_wavPlaybackBytesPerSecond;
+    m_wavPlaybackBasePositionMs = qBound<qint64>(0, positionMs, duration);
+    m_wavPlaybackBasePositionMs =
+        (m_wavPlaybackBasePositionMs * m_wavPlaybackBytesPerSecond / 1000) *
+        1000 / m_wavPlaybackBytesPerSecond;
+    startWavPlaybackOutput(wasPaused);
+}
+
+void Backend::stopWavPlayback()
+{
+    if (m_wavPlaybackOutput) {
+        m_wavPlaybackOutput->stop();
+        m_wavPlaybackOutput->deleteLater();
+        m_wavPlaybackOutput = nullptr;
+    }
+    if (m_wavPlaybackFile) {
+        m_wavPlaybackFile->close();
+        m_wavPlaybackFile->deleteLater();
+        m_wavPlaybackFile = nullptr;
+    }
+    m_wavPlaybackDataOffset = 44;
+    m_wavPlaybackDataBytes = 0;
+    m_wavPlaybackBytesPerSecond = 0;
+    m_wavPlaybackBasePositionMs = 0;
 }
 
 void Backend::requestRoomAvatar(
