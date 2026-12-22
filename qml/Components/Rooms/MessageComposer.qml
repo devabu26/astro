@@ -70,9 +70,12 @@ Rectangle {
     signal voiceSendRequested(string fileUrl, int durationMs)
 
     function updateSelectionClipboardActions() {
-        root.pasteVisible = messageInput.selectionStart !== messageInput.selectionEnd &&
-            !root.sending && !root.attachmentBusy &&
-            !root.voiceRecording && root.voiceRecordingFileUrl === ""
+        // Selection changes must not open the editing menu. It is shown only
+        // by the explicit long-press gesture; ordinary taps remain TextEdit
+        // taps so they place the caret and bring up the keyboard.
+        if (root.sending || root.attachmentBusy ||
+                root.voiceRecording || root.voiceRecordingFileUrl !== "")
+            root.pasteVisible = false
     }
 
     function updateTypingActivity() {
@@ -639,11 +642,22 @@ Rectangle {
             // text selection, or normal typing in the TextEdit.
             TapHandler {
                 acceptedButtons: Qt.LeftButton
+
+                // TapHandler observes the gesture without taking the pointer
+                // away from TextEdit. A normal tap therefore keeps native
+                // caret placement, focus and keyboard behaviour.
+                onTapped: {
+                    if (root.pasteVisible)
+                        root.pasteVisible = false
+                }
+
                 onLongPressed: {
                     if (!root.sending && !root.attachmentBusy &&
                             !root.voiceRecording &&
-                            root.voiceRecordingFileUrl === "")
+                            root.voiceRecordingFileUrl === "") {
+                        messageInput.forceActiveFocus()
                         root.pasteVisible = true
+                    }
                 }
             }
 
