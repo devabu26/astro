@@ -1,6 +1,6 @@
 
 import "../../BuildInfo.js" as BuildInfo
-import QtQuick 2.7
+import QtQuick 2.12
 import QtMultimedia 5.8
 import Lomiri.Components 1.3
 
