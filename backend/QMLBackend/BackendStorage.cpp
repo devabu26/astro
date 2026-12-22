@@ -247,6 +247,7 @@ void Backend::openStorage(const QString &passphrase)
 
 void Backend::closeStorage()
 {
+    cancelVoiceRecording();
     closePdfDocument();
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
