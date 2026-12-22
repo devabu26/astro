@@ -20,6 +20,7 @@ class NetworkDiagnostics;
 class QNetworkAccessManager;
 class QThreadPool;
 class QAudioInput;
+class QAudioOutput;
 class QAudioDecoder;
 class QFile;
 
@@ -166,6 +167,11 @@ public:
     Q_INVOKABLE void startVoiceRecording();
     Q_INVOKABLE void stopVoiceRecording();
     Q_INVOKABLE void cancelVoiceRecording();
+    Q_INVOKABLE bool startWavPlayback(const QString &fileUrl);
+    Q_INVOKABLE void pauseWavPlayback();
+    Q_INVOKABLE void resumeWavPlayback();
+    Q_INVOKABLE void seekWavPlayback(qint64 positionMs);
+    Q_INVOKABLE void stopWavPlayback();
     Q_INVOKABLE int openPdfDocument(const QString &fileUrl);
     Q_INVOKABLE QString renderPdfPage(int pageNumber, qreal scaleFactor);
     Q_INVOKABLE void closePdfDocument();
@@ -540,6 +546,9 @@ signals:
     );
     void audioWaveformReady(const QString &requestKey, const QVariantList &levels);
     void audioWaveformFailed(const QString &requestKey, const QString &error);
+    void wavPlaybackUpdated(qint64 positionMs, qint64 durationMs, bool playing);
+    void wavPlaybackFinished();
+    void wavPlaybackFailed(const QString &error);
     void messagePdfRetrieved(const QString &requestKey, const QString &fileUrl);
     void messagePdfFailed(const QString &requestKey, const QString &error);
 
@@ -736,6 +745,12 @@ private:
     QHash<QString, quint64> m_timelineRequestIds;
     QByteArray m_openPdfBytes;
     QAudioInput *m_voiceAudioInput = nullptr;
+    QAudioOutput *m_wavPlaybackOutput = nullptr;
+    QFile *m_wavPlaybackFile = nullptr;
+    qint64 m_wavPlaybackDataOffset = 44;
+    qint64 m_wavPlaybackDataBytes = 0;
+    qint64 m_wavPlaybackBytesPerSecond = 0;
+    qint64 m_wavPlaybackBasePositionMs = 0;
     QAudioDecoder *m_audioWaveformDecoder = nullptr;
     QString m_audioWaveformRequestKey;
     QVector<qreal> m_audioWaveformEnvelope;
