@@ -8,6 +8,7 @@ dependencies_target:
   - libavcodec-dev
   - libavutil-dev
   - libswscale-dev
+  - libswresample-dev
 kill: qmlscene
 framework: ubuntu-touch-24.04-1.x
 
