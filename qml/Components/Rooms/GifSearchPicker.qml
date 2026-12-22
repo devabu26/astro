@@ -38,6 +38,7 @@ Rectangle {
         Math.floor(gifGrid.contentY / Math.max(1, gifGrid.cellHeight)) * 2 - 2)
     property int rankingAdditionalBatchStart: 0
     property int requestSerial: 0
+    property double lastPopularRefreshMs: 0
     property int requestedSourceCount: 0
     property int resultPageSize: 60
     property int visibleResultLimit: 60
@@ -103,6 +104,8 @@ Rectangle {
         } else {
             closeVideoPreview()
         }
+        if (visible && showingPopular && searchText.trim() === "")
+            loadPopularGifs(false)
     }
     onApplicationActiveChanged: {
         if (!applicationActive && videoPlayerLoader.item)
@@ -274,12 +277,23 @@ Rectangle {
 
     // Build the landing feed from public Mastodon-compatible timelines,
     // then rank GIF attachments by engagement where available.
-    function loadPopularGifs() {
-        if (popularLoading || resultsModel.count > 0)
+    function loadPopularGifs(forceRefresh) {
+        var now = Date.now()
+        var refreshAgeMs = 5 * 60 * 1000
+        if (popularLoading)
             return
-        // Invalidate old search callbacks before aborting: Qt may deliver an
-        // abort completion synchronously. Popular requests get a fresh serial.
+        if (!forceRefresh && resultsModel.count > 0 &&
+                now - lastPopularRefreshMs < refreshAgeMs)
+            return
+        // Popular is a live discovery feed, not a persistent top-20 cache.
+        // Refresh it when reopened and periodically while visible.
+        // Invalidate callbacks before aborting because Qt may deliver DONE
+        // synchronously for an aborted request.
         var serial = ++requestSerial
+        lastPopularRefreshMs = now
+        resultsModel.clear()
+        allResultsModel.clear()
+        visibleResultLimit = resultPageSize
         for (var requestIndex = 0; requestIndex < activeXhrs.length; ++requestIndex) {
             try { activeXhrs[requestIndex].abort() } catch (abortError) {}
         }
@@ -3374,6 +3388,15 @@ Rectangle {
 
     // A short debounce avoids firing a network request for every keystroke,
     // while still making GIF search feel live as the user types.
+    Timer {
+        id: popularRefreshTimer
+        interval: 5 * 60 * 1000
+        repeat: true
+        running: picker.visible && picker.showingPopular &&
+                 picker.applicationActive
+        onTriggered: picker.loadPopularGifs(true)
+    }
+
     Timer {
         id: gifSearchTimer
         interval: 350
