@@ -1128,7 +1128,6 @@ Rectangle {
         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
         border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
         visible: root.pasteVisible && !root.sending && !root.attachmentBusy
-        z: 10
 
         Row {
             anchors.fill: parent
