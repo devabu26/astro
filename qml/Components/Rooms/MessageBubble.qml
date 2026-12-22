@@ -1476,6 +1476,17 @@ Item {
                     }
                 }
 
+                DropShadow {
+                    anchors.fill: actionMenuSurface
+                    source: actionMenuSurface
+                    horizontalOffset: 0
+                    verticalOffset: units.gu(0.6)
+                    radius: units.gu(2)
+                    samples: 17
+                    color: "#55000000"
+                    z: -1
+                }
+
                 Rectangle {
                     id: actionMenuSurface
                     anchors.top: quickReactionBar.bottom
@@ -1492,17 +1503,6 @@ Item {
                                   ? root.themeManager.values["chat.control_border"]
                                   : "#46515B"
 
-                    DropShadow {
-                        anchors.fill: actionMenuSurface
-                        source: actionMenuSurface
-                        horizontalOffset: 0
-                        verticalOffset: units.gu(0.6)
-                        radius: units.gu(2)
-                        samples: 17
-                        color: "#55000000"
-                        z: -1
-                    }
-
                     Column {
                         id: actionMenuColumn
                         anchors.fill: parent
@@ -1514,6 +1514,7 @@ Item {
                                    ? (root.msgtype === "m.text"
                                       ? [
                                           { glyph: "↩", label: "Reply", action: "reply" },
+                                          { glyph: "☺", label: "More Reactions", action: "react" },
                                           { glyph: "▤", label: "Copy Message", action: "copy" },
                                           { glyph: "✎", label: "Edit Message", action: "edit" },
                                           { separator: true },
@@ -1521,12 +1522,14 @@ Item {
                                         ]
                                       : [
                                           { glyph: "↩", label: "Reply", action: "reply" },
+                                          { glyph: "☺", label: "More Reactions", action: "react" },
                                           { glyph: "▤", label: "Copy Message", action: "copy" },
                                           { separator: true },
                                           { glyph: "▤", label: "Delete Message", action: "delete" }
                                         ])
                                    : [
                                        { glyph: "↩", label: "Reply", action: "reply" },
+                                       { glyph: "☺", label: "More Reactions", action: "react" },
                                        { glyph: "▤", label: "Copy Message", action: "copy" }
                                      ]
 
@@ -1603,6 +1606,15 @@ Item {
                                             bodyText.selectAll()
                                             bodyText.copy()
                                             root.clearTextSelection()
+                                        } else if (modelData.action === "react") {
+                                            var anchor = messageActionTray.mapToItem(
+                                                root, 0, 0
+                                            )
+                                            root.reactionPickerRequested(
+                                                root.selectionId,
+                                                anchor.x,
+                                                anchor.y + messageActionTray.height
+                                            )
                                         } else {
                                             root.messageActionRequested(
                                                 root.selectionId,
