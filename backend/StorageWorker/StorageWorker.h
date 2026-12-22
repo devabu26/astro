@@ -294,6 +294,11 @@ public slots:
         const QString &mimeType
     );
 
+    void fetchMessagePdf(
+        const QString &requestKey,
+        const QString &mediaSourceJson
+    );
+
 
 signals:
     void rtcScreenShareMirCleanupFinished();
@@ -530,6 +535,9 @@ signals:
         const QString &requestKey,
         const QString &error
     );
+
+    void messagePdfRetrieved(const QString &requestKey, const QString &fileUrl);
+    void messagePdfFailed(const QString &requestKey, const QString &error);
 
 
 private:
