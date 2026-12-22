@@ -1182,12 +1182,14 @@ Item {
                                         x: index * audioWaveform.width / 40
                                         anchors.verticalCenter: parent.verticalCenter
                                         radius: width / 2
+                                        // Played audio is shown with a darker tint;
+                                        // the remaining waveform stays lighter.
                                         color: (index / 40) <= root.audioProgress &&
                                                root.audioIsActive
-                                            ? (root.themeManager
-                                                ? root.themeManager.values["components.accent"] : "#5AA9E6")
-                                            : (root.themeManager
-                                                ? root.themeManager.values["media.control_background"] : "#536675")
+                                            ? Qt.darker(root.themeManager
+                                                ? root.themeManager.values["components.accent"] : "#5AA9E6", 1.45)
+                                            : Qt.lighter(root.themeManager
+                                                ? root.themeManager.values["media.control_background"] : "#536675", 1.25)
                                     }
                                 }
 
