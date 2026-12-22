@@ -210,4 +210,11 @@ Item {
     onAvailabilityDescriptionChanged: syncRegistration()
     onVisualActiveChanged: syncRegistration()
     onSettingComponentChanged: syncRegistration()
+
+    // A page can remain loaded while another settings section is shown.
+    // Never carry a transient search highlight through that hidden interval.
+    onVisibleChanged: {
+        if (!visible)
+            clearHighlight()
+    }
 }
