@@ -59,7 +59,6 @@ alongside the font resources in the repository and application package.
 | [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans) | The Pixelify Sans Project Authors, 2021 | SIL Open Font License 1.1 | [OFL.txt](https://github.com/devabu26/astro/blob/devel/assets/fonts/pixelify-sans/OFL.txt) |
 | [Grenze Gotisch](https://github.com/Omnibus-Type/Grenze-Gotisch) | The Grenze Gotisch Project Authors, 2020 | SIL Open Font License 1.1 | [OFL.txt](https://github.com/devabu26/astro/blob/devel/assets/fonts/grenze-gotisch/OFL.txt) |
 | [Mountains of Christmas](https://github.com/google/fonts/tree/main/apache/mountainsofchristmas) | Crystal Kluge, Tart Workshop / Font Diner, Inc., 2010–2011 | Apache License 2.0 | [LICENSE.txt](https://github.com/devabu26/astro/blob/devel/assets/fonts/mountains-of-christmas/LICENSE.txt) |
-| [Noto Color Emoji](https://github.com/googlefonts/noto-emoji) | Google LLC, 2013 | SIL Open Font License 1.1 | [OFL.txt](https://github.com/devabu26/astro/blob/devel/assets/noto-color-emoji/OFL.txt) |
 
 ## Media discovered through online services
 
