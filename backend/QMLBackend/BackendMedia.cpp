@@ -97,7 +97,7 @@ void Backend::startVoiceRecording()
 
         connect(
             m_voiceRecorder,
-            &QAudioRecorder::stateChanged,
+            &QMediaRecorder::stateChanged,
             this,
             [this](QMediaRecorder::State state) {
                 emit voiceRecordingStateChanged(
@@ -134,7 +134,7 @@ void Backend::startVoiceRecording()
 
         connect(
             m_voiceRecorder,
-            QOverload<QMediaRecorder::Error>::of(&QAudioRecorder::error),
+            QOverload<QMediaRecorder::Error>::of(&QMediaRecorder::error),
             this,
             [this](QMediaRecorder::Error error) {
                 if (error == QMediaRecorder::NoError)
