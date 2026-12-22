@@ -207,12 +207,23 @@ QImage videoFrameToImage(const QVideoFrame &source)
         const uchar *plane2 = frame.planeCount() > 2 ? frame.bits(2) : nullptr;
         const int yStride = frame.bytesPerLine(0);
         const int chromaStride = frame.bytesPerLine(1);
+        const int chromaWidth = (width + 1) / 2;
+        const int chromaHeight = (height + 1) / 2;
         const bool planar = pixelFormat == QVideoFrame::Format_YUV420P ||
                             pixelFormat == QVideoFrame::Format_YV12;
         const bool vuOrder = pixelFormat == QVideoFrame::Format_YV12 ||
                              pixelFormat == QVideoFrame::Format_NV21;
+        const int chroma2Stride = planar ? frame.bytesPerLine(2) : 0;
+        const bool validPlanes =
+            yPlane && plane1 && (!planar || plane2) &&
+            yStride >= width &&
+            chromaStride >= (planar ? chromaWidth : chromaWidth * 2) &&
+            (!planar || chroma2Stride >= chromaWidth) &&
+            qint64(yStride) * height <= frame.mappedBytes(0) &&
+            qint64(chromaStride) * chromaHeight <= frame.mappedBytes(1) &&
+            (!planar || qint64(chroma2Stride) * chromaHeight <= frame.mappedBytes(2));
 
-        if (yPlane && plane1 && (!planar || plane2)) {
+        if (validPlanes) {
             image = QImage(width, height, QImage::Format_RGB32);
             for (int y = 0; y < height; ++y) {
                 const uchar *yLine = yPlane + y * yStride;
@@ -220,7 +231,7 @@ QImage videoFrameToImage(const QVideoFrame &source)
                 const int cy = y / 2;
                 const uchar *chromaLine1 = plane1 + cy * chromaStride;
                 const uchar *chromaLine2 = planar
-                    ? plane2 + cy * frame.bytesPerLine(2) : nullptr;
+                    ? plane2 + cy * chroma2Stride : nullptr;
                 for (int x = 0; x < width; ++x) {
                     const int cx = x / 2;
                     int u = 128;
