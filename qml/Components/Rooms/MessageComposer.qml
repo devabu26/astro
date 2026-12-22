@@ -494,12 +494,8 @@ Rectangle {
     Connections {
         target: Qt.inputMethod
         onVisibleChanged: {
-            if (!Qt.inputMethod.visible) {
+            if (!Qt.inputMethod.visible)
                 root.pasteVisible = false
-                messageInput.cursorVisible = false
-            } else if (messageInput.activeFocus) {
-                messageInput.cursorVisible = true
-            }
         }
     }
 
