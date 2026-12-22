@@ -12,6 +12,7 @@ Item {
     property bool destinationPickerOpen: false
     property bool exporting: false
     property bool isFavouriteGif: false
+    property bool infoVisible: false
     readonly property bool isGifMedia:
         String(mediaMimeType || "").toLowerCase().indexOf("image/gif") === 0 ||
         String(imageUrl || "").toLowerCase().split("?")[0].split("#")[0].indexOf(".gif") >= 0
@@ -110,8 +111,15 @@ Item {
         viewerImage.y = 0
     }
 
-    onImageUrlChanged: loadFavouriteState()
+    onImageUrlChanged: {
+        infoVisible = false
+        loadFavouriteState()
+    }
     onMediaMimeTypeChanged: loadFavouriteState()
+    onOpenedChanged: {
+        if (!opened)
+            infoVisible = false
+    }
 
     function exportMedia() {
         if (!root.backend ||
@@ -412,8 +420,103 @@ Item {
             }
         }
 
+        // Show the original media metadata on demand.
+        Rectangle {
+            id: mediaInfoButton
+            anchors {
+                top: parent.top
+                right: closeMediaButton.left
+                topMargin: units.gu(2)
+                rightMargin: units.gu(1)
+            }
+            width: units.gu(6)
+            height: units.gu(6)
+            radius: width / 2
+            color: root.themeManager ? root.themeManager.values["overlay.control_surface"] : "#BB263744"
+            z: 4
+
+            Text {
+                anchors.centerIn: parent
+                text: "ⓘ"
+                color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
+                font.pixelSize: units.gu(3)
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: root.infoVisible = !root.infoVisible
+            }
+        }
+
+        Rectangle {
+            id: mediaInfoPanel
+            anchors {
+                top: mediaInfoButton.bottom
+                right: parent.right
+                topMargin: units.gu(1)
+                rightMargin: units.gu(2)
+            }
+            width: Math.min(parent.width - units.gu(4), units.gu(34))
+            height: mediaInfoContent.implicitHeight + units.gu(3)
+            radius: units.gu(1.5)
+            color: root.themeManager ? root.themeManager.values["overlay.control_surface"] : "#E6263744"
+            border.width: 1
+            border.color: root.themeManager ? root.themeManager.values["overlay.control_border"] : "#587184"
+            visible: root.infoVisible
+            z: 4
+
+            Column {
+                id: mediaInfoContent
+                anchors.fill: parent
+                anchors.margins: units.gu(1.5)
+                spacing: units.gu(1)
+
+                Text {
+                    text: "File information"
+                    color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
+                    font.family: root.themeManager ? root.themeManager.values["text.heading_font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(1.8)
+                    font.bold: true
+                }
+
+                Text {
+                    text: "File type"
+                    color: root.themeManager ? root.themeManager.values["overlay.control_icon"] : "#D0FFFFFF"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(1.5)
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.mediaMimeType || "Unknown"
+                    color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(1.7)
+                    wrapMode: Text.WrapAnywhere
+                }
+
+                Text {
+                    text: "Filename"
+                    color: root.themeManager ? root.themeManager.values["overlay.control_icon"] : "#D0FFFFFF"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(1.5)
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.mediaFileName || "Unknown"
+                    color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(1.7)
+                    wrapMode: Text.WrapAnywhere
+                }
+            }
+        }
+
         // Close button.
         Rectangle {
+            id: closeMediaButton
             anchors {
                 top: parent.top
                 right: parent.right
