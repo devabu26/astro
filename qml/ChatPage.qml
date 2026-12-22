@@ -323,6 +323,48 @@ function roomNameForId(id) {
     return id
 }
 
+function roomChildrenForId(id) {
+    var children = []
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        var parents = room.parentSpaceIds || []
+        if (typeof parents === "string") {
+            try { parents = JSON.parse(parents) } catch (e) { parents = [] }
+        }
+        if (Array.isArray(parents) && parents.indexOf(id) !== -1) {
+            children.push({
+                roomId: room.roomId,
+                name: room.name,
+                kind: room.kind || "room",
+                avatarUrl: room.avatarUrl || ""
+            })
+        }
+    }
+    children.sort(function(a, b) {
+        return String(a.name || "").toLowerCase().localeCompare(
+            String(b.name || "").toLowerCase()
+        )
+    })
+    return children
+}
+
+function openRoomInformationForId(id) {
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (room.roomId !== id)
+            continue
+        root.selectedRoomId = room.roomId
+        root.selectedRoom = room.name
+        root.selectedPreview = room.preview || ""
+        root.selectedRoomAvatarUrl = room.avatarUrl || ""
+        root.selectedRoomKind = room.kind || "room"
+        root.selectedRoomEncrypted = room.isEncrypted === true
+        root.roomInformationRequested()
+        return true
+    }
+    return false
+}
+
 function roomAvatarForId(id) {
     if (!id)
         return ""
