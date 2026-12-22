@@ -4,12 +4,6 @@ dependencies_target:
   - libmir1client-dev
   - libglib2.0-dev
   - libpulse-dev
-  - libavformat-dev
-  - libavcodec-dev
-  - libavutil-dev
-  - libswscale-dev
-  - libswresample-dev
-  - libbluray-dev
   - libpoppler-qt5-dev
 kill: qmlscene
 framework: ubuntu-touch-24.04-1.x
