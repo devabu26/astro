@@ -31,6 +31,7 @@ MainView {
     property bool pendingEncryptedActivitySync: false
     property bool pendingIncomingCallPush: false
     property bool showingCallPage: false
+    property bool showingRoomInformation: false
     property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
         (chatPage && chatPage.initialRoomPopulationComplete)
@@ -121,6 +122,7 @@ MainView {
 
         root.callRoomId = roomId
         root.callRoomName = roomName || ""
+        root.showingRoomInformation = false
         root.showingCallPage = true
 
         if (startImmediately) {
@@ -1273,9 +1275,36 @@ MainView {
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
                      !root.showingSettings &&
-                     !root.showingCallPage
-            enabled: !root.matrixRestoring
+                     !root.showingCallPage &&
+                     !root.showingRoomInformation
+            enabled: !root.matrixRestoring &&
+                     !root.showingRoomInformation
             z: root.showingCallPage ? 0 : 1
+
+            onRoomInformationRequested: {
+                if (!root.matrixRestoring && !root.showingSettings &&
+                    !root.showingCallPage)
+                    root.showingRoomInformation = true
+            }
+        }
+
+        // =====================================================
+        // Dedicated room information page
+        // =====================================================
+
+        RoomInformationPage {
+            anchors.fill: parent
+            z: 2
+            visible: astroBackend.storageReady &&
+                     root.matrixAuthenticated &&
+                     !root.showingSettings &&
+                     !root.showingCallPage &&
+                     root.showingRoomInformation
+            enabled: visible
+            roomName: chatPage.selectedRoom
+            avatarUrl: chatPage.selectedRoomAvatarUrl
+            themeManager: astroThemeManager
+            onBackRequested: root.showingRoomInformation = false
         }
 
         // =====================================================
