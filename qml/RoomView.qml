@@ -5246,7 +5246,6 @@ Item {
                         messageComposer.pasteVisible = false
                         messageComposer.formattingVisible =
                             !messageComposer.formattingVisible
-                        messageComposer.forceActiveFocus()
                     }
                 }
             }
