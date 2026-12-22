@@ -68,6 +68,12 @@ Rectangle {
     signal voiceDiscardRequested()
     signal voiceSendRequested(string fileUrl, int durationMs)
 
+    function updateSelectionClipboardActions() {
+        root.pasteVisible = messageInput.selectionStart !== messageInput.selectionEnd &&
+            !root.sending && !root.attachmentBusy &&
+            !root.voiceRecording && root.voiceRecordingFileUrl === ""
+    }
+
     function updateTypingActivity() {
         var hasMessage = root.currentMessage().trim().length > 0 &&
                          root.contextMode !== "edit" &&
@@ -595,11 +601,8 @@ Rectangle {
                 root.updateMentionSuggestions()
             }
             onCursorPositionChanged: root.updateMentionSuggestions()
-            onSelectionChanged: {
-                root.pasteVisible = selectionStart !== selectionEnd &&
-                    !root.sending && !root.attachmentBusy &&
-                    !root.voiceRecording && root.voiceRecordingFileUrl === ""
-            }
+            onSelectionStartChanged: root.updateSelectionClipboardActions()
+            onSelectionEndChanged: root.updateSelectionClipboardActions()
             onPreeditTextChanged: root.updateTypingActivity()
 
             Keys.onPressed: {
