@@ -1072,7 +1072,7 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
-                                text: root.isAudio ? "♫" : "📄"
+                                text: root.isAudio ? (root.audioIsLoading ? "…" : (root.audioIsPlaying ? "Ⅱ" : "▶")) : "📄"
                                 font.pixelSize: units.gu(3.2)
                             }
                         }
