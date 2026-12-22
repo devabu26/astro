@@ -18,6 +18,11 @@ Item {
     signal backRequested()
     signal childRoomInformationRequested(string roomId)
 
+    onRoomIdChanged: {
+        showingMembers = false
+        showingChildren = false
+    }
+
     readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property real textScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "white"
