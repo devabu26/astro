@@ -280,6 +280,11 @@ set_target_properties(AstroBackend PROPERTIES
 )
 install(FILES "${ASTRO_ORT_LIBRARY}"
     DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
+# The ELF SONAME is libonnxruntime.so.1; ship that loader name as well as
+# the versioned payload so DT_NEEDED resolves on Ubuntu Touch.
+install(FILES "${ASTRO_ORT_LIBRARY}"
+    DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
+    RENAME "libonnxruntime.so.1")
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS} ${PULSEAUDIO_INCLUDE_DIRS})
