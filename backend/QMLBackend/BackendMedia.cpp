@@ -31,6 +31,7 @@
 #include <QBuffer>
 #include <QByteArray>
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <poppler-qt5.h>
 #include <QUuid>
