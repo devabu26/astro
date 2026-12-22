@@ -382,7 +382,7 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     # libavformat links against libbluray even though Astro only opens local
     # GIFV/MP4 files. Bundle it and its UDF reader dependency so the plugin
     # does not rely on optional packages being present on Ubuntu Touch.
-    foreach(ASTRO_MEDIA_DEPENDENCY bluray udfread)
+    foreach(ASTRO_MEDIA_DEPENDENCY bluray udfread rabbitmq)
         find_library(ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY
             NAMES ${ASTRO_MEDIA_DEPENDENCY})
         if(NOT ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY)
