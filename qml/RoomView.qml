@@ -116,6 +116,7 @@ Item {
     property var activeAttachmentTransfer: null
     property var backend
     property var chatPreferences
+    property var generalPreferences
     property var mediaPreferences
     property var activeMessageBubble: null
     property var activeVideoOutputHost: null
@@ -824,7 +825,7 @@ Item {
             senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || message.senderAvatarUri || ""),
             body: message.body || "",
             formattedBody: message.formatted_body || message.formattedBody || "",
-            timestamp: date.toLocaleTimeString(),
+            timestamp: root.formatMessageTime(date),
             timestampMs: Number(message.timestamp) || Number(message.timestampMs) || 0,
             dateKey: dateInfo.key,
             dateLabel: dateInfo.label,
@@ -1674,6 +1675,36 @@ Item {
     // Scroll to bottom
     // =====================================
 
+    function formatMessageTime(date) {
+        if (!date || isNaN(date.getTime()))
+            return ""
+
+        var format = root.generalPreferences
+                ? root.generalPreferences.timeFormat : "24h"
+        return format === "12h"
+                ? Qt.formatTime(date, "h:mm AP")
+                : Qt.formatTime(date, "HH:mm")
+    }
+
+    function refreshMessageDateTime() {
+        for (var i = 0; i < messageModel.count; ++i) {
+            var timestamp = Number(messageModel.get(i).timestampMs)
+            if (!timestamp)
+                continue
+            var date = new Date(timestamp)
+            var dateInfo = root.messageDateInfo(date)
+            messageModel.setProperty(i, "timestamp", root.formatMessageTime(date))
+            messageModel.setProperty(i, "dateLabel", dateInfo.label)
+        }
+    }
+
+    Connections {
+        target: root.generalPreferences
+        onTimeFormatChanged: root.refreshMessageDateTime()
+        onDateFormatChanged: root.refreshMessageDateTime()
+        onCustomDateFormatChanged: root.refreshMessageDateTime()
+    }
+
     function messageDateInfo(date) {
         if (!date || isNaN(date.getTime())) {
             return {
@@ -1704,7 +1735,14 @@ Item {
             today.getDate() - 1
         )
 
-        var label = Qt.formatDate(date, "dddd, d MMMM yyyy")
+        var dateFormat = root.generalPreferences
+                ? root.generalPreferences.dateFormat : "locale"
+        var datePattern = dateFormat === "custom"
+                ? String(root.generalPreferences.customDateFormat || "d MMM yyyy")
+                : dateFormat
+        var label = dateFormat === "locale"
+                ? Qt.formatDate(date, Qt.DefaultLocaleShortDate)
+                : Qt.formatDate(date, datePattern)
 
         if (key === makeKey(todayStart)) {
             label = "Today"
@@ -2252,7 +2290,7 @@ Item {
                 senderAvatarUrl: "",
                 body: String(rtcEvent.body || ""),
                 formattedBody: "",
-                timestamp: date.toLocaleTimeString(),
+                timestamp: root.formatMessageTime(date),
                 timestampMs: timestampMs,
                 dateKey: dateInfo.key,
                 dateLabel: dateInfo.label,
@@ -2527,7 +2565,7 @@ Item {
                         ),
                         body: message.body || "",
                         formattedBody: message.formatted_body || "",
-                        timestamp: date.toLocaleTimeString(),
+                        timestamp: root.formatMessageTime(date),
                         timestampMs: Number(message.timestamp),
                         dateKey: dateInfo.key,
                         dateLabel: dateInfo.label,
@@ -2760,7 +2798,7 @@ Item {
                             senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || ""),
                             body: message.body || "",
                             formattedBody: message.formatted_body || "",
-                            timestamp: date.toLocaleTimeString(),
+                            timestamp: root.formatMessageTime(date),
                             timestampMs: Number(message.timestamp),
                             dateKey: dateInfo.key,
                             dateLabel: dateInfo.label,
@@ -3035,7 +3073,7 @@ Item {
                         ),
                         body: message.body || "",
                         formattedBody: message.formatted_body || "",
-                        timestamp: date.toLocaleTimeString(),
+                        timestamp: root.formatMessageTime(date),
                         timestampMs: Number(message.timestamp),
                         dateKey: dateInfo.key,
                         dateLabel: dateInfo.label,
