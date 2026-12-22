@@ -20,6 +20,11 @@
 #include <QDebug>
 #include <QVideoFrame>
 #include <QImage>
+#include <QBuffer>
+#include <QByteArray>
+#include <cmath>
+#include <memory>
+#include <poppler-qt5.h>
 #include <QUuid>
 #include <QMap>
 #include <QVariantMap>
@@ -263,6 +268,101 @@ void Backend::requestMessageVideo(
         mediaSourceJson,
         mimeType
     );
+}
+
+
+
+void Backend::requestMessagePdf(
+    const QString &requestKey,
+    const QString &mediaSourceJson
+)
+{
+    if (!m_storageReady) {
+        emit messagePdfFailed(requestKey, QStringLiteral("Encrypted storage is not open"));
+        return;
+    }
+    if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
+        emit messagePdfFailed(requestKey, QStringLiteral("Request key or media source is empty"));
+        return;
+    }
+    emit requestFetchMessagePdf(requestKey, mediaSourceJson);
+}
+
+int Backend::openPdfDocument(const QString &fileUrl)
+{
+    closePdfDocument();
+    const QUrl url(fileUrl);
+    if (!url.isLocalFile())
+        return 0;
+    QFile file(url.toLocalFile());
+    if (!file.open(QIODevice::ReadOnly) || file.size() <= 0 ||
+        file.size() > 64 * 1024 * 1024)
+        return 0;
+    m_openPdfBytes = file.readAll();
+    if (m_openPdfBytes.size() != file.size() ||
+        !m_openPdfBytes.left(1024).contains("%PDF-")) {
+        closePdfDocument();
+        return 0;
+    }
+    std::unique_ptr<Poppler::Document> document(
+        Poppler::Document::loadFromData(m_openPdfBytes));
+    if (!document || document->isLocked() ||
+        document->numPages() <= 0 || document->numPages() > 100000) {
+        closePdfDocument();
+        return 0;
+    }
+    return document->numPages();
+}
+
+QString Backend::renderPdfPage(int pageNumber, qreal scaleFactor)
+{
+    if (m_openPdfBytes.isEmpty())
+        return QString();
+    std::unique_ptr<Poppler::Document> document(
+        Poppler::Document::loadFromData(m_openPdfBytes));
+    if (!document || document->isLocked() ||
+        pageNumber < 0 || pageNumber >= document->numPages())
+        return QString();
+    std::unique_ptr<Poppler::Page> page(document->page(pageNumber));
+    if (!page)
+        return QString();
+
+    const QSizeF points = page->pageSizeF();
+    if (!std::isfinite(points.width()) || !std::isfinite(points.height()) ||
+        points.width() <= 0.0 || points.height() <= 0.0)
+        return QString();
+
+    const double scale = std::isfinite(scaleFactor)
+        ? qBound(1.0, static_cast<double>(scaleFactor), 5.0) : 1.0;
+    double dpi = 96.0 * scale;
+    const double longest = qMax(points.width(), points.height());
+    dpi = qMin(dpi, 4096.0 * 72.0 / longest);
+    const double pixelBudgetDpi = std::sqrt(
+        4.0 * 1024.0 * 1024.0 * 72.0 * 72.0 /
+        (points.width() * points.height()));
+    dpi = qMin(dpi, pixelBudgetDpi);
+    if (!std::isfinite(dpi) || dpi < 12.0)
+        return QString();
+
+    QImage image = page->renderToImage(dpi, dpi);
+    if (image.isNull() || image.width() > 4096 || image.height() > 4096 ||
+        static_cast<qint64>(image.width()) * image.height() > 4 * 1024 * 1024)
+        return QString();
+
+    QByteArray png;
+    QBuffer buffer(&png);
+    if (!buffer.open(QIODevice::WriteOnly) || !image.save(&buffer, "PNG"))
+        return QString();
+    return QStringLiteral("data:image/png;base64,") +
+        QString::fromLatin1(png.toBase64());
+}
+
+void Backend::closePdfDocument()
+{
+    if (!m_openPdfBytes.isEmpty()) {
+        m_openPdfBytes.fill('\0');
+        m_openPdfBytes.clear();
+    }
 }
 
 // =============================================================
