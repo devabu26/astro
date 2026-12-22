@@ -1,6 +1,7 @@
 
 import "../../BuildInfo.js" as BuildInfo
 import QtQuick 2.7
+import QtMultimedia 5.8
 import Lomiri.Components 1.3
 
 Rectangle {
@@ -418,6 +419,12 @@ Rectangle {
         })
     }
 
+    Audio {
+        id: voicePreviewPlayer
+        source: root.voiceRecordingFileUrl
+        autoLoad: false
+    }
+
     Timer {
         id: voiceRecordingClock
         interval: 1000
@@ -807,7 +814,8 @@ Rectangle {
 
         anchors {
             left: inputFrame.left
-            right: inputFrame.right
+            right: root.voiceRecordingFileUrl !== "" && !root.voiceRecording
+                    ? voiceDiscardButton.left : inputFrame.right
             bottom: root.contextLabel !== ""
                     ? contextLabelText.top : inputFrame.top
             bottomMargin: units.gu(0.2)
@@ -831,9 +839,44 @@ Rectangle {
     }
 
     Rectangle {
-        id: voiceDiscardButton
+        id: voicePreviewPlayButton
         anchors {
             right: inputFrame.right
+            bottom: inputFrame.top
+            bottomMargin: units.gu(0.2)
+        }
+        width: units.gu(4)
+        height: units.gu(2.2)
+        radius: units.gu(0.5)
+        visible: root.voiceRecordingFileUrl !== "" && !root.voiceRecording
+        color: voicePreviewMouse.pressed
+               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+               : "transparent"
+        Text {
+            anchors.centerIn: parent
+            text: voicePreviewPlayer.playbackState === Audio.PlayingState ? "Ⅱ" : "▶"
+            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+            font.pixelSize: units.gu(1.5 * root.themeTextScale)
+        }
+        MouseArea {
+            id: voicePreviewMouse
+            anchors.fill: parent
+            onClicked: {
+                if (voicePreviewPlayer.playbackState === Audio.PlayingState)
+                    voicePreviewPlayer.pause()
+                else {
+                    if (voicePreviewPlayer.playbackState === Audio.StoppedState)
+                        voicePreviewPlayer.seek(0)
+                    voicePreviewPlayer.play()
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        id: voiceDiscardButton
+        anchors {
+            right: voicePreviewPlayButton.left
             bottom: inputFrame.top
             bottomMargin: units.gu(0.2)
         }
