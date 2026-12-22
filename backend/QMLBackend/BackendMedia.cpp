@@ -19,10 +19,10 @@
 #include <QRegularExpression>
 #include <QDebug>
 #include <QVideoFrame>
-#include <QAudioRecorder>
-#include <QAudioEncoderSettings>
-#include <QMediaRecorder>
-#include <QMultimedia>
+#include <QAudioInput>
+#include <QAudioDeviceInfo>
+#include <QAudioFormat>
+#include <QAudio>
 #include <QImage>
 #include <QBuffer>
 #include <QByteArray>
@@ -84,76 +84,43 @@ void Backend::startVoiceRecording()
         return;
     }
 
-    if (m_voiceRecorder &&
-        m_voiceRecorder->state() != QMediaRecorder::StoppedState) {
+    if (m_voiceAudioInput &&
+        m_voiceAudioInput->state() == QAudio::ActiveState) {
         emit voiceRecordingFailed(
             QStringLiteral("A voice recording is already in progress")
         );
         return;
     }
 
-    if (!m_voiceRecorder) {
-        m_voiceRecorder = new QAudioRecorder(this);
-
-        connect(
-            m_voiceRecorder,
-            &QMediaRecorder::stateChanged,
-            this,
-            [this](QMediaRecorder::State state) {
-                emit voiceRecordingStateChanged(
-                    state == QMediaRecorder::RecordingState
-                );
-
-                if (state != QMediaRecorder::StoppedState ||
-                    !m_voiceRecordingFinalizing) {
-                    return;
-                }
-
-                m_voiceRecordingFinalizing = false;
-                const QString path = m_voiceRecordingPath;
-                const QFileInfo info(path);
-                const qint64 duration = m_voiceRecorder
-                    ? m_voiceRecorder->duration() : 0;
-
-                if (!info.exists() || !info.isFile() || info.size() <= 44 ||
-                    duration <= 0) {
-                    QFile::remove(path);
-                    m_voiceRecordingPath.clear();
-                    emit voiceRecordingFailed(
-                        QStringLiteral("The recording did not contain usable audio")
-                    );
-                    return;
-                }
-
-                emit voiceRecordingReady(
-                    QUrl::fromLocalFile(path).toString(),
-                    duration
-                );
-            }
+    const QAudioDeviceInfo device = QAudioDeviceInfo::defaultInputDevice();
+    if (device.isNull()) {
+        emit voiceRecordingFailed(
+            QStringLiteral("No microphone is available on this device")
         );
+        return;
+    }
 
-        connect(
-            m_voiceRecorder,
-            QOverload<QMediaRecorder::Error>::of(&QMediaRecorder::error),
-            this,
-            [this](QMediaRecorder::Error error) {
-                if (error == QMediaRecorder::NoError)
-                    return;
+    QAudioFormat format;
+    format.setCodec(QStringLiteral("audio/pcm"));
+    format.setSampleRate(48000);
+    format.setChannelCount(1);
+    format.setSampleSize(16);
+    format.setSampleType(QAudioFormat::SignedInt);
+    format.setByteOrder(QAudioFormat::LittleEndian);
 
-                const QString message = m_voiceRecorder
-                    ? m_voiceRecorder->errorString()
-                    : QStringLiteral("Audio recording failed");
-                m_voiceRecordingFinalizing = false;
-                if (!m_voiceRecordingPath.isEmpty())
-                    QFile::remove(m_voiceRecordingPath);
-                m_voiceRecordingPath.clear();
-                emit voiceRecordingFailed(
-                    message.isEmpty()
-                        ? QStringLiteral("Audio recording failed")
-                        : message
-                );
-            }
+    if (!device.isFormatSupported(format))
+        format = device.nearestFormat(format);
+
+    if (format.codec() != QStringLiteral("audio/pcm") ||
+        format.sampleSize() != 16 ||
+        format.sampleType() != QAudioFormat::SignedInt ||
+        format.byteOrder() != QAudioFormat::LittleEndian ||
+        format.sampleRate() <= 0 ||
+        format.channelCount() <= 0) {
+        emit voiceRecordingFailed(
+            QStringLiteral("The microphone does not provide a compatible PCM audio format")
         );
+        return;
     }
 
     const QString cacheRoot =
@@ -180,59 +147,54 @@ void Backend::startVoiceRecording()
         QStringLiteral(".wav")
     );
 
-    const QStringList codecs = m_voiceRecorder->supportedAudioCodecs();
-    const QStringList containers = m_voiceRecorder->supportedContainers();
-    QString pcmCodec;
-    for (const QString &codec : codecs) {
-        if (codec.compare(QStringLiteral("audio/pcm"), Qt::CaseInsensitive) == 0) {
-            pcmCodec = codec;
-            break;
-        }
-    }
-    if (pcmCodec.isEmpty() ||
-        !containers.contains(QStringLiteral("wav"), Qt::CaseInsensitive)) {
-        emit voiceRecordingFailed(
-            QStringLiteral("This device does not provide the PCM/WAV recording format")
-        );
-        return;
-    }
-
-    QAudioEncoderSettings settings;
-    settings.setCodec(pcmCodec);
-    settings.setSampleRate(48000);
-    settings.setChannelCount(1);
-    settings.setBitRate(768000);
-    settings.setQuality(QMultimedia::HighQuality);
-
-    m_voiceRecorder->setAudioSettings(settings);
-    m_voiceRecorder->setContainerFormat(QStringLiteral("wav"));
-    if (!m_voiceRecorder->setOutputLocation(QUrl::fromLocalFile(path))) {
+    m_voiceRecordingFile = new QFile(path, this);
+    if (!m_voiceRecordingFile->open(QIODevice::ReadWrite) ||
+        m_voiceRecordingFile->write(QByteArray(44, '\\0')) != 44) {
+        delete m_voiceRecordingFile;
+        m_voiceRecordingFile = nullptr;
         emit voiceRecordingFailed(
             QStringLiteral("Could not prepare the temporary recording file")
         );
         return;
     }
 
+    m_voiceAudioFormat = format;
     m_voiceRecordingPath = path;
-    m_voiceRecordingFinalizing = false;
-    m_voiceRecorder->record();
+    m_voiceAudioInput = new QAudioInput(device, format, this);
+    connect(m_voiceAudioInput, &QAudioInput::stateChanged, this,
+            [this](QAudio::State state) {
+        if (state == QAudio::ActiveState) {
+            emit voiceRecordingStateChanged(true);
+        } else if (state == QAudio::StoppedState) {
+            emit voiceRecordingStateChanged(false);
+            if (m_voiceAudioInput &&
+                m_voiceAudioInput->error() != QAudio::NoError &&
+                !m_voiceRecordingFinalizing) {
+                const QString error = QStringLiteral("Microphone capture stopped: %1")
+                    .arg(static_cast<int>(m_voiceAudioInput->error()));
+                cancelVoiceRecording();
+                emit voiceRecordingFailed(error);
+            }
+        }
+    });
 
-    if (m_voiceRecorder->state() != QMediaRecorder::RecordingState) {
-        const QString message = m_voiceRecorder->errorString();
-        QFile::remove(path);
-        m_voiceRecordingPath.clear();
-        emit voiceRecordingFailed(
-            message.isEmpty()
-                ? QStringLiteral("The microphone could not start recording")
-                : message
-        );
+    m_voiceRecordingFinalizing = false;
+    m_voiceAudioInput->start(m_voiceRecordingFile);
+    if (m_voiceAudioInput->error() != QAudio::NoError ||
+        m_voiceAudioInput->state() == QAudio::StoppedState) {
+        const QString error = m_voiceAudioInput->error() == QAudio::OpenError
+            ? QStringLiteral("The microphone could not be opened")
+            : QStringLiteral("The microphone could not start recording");
+        cancelVoiceRecording();
+        emit voiceRecordingFailed(error);
     }
 }
 
 void Backend::stopVoiceRecording()
 {
-    if (!m_voiceRecorder ||
-        m_voiceRecorder->state() != QMediaRecorder::RecordingState) {
+    if (!m_voiceAudioInput ||
+        m_voiceAudioInput->state() != QAudio::ActiveState ||
+        !m_voiceRecordingFile) {
         emit voiceRecordingFailed(
             QStringLiteral("There is no active voice recording")
         );
@@ -240,37 +202,58 @@ void Backend::stopVoiceRecording()
     }
 
     m_voiceRecordingFinalizing = true;
-    m_voiceRecorder->stop();
+    m_voiceAudioInput->stop();
+    m_voiceRecordingFile->flush();
 
-    // Some multimedia backends transition to StoppedState synchronously.
-    if (m_voiceRecorder->state() == QMediaRecorder::StoppedState &&
-        m_voiceRecordingFinalizing) {
-        m_voiceRecordingFinalizing = false;
-        const QFileInfo info(m_voiceRecordingPath);
-        const qint64 duration = m_voiceRecorder->duration();
-        if (!info.exists() || info.size() <= 44 || duration <= 0) {
-            QFile::remove(m_voiceRecordingPath);
-            m_voiceRecordingPath.clear();
-            emit voiceRecordingFailed(
-                QStringLiteral("The recording did not contain usable audio")
-            );
-            return;
-        }
-        emit voiceRecordingReady(
-            QUrl::fromLocalFile(m_voiceRecordingPath).toString(),
-            duration
+    const qint64 fileBytes = m_voiceRecordingFile->size();
+    const qint64 dataBytes = fileBytes - 44;
+    const qint64 bytesPerSecond =
+        m_voiceAudioFormat.sampleRate() *
+        m_voiceAudioFormat.channelCount() *
+        m_voiceAudioFormat.sampleSize() / 8;
+    const qint64 durationMs = bytesPerSecond > 0
+        ? dataBytes * 1000 / bytesPerSecond : 0;
+
+    if (dataBytes <= 0 || dataBytes > 0xffffffffLL - 36 ||
+        durationMs <= 0 ||
+        !writePcmWaveHeader(m_voiceRecordingFile, m_voiceAudioFormat,
+                            static_cast<quint32>(dataBytes))) {
+        cancelVoiceRecording();
+        emit voiceRecordingFailed(
+            QStringLiteral("The recording did not contain usable PCM audio")
         );
+        return;
     }
+
+    m_voiceRecordingFile->close();
+    delete m_voiceAudioInput;
+    m_voiceAudioInput = nullptr;
+    delete m_voiceRecordingFile;
+    m_voiceRecordingFile = nullptr;
+    m_voiceRecordingFinalizing = false;
+
+    const QString completedPath = m_voiceRecordingPath;
+    m_voiceRecordingPath.clear();
+    emit voiceRecordingStateChanged(false);
+    emit voiceRecordingReady(
+        QUrl::fromLocalFile(completedPath).toString(),
+        durationMs
+    );
 }
 
 void Backend::cancelVoiceRecording()
 {
     m_voiceRecordingFinalizing = false;
-    if (m_voiceRecorder &&
-        m_voiceRecorder->state() != QMediaRecorder::StoppedState) {
-        m_voiceRecorder->stop();
+    if (m_voiceAudioInput) {
+        m_voiceAudioInput->stop();
+        delete m_voiceAudioInput;
+        m_voiceAudioInput = nullptr;
     }
-
+    if (m_voiceRecordingFile) {
+        m_voiceRecordingFile->close();
+        delete m_voiceRecordingFile;
+        m_voiceRecordingFile = nullptr;
+    }
     if (!m_voiceRecordingPath.isEmpty())
         QFile::remove(m_voiceRecordingPath);
     m_voiceRecordingPath.clear();
