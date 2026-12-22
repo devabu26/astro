@@ -1197,14 +1197,14 @@ Item {
                                         x: index * audioWaveform.width / 40
                                         anchors.verticalCenter: parent.verticalCenter
                                         radius: width / 2
-                                        // Keep both waveform states legible on
-                                        // light and dark chat palettes.
+                                        // Use a hue contrast rather than a subtle
+                                        // brightness change: played audio is blue,
+                                        // while the remaining waveform stays neutral
+                                        // grey (including in the Gothic theme).
                                         color: root.audioIsActive &&
                                                (index / 40) <= root.audioProgress
-                                            ? (root.themeManager
-                                                ? root.themeManager.values["components.accent"] : "#3978A8")
-                                            : (root.themeManager
-                                                ? root.themeManager.values["text.secondary"] : "#707070")
+                                            ? "#4A9EFF"
+                                            : "#747B86"
                                     }
                                 }
 
