@@ -5486,6 +5486,24 @@ Item {
         }
     }
 
+    // Observe taps outside the composer without taking the pointer
+    // grab from message delegates, controls, or the timeline. This also
+    // dismisses the IME when the user taps an otherwise empty room background.
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+
+        onTapped: {
+            var point = messageComposer.mapFromItem(
+                root, centroid.position.x, centroid.position.y
+            )
+            if (point.x < 0 || point.y < 0 ||
+                    point.x > messageComposer.width ||
+                    point.y > messageComposer.height) {
+                messageComposer.dismissKeyboard()
+            }
+        }
+    }
+
     MouseArea {
         id: dismissMessageActionsArea
         anchors.fill: parent
