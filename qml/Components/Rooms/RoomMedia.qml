@@ -88,6 +88,8 @@ Item {
             return
         }
 
+        if (root.backend)
+            root.backend.cancelAudioWaveform()
         audioPlayer.stop()
         audioPlayer.source = ""
         wavAudioPlayer.stop()
@@ -137,6 +139,8 @@ Item {
     }
 
     function stopAudio() {
+        if (root.backend)
+            root.backend.cancelAudioWaveform()
         audioPlayer.stop()
         audioPlayer.source = ""
         wavAudioPlayer.stop()
