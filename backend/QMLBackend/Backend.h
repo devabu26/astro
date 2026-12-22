@@ -23,6 +23,7 @@ class QAudioInput;
 class QAudioOutput;
 class QAudioDecoder;
 class QFile;
+class QTemporaryFile;
 
 class Backend : public QObject
 {
@@ -168,6 +169,7 @@ public:
     Q_INVOKABLE void stopVoiceRecording();
     Q_INVOKABLE void cancelVoiceRecording();
     Q_INVOKABLE bool startWavPlayback(const QString &fileUrl);
+    Q_INVOKABLE bool startDecodedAudioPlayback(const QString &fileUrl);
     Q_INVOKABLE void pauseWavPlayback();
     Q_INVOKABLE void resumeWavPlayback();
     Q_INVOKABLE void seekWavPlayback(qint64 positionMs);
@@ -749,6 +751,9 @@ private:
     QAudioInput *m_voiceAudioInput = nullptr;
     QAudioOutput *m_wavPlaybackOutput = nullptr;
     QFile *m_wavPlaybackFile = nullptr;
+    QAudioDecoder *m_audioPlaybackDecoder = nullptr;
+    QTemporaryFile *m_decodedAudioFile = nullptr;
+    QString m_decodedAudioTempPath;
     qint64 m_wavPlaybackDataOffset = 44;
     qint64 m_wavPlaybackDataBytes = 0;
     qint64 m_wavPlaybackBytesPerSecond = 0;
