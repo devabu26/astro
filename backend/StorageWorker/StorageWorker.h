@@ -195,6 +195,12 @@ public slots:
         const QString &fileUrl,
         const QString &caption
     );
+    void sendRoomVoiceMessage(
+        const QString &requestKey,
+        const QString &roomId,
+        const QString &fileUrl,
+        qint64 durationMs
+    );
 
     void toggleRoomReaction(
         const QString &roomId,
