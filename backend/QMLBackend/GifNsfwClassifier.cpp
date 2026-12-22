@@ -219,9 +219,10 @@ QImage videoFrameToImage(const QVideoFrame &source)
             yStride >= width &&
             chromaStride >= (planar ? chromaWidth : chromaWidth * 2) &&
             (!planar || chroma2Stride >= chromaWidth) &&
-            qint64(yStride) * height <= frame.mappedBytes(0) &&
-            qint64(chromaStride) * chromaHeight <= frame.mappedBytes(1) &&
-            (!planar || qint64(chroma2Stride) * chromaHeight <= frame.mappedBytes(2));
+            qint64(yStride) * height +
+                qint64(chromaStride) * chromaHeight +
+                (planar ? qint64(chroma2Stride) * chromaHeight : 0) <=
+                    frame.mappedBytes();
 
         if (validPlanes) {
             image = QImage(width, height, QImage::Format_RGB32);
