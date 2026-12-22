@@ -181,13 +181,70 @@ QImage videoFrameToImage(const QVideoFrame &source)
     if (!frame.isValid() || !frame.map(QAbstractVideoBuffer::ReadOnly))
         return QImage();
 
-    const QImage::Format format =
-        QVideoFrame::imageFormatFromPixelFormat(frame.pixelFormat());
+    const int width = frame.width();
+    const int height = frame.height();
+    const QVideoFrame::PixelFormat pixelFormat = frame.pixelFormat();
+    const QImage::Format imageFormat =
+        QVideoFrame::imageFormatFromPixelFormat(pixelFormat);
     QImage image;
-    if (format != QImage::Format_Invalid && frame.planeCount() == 1) {
-        image = QImage(frame.bits(), frame.width(), frame.height(),
-                       frame.bytesPerLine(), format).copy();
+
+    if (imageFormat != QImage::Format_Invalid && frame.planeCount() == 1) {
+        image = QImage(frame.bits(), width, height,
+                       frame.bytesPerLine(), imageFormat).copy();
+    } else if ((pixelFormat == QVideoFrame::Format_YUV420P ||
+                pixelFormat == QVideoFrame::Format_YV12 ||
+                pixelFormat == QVideoFrame::Format_NV12 ||
+                pixelFormat == QVideoFrame::Format_NV21) &&
+               frame.planeCount() >= 2 && width > 0 && height > 0) {
+        const uchar *yPlane = frame.bits(0);
+        const uchar *plane1 = frame.bits(1);
+        const uchar *plane2 = frame.planeCount() > 2 ? frame.bits(2) : nullptr;
+        const int yStride = frame.bytesPerLine(0);
+        const int chromaStride = frame.bytesPerLine(1);
+        const int chromaWidth = (width + 1) / 2;
+        const int chromaHeight = (height + 1) / 2;
+        const bool planar = pixelFormat == QVideoFrame::Format_YUV420P ||
+                            pixelFormat == QVideoFrame::Format_YV12;
+        const bool vuOrder = pixelFormat == QVideoFrame::Format_YV12 ||
+                             pixelFormat == QVideoFrame::Format_NV21;
+
+        if (yPlane && plane1 && (!planar || plane2)) {
+            image = QImage(width, height, QImage::Format_RGB32);
+            for (int y = 0; y < height; ++y) {
+                const uchar *yLine = yPlane + y * yStride;
+                QRgb *destination = reinterpret_cast<QRgb *>(image.scanLine(y));
+                const int cy = y / 2;
+                const uchar *chromaLine1 = plane1 + cy * chromaStride;
+                const uchar *chromaLine2 = planar
+                    ? plane2 + cy * frame.bytesPerLine(2) : nullptr;
+                for (int x = 0; x < width; ++x) {
+                    const int cx = x / 2;
+                    int u = 128;
+                    int v = 128;
+                    if (planar) {
+                        const uchar first = chromaLine1[cx];
+                        const uchar second = chromaLine2[cx];
+                        u = vuOrder ? second : first;
+                        v = vuOrder ? first : second;
+                    } else {
+                        const uchar first = chromaLine1[cx * 2];
+                        const uchar second = chromaLine1[cx * 2 + 1];
+                        u = vuOrder ? second : first;
+                        v = vuOrder ? first : second;
+                    }
+
+                    const int c = qMax(0, int(yLine[x]) - 16);
+                    const int d = u - 128;
+                    const int e = v - 128;
+                    const int red = qBound(0, (298 * c + 409 * e + 128) >> 8, 255);
+                    const int green = qBound(0, (298 * c - 100 * d - 208 * e + 128) >> 8, 255);
+                    const int blue = qBound(0, (298 * c + 516 * d + 128) >> 8, 255);
+                    destination[x] = qRgb(red, green, blue);
+                }
+            }
+        }
     }
+
     frame.unmap();
     return image;
 }
