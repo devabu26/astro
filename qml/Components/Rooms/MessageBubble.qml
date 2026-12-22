@@ -1399,79 +1399,130 @@ Item {
                 }
             }
 
-            Row {
+            Rectangle {
                 id: messageActionTray
 
                 transform: Translate { x: -root.swipeOffset }
                 x: root.swipeOffset > 0
                    ? units.gu(0.7)
                    : parent.width - width - units.gu(0.7)
-                y: units.gu(0.7)
+                y: Math.max(units.gu(0.5), (parent.height - height) / 2)
 
-                spacing: units.gu(0.4)
+                width: units.gu(23)
+                height: actionMenuColumn.implicitHeight + units.gu(1.2)
+                radius: units.gu(1.7)
+                color: root.themeManager
+                       ? root.themeManager.values["chat.control_background"]
+                       : "#202124"
+                border.width: units.gu(0.08)
+                border.color: root.themeManager
+                              ? root.themeManager.values["chat.control_border"]
+                              : "#46515B"
                 visible: root.actionTrayVisible
                 z: 10
 
-                Repeater {
-                    model: root.isOwn
-                           ? (root.msgtype === "m.text"
-                              ? [
-                                  { glyph: "☺", action: "react" },
-                                  { glyph: "↩", action: "reply" },
-                                  { glyph: "📋", action: "copy" },
-                                  { glyph: "✏", action: "edit" },
-                                  { glyph: "🗑", action: "delete" }
-                                ]
-                              : [
-                                  { glyph: "☺", action: "react" },
-                                  { glyph: "↩", action: "reply" },
-                                  { glyph: "📋", action: "copy" },
-                                  { glyph: "🗑", action: "delete" }
-                                ])
-                           : [
-                               { glyph: "☺", action: "react" },
-                               { glyph: "↩", action: "reply" },
-                               { glyph: "📋", action: "copy" }
-                             ]
+                Column {
+                    id: actionMenuColumn
+                    anchors.fill: parent
+                    anchors.margins: units.gu(0.6)
+                    spacing: units.gu(0.25)
 
-                    delegate: Rectangle {
-                        width: units.gu(4)
-                        height: units.gu(4)
-                        radius: units.gu(1)
-                        color: actionMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#66849A") : (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354957")
+                    Repeater {
+                        model: root.isOwn
+                               ? (root.msgtype === "m.text"
+                                  ? [
+                                      { glyph: "↩", label: "Reply", action: "reply" },
+                                      { glyph: "☺", label: "React", action: "react" },
+                                      { glyph: "▤", label: "Copy Message", action: "copy" },
+                                      { glyph: "✎", label: "Edit Message", action: "edit" },
+                                      { glyph: "▤", label: "Delete Message", action: "delete" }
+                                    ]
+                                  : [
+                                      { glyph: "↩", label: "Reply", action: "reply" },
+                                      { glyph: "☺", label: "React", action: "react" },
+                                      { glyph: "▤", label: "Copy Message", action: "copy" },
+                                      { glyph: "▤", label: "Delete Message", action: "delete" }
+                                    ])
+                               : [
+                                   { glyph: "↩", label: "Reply", action: "reply" },
+                                   { glyph: "☺", label: "React", action: "react" },
+                                   { glyph: "▤", label: "Copy Message", action: "copy" }
+                                 ]
 
-                        Text {
+                        delegate: Item {
+                            width: actionMenuColumn.width
+                            height: units.gu(4.1)
 
-                            font.family: root.themeManager ? root.themeManager.values["emoji.font_family"] : "Noto Color Emoji [GOOG]"
-                            anchors.centerIn: parent
-                            text: modelData.glyph
-                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                            font.pixelSize: units.gu(2.3 * root.themeTextScale)
-                        }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: units.gu(0.8)
+                                color: actionMenuMouse.pressed
+                                       ? (root.themeManager
+                                          ? root.themeManager.values["chat.control_hover"]
+                                          : "#46515B")
+                                       : "transparent"
+                            }
 
-                        MouseArea {
-                            id: actionMouse
-                            anchors.fill: parent
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: units.gu(0.8)
+                                anchors.rightMargin: units.gu(0.5)
+                                spacing: units.gu(1.1)
 
-                            onClicked: {
-                                if (modelData.action === "react") {
-                                    var anchor = messageActionTray.mapToItem(
-                                        root, 0, 0
-                                    )
-                                    root.reactionPickerRequested(
-                                        root.selectionId,
-                                        anchor.x,
-                                        anchor.y + messageActionTray.height
-                                    )
-                                } else if (modelData.action === "copy") {
-                                    bodyText.selectAll()
-                                    bodyText.copy()
-                                    root.clearTextSelection()
-                                } else {
-                                    root.messageActionRequested(
-                                        root.selectionId,
-                                        modelData.action
-                                    )
+                                Text {
+                                    width: units.gu(2.4)
+                                    height: parent.height
+                                    text: modelData.glyph
+                                    color: modelData.action === "delete"
+                                           ? "#E36B78"
+                                           : (root.themeManager
+                                              ? root.themeManager.values["text.secondary"]
+                                              : "#C3C8CE")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(2.1 * root.themeTextScale)
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                }
+
+                                Text {
+                                    width: parent.width - units.gu(3.5)
+                                    height: parent.height
+                                    text: modelData.label
+                                    color: modelData.action === "delete"
+                                           ? "#E36B78"
+                                           : (root.themeManager
+                                              ? root.themeManager.values["text.primary"]
+                                              : "#FFFFFF")
+                                    font.family: root.themeFontFamily
+                                    font.pixelSize: units.gu(1.65 * root.themeTextScale)
+                                    verticalAlignment: Text.AlignVCenter
+                                    elide: Text.ElideRight
+                                }
+                            }
+
+                            MouseArea {
+                                id: actionMenuMouse
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (modelData.action === "react") {
+                                        var anchor = messageActionTray.mapToItem(
+                                            root, 0, 0
+                                        )
+                                        root.reactionPickerRequested(
+                                            root.selectionId,
+                                            anchor.x,
+                                            anchor.y + messageActionTray.height
+                                        )
+                                    } else if (modelData.action === "copy") {
+                                        bodyText.selectAll()
+                                        bodyText.copy()
+                                        root.clearTextSelection()
+                                    } else {
+                                        root.messageActionRequested(
+                                            root.selectionId,
+                                            modelData.action
+                                        )
+                                    }
                                 }
                             }
                         }
