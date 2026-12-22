@@ -90,8 +90,8 @@ radius=circle
 scrim=#99000000
 media_scrim=#E6101720
 control_surface=#CC171020
-control_text=#100D16
-control_icon=#100D16
+control_text=#F2EAF8
+control_icon=#F2EAF8
 control_disabled=#71647D
 progress_track=#71647D
 progress_fill=#D0B47A
@@ -176,7 +176,7 @@ link=#C0C0C0
 [media]
 background=#09070E
 control_background=#CC171020
-control_text=#100D16
+control_text=#F2EAF8
 caption_text=#100D16
 caption_background=#DD09070E
 accent=#A0A0A0
@@ -184,9 +184,9 @@ accent_secondary=#B99AE8
 progress_track=#71647D
 progress_fill=#D0B47A
 button_background=#B99AE8
-button_text=#100D16
+button_text=#F2EAF8
 annotation=#B99AE8
-annotation_text=#100D16
+annotation_text=#F2EAF8
 
 [login]
 logo_fade=pulse
