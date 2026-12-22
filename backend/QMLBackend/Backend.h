@@ -8,6 +8,7 @@
 #include <QVariantMap>
 #include <QHash>
 #include <QAudioFormat>
+#include <QVector>
 
 class QThread;
 class NativeAalCamera;
@@ -19,6 +20,7 @@ class NetworkDiagnostics;
 class QNetworkAccessManager;
 class QThreadPool;
 class QAudioInput;
+class QAudioDecoder;
 class QFile;
 
 class Backend : public QObject
@@ -159,6 +161,7 @@ public:
         const QString &mimeType
     );
     Q_INVOKABLE void requestMessagePdf(const QString &requestKey, const QString &mediaSourceJson);
+    Q_INVOKABLE void requestAudioWaveform(const QString &requestKey, const QString &fileUrl, int sampleCount = 40);
     Q_INVOKABLE void startVoiceRecording();
     Q_INVOKABLE void stopVoiceRecording();
     Q_INVOKABLE void cancelVoiceRecording();
@@ -534,6 +537,8 @@ signals:
         const QString &requestKey,
         const QString &error
     );
+    void audioWaveformReady(const QString &requestKey, const QVariantList &levels);
+    void audioWaveformFailed(const QString &requestKey, const QString &error);
     void messagePdfRetrieved(const QString &requestKey, const QString &fileUrl);
     void messagePdfFailed(const QString &requestKey, const QString &error);
 
@@ -730,6 +735,12 @@ private:
     QHash<QString, quint64> m_timelineRequestIds;
     QByteArray m_openPdfBytes;
     QAudioInput *m_voiceAudioInput = nullptr;
+    QAudioDecoder *m_audioWaveformDecoder = nullptr;
+    QString m_audioWaveformRequestKey;
+    QVector<qreal> m_audioWaveformEnvelope;
+    qreal m_audioWaveformBucketEnergy = 0.0;
+    int m_audioWaveformBucketFrames = 0;
+    int m_audioWaveformFramesPerBucket = 480;
     QAudioFormat m_voiceAudioFormat;
     QFile *m_voiceRecordingFile = nullptr;
     QString m_voiceRecordingPath;
