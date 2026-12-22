@@ -2,6 +2,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import QtQuick.Layouts 1.3
+import "../Components"
 
 Item {
     id: root
@@ -299,8 +300,9 @@ Item {
                     }
                 }
 
-                TextField {
+                ThemedTextField {
                     id: settingsSearchField
+                    themeManager: root.themeManager
                     width: Math.max(units.gu(18), parent.width - units.gu(27))
                     anchors.verticalCenter: parent.verticalCenter
                     placeholderText: "Search all settings…"
