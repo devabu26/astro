@@ -300,6 +300,20 @@ Item {
 
     function themedFormattedBody() {
         var html = root.applyThemeFontToHtml(root.formattedBody)
+
+        // QTextDocument's HTML subset does not consistently render the
+        // semantic <del> and <code> tags used by Matrix clients. Convert
+        // them to explicit rich-text styling that Qt's TextEdit supports.
+        html = html.replace(/<\/?(?:del|s|strike)\b[^>]*>/gi,
+            function (tag) {
+                return /^<\s*\//.test(tag)
+                    ? "</span>"
+                    : '<span style="text-decoration: line-through">'
+            })
+        html = html.replace(/<code\b[^>]*>/gi,
+            '<span style="font-family: monospace; background-color: #303944">')
+        html = html.replace(/<\/code\s*>/gi, "</span>")
+
         var accent = String(root.mentionAccentColor)
         var linkPattern = /<a\b([^>]*\bhref\s*=\s*(["'])https:\/\/matrix\.to\/#\/([^"']+)\2[^>]*)>([\s\S]*?)<\/a>/gi
         return html.replace(linkPattern, function (whole, attributes, quote, target, label) {
