@@ -201,7 +201,7 @@ void Backend::startVoiceRecording()
     settings.setCodec(pcmCodec);
     settings.setSampleRate(48000);
     settings.setChannelCount(1);
-    settings.setBitRate(96000);
+    settings.setBitRate(768000);
     settings.setQuality(QMultimedia::HighQuality);
 
     m_voiceRecorder->setAudioSettings(settings);
