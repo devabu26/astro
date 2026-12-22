@@ -4084,6 +4084,7 @@ Rectangle {
                             Item {
                                 id: videoPlayerHost
                                 property var activePlayer: null
+                                property var pendingLoopPlayer: null
                                 property string pendingLoopUrl: ""
 
                                 // Keep one VideoOutput alive for the entire preview.
@@ -4101,10 +4102,12 @@ Rectangle {
                                         onStatusChanged: {
                                             if (status === MediaPlayer.LoadedMedia) {
                                                 picker.videoPlaybackError = ""
+                                                videoPlayerHost.handlePlayerLoaded(this)
                                             } else if (status === MediaPlayer.EndOfMedia) {
                                                 videoPlayerHost.scheduleVideoLoop(this)
                                             } else if (status === MediaPlayer.InvalidMedia) {
                                                 picker.videoPlaybackError = "This video could not be opened."
+                                                videoPlayerHost.handlePlayerInvalid(this)
                                             }
                                         }
 
@@ -4124,6 +4127,33 @@ Rectangle {
                                     pendingLoopUrl = String(player.source || "")
                                     videoLoopTimer.stop()
                                     videoLoopTimer.start()
+                                }
+
+                                function handlePlayerLoaded(player) {
+                                    if (!player || player !== pendingLoopPlayer)
+                                        return
+
+                                    // Do not detach the finished player until its
+                                    // replacement has loaded. Swapping VideoOutput
+                                    // while the decoder is still preparing caused
+                                    // a visible resize/jump and sometimes stopped
+                                    // the loop before the first replacement frame.
+                                    var oldPlayer = activePlayer
+                                    pendingLoopPlayer = null
+                                    activePlayer = player
+                                    videoOutput.source = player
+                                    player.play()
+                                    if (oldPlayer && oldPlayer !== player) {
+                                        oldPlayer.stop()
+                                        oldPlayer.destroy()
+                                    }
+                                }
+
+                                function handlePlayerInvalid(player) {
+                                    if (player && player === pendingLoopPlayer) {
+                                        pendingLoopPlayer = null
+                                        player.destroy()
+                                    }
                                 }
 
                                 function startVideo(url) {
@@ -4153,22 +4183,18 @@ Rectangle {
                                                 String(picker.selectedMedia.mediaKind || "") !== "video")
                                             return
 
-                                        // Preserve the VideoOutput while giving media-hub
-                                        // a fresh player/session for the next iteration.
-                                        var oldPlayer = videoPlayerHost.activePlayer
+                                        // Prepare a fresh media-hub session, but
+                                        // keep the finished player attached to the
+                                        // VideoOutput until the replacement reports
+                                        // LoadedMedia. This avoids swapping to an
+                                        // uninitialised renderer at the loop boundary.
                                         var newPlayer = gifPickerVideoPlayerComponent.createObject(videoPlayerHost)
                                         if (!newPlayer) {
                                             picker.videoPlaybackError = "Could not restart video playback."
                                             return
                                         }
-                                        videoPlayerHost.activePlayer = newPlayer
-                                        videoOutput.source = newPlayer
-                                        if (oldPlayer) {
-                                            oldPlayer.stop()
-                                            oldPlayer.destroy()
-                                        }
+                                        videoPlayerHost.pendingLoopPlayer = newPlayer
                                         newPlayer.source = url
-                                        newPlayer.play()
                                     }
                                 }
 
@@ -4186,6 +4212,11 @@ Rectangle {
                                 Component.onDestruction: {
                                     videoLoopTimer.stop()
                                     videoOutput.source = null
+                                    if (pendingLoopPlayer) {
+                                        pendingLoopPlayer.stop()
+                                        pendingLoopPlayer.destroy()
+                                        pendingLoopPlayer = null
+                                    }
                                     if (activePlayer) {
                                         activePlayer.stop()
                                         activePlayer.destroy()
