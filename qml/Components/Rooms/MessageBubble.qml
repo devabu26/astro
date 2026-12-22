@@ -1399,7 +1399,7 @@ Item {
                 }
             }
 
-            Rectangle {
+            Item {
                 id: messageActionTray
 
                 transform: Translate { x: -root.swipeOffset }
@@ -1408,120 +1408,207 @@ Item {
                    : parent.width - width - units.gu(0.7)
                 y: Math.max(units.gu(0.5), (parent.height - height) / 2)
 
-                width: units.gu(23)
-                height: actionMenuColumn.implicitHeight + units.gu(1.2)
-                radius: units.gu(1.7)
-                color: root.themeManager
-                       ? root.themeManager.values["chat.control_background"]
-                       : "#202124"
-                border.width: units.gu(0.08)
-                border.color: root.themeManager
-                              ? root.themeManager.values["chat.control_border"]
-                              : "#46515B"
+                width: units.gu(25)
+                height: quickReactionBar.height + units.gu(0.7) +
+                        actionMenuSurface.height
                 visible: root.actionTrayVisible
-                z: 10
+                z: 20
 
-                Column {
-                    id: actionMenuColumn
-                    anchors.fill: parent
-                    anchors.margins: units.gu(0.6)
-                    spacing: units.gu(0.25)
+                Rectangle {
+                    id: quickReactionBar
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: units.gu(24)
+                    height: units.gu(5)
+                    radius: height / 2
+                    color: root.themeManager
+                           ? root.themeManager.values["chat.control_background"]
+                           : "#202124"
+                    border.width: units.gu(0.08)
+                    border.color: root.themeManager
+                                  ? root.themeManager.values["chat.control_border"]
+                                  : "#46515B"
 
-                    Repeater {
-                        model: root.isOwn
-                               ? (root.msgtype === "m.text"
-                                  ? [
-                                      { glyph: "↩", label: "Reply", action: "reply" },
-                                      { glyph: "☺", label: "React", action: "react" },
-                                      { glyph: "▤", label: "Copy Message", action: "copy" },
-                                      { glyph: "✎", label: "Edit Message", action: "edit" },
-                                      { glyph: "▤", label: "Delete Message", action: "delete" }
-                                    ]
-                                  : [
-                                      { glyph: "↩", label: "Reply", action: "reply" },
-                                      { glyph: "☺", label: "React", action: "react" },
-                                      { glyph: "▤", label: "Copy Message", action: "copy" },
-                                      { glyph: "▤", label: "Delete Message", action: "delete" }
-                                    ])
-                               : [
-                                   { glyph: "↩", label: "Reply", action: "reply" },
-                                   { glyph: "☺", label: "React", action: "react" },
-                                   { glyph: "▤", label: "Copy Message", action: "copy" }
-                                 ]
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(0.35)
+                        spacing: 0
 
-                        delegate: Item {
-                            width: actionMenuColumn.width
-                            height: units.gu(4.1)
+                        Repeater {
+                            model: ["❤️", "👍", "👎", "😂", "😮"]
 
-                            Rectangle {
-                                anchors.fill: parent
-                                radius: units.gu(0.8)
-                                color: actionMenuMouse.pressed
-                                       ? (root.themeManager
-                                          ? root.themeManager.values["chat.control_hover"]
-                                          : "#46515B")
-                                       : "transparent"
-                            }
+                            delegate: Item {
+                                width: (parent.width - units.gu(0.2)) / 5
+                                height: parent.height
 
-                            Row {
-                                anchors.fill: parent
-                                anchors.leftMargin: units.gu(0.8)
-                                anchors.rightMargin: units.gu(0.5)
-                                spacing: units.gu(1.1)
-
-                                Text {
-                                    width: units.gu(2.4)
-                                    height: parent.height
-                                    text: modelData.glyph
-                                    color: modelData.action === "delete"
-                                           ? "#E36B78"
-                                           : (root.themeManager
-                                              ? root.themeManager.values["text.secondary"]
-                                              : "#C3C8CE")
-                                    font.family: root.themeFontFamily
-                                    font.pixelSize: units.gu(2.1 * root.themeTextScale)
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: units.gu(0.15)
+                                    radius: width / 2
+                                    color: quickReactionMouse.pressed
+                                           ? (root.themeManager
+                                              ? root.themeManager.values["chat.control_hover"]
+                                              : "#46515B")
+                                           : "transparent"
                                 }
 
                                 Text {
-                                    width: parent.width - units.gu(3.5)
-                                    height: parent.height
-                                    text: modelData.label
-                                    color: modelData.action === "delete"
-                                           ? "#E36B78"
-                                           : (root.themeManager
-                                              ? root.themeManager.values["text.primary"]
-                                              : "#FFFFFF")
-                                    font.family: root.themeFontFamily
-                                    font.pixelSize: units.gu(1.65 * root.themeTextScale)
-                                    verticalAlignment: Text.AlignVCenter
-                                    elide: Text.ElideRight
+                                    anchors.centerIn: parent
+                                    text: modelData
+                                    font.family: root.themeManager
+                                                  ? root.themeManager.values["emoji.font_family"]
+                                                  : "Noto Color Emoji [GOOG]"
+                                    font.pixelSize: units.gu(2.35)
+                                }
+
+                                MouseArea {
+                                    id: quickReactionMouse
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        root.reactionRequested(
+                                            root.selectionId,
+                                            modelData
+                                        )
+                                    }
                                 }
                             }
+                        }
+                    }
+                }
 
-                            MouseArea {
-                                id: actionMenuMouse
-                                anchors.fill: parent
-                                onClicked: {
-                                    if (modelData.action === "react") {
-                                        var anchor = messageActionTray.mapToItem(
-                                            root, 0, 0
-                                        )
-                                        root.reactionPickerRequested(
-                                            root.selectionId,
-                                            anchor.x,
-                                            anchor.y + messageActionTray.height
-                                        )
-                                    } else if (modelData.action === "copy") {
-                                        bodyText.selectAll()
-                                        bodyText.copy()
-                                        root.clearTextSelection()
-                                    } else {
-                                        root.messageActionRequested(
-                                            root.selectionId,
-                                            modelData.action
-                                        )
+                Rectangle {
+                    id: actionMenuSurface
+                    anchors.top: quickReactionBar.bottom
+                    anchors.topMargin: units.gu(0.7)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: units.gu(24)
+                    height: actionMenuColumn.implicitHeight + units.gu(1.2)
+                    radius: units.gu(1.6)
+                    color: root.themeManager
+                           ? root.themeManager.values["chat.control_background"]
+                           : "#202124"
+                    border.width: units.gu(0.08)
+                    border.color: root.themeManager
+                                  ? root.themeManager.values["chat.control_border"]
+                                  : "#46515B"
+
+                    DropShadow {
+                        anchors.fill: actionMenuSurface
+                        source: actionMenuSurface
+                        horizontalOffset: 0
+                        verticalOffset: units.gu(0.6)
+                        radius: units.gu(2)
+                        samples: 17
+                        color: "#55000000"
+                        z: -1
+                    }
+
+                    Column {
+                        id: actionMenuColumn
+                        anchors.fill: parent
+                        anchors.margins: units.gu(0.6)
+                        spacing: units.gu(0.2)
+
+                        Repeater {
+                            model: root.isOwn
+                                   ? (root.msgtype === "m.text"
+                                      ? [
+                                          { glyph: "↩", label: "Reply", action: "reply" },
+                                          { glyph: "▤", label: "Copy Message", action: "copy" },
+                                          { glyph: "✎", label: "Edit Message", action: "edit" },
+                                          { separator: true },
+                                          { glyph: "▤", label: "Delete Message", action: "delete" }
+                                        ]
+                                      : [
+                                          { glyph: "↩", label: "Reply", action: "reply" },
+                                          { glyph: "▤", label: "Copy Message", action: "copy" },
+                                          { separator: true },
+                                          { glyph: "▤", label: "Delete Message", action: "delete" }
+                                        ])
+                                   : [
+                                       { glyph: "↩", label: "Reply", action: "reply" },
+                                       { glyph: "▤", label: "Copy Message", action: "copy" }
+                                     ]
+
+                            delegate: Item {
+                                width: actionMenuColumn.width
+                                height: modelData.separator ? units.gu(0.9) : units.gu(4.4)
+
+                                Rectangle {
+                                    visible: modelData.separator === true
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - units.gu(1.2)
+                                    height: units.gu(0.08)
+                                    x: units.gu(0.6)
+                                    color: root.themeManager
+                                           ? root.themeManager.values["chat.control_border"]
+                                           : "#46515B"
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: !modelData.separator
+                                    radius: units.gu(0.8)
+                                    color: actionMenuMouse.pressed
+                                           ? (root.themeManager
+                                              ? root.themeManager.values["chat.control_hover"]
+                                              : "#46515B")
+                                           : "transparent"
+                                }
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: units.gu(0.8)
+                                    anchors.rightMargin: units.gu(0.5)
+                                    visible: !modelData.separator
+                                    spacing: units.gu(1.1)
+
+                                    Text {
+                                        width: units.gu(2.4)
+                                        height: parent.height
+                                        text: modelData.glyph || ""
+                                        color: modelData.action === "delete"
+                                               ? "#E36B78"
+                                               : (root.themeManager
+                                                  ? root.themeManager.values["text.secondary"]
+                                                  : "#C3C8CE")
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(2.1 * root.themeTextScale)
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+
+                                    Text {
+                                        width: parent.width - units.gu(3.5)
+                                        height: parent.height
+                                        text: modelData.label || ""
+                                        color: modelData.action === "delete"
+                                               ? "#E36B78"
+                                               : (root.themeManager
+                                                  ? root.themeManager.values["text.primary"]
+                                                  : "#FFFFFF")
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(1.65 * root.themeTextScale)
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: actionMenuMouse
+                                    anchors.fill: parent
+                                    enabled: !modelData.separator
+                                    onClicked: {
+                                        if (modelData.action === "copy") {
+                                            bodyText.selectAll()
+                                            bodyText.copy()
+                                            root.clearTextSelection()
+                                        } else {
+                                            root.messageActionRequested(
+                                                root.selectionId,
+                                                modelData.action
+                                            )
+                                        }
                                     }
                                 }
                             }
