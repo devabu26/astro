@@ -1934,17 +1934,20 @@ Item {
             return
         }
 
-        root.followLatestMessages = true
-        messageList.positionViewAtEnd()
+        // Use the same settling routine as the explicit "scroll to bottom"
+        // action. Initial delegates can still acquire their final heights after
+        // the first layout pass (media, rich text and asynchronous content), so
+        // a one-shot positionViewAtEnd() can leave the room above its newest event.
+        root.scrollToBottom()
         root.previousObservedContentY = messageList.contentY
 
         root.updateBottomState()
 
         console.log(
-            "ASTRO: Initial scroll completed. contentY:",
+            "ASTRO: Initial bottom positioning started. contentY:",
             messageList.contentY,
-            "bottom:",
-            bottomPosition
+            "contentHeight:",
+            messageList.contentHeight
         )
 
         // Do not automatically fetch older history here.
