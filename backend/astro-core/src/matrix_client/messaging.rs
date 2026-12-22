@@ -147,6 +147,38 @@ fn contains_supported_formatting(message: &str) -> bool {
     })
 }
 
+fn plain_text_from_formatting(message: &str) -> String {
+    let mut output = String::new();
+    let mut cursor = 0usize;
+    let formats = ["**", "~~", "`", "*", "_"];
+    while cursor < message.len() {
+        let mut matched = false;
+        for marker in formats {
+            if message[cursor..].starts_with(marker) {
+                let inner_start = cursor + marker.len();
+                if let Some(relative_end) = message[inner_start..].find(marker) {
+                    let inner_end = inner_start + relative_end;
+                    if inner_end > inner_start && message.is_char_boundary(inner_end) {
+                        output.push_str(&plain_text_from_formatting(
+                            &message[inner_start..inner_end],
+                        ));
+                        cursor = inner_end + marker.len();
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if matched {
+            continue;
+        }
+        let ch = message[cursor..].chars().next().expect("cursor is within message");
+        output.push(ch);
+        cursor += ch.len_utf8();
+    }
+    output
+}
+
 #[cfg(test)]
 mod mention_format_tests {
     use super::{formatted_mention_body, parse_mention_token, utf16_range_to_byte_range};
@@ -460,7 +492,7 @@ impl MatrixClientManager {
                 RoomMessageEventContent::text_plain(message.to_owned())
             } else {
                 RoomMessageEventContent::text_html(
-                    message.to_owned(),
+                    plain_text_from_formatting(message),
                     formatted_mention_body(message, &mention_links),
                 )
             };
