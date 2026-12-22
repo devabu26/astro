@@ -101,6 +101,55 @@ install(DIRECTORY assets DESTINATION ${DATA_DIR}
     PATTERN "NotoColorEmoji.ttf" EXCLUDE
 )
 
+# ONNX Runtime is bundled from Microsoft's official CPU release. Select the
+# target architecture (Ubuntu Touch Click builds use ARCH_RUST=aarch64...).
+set(ASTRO_ORT_VERSION "1.32.0")
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(ASTRO_ORT_ARCH "aarch64")
+    set(ASTRO_ORT_SHA256 "81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    set(ASTRO_ORT_ARCH "aarch64")
+    set(ASTRO_ORT_SHA256 "81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+    set(ASTRO_ORT_ARCH "x64")
+    set(ASTRO_ORT_SHA256 "bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503")
+else()
+    message(FATAL_ERROR "No pinned ONNX Runtime CPU archive for ${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+set(ASTRO_ORT_ARCHIVE "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}.tgz")
+set(ASTRO_ORT_ROOT "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-linux-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}")
+set(ASTRO_ORT_URL
+    "https://github.com/microsoft/onnxruntime/releases/download/v${ASTRO_ORT_VERSION}/onnxruntime-linux-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}.tgz")
+if(NOT EXISTS "${ASTRO_ORT_ARCHIVE}")
+    file(DOWNLOAD "${ASTRO_ORT_URL}" "${ASTRO_ORT_ARCHIVE}"
+        EXPECTED_HASH "SHA256=${ASTRO_ORT_SHA256}"
+        TLS_VERIFY ON SHOW_PROGRESS STATUS ASTRO_ORT_DOWNLOAD_STATUS)
+    list(GET ASTRO_ORT_DOWNLOAD_STATUS 0 ASTRO_ORT_DOWNLOAD_CODE)
+    if(NOT ASTRO_ORT_DOWNLOAD_CODE EQUAL 0)
+        list(GET ASTRO_ORT_DOWNLOAD_STATUS 1 ASTRO_ORT_DOWNLOAD_MESSAGE)
+        message(FATAL_ERROR "Could not download pinned ONNX Runtime: ${ASTRO_ORT_DOWNLOAD_MESSAGE}")
+    endif()
+else()
+    file(SHA256 "${ASTRO_ORT_ARCHIVE}" ASTRO_ORT_ARCHIVE_SHA256)
+    if(NOT ASTRO_ORT_ARCHIVE_SHA256 STREQUAL ASTRO_ORT_SHA256)
+        message(FATAL_ERROR "ONNX Runtime archive checksum mismatch")
+    endif()
+endif()
+if(NOT EXISTS "${ASTRO_ORT_ROOT}/include/onnxruntime_cxx_api.h")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-extract")
+    execute_process(COMMAND ${CMAKE_COMMAND} -E tar xzf "${ASTRO_ORT_ARCHIVE}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-extract"
+        RESULT_VARIABLE ASTRO_ORT_EXTRACT_RESULT)
+    if(NOT ASTRO_ORT_EXTRACT_RESULT EQUAL 0)
+        message(FATAL_ERROR "Could not extract ONNX Runtime archive")
+    endif()
+    set(ASTRO_ORT_ROOT "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-extract/onnxruntime-linux-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}")
+endif()
+set(ASTRO_ORT_LIBRARY "${ASTRO_ORT_ROOT}/lib/libonnxruntime.so.${ASTRO_ORT_VERSION}")
+if(NOT EXISTS "${ASTRO_ORT_LIBRARY}")
+    message(FATAL_ERROR "ONNX Runtime shared library was not found at ${ASTRO_ORT_LIBRARY}")
+endif()
+
 # Yahoo OpenNSFW ONNX model. Fetch the immutable upstream model release at
 # configure time and verify its published SHA-256 before it can enter a Click.
 # The binary is installed as an application asset; no first-run network access
@@ -220,6 +269,17 @@ target_include_directories(AstroBackend PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/backend
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend
 )
+
+# Link the bundled ONNX Runtime CPU library. Keep it beside the plugin and
+# resolve it relative to the plugin at runtime on both Click and desktop.
+target_include_directories(AstroBackend PRIVATE "${ASTRO_ORT_ROOT}/include")
+target_link_libraries(AstroBackend PRIVATE "${ASTRO_ORT_LIBRARY}")
+set_target_properties(AstroBackend PROPERTIES
+    BUILD_RPATH "${ASTRO_ORT_ROOT}/lib"
+    INSTALL_RPATH "$ORIGIN"
+)
+install(FILES "${ASTRO_ORT_LIBRARY}"
+    DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS} ${PULSEAUDIO_INCLUDE_DIRS})
