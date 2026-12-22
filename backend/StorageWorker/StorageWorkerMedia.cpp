@@ -1330,3 +1330,125 @@ void StorageWorker::sendRoomAttachment(
         requestKey, roomId, result, QString()
     );
 }
+
+
+// =============================================================
+// Message PDF downloads and bounded local caching
+// =============================================================
+
+void StorageWorker::fetchMessagePdf(
+    const QString &requestKey,
+    const QString &mediaSourceJson
+)
+{
+    constexpr uintptr_t MaxPdfBytes = 64u * 1024u * 1024u;
+    auto fail = [this, &requestKey](const QString &message) {
+        emit messagePdfFailed(requestKey, message);
+    };
+
+    if (!m_matrixClient) {
+        fail(QStringLiteral("No active Matrix session"));
+        return;
+    }
+    if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
+        fail(QStringLiteral("Request key or media source is empty"));
+        return;
+    }
+
+    const QString dataPath =
+        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (dataPath.isEmpty()) {
+        fail(QStringLiteral("Could not determine the application data directory"));
+        return;
+    }
+
+    const QString cachePath = QDir(dataPath).filePath(QStringLiteral("pdf-cache"));
+    if (!QDir().mkpath(cachePath)) {
+        fail(QStringLiteral("Could not create the PDF cache directory"));
+        return;
+    }
+
+    const QByteArray keyHash = QCryptographicHash::hash(
+        requestKey.toUtf8(), QCryptographicHash::Sha256).toHex();
+    const QString filePath = QDir(cachePath).filePath(
+        QString::fromLatin1(keyHash) + QStringLiteral(".pdf"));
+
+    const QFileInfo cached(filePath);
+    if (cached.isFile() && cached.isReadable() &&
+        cached.size() > 0 && cached.size() <= static_cast<qint64>(MaxPdfBytes)) {
+        QFile verify(filePath);
+        if (verify.open(QIODevice::ReadOnly) &&
+            verify.read(1024).contains("%PDF-")) {
+            emit messagePdfRetrieved(requestKey,
+                QUrl::fromLocalFile(filePath).toString());
+            return;
+        }
+    }
+
+    const QByteArray sourceBytes = mediaSourceJson.toUtf8();
+    uint8_t *data = nullptr;
+    uintptr_t len = 0;
+    char *error = nullptr;
+    const int result = astro_matrix_video(
+        m_matrixClient, sourceBytes.constData(), &data, &len, &error);
+
+    if (result != 1) {
+        QString message = QStringLiteral("Could not download the PDF attachment");
+        if (error) {
+            message = QString::fromUtf8(error);
+            astro_string_free(error);
+        }
+        if (data)
+            astro_media_bytes_free(data, len);
+        fail(message);
+        return;
+    }
+    if (error)
+        astro_string_free(error);
+
+    if (!data || len == 0 || len > MaxPdfBytes) {
+        if (data)
+            astro_media_bytes_free(data, len);
+        fail(QStringLiteral("PDF is empty or exceeds the 64 MiB limit"));
+        return;
+    }
+
+    const QByteArray header(reinterpret_cast<const char *>(data),
+                            static_cast<int>(qMin<uintptr_t>(len, 1024)));
+    if (!header.contains("%PDF-")) {
+        astro_media_bytes_free(data, len);
+        fail(QStringLiteral("The attachment does not contain a valid PDF header"));
+        return;
+    }
+
+    QSaveFile output(filePath);
+    if (!output.open(QIODevice::WriteOnly)) {
+        astro_media_bytes_free(data, len);
+        fail(QStringLiteral("Could not open PDF cache file: ") + output.errorString());
+        return;
+    }
+    const qint64 written = output.write(
+        reinterpret_cast<const char *>(data), static_cast<qint64>(len));
+    astro_media_bytes_free(data, len);
+    if (written != static_cast<qint64>(len)) {
+        output.cancelWriting();
+        fail(QStringLiteral("Could not write the complete PDF to cache"));
+        return;
+    }
+    if (!output.commit()) {
+        fail(QStringLiteral("Could not save cached PDF: ") + output.errorString());
+        return;
+    }
+
+    const QFileInfo saved(filePath);
+    QFile verify(filePath);
+    if (!saved.isFile() || !saved.isReadable() ||
+        saved.size() != static_cast<qint64>(len) ||
+        !verify.open(QIODevice::ReadOnly) || !verify.read(1024).contains("%PDF-")) {
+        QFile::remove(filePath);
+        fail(QStringLiteral("Cached PDF failed verification"));
+        return;
+    }
+
+    emit messagePdfRetrieved(requestKey, QUrl::fromLocalFile(filePath).toString());
+}
