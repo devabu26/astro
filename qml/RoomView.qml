@@ -1261,6 +1261,7 @@ Item {
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
         root.isAtBottom = true
+        root.showReturnToBottom = false
         root.followLatestMessages = true
         root.previousObservedContentY = 0
         root.userScrollSerial++
@@ -2405,6 +2406,7 @@ Item {
         isLoadingOlder = false
         isLoadingInitial = roomId !== ""
         isAtBottom = true
+        showReturnToBottom = false
         followLatestMessages = true
         previousObservedContentY = 0
         userScrollSerial++
@@ -4121,6 +4123,7 @@ Item {
                         id: messageList
 
                         anchors.fill: parent
+                        onHeightChanged: root.updateBottomState()
                         model: messageModel
                         // Keep the active search match inside a narrow central
                         // viewport band. Unlike a one-shot positionViewAtIndex(),
