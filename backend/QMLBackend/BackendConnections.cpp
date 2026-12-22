@@ -408,6 +408,8 @@ Backend::Backend(QObject *parent)
                 emit applicationStateChanged(stateValue);
                 if (m_applicationActive != active) {
                     m_applicationActive = active;
+                    if (!active)
+                        cancelVoiceRecording();
                     emit applicationActiveChanged(active);
                 }
             }
