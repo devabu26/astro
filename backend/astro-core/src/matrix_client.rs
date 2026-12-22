@@ -313,12 +313,6 @@ fn timeline_item_to_json(
         _ => (None, None),
     };
 
-    let sender_name = sender_display_name
-        .as_deref()
-        .filter(|name| !name.trim().is_empty())
-        .map(str::to_owned)
-        .unwrap_or_else(|| event.sender().to_string());
-
     // Convert selected non-message timeline items into readable room events.
     // These remain distinct from ordinary Matrix message events.
     let room_event_body = if is_encrypted {
