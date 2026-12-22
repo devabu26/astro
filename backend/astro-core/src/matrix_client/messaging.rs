@@ -181,7 +181,10 @@ fn plain_text_from_formatting(message: &str) -> String {
 
 #[cfg(test)]
 mod mention_format_tests {
-    use super::{formatted_mention_body, parse_mention_token, utf16_range_to_byte_range};
+    use super::{
+        formatted_mention_body, parse_mention_token, plain_text_from_formatting,
+        utf16_range_to_byte_range,
+    };
 
     #[test]
     fn exact_ranges_link_only_the_selected_occurrence() {
@@ -206,6 +209,39 @@ mod mention_format_tests {
     fn parses_encoded_mention_tokens_with_server_colons() {
         let parsed = parse_mention_token("12:6:@alice:example.org").unwrap();
         assert_eq!(parsed, (12, 6, "@alice:example.org".to_owned()));
+    }
+
+    #[test]
+    fn renders_supported_inline_formatting_as_matrix_html() {
+        let html = formatted_mention_body(
+            "**bold** and *italic* and ~~removed~~ and `code`",
+            &[],
+        );
+        assert_eq!(
+            html,
+            "<strong>bold</strong> and <em>italic</em> and <del>removed</del> and <code>code</code>"
+        );
+    }
+
+    #[test]
+    fn plain_fallback_removes_formatting_markers() {
+        assert_eq!(
+            plain_text_from_formatting("**bold** and *italic* and `code`"),
+            "bold and italic and code"
+        );
+    }
+
+    #[test]
+    fn formatting_does_not_disable_mention_links() {
+        let message = "**hello @Alice**";
+        let (start, end) = utf16_range_to_byte_range(message, 9, 6).unwrap();
+        let html = formatted_mention_body(
+            message,
+            &[(start, end, "@alice:example.org".to_owned())],
+        );
+        assert!(html.starts_with("<strong>hello "));
+        assert!(html.contains("<a href=\"https://matrix.to/#/@alice:example.org\">@Alice</a>"));
+        assert!(html.ends_with("</strong>"));
     }
 
     #[test]
