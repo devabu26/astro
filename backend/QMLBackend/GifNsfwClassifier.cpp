@@ -207,8 +207,6 @@ QImage videoFrameToImage(const QVideoFrame &source)
         const uchar *plane2 = frame.planeCount() > 2 ? frame.bits(2) : nullptr;
         const int yStride = frame.bytesPerLine(0);
         const int chromaStride = frame.bytesPerLine(1);
-        const int chromaWidth = (width + 1) / 2;
-        const int chromaHeight = (height + 1) / 2;
         const bool planar = pixelFormat == QVideoFrame::Format_YUV420P ||
                             pixelFormat == QVideoFrame::Format_YV12;
         const bool vuOrder = pixelFormat == QVideoFrame::Format_YV12 ||
@@ -341,7 +339,7 @@ bool sampleVideoFrames(const QString &filePath, QVector<QImage> *frames,
                 if (!frame.isValid())
                     return;
                 const qint64 timestamp = frame.startTime();
-                if (timestamp >= 0 && timestamp + 500000 < targetMs * 1000)
+                if (timestamp >= 0 && timestamp + 150000 < targetMs * 1000)
                     return;
                 const QImage image = videoFrameToImage(frame);
                 if (image.isNull())
