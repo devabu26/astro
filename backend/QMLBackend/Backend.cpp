@@ -392,6 +392,8 @@ bool Backend::setRoomSendReadReceipts(const QString &roomId, bool enabled)
 
 Backend::~Backend()
 {
+    cancelVoiceRecording();
+
     // Finish classifier jobs before QObject members and queued callbacks are
     // torn down. Inference itself never waits for a GUI-thread callback.
     if (m_gifClassifierPool)
