@@ -34,6 +34,12 @@ Item {
     property int audioPosition: 0
     property int audioDuration: 0
     property var audioWaveformLevels: []
+    // Per-event waveform and downloaded-media caches; independent of active playback.
+    property var audioWaveformCache: ({})
+    property var audioMediaFileCache: ({})
+    property var audioMediaRequests: ({})
+    property var audioWaveformQueue: []
+    property string audioWaveformDecodingKey: ""
 
     // Object and collection references
     property var backend
@@ -89,7 +95,6 @@ Item {
         }
 
         if (root.backend) {
-            root.backend.cancelAudioWaveform()
             root.backend.stopWavPlayback()
         }
         audioPlayer.stop()
@@ -102,24 +107,97 @@ Item {
         root.audioUsesPcmWavPlayer = true
         root.audioPosition = 0
         root.audioDuration = 0
-        root.audioWaveformLevels = []
+        root.audioWaveformLevels = root.audioWaveformFor(eventId)
         root.audioErrorMessage = ""
         root.audioLoading = true
-        root.backend.requestMessageVideo(
-            root.activeAudioRequestKey,
-            JSON.stringify(mediaSource),
-            mimeType || "audio/ogg"
-        )
+        root.requestAudioMedia(eventId, mediaSource, mimeType, true)
     }
 
     function requestAudio(eventId, mediaSource, mimeType) {
         root.audioLoading = true
         root.audioErrorMessage = ""
-        root.backend.requestMessageVideo(
-            root.activeAudioRequestKey,
-            JSON.stringify(mediaSource),
-            mimeType || "audio/ogg"
-        )
+        root.requestAudioMedia(eventId, mediaSource, mimeType, true)
+    }
+
+    function audioWaveformFor(eventId) {
+        var key = root.messageImageKey(root.roomId, eventId)
+        return key !== "" && root.audioWaveformCache[key]
+            ? root.audioWaveformCache[key] : []
+    }
+
+    function requestMessageAudioWaveform(eventId, mediaSource, mimeType) {
+        if (!root.backend || !root.roomId || !eventId || !mediaSource)
+            return
+        var key = root.messageImageKey(root.roomId, eventId)
+        if (root.audioWaveformCache[key] || root.audioMediaRequests[key])
+            return
+        root.requestAudioMedia(eventId, mediaSource, mimeType, false)
+    }
+
+    function requestAudioMedia(eventId, mediaSource, mimeType, forPlayback) {
+        var key = root.messageImageKey(root.roomId, eventId)
+        if (!root.backend || !key || !mediaSource)
+            return
+        if (root.audioMediaFileCache[key]) {
+            if (forPlayback)
+                root.startAudioPlaybackFile(eventId, root.audioMediaFileCache[key])
+            return
+        }
+        var requests = Object.assign({}, root.audioMediaRequests)
+        if (requests[key]) {
+            if (forPlayback && !requests[key].forPlayback) {
+                requests[key] = Object.assign({}, requests[key], { forPlayback: true })
+                root.audioMediaRequests = requests
+            }
+            return
+        }
+        requests[key] = { roomId: root.roomId, eventId: eventId, forPlayback: !!forPlayback }
+        root.audioMediaRequests = requests
+        var sourceJson = typeof mediaSource === "string" ? mediaSource : JSON.stringify(mediaSource)
+        if (!sourceJson) {
+            delete requests[key]
+            root.audioMediaRequests = requests
+            return
+        }
+        root.backend.requestMessageVideo(key, sourceJson, mimeType || "audio/ogg")
+    }
+
+    function startAudioPlaybackFile(eventId, fileUrl) {
+        if (!fileUrl || eventId !== root.activeAudioEventId)
+            return
+        root.audioLoading = false
+        if (root.audioUsesPcmWavPlayer) {
+            var isWav = root.activeAudioMimeType === "audio/wav" ||
+                        root.activeAudioMimeType === "audio/x-wav" ||
+                        root.activeAudioMimeType === "audio/wave"
+            root.wavAudioLoaded = isWav
+                ? root.backend.startWavPlayback(fileUrl)
+                : root.backend.startDecodedAudioPlayback(fileUrl)
+            if (!root.wavAudioLoaded)
+                root.audioLoading = false
+        } else {
+            audioPlayer.source = fileUrl
+            audioPlayer.play()
+        }
+    }
+
+    function enqueueAudioWaveform(requestKey, fileUrl) {
+        if (!requestKey || !fileUrl || root.audioWaveformCache[requestKey])
+            return
+        var queue = root.audioWaveformQueue.slice(0)
+        queue.push({ key: requestKey, fileUrl: fileUrl })
+        root.audioWaveformQueue = queue
+        root.processNextAudioWaveform()
+    }
+
+    function processNextAudioWaveform() {
+        if (root.audioWaveformDecodingKey || root.audioWaveformQueue.length === 0 || !root.backend)
+            return
+        var queue = root.audioWaveformQueue.slice(0)
+        var next = queue.shift()
+        root.audioWaveformQueue = queue
+        root.audioWaveformDecodingKey = next.key
+        root.backend.requestAudioWaveform(next.key, next.fileUrl, 40)
     }
 
     function audioIsPlaying(eventId) {
@@ -146,7 +224,6 @@ Item {
 
     function stopAudio() {
         if (root.backend) {
-            root.backend.cancelAudioWaveform()
             root.backend.stopWavPlayback()
         }
         audioPlayer.stop()
@@ -353,48 +430,60 @@ Item {
         }
 
         onMessageVideoRetrieved: {
-            if (requestKey !== root.activeAudioRequestKey || !root.activeAudioEventId)
+            var requests = Object.assign({}, root.audioMediaRequests)
+            var request = requests[requestKey]
+            if (!request)
                 return
-            root.audioLoading = false
-            console.info("ASTRO_AUDIO_PLAYBACK: downloaded media",
-                         "url:", fileUrl,
-                         "mime:", root.activeAudioMimeType)
-            root.audioWaveformLevels = []
-            root.backend.requestAudioWaveform(requestKey, fileUrl, 40)
-            if (root.audioUsesPcmWavPlayer) {
-                var isWav = root.activeAudioMimeType === "audio/wav" ||
-                            root.activeAudioMimeType === "audio/x-wav" ||
-                            root.activeAudioMimeType === "audio/wave"
-                root.wavAudioLoaded = isWav
-                    ? root.backend.startWavPlayback(fileUrl)
-                    : root.backend.startDecodedAudioPlayback(fileUrl)
-                if (!root.wavAudioLoaded)
-                    root.audioLoading = false
-            } else {
-                audioPlayer.source = fileUrl
-                audioPlayer.play()
+            delete requests[requestKey]
+            root.audioMediaRequests = requests
+            if (request.roomId !== root.roomId)
+                return
+
+            var mediaCache = Object.assign({}, root.audioMediaFileCache)
+            mediaCache[requestKey] = fileUrl
+            root.audioMediaFileCache = mediaCache
+            root.enqueueAudioWaveform(requestKey, fileUrl)
+
+            if (request.forPlayback && requestKey === root.activeAudioRequestKey &&
+                request.eventId === root.activeAudioEventId) {
+                console.info("ASTRO_AUDIO_PLAYBACK: downloaded media",
+                             "url:", fileUrl, "mime:", root.activeAudioMimeType)
+                root.startAudioPlaybackFile(request.eventId, fileUrl)
             }
         }
 
         onMessageVideoFailed: {
-            if (requestKey !== root.activeAudioRequestKey)
+            var requests = Object.assign({}, root.audioMediaRequests)
+            var request = requests[requestKey]
+            if (!request)
                 return
-            root.audioLoading = false
-            root.audioErrorMessage = error
+            delete requests[requestKey]
+            root.audioMediaRequests = requests
+            if (request.forPlayback && requestKey === root.activeAudioRequestKey) {
+                root.audioLoading = false
+                root.audioErrorMessage = error
+            }
+            console.warn("ASTRO_AUDIO: media fetch failed:", error)
         }
 
         onAudioWaveformReady: {
-            if (requestKey !== root.activeAudioRequestKey ||
-                !root.activeAudioEventId)
+            if (requestKey !== root.audioWaveformDecodingKey)
                 return
-            root.audioWaveformLevels = levels
+            var cache = Object.assign({}, root.audioWaveformCache)
+            cache[requestKey] = levels
+            root.audioWaveformCache = cache
+            if (requestKey === root.messageImageKey(root.roomId, root.activeAudioEventId))
+                root.audioWaveformLevels = levels
+            root.audioWaveformDecodingKey = ""
+            root.processNextAudioWaveform()
         }
 
         onAudioWaveformFailed: {
-            if (requestKey !== root.activeAudioRequestKey)
+            if (requestKey !== root.audioWaveformDecodingKey)
                 return
-            root.audioWaveformLevels = []
-            console.warn("ASTRO_AUDIO_WAVEFORM: could not decode waveform:", error)
+            console.warn("ASTRO_AUDIO_WAVEFORM: could not decode:", error)
+            root.audioWaveformDecodingKey = ""
+            root.processNextAudioWaveform()
         }
 
         onWavPlaybackUpdated: {
