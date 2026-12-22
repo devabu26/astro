@@ -6,6 +6,8 @@
 #include "notifications/NotificationManager.h"
 #include "NetworkDiagnostics.h"
 
+#include <QThreadPool>
+
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QClipboard>
@@ -390,6 +392,11 @@ bool Backend::setRoomSendReadReceipts(const QString &roomId, bool enabled)
 
 Backend::~Backend()
 {
+    // Finish classifier jobs before QObject members and queued callbacks are
+    // torn down. Inference itself never waits for a GUI-thread callback.
+    if (m_gifClassifierPool)
+        m_gifClassifierPool->waitForDone();
+
     // Stop native libhybris capture before the Matrix worker is shut down.
     if (m_nativeRtcCamera)
         m_nativeRtcCamera->stop();
