@@ -494,8 +494,12 @@ Rectangle {
     Connections {
         target: Qt.inputMethod
         onVisibleChanged: {
-            if (!Qt.inputMethod.visible)
+            if (!Qt.inputMethod.visible) {
                 root.pasteVisible = false
+                messageInput.cursorVisible = false
+            } else if (messageInput.activeFocus) {
+                messageInput.cursorVisible = true
+            }
         }
     }
 
@@ -624,8 +628,13 @@ Rectangle {
             }
 
             color: mentionHighlightOverlay.visible ? "transparent" : root.composerText
+            // Keep the caret tied to actual editor/IME focus. QtQuick's
+            // default cursor blinking is retained by the TextEdit; the
+            // custom delegate only supplies its themed appearance.
+            cursorVisible: activeFocus && Qt.inputMethod.visible
             cursorDelegate: Rectangle {
                 width: units.dp(1)
+                height: messageInput.cursorRectangle.height
                 color: root.composerText
             }
             selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
@@ -1086,11 +1095,15 @@ Rectangle {
                                 messageInput.copy()
                             } else if (modelData.action === "selectAll") {
                                 messageInput.forceActiveFocus()
-                                // Select explicit character bounds. TextEdit.selectAll()
-                                // can leave the final token unselected on some Qt
-                                // Quick builds when the text has no trailing space.
-                                messageInput.select(0, messageInput.text.length)
                                 Qt.inputMethod.show()
+                                // Apply selection after focus/IME activation.
+                                // On the Ubuntu Touch Qt build, selecting in
+                                // the same event turn can use a stale cursor
+                                // boundary and omit the final character.
+                                Qt.callLater(function() {
+                                    var end = messageInput.text.length
+                                    messageInput.select(0, end)
+                                })
                             } else if (modelData.action === "paste") {
                                 messageInput.forceActiveFocus()
                                 messageInput.paste()
