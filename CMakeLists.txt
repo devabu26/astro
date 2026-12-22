@@ -17,6 +17,7 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
     libavformat libavcodec libavutil libswscale libswresample)
+pkg_check_modules(POPPLER REQUIRED IMPORTED_TARGET poppler-qt5)
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${PULSEAUDIO_LIBRARY_DIRS})
@@ -356,6 +357,7 @@ target_link_libraries(AstroBackend
         Qt5::Multimedia
         Qt5::Network
         PkgConfig::FFMPEG
+        PkgConfig::POPPLER
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
