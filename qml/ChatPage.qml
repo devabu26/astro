@@ -1941,6 +1941,31 @@ function loadRooms(json, finished) {
                             root.inviteDialogVisible = true
                         }
 
+                        onRoomInformationRequested: {
+                            if (root.mainRoot && root.mainRoot.matrixRestoring)
+                                return
+
+                            root.dismissSearchKeyboard()
+                            root.selectedRoomId = roomId
+                            root.selectedRoom = name
+                            root.selectedPreview = preview
+                            root.selectedRoomAvatarUrl = ""
+                            root.selectedRoomKind = "room"
+                            root.selectedRoomEncrypted = false
+
+                            for (var i = 0; i < roomModel.count; i++) {
+                                var room = roomModel.get(i)
+                                if (room.roomId === roomId) {
+                                    root.selectedRoomAvatarUrl = room.avatarUrl || ""
+                                    root.selectedRoomKind = room.kind || "room"
+                                    root.selectedRoomEncrypted = room.isEncrypted === true
+                                    break
+                                }
+                            }
+
+                            root.roomInformationRequested()
+                        }
+
                         onRoomSelected: {
                             if (root.mainRoot && root.mainRoot.matrixRestoring)
                                 return
