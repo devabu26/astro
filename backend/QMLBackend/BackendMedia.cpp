@@ -341,6 +341,7 @@ void Backend::startWavPlaybackOutput(bool resumeAfterStart)
     const QAudioFormat format = m_wavPlaybackFormat;
     const QAudioDeviceInfo device = QAudioDeviceInfo::defaultOutputDevice();
     if (device.isNull() || !device.isFormatSupported(format)) {
+        stopWavPlayback();
         emit wavPlaybackFailed(
             QStringLiteral("This device cannot play the recording's PCM format")
         );
@@ -392,6 +393,7 @@ void Backend::startWavPlaybackOutput(bool resumeAfterStart)
             m_wavPlaybackBasePositionMs * m_wavPlaybackBytesPerSecond / 1000)) {
         output->deleteLater();
         m_wavPlaybackOutput = nullptr;
+        stopWavPlayback();
         emit wavPlaybackFailed(QStringLiteral("Could not seek within the WAV recording"));
         return;
     }
@@ -447,7 +449,8 @@ bool Backend::startWavPlayback(const QString &fileUrl)
         sampleRate == 0 || bitsPerSample != 16 ||
         blockAlign != channels * 2 ||
         byteRate != sampleRate * blockAlign ||
-        dataBytes == 0 || dataBytes > static_cast<quint64>(file->size() - 44)) {
+        dataBytes == 0 || dataBytes % blockAlign != 0 ||
+        dataBytes > static_cast<quint64>(file->size() - 44)) {
         file->close();
         delete file;
         emit wavPlaybackFailed(
