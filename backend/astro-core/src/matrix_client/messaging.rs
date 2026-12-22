@@ -123,6 +123,50 @@ mod mention_format_tests {
     }
 }
 
+
+fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
+    if bins == 0 || data.len() < 44 || &data[0..4] != b"RIFF" ||
+        &data[8..12] != b"WAVE" {
+        return None;
+    }
+
+    let mut offset = 12usize;
+    while offset.checked_add(8)? <= data.len() {
+        let chunk_size = u32::from_le_bytes(
+            data.get(offset + 4..offset + 8)?.try_into().ok()?
+        ) as usize;
+        let chunk_start = offset.checked_add(8)?;
+        let chunk_end = chunk_start.checked_add(chunk_size)?.min(data.len());
+
+        if &data[offset..offset + 4] == b"data" {
+            let samples: Vec<i16> = data[chunk_start..chunk_end]
+                .chunks_exact(2)
+                .map(|sample| i16::from_le_bytes([sample[0], sample[1]]))
+                .collect();
+            if samples.is_empty() {
+                return None;
+            }
+
+            let mut waveform = Vec::with_capacity(bins);
+            for bin in 0..bins {
+                let start = bin * samples.len() / bins;
+                let end = ((bin + 1) * samples.len() / bins).max(start + 1)
+                    .min(samples.len());
+                let peak = samples[start.min(samples.len() - 1)..end]
+                    .iter()
+                    .map(|sample| sample.unsigned_abs() as f32 / 32768.0)
+                    .fold(0.0f32, f32::max);
+                waveform.push(peak.clamp(0.0, 1.0));
+            }
+            return Some(waveform);
+        }
+
+        offset = chunk_start.checked_add(chunk_size + (chunk_size & 1))?;
+    }
+
+    None
+}
+
 impl MatrixClientManager {
     pub fn create_direct_chat(
         &self,
@@ -628,6 +672,94 @@ impl MatrixClientManager {
             .map_err(|error| {
                 format!("Could not upload and send attachment: {error}")
             })
+    }
+
+
+    /// Upload and send a recorded Matrix voice message.
+    ///
+    /// This uses AttachmentInfo::Voice so the SDK emits the MSC3245 voice
+    /// marker and MSC1767 audio details, while retaining normal encrypted
+    /// media upload for encrypted rooms.
+    pub fn send_room_voice_message(
+        &self,
+        room_id: &str,
+        file_path: &str,
+        duration_ms: u64,
+        progress_callback: Option<extern "C" fn(*mut c_void, usize, usize)>,
+        progress_context: *mut c_void,
+    ) -> Result<String, String> {
+        const MAX_VOICE_SIZE: u64 = 64 * 1024 * 1024;
+        const MAX_VOICE_DURATION_MS: u64 = 5 * 60 * 1000;
+
+        if file_path.trim().is_empty() {
+            return Err("Voice recording path must not be empty".into());
+        }
+        if duration_ms == 0 || duration_ms > MAX_VOICE_DURATION_MS {
+            return Err("Voice recording duration must be between 1 ms and 5 minutes".into());
+        }
+
+        let path = Path::new(file_path);
+        let metadata = fs::metadata(path)
+            .map_err(|error| format!("Could not inspect voice recording: {error}"))?;
+        if !metadata.is_file() || metadata.len() <= 44 || metadata.len() > MAX_VOICE_SIZE {
+            return Err("Voice recording is empty, invalid, or exceeds the 64 MiB limit".into());
+        }
+
+        let data = fs::read(path)
+            .map_err(|error| format!("Could not read voice recording: {error}"))?;
+        let waveform = wav_voice_waveform(&data, 48)
+            .ok_or_else(|| "Voice recording is not a supported PCM WAV file".to_string())?;
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        let config = matrix_sdk::attachment::AttachmentConfig::new()
+            .info(matrix_sdk::attachment::AttachmentInfo::Voice(
+                matrix_sdk::attachment::BaseAudioInfo {
+                    duration: Some(Duration::from_millis(duration_ms)),
+                    size: Some(data.len().into()),
+                    waveform: Some(waveform),
+                },
+            ));
+
+        let progress = SharedObservable::new(TransmissionProgress::default());
+        let mut subscriber = progress.subscribe();
+        let send_progress = progress.clone();
+
+        let send_future = async move {
+            room.send_attachment(
+                "voice-message.wav".to_owned(),
+                &"audio/wav".parse().expect("static WAV MIME type is valid"),
+                data,
+                config,
+            )
+            .with_send_progress_observable(send_progress)
+            .await
+        };
+
+        let result = self.runtime.block_on(async {
+            tokio::pin!(send_future);
+            loop {
+                tokio::select! {
+                    result = &mut send_future => break result,
+                    update = subscriber.next() => {
+                        if let Some(update) = update {
+                            if let Some(callback) = progress_callback {
+                                callback(progress_context, update.current, update.total);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        result
+            .map(|response| response.event_id.to_string())
+            .map_err(|error| format!("Could not upload and send voice message: {error}"))
     }
 
     /// Toggle a Matrix reaction on an existing room timeline event.
