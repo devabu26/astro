@@ -155,6 +155,10 @@ public:
         const QString &mediaSourceJson,
         const QString &mimeType
     );
+    Q_INVOKABLE void requestMessagePdf(const QString &requestKey, const QString &mediaSourceJson);
+    Q_INVOKABLE int openPdfDocument(const QString &fileUrl);
+    Q_INVOKABLE QString renderPdfPage(int pageNumber, qreal scaleFactor);
+    Q_INVOKABLE void closePdfDocument();
     Q_INVOKABLE bool copyFileTo(const QString &sourceUrl, const QString &destinationUrl);
     Q_INVOKABLE void openDesktopFileDialog(
         const QString &requestId,
@@ -515,6 +519,8 @@ signals:
         const QString &requestKey,
         const QString &error
     );
+    void messagePdfRetrieved(const QString &requestKey, const QString &fileUrl);
+    void messagePdfFailed(const QString &requestKey, const QString &error);
 
     void gifDownloadFinished(
         const QString &requestKey,
@@ -693,6 +699,7 @@ signals:
         const QString &mediaSourceJson,
         const QString &mimeType
     );
+    void requestFetchMessagePdf(const QString &requestKey, const QString &mediaSourceJson);
 
 private slots:
     void onDesktopFileDialogResponse(uint response, const QVariantMap &results);
@@ -700,6 +707,7 @@ private slots:
 private:
     quint64 m_nextTimelineRequestId = 0;
     QHash<QString, quint64> m_timelineRequestIds;
+    QByteArray m_openPdfBytes;
 
     QString m_desktopFileDialogRequestId;
     QString m_desktopFileDialogRequestPath;
