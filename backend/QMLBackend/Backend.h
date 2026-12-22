@@ -249,6 +249,12 @@ public:
         const QString &fileUrl,
         const QString &caption
     );
+    Q_INVOKABLE void sendRoomVoiceMessage(
+        const QString &requestKey,
+        const QString &roomId,
+        const QString &fileUrl,
+        qint64 durationMs
+    );
     Q_INVOKABLE void toggleRoomReaction(
         const QString &roomId,
         const QString &eventId,
@@ -631,6 +637,12 @@ signals:
         const QString &roomId,
         const QString &fileUrl,
         const QString &caption
+    );
+    void requestSendRoomVoiceMessage(
+        const QString &requestKey,
+        const QString &roomId,
+        const QString &fileUrl,
+        qint64 durationMs
     );
     void requestToggleRoomReaction(
         const QString &roomId,
