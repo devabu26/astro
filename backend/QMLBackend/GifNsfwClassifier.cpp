@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <vector>
@@ -50,7 +51,8 @@ struct Runtime
 #ifdef ASTRO_NSFW_MODEL_INSTALL_PATH
             candidates.append(QStringLiteral(ASTRO_NSFW_MODEL_INSTALL_PATH));
 #endif
-            candidates << QDir(appDir).filePath("assets/models/open-nsfw.onnx")
+            candidates << QDir::current().filePath("assets/models/open-nsfw.onnx")
+                       << QDir(appDir).filePath("assets/models/open-nsfw.onnx")
                        << QDir(appDir).filePath("../assets/models/open-nsfw.onnx")
                        << QStringLiteral("/assets/models/open-nsfw.onnx")
                        << QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
