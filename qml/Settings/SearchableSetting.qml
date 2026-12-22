@@ -142,6 +142,11 @@ Item {
     // Scroll the setting into view when a search result is selected.
     // Walk upward to the nearest Flickable so this works for settings nested
     // inside sections, columns, and reusable page components.
+    function clearHighlight() {
+        highlightAnimation.stop()
+        searchHighlight.opacity = 0
+    }
+
     function reveal() {
         if (beforeReveal) {
             beforeReveal()
