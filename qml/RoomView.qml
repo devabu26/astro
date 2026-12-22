@@ -39,6 +39,7 @@ Item {
     property bool reactionPickerVisible: false
     property bool readReceiptSent: false
     property bool roomMenuVisible: false
+    property bool roomInformationVisible: false
     property bool roomSearchOlderRequestPending: false
     property bool roomSearchScanning: false
     property bool roomSearchSessionActive: false
@@ -3508,6 +3509,14 @@ Item {
                             cache: true
                             visible: status === Image.Ready
                         }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                messageComposer.dismissKeyboard()
+                                root.roomInformationVisible = true
+                            }
+                        }
                     }
 
                     Text {
@@ -5981,6 +5990,17 @@ Item {
                 }
             }
         }
+    }
+
+    RoomInformationPage {
+        anchors.fill: parent
+        z: 500
+        visible: root.roomInformationVisible
+        enabled: visible
+        roomName: root.roomName
+        avatarUrl: root.avatarUrl
+        themeManager: root.themeManager
+        onBackRequested: root.roomInformationVisible = false
     }
 
 }
