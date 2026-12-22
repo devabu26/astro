@@ -92,7 +92,7 @@ Rectangle {
     property var themeManager
     property var wikimediaResolvingUrls: ({})
 
-    signal gifSelected(string url, string title, string attribution, string mediaKind)
+    signal gifSelected(string url, string title, string attribution, string mediaKind, bool allowNsfw)
     signal dismissed()
     // The media viewer writes favourites while this picker is hidden. Reload
     // the shared Settings value whenever the picker returns to the foreground.
@@ -830,7 +830,8 @@ Rectangle {
 
     function selectGif(item) {
         saveRecentGif(item)
-        gifSelected(item.url, item.title, item.attribution, item.mediaKind || "gif")
+        gifSelected(item.url, item.title, item.attribution, item.mediaKind || "gif",
+                    nsfwResultsEnabled())
     }
 
     // The picker and its selected-media viewer should use most of the
