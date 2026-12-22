@@ -3437,10 +3437,6 @@ Item {
         anchors.fill: parent
         color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
 
-        // The room information page is a modal surface. Disable the complete
-        // conversation subtree while it is visible so hidden media/message
-        // controls cannot receive taps through the page.
-        enabled: !root.roomInformationVisible
 
         Item {
             anchors.fill: parent
