@@ -1170,10 +1170,11 @@ Item {
                                 Repeater {
                                     model: 40
                                     delegate: Rectangle {
-                                        property real level: 0.18 +
-                                            0.82 * Math.abs(Math.sin((index + 1) * 12.9898 +
-                                                root.audioEventId.length * 7.13) *
-                                                Math.cos((index + 3) * 4.141))
+                                        property real level: root.audioController &&
+                                            root.audioController.audioWaveformLevels &&
+                                            root.audioController.audioWaveformLevels.length > index
+                                                ? Number(root.audioController.audioWaveformLevels[index])
+                                                : 0.08
                                         width: Math.max(units.gu(0.12),
                                             (audioWaveform.width / 40) * 0.48)
                                         height: Math.max(units.gu(0.35),
