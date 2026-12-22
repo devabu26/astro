@@ -276,6 +276,10 @@ target_include_directories(AstroBackend PRIVATE
 # resolve it relative to the plugin at runtime on both Click and desktop.
 target_include_directories(AstroBackend PRIVATE "${ASTRO_ORT_ROOT}/include")
 target_link_libraries(AstroBackend PRIVATE "${ASTRO_ORT_LIBRARY}")
+if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_compile_definitions(AstroBackend PRIVATE
+        ASTRO_NSFW_MODEL_INSTALL_PATH="${CMAKE_INSTALL_PREFIX}/${DATA_DIR}assets/models/open-nsfw.onnx")
+endif()
 set_target_properties(AstroBackend PROPERTIES
     BUILD_RPATH "${ASTRO_ORT_ROOT}/lib"
     INSTALL_RPATH "$ORIGIN"
