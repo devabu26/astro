@@ -1332,6 +1332,82 @@ void StorageWorker::sendRoomAttachment(
 }
 
 
+void StorageWorker::sendRoomVoiceMessage(
+    const QString &requestKey,
+    const QString &roomId,
+    const QString &fileUrl,
+    qint64 durationMs
+)
+{
+    auto fail = [&](const QString &message) {
+        emit matrixAttachmentSent(requestKey, roomId, QString(), message);
+    };
+
+    if (!m_matrixClient) {
+        fail(QStringLiteral("No active Matrix session"));
+        return;
+    }
+
+    const QUrl sourceUrl(fileUrl);
+    if (requestKey.isEmpty() || roomId.isEmpty() ||
+        !sourceUrl.isValid() || !sourceUrl.isLocalFile() ||
+        durationMs <= 0 || durationMs > 5 * 60 * 1000) {
+        fail(QStringLiteral("Voice message request is invalid"));
+        return;
+    }
+
+    const QFileInfo fileInfo(sourceUrl.toLocalFile());
+    if (!fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable()) {
+        fail(QStringLiteral("The recorded voice message is not readable"));
+        return;
+    }
+    if (fileInfo.size() <= 44 || fileInfo.size() > 64LL * 1024LL * 1024LL) {
+        fail(QStringLiteral("Voice message is empty or exceeds the 64 MiB limit"));
+        return;
+    }
+
+    const QString localPath = fileInfo.absoluteFilePath();
+    const QByteArray roomBytes = roomId.toUtf8();
+    const QByteArray pathBytes = localPath.toUtf8();
+
+    AstroAttachmentProgressContext progressContext;
+    progressContext.worker = this;
+    progressContext.requestKey = requestKey;
+    progressContext.roomId = roomId;
+
+    char *error = nullptr;
+    char *eventId = astro_matrix_send_room_voice_message(
+        m_matrixClient,
+        roomBytes.constData(),
+        pathBytes.constData(),
+        static_cast<uint64_t>(durationMs),
+        astroMatrixAttachmentProgress,
+        &progressContext,
+        &error
+    );
+
+    if (!eventId) {
+        QString message = QStringLiteral("Could not upload voice message");
+        if (error) {
+            message = QString::fromUtf8(error);
+            astro_string_free(error);
+        }
+        emit matrixAttachmentSent(requestKey, roomId, QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(eventId);
+    astro_string_free(eventId);
+    if (error)
+        astro_string_free(error);
+
+    // The Rust send path has read the temporary file into its upload buffer.
+    // Remove the plaintext recording as soon as the upload completes.
+    QFile::remove(localPath);
+    emit matrixAttachmentSent(requestKey, roomId, result, QString());
+}
+
+
 // =============================================================
 // Message PDF downloads and bounded local caching
 // =============================================================
