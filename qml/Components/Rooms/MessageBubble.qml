@@ -1246,6 +1246,19 @@ Item {
                                             root.audioWaveformLevels.length > index
                                                 ? Number(root.audioWaveformLevels[index])
                                                 : 0.08
+                                        // Make each delegate observe the playback
+                                        // tick directly. Qt 5 can otherwise keep
+                                        // nested Repeater colour bindings stale
+                                        // when the controller's properties change.
+                                        property real playedFraction: {
+                                            var tick = root.audioProgressRevision
+                                            if (!root.audioIsActive || !root.audioController ||
+                                                    root.audioController.audioDuration <= 0)
+                                                return 0
+                                            return Math.max(0, Math.min(1,
+                                                Number(root.audioController.audioPosition) /
+                                                Number(root.audioController.audioDuration)))
+                                        }
                                         width: Math.max(units.gu(0.12),
                                             (audioWaveform.width / 40) * 0.48)
                                         height: Math.max(units.gu(0.35),
@@ -1257,7 +1270,7 @@ Item {
                                         // remaining waveform colours.
                                         color: root.themeManager
                                             ? (root.audioIsActive &&
-                                               ((index + 0.5) / 40) <= root.audioProgress
+                                               ((index + 0.5) / 40) <= playedFraction
                                                 ? root.themeManager.values["media.audio_waveform_played"]
                                                 : root.themeManager.values["media.audio_waveform_unplayed"])
                                             : (root.audioIsActive &&
