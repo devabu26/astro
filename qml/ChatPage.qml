@@ -10,6 +10,8 @@ import "Components"
 Item {
     id: root
 
+    signal roomInformationRequested()
+
     // =========================================================
     // Properties
     // =========================================================
@@ -2157,6 +2159,8 @@ function loadRooms(json, finished) {
                     if (root.backend)
                         root.backend.refreshMatrixRooms()
                 }
+
+                onRoomInformationRequested: root.roomInformationRequested()
 
                 onCallRequested: {
                     if (!root.mainRoot || root.mainRoot.matrixRestoring)
