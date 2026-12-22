@@ -179,6 +179,51 @@ Item {
                     font.bold: true
                 }
 
+                Column {
+                    width: parent.width
+                    spacing: units.gu(0.75)
+
+                    Text {
+                        text: "ROOM ID"
+                        color: root.secondaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.35 * root.textScale)
+                        font.bold: true
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: roomIdText.implicitHeight + units.gu(2.5)
+                        radius: units.gu(1)
+                        color: root.surface
+
+                        TextEdit {
+                            id: roomIdText
+                            anchors.fill: parent
+                            anchors.margins: units.gu(1.25)
+                            text: root.roomId
+                            color: root.primaryText
+                            font.family: "monospace"
+                            font.pixelSize: units.gu(1.55 * root.textScale)
+                            wrapMode: TextEdit.Wrap
+                            readOnly: true
+                            selectByMouse: true
+                            selectByKeyboard: true
+                            persistentSelection: true
+                            activeFocusOnPress: true
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: "Unique Matrix identifier for this room. Long-press or select the text to copy it."
+                        color: root.secondaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.35 * root.textScale)
+                        wrapMode: Text.Wrap
+                    }
+                }
+
                 Rectangle {
                     width: parent.width
                     height: units.gu(6)
