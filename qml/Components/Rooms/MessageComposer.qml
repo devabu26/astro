@@ -1086,7 +1086,10 @@ Rectangle {
                                 messageInput.copy()
                             } else if (modelData.action === "selectAll") {
                                 messageInput.forceActiveFocus()
-                                messageInput.selectAll()
+                                // Select explicit character bounds. TextEdit.selectAll()
+                                // can leave the final token unselected on some Qt
+                                // Quick builds when the text has no trailing space.
+                                messageInput.select(0, messageInput.text.length)
                                 Qt.inputMethod.show()
                             } else if (modelData.action === "paste") {
                                 messageInput.forceActiveFocus()
