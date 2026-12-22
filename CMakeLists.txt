@@ -100,6 +100,40 @@ install(DIRECTORY assets DESTINATION ${DATA_DIR}
     PATTERN "*.ttf.b64" EXCLUDE
     PATTERN "NotoColorEmoji.ttf" EXCLUDE
 )
+
+# Yahoo OpenNSFW ONNX model. Fetch the immutable upstream model release at
+# configure time and verify its published SHA-256 before it can enter a Click.
+# The binary is installed as an application asset; no first-run network access
+# or per-user model download is required.
+set(ASTRO_NSFW_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/nsfw-model")
+set(ASTRO_NSFW_MODEL_FILE "${ASTRO_NSFW_MODEL_DIR}/open-nsfw.onnx")
+set(ASTRO_NSFW_MODEL_URL
+    "https://github.com/gawryco/opennsfw-onnx/releases/download/model-v1/open-nsfw.onnx")
+set(ASTRO_NSFW_MODEL_SHA256
+    "864bb37bf8863564b87eb330ab8c785a79a773f4e7c43cb96db52ed8611305fa")
+file(MAKE_DIRECTORY "${ASTRO_NSFW_MODEL_DIR}")
+if(EXISTS "${ASTRO_NSFW_MODEL_FILE}")
+    file(SHA256 "${ASTRO_NSFW_MODEL_FILE}" ASTRO_NSFW_MODEL_ACTUAL_SHA256)
+else()
+    file(DOWNLOAD "${ASTRO_NSFW_MODEL_URL}" "${ASTRO_NSFW_MODEL_FILE}"
+        EXPECTED_HASH "SHA256=${ASTRO_NSFW_MODEL_SHA256}"
+        TLS_VERIFY ON
+        SHOW_PROGRESS
+        STATUS ASTRO_NSFW_MODEL_DOWNLOAD_STATUS
+    )
+    list(GET ASTRO_NSFW_MODEL_DOWNLOAD_STATUS 0 ASTRO_NSFW_MODEL_DOWNLOAD_CODE)
+    if(NOT ASTRO_NSFW_MODEL_DOWNLOAD_CODE EQUAL 0)
+        list(GET ASTRO_NSFW_MODEL_DOWNLOAD_STATUS 1 ASTRO_NSFW_MODEL_DOWNLOAD_MESSAGE)
+        message(FATAL_ERROR "Could not download the pinned OpenNSFW model: ${ASTRO_NSFW_MODEL_DOWNLOAD_MESSAGE}")
+    endif()
+    set(ASTRO_NSFW_MODEL_ACTUAL_SHA256 "${ASTRO_NSFW_MODEL_SHA256}")
+endif()
+if(NOT ASTRO_NSFW_MODEL_ACTUAL_SHA256 STREQUAL ASTRO_NSFW_MODEL_SHA256)
+    message(FATAL_ERROR
+        "OpenNSFW model checksum mismatch: expected ${ASTRO_NSFW_MODEL_SHA256}, got ${ASTRO_NSFW_MODEL_ACTUAL_SHA256}")
+endif()
+install(FILES "${ASTRO_NSFW_MODEL_FILE}"
+    DESTINATION "${DATA_DIR}assets/models")
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
 install(FILES README.md LICENSE THIRD_PARTY_NOTICES.md SUPPORT.md DESTINATION ${DATA_DIR})
 
