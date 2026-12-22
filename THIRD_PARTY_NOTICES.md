@@ -82,7 +82,7 @@ from the locked dependency graph by running
 unknown licence declarations before release. The native Qt, GLib, Mir and
 Ubuntu Touch framework dependencies are supplied by the build/runtime platform
 and must be checked against the exact target image or distribution package
-metadata. They are not relicensed or bundled as independent Astro assets.
+metadata. They are not relicensed or bundled as independent Astro assets. The local MP4/GIFV frame decoder also links against the platform-provided FFmpeg libraries (libavformat, libavcodec, libavutil and libswscale); these are not bundled by Astro. Their exact build configuration, enabled codecs and licence metadata are determined by the target distribution packages. The decoder uses FFmpeg only to read downloaded media locally and extract bounded representative frames; no media is sent to an external classification service.
 
 ## Updating these notices
 
