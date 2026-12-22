@@ -10,6 +10,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QFile>
+#include <QTemporaryFile>
 #include <QUrl>
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
@@ -407,9 +408,130 @@ void Backend::startWavPlaybackOutput(bool resumeAfterStart)
         !resumeAfterStart);
 }
 
-bool Backend::startWavPlayback(const QString &fileUrl)
+bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
 {
     stopWavPlayback();
+    const QUrl url(fileUrl);
+    if (!url.isLocalFile()) {
+        emit wavPlaybackFailed(QStringLiteral("The audio file path is invalid"));
+        return false;
+    }
+
+    const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
+    const QString directory = QDir(cacheRoot).filePath(QStringLiteral("audio-playback"));
+    if (cacheRoot.isEmpty() || !QDir().mkpath(directory)) {
+        emit wavPlaybackFailed(QStringLiteral("Could not create temporary audio playback storage"));
+        return false;
+    }
+
+    QTemporaryFile *decoded = new QTemporaryFile(
+        QDir(directory).filePath(QStringLiteral("decoded-XXXXXX.wav")), this);
+    decoded->setAutoRemove(false);
+    if (!decoded->open() || decoded->write(QByteArray(44, '\0')) != 44) {
+        const QString error = decoded->errorString();
+        delete decoded;
+        emit wavPlaybackFailed(QStringLiteral("Could not prepare decoded audio: ") + error);
+        return false;
+    }
+
+    QAudioFormat outputFormat;
+    outputFormat.setCodec(QStringLiteral("audio/pcm"));
+    outputFormat.setSampleRate(48000);
+    outputFormat.setChannelCount(1);
+    outputFormat.setSampleSize(16);
+    outputFormat.setSampleType(QAudioFormat::SignedInt);
+    outputFormat.setByteOrder(QAudioFormat::LittleEndian);
+
+    QAudioDecoder *decoder = new QAudioDecoder(this);
+    decoder->setAudioFormat(outputFormat);
+    decoder->setSourceFilename(url.toLocalFile());
+    m_decodedAudioFile = decoded;
+    m_audioPlaybackDecoder = decoder;
+    const QString tempPath = decoded->fileName();
+    const qint64 maximumDecodedBytes = 128LL * 1024LL * 1024LL;
+
+    connect(decoder, &QAudioDecoder::bufferReady, this,
+            [this, decoder, outputFormat, maximumDecodedBytes]() {
+        if (decoder != m_audioPlaybackDecoder || !m_decodedAudioFile)
+            return;
+        const QAudioBuffer buffer = decoder->read();
+        if (!buffer.isValid() || buffer.byteCount() <= 0)
+            return;
+        const QAudioFormat format = buffer.format();
+        if (format.codec() != outputFormat.codec() ||
+            format.sampleRate() != outputFormat.sampleRate() ||
+            format.channelCount() != outputFormat.channelCount() ||
+            format.sampleSize() != outputFormat.sampleSize() ||
+            format.sampleType() != outputFormat.sampleType() ||
+            format.byteOrder() != outputFormat.byteOrder()) {
+            stopWavPlayback();
+            emit wavPlaybackFailed(QStringLiteral("The decoder could not convert this audio to seekable PCM"));
+            return;
+        }
+        if (m_decodedAudioFile->size() + buffer.byteCount() > maximumDecodedBytes) {
+            stopWavPlayback();
+            emit wavPlaybackFailed(QStringLiteral("Decoded audio exceeds the 128 MiB playback limit"));
+            return;
+        }
+        if (m_decodedAudioFile->write(static_cast<const char *>(buffer.constData()),
+                                      buffer.byteCount()) != buffer.byteCount()) {
+            const QString error = m_decodedAudioFile->errorString();
+            stopWavPlayback();
+            emit wavPlaybackFailed(QStringLiteral("Could not write decoded audio: ") + error);
+        }
+    });
+
+    connect(decoder, &QAudioDecoder::finished, this,
+            [this, decoder, tempPath, outputFormat]() {
+        if (decoder != m_audioPlaybackDecoder || !m_decodedAudioFile)
+            return;
+        const qint64 dataBytes = m_decodedAudioFile->size() - 44;
+        if (dataBytes <= 0 ||
+            dataBytes > (std::numeric_limits<quint32>::max)() - 36 ||
+            dataBytes % 2 != 0 ||
+            !writePcmWaveHeader(m_decodedAudioFile, outputFormat,
+                                static_cast<quint32>(dataBytes))) {
+            stopWavPlayback();
+            emit wavPlaybackFailed(QStringLiteral("The audio file produced no usable decoded samples"));
+            return;
+        }
+        m_decodedAudioFile->close();
+        m_decodedAudioFile->deleteLater();
+        m_decodedAudioFile = nullptr;
+        m_audioPlaybackDecoder = nullptr;
+        decoder->deleteLater();
+        m_decodedAudioTempPath = tempPath;
+        if (!startWavPlayback(tempPath)) {
+            QFile::remove(tempPath);
+            m_decodedAudioTempPath.clear();
+        }
+    });
+
+    connect(decoder, QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error),
+            this, [this, decoder](QAudioDecoder::Error error) {
+        if (decoder != m_audioPlaybackDecoder || error == QAudioDecoder::NoError)
+            return;
+        const QString message = decoder->errorString().isEmpty()
+            ? QStringLiteral("This audio format could not be decoded")
+            : decoder->errorString();
+        stopWavPlayback();
+        emit wavPlaybackFailed(message);
+    });
+
+    decoder->start();
+    return true;
+}
+
+bool Backend::startWavPlayback(const QString &fileUrl)
+{
+    const QString requestedPath = QUrl(fileUrl).toLocalFile();
+    const bool isDecodedTemporaryFile = !m_decodedAudioTempPath.isEmpty() && requestedPath == m_decodedAudioTempPath;
+    const QString preservedTemporaryPath = isDecodedTemporaryFile ? m_decodedAudioTempPath : QString();
+    if (isDecodedTemporaryFile)
+        m_decodedAudioTempPath.clear();
+    stopWavPlayback();
+    if (isDecodedTemporaryFile)
+        m_decodedAudioTempPath = preservedTemporaryPath;
 
     const QUrl url(fileUrl);
     if (!url.isLocalFile()) {
@@ -522,6 +644,22 @@ void Backend::seekWavPlayback(qint64 positionMs)
 
 void Backend::stopWavPlayback()
 {
+    if (m_audioPlaybackDecoder) {
+        QAudioDecoder *decoder = m_audioPlaybackDecoder;
+        m_audioPlaybackDecoder = nullptr;
+        disconnect(decoder, nullptr, this, nullptr);
+        decoder->stop();
+        decoder->deleteLater();
+    }
+    if (m_decodedAudioFile) {
+        m_decodedAudioFile->close();
+        m_decodedAudioFile->deleteLater();
+        m_decodedAudioFile = nullptr;
+    }
+    if (!m_decodedAudioTempPath.isEmpty()) {
+        QFile::remove(m_decodedAudioTempPath);
+        m_decodedAudioTempPath.clear();
+    }
     if (m_wavPlaybackOutput) {
         m_wavPlaybackOutput->stop();
         m_wavPlaybackOutput->deleteLater();
