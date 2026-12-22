@@ -287,6 +287,15 @@ install(FILES "${ASTRO_ORT_LIBRARY}"
 install(FILES "${ASTRO_ORT_LIBRARY}"
     DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
     RENAME "libonnxruntime.so.1")
+# Official Linux archives may include the shared-provider support library.
+# Ship it beside ONNX Runtime when present so dynamically loaded EP support
+# resolves locally without relying on a system-wide library path.
+set(ASTRO_ORT_SHARED_PROVIDERS
+    "${ASTRO_ORT_ROOT}/lib/libonnxruntime_providers_shared.so")
+if(EXISTS "${ASTRO_ORT_SHARED_PROVIDERS}")
+    install(FILES "${ASTRO_ORT_SHARED_PROVIDERS}"
+        DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
+endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS} ${PULSEAUDIO_INCLUDE_DIRS})
