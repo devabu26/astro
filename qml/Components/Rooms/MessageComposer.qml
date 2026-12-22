@@ -359,7 +359,9 @@ Rectangle {
     }
 
     function dismissKeyboard() {
+        root.pasteVisible = false
         messageInput.focus = false
+        Qt.inputMethod.hide()
     }
 
     function setInputText(value) {
@@ -487,6 +489,14 @@ Rectangle {
         interval: 4000
         repeat: false
         onTriggered: root.stopTypingNotice()
+    }
+
+    Connections {
+        target: Qt.inputMethod
+        onVisibleChanged: {
+            if (!Qt.inputMethod.visible)
+                root.pasteVisible = false
+        }
     }
 
     onContextModeChanged: root.updateTypingActivity()
@@ -647,6 +657,11 @@ Rectangle {
                 // away from TextEdit. A normal tap therefore keeps native
                 // caret placement, focus and keyboard behaviour.
                 onTapped: {
+                    // TextEdit's native tap-to-focus path is unreliable on
+                    // Ubuntu Touch when the passive long-press handler is
+                    // installed. Explicitly request focus and show the IME.
+                    messageInput.forceActiveFocus()
+                    Qt.inputMethod.show()
                     if (root.pasteVisible)
                         root.pasteVisible = false
                 }
@@ -656,6 +671,7 @@ Rectangle {
                             !root.voiceRecording &&
                             root.voiceRecordingFileUrl === "") {
                         messageInput.forceActiveFocus()
+                        Qt.inputMethod.show()
                         root.pasteVisible = true
                     }
                 }
@@ -1062,19 +1078,20 @@ Rectangle {
                                  messageInput.selectionEnd
 
                         onClicked: {
+                            // Every toolbar action consumes the transient menu.
+                            root.pasteVisible = false
                             if (modelData.action === "cut") {
                                 messageInput.cut()
-                                root.pasteVisible = false
                             } else if (modelData.action === "copy") {
                                 messageInput.copy()
-                                root.pasteVisible = false
                             } else if (modelData.action === "selectAll") {
                                 messageInput.forceActiveFocus()
                                 messageInput.selectAll()
+                                Qt.inputMethod.show()
                             } else if (modelData.action === "paste") {
                                 messageInput.forceActiveFocus()
                                 messageInput.paste()
-                                root.pasteVisible = false
+                                Qt.inputMethod.show()
                             }
                         }
                     }
