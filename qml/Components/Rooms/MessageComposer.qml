@@ -53,6 +53,7 @@ Rectangle {
     property var themeManager
 
     height: inputFrame.height + units.gu(3) +
+            (root.formattingVisible ? units.gu(5.5) : 0) +
             ((root.statusText !== "" || root.voiceRecording ||
               root.voiceRecordingFileUrl !== "") ? units.gu(2.5) : 0) +
             (root.contextLabel !== "" ? units.gu(2.5) : 0) +
