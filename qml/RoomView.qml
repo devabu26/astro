@@ -42,7 +42,6 @@ Item {
     property bool reactionPickerVisible: false
     property bool readReceiptSent: false
     property bool roomMenuVisible: false
-    property bool roomInformationVisible: false
     property bool roomSearchOlderRequestPending: false
     property bool roomSearchScanning: false
     property bool roomSearchSessionActive: false
@@ -1376,6 +1375,7 @@ Item {
 
     signal backRequested()
     signal roomLeft(string roomId)
+    signal roomInformationRequested()
     signal callRequested(string roomId, string roomName)
     signal joinCallRequested(string roomId, string roomName)
     signal sendMessageRequested(string roomId, string message)
@@ -3565,7 +3565,7 @@ Item {
                             anchors.fill: parent
                             onClicked: {
                                 messageComposer.dismissKeyboard()
-                                root.roomInformationVisible = true
+                                root.roomInformationRequested()
                             }
                         }
                     }
@@ -6069,17 +6069,6 @@ Item {
                 }
             }
         }
-    }
-
-    RoomInformationPage {
-        anchors.fill: parent
-        z: 500
-        visible: root.roomInformationVisible
-        enabled: visible
-        roomName: root.roomName
-        avatarUrl: root.avatarUrl
-        themeManager: root.themeManager
-        onBackRequested: root.roomInformationVisible = false
     }
 
 }
