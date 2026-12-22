@@ -96,10 +96,23 @@ fn render_formatted_inline(
                 if let Some(relative_end) = message[inner_start..].find(marker) {
                     let inner_end = inner_start + relative_end;
                     if inner_end > inner_start && message.is_char_boundary(inner_end) {
+                        let inner_links: Vec<(usize, usize, String)> = links.iter()
+                            .filter_map(|(link_start, link_end, user_id)| {
+                                if *link_start >= inner_start && *link_end <= inner_end {
+                                    Some((
+                                        *link_start - inner_start,
+                                        *link_end - inner_start,
+                                        user_id.clone(),
+                                    ))
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
                         output.push_str(open);
                         output.push_str(&render_formatted_inline(
                             &message[inner_start..inner_end],
-                            &[],
+                            &inner_links,
                         ));
                         output.push_str(close);
                         cursor = inner_end + marker.len();
