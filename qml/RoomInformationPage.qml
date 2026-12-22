@@ -5,95 +5,286 @@ Item {
     id: root
     property string avatarUrl: ""
     property string roomName: ""
+    property string roomId: ""
+    property var backend
     property var themeManager
+    property bool showingMembers: false
+    property var membersModel: []
+    property bool membersLoading: false
+    property string membersError: ""
     signal backRequested()
 
     readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property real textScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "white"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#AAB7C2"
+    readonly property color surface: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
 
-    Rectangle {
-        anchors.fill: parent
-        color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
+    function openMembers() {
+        showingMembers = true
+        membersModel = []
+        membersError = ""
+        membersLoading = true
+        if (backend)
+            backend.requestRoomMembers(roomId)
+        else {
+            membersLoading = false
+            membersError = "Matrix backend is unavailable"
+        }
     }
 
-    Rectangle {
-        anchors.top: parent.top
-        width: parent.width
-        height: units.gu(8)
-        color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
-
-        Rectangle {
-            anchors.left: parent.left
-            anchors.leftMargin: units.gu(2)
-            anchors.verticalCenter: parent.verticalCenter
-            width: units.gu(5)
-            height: units.gu(5)
-            radius: units.gu(2.5)
-            color: backMouse.pressed
-                ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
-                : (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342")
-
-            Text {
-                anchors.centerIn: parent
-                text: "‹"
-                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                font.family: root.fontFamily
-                font.pixelSize: units.gu(3 * root.textScale)
+    Connections {
+        target: root.backend
+        function onMatrixRoomMembersRetrieved(roomId, json, error) {
+            if (roomId !== root.roomId || !root.showingMembers)
+                return
+            root.membersLoading = false
+            if (error && error.length) {
+                root.membersError = error
+                return
             }
-
-            MouseArea {
-                id: backMouse
-                anchors.fill: parent
-                onClicked: root.backRequested()
+            try {
+                var result = JSON.parse(json)
+                root.membersModel = result.members || []
+            } catch (e) {
+                root.membersError = "Could not read the room member list"
             }
         }
     }
+
+    Rectangle { anchors.fill: parent; color: root.pageColor }
 
     Column {
-        anchors.centerIn: parent
-        width: Math.min(parent.width - units.gu(6), units.gu(36))
-        spacing: units.gu(2)
+        anchors.fill: parent
+        spacing: 0
 
         Rectangle {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: units.gu(18)
-            height: width
-            radius: width / 2
-            color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#536879"
-            clip: true
+            width: parent.width
+            height: units.gu(8)
+            color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
 
-            Text {
-                anchors.centerIn: parent
-                text: root.roomName.length > 0 ? root.roomName.charAt(0).toUpperCase() : "#"
-                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                font.family: root.fontFamily
-                font.bold: true
-                font.pixelSize: units.gu(7)
-                visible: roomAvatarImage.status !== Image.Ready
-            }
-
-            Image {
-                id: roomAvatarImage
+            Row {
                 anchors.fill: parent
-                source: root.avatarUrl
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                cache: true
-                visible: status === Image.Ready
+                anchors.leftMargin: units.gu(2)
+                spacing: units.gu(2)
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: units.gu(5)
+                    height: width
+                    radius: width / 2
+                    color: backMouse.pressed
+                        ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                        : root.surface
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: root.primaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(3 * root.textScale)
+                    }
+                    MouseArea {
+                        id: backMouse
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.showingMembers)
+                                root.showingMembers = false
+                            else
+                                root.backRequested()
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.showingMembers ? "Members" : "Room information"
+                    color: root.primaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(2.5 * root.textScale)
+                    font.bold: true
+                }
             }
         }
 
-        Text {
+        Item {
             width: parent.width
-            text: root.roomName
-            horizontalAlignment: Text.AlignHCenter
-            wrapMode: Text.Wrap
-            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-            font.family: root.themeManager
-                ? (root.themeManager.values["text.heading_font_family"] || root.themeManager.values["text.font_family"])
-                : "Ubuntu"
-            font.pixelSize: units.gu(2.5 * root.textScale)
-            font.bold: true
+            height: parent.height - units.gu(8)
+
+            // The profile page and member list are mutually exclusive full-page views.
+            Column {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - units.gu(6), units.gu(36))
+                spacing: units.gu(2)
+                visible: !root.showingMembers
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: units.gu(18)
+                    height: width
+                    radius: width / 2
+                    color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#536879"
+                    clip: true
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.roomName.length > 0 ? root.roomName.charAt(0).toUpperCase() : "#"
+                        color: root.primaryText
+                        font.family: root.fontFamily
+                        font.bold: true
+                        font.pixelSize: units.gu(7)
+                        visible: roomAvatarImage.status !== Image.Ready
+                    }
+                    Image {
+                        id: roomAvatarImage
+                        anchors.fill: parent
+                        source: root.avatarUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: status === Image.Ready
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.roomName
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    color: root.primaryText
+                    font.family: root.themeManager
+                        ? (root.themeManager.values["text.heading_font_family"] || root.themeManager.values["text.font_family"])
+                        : "Ubuntu"
+                    font.pixelSize: units.gu(2.5 * root.textScale)
+                    font.bold: true
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(6)
+                    radius: units.gu(1)
+                    color: root.surface
+                    Row {
+                        anchors.fill: parent
+                        anchors.leftMargin: units.gu(2)
+                        anchors.rightMargin: units.gu(2)
+                        spacing: units.gu(1.5)
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "Members"
+                            color: root.primaryText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(2 * root.textScale)
+                        }
+                        Item { width: 1; height: 1 }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "›"
+                            color: root.secondaryText
+                            font.pixelSize: units.gu(3)
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.openMembers()
+                    }
+                }
+            }
+
+            Column {
+                anchors.fill: parent
+                visible: root.showingMembers
+                spacing: units.gu(1)
+
+                Text {
+                    visible: root.membersLoading
+                    width: parent.width
+                    topPadding: units.gu(3)
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "Loading members…"
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(2 * root.textScale)
+                }
+
+                Text {
+                    visible: !root.membersLoading && root.membersError.length > 0
+                    width: parent.width - units.gu(4)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    topPadding: units.gu(3)
+                    wrapMode: Text.Wrap
+                    text: root.membersError
+                    color: root.themeManager ? root.themeManager.values["status.error"] : "#EF7777"
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.8 * root.textScale)
+                }
+
+                Text {
+                    visible: !root.membersLoading && root.membersError.length === 0 && root.membersModel.length === 0
+                    width: parent.width
+                    topPadding: units.gu(3)
+                    horizontalAlignment: Text.AlignHCenter
+                    text: "No joined members found"
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(2 * root.textScale)
+                }
+
+                ListView {
+                    id: membersList
+                    width: parent.width
+                    height: parent.height
+                    clip: true
+                    model: root.membersModel
+                    spacing: units.gu(0.5)
+                    delegate: Rectangle {
+                        width: membersList.width
+                        height: units.gu(7)
+                        color: "transparent"
+                        Row {
+                            anchors.fill: parent
+                            anchors.leftMargin: units.gu(2)
+                            anchors.rightMargin: units.gu(2)
+                            spacing: units.gu(1.5)
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: units.gu(5)
+                                height: width
+                                radius: width / 2
+                                color: root.surface
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: (modelData.display_name || modelData.user_id || "?").charAt(0).toUpperCase()
+                                    color: root.primaryText
+                                    font.family: root.fontFamily
+                                    font.bold: true
+                                    font.pixelSize: units.gu(2.2)
+                                }
+                            }
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: parent.width - units.gu(6.5)
+                                spacing: units.gu(0.25)
+                                Text {
+                                    width: parent.width
+                                    text: modelData.display_name || modelData.user_id
+                                    color: root.primaryText
+                                    font.family: root.fontFamily
+                                    font.pixelSize: units.gu(1.9 * root.textScale)
+                                    elide: Text.ElideRight
+                                }
+                                Text {
+                                    width: parent.width
+                                    text: modelData.user_id
+                                    color: root.secondaryText
+                                    font.family: root.fontFamily
+                                    font.pixelSize: units.gu(1.45 * root.textScale)
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
