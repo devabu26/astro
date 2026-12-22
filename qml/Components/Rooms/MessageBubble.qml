@@ -25,13 +25,16 @@ Item {
         onAudioPlaybackStateChanged: root.audioProgressRevision++
     }
     readonly property real audioProgress: {
+        // Keep an explicit dependency on the playback tick. Some Qt 5 QML
+        // bindings do not reliably invalidate when the only use of a
+        // dependency is an otherwise-unused local variable.
         var revision = root.audioProgressRevision
         if (!root.audioIsActive || !root.audioController ||
                 root.audioController.audioDuration <= 0)
-            return 0
-        return Math.max(0, Math.min(1,
-            Number(root.audioController.audioPosition) /
-            Number(root.audioController.audioDuration)))
+            return revision * 0
+        var duration = Number(root.audioController.audioDuration)
+        var position = Number(root.audioController.audioPosition)
+        return Math.max(0, Math.min(1, position / duration)) + revision * 0
     }
     readonly property var audioWaveformLevels: root.audioController
         ? root.audioController.audioWaveformFor(root.audioEventId) : []
