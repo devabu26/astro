@@ -5039,7 +5039,7 @@ Item {
         )
 
         width: units.gu(27)
-        height: units.gu(18)
+        height: units.gu(23.5)
         radius: units.gu(1.5)
         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
         border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
@@ -5202,6 +5202,51 @@ Item {
                         messageComposer.attachmentMenuVisible = false
                         messageComposer.pasteVisible = false
                         root.openGifPicker()
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: units.gu(5.5)
+                radius: units.gu(1)
+                color: formattingOptionMouse.pressed
+                    ? (root.themeManager
+                        ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                    : "transparent"
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.5)
+                    spacing: units.gu(1.5)
+                    Text {
+                        width: units.gu(3)
+                        height: parent.height
+                        text: "B"
+                        font.bold: true
+                        color: root.themeManager
+                            ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(2.2)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Text {
+                        height: parent.height
+                        text: "Show Formatting"
+                        color: root.themeManager
+                            ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(1.8)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+                MouseArea {
+                    id: formattingOptionMouse
+                    anchors.fill: parent
+                    onClicked: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        messageComposer.formattingVisible =
+                            !messageComposer.formattingVisible
+                        messageComposer.forceActiveFocus()
                     }
                 }
             }
