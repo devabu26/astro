@@ -130,6 +130,17 @@ char *astro_matrix_send_room_attachment(
     char **error_out
 );
 
+
+char *astro_matrix_send_room_voice_message(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *file_path,
+    uint64_t duration_ms,
+    AstroAttachmentProgressCallback progress_callback,
+    void *progress_context,
+    char **error_out
+);
+
 /* Matrix reaction toggle: 1 added, 0 removed, -1 error. */
 int32_t astro_matrix_toggle_room_reaction(
     AstroMatrixClient *handle,
