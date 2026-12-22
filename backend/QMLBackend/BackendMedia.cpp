@@ -300,6 +300,7 @@ void Backend::cancelVoiceRecording()
 {
     m_voiceRecordingFinalizing = false;
     if (m_voiceAudioInput) {
+        disconnect(m_voiceAudioInput, nullptr, this, nullptr);
         m_voiceAudioInput->stop();
         delete m_voiceAudioInput;
         m_voiceAudioInput = nullptr;
