@@ -79,6 +79,11 @@ Item {
     property string pendingDeleteRoomId: ""
     property string pendingGifAttribution: ""
     property string pendingGifDownloadKey: ""
+    property string pendingGifClassificationKey: ""
+    property string pendingGifLocalUrl: ""
+    property string pendingGifMediaKind: "gif"
+    property bool pendingGifAllowNsfw: false
+    property string pendingGifClassificationKey: ""
     property string pendingGifRoomId: ""
     property string pendingGifTitle: ""
     property string pendingSharedVideoKey: ""
@@ -228,7 +233,7 @@ Item {
         messageComposer.dismissKeyboard()
     }
 
-    function selectOpenGif(url, title, attribution, mediaKind) {
+    function selectOpenGif(url, title, attribution, mediaKind, allowNsfw) {
         root.composerGifPickerVisible = false
         if (!root.backend || root.roomId === "" || root.attachmentBatchActive)
             return
@@ -236,10 +241,21 @@ Item {
         root.pendingGifDownloadKey = "astro-gif-" + Date.now().toString() + "-" + root.attachmentRequestSerial.toString()
         root.pendingGifRoomId = root.roomId
         root.pendingGifTitle = title || "animated.gif"
+        root.pendingGifMediaKind = mediaKind || "gif"
         root.pendingGifAttribution = attribution || ""
+        root.pendingGifAllowNsfw = allowNsfw === true
         messageComposer.attachmentBusy = true
         messageComposer.statusText = mediaKind === "video" ? "Downloading animated video…" : "Downloading GIF…"
         root.backend.downloadGif(root.pendingGifDownloadKey, url, root.pendingGifTitle)
+    }
+
+    function uploadPendingGif(fileUrl) {
+        var caption = messageComposer.currentMessage().trim()
+        if (root.pendingGifAttribution !== "")
+            caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
+        root.attachmentCaption = caption
+        messageComposer.statusText = "Uploading animated media…"
+        root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
     }
 
     // Active reply/edit target.
@@ -5426,7 +5442,7 @@ Item {
         y: Math.max(units.gu(1), root.height - height - units.gu(2) - messageComposer.height -
                     (Qt.inputMethod.visible ? Math.min(Qt.inputMethod.keyboardRectangle.height,
                     root.height - messageComposer.height - height) : 0))
-        onGifSelected: root.selectOpenGif(url, title, attribution, mediaKind)
+        onGifSelected: root.selectOpenGif(url, title, attribution, mediaKind, allowNsfw)
         onDismissed: root.composerGifPickerVisible = false
     }
 
@@ -5446,12 +5462,39 @@ Item {
                 messageComposer.statusText = "GIF download cancelled because the room changed"
                 return
             }
-            var caption = messageComposer.currentMessage().trim()
-            if (root.pendingGifAttribution !== "")
-                caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
-            root.attachmentCaption = caption
-            messageComposer.statusText = "Uploading animated media…"
-            root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
+            // GIF inference is local and asynchronous. Respect the existing
+            // explicit adult-content opt-in; GIFV/MP4 is not yet supported by
+            // this image-frame classifier and is not mislabelled as classified.
+            if (!root.pendingGifAllowNsfw &&
+                    root.pendingGifMediaKind !== "video") {
+                root.pendingGifClassificationKey = requestKey
+                root.pendingGifLocalUrl = fileUrl
+                messageComposer.statusText = "Checking GIF safety…"
+                root.backend.classifyGifFile(requestKey, fileUrl)
+                return
+            }
+            root.uploadPendingGif(fileUrl)
+        }
+
+        onGifClassificationFinished: {
+            if (requestKey !== root.pendingGifClassificationKey)
+                return
+            root.pendingGifClassificationKey = ""
+            var classifiedUrl = root.pendingGifLocalUrl
+            root.pendingGifLocalUrl = ""
+            if (status !== "safe") {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = status === "unsafe"
+                    ? "This GIF was blocked by the adult-content filter."
+                    : "Could not verify this GIF's safety; it was not sent. " + error
+                return
+            }
+            if (!classifiedUrl || root.pendingGifRoomId !== root.roomId) {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = "GIF upload cancelled because the room changed"
+                return
+            }
+            root.uploadPendingGif(classifiedUrl)
         }
     }
 
