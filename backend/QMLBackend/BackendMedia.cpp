@@ -501,7 +501,8 @@ bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
         m_audioPlaybackDecoder = nullptr;
         decoder->deleteLater();
         m_decodedAudioTempPath = tempPath;
-        if (!startWavPlayback(tempPath)) {
+        // startWavPlayback accepts a local-file URL, not a bare filesystem path.
+        if (!startWavPlayback(QUrl::fromLocalFile(tempPath).toString())) {
             QFile::remove(tempPath);
             m_decodedAudioTempPath.clear();
         }
