@@ -7,6 +7,18 @@ import QtGraphicalEffects 1.0
 
 Item {
     id: root
+    property bool isAudio: false
+    property var audioController
+    property string audioEventId: ""
+    readonly property bool audioIsActive: root.audioController &&
+        root.audioController.activeAudioEventId === root.audioEventId
+    readonly property bool audioIsPlaying: root.audioIsActive &&
+        root.audioController.audioIsPlaying(root.audioEventId)
+    readonly property bool audioIsLoading: root.audioIsActive &&
+        root.audioController.audioIsLoading(root.audioEventId)
+    readonly property real audioProgress: root.audioIsActive &&
+        root.audioController.audioDuration > 0
+            ? root.audioController.audioPosition / root.audioController.audioDuration : 0
     property bool actionTrayVisible: false
     property bool collapsed: false
     readonly property bool desktopBuild:
