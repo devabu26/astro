@@ -230,6 +230,8 @@ add_library(AstroBackend MODULE
     backend/QMLBackend/BackendMatrix.cpp
     backend/QMLBackend/BackendNotifications.cpp
     backend/QMLBackend/BackendMedia.cpp
+    backend/QMLBackend/GifNsfwClassifier.cpp
+    backend/QMLBackend/GifNsfwClassifier.h
     backend/QMLBackend/BackendRtc.cpp
     backend/QMLBackend/RtcVideoItem.cpp
     backend/QMLBackend/RtcVideoItem.h
