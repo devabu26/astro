@@ -51,7 +51,8 @@ Rectangle {
     property var themeManager
 
     height: inputFrame.height + units.gu(3) +
-            (root.statusText !== "" ? units.gu(2.5) : 0) +
+            ((root.statusText !== "" || root.voiceRecording ||
+              root.voiceRecordingFileUrl !== "") ? units.gu(2.5) : 0) +
             (root.contextLabel !== "" ? units.gu(2.5) : 0) +
             (root.typingText !== "" ? units.gu(2.5) : 0)
     color: root.composerBackground
@@ -632,6 +633,8 @@ Rectangle {
 
                 visible: messageInput.text.length === 0
                          && messageInput.preeditText.length === 0
+                         && !root.voiceRecording
+                         && root.voiceRecordingFileUrl === ""
 
                 enabled: false
             }
@@ -663,6 +666,7 @@ Rectangle {
             MouseArea {
                 id: clipboardMouse
                 anchors.fill: parent
+                enabled: !root.voiceRecording && root.voiceRecordingFileUrl === ""
 
                 onClicked: {
                     root.attachmentMenuVisible = false
