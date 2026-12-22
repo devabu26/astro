@@ -290,6 +290,12 @@ int32_t astro_matrix_pause_sync(
     char **error_out
 );
 
+char *astro_matrix_get_room_members_json(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    char **error_out
+);
+
 char *astro_matrix_get_room_timeline_json(
     AstroMatrixClient *handle,
     const char *room_id,
