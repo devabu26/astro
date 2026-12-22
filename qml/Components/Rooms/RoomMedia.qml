@@ -32,6 +32,15 @@ Item {
     property var pdfRequests: ({})
     property var themeManager
 
+    onRoomIdChanged: {
+        if (root.pdfViewerOpen)
+            root.closePdfViewer()
+    }
+
+    Component.onDestruction: {
+        if (root.backend)
+            root.backend.closePdfDocument()
+    }
 
     signal imageReady(string targetRoomId, string eventId, string dataUrl)
     signal thumbnailReady(string targetRoomId, string eventId, string dataUrl)
