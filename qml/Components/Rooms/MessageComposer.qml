@@ -910,7 +910,7 @@ Rectangle {
         anchors {
             left: inputFrame.left
             right: contextCancelButton.left
-            bottom: inputFrame.top
+            bottom: root.formattingVisible ? formattingToolbar.top : inputFrame.top
             bottomMargin: units.gu(0.2)
         }
 
@@ -1195,7 +1195,7 @@ Rectangle {
         z: 200
         anchors.left: inputFrame.left
         anchors.right: inputFrame.right
-        anchors.bottom: inputFrame.top
+        anchors.bottom: root.formattingVisible ? formattingToolbar.top : inputFrame.top
         anchors.bottomMargin: units.gu(0.5)
         height: Math.min(root.mentionSuggestions.length, 5) * units.gu(5)
         radius: units.gu(1)
