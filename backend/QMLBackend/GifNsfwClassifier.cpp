@@ -13,6 +13,7 @@
 #include <cmath>
 #include <string>
 #include <QStandardPaths>
+#include <QStringList>
 #include <QVector>
 
 #include <algorithm>
@@ -45,12 +46,15 @@ struct Runtime
             options.SetGraphOptimizationLevel(GraphOptimizationLevel::ORT_ENABLE_ALL);
 
             const QString appDir = QCoreApplication::applicationDirPath();
-            const QStringList candidates = {
-                QDir(appDir).filePath("assets/models/open-nsfw.onnx"),
-                QDir(appDir).filePath("../assets/models/open-nsfw.onnx"),
-                QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-                    .filePath("assets/models/open-nsfw.onnx")
-            };
+            QStringList candidates;
+#ifdef ASTRO_NSFW_MODEL_INSTALL_PATH
+            candidates.append(QStringLiteral(ASTRO_NSFW_MODEL_INSTALL_PATH));
+#endif
+            candidates << QDir(appDir).filePath("assets/models/open-nsfw.onnx")
+                       << QDir(appDir).filePath("../assets/models/open-nsfw.onnx")
+                       << QStringLiteral("/assets/models/open-nsfw.onnx")
+                       << QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                              .filePath("assets/models/open-nsfw.onnx");
             QString modelPath;
             for (const QString &candidate : candidates) {
                 if (QFileInfo::exists(candidate)) {
