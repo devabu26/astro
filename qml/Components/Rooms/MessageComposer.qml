@@ -502,8 +502,8 @@ Rectangle {
             id: attachButton
 
             anchors {
-                right: clipboardButton.left
-                rightMargin: units.gu(0.25)
+                right: parent.right
+                rightMargin: units.gu(1)
                 verticalCenter: parent.verticalCenter
             }
 
@@ -595,6 +595,11 @@ Rectangle {
                 root.updateMentionSuggestions()
             }
             onCursorPositionChanged: root.updateMentionSuggestions()
+            onSelectionChanged: {
+                root.pasteVisible = selectionStart !== selectionEnd &&
+                    !root.sending && !root.attachmentBusy &&
+                    !root.voiceRecording && root.voiceRecordingFileUrl === ""
+            }
             onPreeditTextChanged: root.updateTypingActivity()
 
             Keys.onPressed: {
@@ -645,45 +650,10 @@ Rectangle {
         }
 
         Rectangle {
-            id: clipboardButton
-
+            id: emojiButton
             anchors {
                 right: parent.right
                 rightMargin: units.gu(1)
-                verticalCenter: parent.verticalCenter
-            }
-
-            width: units.gu(4)
-            height: units.gu(4)
-            radius: units.gu(1)
-            color: clipboardMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
-
-            Text {
-
-                font.family: root.themeFontFamily
-                anchors.centerIn: parent
-                text: "▤"
-                color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8")
-                font.pixelSize: units.gu(2.5 * root.themeTextScale)
-            }
-
-            MouseArea {
-                id: clipboardMouse
-                anchors.fill: parent
-                enabled: !root.voiceRecording && root.voiceRecordingFileUrl === ""
-
-                onClicked: {
-                    root.attachmentMenuVisible = false
-                    root.pasteVisible = !root.pasteVisible
-                }
-            }
-        }
-
-        Rectangle {
-            id: emojiButton
-            anchors {
-                right: clipboardButton.left
-                rightMargin: units.gu(0.25)
                 verticalCenter: parent.verticalCenter
             }
             width: units.gu(4)
@@ -985,7 +955,7 @@ Rectangle {
         id: pastePopover
 
         anchors {
-            right: inputFrame.right
+            horizontalCenter: inputFrame.horizontalCenter
             bottom: inputFrame.top
             bottomMargin: units.gu(1)
         }
@@ -1005,9 +975,9 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { label: "Paste", action: "paste" },
                     { label: "Copy", action: "copy" },
-                    { label: "Select All", action: "selectAll" }
+                    { label: "Select All", action: "selectAll" },
+                    { label: "Paste", action: "paste" }
                 ]
 
                 delegate: Rectangle {
@@ -1039,17 +1009,17 @@ Rectangle {
                                  messageInput.selectionEnd
 
                         onClicked: {
-                            if (modelData.action === "paste") {
-                                messageInput.forceActiveFocus()
-                                messageInput.paste()
-                                root.pasteVisible = false
-                            } else if (modelData.action === "copy") {
+                            if (modelData.action === "copy") {
                                 messageInput.copy()
                                 root.pasteVisible = false
                             } else if (modelData.action === "selectAll") {
                                 messageInput.forceActiveFocus()
-                                messageInput.cursorPosition = 0
-                                messageInput.select(messageInput.text.length, 0)                            }
+                                messageInput.selectAll()
+                            } else if (modelData.action === "paste") {
+                                messageInput.forceActiveFocus()
+                                messageInput.paste()
+                                root.pasteVisible = false
+                            }
                         }
                     }
                 }
