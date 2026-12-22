@@ -593,6 +593,10 @@ void Backend::requestAudioWaveform(
              format.sampleType() != QAudioFormat::UnSignedInt &&
              !(format.sampleType() == QAudioFormat::Float && sampleSize == 32))) {
             const QString key = m_audioWaveformRequestKey;
+            m_audioWaveformRequestKey.clear();
+            m_audioWaveformEnvelope.clear();
+            m_audioWaveformBucketEnergy = 0.0;
+            m_audioWaveformBucketFrames = 0;
             m_audioWaveformDecoder = nullptr;
             decoder->stop();
             decoder->deleteLater();
