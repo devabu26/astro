@@ -261,18 +261,11 @@ bool decodeVideoSamples(const QString &filePath, QVector<QImage> *frames,
         return false;
     }
 
-    scale = sws_getContext(width, height, codec->pix_fmt,
-                           kFrameSize, kFrameSize, AV_PIX_FMT_RGB24,
-                           SWS_BILINEAR, nullptr, nullptr, nullptr);
-    if (!scale) {
-        *error = QStringLiteral("Could not initialise MP4 frame conversion");
-        cleanup();
-        return false;
-    }
-
     for (int sample = 0; sample < sampleCount; ++sample) {
-        const int64_t target = sampleCount == 1 ? 0
-            : (duration - 1) * sample / (sampleCount - 1);
+        const int64_t startTime = stream->start_time == AV_NOPTS_VALUE
+            ? 0 : stream->start_time;
+        const int64_t target = startTime + (sampleCount == 1 ? 0
+            : (duration - 1) * sample / (sampleCount - 1));
         if (av_seek_frame(format, streamIndex, target, AVSEEK_FLAG_BACKWARD) < 0) {
             *error = QStringLiteral("Could not seek to a sampled MP4 frame");
             cleanup();
@@ -289,7 +282,17 @@ bool decodeVideoSamples(const QString &filePath, QVector<QImage> *frames,
                 if (sendResult >= 0 || sendResult == AVERROR(EAGAIN)) {
                     while (avcodec_receive_frame(codec, decoded) == 0) {
                         const int64_t pts = decoded->best_effort_timestamp;
-                        if (pts == AV_NOPTS_VALUE || pts >= target || packetsRead > 0) {
+                        if (pts == AV_NOPTS_VALUE || pts >= target) {
+                            scale = sws_getCachedContext(
+                                scale, width, height,
+                                static_cast<AVPixelFormat>(decoded->format),
+                                kFrameSize, kFrameSize, AV_PIX_FMT_RGB24,
+                                SWS_BILINEAR, nullptr, nullptr, nullptr);
+                            if (!scale) {
+                                *error = QStringLiteral("Could not initialise MP4 frame conversion");
+                                cleanup();
+                                return false;
+                            }
                             QImage image(kFrameSize, kFrameSize, QImage::Format_RGB888);
                             uint8_t *dest[] = { image.bits(), nullptr, nullptr, nullptr };
                             int destStride[] = { image.bytesPerLine(), 0, 0, 0 };
