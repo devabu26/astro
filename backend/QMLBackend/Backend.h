@@ -17,7 +17,7 @@ class NotificationManager;
 class NetworkDiagnostics;
 class QNetworkAccessManager;
 class QThreadPool;
-class QAudioRecorder;
+class QAudioInput;\nclass QAudioFormat;\nclass QFile;
 
 class Backend : public QObject
 {
