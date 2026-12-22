@@ -370,6 +370,31 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
         install(FILES "${ASTRO_FFMPEG_RUNTIME_DIR}/${ASTRO_FFMPEG_SONAME}"
             DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
     endforeach()
+
+    # libavformat links against libbluray even though Astro only opens local
+    # GIFV/MP4 files. Bundle it and its UDF reader dependency so the plugin
+    # does not rely on optional packages being present on Ubuntu Touch.
+    foreach(ASTRO_MEDIA_DEPENDENCY bluray udfread)
+        find_library(ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY
+            NAMES ${ASTRO_MEDIA_DEPENDENCY})
+        if(NOT ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY)
+            message(FATAL_ERROR "Could not locate media runtime dependency: ${ASTRO_MEDIA_DEPENDENCY}")
+        endif()
+
+        execute_process(
+            COMMAND ${CMAKE_READELF} -d "${ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY}"
+            OUTPUT_VARIABLE ASTRO_MEDIA_DYNAMIC_SECTION
+            RESULT_VARIABLE ASTRO_MEDIA_READELF_RESULT
+        )
+        if(NOT ASTRO_MEDIA_READELF_RESULT EQUAL 0 OR
+           NOT ASTRO_MEDIA_DYNAMIC_SECTION MATCHES "SONAME.*\\[(lib${ASTRO_MEDIA_DEPENDENCY}\\.so\\.[^]]+)\\]")
+            message(FATAL_ERROR "Could not determine runtime SONAME for ${ASTRO_MEDIA_DEPENDENCY}")
+        endif()
+        set(ASTRO_MEDIA_SONAME "${CMAKE_MATCH_1}")
+        install(FILES "${ASTRO_MEDIA_${ASTRO_MEDIA_DEPENDENCY}_LIBRARY}"
+            DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
+            RENAME "${ASTRO_MEDIA_SONAME}")
+    endforeach()
 endif()
 
 target_link_libraries(AstroBackend
