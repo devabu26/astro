@@ -263,6 +263,7 @@ add_library(AstroBackend MODULE
     assets/fonts/pixelify-sans.qrc
     assets/fonts/grenze-gotisch.qrc
     assets/fonts/mountains-of-christmas.qrc
+    assets/fonts/noto-color-emoji.qrc
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
