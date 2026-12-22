@@ -591,6 +591,212 @@ Item {
                             }
                         }
 
+
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: settingsSearchManager
+                                registerDefinition: false
+                                settingId: "general.dateFormat"
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: dateFormatColumn.implicitHeight + units.gu(3)
+                                    radius: units.gu(root.themeManager
+                                        ? root.themeManager.values["components.corner_radius"] : 1.5)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+
+                                    Column {
+                                        id: dateFormatColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.5)
+                                        spacing: units.gu(1)
+
+                                        Column {
+                                            width: parent.width
+                                            spacing: units.gu(0.3)
+                                            Text {
+                                                text: "Date format"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.bodyTextSize)
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                text: "Choose how dates appear in conversation timelines."
+                                                color: root.secondaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.smallTextSize)
+                                                wrapMode: Text.WordWrap
+                                                width: parent.width
+                                            }
+                                        }
+
+                                        Flow {
+                                            width: parent.width
+                                            spacing: units.gu(0.6)
+                                            Repeater {
+                                                model: [
+                                                    { label: "System", value: "locale" },
+                                                    { label: "DD/MM/YYYY", value: "dd/MM/yyyy" },
+                                                    { label: "MM/DD/YYYY", value: "MM/dd/yyyy" },
+                                                    { label: "YYYY-MM-DD", value: "yyyy-MM-dd" },
+                                                    { label: "D MMM YYYY", value: "d MMM yyyy" },
+                                                    { label: "Custom", value: "custom" }
+                                                ]
+                                                delegate: Rectangle {
+                                                    property bool selected: root.generalPreferences &&
+                                                        root.generalPreferences.dateFormat === modelData.value
+                                                    width: dateFormatOptionText.implicitWidth + units.gu(2)
+                                                    height: units.gu(4)
+                                                    radius: units.gu(0.8)
+                                                    color: selected ? root.accentColor :
+                                                        (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263B4D")
+                                                    border.color: selected ? root.accentColor :
+                                                        (root.themeManager ? root.themeManager.values["components.border"] : "#30414E")
+                                                    Text {
+                                                        id: dateFormatOptionText
+                                                        anchors.centerIn: parent
+                                                        text: modelData.label
+                                                        color: selected ? "#FFFFFF" : root.primaryText
+                                                        font.family: root.themeFont
+                                                        font.pixelSize: units.gu(root.smallTextSize)
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: if (root.generalPreferences)
+                                                            root.generalPreferences.dateFormat = modelData.value
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        ThemedTextField {
+                                            width: parent.width
+                                            visible: root.generalPreferences &&
+                                                root.generalPreferences.dateFormat === "custom"
+                                            themeManager: root.themeManager
+                                            placeholderText: "Custom format, e.g. d MMM yyyy"
+                                            text: root.generalPreferences
+                                                ? root.generalPreferences.customDateFormat : "d MMM yyyy"
+                                            onTextChanged: if (root.generalPreferences)
+                                                root.generalPreferences.customDateFormat = text
+                                        }
+
+                                        Text {
+                                            width: parent.width
+                                            visible: root.generalPreferences &&
+                                                root.generalPreferences.dateFormat === "custom"
+                                            text: "Preview: " + Qt.formatDate(new Date(2026, 11, 22),
+                                                root.generalPreferences
+                                                    ? (root.generalPreferences.customDateFormat || "d MMM yyyy")
+                                                    : "d MMM yyyy")
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                        }
+                                    }
+                                }
+                            }
+
+                            SearchableSetting {
+                                width: parent.width
+                                searchManager: settingsSearchManager
+                                registerDefinition: false
+                                settingId: "general.clockFormat"
+
+                                Rectangle {
+                                    width: parent.width
+                                    height: clockFormatColumn.implicitHeight + units.gu(3)
+                                    radius: units.gu(root.themeManager
+                                        ? root.themeManager.values["components.corner_radius"] : 1.5)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
+
+                                    Column {
+                                        id: clockFormatColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.5)
+                                        spacing: units.gu(1)
+
+                                        Column {
+                                            width: parent.width
+                                            spacing: units.gu(0.3)
+                                            Text {
+                                                text: "Clock format"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.bodyTextSize)
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                text: "Choose between a 12-hour or 24-hour clock."
+                                                color: root.secondaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.smallTextSize)
+                                                wrapMode: Text.WordWrap
+                                                width: parent.width
+                                            }
+                                        }
+
+                                        Flow {
+                                            width: parent.width
+                                            spacing: units.gu(0.6)
+                                            Repeater {
+                                                model: [
+                                                    { label: "12-hour (AM/PM)", value: "12h" },
+                                                    { label: "24-hour", value: "24h" }
+                                                ]
+                                                delegate: Rectangle {
+                                                    property bool selected: root.generalPreferences &&
+                                                        root.generalPreferences.timeFormat === modelData.value
+                                                    width: clockFormatOptionText.implicitWidth + units.gu(2)
+                                                    height: units.gu(4)
+                                                    radius: units.gu(0.8)
+                                                    color: selected ? root.accentColor :
+                                                        (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263B4D")
+                                                    border.color: selected ? root.accentColor :
+                                                        (root.themeManager ? root.themeManager.values["components.border"] : "#30414E")
+                                                    Text {
+                                                        id: clockFormatOptionText
+                                                        anchors.centerIn: parent
+                                                        text: modelData.label
+                                                        color: selected ? "#FFFFFF" : root.primaryText
+                                                        font.family: root.themeFont
+                                                        font.pixelSize: units.gu(root.smallTextSize)
+                                                    }
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: if (root.generalPreferences)
+                                                            root.generalPreferences.timeFormat = modelData.value
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            text: "Preview: " + (root.generalPreferences &&
+                                                root.generalPreferences.timeFormat === "12h"
+                                                ? Qt.formatTime(new Date(2026, 11, 22, 13, 5), "h:mm AP")
+                                                : Qt.formatTime(new Date(2026, 11, 22, 13, 5), "HH:mm"))
+                                            color: root.secondaryText
+                                            font.family: root.themeFont
+                                            font.pixelSize: units.gu(root.smallTextSize)
+                                        }
+                                    }
+                                }
+                            }
+
                         // ACCOUNT
                         Loader {
                             id: accountSettingsLoader
@@ -1164,6 +1370,26 @@ Component {
                             category: "General"
                             pageKey: "General"
                             sectionId: "Language"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "general.dateFormat"
+                            title: "Date format"
+                            description: "Choose a preset or enter a custom date format for conversation timelines."
+                            keywords: "date format custom dd mm yyyy locale"
+                            category: "General"
+                            pageKey: "General"
+                            sectionId: "Date and time"
+                        }
+            SearchableSetting {
+                            searchManager: settingsSearchManager
+                            settingId: "general.clockFormat"
+                            title: "Clock format"
+                            description: "Choose a 12-hour or 24-hour clock for message timestamps."
+                            keywords: "time clock 12 hour 24 hour am pm"
+                            category: "General"
+                            pageKey: "General"
+                            sectionId: "Date and time"
                         }
         }
     }
