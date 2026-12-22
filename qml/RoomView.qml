@@ -2291,8 +2291,10 @@ Item {
     // =====================================
 
     onVisibleChanged: {
-        if (!visible)
+        if (!visible) {
+            messageComposer.dismissKeyboard()
             messageComposer.stopTypingNotice()
+        }
         root.updateRoomTypingSubscription()
 
         console.log(
@@ -2326,6 +2328,9 @@ Item {
     }
 
     onRoomIdChanged: {
+        // Do not carry a focused editor or its transient clipboard toolbar
+        // into another conversation.
+        messageComposer.dismissKeyboard()
         if (root.voiceRecordingRoomId !== "" &&
             root.voiceRecordingRoomId !== root.roomId) {
             if (root.backend)
