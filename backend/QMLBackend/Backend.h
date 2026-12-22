@@ -741,6 +741,8 @@ private slots:
     void onDesktopFileDialogResponse(uint response, const QVariantMap &results);
 
 private:
+    void startWavPlaybackOutput(bool resumeAfterStart);
+
     quint64 m_nextTimelineRequestId = 0;
     QHash<QString, quint64> m_timelineRequestIds;
     QByteArray m_openPdfBytes;
