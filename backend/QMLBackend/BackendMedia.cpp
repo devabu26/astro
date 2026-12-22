@@ -1,6 +1,7 @@
 
 
 #include "Backend.h"
+#include "GifNsfwClassifier.h"
 #include "StorageWorker/StorageWorker.h"
 #include "notifications/NotificationManager.h"
 
@@ -24,6 +25,9 @@
 #include <QVariantMap>
 #include <QList>
 #include <QThread>
+#include <QThreadPool>
+#include <QRunnable>
+#include <QPointer>
 #include <QMetaObject>
 #include <functional>
 
@@ -442,4 +446,75 @@ void Backend::downloadGif(
             finish(QUrl::fromLocalFile(path).toString(), QString());
         }
     );
+}
+
+
+// =============================================================
+// Asynchronous local GIF classification
+// =============================================================
+
+void Backend::classifyGifFile(
+    const QString &requestKey,
+    const QString &fileUrl
+)
+{
+    auto finish = [this, &requestKey](const QString &status,
+                                      float score,
+                                      const QString &error) {
+        emit gifClassificationFinished(requestKey, status, score, error);
+    };
+
+    if (requestKey.isEmpty() || fileUrl.isEmpty()) {
+        finish(QStringLiteral("unknown"), 0.0f,
+               QStringLiteral("GIF classification request is incomplete"));
+        return;
+    }
+
+    const QUrl url(fileUrl);
+    if (!url.isValid() || !url.isLocalFile()) {
+        finish(QStringLiteral("unknown"), 0.0f,
+               QStringLiteral("GIF classification requires a local file"));
+        return;
+    }
+
+    // Keep inference isolated from the GUI and network threads. At most two
+    // jobs may be queued/running so rapid picker actions cannot grow memory.
+    if (m_pendingGifClassifications >= 2) {
+        finish(QStringLiteral("unknown"), 0.0f,
+               QStringLiteral("GIF classifier is busy; try again shortly"));
+        return;
+    }
+    if (!m_gifClassifierPool) {
+        m_gifClassifierPool = new QThreadPool(this);
+        m_gifClassifierPool->setMaxThreadCount(1);
+        m_gifClassifierPool->setExpiryTimeout(30000);
+    }
+
+    ++m_pendingGifClassifications;
+    const QString path = url.toLocalFile();
+    const QPointer<Backend> guard(this);
+    m_gifClassifierPool->start(QRunnable::create(
+        [guard, requestKey, path]() {
+            const GifNsfwResult result = GifNsfwClassifier::classify(path);
+            if (!guard)
+                return;
+            QMetaObject::invokeMethod(
+                guard.data(),
+                [guard, requestKey, result]() {
+                    if (!guard)
+                        return;
+                    guard->m_pendingGifClassifications =
+                        qMax(0, guard->m_pendingGifClassifications - 1);
+                    QString status = QStringLiteral("unknown");
+                    if (result.status == GifNsfwResult::Safe)
+                        status = QStringLiteral("safe");
+                    else if (result.status == GifNsfwResult::Unsafe)
+                        status = QStringLiteral("unsafe");
+                    emit guard->gifClassificationFinished(
+                        requestKey, status, result.score, result.error);
+                },
+                Qt::QueuedConnection
+            );
+        }
+    ));
 }
