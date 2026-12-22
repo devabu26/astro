@@ -422,6 +422,30 @@ void StorageWorker::resumeMatrixSync()
 // Room timeline retrieval
 // =============================================================
 
+void StorageWorker::fetchRoomMembers(const QString &roomId)
+{
+    if (!m_matrixClient || roomId.trimmed().isEmpty()) {
+        emit matrixRoomMembersUpdated(roomId, QString(),
+            m_matrixClient ? QStringLiteral("Room ID is empty")
+                           : QStringLiteral("No active Matrix session"));
+        return;
+    }
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_get_room_members_json(m_matrixClient, roomIdBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? QString::fromUtf8(error)
+                                      : QStringLiteral("Could not retrieve room members");
+        if (error) astro_string_free(error);
+        emit matrixRoomMembersUpdated(roomId, QString(), message);
+        return;
+    }
+    const QString result = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixRoomMembersUpdated(roomId, result, QString());
+}
+
 void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
 {
     if (!m_matrixClient) {
