@@ -234,7 +234,7 @@ mod mention_format_tests {
     #[test]
     fn formatting_does_not_disable_mention_links() {
         let message = "**hello @Alice**";
-        let (start, end) = utf16_range_to_byte_range(message, 9, 6).unwrap();
+        let (start, end) = utf16_range_to_byte_range(message, 8, 6).unwrap();
         let html = formatted_mention_body(
             message,
             &[(start, end, "@alice:example.org".to_owned())],
