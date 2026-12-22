@@ -18,6 +18,7 @@ Rectangle {
     property bool sending: false
     property bool typingNoticeActive: false
     property bool voiceRecording: false
+    property bool voicePreviewRequested: false
     property string voiceRecordingFileUrl: ""
     property int voiceRecordingDurationMs: 0
     property int voiceRecordingElapsedMs: 0
@@ -429,13 +430,41 @@ Rectangle {
     }
 
     function stopVoicePreview() {
+        root.voicePreviewRequested = false
         voicePreviewPlayer.stop()
     }
 
-    Audio {
+    function toggleVoicePreview() {
+        if (voicePreviewPlayer.playing) {
+            root.stopVoicePreview()
+            return
+        }
+
+        root.voicePreviewRequested = true
+        if (voicePreviewPlayer.status === SoundEffect.Ready)
+            voicePreviewPlayer.play()
+    }
+
+    // Ubuntu Touch's QMediaPlayer/MediaHub path does not reliably recognise
+    // the valid PCM WAV produced by our recorder. SoundEffect uses the
+    // platform's short-WAV backend, which is already used successfully for
+    // Astro's call tones.
+    SoundEffect {
         id: voicePreviewPlayer
         source: root.voiceRecordingFileUrl
-        autoLoad: false
+        loops: 1
+
+        onStatusChanged: {
+            if (status === SoundEffect.Ready && root.voicePreviewRequested) {
+                play()
+                root.voicePreviewRequested = false
+            } else if (status === SoundEffect.Error) {
+                root.voicePreviewRequested = false
+                console.warn("ASTRO_VOICE_PREVIEW: could not load recording",
+                             source)
+                root.statusText = "Could not play this recording"
+            }
+        }
     }
 
     Timer {
@@ -466,7 +495,7 @@ Rectangle {
         root.updateTypingActivity()
     }
     onVoiceRecordingFileUrlChanged: {
-        voicePreviewPlayer.stop()
+        root.stopVoicePreview()
         root.updateTypingActivity()
     }
 
@@ -852,22 +881,14 @@ Rectangle {
                : "transparent"
         Text {
             anchors.centerIn: parent
-            text: voicePreviewPlayer.playbackState === Audio.PlayingState ? "Ⅱ" : "▶"
+            text: voicePreviewPlayer.playing ? "■" : "▶"
             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
             font.pixelSize: units.gu(1.5 * root.themeTextScale)
         }
         MouseArea {
             id: voicePreviewMouse
             anchors.fill: parent
-            onClicked: {
-                if (voicePreviewPlayer.playbackState === Audio.PlayingState)
-                    voicePreviewPlayer.pause()
-                else {
-                    if (voicePreviewPlayer.playbackState === Audio.StoppedState)
-                        voicePreviewPlayer.seek(0)
-                    voicePreviewPlayer.play()
-                }
-            }
+            onClicked: root.toggleVoicePreview()
         }
     }
 
