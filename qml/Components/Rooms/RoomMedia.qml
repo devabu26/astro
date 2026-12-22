@@ -455,6 +455,7 @@ Item {
         z: 1100
         opened: root.pdfViewerOpen
         documentName: root.viewedPdfName
+        themeManager: root.themeManager
         documentUrl: root.viewedPdfUrl
         pageImageUrl: root.viewedPdfPageImage
         loading: root.pdfLoading
