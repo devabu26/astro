@@ -127,7 +127,7 @@ fn render_formatted_inline(
         }
 
         let ch = message[cursor..].chars().next().expect("cursor is within message");
-        if ch == '\\n' {
+        if ch == '\n' {
             output.push_str("<br />");
         } else {
             output.push_str(&escape_matrix_html(&ch.to_string()));
