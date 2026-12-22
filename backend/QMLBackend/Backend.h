@@ -230,6 +230,10 @@ public:
         const QString &url,
         const QString &fileName
     );
+    Q_INVOKABLE void classifyGifFile(
+        const QString &requestKey,
+        const QString &fileUrl
+    );
     Q_INVOKABLE void sendRoomAttachment(
         const QString &requestKey,
         const QString &roomId,
@@ -514,6 +518,13 @@ signals:
     void gifDownloadFinished(
         const QString &requestKey,
         const QString &fileUrl,
+        const QString &error
+    );
+    // status is "safe", "unsafe", or "unknown". Unknown is never a safe verdict.
+    void gifClassificationFinished(
+        const QString &requestKey,
+        const QString &status,
+        float unsafeProbability,
         const QString &error
     );
 
