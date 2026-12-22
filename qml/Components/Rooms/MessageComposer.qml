@@ -16,6 +16,10 @@ Rectangle {
     property bool pasteVisible: false
     property bool sending: false
     property bool typingNoticeActive: false
+    property bool voiceRecording: false
+    property string voiceRecordingFileUrl: ""
+    property int voiceRecordingDurationMs: 0
+    property int voiceRecordingElapsedMs: 0
 
     // Integer state
     property int mentionHighlightIndex: 0
@@ -57,6 +61,10 @@ Rectangle {
     signal gifRequested()
     signal contextCancelRequested()
     signal typingChanged(bool typing)
+    signal voiceRecordRequested()
+    signal voiceStopRequested()
+    signal voiceDiscardRequested()
+    signal voiceSendRequested(string fileUrl, int durationMs)
 
     function updateTypingActivity() {
         var hasMessage = root.currentMessage().trim().length > 0 &&
@@ -411,6 +419,14 @@ Rectangle {
     }
 
     Timer {
+        id: voiceRecordingClock
+        interval: 1000
+        repeat: true
+        running: root.voiceRecording
+        onTriggered: root.voiceRecordingElapsedMs += 1000
+    }
+
+    Timer {
         id: typingIdleTimer
         interval: 4000
         repeat: false
@@ -541,7 +557,7 @@ Rectangle {
             font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.message_size"] : 1.8) * root.themeTextScale)
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
-            readOnly: root.sending || root.attachmentBusy
+            readOnly: root.sending || root.attachmentBusy || root.voiceRecording || root.voiceRecordingFileUrl !== ""
             verticalAlignment: TextEdit.AlignVCenter
             selectByMouse: true
             clip: true
@@ -798,12 +814,48 @@ Rectangle {
         }
 
         height: units.gu(2.2)
-        text: root.statusText
+        text: root.voiceRecording
+              ? "Recording voice message · " +
+                Math.floor(root.voiceRecordingElapsedMs / 60000) + ":" +
+                ("0" + Math.floor((root.voiceRecordingElapsedMs % 60000) / 1000)).slice(-2)
+              : root.voiceRecordingFileUrl !== ""
+                ? "Voice message ready · " +
+                  Math.floor(root.voiceRecordingDurationMs / 60000) + ":" +
+                  ("0" + Math.floor((root.voiceRecordingDurationMs % 60000) / 1000)).slice(-2)
+                : root.statusText
         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8")
         font.pixelSize: units.gu(1.4 * root.themeTextScale)
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
-        visible: root.statusText !== ""
+        visible: root.statusText !== "" || root.voiceRecording || root.voiceRecordingFileUrl !== ""
+    }
+
+    Rectangle {
+        id: voiceDiscardButton
+        anchors {
+            right: inputFrame.right
+            bottom: inputFrame.top
+            bottomMargin: units.gu(0.2)
+        }
+        width: units.gu(7)
+        height: units.gu(2.2)
+        radius: units.gu(0.5)
+        visible: root.voiceRecordingFileUrl !== "" && !root.voiceRecording
+        color: voiceDiscardMouse.pressed
+               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+               : "transparent"
+        Text {
+            anchors.centerIn: parent
+            text: "Discard"
+            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+            font.family: root.themeFontFamily
+            font.pixelSize: units.gu(1.25 * root.themeTextScale)
+        }
+        MouseArea {
+            id: voiceDiscardMouse
+            anchors.fill: parent
+            onClicked: root.voiceDiscardRequested()
+        }
     }
 
     Item {
@@ -1002,20 +1054,22 @@ Rectangle {
 
         radius: units.gu(3)
 
-       color: root.currentMessage().trim().length > 0 &&
+       color: (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
+               root.currentMessage().trim().length > 0) &&
               !root.sending && !root.attachmentBusy
-       ? (root.themeManager ? root.themeManager.values["chat.control_active"] : "#245B78") : (root.themeManager ? root.themeManager.values["navigation.selected_background"] : "#293C4C")
+       ? (root.themeManager ? root.themeManager.values["chat.control_active"] : "#245B78")
+       : (root.themeManager ? root.themeManager.values["navigation.selected_background"] : "#293C4C")
 
-opacity: root.currentMessage().trim().length > 0 &&
-         !root.sending && !root.attachmentBusy
-         ? 1 : 0.55
+       opacity: (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
+                 root.currentMessage().trim().length > 0) &&
+                !root.sending && !root.attachmentBusy ? 1 : 0.55
 
         Text {
 
             font.family: root.themeFontFamily
             anchors.centerIn: parent
 
-            text: "➤"
+            text: root.voiceRecording ? "■" : (root.voiceRecordingFileUrl !== "" ? "➤" : (root.currentMessage().trim().length > 0 ? "➤" : "🎙"))
             color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
             font.pixelSize: units.gu(2.5 * root.themeTextScale)
@@ -1024,11 +1078,25 @@ opacity: root.currentMessage().trim().length > 0 &&
         MouseArea {
             anchors.fill: parent
 
-            enabled: root.currentMessage().trim().length > 0
-         && !root.sending && !root.attachmentBusy
+            enabled: !root.sending && !root.attachmentBusy &&
+                     (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
+                      root.currentMessage().trim().length > 0 ||
+                      root.contextMode === "")
 
             onClicked: {
-                root.submitMessage()
+                if (root.voiceRecording) {
+                    root.voiceStopRequested()
+                } else if (root.voiceRecordingFileUrl !== "") {
+                    root.voiceSendRequested(
+                        root.voiceRecordingFileUrl,
+                        root.voiceRecordingDurationMs
+                    )
+                } else if (root.currentMessage().trim().length > 0) {
+                    root.submitMessage()
+                } else {
+                    root.voiceRecordingElapsedMs = 0
+                    root.voiceRecordRequested()
+                }
             }
         }
     }
