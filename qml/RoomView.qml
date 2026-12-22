@@ -832,7 +832,7 @@ Item {
             mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
             mediaFileName: message.media_file_name || message.mediaFileName || "",
             mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
-            mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || ""),
+            mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || (message.media_source ? JSON.stringify(message.media_source) : "")),
             mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
             mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
             videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, eventId),
@@ -854,7 +854,7 @@ Item {
                 roomMedia.requestMessageImage(row.eventId, imageSource)
             } catch (imageError) { }
         }
-        if (row.msgtype === "m.video" && row.mediaThumbnailSourceJson) {
+        if (row.msgtype === "m.video" && (row.mediaThumbnailSourceJson || row.mediaSourceJson)) {
             try {
                 var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson)
                 roomMedia.requestMessageThumbnail(row.eventId, thumbnailSource, row.mediaThumbnailWidth || 480, row.mediaThumbnailHeight || 270)
@@ -2494,7 +2494,7 @@ Item {
                             message.media_source || null
                         )
                     }
-                    if ((message.msgtype || "m.text") === "m.video" && message.media_thumbnail_source) {
+                    if ((message.msgtype || "m.text") === "m.video" && (message.media_thumbnail_source || message.media_source)) {
                         roomMedia.requestMessageThumbnail(
                             message.event_id || "",
                             message.media_thumbnail_source,
