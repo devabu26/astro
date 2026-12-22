@@ -659,6 +659,38 @@ void Backend::sendRoomAttachment(
 
 
 
+void Backend::sendRoomVoiceMessage(
+    const QString &requestKey,
+    const QString &roomId,
+    const QString &fileUrl,
+    qint64 durationMs
+)
+{
+    if (!m_storageReady) {
+        emit matrixAttachmentSent(
+            requestKey, roomId, QString(),
+            QStringLiteral("Encrypted storage is not open")
+        );
+        return;
+    }
+
+    const QUrl url(fileUrl);
+    if (requestKey.isEmpty() || roomId.isEmpty() ||
+        !url.isValid() || !url.isLocalFile() ||
+        durationMs <= 0 || durationMs > 5 * 60 * 1000) {
+        emit matrixAttachmentSent(
+            requestKey, roomId, QString(),
+            QStringLiteral("Voice message request is invalid")
+        );
+        return;
+    }
+
+    emit requestSendRoomVoiceMessage(
+        requestKey, roomId, fileUrl, durationMs
+    );
+}
+
+
 void Backend::toggleRoomReaction(
     const QString &roomId,
     const QString &eventId,
