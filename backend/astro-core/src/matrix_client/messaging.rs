@@ -717,11 +717,13 @@ impl MatrixClientManager {
         let room = client.get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
+        let file_size = matrix_sdk::ruma::UInt::try_from(data.len())
+            .map_err(|_| "Voice recording size is outside the Matrix metadata range".to_string())?;
         let config = matrix_sdk::attachment::AttachmentConfig::new()
             .info(matrix_sdk::attachment::AttachmentInfo::Voice(
                 matrix_sdk::attachment::BaseAudioInfo {
                     duration: Some(Duration::from_millis(duration_ms)),
-                    size: Some(data.len().into()),
+                    size: Some(file_size),
                     waveform: Some(waveform),
                 },
             ));
