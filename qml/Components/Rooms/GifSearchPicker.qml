@@ -523,15 +523,21 @@ Rectangle {
                         statuses = []
                     for (var i = 0; i < statuses.length; ++i) {
                         var status = statuses[i]
-                        if (!status || (status.visibility && status.visibility !== "public") ||
-                                status.sensitive === true ||
-                                String(status.spoiler_text || "").trim() !== "")
+                        if (!status)
                             continue
-                        var account = status.account || {}
+                        // Boosts wrap the original post; safety metadata and
+                        // attachments belong to the embedded status.
+                        var mediaStatus = status.reblog || status
+                        if ((mediaStatus.visibility &&
+                             mediaStatus.visibility !== "public") ||
+                                (!nsfwResultsEnabled() &&
+                                 fediverseStatusIsNsfw(mediaStatus)))
+                            continue
+                        var account = mediaStatus.account || {}
                         var handle = String(account.acct || account.username || "Fediverse user")
                         if (handle.indexOf("@") < 0)
                             handle += "@" + instance
-                        var attachments = status.media_attachments || []
+                        var attachments = mediaStatus.media_attachments || []
                         for (var j = 0; j < attachments.length; ++j) {
                             var attachment = attachments[j]
                             if (!attachment)
@@ -559,8 +565,8 @@ Rectangle {
                             }
                             if (mediaUrl === "")
                                 continue
-                            var score = Number(status.favourites_count || 0) +
-                                        Number(status.reblogs_count || 0) * 2
+                            var score = Number(mediaStatus.favourites_count || 0) +
+                                        Number(mediaStatus.reblogs_count || 0) * 2
                             var exists = false
                             for (var n = 0; n < popularCandidates.length; ++n) {
                                 if (popularCandidates[n].url === mediaUrl) {
@@ -572,7 +578,7 @@ Rectangle {
                             }
                             if (!exists) {
                                 var tags = []
-                                var rawTags = status.tags || []
+                                var rawTags = mediaStatus.tags || []
                                 for (var t = 0; t < rawTags.length; ++t)
                                     if (rawTags[t] && rawTags[t].name)
                                         tags.push(String(rawTags[t].name))
@@ -585,7 +591,7 @@ Rectangle {
                                     "attribution": "Posted by @" + handle,
                                     "license": "Licence not specified",
                                     "licenseUrl": "",
-                                    "pageUrl": normaliseMediaUrl(status.url || ""),
+                                    "pageUrl": normaliseMediaUrl(mediaStatus.url || ""),
                                     "provider": "Fediverse",
                                     "mediaKind": mediaKind,
                                     "frameCount": 0,
@@ -1806,6 +1812,52 @@ Rectangle {
         return containsNsfwMetadata(metadata)
     }
 
+    // Mastodon-compatible statuses expose safety signals in several places.
+    // Inspect the original status (including boosts), its text/tags/account,
+    // and every attachment description instead of trusting only `sensitive`.
+    // A non-empty CW is treated conservatively as sensitive; when the user has
+    // not opted in, it must never enter the Popular feed or search results.
+    function fediverseStatusIsNsfw(status) {
+        if (!status)
+            return false
+        if (hasNsfwFlag(status.sensitive) ||
+                hasNsfwFlag(status.nsfw) ||
+                hasNsfwFlag(status.is_sensitive) ||
+                hasNsfwFlag(status.is_nsfw) ||
+                String(status.spoiler_text || status.content_warning || "").trim() !== "")
+            return true
+
+        var account = status.account || {}
+        var attachments = status.media_attachments || []
+        var attachmentMetadata = []
+        for (var i = 0; i < attachments.length; ++i) {
+            var attachment = attachments[i]
+            if (!attachment)
+                continue
+            if (hasNsfwFlag(attachment.sensitive) ||
+                    hasNsfwFlag(attachment.nsfw) ||
+                    hasNsfwFlag(attachment.is_sensitive))
+                return true
+            attachmentMetadata.push(attachment.description || "",
+                                    attachment.name || "",
+                                    attachment.alt_text || "")
+        }
+
+        return resultIsNsfw({
+            "title": status.title || "",
+            "description": status.content || status.text || "",
+            "tags": status.tags || [],
+            "subject": status.subject || "",
+            "url": status.url || "",
+            "content_warning": status.spoiler_text || status.content_warning || "",
+            "nsfwMetadata": [
+                status.sensitive, status.nsfw, status.visibility,
+                account.acct, account.username, account.display_name,
+                account.note, attachmentMetadata
+            ]
+        })
+    }
+
     function archiveIsTextItem(doc, itemMeta) {
         var mediaType = archiveFieldText(
                     doc.mediatype || itemMeta.mediatype).toLowerCase()
@@ -2814,9 +2866,8 @@ Rectangle {
                         continue
                     }
                     var hasContentWarning = String(mediaStatus.spoiler_text || "").trim() !== ""
-                    var isSensitive = mediaStatus.sensitive === true
-                    if ((hasContentWarning || isSensitive) &&
-                            (!mediaPreferences || mediaPreferences.gifFediverseNsfwEnabled !== true)) {
+                    var isSensitive = fediverseStatusIsNsfw(mediaStatus)
+                    if (isSensitive && !nsfwResultsEnabled()) {
                         skippedSensitive++
                         continue
                     }
