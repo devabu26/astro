@@ -103,6 +103,7 @@ Item {
     property string timelineLoadError: ""
     property string timelineRoomId: ""
     property string typingRoomId: ""
+    property string voiceRecordingRoomId: ""
     property var activeAttachmentTransfer: null
     property var backend
     property var chatPreferences
@@ -292,6 +293,48 @@ Item {
 
         if (transfer && typeof transfer.finalize === "function")
             transfer.finalize()
+    }
+
+    function discardVoiceRecording() {
+        if (root.backend)
+            root.backend.cancelVoiceRecording()
+        messageComposer.voiceRecording = false
+        messageComposer.voiceRecordingFileUrl = ""
+        messageComposer.voiceRecordingDurationMs = 0
+        messageComposer.voiceRecordingElapsedMs = 0
+        messageComposer.statusText = ""
+        root.voiceRecordingRoomId = ""
+    }
+
+    function sendVoiceRecording(fileUrl, durationMs) {
+        if (!root.backend || root.roomId === "" ||
+            root.attachmentBatchActive || messageComposer.sending ||
+            messageComposer.attachmentBusy || !fileUrl ||
+            durationMs <= 0) {
+            return
+        }
+
+        root.attachmentRequestSerial++
+        var requestKey = "astro-voice-" + Date.now().toString() + "-" +
+                         root.attachmentRequestSerial.toString()
+        var requests = Object.assign({}, root.attachmentRequests)
+        requests[requestKey] = {
+            roomId: root.roomId,
+            fileName: "Voice message",
+            isVoice: true
+        }
+        root.attachmentRequests = requests
+        root.attachmentBatchRoomId = root.roomId
+        root.attachmentBatchActive = true
+        root.attachmentPendingCount = 1
+        root.attachmentCompletedCount = 0
+        root.attachmentSuccessfulCount = 0
+        root.attachmentLastError = ""
+        messageComposer.attachmentBusy = true
+        messageComposer.statusText = "Sending voice message…"
+        root.backend.sendRoomVoiceMessage(
+            requestKey, root.roomId, fileUrl, durationMs
+        )
     }
 
     function startAttachmentUploads(items) {
@@ -1095,6 +1138,28 @@ Item {
     Connections {
         target: root.backend
         ignoreUnknownSignals: true
+
+        function onVoiceRecordingStateChanged(recording) {
+            messageComposer.voiceRecording = recording
+        }
+
+        function onVoiceRecordingReady(fileUrl, durationMs) {
+            if (root.voiceRecordingRoomId !== root.roomId ||
+                root.roomId === "") {
+                root.backend.cancelVoiceRecording()
+                return
+            }
+            messageComposer.voiceRecording = false
+            messageComposer.voiceRecordingFileUrl = fileUrl
+            messageComposer.voiceRecordingDurationMs = durationMs
+            messageComposer.statusText = ""
+        }
+
+        function onVoiceRecordingFailed(error) {
+            messageComposer.voiceRecording = false
+            messageComposer.statusText = error
+            root.voiceRecordingRoomId = ""
+        }
 
         function onMatrixRoomLeaveFinished(roomId, error) {
             if (roomId !== root.roomId)
@@ -2241,6 +2306,17 @@ Item {
     }
 
     onRoomIdChanged: {
+        if (root.voiceRecordingRoomId !== "" &&
+            root.voiceRecordingRoomId !== root.roomId) {
+            if (root.backend)
+                root.backend.cancelVoiceRecording()
+            messageComposer.voiceRecording = false
+            messageComposer.voiceRecordingFileUrl = ""
+            messageComposer.voiceRecordingDurationMs = 0
+            messageComposer.voiceRecordingElapsedMs = 0
+            root.voiceRecordingRoomId = ""
+        }
+
         root.pendingOlderTimelineRequestId = null
         root.timelineAnchorRestoreSerial++
         root.timelineAnchorRestorePending = false
@@ -3188,6 +3264,13 @@ Item {
 
             if (error === "") {
                 root.attachmentSuccessfulCount++
+
+                if (details.isVoice) {
+                    messageComposer.voiceRecordingFileUrl = ""
+                    messageComposer.voiceRecordingDurationMs = 0
+                    messageComposer.voiceRecordingElapsedMs = 0
+                    root.voiceRecordingRoomId = ""
+                }
 
                 console.log(
                     "ASTRO: Attachment sent:",
@@ -4796,6 +4879,19 @@ Item {
                     onAttachRequested: {
                         root.openAttachmentPicker(caption)
                     }
+                    onVoiceRecordRequested: {
+                        if (!root.backend || root.roomId === "")
+                            return
+                        root.voiceRecordingRoomId = root.roomId
+                        messageComposer.statusText = ""
+                        root.backend.startVoiceRecording()
+                    }
+                    onVoiceStopRequested: {
+                        if (root.backend)
+                            root.backend.stopVoiceRecording()
+                    }
+                    onVoiceDiscardRequested: root.discardVoiceRecording()
+                    onVoiceSendRequested: root.sendVoiceRecording(fileUrl, durationMs)
                     onEmojiRequested: {
                         messageComposer.attachmentMenuVisible = false
                         messageComposer.pasteVisible = false
