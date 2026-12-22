@@ -589,7 +589,6 @@ Item {
                             
                                 }
                             }
-                        }
 
 
                             SearchableSetting {
@@ -796,6 +795,7 @@ Item {
                                     }
                                 }
                             }
+                        }
 
                         // ACCOUNT
                         Loader {
