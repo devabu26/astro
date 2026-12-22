@@ -183,6 +183,10 @@ MainView {
         id: generalPreferences
         category: "General"
         property string language: "en"
+        // Date and time presentation for message timelines.
+        property string dateFormat: "locale"
+        property string customDateFormat: "d MMM yyyy"
+        property string timeFormat: "24h"
     }
 
     Settings {
