@@ -55,6 +55,7 @@ Item {
     property string fileName: ""
     property string formattedBody: ""
     property string imageUrl: ""
+    property string mediaSourceJson: ""
     property string msgtype: "m.text"
     property string reactionsJson: "[]"
     property string readReceiptsJson: "[]"
@@ -121,6 +122,7 @@ Item {
     z: root.isActiveVideoPlayback ? 2 : 0
 
     signal imageClicked(string imageUrl)
+    signal fileClicked(string fileName, string mimeType, string mediaSourceJson)
     signal videoFullscreenRequested(var output, var originalParent, var mediaPlayer,var downloadItem)
     signal pasteRequested()
     signal selectionRequested(string selectionId)
@@ -1089,6 +1091,16 @@ Item {
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                 elide: Text.ElideRight
                             }
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.fileMimeType.toLowerCase() === "application/pdf" ||
+                                    String(root.fileName).toLowerCase().endsWith(".pdf"))
+                                root.fileClicked(root.fileName, root.fileMimeType,
+                                                 root.mediaSourceJson)
                         }
                     }
                 }
