@@ -28,6 +28,9 @@ Item {
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
     property bool hasMoreHistory: true
     readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
+    readonly property bool modalMediaViewerOpen:
+        roomMedia.imageViewerOpen || roomMedia.pdfViewerOpen ||
+        root.fullscreenVideoActive
     property bool isAtBottom: true
     property bool isEncrypted: false
     property bool isLoadingInitial: roomId !== ""
@@ -5467,6 +5470,25 @@ Item {
 
         backend: root.backend
         roomId: root.roomId
+    }
+
+
+    // Block gestures from reaching the timeline while a media viewer is open.
+    // RoomMedia is deliberately stacked above this blocker so viewer controls
+    // remain usable; message delegates and their swipe/reaction handlers do not.
+    MouseArea {
+        id: mediaViewerInputBlocker
+        anchors.fill: parent
+        z: 999
+        visible: root.modalMediaViewerOpen
+        enabled: visible
+        preventStealing: true
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse.accepted = true
+        onClicked: mouse.accepted = true
+        onDoubleClicked: mouse.accepted = true
+        onPressAndHold: mouse.accepted = true
+        onWheel: wheel.accepted = true
     }
 
 
