@@ -652,6 +652,23 @@ Item {
         pdfReader.currentPage = 0
     }
 
+    // Prevent gestures from reaching message delegates while a media
+    // viewer is open. Keep this inside RoomMedia and below the actual viewer
+    // surfaces so the viewer's own controls remain interactive.
+    MouseArea {
+        anchors.fill: parent
+        z: 900
+        visible: root.imageViewerOpen || root.pdfViewerOpen
+        enabled: visible
+        preventStealing: true
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse.accepted = true
+        onClicked: mouse.accepted = true
+        onDoubleClicked: mouse.accepted = true
+        onPressAndHold: mouse.accepted = true
+        onWheel: wheel.accepted = true
+    }
+
     // =====================================
     // Image viewer presentation
     // =====================================
