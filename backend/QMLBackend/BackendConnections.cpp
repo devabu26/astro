@@ -945,6 +945,14 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestSendRoomVoiceMessage,
+        m_storageWorker,
+        &StorageWorker::sendRoomVoiceMessage,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
         &Backend::requestAcceptRtcCall,
         m_storageWorker,
         &StorageWorker::acceptRtcCall,
