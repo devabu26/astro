@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import QtMultimedia 5.8
 import Lomiri.Components 1.3
 
 Item {
@@ -22,6 +23,12 @@ Item {
     property string viewedPdfRequestKey: ""
     property string viewedPdfPageImage: ""
     property string pdfErrorMessage: ""
+    property string activeAudioEventId: ""
+    property string activeAudioRequestKey: ""
+    property string audioErrorMessage: ""
+    property bool audioLoading: false
+    property int audioPosition: 0
+    property int audioDuration: 0
 
     // Object and collection references
     property var backend
@@ -35,15 +42,89 @@ Item {
     onRoomIdChanged: {
         if (root.pdfViewerOpen)
             root.closePdfViewer()
+        root.stopAudio()
     }
 
     Component.onDestruction: {
+        root.stopAudio()
         if (root.backend)
             root.backend.closePdfDocument()
     }
 
     signal imageReady(string targetRoomId, string eventId, string dataUrl)
     signal thumbnailReady(string targetRoomId, string eventId, string dataUrl)
+    signal audioPlaybackStateChanged()
+
+
+    function toggleAudio(eventId, mediaSource, mimeType) {
+        if (!root.backend || !root.roomId || !eventId || !mediaSource)
+            return
+        if (root.activeAudioEventId === eventId) {
+            if (audioPlayer.playbackState === MediaPlayer.PlayingState)
+                audioPlayer.pause()
+            else if (audioPlayer.source.toString() !== "")
+                audioPlayer.play()
+            else if (!root.audioLoading)
+                root.requestAudio(eventId, mediaSource, mimeType)
+            return
+        }
+
+        audioPlayer.stop()
+        audioPlayer.source = ""
+        root.activeAudioEventId = eventId
+        root.activeAudioRequestKey = root.messageImageKey(root.roomId, eventId)
+        root.audioPosition = 0
+        root.audioDuration = 0
+        root.audioErrorMessage = ""
+        root.audioLoading = true
+        root.backend.requestMessageVideo(
+            root.activeAudioRequestKey,
+            JSON.stringify(mediaSource),
+            mimeType || "audio/ogg"
+        )
+    }
+
+    function requestAudio(eventId, mediaSource, mimeType) {
+        root.audioLoading = true
+        root.audioErrorMessage = ""
+        root.backend.requestMessageVideo(
+            root.activeAudioRequestKey,
+            JSON.stringify(mediaSource),
+            mimeType || "audio/ogg"
+        )
+    }
+
+    function audioIsPlaying(eventId) {
+        return root.activeAudioEventId === eventId &&
+               audioPlayer.playbackState === MediaPlayer.PlayingState
+    }
+
+    function audioIsLoading(eventId) {
+        return root.activeAudioEventId === eventId && root.audioLoading
+    }
+
+    function seekAudio(eventId, fraction) {
+        if (root.activeAudioEventId !== eventId || root.audioDuration <= 0)
+            return
+        audioPlayer.seek(Math.max(0, Math.min(1, fraction)) * root.audioDuration)
+    }
+
+    function stopAudio() {
+        audioPlayer.stop()
+        audioPlayer.source = ""
+        root.activeAudioEventId = ""
+        root.activeAudioRequestKey = ""
+        root.audioLoading = false
+        root.audioPosition = 0
+        root.audioDuration = 0
+        root.audioErrorMessage = ""
+    }
+
+    function formatAudioTime(milliseconds) {
+        var seconds = Math.max(0, Math.floor(Number(milliseconds || 0) / 1000))
+        var minutes = Math.floor(seconds / 60)
+        return minutes + ":" + ("0" + (seconds % 60)).slice(-2)
+    }
 
     // =====================================
     // Image cache and requests
@@ -171,6 +252,36 @@ Item {
         )
     }
 
+    MediaPlayer {
+        id: audioPlayer
+        audioRole: MediaPlayer.MusicRole
+        onPositionChanged: {
+            root.audioPosition = position
+            root.audioPlaybackStateChanged()
+        }
+        onDurationChanged: {
+            root.audioDuration = duration
+            root.audioPlaybackStateChanged()
+        }
+        onPlaybackStateChanged: root.audioPlaybackStateChanged()
+        onStatusChanged: {
+            if (status === MediaPlayer.EndOfMedia) {
+                root.audioPosition = 0
+                audioPlayer.seek(0)
+            }
+            if (status === MediaPlayer.InvalidMedia) {
+                root.audioLoading = false
+                root.audioErrorMessage = errorString || i18n.tr("This audio file could not be played.")
+            }
+        }
+        onError: {
+            if (error !== MediaPlayer.NoError) {
+                root.audioLoading = false
+                root.audioErrorMessage = errorString
+            }
+        }
+    }
+
     Connections {
         target: root.backend
 
@@ -191,6 +302,21 @@ Item {
 
         onMessageThumbnailRetrieved: {
             root.storeMessageThumbnail(requestKey, dataUrl)
+        }
+
+        onMessageVideoRetrieved: {
+            if (requestKey !== root.activeAudioRequestKey || !root.activeAudioEventId)
+                return
+            root.audioLoading = false
+            audioPlayer.source = fileUrl
+            audioPlayer.play()
+        }
+
+        onMessageVideoFailed: {
+            if (requestKey !== root.activeAudioRequestKey)
+                return
+            root.audioLoading = false
+            root.audioErrorMessage = error
         }
 
         onMessagePdfRetrieved: {
