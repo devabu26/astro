@@ -2116,6 +2116,7 @@ function loadRooms(json, finished) {
                 themeManager: root.themeManager
                 mediaPreferences: root.mediaPreferences
                 chatPreferences: root.chatPreferences
+                generalPreferences: root.generalPreferences
                 roomId: root.selectedRoomId
                 conversationActive: root.showConversation
                 roomName: root.selectedRoom
