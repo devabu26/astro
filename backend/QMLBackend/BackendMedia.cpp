@@ -411,8 +411,14 @@ void Backend::startWavPlaybackOutput(bool resumeAfterStart)
 bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
 {
     stopWavPlayback();
-    const QUrl url(fileUrl);
+    // Storage workers normally return file:// URLs, but accept an absolute
+    // local path too. QUrl(QString) treats a plain filesystem path as a URL
+    // with no local-file scheme, which otherwise prevents the decoder starting.
+    QUrl url(fileUrl);
+    if (!url.isLocalFile() && QFileInfo(fileUrl).isAbsolute())
+        url = QUrl::fromLocalFile(QFileInfo(fileUrl).absoluteFilePath());
     if (!url.isLocalFile()) {
+        qWarning() << "ASTRO_AUDIO_PLAYBACK: rejected non-local source" << fileUrl;
         emit wavPlaybackFailed(QStringLiteral("The audio file path is invalid"));
         return false;
     }
@@ -525,7 +531,13 @@ bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
 
 bool Backend::startWavPlayback(const QString &fileUrl)
 {
-    const QString requestedPath = QUrl(fileUrl).toLocalFile();
+    // Accept both QML file URLs and absolute filesystem paths. In particular,
+    // keep the decoded-audio handoff resilient to URL/path representation
+    // differences across Qt versions.
+    QUrl url(fileUrl);
+    if (!url.isLocalFile() && QFileInfo(fileUrl).isAbsolute())
+        url = QUrl::fromLocalFile(QFileInfo(fileUrl).absoluteFilePath());
+    const QString requestedPath = url.isLocalFile() ? url.toLocalFile() : QString();
     const bool isDecodedTemporaryFile = !m_decodedAudioTempPath.isEmpty() && requestedPath == m_decodedAudioTempPath;
     const QString preservedTemporaryPath = isDecodedTemporaryFile ? m_decodedAudioTempPath : QString();
     if (isDecodedTemporaryFile)
@@ -534,8 +546,8 @@ bool Backend::startWavPlayback(const QString &fileUrl)
     if (isDecodedTemporaryFile)
         m_decodedAudioTempPath = preservedTemporaryPath;
 
-    const QUrl url(fileUrl);
     if (!url.isLocalFile()) {
+        qWarning() << "ASTRO_AUDIO_PLAYBACK: rejected WAV source" << fileUrl;
         emit wavPlaybackFailed(QStringLiteral("The WAV recording path is invalid"));
         return false;
     }
