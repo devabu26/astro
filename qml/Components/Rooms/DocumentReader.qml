@@ -132,7 +132,7 @@ Item {
                 anchors.rightMargin: units.gu(1)
                 anchors.verticalCenter: parent.verticalCenter
                 text: reader.documentName
-                color: "white"
+                color: reader.themeValue("overlay.control_text", "#FFFFFF")
                 elide: Text.ElideMiddle
             }
 
@@ -147,7 +147,7 @@ Item {
                 Label {
                     anchors.centerIn: parent
                     text: "−"
-                    color: "white"
+                    color: reader.themeValue("overlay.control_text", "#FFFFFF")
                     fontSize: "large"
                 }
                 MouseArea {
@@ -164,12 +164,12 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: units.gu(5)
                 height: units.gu(5)
-                color: "#BB405060"
+                color: reader.themeValue("overlay.control_surface", "#BB263744")
                 radius: units.gu(1)
                 Label {
                     anchors.centerIn: parent
                     text: Math.round(pageTransform.scale * 100) + "%"
-                    color: "white"
+                    color: reader.themeValue("overlay.control_text", "#FFFFFF")
                     fontSize: "small"
                 }
                 MouseArea {
@@ -184,12 +184,12 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: units.gu(4)
                 height: units.gu(5)
-                color: "#BB405060"
+                color: reader.themeValue("overlay.control_surface", "#BB263744")
                 radius: units.gu(1)
                 Label {
                     anchors.centerIn: parent
                     text: "+"
-                    color: "white"
+                    color: reader.themeValue("overlay.control_text", "#FFFFFF")
                     fontSize: "large"
                 }
                 MouseArea {
@@ -208,12 +208,12 @@ Item {
                 width: units.gu(5)
                 height: units.gu(5)
                 radius: width / 2
-                color: "#BB405060"
+                color: reader.themeValue("overlay.control_surface", "#BB263744")
 
                 Label {
                     anchors.centerIn: parent
                     text: "×"
-                    color: "white"
+                    color: reader.themeValue("overlay.control_text", "#FFFFFF")
                     fontSize: "x-large"
                 }
                 MouseArea {
@@ -334,7 +334,7 @@ Item {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: units.gu(9)
-            color: "#FF202A35"
+            color: reader.themeValue("overlay.control_surface", "#BB263744")
 
             Row {
                 anchors.centerIn: parent
@@ -349,7 +349,7 @@ Item {
                 Label {
                     anchors.verticalCenter: parent.verticalCenter
                     text: (reader.currentPage + 1) + " / " + reader.pageCount
-                    color: "white"
+                    color: reader.themeValue("overlay.control_text", "#FFFFFF")
                     font.bold: true
                 }
 
