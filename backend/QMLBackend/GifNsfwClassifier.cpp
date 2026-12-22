@@ -16,6 +16,13 @@
 #include <QStringList>
 #include <QVector>
 
+extern "C" {
+#include <libavcodec/avcodec.h>
+#include <libavformat/avformat.h>
+#include <libavutil/imgutils.h>
+#include <libswscale/swscale.h>
+}
+
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -169,15 +176,182 @@ bool scoreImage(const QImage &source, float *score, QString *error)
         return false;
     }
 }
+
+bool decodeVideoSamples(const QString &filePath, QVector<QImage> *frames,
+                        QString *error)
+{
+    const QByteArray encodedPath = QFile::encodeName(filePath);
+    AVFormatContext *format = nullptr;
+    AVCodecContext *codec = nullptr;
+    AVPacket *packet = nullptr;
+    AVFrame *decoded = nullptr;
+    SwsContext *scale = nullptr;
+    int streamIndex = -1;
+
+    auto cleanup = [&]() {
+        if (scale) sws_freeContext(scale);
+        if (decoded) av_frame_free(&decoded);
+        if (packet) av_packet_free(&packet);
+        if (codec) avcodec_free_context(&codec);
+        if (format) avformat_close_input(&format);
+    };
+
+    if (avformat_open_input(&format, encodedPath.constData(), nullptr, nullptr) < 0) {
+        *error = QStringLiteral("Could not open the MP4/GIFV video");
+        cleanup();
+        return false;
+    }
+    if (avformat_find_stream_info(format, nullptr) < 0) {
+        *error = QStringLiteral("Could not read video stream information");
+        cleanup();
+        return false;
+    }
+    for (unsigned int i = 0; i < format->nb_streams; ++i) {
+        if (format->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO) {
+            streamIndex = int(i);
+            break;
+        }
+    }
+    if (streamIndex < 0) {
+        *error = QStringLiteral("The MP4 contains no video stream");
+        cleanup();
+        return false;
+    }
+
+    AVStream *stream = format->streams[streamIndex];
+    const AVCodec *decoder = avcodec_find_decoder(stream->codecpar->codec_id);
+    if (!decoder) {
+        *error = QStringLiteral("This MP4 video codec is not supported");
+        cleanup();
+        return false;
+    }
+    codec = avcodec_alloc_context3(decoder);
+    if (!codec || avcodec_parameters_to_context(codec, stream->codecpar) < 0 ||
+        avcodec_open2(codec, decoder, nullptr) < 0) {
+        *error = QStringLiteral("Could not initialise the MP4 video decoder");
+        cleanup();
+        return false;
+    }
+
+    const int width = codec->width;
+    const int height = codec->height;
+    if (width <= 0 || height <= 0 || width > 4096 || height > 4096 ||
+        qint64(width) * height > 12000000) {
+        *error = QStringLiteral("The MP4 video dimensions exceed the safety limit");
+        cleanup();
+        return false;
+    }
+
+    const int64_t duration = stream->duration != AV_NOPTS_VALUE
+        ? stream->duration
+        : (format->duration > 0
+            ? av_rescale_q(format->duration, AV_TIME_BASE_Q, stream->time_base)
+            : 0);
+    if (duration <= 0) {
+        *error = QStringLiteral("The MP4 video duration is unavailable");
+        cleanup();
+        return false;
+    }
+    const int sampleCount = kMaximumFrames;
+    packet = av_packet_alloc();
+    decoded = av_frame_alloc();
+    if (!packet || !decoded) {
+        *error = QStringLiteral("Could not allocate MP4 decoder buffers");
+        cleanup();
+        return false;
+    }
+
+    scale = sws_getContext(width, height, codec->pix_fmt,
+                           kFrameSize, kFrameSize, AV_PIX_FMT_RGB24,
+                           SWS_BILINEAR, nullptr, nullptr, nullptr);
+    if (!scale) {
+        *error = QStringLiteral("Could not initialise MP4 frame conversion");
+        cleanup();
+        return false;
+    }
+
+    for (int sample = 0; sample < sampleCount; ++sample) {
+        const int64_t target = sampleCount == 1 ? 0
+            : (duration - 1) * sample / (sampleCount - 1);
+        if (av_seek_frame(format, streamIndex, target, AVSEEK_FLAG_BACKWARD) < 0) {
+            *error = QStringLiteral("Could not seek to a sampled MP4 frame");
+            cleanup();
+            return false;
+        }
+        avcodec_flush_buffers(codec);
+        av_frame_unref(decoded);
+        bool found = false;
+        int packetsRead = 0;
+        while (!found && packetsRead < 2000 &&
+               av_read_frame(format, packet) >= 0) {
+            if (packet->stream_index == streamIndex) {
+                int sendResult = avcodec_send_packet(codec, packet);
+                if (sendResult >= 0 || sendResult == AVERROR(EAGAIN)) {
+                    while (avcodec_receive_frame(codec, decoded) == 0) {
+                        const int64_t pts = decoded->best_effort_timestamp;
+                        if (pts == AV_NOPTS_VALUE || pts >= target || packetsRead > 0) {
+                            QImage image(kFrameSize, kFrameSize, QImage::Format_RGB888);
+                            uint8_t *dest[] = { image.bits(), nullptr, nullptr, nullptr };
+                            int destStride[] = { image.bytesPerLine(), 0, 0, 0 };
+                            sws_scale(scale, decoded->data, decoded->linesize,
+                                      0, height, dest, destStride);
+                            frames->append(image);
+                            found = true;
+                            break;
+                        }
+                        av_frame_unref(decoded);
+                    }
+                }
+            }
+            av_packet_unref(packet);
+            ++packetsRead;
+        }
+        if (!found) {
+            *error = QStringLiteral("Could not decode all sampled MP4 frames");
+            cleanup();
+            return false;
+        }
+    }
+
+    cleanup();
+    return !frames->isEmpty();
+}
 } // namespace
 
 GifNsfwResult GifNsfwClassifier::classify(const QString &filePath)
 {
     GifNsfwResult result;
+    QFile file(filePath);
+    if (!file.open(QIODevice::ReadOnly)) {
+        result.error = QStringLiteral("Could not open the downloaded animated media");
+        return result;
+    }
+    const QByteArray signature = file.read(12);
+    file.close();
+
+    const bool isMp4 = signature.size() >= 12 &&
+                       signature.mid(4, 4) == QByteArray("ftyp", 4);
+    QVector<QImage> videoFrames;
+    if (isMp4) {
+        if (!decodeVideoSamples(filePath, &videoFrames, &result.error))
+            return result;
+        float maximumScore = 0.0f;
+        for (const QImage &frame : videoFrames) {
+            float score = 0.0f;
+            if (!scoreImage(frame, &score, &result.error))
+                return result;
+            maximumScore = std::max(maximumScore, score);
+        }
+        result.score = maximumScore;
+        result.status = maximumScore >= kUnsafeThreshold
+            ? GifNsfwResult::Unsafe : GifNsfwResult::Safe;
+        return result;
+    }
+
     QImageReader reader(filePath);
     reader.setDecideFormatFromContent(true);
     if (reader.format().toLower() != "gif") {
-        result.error = QStringLiteral("Only GIF files can be classified at this stage");
+        result.error = QStringLiteral("The downloaded file is not a supported GIF or MP4");
         return result;
     }
 
