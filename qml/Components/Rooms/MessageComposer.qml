@@ -80,14 +80,26 @@ Rectangle {
         var selected = start !== end
         var value = selected ? messageInput.text.substring(start, end) : ""
         var replacement = marker + value + marker
+        var targetCursor = selected
+                ? start + replacement.length
+                : start + marker.length
+
         messageInput.forceActiveFocus()
         messageInput.remove(start, end)
         messageInput.insert(start, replacement)
-        messageInput.cursorPosition = selected
-                ? start + replacement.length : start + marker.length
-        Qt.inputMethod.show()
         root.formattingVisible = true
         root.pasteVisible = false
+        Qt.inputMethod.show()
+
+        // Showing the Ubuntu Touch input method can asynchronously restore
+        // its previous cursor/selection after the text edit. Reapply the
+        // intended caret once that focus/IME transition has settled.
+        Qt.callLater(function() {
+            messageInput.forceActiveFocus()
+            messageInput.deselect()
+            messageInput.cursorPosition = targetCursor
+            Qt.inputMethod.show()
+        })
     }
 
     function updateSelectionClipboardActions() {
