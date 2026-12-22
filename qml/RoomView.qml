@@ -5467,7 +5467,7 @@ Item {
             if (!root.pendingGifAllowNsfw) {
                 root.pendingGifClassificationKey = requestKey
                 root.pendingGifLocalUrl = fileUrl
-                messageComposer.statusText = "Checking GIF safety…"
+                messageComposer.statusText = "Checking animated media safety…"
                 root.backend.classifyGifFile(requestKey, fileUrl)
                 return
             }
@@ -5483,13 +5483,13 @@ Item {
             if (status !== "safe") {
                 messageComposer.attachmentBusy = false
                 messageComposer.statusText = status === "unsafe"
-                    ? "This GIF was blocked by the adult-content filter."
+                    ? "This animated media was blocked by the adult-content filter."
                     : "Could not verify this GIF's safety; it was not sent. " + error
                 return
             }
             if (!classifiedUrl || root.pendingGifRoomId !== root.roomId) {
                 messageComposer.attachmentBusy = false
-                messageComposer.statusText = "GIF upload cancelled because the room changed"
+                messageComposer.statusText = "Animated media upload cancelled because the room changed"
                 return
             }
             root.uploadPendingGif(classifiedUrl)
