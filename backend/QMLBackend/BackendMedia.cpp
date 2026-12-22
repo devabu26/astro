@@ -235,14 +235,17 @@ void Backend::startVoiceRecording()
 
     m_voiceRecordingFinalizing = false;
     m_voiceAudioInput->start(m_voiceRecordingFile);
-    if (m_voiceAudioInput->error() != QAudio::NoError ||
-        m_voiceAudioInput->state() == QAudio::StoppedState) {
+    if (m_voiceAudioInput->error() != QAudio::NoError) {
         const QString error = m_voiceAudioInput->error() == QAudio::OpenError
             ? QStringLiteral("The microphone could not be opened")
             : QStringLiteral("The microphone could not start recording");
         cancelVoiceRecording();
         emit voiceRecordingFailed(error);
+        return;
     }
+    // Treat an idle input as recording too: some backends do not emit
+    // ActiveState until the first microphone samples arrive.
+    emit voiceRecordingStateChanged(true);
 }
 
 void Backend::stopVoiceRecording()
