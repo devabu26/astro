@@ -1598,6 +1598,9 @@ Item {
                     Text {
                         width: parent.width
                         height: units.gu(2.8)
+                        // Images and GIFs render their timestamp directly below
+                        // the media surface; don't repeat it in the message footer.
+                        visible: !root.isImage
                         text: root.timestamp
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
                         font.family: root.themeFontFamily
