@@ -55,6 +55,11 @@ Item {
     property int attachmentPendingCount: 0
     property int attachmentRequestSerial: 0
     property int attachmentSuccessfulCount: 0
+    property int bottomScrollAttempts: 0
+    property int bottomScrollStablePasses: 0
+    property int bottomScrollUserSerial: -1
+    property real bottomScrollLastContentHeight: -1
+    property string bottomScrollRoomId: ""
     property int pendingInitialScrollSerial: 0
     property int receiptPresentationRevision: 0
     property int roomSearchCurrentIndex: -1
@@ -1718,18 +1723,17 @@ Item {
         // Explicit navigation to the latest event re-enables auto-follow.
         root.followLatestMessages = true
         bottomScrollAnimation.stop()
-        var requestScrollSerial = root.userScrollSerial
-        messageList.positionViewAtEnd()
+        root.bottomScrollAttempts = 0
+        root.bottomScrollStablePasses = 0
+        root.bottomScrollLastContentHeight = -1
+        root.bottomScrollUserSerial = root.userScrollSerial
+        root.bottomScrollRoomId = root.roomId
 
-        // Layout can settle after the first positioning request. Do not let
-        // this deferred correction override a newer user scroll gesture.
-        Qt.callLater(function() {
-            if (root.userScrollSerial !== requestScrollSerial ||
-                    !root.followLatestMessages)
-                return
-            messageList.positionViewAtEnd()
-            root.updateBottomState()
-        })
+        // A single positionViewAtEnd() is not sufficient for a virtualised
+        // timeline: delegates can still be created or resized after the
+        // initial layout pass. Keep correcting until the end has settled.
+        messageList.positionViewAtEnd()
+        bottomScrollSettleTimer.start()
     }
 
     // Capture the first genuinely visible message before a batch mutates the
@@ -3382,6 +3386,45 @@ Item {
 
         duration: 250
         easing.type: Easing.OutCubic
+    }
+
+    Timer {
+        id: bottomScrollSettleTimer
+        interval: 80
+        repeat: true
+
+        onTriggered: {
+            if (root.roomId !== root.bottomScrollRoomId ||
+                    root.userScrollSerial !== root.bottomScrollUserSerial ||
+                    !root.followLatestMessages || messageModel.count === 0) {
+                stop()
+                return
+            }
+
+            root.bottomScrollAttempts++
+            messageList.positionViewAtEnd()
+
+            var currentHeight = messageList.contentHeight
+            var bottomPosition = Math.max(
+                0, currentHeight - messageList.height
+            )
+            var atEnd = messageList.atYEnd ||
+                messageList.contentY >= bottomPosition - 1
+
+            if (atEnd &&
+                    Math.abs(currentHeight -
+                             root.bottomScrollLastContentHeight) < 0.5) {
+                root.bottomScrollStablePasses++
+            } else {
+                root.bottomScrollStablePasses = 0
+            }
+            root.bottomScrollLastContentHeight = currentHeight
+
+            root.updateBottomState()
+            if (root.bottomScrollStablePasses >= 2 ||
+                    root.bottomScrollAttempts >= 20)
+                stop()
+        }
     }
 
     // =====================================
