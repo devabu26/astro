@@ -18,6 +18,10 @@ Item {
     property string errorMessage: ""
     property int pageCount: 0
     property int currentPage: 0
+    property var themeManager
+    function themeValue(key, fallback) {
+        return reader.themeManager && reader.themeManager.values && reader.themeManager.values[key] !== undefined ? reader.themeManager.values[key] : fallback
+    }
 
     signal closeRequested()
     signal previousRequested()
@@ -81,7 +85,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: reader.opened
-        color: "#F0141A20"
+        color: reader.themeValue("overlay.media_scrim", "#E6101720")
         z: 1002
 
         // Consume pointer and touch input across the entire modal viewer so
@@ -99,14 +103,14 @@ Item {
             id: loadingOverlay
             anchors.fill: parent
             visible: reader.loading || reader.errorMessage.length > 0
-            color: "#CC141A20"
+            color: reader.themeValue("overlay.scrim", "#CC141A20")
             z: 5
             Label {
                 anchors.centerIn: parent
                 width: parent.width - units.gu(6)
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                color: "white"
+                color: reader.themeValue("overlay.control_text", "#FFFFFF")
                 text: reader.errorMessage.length > 0
                       ? reader.errorMessage
                       : i18n.tr("Loading document…")
@@ -119,7 +123,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             height: units.gu(7)
-            color: "#FF202A35"
+            color: reader.themeValue("overlay.control_surface", "#BB263744")
 
             Label {
                 anchors.left: parent.left
@@ -138,7 +142,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 width: units.gu(4)
                 height: units.gu(5)
-                color: "#BB405060"
+                color: reader.themeValue("overlay.control_surface", "#BB263744")
                 radius: units.gu(1)
                 Label {
                     anchors.centerIn: parent
@@ -151,7 +155,7 @@ Item {
                     enabled: pageTransform.scale > 1.0
                     onClicked: reader.zoomOut()
                 }
-                opacity: pageTransform.scale > 1.0 ? 1.0 : 0.45
+                opacity: pageTransform.scale > 1.0 ? 1.0 : 0.55
             }
 
             Rectangle {
@@ -193,7 +197,7 @@ Item {
                     enabled: pageTransform.scale < 5.0
                     onClicked: reader.zoomIn()
                 }
-                opacity: pageTransform.scale < 5.0 ? 1.0 : 0.45
+                opacity: pageTransform.scale < 5.0 ? 1.0 : 0.55
             }
 
             Rectangle {
