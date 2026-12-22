@@ -283,6 +283,7 @@ void Backend::closeStorage()
 
 void Backend::deleteAllData()
 {
+    cancelVoiceRecording();
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
             QStringLiteral("Another operation is already in progress")
