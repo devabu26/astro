@@ -1238,6 +1238,9 @@ Item {
                     }
 
                     MouseArea {
+                        // Keep the attachment tap target behind its contents so
+                        // the waveform's own MouseArea can receive seek gestures.
+                        z: -1
                         anchors.fill: parent
                         onClicked: {
                             if (root.isAudio) {
