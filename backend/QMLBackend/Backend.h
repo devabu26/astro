@@ -7,6 +7,7 @@
 #include <QPointer>
 #include <QVariantMap>
 #include <QHash>
+#include <QAudioFormat>
 
 class QThread;
 class NativeAalCamera;
@@ -19,7 +20,6 @@ class QNetworkAccessManager;
 class QThreadPool;
 class QAudioInput;
 class QFile;
-#include <QAudioFormat>
 
 class Backend : public QObject
 {
@@ -729,7 +729,9 @@ private:
     quint64 m_nextTimelineRequestId = 0;
     QHash<QString, quint64> m_timelineRequestIds;
     QByteArray m_openPdfBytes;
-    QAudioRecorder *m_voiceRecorder = nullptr;
+    QAudioInput *m_voiceAudioInput = nullptr;
+    QAudioFormat m_voiceAudioFormat;
+    QFile *m_voiceRecordingFile = nullptr;
     QString m_voiceRecordingPath;
     bool m_voiceRecordingFinalizing = false;
 
