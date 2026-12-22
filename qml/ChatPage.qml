@@ -72,6 +72,7 @@ Item {
     // Object and collection references
     property var backend
     property var chatPreferences
+    property var generalPreferences
     property var mainRoot
     property var mediaPreferences
     property var pendingRoomIds: []
