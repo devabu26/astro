@@ -520,7 +520,6 @@ Item {
         root.pdfErrorMessage = ""
         if (root.backend)
             root.backend.closePdfDocument()
-        pdfReader.pageImageUrl = ""
         pdfReader.pageCount = 0
         pdfReader.currentPage = 0
     }
