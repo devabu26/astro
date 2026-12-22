@@ -137,7 +137,10 @@ fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
             data.get(offset + 4..offset + 8)?.try_into().ok()?
         ) as usize;
         let chunk_start = offset.checked_add(8)?;
-        let chunk_end = chunk_start.checked_add(chunk_size)?.min(data.len());
+        let chunk_end = chunk_start.checked_add(chunk_size)?;
+        if chunk_end > data.len() {
+            return None;
+        }
 
         if &data[offset..offset + 4] == b"fmt " {
             if chunk_size < 16 {
