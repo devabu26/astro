@@ -32,6 +32,7 @@ Item {
     property bool audioLoading: false
     property int audioPosition: 0
     property int audioDuration: 0
+    property var audioWaveformLevels: []
 
     // Object and collection references
     property var backend
@@ -97,6 +98,7 @@ Item {
         root.audioUsesSoundEffect = useSoundEffect
         root.audioPosition = 0
         root.audioDuration = 0
+        root.audioWaveformLevels = []
         root.audioErrorMessage = ""
         root.audioLoading = true
         root.backend.requestMessageVideo(
@@ -146,6 +148,7 @@ Item {
         root.audioLoading = false
         root.audioPosition = 0
         root.audioDuration = 0
+        root.audioWaveformLevels = []
         root.audioErrorMessage = ""
     }
 
@@ -366,6 +369,8 @@ Item {
             console.info("ASTRO_AUDIO_PLAYBACK: downloaded media",
                          "url:", fileUrl,
                          "mime:", root.activeAudioMimeType)
+            root.audioWaveformLevels = []
+            root.backend.requestAudioWaveform(requestKey, fileUrl, 40)
             if (root.audioUsesSoundEffect) {
                 wavAudioPlayer.source = fileUrl
                 root.audioSoundEffectRequested = true
@@ -384,6 +389,20 @@ Item {
                 return
             root.audioLoading = false
             root.audioErrorMessage = error
+        }
+
+        onAudioWaveformReady: {
+            if (requestKey !== root.activeAudioRequestKey ||
+                !root.activeAudioEventId)
+                return
+            root.audioWaveformLevels = levels
+        }
+
+        onAudioWaveformFailed: {
+            if (requestKey !== root.activeAudioRequestKey)
+                return
+            root.audioWaveformLevels = []
+            console.warn("ASTRO_AUDIO_WAVEFORM: could not decode waveform:", error)
         }
 
         onMessagePdfRetrieved: {
