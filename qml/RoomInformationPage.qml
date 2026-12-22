@@ -253,7 +253,7 @@ Item {
                 ListView {
                     id: membersList
                     width: parent.width
-                    height: parent.height
+                    height: Math.max(0, parent.height - units.gu(6))
                     clip: true
                     model: root.membersModel
                     spacing: units.gu(0.5)
