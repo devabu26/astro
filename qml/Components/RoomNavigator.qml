@@ -73,6 +73,7 @@ Item {
     }
 
     signal roomSelected(string roomId, string name, string preview)
+    signal roomInformationRequested(string roomId, string name, string preview)
     signal roomInviteRequested(string roomId, string name)
 
     ListModel {
@@ -1165,6 +1166,22 @@ Item {
                                 : entryKind === "room"
                                   ? units.gu(2.5)
                                   : units.gu(2.2)
+                        }
+
+                        // The avatar is a shortcut to the room/Space
+                        // information page; the rest of the row keeps its
+                        // existing select/expand behaviour.
+                        MouseArea {
+                            anchors.fill: parent
+                            z: 20
+                            onClicked: {
+                                root.closeEntryMenu()
+                                root.roomInformationRequested(
+                                    entryRoomId,
+                                    entryName,
+                                    entryPreview
+                                )
+                            }
                         }
 
                         // -------------------------------------
