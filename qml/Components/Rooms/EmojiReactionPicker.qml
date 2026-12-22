@@ -7,7 +7,7 @@ Rectangle {
     id: picker
     property string pickerTitle: "React to message"
     property string searchText: ""
-    property string selectedCategory: "all"
+    property string selectedCategory: "recent"
     property var categories: [
         { key: "recent", icon: "🕘", label: "Recent" },
         { key: "all", icon: "✨", label: "All" },
@@ -212,12 +212,9 @@ Rectangle {
                     model: picker.categories
 
                     delegate: Rectangle {
-                        width: modelData.key === "recent" &&
-                               picker.recentEmojiList.length === 0
-                               ? 0 : units.gu(5)
+                        width: units.gu(5)
                         height: units.gu(4)
-                        visible: modelData.key !== "recent" ||
-                                 picker.recentEmojiList.length > 0
+                        visible: true
                         radius: units.gu(1)
                         color: picker.selectedCategory === modelData.key
                                ? (picker.themeManager ? picker.themeManager.values["emoji.selected_background"] : "#315F78") : (picker.themeManager ? picker.themeManager.values["emoji.surface"] : "#263744")
@@ -249,6 +246,26 @@ Rectangle {
 
             clip: true
             model: emojiModel
+
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - units.gu(3)
+                text: picker.searchText.length > 0
+                      ? "No matching emoji"
+                      : (picker.selectedCategory === "recent"
+                         ? "Your recently used emoji will appear here"
+                         : "No emoji available")
+                color: picker.themeManager
+                       ? picker.themeManager.values["emoji.muted_text"]
+                       : "#91A5B3"
+                font.family: picker.themeManager
+                             ? picker.themeManager.values["text.font_family"]
+                             : "Ubuntu"
+                font.pixelSize: units.gu(1.5)
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                visible: emojiModel.count === 0
+            }
 
             delegate: Rectangle {
                 width: emojiScroll.cellWidth
