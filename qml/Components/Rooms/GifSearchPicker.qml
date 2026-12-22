@@ -310,16 +310,14 @@ Rectangle {
                         ? [] : picker.mastodonSearchInstances()
         var endpoints = [
             "trends/statuses?limit=40",
-            "timelines/public?limit=40",
+            "timelines/public?limit=40&local=true",
             "timelines/tag/gif?limit=40",
             "timelines/tag/reactiongif?limit=40",
             "timelines/tag/memes?limit=40",
             // Chronological discovery complements trending/hot feeds. The
             // ranking stage still requires meaningful engagement, so a new
             // post is never considered popular merely because it is recent.
-            "timelines/public?limit=40&local=false",
-            "timelines/tag/gif?limit=40&local=false",
-            "timelines/tag/reactiongif?limit=40&local=false"
+            "timelines/public?limit=40&local=false"
         ]
         var communities = []
         if (!mediaPreferences ||
@@ -362,8 +360,8 @@ Rectangle {
             ? [] : picker.allThreadiverseSearchInstances()
         // Fetch each instance's general feed, but distribute focused
         // community lookups across instances to keep request volume bounded.
-        var threadiverseRequests = (threadiverseInstances.length +
-                                    communities.length) * 2
+        var threadiverseRequests = threadiverseInstances.length * 2 +
+            (threadiverseInstances.length > 0 ? communities.length * 2 : 0)
         popularPendingRequests = instances.length * endpoints.length +
                                  threadiverseRequests
         for (var i = 0; i < instances.length; ++i) {
@@ -491,8 +489,11 @@ Rectangle {
                         for (var n = 0; n < popularCandidates.length; ++n) {
                             if (popularCandidates[n].url === mediaUrl) {
                                 duplicate = true
-                                if (score > popularCandidates[n].popularity)
+                                if (score > popularCandidates[n].popularity) {
                                     popularCandidates[n].popularity = score
+                                    popularCandidates[n].engagement = engagement
+                                    popularCandidates[n].ageHours = ageHours
+                                }
                                 break
                             }
                         }
@@ -702,6 +703,8 @@ Rectangle {
         for (var j = 0; j < selected.length; ++j) {
             var item = selected[j]
             delete item.popularity
+            delete item.engagement
+            delete item.ageHours
             resultsModel.append(item)
             allResultsModel.append(item)
         }
