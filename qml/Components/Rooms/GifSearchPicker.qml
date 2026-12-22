@@ -313,7 +313,13 @@ Rectangle {
             "timelines/public?limit=40",
             "timelines/tag/gif?limit=40",
             "timelines/tag/reactiongif?limit=40",
-            "timelines/tag/memes?limit=40"
+            "timelines/tag/memes?limit=40",
+            // Chronological discovery complements trending/hot feeds. The
+            // ranking stage still requires meaningful engagement, so a new
+            // post is never considered popular merely because it is recent.
+            "timelines/public?limit=40&local=false",
+            "timelines/tag/gif?limit=40&local=false",
+            "timelines/tag/reactiongif?limit=40&local=false"
         ]
         var communities = []
         if (!mediaPreferences ||
@@ -356,8 +362,8 @@ Rectangle {
             ? [] : picker.allThreadiverseSearchInstances()
         // Fetch each instance's general feed, but distribute focused
         // community lookups across instances to keep request volume bounded.
-        var threadiverseRequests = threadiverseInstances.length +
-                                   communities.length
+        var threadiverseRequests = (threadiverseInstances.length +
+                                    communities.length) * 2
         popularPendingRequests = instances.length * endpoints.length +
                                  threadiverseRequests
         for (var i = 0; i < instances.length; ++i) {
@@ -368,7 +374,9 @@ Rectangle {
             var threadiverseHost = threadiverseInstances[t].host
             var threadiverseIsPieFed = threadiverseInstances[t].isPieFed
             requestPopularThreadiverse(threadiverseHost, "", serial,
-                                       threadiverseIsPieFed)
+                                       threadiverseIsPieFed, "Hot")
+            requestPopularThreadiverse(threadiverseHost, "", serial,
+                                       threadiverseIsPieFed, "New")
         }
         for (var communityIndex = 0;
              communityIndex < communities.length &&
@@ -378,7 +386,10 @@ Rectangle {
             // PieFed uses the local community slug in community_name.
             requestPopularThreadiverse(communityTarget.host,
                                        communities[communityIndex], serial,
-                                       communityTarget.isPieFed)
+                                       communityTarget.isPieFed, "Hot")
+            requestPopularThreadiverse(communityTarget.host,
+                                       communities[communityIndex], serial,
+                                       communityTarget.isPieFed, "New")
         }
     }
 
@@ -408,7 +419,7 @@ Rectangle {
         xhr.onabort = function() { finish("aborted") }
     }
 
-    function requestPopularThreadiverse(instance, communityName, serial, isPieFed) {
+    function requestPopularThreadiverse(instance, communityName, serial, isPieFed, sort) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         isPieFed = isPieFed === true || picker.isPieFedThreadiverseInstance(instance)
@@ -417,18 +428,17 @@ Rectangle {
         // GIF in their title or body, so /search silently excludes them.
         // Filter the returned feed by the actual media URL below instead.
         var apiPath = isPieFed ? "/api/alpha/post/list" : "/api/v3/post/list"
-        // Use the same hot feed for both APIs; TopAll has inconsistent
-        // coverage across instances and often buries recent GIF posts.
-        var sort = "Hot"
+        // Query both engagement-ranked and chronological feeds. The latter
+        // finds emerging posts that have not yet entered a Hot feed.
         var url = "https://" + instance + apiPath +
-                  "?type_=All&sort=" + sort +
+                  "?type_=All&sort=" + encodeURIComponent(sort || "Hot") +
                   "&listing_type=All&limit=50&page=1"
         if (communityName !== "")
             url += "&community_name=" + encodeURIComponent(communityName)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         watchGifRequest(xhr, serial, (isPieFed ? "PieFed " : "Lemmy ") +
-                        instance + " popular " + communityName, function() {
+                        instance + " " + (sort || "Hot") + " " + communityName, function() {
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
                     var payload = JSON.parse(xhr.responseText)
@@ -466,8 +476,17 @@ Rectangle {
                         var upvotes = Number(counts.upvotes || post.upvotes || 0)
                         var comments = Number(counts.comments || post.comments ||
                                               post.comments_count || 0)
-                        var score = Number(counts.score || post.score || 0)
-                        score = Math.max(score, upvotes) + comments
+                        var engagement = Math.max(Number(counts.score || post.score || 0),
+                                                   upvotes) + comments
+                        // New-feed membership is not popularity. Require at
+                        // least two engagement actions and give recency only
+                        // a modest multiplier, never a replacement for reach.
+                        if (engagement < 2)
+                            continue
+                        var published = Date.parse(post.published || post.updated || "")
+                        var ageHours = isNaN(published) ? 24 :
+                            Math.max(0, (Date.now() - published) / 3600000)
+                        var score = engagement * (1 + 2 / (ageHours + 6))
                         var duplicate = false
                         for (var n = 0; n < popularCandidates.length; ++n) {
                             if (popularCandidates[n].url === mediaUrl) {
@@ -504,7 +523,9 @@ Rectangle {
                                         ? "PieFed" : "Lemmy",
                             "mediaKind": "gif",
                             "frameCount": 0,
-                            "popularity": score
+                            "popularity": score,
+                            "engagement": engagement,
+                            "ageHours": ageHours
                         })
                     }
                 } catch (e) {
@@ -579,14 +600,25 @@ Rectangle {
                             }
                             if (mediaUrl === "")
                                 continue
-                            var score = Number(mediaStatus.favourites_count || 0) +
-                                        Number(mediaStatus.reblogs_count || 0) * 2
+                            var engagement = Number(mediaStatus.favourites_count || 0) +
+                                             Number(mediaStatus.reblogs_count || 0) * 2
+                            if (engagement < 2)
+                                continue
+                            var published = Date.parse(mediaStatus.created_at || "")
+                            var ageHours = isNaN(published) ? 24 :
+                                Math.max(0, (Date.now() - published) / 3600000)
+                            // Recency helps surface rising posts, but a fresh
+                            // item must still demonstrate real engagement.
+                            var score = engagement * (1 + 2 / (ageHours + 6))
                             var exists = false
                             for (var n = 0; n < popularCandidates.length; ++n) {
                                 if (popularCandidates[n].url === mediaUrl) {
                                     exists = true
-                                    if (score > popularCandidates[n].popularity)
+                                    if (score > popularCandidates[n].popularity) {
                                         popularCandidates[n].popularity = score
+                                        popularCandidates[n].engagement = engagement
+                                        popularCandidates[n].ageHours = ageHours
+                                    }
                                     break
                                 }
                             }
@@ -609,7 +641,9 @@ Rectangle {
                                     "provider": "Fediverse",
                                     "mediaKind": mediaKind,
                                     "frameCount": 0,
-                                    "popularity": score
+                                    "popularity": score,
+                                    "engagement": engagement,
+                                    "ageHours": ageHours
                                 })
                             }
                         }
