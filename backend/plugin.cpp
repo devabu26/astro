@@ -121,32 +121,6 @@ void registerBundledMountainsOfChristmasFonts()
     }
 }
 
-void registerBundledNotoColorEmojiFont()
-{
-    const QString resourcePath =
-        QStringLiteral(":/fonts/noto-color-emoji/NotoColorEmoji.ttf");
-    QFile source(resourcePath);
-    if (!source.open(QIODevice::ReadOnly)) {
-        qWarning() << "ASTRO_FONTS: bundled Noto Color Emoji resource is missing"
-                   << resourcePath << source.errorString();
-        return;
-    }
-
-    const QByteArray fontData = source.readAll();
-    if (fontData.isEmpty()) {
-        qWarning() << "ASTRO_FONTS: bundled Noto Color Emoji font is empty";
-        return;
-    }
-
-    const int fontId = QFontDatabase::addApplicationFontFromData(fontData);
-    if (fontId < 0) {
-        qWarning() << "ASTRO_FONTS: Qt could not register Noto Color Emoji";
-        return;
-    }
-
-    qInfo() << "ASTRO_FONTS: registered bundled Noto Color Emoji"
-            << QFontDatabase::applicationFontFamilies(fontId);
-}
 
 } // namespace
 
@@ -159,7 +133,6 @@ void AstroBackendPlugin::registerTypes(const char *uri)
     registerBundledPixelifySansFont();
     registerBundledGrenzeGotischFont();
     registerBundledMountainsOfChristmasFonts();
-    registerBundledNotoColorEmojiFont();
 
     qmlRegisterType<GlobalClickMonitor>(
         uri,
