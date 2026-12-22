@@ -26,7 +26,7 @@ Item {
     property string activeAudioEventId: ""
     property string activeAudioRequestKey: ""
     property string activeAudioMimeType: ""
-    property bool audioUsesSoundEffect: false
+    property bool audioUsesPcmWavPlayer: false
     property bool wavAudioLoaded: false
     property bool wavAudioPlaying: false
     property string audioErrorMessage: ""
@@ -65,12 +65,12 @@ Item {
         if (!root.backend || !root.roomId || !eventId || !mediaSource)
             return
         var normalizedMime = String(mimeType || "audio/ogg").toLowerCase().split(";")[0]
-        var useSoundEffect = normalizedMime === "audio/wav" ||
+        var usePcmWavPlayer = normalizedMime === "audio/wav" ||
                              normalizedMime === "audio/x-wav" ||
                              normalizedMime === "audio/wave"
 
         if (root.activeAudioEventId === eventId) {
-            if (root.audioUsesSoundEffect) {
+            if (root.audioUsesPcmWavPlayer) {
                 if (root.wavAudioPlaying) {
                     root.backend.pauseWavPlayback()
                 } else if (root.wavAudioLoaded) {
@@ -99,7 +99,7 @@ Item {
         root.activeAudioEventId = eventId
         root.activeAudioRequestKey = root.messageImageKey(root.roomId, eventId)
         root.activeAudioMimeType = normalizedMime
-        root.audioUsesSoundEffect = useSoundEffect
+        root.audioUsesPcmWavPlayer = usePcmWavPlayer
         root.audioPosition = 0
         root.audioDuration = 0
         root.audioWaveformLevels = []
@@ -125,7 +125,7 @@ Item {
     function audioIsPlaying(eventId) {
         if (root.activeAudioEventId !== eventId)
             return false
-        return root.audioUsesSoundEffect
+        return root.audioUsesPcmWavPlayer
             ? root.wavAudioPlaying
             : audioPlayer.playbackState === MediaPlayer.PlayingState
     }
@@ -138,7 +138,7 @@ Item {
         if (root.activeAudioEventId !== eventId || root.audioDuration <= 0)
             return
         var targetPosition = Math.max(0, Math.min(1, fraction)) * root.audioDuration
-        if (root.audioUsesSoundEffect)
+        if (root.audioUsesPcmWavPlayer)
             root.backend.seekWavPlayback(targetPosition)
         else
             audioPlayer.seek(targetPosition)
@@ -153,7 +153,7 @@ Item {
         audioPlayer.source = ""
         root.wavAudioLoaded = false
         root.wavAudioPlaying = false
-        root.audioUsesSoundEffect = false
+        root.audioUsesPcmWavPlayer = false
         root.activeAudioEventId = ""
         root.activeAudioRequestKey = ""
         root.activeAudioMimeType = ""
@@ -361,7 +361,7 @@ Item {
                          "mime:", root.activeAudioMimeType)
             root.audioWaveformLevels = []
             root.backend.requestAudioWaveform(requestKey, fileUrl, 40)
-            if (root.audioUsesSoundEffect) {
+            if (root.audioUsesPcmWavPlayer) {
                 root.wavAudioLoaded = root.backend.startWavPlayback(fileUrl)
                 if (!root.wavAudioLoaded)
                     root.audioLoading = false
@@ -393,7 +393,7 @@ Item {
         }
 
         onWavPlaybackUpdated: {
-            if (!root.audioUsesSoundEffect || !root.activeAudioEventId)
+            if (!root.audioUsesPcmWavPlayer || !root.activeAudioEventId)
                 return
             root.audioPosition = positionMs
             root.audioDuration = durationMs
@@ -403,7 +403,7 @@ Item {
         }
 
         onWavPlaybackFinished: {
-            if (!root.audioUsesSoundEffect || !root.activeAudioEventId)
+            if (!root.audioUsesPcmWavPlayer || !root.activeAudioEventId)
                 return
             root.wavAudioPlaying = false
             root.audioPosition = 0
@@ -411,7 +411,7 @@ Item {
         }
 
         onWavPlaybackFailed: {
-            if (!root.audioUsesSoundEffect || !root.activeAudioEventId)
+            if (!root.audioUsesPcmWavPlayer || !root.activeAudioEventId)
                 return
             root.wavAudioLoaded = false
             root.wavAudioPlaying = false
