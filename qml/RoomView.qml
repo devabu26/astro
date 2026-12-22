@@ -800,6 +800,15 @@ Item {
                 roomMedia.requestMessageImage(row.eventId, imageSource)
             } catch (imageError) { }
         }
+        if (row.msgtype === "m.file" &&
+                (String(row.mediaMimetype || "").toLowerCase() === "application/pdf" ||
+                 String(row.mediaFileName || row.body || "").toLowerCase().endsWith(".pdf"))) {
+            try {
+                var pdfSource = row.mediaSourceJson ? JSON.parse(row.mediaSourceJson) : null
+                roomMedia.requestMessagePdf(row.eventId, pdfSource,
+                                            row.mediaFileName || row.body || "document.pdf")
+            } catch (pdfError) { }
+        }
         if (row.msgtype === "m.video" && row.mediaThumbnailSourceJson) {
             try {
                 var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson)
@@ -4241,6 +4250,7 @@ Item {
                                             isFile: model.msgtype === "m.file"
                                             fileName: model.mediaFileName || model.body || "Attachment"
                                             fileMimeType: model.mediaMimetype || ""
+                                            mediaSourceJson: model.mediaSourceJson || ""
                                             fileSize: model.mediaFileSize || 0
                                             backend: root.backend
                                             videoRequestKey: JSON.stringify([
@@ -4289,6 +4299,19 @@ Item {
                                                     model.mediaMimetype,
                                                     model.body
                                                 )
+                                            }
+                                            onFileClicked: {
+                                                messageComposer.dismissKeyboard()
+                                                try {
+                                                    var pdfSource = mediaSourceJson
+                                                        ? JSON.parse(mediaSourceJson) : null
+                                                    roomMedia.requestMessagePdf(
+                                                        model.eventId, pdfSource,
+                                                        fileName || model.body || "document.pdf"
+                                                    )
+                                                } catch (pdfError) {
+                                                    console.log("ASTRO: Invalid PDF media source:", pdfError)
+                                                }
                                             }
 
                                             onPasteRequested: {
