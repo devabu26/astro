@@ -842,6 +842,39 @@ impl MatrixClientManager {
         Ok(rooms_json)
     }
 
+    /// Return the current joined members of a room, including profile metadata.
+    pub fn room_members_json(&mut self, room_id: &str) -> Result<String, String> {
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?
+            .clone();
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async move {
+            let members = room.members_no_sync(RoomMemberships::JOIN).await
+                .map_err(|error| format!("Could not retrieve room members: {error}"))?;
+            let mut entries = members.into_iter().map(|member| {
+                let user_id = member.user_id().to_string();
+                let display_name = member.display_name()
+                    .map(str::trim).filter(|name| !name.is_empty())
+                    .map(str::to_owned).unwrap_or_else(|| user_id.clone());
+                serde_json::json!({
+                    "user_id": user_id,
+                    "display_name": display_name,
+                    "avatar_url": member.avatar_url().map(ToString::to_string),
+                    "is_service_member": member.is_service_member()
+                })
+            }).collect::<Vec<_>>();
+            entries.sort_by(|a, b| {
+                a["display_name"].as_str().unwrap_or_default().to_lowercase()
+                    .cmp(&b["display_name"].as_str().unwrap_or_default().to_lowercase())
+            });
+            Ok(serde_json::json!({"room_id": room_id, "members": entries}).to_string())
+        })
+    }
+
     /// Resume Matrix syncing after the application returns to the foreground.
     ///
     /// Restart continuous syncing directly. Its saved sync position allows
