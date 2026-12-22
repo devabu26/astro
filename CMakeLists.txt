@@ -13,6 +13,11 @@ else()
     set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
 endif()
 
+# Decode short animated MP4/GIFV clips locally for the NSFW classifier.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(FFMPEG REQUIRED IMPORTED_TARGET
+    libavformat libavcodec libavutil libswscale)
+
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${PULSEAUDIO_LIBRARY_DIRS})
 endif()
@@ -315,6 +320,7 @@ target_link_libraries(AstroBackend
         Qt5::Gui
         Qt5::Multimedia
         Qt5::Network
+        PkgConfig::FFMPEG
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
