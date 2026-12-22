@@ -1112,6 +1112,9 @@ Rectangle {
     // Floating text-editing toolbar.
     Rectangle {
         id: pastePopover
+        // Keep the editing actions above the formatting toolbar when both
+        // are visible, so the copy/paste menu remains fully accessible.
+        z: 180
 
         anchors {
             horizontalCenter: inputFrame.horizontalCenter
