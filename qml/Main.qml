@@ -1302,7 +1302,9 @@ MainView {
                      root.showingRoomInformation
             enabled: visible
             roomName: chatPage.selectedRoom
+            roomId: chatPage.selectedRoomId
             avatarUrl: chatPage.selectedRoomAvatarUrl
+            backend: astroBackend
             themeManager: astroThemeManager
             onBackRequested: root.showingRoomInformation = false
         }
