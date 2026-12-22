@@ -17,6 +17,7 @@ class NotificationManager;
 class NetworkDiagnostics;
 class QNetworkAccessManager;
 class QThreadPool;
+class QAudioRecorder;
 
 class Backend : public QObject
 {
@@ -156,6 +157,9 @@ public:
         const QString &mimeType
     );
     Q_INVOKABLE void requestMessagePdf(const QString &requestKey, const QString &mediaSourceJson);
+    Q_INVOKABLE void startVoiceRecording();
+    Q_INVOKABLE void stopVoiceRecording();
+    Q_INVOKABLE void cancelVoiceRecording();
     Q_INVOKABLE int openPdfDocument(const QString &fileUrl);
     Q_INVOKABLE QString renderPdfPage(int pageNumber, qreal scaleFactor);
     Q_INVOKABLE void closePdfDocument();
@@ -288,6 +292,9 @@ signals:
     // ---------------------------------------------------------
 
     void storageReadyChanged();
+    void voiceRecordingReady(const QString &fileUrl, qint64 durationMs);
+    void voiceRecordingFailed(const QString &error);
+    void voiceRecordingStateChanged(bool recording);
     void requireStoragePasswordAtStartupChanged();
     void rtcCameraChanged();
     void storageStatusChanged(const QString &status);
@@ -708,6 +715,9 @@ private:
     quint64 m_nextTimelineRequestId = 0;
     QHash<QString, quint64> m_timelineRequestIds;
     QByteArray m_openPdfBytes;
+    QAudioRecorder *m_voiceRecorder = nullptr;
+    QString m_voiceRecordingPath;
+    bool m_voiceRecordingFinalizing = false;
 
     QString m_desktopFileDialogRequestId;
     QString m_desktopFileDialogRequestPath;
