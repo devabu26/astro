@@ -837,7 +837,7 @@ Rectangle {
 
         anchors {
             left: inputFrame.left
-            right: root.voiceRecordingFileUrl !== "" && !root.voiceRecording
+            right: (root.voiceRecording || root.voiceRecordingFileUrl !== "")
                     ? voiceDiscardButton.left : inputFrame.right
             bottom: root.contextLabel !== ""
                     ? contextLabelText.top : inputFrame.top
@@ -908,13 +908,13 @@ Rectangle {
         width: units.gu(7)
         height: units.gu(2.2)
         radius: units.gu(0.5)
-        visible: root.voiceRecordingFileUrl !== "" && !root.voiceRecording
+        visible: root.voiceRecording || root.voiceRecordingFileUrl !== ""
         color: voiceDiscardMouse.pressed
                ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
                : "transparent"
         Text {
             anchors.centerIn: parent
-            text: "Discard"
+            text: root.voiceRecording ? "Cancel" : "Discard"
             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
             font.family: root.themeFontFamily
             font.pixelSize: units.gu(1.25 * root.themeTextScale)
