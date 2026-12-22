@@ -2299,6 +2299,8 @@ Item {
         if (!visible) {
             root.stopSharedVideo()
             root.collapseRtcParticipants()
+            if (root.voiceRecordingRoomId !== "")
+                root.discardVoiceRecording()
         }
     }
 
@@ -2309,6 +2311,8 @@ Item {
         } else if (!root.conversationActive) {
             root.isLoadingInitial = false
             root.isLoadingOlder = false
+            if (root.voiceRecordingRoomId !== "")
+                root.discardVoiceRecording()
         }
     }
 
