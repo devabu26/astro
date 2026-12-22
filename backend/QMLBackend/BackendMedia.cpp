@@ -20,6 +20,10 @@
 #include <QDebug>
 #include <QVideoFrame>
 #include <QAudioInput>
+#include <QAudioDecoder>
+#include <QAudioBuffer>
+#include <QtEndian>
+#include <QVector>
 #include <QAudioDeviceInfo>
 #include <QAudioFormat>
 #include <QAudio>
@@ -517,6 +521,222 @@ void Backend::requestMessageVideo(
         mediaSourceJson,
         mimeType
     );
+}
+
+
+void Backend::requestAudioWaveform(
+    const QString &requestKey,
+    const QString &fileUrl,
+    int sampleCount
+)
+{
+    const QUrl url(fileUrl);
+    if (requestKey.isEmpty() || !url.isLocalFile() ||
+        sampleCount < 8 || sampleCount > 128) {
+        emit audioWaveformFailed(
+            requestKey,
+            QStringLiteral("The audio waveform request is invalid")
+        );
+        return;
+    }
+
+    if (m_audioWaveformDecoder) {
+        disconnect(m_audioWaveformDecoder, nullptr, this, nullptr);
+        m_audioWaveformDecoder->stop();
+        m_audioWaveformDecoder->deleteLater();
+        m_audioWaveformDecoder = nullptr;
+    }
+
+    m_audioWaveformRequestKey = requestKey;
+    m_audioWaveformEnvelope.clear();
+    m_audioWaveformBucketEnergy = 0.0;
+    m_audioWaveformBucketFrames = 0;
+    m_audioWaveformFramesPerBucket = 480;
+
+    QAudioDecoder *decoder = new QAudioDecoder(this);
+    m_audioWaveformDecoder = decoder;
+
+    connect(decoder, &QAudioDecoder::bufferReady, this,
+            [this, decoder]() {
+        if (decoder != m_audioWaveformDecoder)
+            return;
+
+        const QAudioBuffer buffer = decoder->read();
+        if (!buffer.isValid() || buffer.frameCount() <= 0)
+            return;
+
+        const QAudioFormat format = buffer.format();
+        const int channels = format.channelCount();
+        const int sampleSize = format.sampleSize();
+        const int bytesPerSample = (sampleSize + 7) / 8;
+        const int sampleRate = format.sampleRate();
+
+        if (channels <= 0 || channels > 8 || sampleRate <= 0 ||
+            (sampleSize != 8 && sampleSize != 16 && sampleSize != 32) ||
+            (format.sampleType() != QAudioFormat::SignedInt &&
+             format.sampleType() != QAudioFormat::UnSignedInt &&
+             !(format.sampleType() == QAudioFormat::Float && sampleSize == 32))) {
+            const QString key = m_audioWaveformRequestKey;
+            m_audioWaveformDecoder = nullptr;
+            decoder->stop();
+            decoder->deleteLater();
+            emit audioWaveformFailed(
+                key,
+                QStringLiteral("The audio decoder returned an unsupported sample format")
+            );
+            return;
+        }
+
+        m_audioWaveformFramesPerBucket = qMax(1, sampleRate / 100);
+        const char *data = static_cast<const char *>(buffer.constData());
+        const int frameCount = buffer.frameCount();
+
+        for (int frame = 0; frame < frameCount; ++frame) {
+            qreal frameEnergy = 0.0;
+            for (int channel = 0; channel < channels; ++channel) {
+                const char *sample = data +
+                    (static_cast<qint64>(frame) * channels + channel) *
+                    bytesPerSample;
+                qreal normalized = 0.0;
+
+                if (format.sampleType() == QAudioFormat::Float) {
+                    quint32 bits = format.byteOrder() == QAudioFormat::LittleEndian
+                        ? qFromLittleEndian<quint32>(
+                              reinterpret_cast<const uchar *>(sample))
+                        : qFromBigEndian<quint32>(
+                              reinterpret_cast<const uchar *>(sample));
+                    float value = 0.0f;
+                    std::memcpy(&value, &bits, sizeof(value));
+                    normalized = std::isfinite(value)
+                        ? qBound<qreal>(-1.0, value, 1.0) : 0.0;
+                } else if (format.sampleType() == QAudioFormat::SignedInt) {
+                    if (sampleSize == 8) {
+                        normalized = static_cast<qint8>(sample[0]) / 128.0;
+                    } else if (sampleSize == 16) {
+                        const quint16 raw = format.byteOrder() == QAudioFormat::LittleEndian
+                            ? qFromLittleEndian<quint16>(
+                                  reinterpret_cast<const uchar *>(sample))
+                            : qFromBigEndian<quint16>(
+                                  reinterpret_cast<const uchar *>(sample));
+                        normalized = static_cast<qint16>(raw) / 32768.0;
+                    } else {
+                        const quint32 raw = format.byteOrder() == QAudioFormat::LittleEndian
+                            ? qFromLittleEndian<quint32>(
+                                  reinterpret_cast<const uchar *>(sample))
+                            : qFromBigEndian<quint32>(
+                                  reinterpret_cast<const uchar *>(sample));
+                        normalized = static_cast<qint32>(raw) / 2147483648.0;
+                    }
+                } else {
+                    if (sampleSize == 8) {
+                        normalized = (static_cast<quint8>(sample[0]) - 128) / 128.0;
+                    } else if (sampleSize == 16) {
+                        const quint16 raw = format.byteOrder() == QAudioFormat::LittleEndian
+                            ? qFromLittleEndian<quint16>(
+                                  reinterpret_cast<const uchar *>(sample))
+                            : qFromBigEndian<quint16>(
+                                  reinterpret_cast<const uchar *>(sample));
+                        normalized = (static_cast<qreal>(raw) - 32768.0) / 32768.0;
+                    } else {
+                        const quint32 raw = format.byteOrder() == QAudioFormat::LittleEndian
+                            ? qFromLittleEndian<quint32>(
+                                  reinterpret_cast<const uchar *>(sample))
+                            : qFromBigEndian<quint32>(
+                                  reinterpret_cast<const uchar *>(sample));
+                        normalized = (static_cast<qreal>(raw) - 2147483648.0) /
+                                     2147483648.0;
+                    }
+                }
+
+                frameEnergy += normalized * normalized;
+            }
+
+            m_audioWaveformBucketEnergy += frameEnergy / channels;
+            ++m_audioWaveformBucketFrames;
+            if (m_audioWaveformBucketFrames >= m_audioWaveformFramesPerBucket) {
+                if (m_audioWaveformEnvelope.size() < 360000) {
+                    m_audioWaveformEnvelope.append(qSqrt(
+                        m_audioWaveformBucketEnergy /
+                        m_audioWaveformBucketFrames));
+                }
+                m_audioWaveformBucketEnergy = 0.0;
+                m_audioWaveformBucketFrames = 0;
+            }
+        }
+    });
+
+    connect(decoder, &QAudioDecoder::finished, this, [this, decoder, sampleCount]() {
+        if (decoder != m_audioWaveformDecoder)
+            return;
+
+        if (m_audioWaveformBucketFrames > 0 &&
+            m_audioWaveformEnvelope.size() < 360000) {
+            m_audioWaveformEnvelope.append(qSqrt(
+                m_audioWaveformBucketEnergy /
+                m_audioWaveformBucketFrames));
+        }
+
+        QVariantList levels;
+        const int sourceCount = m_audioWaveformEnvelope.size();
+        qreal peak = 0.0;
+        for (qreal value : m_audioWaveformEnvelope)
+            peak = qMax(peak, value);
+
+        if (sourceCount > 0 && peak > 0.000001) {
+            levels.reserve(sampleCount);
+            for (int i = 0; i < sampleCount; ++i) {
+                const int first = i * sourceCount / sampleCount;
+                const int last = qMax(first + 1,
+                    (i + 1) * sourceCount / sampleCount);
+                qreal sectionPeak = 0.0;
+                for (int j = first; j < qMin(last, sourceCount); ++j)
+                    sectionPeak = qMax(sectionPeak, m_audioWaveformEnvelope.at(j));
+                levels.append(qBound<qreal>(0.035, sectionPeak / peak, 1.0));
+            }
+        }
+
+        const QString key = m_audioWaveformRequestKey;
+        m_audioWaveformRequestKey.clear();
+        m_audioWaveformEnvelope.clear();
+        m_audioWaveformBucketEnergy = 0.0;
+        m_audioWaveformBucketFrames = 0;
+        m_audioWaveformDecoder = nullptr;
+        decoder->deleteLater();
+
+        if (levels.isEmpty()) {
+            emit audioWaveformFailed(
+                key,
+                QStringLiteral("No usable audio samples were decoded")
+            );
+        } else {
+            emit audioWaveformReady(key, levels);
+        }
+    });
+
+    connect(decoder,
+            QOverload<QAudioDecoder::Error>::of(&QAudioDecoder::error),
+            this,
+            [this, decoder](QAudioDecoder::Error error) {
+        if (decoder != m_audioWaveformDecoder ||
+            error == QAudioDecoder::NoError)
+            return;
+
+        const QString key = m_audioWaveformRequestKey;
+        const QString message = decoder->errorString().isEmpty()
+            ? QStringLiteral("The audio format could not be decoded for its waveform")
+            : decoder->errorString();
+        m_audioWaveformRequestKey.clear();
+        m_audioWaveformEnvelope.clear();
+        m_audioWaveformBucketEnergy = 0.0;
+        m_audioWaveformBucketFrames = 0;
+        m_audioWaveformDecoder = nullptr;
+        decoder->stop();
+        decoder->deleteLater();
+        emit audioWaveformFailed(key, message);
+    });
+
+    decoder->setSourceFilename(url.toLocalFile());
+    decoder->start();
 }
 
 
