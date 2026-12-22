@@ -1073,9 +1073,11 @@ Item {
                     height: root.isAudio ? units.gu(11.5) : units.gu(9)
                     radius: root.mediaCornerRadius
                     visible: root.isFile
+                    // Attachment cards belong to the chat palette, not the
+                    // intentionally dark full-screen media-player palette.
                     color: root.themeManager
-                        ? root.themeManager.values["media.background"]
-                        : "#182631"
+                        ? root.themeManager.values["chat.message_received"]
+                        : "#FFFFFF"
                     border.width: units.gu(0.15)
                     border.color: root.themeManager
                         ? root.themeManager.values["components.border"]
@@ -1091,8 +1093,8 @@ Item {
                             height: width
                             radius: Math.max(units.gu(0.8), root.mediaCornerRadius * 0.65)
                             color: root.themeManager
-                                ? root.themeManager.values["media.control_background"]
-                                : "#304653"
+                                ? root.themeManager.values["background.surface_raised"]
+                                : "#EEF1F4"
                             anchors.verticalCenter: parent.verticalCenter
 
                             Canvas {
@@ -1105,7 +1107,7 @@ Item {
                                     var ctx = getContext("2d")
                                     ctx.clearRect(0, 0, width, height)
                                     ctx.fillStyle = root.themeManager
-                                        ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                        ? root.themeManager.values["components.accent"] : "#3978A8"
                                     if (root.audioIsPlaying) {
                                         ctx.fillRect(width * 0.12, height * 0.12,
                                                      width * 0.25, height * 0.76)
@@ -1150,7 +1152,7 @@ Item {
                                 width: parent.width
                                 text: root.fileName || root.body || "Attachment"
                                 color: root.themeManager
-                                    ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                    ? root.themeManager.values["chat.message_received_text"] : "#202020"
                                 font.family: root.themeFontFamily
                                 font.pixelSize: units.gu(1.65 * root.themeTextScale)
                                 font.bold: true
@@ -1170,7 +1172,7 @@ Item {
                                       (root.formattedFileSize() !== ""
                                           ? " · " + root.formattedFileSize() : "")
                                 color: root.themeManager
-                                    ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                    ? root.themeManager.values["chat.message_received_text"] : "#606060"
                                 font.family: root.themeFontFamily
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                 elide: Text.ElideRight
@@ -1195,14 +1197,14 @@ Item {
                                         x: index * audioWaveform.width / 40
                                         anchors.verticalCenter: parent.verticalCenter
                                         radius: width / 2
-                                        // Played audio is shown with a darker tint;
-                                        // the remaining waveform stays lighter.
-                                        color: (index / 40) <= root.audioProgress &&
-                                               root.audioIsActive
-                                            ? Qt.darker(root.themeManager
-                                                ? root.themeManager.values["components.accent"] : "#5AA9E6", 1.45)
-                                            : Qt.lighter(root.themeManager
-                                                ? root.themeManager.values["media.control_background"] : "#536675", 1.25)
+                                        // Keep both waveform states legible on
+                                        // light and dark chat palettes.
+                                        color: root.audioIsActive &&
+                                               (index / 40) <= root.audioProgress
+                                            ? (root.themeManager
+                                                ? root.themeManager.values["components.accent"] : "#3978A8")
+                                            : (root.themeManager
+                                                ? root.themeManager.values["text.secondary"] : "#707070")
                                     }
                                 }
 
