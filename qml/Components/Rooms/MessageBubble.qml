@@ -123,6 +123,7 @@ Item {
 
     signal imageClicked(string imageUrl)
     signal fileClicked(string fileName, string mimeType, string mediaSourceJson)
+    signal audioPlaybackRequested(string eventId, string mediaSourceJson, string mimeType)
     signal videoFullscreenRequested(var output, var originalParent, var mediaPlayer,var downloadItem)
     signal pasteRequested()
     signal selectionRequested(string selectionId)
@@ -1032,7 +1033,7 @@ Item {
                 Rectangle {
                     id: fileAttachmentCard
                     width: Math.min(parent.width, units.gu(42))
-                    height: units.gu(9)
+                    height: root.isAudio ? units.gu(11.5) : units.gu(9)
                     radius: root.mediaCornerRadius
                     visible: root.isFile
                     color: root.themeManager
@@ -1059,7 +1060,7 @@ Item {
 
                             Text {
                                 anchors.centerIn: parent
-                                text: "📄"
+                                text: root.isAudio ? "♫" : "📄"
                                 font.pixelSize: units.gu(3.2)
                             }
                         }
@@ -1082,14 +1083,55 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: root.fileTypeLabel() +
-                                    (root.formattedFileSize() !== ""
-                                        ? " · " + root.formattedFileSize() : "")
+                                text: root.isAudio
+                                    ? (root.audioIsLoading ? i18n.tr("Loading audio…") :
+                                       (root.audioController && root.audioController.audioErrorMessage && root.audioIsActive
+                                            ? root.audioController.audioErrorMessage
+                                            : root.fileTypeLabel() +
+                                              (root.formattedFileSize() !== ""
+                                                  ? " · " + root.formattedFileSize() : "")))
+                                    : root.fileTypeLabel() +
+                                      (root.formattedFileSize() !== ""
+                                          ? " · " + root.formattedFileSize() : "")
                                 color: root.themeManager
                                     ? root.themeManager.values["text.secondary"] : "#A9BAC6"
                                 font.family: root.themeFontFamily
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                 elide: Text.ElideRight
+                            }
+                            Rectangle {
+                                visible: root.isAudio
+                                width: parent.width
+                                height: units.gu(0.45)
+                                radius: height / 2
+                                color: root.themeManager
+                                    ? root.themeManager.values["media.control_background"] : "#304653"
+                                Rectangle {
+                                    width: parent.width * Math.max(0, Math.min(1, root.audioProgress))
+                                    height: parent.height
+                                    radius: parent.radius
+                                    color: root.themeManager
+                                        ? root.themeManager.values["components.accent"] : "#5AA9E6"
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: root.audioIsActive && root.audioController.audioDuration > 0
+                                    onClicked: root.audioController.seekAudio(
+                                        root.audioEventId, mouse.x / width)
+                                }
+                            }
+
+                            Text {
+                                visible: root.isAudio
+                                width: parent.width
+                                text: root.audioIsActive
+                                    ? root.audioController.formatAudioTime(root.audioController.audioPosition) +
+                                      " / " + root.audioController.formatAudioTime(root.audioController.audioDuration)
+                                    : root.fileTypeLabel()
+                                color: root.themeManager
+                                    ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
                     }
@@ -1097,7 +1139,10 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
-                            if (root.fileMimeType.toLowerCase() === "application/pdf" ||
+                            if (root.isAudio) {
+                                root.audioPlaybackRequested(root.audioEventId,
+                                    root.mediaSourceJson, root.fileMimeType)
+                            } else if (root.fileMimeType.toLowerCase() === "application/pdf" ||
                                     String(root.fileName).toLowerCase().endsWith(".pdf"))
                                 root.fileClicked(root.fileName, root.fileMimeType,
                                                  root.mediaSourceJson)
