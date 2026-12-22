@@ -340,40 +340,6 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     endforeach()
 endif()
 
-# Ubuntu Touch's Click runtime does not guarantee that the FFmpeg
-# shared libraries used by the build image are installed on the device.
-# Bundle the FFmpeg runtime SONAMEs beside AstroBackend; its $ORIGIN RPATH
-# (set above for ONNX Runtime) lets the loader resolve them locally.
-if(ASTRO_PLATFORM_UBUNTU_TOUCH)
-    foreach(ASTRO_FFMPEG_COMPONENT avformat avcodec avutil swscale swresample)
-        find_library(ASTRO_FFMPEG_${ASTRO_FFMPEG_COMPONENT}_LIBRARY
-            NAMES ${ASTRO_FFMPEG_COMPONENT}
-            HINTS ${FFMPEG_LIBRARY_DIRS})
-        if(NOT ASTRO_FFMPEG_${ASTRO_FFMPEG_COMPONENT}_LIBRARY)
-            message(FATAL_ERROR "Could not locate FFmpeg runtime library: ${ASTRO_FFMPEG_COMPONENT}")
-        endif()
-
-        execute_process(
-            COMMAND ${CMAKE_READELF} -d "${ASTRO_FFMPEG_${ASTRO_FFMPEG_COMPONENT}_LIBRARY}"
-            OUTPUT_VARIABLE ASTRO_FFMPEG_DYNAMIC_SECTION
-            RESULT_VARIABLE ASTRO_FFMPEG_READELF_RESULT
-        )
-        if(NOT ASTRO_FFMPEG_READELF_RESULT EQUAL 0 OR
-           NOT ASTRO_FFMPEG_DYNAMIC_SECTION MATCHES "SONAME.*\\[(lib${ASTRO_FFMPEG_COMPONENT}\\.so\\.[^]]+)\\]")
-            message(FATAL_ERROR "Could not determine FFmpeg SONAME for ${ASTRO_FFMPEG_COMPONENT}")
-        endif()
-        set(ASTRO_FFMPEG_SONAME "${CMAKE_MATCH_1}")
-        configure_file(
-            "${ASTRO_FFMPEG_${ASTRO_FFMPEG_COMPONENT}_LIBRARY}"
-            "${ASTRO_FFMPEG_RUNTIME_DIR}/${ASTRO_FFMPEG_SONAME}"
-            COPYONLY
-        )
-        install(FILES "${ASTRO_FFMPEG_RUNTIME_DIR}/${ASTRO_FFMPEG_SONAME}"
-            DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
-    endforeach()
-
-endif()
-
 target_link_libraries(AstroBackend
     PRIVATE
         Qt5::Core
