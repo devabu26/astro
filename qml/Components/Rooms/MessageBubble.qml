@@ -997,6 +997,8 @@ Item {
                         ? root.actionTrayRevealDistance
                         : units.gu(32)
                     cornerRadius: root.mediaCornerRadius
+                    outlineColor: root.themeManager
+                        ? root.themeManager.values["components.border"] : "#40515D"
 
                     source: root.imageUrl
                     inViewport: root.imageInViewport
@@ -1261,6 +1263,8 @@ Item {
                     width: parent.width
                     height: bodyText.height
                     visible: !root.isSticker &&
+                             !(root.isMediaOnlyMessage &&
+                               (root.body === "" || root.body === root.fileName)) &&
                              !(root.isFile &&
                                (root.body === "" || root.body === root.fileName))
                     Text {
@@ -1519,7 +1523,7 @@ Item {
 
                 Column {
                     width: parent.width
-                    height: units.gu(5)
+                    height: units.gu(2.8) + (seenByText.visible ? units.gu(2) : 0)
                     spacing: units.gu(0.1)
                     transform: Translate { x: root.swipeOffset }
 
