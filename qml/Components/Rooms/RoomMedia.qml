@@ -99,7 +99,7 @@ Item {
         root.activeAudioEventId = eventId
         root.activeAudioRequestKey = root.messageImageKey(root.roomId, eventId)
         root.activeAudioMimeType = normalizedMime
-        root.audioUsesPcmWavPlayer = usePcmWavPlayer
+        root.audioUsesPcmWavPlayer = true
         root.audioPosition = 0
         root.audioDuration = 0
         root.audioWaveformLevels = []
@@ -362,7 +362,12 @@ Item {
             root.audioWaveformLevels = []
             root.backend.requestAudioWaveform(requestKey, fileUrl, 40)
             if (root.audioUsesPcmWavPlayer) {
-                root.wavAudioLoaded = root.backend.startWavPlayback(fileUrl)
+                var isWav = root.activeAudioMimeType === "audio/wav" ||
+                            root.activeAudioMimeType === "audio/x-wav" ||
+                            root.activeAudioMimeType === "audio/wave"
+                root.wavAudioLoaded = isWav
+                    ? root.backend.startWavPlayback(fileUrl)
+                    : root.backend.startDecodedAudioPlayback(fileUrl)
                 if (!root.wavAudioLoaded)
                     root.audioLoading = false
             } else {
