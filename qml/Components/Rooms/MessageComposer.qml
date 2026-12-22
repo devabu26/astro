@@ -71,7 +71,9 @@ Rectangle {
         var hasMessage = root.currentMessage().trim().length > 0 &&
                          root.contextMode !== "edit" &&
                          !root.sending &&
-                         !root.attachmentBusy
+                         !root.attachmentBusy &&
+                         !root.voiceRecording &&
+                         root.voiceRecordingFileUrl === ""
 
         if (!hasMessage) {
             root.stopTypingNotice()
@@ -430,7 +432,11 @@ Rectangle {
         interval: 1000
         repeat: true
         running: root.voiceRecording
-        onTriggered: root.voiceRecordingElapsedMs += 1000
+        onTriggered: {
+            root.voiceRecordingElapsedMs += 1000
+            if (root.voiceRecordingElapsedMs >= 5 * 60 * 1000)
+                root.voiceStopRequested()
+        }
     }
 
     Timer {
@@ -443,6 +449,15 @@ Rectangle {
     onContextModeChanged: root.updateTypingActivity()
     onSendingChanged: root.updateTypingActivity()
     onAttachmentBusyChanged: root.updateTypingActivity()
+    onVoiceRecordingChanged: {
+        if (root.voiceRecording)
+            root.stopTypingNotice()
+        root.updateTypingActivity()
+    }
+    onVoiceRecordingFileUrlChanged: {
+        voicePreviewPlayer.stop()
+        root.updateTypingActivity()
+    }
 
     Rectangle {
         id: inputFrame
@@ -505,7 +520,7 @@ Rectangle {
             MouseArea {
                 id: attachMouse
                 anchors.fill: parent
-                enabled: !root.sending && !root.attachmentBusy
+                enabled: !root.sending && !root.attachmentBusy && !root.voiceRecording && root.voiceRecordingFileUrl === ""
 
                 onClicked: {
                     root.pasteVisible = false
