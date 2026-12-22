@@ -758,6 +758,7 @@ private:
     int m_audioWaveformBucketFrames = 0;
     int m_audioWaveformFramesPerBucket = 480;
     QAudioFormat m_voiceAudioFormat;
+    QAudioFormat m_wavPlaybackFormat;
     QFile *m_voiceRecordingFile = nullptr;
     QString m_voiceRecordingPath;
     bool m_voiceRecordingFinalizing = false;
