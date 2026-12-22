@@ -583,17 +583,38 @@ QString Backend::renderPdfPage(int pageNumber, qreal scaleFactor)
 
     const double scale = std::isfinite(scaleFactor)
         ? qBound(1.0, static_cast<double>(scaleFactor), 5.0) : 1.0;
-    double dpi = 96.0 * scale;
     const double longest = qMax(points.width(), points.height());
-    dpi = qMin(dpi, 4096.0 * 72.0 / longest);
-    const double pixelBudgetDpi = std::sqrt(
-        4.0 * 1024.0 * 1024.0 * 72.0 * 72.0 /
-        (points.width() * points.height()));
-    dpi = qMin(dpi, pixelBudgetDpi);
-    if (!std::isfinite(dpi) || dpi < 12.0)
+    const double pageArea = points.width() * points.height();
+    if (!std::isfinite(longest) || !std::isfinite(pageArea) ||
+        longest <= 0.0 || pageArea <= 0.0)
         return QString();
 
-    QImage image = page->renderToImage(dpi, dpi);
+    // Leave headroom below the hard pixel limit because Poppler rounds the
+    // requested dimensions to integer pixels. Some PDFs also contain very
+    // large-format pages, so progressively retry at lower resolutions rather
+    // than failing the entire document after one unsuccessful high-DPI render.
+    const double maxDimensionDpi = 4096.0 * 72.0 / longest;
+    const double pixelBudgetDpi = std::sqrt(
+        3.5 * 1024.0 * 1024.0 * 72.0 * 72.0 / pageArea);
+    double dpi = qMin(96.0 * scale,
+                      qMin(maxDimensionDpi, pixelBudgetDpi));
+    if (!std::isfinite(dpi) || dpi <= 0.0)
+        return QString();
+
+    QImage image;
+    for (int attempt = 0; attempt < 4; ++attempt) {
+        image = page->renderToImage(dpi, dpi);
+        if (!image.isNull() && image.width() <= 4096 &&
+            image.height() <= 4096 &&
+            static_cast<qint64>(image.width()) * image.height() <=
+                4 * 1024 * 1024)
+            break;
+
+        image = QImage();
+        dpi *= 0.7;
+        if (!std::isfinite(dpi) || dpi < 1.0)
+            return QString();
+    }
     if (image.isNull() || image.width() > 4096 || image.height() > 4096 ||
         static_cast<qint64>(image.width()) * image.height() > 4 * 1024 * 1024)
         return QString();
