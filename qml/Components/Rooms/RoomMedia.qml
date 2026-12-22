@@ -7,6 +7,8 @@ Item {
 
     // Boolean state
     property bool imageViewerOpen: false
+    property bool pdfViewerOpen: false
+    property bool pdfLoading: false
 
     // String state
     property string roomId: ""
@@ -15,6 +17,11 @@ Item {
     property string viewedImageUrl: ""
     property string viewedMediaSourceJson: ""
     property string viewedMimeType: "application/octet-stream"
+    property string viewedPdfUrl: ""
+    property string viewedPdfName: ""
+    property string viewedPdfRequestKey: ""
+    property string viewedPdfPageImage: ""
+    property string pdfErrorMessage: ""
 
     // Object and collection references
     property var backend
@@ -22,6 +29,7 @@ Item {
     property var imageRequests: ({})
     property var thumbnailCache: ({})
     property var thumbnailRequests: ({})
+    property var pdfRequests: ({})
     property var themeManager
 
 
@@ -176,6 +184,25 @@ Item {
             root.storeMessageThumbnail(requestKey, dataUrl)
         }
 
+        onMessagePdfRetrieved: {
+            var request = root.pdfRequests[requestKey]
+            if (!request)
+                return
+            var requests = Object.assign({}, root.pdfRequests)
+            delete requests[requestKey]
+            root.pdfRequests = requests
+            if (request.roomId === root.roomId)
+                root.openPdfViewer(fileUrl, request.fileName)
+        }
+
+        onMessagePdfFailed: {
+            var requests = Object.assign({}, root.pdfRequests)
+            delete requests[requestKey]
+            root.pdfRequests = requests
+            root.pdfErrorMessage = error
+            console.log("ASTRO: PDF download failed:", error)
+        }
+
         onMessageThumbnailFailed: {
             var requests = Object.assign({}, root.thumbnailRequests)
             delete requests[requestKey]
@@ -219,9 +246,90 @@ Item {
         imageViewer.resetView()
     }
 
+
+    function requestMessagePdf(eventId, mediaSource, fileName) {
+        if (!root.backend || !root.roomId || !eventId || !mediaSource)
+            return
+        var key = root.messageImageKey(root.roomId, eventId)
+        if (root.pdfRequests[key])
+            return
+        var sourceJson = JSON.stringify(mediaSource)
+        if (!sourceJson)
+            return
+        var requests = Object.assign({}, root.pdfRequests)
+        requests[key] = { roomId: root.roomId, eventId: eventId,
+                          fileName: fileName || "document.pdf" }
+        root.pdfRequests = requests
+        root.backend.requestMessagePdf(key, sourceJson)
+    }
+
+    function openPdfViewer(fileUrl, fileName) {
+        root.viewedPdfUrl = fileUrl || ""
+        root.viewedPdfName = fileName || "document.pdf"
+        root.pdfLoading = true
+        root.pdfErrorMessage = ""
+        root.pdfViewerOpen = true
+        var count = root.backend ? root.backend.openPdfDocument(root.viewedPdfUrl) : 0
+        if (count <= 0) {
+            root.pdfLoading = false
+            root.pdfErrorMessage = i18n.tr("This PDF could not be opened.")
+            return
+        }
+        pdfReader.pageCount = count
+        pdfReader.currentPage = 0
+        root.renderPdfPage(0, 2.5)
+    }
+
+    function renderPdfPage(pageNumber, scaleFactor) {
+        if (!root.pdfViewerOpen || !root.backend)
+            return
+        root.pdfLoading = true
+        var image = root.backend.renderPdfPage(pageNumber, scaleFactor)
+        if (!image) {
+            root.pdfErrorMessage = i18n.tr("Could not render this PDF page.")
+            root.pdfLoading = false
+            return
+        }
+        root.pdfErrorMessage = ""
+        root.viewedPdfPageImage = image
+        pdfReader.pageImageUrl = image
+        pdfReader.currentPage = pageNumber
+        pdfReader.renderedScale = scaleFactor
+        root.pdfLoading = false
+    }
+
+    function closePdfViewer() {
+        root.pdfViewerOpen = false
+        root.pdfLoading = false
+        root.viewedPdfUrl = ""
+        root.viewedPdfPageImage = ""
+        root.pdfErrorMessage = ""
+        if (root.backend)
+            root.backend.closePdfDocument()
+        pdfReader.pageImageUrl = ""
+        pdfReader.pageCount = 0
+        pdfReader.currentPage = 0
+    }
+
     // =====================================
     // Image viewer presentation
     // =====================================
+
+    DocumentReader {
+        id: pdfReader
+        anchors.fill: parent
+        z: 1100
+        opened: root.pdfViewerOpen
+        documentName: root.viewedPdfName
+        documentUrl: root.viewedPdfUrl
+        pageImageUrl: root.viewedPdfPageImage
+        loading: root.pdfLoading
+        errorMessage: root.pdfErrorMessage
+        onCloseRequested: root.closePdfViewer()
+        onPreviousRequested: root.renderPdfPage(currentPage - 1, renderedScale)
+        onNextRequested: root.renderPdfPage(currentPage + 1, renderedScale)
+        onRenderRequested: root.renderPdfPage(pageNumber, scaleFactor)
+    }
 
     ImageViewer {
         id: imageViewer
