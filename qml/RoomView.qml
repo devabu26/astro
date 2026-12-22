@@ -32,6 +32,7 @@ Item {
         roomMedia.imageViewerOpen || roomMedia.pdfViewerOpen ||
         root.fullscreenVideoActive
     property bool isAtBottom: true
+    property bool showReturnToBottom: false
     property bool isEncrypted: false
     property bool isLoadingInitial: roomId !== ""
     property bool isLoadingOlder: false
@@ -1774,6 +1775,12 @@ Item {
         root.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
 
+        // Keep the navigation affordance independent from read-receipt and
+        // auto-follow tolerance. A few GU of distance is still visibly away
+        // from the newest messages, so use a much tighter threshold here.
+        root.showReturnToBottom = !messageList.atYEnd &&
+            messageList.contentY < bottomPosition - units.gu(1)
+
         // ListView may settle its end-state one frame after a model/layout
         // change. Recheck after that layout pass so a newly reached bottom
         // reliably advances the room's read receipt.
@@ -1786,6 +1793,8 @@ Item {
             )
             root.isAtBottom = messageList.atYEnd ||
                 messageList.contentY >= settledBottom - units.gu(5)
+            root.showReturnToBottom = !messageList.atYEnd &&
+                messageList.contentY < settledBottom - units.gu(1)
             root.markRoomReadIfAtBottom()
         })
     }
@@ -4836,7 +4845,7 @@ Item {
                         color: (root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78")
 
                         visible: messageModel.count > 0 &&
-                                 !root.isAtBottom &&
+                                 root.showReturnToBottom &&
                                  !root.isLoadingInitial
 
                         z: 5
