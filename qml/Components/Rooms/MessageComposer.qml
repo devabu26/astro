@@ -1124,13 +1124,13 @@ Rectangle {
         radius: units.gu(3)
 
        color: (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
-               root.currentMessage().trim().length > 0) &&
+               root.currentMessage().trim().length > 0 || root.contextMode === "") &&
               !root.sending && !root.attachmentBusy
        ? (root.themeManager ? root.themeManager.values["chat.control_active"] : "#245B78")
        : (root.themeManager ? root.themeManager.values["navigation.selected_background"] : "#293C4C")
 
        opacity: (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
-                 root.currentMessage().trim().length > 0) &&
+                 root.currentMessage().trim().length > 0 || root.contextMode === "") &&
                 !root.sending && !root.attachmentBusy ? 1 : 0.55
 
         Text {
