@@ -131,6 +131,7 @@ fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
     }
 
     let mut offset = 12usize;
+    let mut pcm_16bit_mono = false;
     while offset.checked_add(8)? <= data.len() {
         let chunk_size = u32::from_le_bytes(
             data.get(offset + 4..offset + 8)?.try_into().ok()?
@@ -138,30 +139,46 @@ fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
         let chunk_start = offset.checked_add(8)?;
         let chunk_end = chunk_start.checked_add(chunk_size)?.min(data.len());
 
-        if &data[offset..offset + 4] == b"data" {
-            let samples: Vec<i16> = data[chunk_start..chunk_end]
-                .chunks_exact(2)
-                .map(|sample| i16::from_le_bytes([sample[0], sample[1]]))
-                .collect();
-            if samples.is_empty() {
+        if &data[offset..offset + 4] == b"fmt " {
+            if chunk_size < 16 {
+                return None;
+            }
+            let format = u16::from_le_bytes(data[chunk_start..chunk_start + 2].try_into().ok()?);
+            let channels = u16::from_le_bytes(data[chunk_start + 2..chunk_start + 4].try_into().ok()?);
+            let bits_per_sample = u16::from_le_bytes(data[chunk_start + 14..chunk_start + 16].try_into().ok()?);
+            pcm_16bit_mono = format == 1 && channels == 1 && bits_per_sample == 16;
+        } else if &data[offset..offset + 4] == b"data" {
+            if !pcm_16bit_mono || chunk_end <= chunk_start {
+                return None;
+            }
+
+            let sample_count = (chunk_end - chunk_start) / 2;
+            if sample_count == 0 {
                 return None;
             }
 
             let mut waveform = Vec::with_capacity(bins);
             for bin in 0..bins {
-                let start = bin * samples.len() / bins;
-                let end = ((bin + 1) * samples.len() / bins).max(start + 1)
-                    .min(samples.len());
-                let peak = samples[start.min(samples.len() - 1)..end]
-                    .iter()
-                    .map(|sample| sample.unsigned_abs() as f32 / 32768.0)
+                let first = bin * sample_count / bins;
+                let last = ((bin + 1) * sample_count / bins)
+                    .max(first + 1)
+                    .min(sample_count);
+                let byte_start = chunk_start + first * 2;
+                let byte_end = chunk_start + last * 2;
+                let peak = data[byte_start..byte_end]
+                    .chunks_exact(2)
+                    .map(|sample| {
+                        i16::from_le_bytes([sample[0], sample[1]]).unsigned_abs() as f32
+                            / 32768.0
+                    })
                     .fold(0.0f32, f32::max);
                 waveform.push(peak.clamp(0.0, 1.0));
             }
             return Some(waveform);
         }
 
-        offset = chunk_start.checked_add(chunk_size + (chunk_size & 1))?;
+        offset = chunk_start.checked_add(chunk_size)?
+            .checked_add(chunk_size & 1)?;
     }
 
     None
@@ -732,10 +749,13 @@ impl MatrixClientManager {
         let mut subscriber = progress.subscribe();
         let send_progress = progress.clone();
 
+        let content_type: mime::Mime = "audio/wav"
+            .parse()
+            .expect("static WAV MIME type is valid");
         let send_future = async move {
             room.send_attachment(
                 "voice-message.wav".to_owned(),
-                &"audio/wav".parse().expect("static WAV MIME type is valid"),
+                &content_type,
                 data,
                 config,
             )
