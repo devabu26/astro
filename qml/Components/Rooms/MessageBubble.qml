@@ -1522,7 +1522,12 @@ Item {
 
 
                 Column {
-                    width: parent.width
+                    // Keep media timestamps aligned with the media's right edge
+                    // (including GIFs delivered as video messages), rather than
+                    // stretching them to the full message bubble width.
+                    width: (root.isImage || root.isVideo)
+                        ? Math.min(parent.width, units.gu(42))
+                        : parent.width
                     height: units.gu(2.8) + (seenByText.visible ? units.gu(2) : 0)
                     spacing: units.gu(0.1)
                     transform: Translate { x: root.swipeOffset }
