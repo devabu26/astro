@@ -40,6 +40,61 @@
 #include <QMetaObject>
 #include <functional>
 #include <utility>
+#include <limits>
+
+namespace {
+void writeLittleEndian16(QFile *file, quint16 value)
+{
+    const char bytes[2] = {
+        static_cast<char>(value & 0xff),
+        static_cast<char>((value >> 8) & 0xff)
+    };
+    file->write(bytes, sizeof(bytes));
+}
+
+void writeLittleEndian32(QFile *file, quint32 value)
+{
+    const char bytes[4] = {
+        static_cast<char>(value & 0xff),
+        static_cast<char>((value >> 8) & 0xff),
+        static_cast<char>((value >> 16) & 0xff),
+        static_cast<char>((value >> 24) & 0xff)
+    };
+    file->write(bytes, sizeof(bytes));
+}
+
+bool writePcmWaveHeader(QFile *file, const QAudioFormat &format,
+                        quint32 dataBytes)
+{
+    if (!file || !file->isOpen() || dataBytes == 0 ||
+        dataBytes > (std::numeric_limits<quint32>::max)() - 36)
+        return false;
+
+    const quint16 channels = static_cast<quint16>(format.channelCount());
+    const quint16 bitsPerSample = static_cast<quint16>(format.sampleSize());
+    const quint32 byteRate = static_cast<quint32>(
+        format.sampleRate() * channels * bitsPerSample / 8);
+    const quint16 blockAlign = static_cast<quint16>(
+        channels * bitsPerSample / 8);
+
+    if (!file->seek(0) || file->write("RIFF", 4) != 4)
+        return false;
+    writeLittleEndian32(file, dataBytes + 36);
+    if (file->write("WAVEfmt ", 8) != 8)
+        return false;
+    writeLittleEndian32(file, 16);
+    writeLittleEndian16(file, 1);
+    writeLittleEndian16(file, channels);
+    writeLittleEndian32(file, static_cast<quint32>(format.sampleRate()));
+    writeLittleEndian32(file, byteRate);
+    writeLittleEndian16(file, blockAlign);
+    writeLittleEndian16(file, bitsPerSample);
+    if (file->write("data", 4) != 4)
+        return false;
+    writeLittleEndian32(file, dataBytes);
+    return file->flush();
+}
+} // namespace
 
 namespace {
 class GifClassificationRunnable final : public QRunnable
@@ -149,7 +204,7 @@ void Backend::startVoiceRecording()
 
     m_voiceRecordingFile = new QFile(path, this);
     if (!m_voiceRecordingFile->open(QIODevice::ReadWrite) ||
-        m_voiceRecordingFile->write(QByteArray(44, '\\0')) != 44) {
+        m_voiceRecordingFile->write(QByteArray(44, '\0')) != 44) {
         delete m_voiceRecordingFile;
         m_voiceRecordingFile = nullptr;
         emit voiceRecordingFailed(
