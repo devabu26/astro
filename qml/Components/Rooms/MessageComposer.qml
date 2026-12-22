@@ -422,6 +422,10 @@ Rectangle {
         })
     }
 
+    function stopVoicePreview() {
+        voicePreviewPlayer.stop()
+    }
+
     Audio {
         id: voicePreviewPlayer
         source: root.voiceRecordingFileUrl
