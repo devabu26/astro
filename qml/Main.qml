@@ -32,6 +32,7 @@ MainView {
     property bool pendingIncomingCallPush: false
     property bool showingCallPage: false
     property bool showingRoomInformation: false
+    property bool showingProfileInformation: false
     property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
         (chatPage && chatPage.initialRoomPopulationComplete)
@@ -48,6 +49,9 @@ MainView {
     property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
 
     // String state
+    property string profileUserId: ""
+    property string profileUserName: ""
+    property string profileAvatarUrl: ""
     property string callRoomId: ""
     property string callRoomName: ""
     property string lastNotificationUrl: ""
@@ -1281,15 +1285,27 @@ MainView {
                      root.matrixAuthenticated &&
                      !root.showingSettings &&
                      !root.showingCallPage &&
-                     !root.showingRoomInformation
+                     !root.showingRoomInformation &&
+                     !root.showingProfileInformation
             enabled: !root.matrixRestoring &&
                      !root.showingRoomInformation
             z: root.showingCallPage ? 0 : 1
 
             onRoomInformationRequested: {
                 if (!root.matrixRestoring && !root.showingSettings &&
-                    !root.showingCallPage)
+                    !root.showingCallPage) {
+                    root.showingProfileInformation = false
                     root.showingRoomInformation = true
+                }
+            }
+            onUserProfileRequested: {
+                if (root.matrixRestoring || root.showingSettings || root.showingCallPage)
+                    return
+                root.profileUserId = userId
+                root.profileUserName = displayName
+                root.profileAvatarUrl = avatarUrl
+                root.showingRoomInformation = false
+                root.showingProfileInformation = true
             }
         }
 
@@ -1304,7 +1320,8 @@ MainView {
                      root.matrixAuthenticated &&
                      !root.showingSettings &&
                      !root.showingCallPage &&
-                     root.showingRoomInformation
+                     root.showingRoomInformation &&
+                     !root.showingProfileInformation
             enabled: visible
             roomName: chatPage.selectedRoom
             roomId: chatPage.selectedRoomId
@@ -1316,6 +1333,31 @@ MainView {
             onBackRequested: root.showingRoomInformation = false
             onChildRoomInformationRequested: {
                 chatPage.openRoomInformationForId(roomId)
+            }
+            onUserProfileRequested: {
+                root.profileUserId = userId
+                root.profileUserName = displayName
+                root.profileAvatarUrl = avatarUrl
+                root.showingProfileInformation = true
+            }
+        }
+
+        ProfileInformationPage {
+            anchors.fill: parent
+            z: 3
+            visible: astroBackend.storageReady &&
+                     root.matrixAuthenticated &&
+                     !root.showingSettings &&
+                     !root.showingCallPage &&
+                     root.showingProfileInformation
+            enabled: visible
+            userId: root.profileUserId
+            userName: root.profileUserName
+            avatarUrl: root.profileAvatarUrl
+            themeManager: astroThemeManager
+            onBackRequested: {
+                root.showingProfileInformation = false
+                root.showingRoomInformation = true
             }
         }
 
