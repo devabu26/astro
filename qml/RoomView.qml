@@ -4217,8 +4217,10 @@ Item {
                                         // positioning until its target delegate
                                         // has been measured. Avoid applying a
                                         // second, competing height correction.
-                                        if (timelineScroll.timelineAnchorRestorePending ||
-                                                messageList.moving)
+                                        if (!timelineScroll.canCompensateDelegateHeight(
+                                                    messageList.moving
+                                                ) ||
+                                                timelineScroll.timelineAnchorRestorePending)
                                             return
 
                                         // Only rows wholly above the viewport can
