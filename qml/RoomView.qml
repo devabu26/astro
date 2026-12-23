@@ -3429,9 +3429,10 @@ Item {
         repeat: true
 
         onTriggered: {
-            if (root.roomId !== timelineScroll.bottomScrollRoomId ||
+            if (timelineScroll.strategy !== timelineScroll.strategyFollowing ||
+                    root.roomId !== timelineScroll.bottomScrollRoomId ||
                     timelineScroll.userScrollSerial !== timelineScroll.bottomScrollUserSerial ||
-                    !timelineScroll.followLatestMessages || messageModel.count === 0) {
+                    messageModel.count === 0) {
                 stop()
                 return
             }
