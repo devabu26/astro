@@ -38,6 +38,9 @@ Item {
     property bool isEncrypted: false
     property bool isLoadingInitial: roomId !== ""
     property bool isLoadingOlder: false
+    property string pendingOlderAnchorEventId: ""
+    property real pendingOlderAnchorOffset: 0
+    property int pendingOlderAnchorScrollSerial: -1
     property bool leaveConfirmationVisible: false
     property bool leavingRoom: false
     property bool olderPaginationConsumedThisGesture: false
@@ -2031,6 +2034,14 @@ Item {
                 root.restoreCachedRoomHistory(60)
                 return
             }
+            // Snapshot the viewport immediately before requesting the page.
+            // While the request is in flight, user-driven movement refreshes
+            // this anchor so the eventual prepend preserves the latest position,
+            // not the position where the gesture originally began.
+            var requestAnchor = root.captureTimelineAnchor()
+            root.pendingOlderAnchorEventId = requestAnchor ? requestAnchor.eventId : ""
+            root.pendingOlderAnchorOffset = requestAnchor ? requestAnchor.offset : 0
+            root.pendingOlderAnchorScrollSerial = timelineScroll.userScrollSerial
             root.isLoadingOlder = true
             if (force !== true)
                 root.olderPaginationConsumedThisGesture = true
@@ -2703,11 +2714,17 @@ Item {
                 // Capture a real visible message before prepending history.
                 // If no delegate is available, leave viewport positioning to
                 // ListView rather than estimating it from total content height.
-                var timelineAnchor = root.captureTimelineAnchor()
+                var timelineAnchor = root.pendingOlderAnchorEventId !== ""
+                    ? { eventId: root.pendingOlderAnchorEventId,
+                        offset: root.pendingOlderAnchorOffset,
+                        scrollSerial: root.pendingOlderAnchorScrollSerial }
+                    : root.captureTimelineAnchor()
                 var scrollSerialAtAnchor = timelineAnchor
                     ? timelineAnchor.scrollSerial : timelineScroll.userScrollSerial
                 var scrollAnchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
                 var scrollAnchorOffset = timelineAnchor ? timelineAnchor.offset : 0
+                root.pendingOlderAnchorEventId = ""
+                root.pendingOlderAnchorScrollSerial = -1
 
                 var isDeltaPage = result.is_delta === true
                 var seenEventIds = ({})
@@ -4729,7 +4746,14 @@ Item {
                                 timelineScroll.userContentMoved(
                                     currentContentY, timelineScroll.previousObservedContentY
                                 )
-
+                                if (root.isLoadingOlder) {
+                                    var movingAnchor = root.captureTimelineAnchor()
+                                    if (movingAnchor) {
+                                        root.pendingOlderAnchorEventId = movingAnchor.eventId
+                                        root.pendingOlderAnchorOffset = movingAnchor.offset
+                                        root.pendingOlderAnchorScrollSerial = timelineScroll.userScrollSerial
+                                    }
+                                }
                             }
 
                             if (userDrivenScroll &&
