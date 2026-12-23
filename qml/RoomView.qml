@@ -1271,6 +1271,11 @@ Item {
             root.isLoadingOlder)
             return
 
+        // A notification/deep-link target is an explicit navigation request,
+        // so it takes ownership from any pending follow or anchor operation.
+        if (timelineScroll.strategy !== timelineScroll.strategyReading)
+            timelineScroll.userNavigationStarted()
+
         // First search the messages already in the model.
         for (var i = 0; i < messageModel.count; i++) {
             if (messageModel.get(i).eventId !==
@@ -1740,12 +1745,14 @@ Item {
         }
     }
 
-    function scrollToBottom() {
+    function scrollToBottom(userInitiated) {
         if (messageModel.count === 0)
             return
 
-        // Explicit navigation to the latest event re-enables auto-follow.
-        timelineScroll.beginFollowingLatest(root.roomId)
+        // Explicit navigation claims the viewport and invalidates any pending
+        // history-anchor restore. Automatic initial/live updates do not count
+        // as a new user gesture.
+        timelineScroll.beginFollowingLatest(root.roomId, userInitiated !== false)
         bottomScrollAnimation.stop()
 
         // A single positionViewAtEnd() is not sufficient for a virtualised
@@ -3130,7 +3137,7 @@ Item {
                                 timelineScroll.userScrollSerial === scrollSerialAtSchedule &&
                                 timelineScroll.followLatestMessages &&
                                 !messageList.moving) {
-                            root.scrollToBottom()
+                            root.scrollToBottom(false)
                         }
                     })
                 } else if (liveTimelineAnchor) {
