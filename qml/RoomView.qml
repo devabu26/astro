@@ -4173,6 +4173,10 @@ Item {
                         model: messageModel
                         // Prevent overshoot beyond the first or last message.
                         boundsBehavior: Flickable.StopAtBounds
+                        // Prepare one viewport of delegates ahead of the visible
+                        // area so fast flicks do not create every message row
+                        // synchronously as it enters the viewport.
+                        cacheBuffer: height
                         // Keep the active search match inside a narrow central
                         // viewport band. Unlike a one-shot positionViewAtIndex(),
                         // this remains valid when delegates resize or the model
