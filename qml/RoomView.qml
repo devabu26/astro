@@ -152,6 +152,7 @@ Item {
     }
 
     Component.onCompleted: {
+        timelineScroll.bottomScrollTimer = bottomScrollSettleTimer
         root.refreshReadReceiptPreference()
         root.updateRoomTypingSubscription()
         root.requestRtcParticipantAvatars()
@@ -793,6 +794,8 @@ Item {
             return false
 
         var restoreSerial = timelineScroll.beginAnchorRestore()
+        if (restoreSerial < 0)
+            return false
         return root.restoreTimelineAnchorAttempt(
             eventId, viewportOffset, expectedScrollSerial,
             restoreSerial, 0, fallbackContentY, fallbackContentHeight
@@ -4743,11 +4746,13 @@ Item {
                             var scrollSerialAtSchedule = timelineScroll.userScrollSerial
                             Qt.callLater(function() {
                                 if (shouldStayAtBottom &&
-                                           timelineScroll.userScrollSerial === scrollSerialAtSchedule &&
-                                           timelineScroll.followLatestMessages &&
-                                           !root.roomSearchSessionActive &&
-                                           !messageList.moving &&
-                                           !root.roomSearchScanning && !root.isLoadingOlder) {
+                                        timelineScroll.userScrollSerial === scrollSerialAtSchedule &&
+                                        timelineScroll.canFollowContentGrowth(
+                                            messageList.moving,
+                                            root.roomSearchSessionActive || root.roomSearchScanning,
+                                            root.isLoadingOlder
+                                        ) &&
+                                        !bottomScrollSettleTimer.running) {
                                     messageList.positionViewAtEnd()
                                 }
                                 root.updateBottomState()
@@ -4766,10 +4771,15 @@ Item {
                             if (timelineScroll.pendingInitialScroll && !root.isLoadingInitial) {
                                 Qt.callLater(function() { root.finishInitialScroll() })
                             } else if (wasAtBottom &&
-                                       !messageList.moving &&
-                                       !root.roomSearchScanning && !root.isLoadingOlder) {
-                                // Only follow growth when the view was already at
-                                // the old end and the user is not actively scrolling.
+                                       timelineScroll.canFollowContentGrowth(
+                                           messageList.moving,
+                                           root.roomSearchSessionActive || root.roomSearchScanning,
+                                           root.isLoadingOlder
+                                       ) &&
+                                       !bottomScrollSettleTimer.running) {
+                                // Follow-latest is the only strategy allowed to
+                                // react to content growth. An active settle timer
+                                // retains exclusive viewport ownership.
                                 messageList.positionViewAtEnd()
                                 root.updateBottomState()
                             } else {
