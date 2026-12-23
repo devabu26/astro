@@ -12,7 +12,6 @@ Item {
 
     TimelineScrollController {
         id: timelineScroll
-        listView: messageList
     }
     signal userProfileRequested(string userId, string displayName, string avatarUrl)
     readonly property bool applicationActive:
@@ -740,8 +739,7 @@ Item {
                 messageList.moving) {
             // An obsolete retry must never clear the pending flag belonging
             // to a newer anchor restoration.
-            if (restoreSerial === timelineScroll.timelineAnchorRestoreSerial)
-                timelineScroll.timelineAnchorRestorePending = false
+            timelineScroll.finishAnchorRestore(restoreSerial)
             return false
         }
 
@@ -757,7 +755,7 @@ Item {
             // where it is. A content-height delta is not a reliable substitute:
             // rows can be inserted, removed, or remeasured above the viewport,
             // so applying it can jump to an unrelated position.
-            timelineScroll.timelineAnchorRestorePending = false
+            timelineScroll.finishAnchorRestore(restoreSerial)
             return false
         }
 
@@ -783,7 +781,7 @@ Item {
         messageList.contentY = Math.max(
             0, Math.min(maximumY, position.y - viewportOffset)
         )
-        timelineScroll.timelineAnchorRestorePending = false
+        timelineScroll.finishAnchorRestore(restoreSerial)
         return true
     }
 
@@ -794,9 +792,7 @@ Item {
                  expectedScrollSerial !== timelineScroll.userScrollSerial))
             return false
 
-        timelineScroll.timelineAnchorRestoreSerial++
-        var restoreSerial = timelineScroll.timelineAnchorRestoreSerial
-        timelineScroll.timelineAnchorRestorePending = true
+        var restoreSerial = timelineScroll.beginAnchorRestore()
         return root.restoreTimelineAnchorAttempt(
             eventId, viewportOffset, expectedScrollSerial,
             restoreSerial, 0, fallbackContentY, fallbackContentHeight
