@@ -11,6 +11,7 @@ Item {
     id: root
 
     signal roomInformationRequested()
+    signal userProfileRequested(string userId, string displayName, string avatarUrl)
 
     // =========================================================
     // Properties
@@ -2230,6 +2231,7 @@ function loadRooms(json, finished) {
                 }
 
                 onRoomInformationRequested: root.roomInformationRequested()
+                onUserProfileRequested: root.userProfileRequested(userId, displayName, avatarUrl)
 
                 onCallRequested: {
                     if (!root.mainRoot || root.mainRoot.matrixRestoring)
