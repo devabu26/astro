@@ -1248,15 +1248,10 @@ Item {
         root.hasMoreHistory = true
         root.isLoadingOlder = false
         root.isLoadingInitial = true
-        timelineScroll.pendingInitialScroll = false
+        timelineScroll.resetForRoom()
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
-        timelineScroll.isAtBottom = true
         timelineScroll.showReturnToBottom = false
-        timelineScroll.followLatestMessages = true
-        timelineScroll.previousObservedContentY = 0
-        timelineScroll.userScrollSerial++
-        timelineScroll.previousMessageContentHeight = 0
         root.timelineLoadError = ""
 
         console.log(
@@ -1751,13 +1746,8 @@ Item {
             return
 
         // Explicit navigation to the latest event re-enables auto-follow.
-        timelineScroll.followLatestMessages = true
+        timelineScroll.beginFollowingLatest(root.roomId)
         bottomScrollAnimation.stop()
-        timelineScroll.bottomScrollAttempts = 0
-        timelineScroll.bottomScrollStablePasses = 0
-        timelineScroll.bottomScrollLastContentHeight = -1
-        timelineScroll.bottomScrollUserSerial = timelineScroll.userScrollSerial
-        timelineScroll.bottomScrollRoomId = root.roomId
 
         // A single positionViewAtEnd() is not sufficient for a virtualised
         // timeline: delegates can still be created or resized after the
@@ -1964,9 +1954,8 @@ Item {
         var userMovedDuringInitialLoad =
             timelineScroll.userScrollSerial !== timelineScroll.pendingInitialScrollSerial
 
-        timelineScroll.pendingInitialScroll = false
+        timelineScroll.finishInitialScroll(userMovedDuringInitialLoad)
         if (userMovedDuringInitialLoad) {
-            timelineScroll.followLatestMessages = false
             timelineScroll.previousObservedContentY = messageList.contentY
             root.updateBottomState()
             return
@@ -2503,8 +2492,7 @@ Item {
 
                 // Keep the initial-loading state active until
                 // the message layout is ready for scrolling.
-                timelineScroll.pendingInitialScrollSerial = timelineScroll.userScrollSerial
-                timelineScroll.pendingInitialScroll = true
+                timelineScroll.beginInitialScroll()
 
                 for (var i = 0; i < messages.length; i++) {
                     var message = messages[i]
@@ -4817,7 +4805,7 @@ Item {
                                     messageList.contentY >= Math.max(
                                         0, messageList.contentHeight - messageList.height
                                     ) - 1) {
-                                timelineScroll.followLatestMessages = true
+                                timelineScroll.userMovementEnded(true)
                             }
 
                             // Paginate only after a real upward gesture reaches
