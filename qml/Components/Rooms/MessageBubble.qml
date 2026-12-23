@@ -178,6 +178,7 @@ Item {
     z: root.isActiveVideoPlayback ? 2 : 0
 
     signal imageClicked(string imageUrl)
+    signal userProfileRequested(string userId, string displayName, string avatarUrl)
     signal fileClicked(string fileName, string mimeType, string mediaSourceJson)
     signal audioPlaybackRequested(string eventId, string mediaSourceJson, string mimeType)
     signal videoFullscreenRequested(var output, var originalParent, var mediaPlayer,var downloadItem)
@@ -907,6 +908,16 @@ Item {
             }
 
             visible: true
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.showAvatar && root.sender.length > 0
+                onClicked: root.userProfileRequested(
+                    root.sender,
+                    root.senderDisplayName || root.sender,
+                    root.avatarUrl
+                )
+            }
         }
 
         Rectangle {
