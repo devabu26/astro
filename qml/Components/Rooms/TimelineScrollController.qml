@@ -6,10 +6,9 @@ import QtQuick 2.15
 QtObject {
     id: controller
 
-    property var listView: null
-
     property bool followLatestMessages: true
     property bool isAtBottom: true
+    property bool showReturnToBottom: false
     property bool timelineAnchorRestorePending: false
     property bool userScrolledTowardHistory: false
     property bool pendingInitialScroll: false
@@ -30,6 +29,17 @@ QtObject {
     function invalidateAnchorRestore() {
         timelineAnchorRestoreSerial++
         timelineAnchorRestorePending = false
+    }
+
+    function beginAnchorRestore() {
+        timelineAnchorRestoreSerial++
+        timelineAnchorRestorePending = true
+        return timelineAnchorRestoreSerial
+    }
+
+    function finishAnchorRestore(serial) {
+        if (serial === timelineAnchorRestoreSerial)
+            timelineAnchorRestorePending = false
     }
 
     function userNavigationStarted() {
@@ -79,6 +89,7 @@ QtObject {
         userScrolledTowardHistory = false
         followLatestMessages = true
         isAtBottom = true
+        showReturnToBottom = false
         pendingInitialScroll = false
         previousObservedContentY = 0
         previousMessageContentHeight = 0
