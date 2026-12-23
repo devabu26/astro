@@ -17,6 +17,7 @@ Item {
     property string membersError: ""
     signal backRequested()
     signal childRoomInformationRequested(string roomId)
+    signal userProfileRequested(string userId, string displayName, string avatarUrl)
 
     onRoomIdChanged: {
         showingMembers = false
@@ -474,6 +475,14 @@ Item {
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     visible: !!modelData.avatar_data_url
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: root.userProfileRequested(
+                                        modelData.user_id,
+                                        modelData.display_name || modelData.user_id,
+                                        modelData.avatar_data_url || modelData.avatar_url || ""
+                                    )
                                 }
                             }
                             Column {
