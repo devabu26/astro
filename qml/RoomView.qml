@@ -3152,9 +3152,17 @@ Item {
 
                     var updatedRoomId = root.roomId
 
+                    // Capture the user's scroll generation before deferring.
+                    // A gesture may begin between this live update and the
+                    // callback; in that case the user's position takes priority.
+                    var scrollSerialAtSchedule = root.userScrollSerial
                     Qt.callLater(function() {
-                        if (root.roomId === updatedRoomId)
+                        if (root.roomId === updatedRoomId &&
+                                root.userScrollSerial === scrollSerialAtSchedule &&
+                                root.followLatestMessages &&
+                                !messageList.moving) {
                             root.scrollToBottom()
+                        }
                     })
                 } else if (liveTimelineAnchor) {
                     // Restore after ListView has processed the whole model
@@ -4163,6 +4171,8 @@ Item {
 
                         anchors.fill: parent
                         model: messageModel
+                        // Prevent overshoot beyond the first or last message.
+                        boundsBehavior: Flickable.StopAtBounds
                         // Keep the active search match inside a narrow central
                         // viewport band. Unlike a one-shot positionViewAtIndex(),
                         // this remains valid when delegates resize or the model
