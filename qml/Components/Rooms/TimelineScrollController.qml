@@ -47,7 +47,8 @@ QtObject {
     function beginAnchorRestore() {
         if (strategy === strategyInitial)
             return -1
-        strategyBeforeRestore = strategy
+        if (strategy !== strategyRestoring)
+            strategyBeforeRestore = strategy
         strategy = strategyRestoring
         timelineAnchorRestoreSerial++
         return timelineAnchorRestoreSerial
