@@ -1,17 +1,24 @@
 import QtQuick 2.15
 
-// Owns timeline scroll intent and invalidates deferred viewport work whenever
-// a user gesture takes control. RoomView remains responsible for rendering,
-// pagination and Matrix-specific behaviour.
+// Single authority for viewport ownership. Only one strategy may own the
+// ListView at a time; every user gesture invalidates pending automatic work.
 QtObject {
     id: controller
 
-    property bool followLatestMessages: true
+    readonly property string strategyIdle: "idle"
+    readonly property string strategyFollowing: "following-latest"
+    readonly property string strategyReading: "reading-history"
+    readonly property string strategyRestoring: "restoring-anchor"
+    readonly property string strategyInitial: "initial-positioning"
+    property string strategy: strategyFollowing
+    property string strategyBeforeRestore: strategyReading
+
+    property bool followLatestMessages: strategy === strategyFollowing
     property bool isAtBottom: true
     property bool showReturnToBottom: false
-    property bool timelineAnchorRestorePending: false
+    property bool timelineAnchorRestorePending: strategy === strategyRestoring
     property bool userScrolledTowardHistory: false
-    property bool pendingInitialScroll: false
+    property bool pendingInitialScroll: strategy === strategyInitial
 
     property int userScrollSerial: 0
     property int timelineAnchorRestoreSerial: 0
@@ -26,42 +33,57 @@ QtObject {
 
     property string bottomScrollRoomId: ""
 
+    function stopAutomaticWork() {
+        if (bottomScrollTimer && bottomScrollTimer.running)
+            bottomScrollTimer.stop()
+    }
+
     function invalidateAnchorRestore() {
         timelineAnchorRestoreSerial++
-        timelineAnchorRestorePending = false
+        if (strategy === strategyRestoring)
+            strategy = strategyBeforeRestore
     }
 
     function beginAnchorRestore() {
+        if (strategy === strategyInitial)
+            return -1
+        strategyBeforeRestore = strategy
+        strategy = strategyRestoring
         timelineAnchorRestoreSerial++
-        timelineAnchorRestorePending = true
         return timelineAnchorRestoreSerial
     }
 
     function finishAnchorRestore(serial) {
-        if (serial === timelineAnchorRestoreSerial)
-            timelineAnchorRestorePending = false
+        if (serial !== timelineAnchorRestoreSerial ||
+                strategy !== strategyRestoring)
+            return
+        strategy = strategyBeforeRestore
     }
 
     function userNavigationStarted() {
+        stopAutomaticWork()
         userScrollSerial++
-        invalidateAnchorRestore()
-        followLatestMessages = false
+        timelineAnchorRestoreSerial++
+        strategy = strategyReading
+        userScrolledTowardHistory = false
     }
 
     function userContentMoved(currentContentY, previousContentY) {
         userScrollSerial++
-        invalidateAnchorRestore()
+        timelineAnchorRestoreSerial++
+        if (strategy === strategyRestoring)
+            strategy = strategyReading
         if (currentContentY < previousContentY)
-            followLatestMessages = false
+            strategy = strategyReading
     }
 
     function userMovementEnded(reachedLatest) {
-        if (reachedLatest)
-            followLatestMessages = true
+        strategy = reachedLatest ? strategyFollowing : strategyReading
     }
 
     function beginFollowingLatest(roomId) {
-        followLatestMessages = true
+        stopAutomaticWork()
+        strategy = strategyFollowing
         bottomScrollAttempts = 0
         bottomScrollStablePasses = 0
         bottomScrollLastContentHeight = -1
@@ -69,28 +91,35 @@ QtObject {
         bottomScrollRoomId = roomId
     }
 
+    function canFollowContentGrowth(moving, searching, loadingOlder) {
+        return strategy === strategyFollowing &&
+                !moving && !searching && !loadingOlder
+    }
+
     function beginInitialScroll() {
+        stopAutomaticWork()
+        strategy = strategyInitial
         pendingInitialScrollSerial = userScrollSerial
-        pendingInitialScroll = true
     }
 
     function finishInitialScroll(userMoved) {
-        pendingInitialScroll = false
-        if (userMoved)
-            followLatestMessages = false
+        if (strategy !== strategyInitial)
+            return
+        strategy = userMoved ? strategyReading : strategyFollowing
     }
 
     function cancelInitialScroll() {
-        pendingInitialScroll = false
+        if (strategy === strategyInitial)
+            strategy = strategyReading
     }
 
     function resetForRoom() {
-        invalidateAnchorRestore()
+        stopAutomaticWork()
+        timelineAnchorRestoreSerial++
+        strategy = strategyFollowing
         userScrolledTowardHistory = false
-        followLatestMessages = true
         isAtBottom = true
         showReturnToBottom = false
-        pendingInitialScroll = false
         previousObservedContentY = 0
         previousMessageContentHeight = 0
         userScrollSerial++
@@ -100,4 +129,6 @@ QtObject {
         bottomScrollUserSerial = -1
         bottomScrollRoomId = ""
     }
+
+    property var bottomScrollTimer: null
 }
