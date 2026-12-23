@@ -1971,7 +1971,7 @@ Item {
         // action. Initial delegates can still acquire their final heights after
         // the first layout pass (media, rich text and asynchronous content), so
         // a one-shot positionViewAtEnd() can leave the room above its newest event.
-        root.scrollToBottom()
+        root.scrollToBottom(false)
         timelineScroll.previousObservedContentY = messageList.contentY
 
         root.updateBottomState()
