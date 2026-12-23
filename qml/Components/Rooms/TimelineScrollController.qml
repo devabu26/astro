@@ -47,6 +47,7 @@ QtObject {
     function beginAnchorRestore() {
         if (strategy === strategyInitial)
             return -1
+        stopAutomaticWork()
         if (strategy !== strategyRestoring)
             strategyBeforeRestore = strategy
         strategy = strategyRestoring
@@ -84,6 +85,7 @@ QtObject {
 
     function beginFollowingLatest(roomId) {
         stopAutomaticWork()
+        timelineAnchorRestoreSerial++
         strategy = strategyFollowing
         bottomScrollAttempts = 0
         bottomScrollStablePasses = 0
@@ -97,8 +99,13 @@ QtObject {
                 !moving && !searching && !loadingOlder
     }
 
+    function canCompensateDelegateHeight(moving) {
+        return strategy === strategyReading && !moving
+    }
+
     function beginInitialScroll() {
         stopAutomaticWork()
+        timelineAnchorRestoreSerial++
         strategy = strategyInitial
         pendingInitialScrollSerial = userScrollSerial
     }
