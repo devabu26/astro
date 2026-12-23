@@ -2421,14 +2421,8 @@ Item {
         hasMoreHistory = true
         isLoadingOlder = false
         isLoadingInitial = roomId !== ""
-        timelineScroll.isAtBottom = true
-        timelineScroll.showReturnToBottom = false
-        timelineScroll.followLatestMessages = true
-        timelineScroll.previousObservedContentY = 0
-        timelineScroll.userScrollSerial++
-        timelineScroll.previousMessageContentHeight = 0
+        timelineScroll.resetForRoom()
         readReceiptSent = false
-        timelineScroll.pendingInitialScroll = false
     }
 
     // =====================================
@@ -2454,7 +2448,7 @@ Item {
 
             if (error !== "") {
                 root.isLoadingInitial = false
-                timelineScroll.pendingInitialScroll = false
+                timelineScroll.cancelInitialScroll()
                 root.timelineLoadError = error
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
