@@ -1,0 +1,125 @@
+import QtQuick 2.15
+import Lomiri.Components 1.3
+
+Item {
+    id: root
+    property string userId: ""
+    property string userName: ""
+    property string avatarUrl: ""
+    property var themeManager
+    signal backRequested()
+
+    readonly property string fontFamily: themeManager
+        ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property real textScale: themeManager
+        ? themeManager.values["text.body_size"] / 1.8 : 1.0
+    readonly property color primaryText: themeManager
+        ? themeManager.values["text.primary"] : "white"
+    readonly property color secondaryText: themeManager
+        ? themeManager.values["text.secondary"] : "#AAB7C2"
+    readonly property color surface: themeManager
+        ? themeManager.values["background.surface_raised"] : "#223342"
+    readonly property color pageColor: themeManager
+        ? themeManager.values["background.page"] : "#101820"
+
+    Rectangle { anchors.fill: parent; color: root.pageColor }
+
+    Column {
+        anchors.fill: parent
+        spacing: 0
+
+        Rectangle {
+            width: parent.width
+            height: units.gu(8)
+            color: root.themeManager
+                ? root.themeManager.values["header.background"] : "#1B2935"
+
+            Row {
+                anchors.fill: parent
+                anchors.leftMargin: units.gu(2)
+                spacing: units.gu(2)
+
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: units.gu(5)
+                    height: width
+                    radius: width / 2
+                    color: root.surface
+                    Text {
+                        anchors.centerIn: parent
+                        text: "‹"
+                        color: root.primaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(3 * root.textScale)
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.backRequested()
+                    }
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Profile"
+                    color: root.primaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(2.5 * root.textScale)
+                    font.bold: true
+                }
+            }
+        }
+
+        Item {
+            width: parent.width
+            height: parent.height - units.gu(8)
+
+            Column {
+                anchors.centerIn: parent
+                width: Math.min(parent.width - units.gu(6), units.gu(36))
+                spacing: units.gu(2)
+
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: units.gu(20)
+                    height: width
+                    radius: width / 2
+                    color: root.surface
+                    clip: true
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: (root.userName || root.userId || "?").charAt(0).toUpperCase()
+                        color: root.primaryText
+                        font.family: root.fontFamily
+                        font.bold: true
+                        font.pixelSize: units.gu(8)
+                        visible: profileAvatar.status !== Image.Ready
+                    }
+
+                    Image {
+                        id: profileAvatar
+                        anchors.fill: parent
+                        source: root.avatarUrl
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: status === Image.Ready
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.userName || root.userId || "Unknown user"
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    color: root.primaryText
+                    font.family: root.themeManager
+                        ? (root.themeManager.values["text.heading_font_family"] || root.fontFamily)
+                        : root.fontFamily
+                    font.pixelSize: units.gu(2.5 * root.textScale)
+                    font.bold: true
+                }
+            }
+        }
+    }
+}
