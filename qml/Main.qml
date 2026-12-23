@@ -33,6 +33,7 @@ MainView {
     property bool showingCallPage: false
     property bool showingRoomInformation: false
     property bool showingProfileInformation: false
+    property bool profileReturnToRoomInformation: false
     property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
         (chatPage && chatPage.initialRoomPopulationComplete)
@@ -1304,6 +1305,7 @@ MainView {
                 root.profileUserId = userId
                 root.profileUserName = displayName
                 root.profileAvatarUrl = avatarUrl
+                root.profileReturnToRoomInformation = false
                 root.showingRoomInformation = false
                 root.showingProfileInformation = true
             }
@@ -1338,6 +1340,7 @@ MainView {
                 root.profileUserId = userId
                 root.profileUserName = displayName
                 root.profileAvatarUrl = avatarUrl
+                root.profileReturnToRoomInformation = true
                 root.showingProfileInformation = true
             }
         }
@@ -1357,7 +1360,7 @@ MainView {
             themeManager: astroThemeManager
             onBackRequested: {
                 root.showingProfileInformation = false
-                root.showingRoomInformation = true
+                root.showingRoomInformation = root.profileReturnToRoomInformation
             }
         }
 
