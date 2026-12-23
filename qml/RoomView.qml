@@ -4671,13 +4671,11 @@ Item {
                         }
 
                         clip: true
-                        boundsBehavior: Flickable.StopAtBounds
                         maximumFlickVelocity: 2500
                         flickDeceleration: 1500
                         spacing: 0
                         // Keep one viewport of delegates ready ahead of the
                         // user's scroll position without retaining full history.
-                        cacheBuffer: height
 
                         // Wheel/trackpad input does not reliably set
                         // Flickable.dragging or flicking. Invalidate deferred
