@@ -612,6 +612,8 @@ Item {
         root.reactionPickerVisible = false
         root.reactionPickerEventId = ""
         root.isLoadingOlder = false
+        root.pendingOlderAnchorEventId = ""
+        root.pendingOlderAnchorScrollSerial = -1
         root.pendingOlderTimelineRequestId = null
         root.isLoadingInitial = false
         root.pendingTargetEventId = ""
@@ -2708,6 +2710,8 @@ Item {
                         root.roomSearchHistoryPages.push(deferredRows)
                     root.hasMoreHistory = result.reached_start !== true
                     root.isLoadingOlder = false
+                    root.pendingOlderAnchorEventId = ""
+                    root.pendingOlderAnchorScrollSerial = -1
                     return
                 }
 
