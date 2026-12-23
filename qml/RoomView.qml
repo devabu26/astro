@@ -9,6 +9,11 @@ import "BuildInfo.js" as BuildInfo
 
 Item {
     id: root
+
+    TimelineScrollController {
+        id: timelineScroll
+        listView: messageList
+    }
     signal userProfileRequested(string userId, string displayName, string avatarUrl)
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
@@ -21,7 +26,6 @@ Item {
     property bool deleteRequestInFlight: false
     readonly property bool desktopBuild:
         BuildInfo.isDesktop
-    property bool followLatestMessages: true
     property bool fullscreenControlsVisible: true
     readonly property bool fullscreenVideoActive:
         fullscreenVideoOutput !== null
@@ -32,7 +36,6 @@ Item {
     readonly property bool modalMediaViewerOpen:
         roomMedia.imageViewerOpen || roomMedia.pdfViewerOpen ||
         root.fullscreenVideoActive
-    property bool isAtBottom: true
     property bool showReturnToBottom: false
     property bool isEncrypted: false
     property bool isLoadingInitial: roomId !== ""
@@ -40,7 +43,6 @@ Item {
     property bool leaveConfirmationVisible: false
     property bool leavingRoom: false
     property bool olderPaginationConsumedThisGesture: false
-    property bool pendingInitialScroll: false
     property bool reactionPickerVisible: false
     property bool readReceiptSent: false
     property bool roomMenuVisible: false
@@ -49,29 +51,17 @@ Item {
     property bool roomSearchSessionActive: false
     property bool roomSearchVisible: false
     property bool sendReadReceiptsEnabled: true
-    property bool timelineAnchorRestorePending: false
-    property bool userScrolledTowardHistory: false
     property bool wideLayout: false
     property int attachmentCompletedCount: 0
     property int attachmentPendingCount: 0
     property int attachmentRequestSerial: 0
     property int attachmentSuccessfulCount: 0
-    property int bottomScrollAttempts: 0
-    property int bottomScrollStablePasses: 0
-    property int bottomScrollUserSerial: -1
-    property real bottomScrollLastContentHeight: -1
-    property string bottomScrollRoomId: ""
-    property int pendingInitialScrollSerial: 0
     property int receiptPresentationRevision: 0
     property int roomSearchCurrentIndex: -1
     property int roomSearchPendingRowIndex: 0
     property int roomSearchResultCount: 0
     property int targetPaginationStartCount: -1
     property int targetRequestSerial: 0
-    property int timelineAnchorRestoreSerial: 0
-    property int userScrollSerial: 0
-    property real previousMessageContentHeight: 0
-    property real previousObservedContentY: 0
     property real reactionPickerX: 0
     property real reactionPickerY: 0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
@@ -650,7 +640,7 @@ Item {
         var anchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
         var anchorOffset = timelineAnchor ? timelineAnchor.offset : 0
         var scrollSerialAtRestore = timelineAnchor
-            ? timelineAnchor.scrollSerial : root.userScrollSerial
+            ? timelineAnchor.scrollSerial : timelineScroll.userScrollSerial
         var count = limit > 0 ? Math.min(limit, availableRows.length) : availableRows.length
         var batch = availableRows.slice(0, count)
         roomSearchHistoryPages = []
@@ -695,7 +685,7 @@ Item {
 
         if (insertedCount > 0 && anchorEventId !== "") {
             Qt.callLater(function() {
-                if (root.userScrollSerial !== scrollSerialAtRestore)
+                if (timelineScroll.userScrollSerial !== scrollSerialAtRestore)
                     return
                 root.restoreTimelineAnchor(anchorEventId, anchorOffset, scrollSerialAtRestore)
             })
@@ -745,14 +735,14 @@ Item {
                                           expectedScrollSerial,
                                           restoreSerial, attempt,
                                           fallbackContentY, fallbackContentHeight) {
-        if (restoreSerial !== root.timelineAnchorRestoreSerial ||
+        if (restoreSerial !== timelineScroll.timelineAnchorRestoreSerial ||
                 (expectedScrollSerial !== undefined &&
-                 expectedScrollSerial !== root.userScrollSerial) ||
+                 expectedScrollSerial !== timelineScroll.userScrollSerial) ||
                 messageList.moving) {
             // An obsolete retry must never clear the pending flag belonging
             // to a newer anchor restoration.
-            if (restoreSerial === root.timelineAnchorRestoreSerial)
-                root.timelineAnchorRestorePending = false
+            if (restoreSerial === timelineScroll.timelineAnchorRestoreSerial)
+                timelineScroll.timelineAnchorRestorePending = false
             return false
         }
 
@@ -768,7 +758,7 @@ Item {
             // where it is. A content-height delta is not a reliable substitute:
             // rows can be inserted, removed, or remeasured above the viewport,
             // so applying it can jump to an unrelated position.
-            root.timelineAnchorRestorePending = false
+            timelineScroll.timelineAnchorRestorePending = false
             return false
         }
 
@@ -794,7 +784,7 @@ Item {
         messageList.contentY = Math.max(
             0, Math.min(maximumY, position.y - viewportOffset)
         )
-        root.timelineAnchorRestorePending = false
+        timelineScroll.timelineAnchorRestorePending = false
         return true
     }
 
@@ -802,12 +792,12 @@ Item {
                                    fallbackContentY, fallbackContentHeight) {
         if (!eventId ||
                 (expectedScrollSerial !== undefined &&
-                 expectedScrollSerial !== root.userScrollSerial))
+                 expectedScrollSerial !== timelineScroll.userScrollSerial))
             return false
 
-        root.timelineAnchorRestoreSerial++
-        var restoreSerial = root.timelineAnchorRestoreSerial
-        root.timelineAnchorRestorePending = true
+        timelineScroll.timelineAnchorRestoreSerial++
+        var restoreSerial = timelineScroll.timelineAnchorRestoreSerial
+        timelineScroll.timelineAnchorRestorePending = true
         return root.restoreTimelineAnchorAttempt(
             eventId, viewportOffset, expectedScrollSerial,
             restoreSerial, 0, fallbackContentY, fallbackContentHeight
@@ -1259,15 +1249,15 @@ Item {
         root.hasMoreHistory = true
         root.isLoadingOlder = false
         root.isLoadingInitial = true
-        root.pendingInitialScroll = false
+        timelineScroll.pendingInitialScroll = false
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
-        root.isAtBottom = true
+        timelineScroll.isAtBottom = true
         root.showReturnToBottom = false
-        root.followLatestMessages = true
-        root.previousObservedContentY = 0
-        root.userScrollSerial++
-        root.previousMessageContentHeight = 0
+        timelineScroll.followLatestMessages = true
+        timelineScroll.previousObservedContentY = 0
+        timelineScroll.userScrollSerial++
+        timelineScroll.previousMessageContentHeight = 0
         root.timelineLoadError = ""
 
         console.log(
@@ -1762,13 +1752,13 @@ Item {
             return
 
         // Explicit navigation to the latest event re-enables auto-follow.
-        root.followLatestMessages = true
+        timelineScroll.followLatestMessages = true
         bottomScrollAnimation.stop()
-        root.bottomScrollAttempts = 0
-        root.bottomScrollStablePasses = 0
-        root.bottomScrollLastContentHeight = -1
-        root.bottomScrollUserSerial = root.userScrollSerial
-        root.bottomScrollRoomId = root.roomId
+        timelineScroll.bottomScrollAttempts = 0
+        timelineScroll.bottomScrollStablePasses = 0
+        timelineScroll.bottomScrollLastContentHeight = -1
+        timelineScroll.bottomScrollUserSerial = timelineScroll.userScrollSerial
+        timelineScroll.bottomScrollRoomId = root.roomId
 
         // A single positionViewAtEnd() is not sufficient for a virtualised
         // timeline: delegates can still be created or resized after the
@@ -1795,7 +1785,7 @@ Item {
             return {
                 eventId: eventId,
                 offset: position.y - messageList.contentY,
-                scrollSerial: root.userScrollSerial
+                scrollSerial: timelineScroll.userScrollSerial
             }
         }
         return null
@@ -1812,7 +1802,7 @@ Item {
         // is not always a reliable measure of whether the viewport is at end.
         // Keep a small proximity allowance for fractional delegate/layout
         // rounding on Ubuntu Touch.
-        root.isAtBottom = messageList.atYEnd ||
+        timelineScroll.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
 
         // Keep the navigation affordance independent from read-receipt and
@@ -1831,7 +1821,7 @@ Item {
             var settledBottom = Math.max(
                 0, messageList.contentHeight - messageList.height
             )
-            root.isAtBottom = messageList.atYEnd ||
+            timelineScroll.isAtBottom = messageList.atYEnd ||
                 messageList.contentY >= settledBottom - units.gu(5)
             root.showReturnToBottom = !messageList.atYEnd &&
                 messageList.contentY < settledBottom - units.gu(1)
@@ -1864,10 +1854,10 @@ Item {
         var bottomPosition = Math.max(
             0, messageList.contentHeight - messageList.height
         )
-        root.isAtBottom = messageList.atYEnd ||
+        timelineScroll.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
 
-        if (!root.isAtBottom) {
+        if (!timelineScroll.isAtBottom) {
             root.readReceiptSent = false
             return
         }
@@ -1875,7 +1865,7 @@ Item {
         if (
             root.readReceiptSent ||
             root.isLoadingInitial ||
-            root.pendingInitialScroll ||
+            timelineScroll.pendingInitialScroll ||
             !root.backend ||
             root.roomId === "" ||
             (root.chatPreferences && !root.chatPreferences.sendReadReceiptsEnabled)
@@ -1963,7 +1953,7 @@ Item {
     // =====================================
 
     function finishInitialScroll() {
-        if (!root.pendingInitialScroll)
+        if (!timelineScroll.pendingInitialScroll)
             return
 
         if (root.isLoadingInitial)
@@ -1973,12 +1963,12 @@ Item {
         // room's timeline was requested. This can happen when the first batch
         // has rendered but delegate sizing is still settling.
         var userMovedDuringInitialLoad =
-            root.userScrollSerial !== root.pendingInitialScrollSerial
+            timelineScroll.userScrollSerial !== timelineScroll.pendingInitialScrollSerial
 
-        root.pendingInitialScroll = false
+        timelineScroll.pendingInitialScroll = false
         if (userMovedDuringInitialLoad) {
-            root.followLatestMessages = false
-            root.previousObservedContentY = messageList.contentY
+            timelineScroll.followLatestMessages = false
+            timelineScroll.previousObservedContentY = messageList.contentY
             root.updateBottomState()
             return
         }
@@ -1988,7 +1978,7 @@ Item {
         // the first layout pass (media, rich text and asynchronous content), so
         // a one-shot positionViewAtEnd() can leave the room above its newest event.
         root.scrollToBottom()
-        root.previousObservedContentY = messageList.contentY
+        timelineScroll.previousObservedContentY = messageList.contentY
 
         root.updateBottomState()
 
@@ -2023,7 +2013,7 @@ Item {
         if (root.roomId === "")
             return
 
-        if (root.isLoadingInitial || root.pendingInitialScroll)
+        if (root.isLoadingInitial || timelineScroll.pendingInitialScroll)
             return
 
         if (root.isLoadingOlder)
@@ -2326,7 +2316,7 @@ Item {
             (function(anchor, expectedRoomId) {
                 Qt.callLater(function() {
                     if (root.roomId === expectedRoomId &&
-                            root.userScrollSerial === anchor.scrollSerial) {
+                            timelineScroll.userScrollSerial === anchor.scrollSerial) {
                         root.restoreTimelineAnchor(
                             anchor.eventId, anchor.offset, anchor.scrollSerial
                         )
@@ -2395,9 +2385,9 @@ Item {
         }
 
         root.pendingOlderTimelineRequestId = null
-        root.timelineAnchorRestoreSerial++
-        root.timelineAnchorRestorePending = false
-        root.userScrolledTowardHistory = false
+        timelineScroll.timelineAnchorRestoreSerial++
+        timelineScroll.timelineAnchorRestorePending = false
+        timelineScroll.userScrolledTowardHistory = false
         var previousTimelineRoomId = root.timelineRoomId
         if (previousTimelineRoomId !== "" && previousTimelineRoomId !== root.roomId
             && root.backend) {
@@ -2477,7 +2467,7 @@ Item {
 
             if (error !== "") {
                 root.isLoadingInitial = false
-                root.pendingInitialScroll = false
+                timelineScroll.pendingInitialScroll = false
                 root.timelineLoadError = error
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
@@ -2515,8 +2505,8 @@ Item {
 
                 // Keep the initial-loading state active until
                 // the message layout is ready for scrolling.
-                root.pendingInitialScrollSerial = root.userScrollSerial
-                root.pendingInitialScroll = true
+                timelineScroll.pendingInitialScrollSerial = timelineScroll.userScrollSerial
+                timelineScroll.pendingInitialScroll = true
 
                 for (var i = 0; i < messages.length; i++) {
                     var message = messages[i]
@@ -2613,7 +2603,7 @@ Item {
 
             } catch (parseError) {
                 root.isLoadingInitial = false
-                root.pendingInitialScroll = false
+                timelineScroll.pendingInitialScroll = false
                 root.timelineLoadError = "parse"
 
                 console.log(
@@ -2729,7 +2719,7 @@ Item {
                 // ListView rather than estimating it from total content height.
                 var timelineAnchor = root.captureTimelineAnchor()
                 var scrollSerialAtAnchor = timelineAnchor
-                    ? timelineAnchor.scrollSerial : root.userScrollSerial
+                    ? timelineAnchor.scrollSerial : timelineScroll.userScrollSerial
                 var scrollAnchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
                 var scrollAnchorOffset = timelineAnchor ? timelineAnchor.offset : 0
 
@@ -2837,7 +2827,7 @@ Item {
                     Qt.callLater(function() {
                         if (root.roomId !== roomId)
                             return
-                        if (root.userScrollSerial === scrollSerialAtAnchor &&
+                        if (timelineScroll.userScrollSerial === scrollSerialAtAnchor &&
                                 !messageList.moving) {
                             if (scrollAnchorEventId !== "") {
                                 // Restore only against the same visible event.
@@ -2881,7 +2871,7 @@ Item {
                 // Only follow incoming messages automatically
                 // when the user was already at the bottom.
                 var shouldStickToBottom =
-                    root.followLatestMessages && root.isAtBottom
+                    timelineScroll.followLatestMessages && timelineScroll.isAtBottom
                 var addedLatestMessage = false
 
                 for (var u = 0; u < updates.length; u++) {
@@ -2901,7 +2891,7 @@ Item {
                         // does not cause another apparent timeline jump.
                         var redactionAnchorEventId = ""
                         var redactionAnchorOffset = 0
-                        var redactionScrollSerial = root.userScrollSerial
+                        var redactionScrollSerial = timelineScroll.userScrollSerial
                         for (var anchorIndex = 0;
                              anchorIndex < messageModel.count; anchorIndex++) {
                             var anchorDelegate = messageList.itemAtIndex(anchorIndex)
@@ -3155,11 +3145,11 @@ Item {
                     // Capture the user's scroll generation before deferring.
                     // A gesture may begin between this live update and the
                     // callback; in that case the user's position takes priority.
-                    var scrollSerialAtSchedule = root.userScrollSerial
+                    var scrollSerialAtSchedule = timelineScroll.userScrollSerial
                     Qt.callLater(function() {
                         if (root.roomId === updatedRoomId &&
-                                root.userScrollSerial === scrollSerialAtSchedule &&
-                                root.followLatestMessages &&
+                                timelineScroll.userScrollSerial === scrollSerialAtSchedule &&
+                                timelineScroll.followLatestMessages &&
                                 !messageList.moving) {
                             root.scrollToBottom()
                         }
@@ -3171,7 +3161,7 @@ Item {
                     (function(anchor) {
                         Qt.callLater(function() {
                             if (root.roomId === roomId &&
-                                    root.userScrollSerial === anchor.scrollSerial) {
+                                    timelineScroll.userScrollSerial === anchor.scrollSerial) {
                                 root.restoreTimelineAnchor(
                                     anchor.eventId, anchor.offset, anchor.scrollSerial
                                 )
@@ -3460,14 +3450,14 @@ Item {
         repeat: true
 
         onTriggered: {
-            if (root.roomId !== root.bottomScrollRoomId ||
-                    root.userScrollSerial !== root.bottomScrollUserSerial ||
-                    !root.followLatestMessages || messageModel.count === 0) {
+            if (root.roomId !== timelineScroll.bottomScrollRoomId ||
+                    timelineScroll.userScrollSerial !== timelineScroll.bottomScrollUserSerial ||
+                    !timelineScroll.followLatestMessages || messageModel.count === 0) {
                 stop()
                 return
             }
 
-            root.bottomScrollAttempts++
+            timelineScroll.bottomScrollAttempts++
             messageList.positionViewAtEnd()
 
             var currentHeight = messageList.contentHeight
@@ -3479,16 +3469,16 @@ Item {
 
             if (atEnd &&
                     Math.abs(currentHeight -
-                             root.bottomScrollLastContentHeight) < 0.5) {
-                root.bottomScrollStablePasses++
+                             timelineScroll.bottomScrollLastContentHeight) < 0.5) {
+                timelineScroll.bottomScrollStablePasses++
             } else {
-                root.bottomScrollStablePasses = 0
+                timelineScroll.bottomScrollStablePasses = 0
             }
-            root.bottomScrollLastContentHeight = currentHeight
+            timelineScroll.bottomScrollLastContentHeight = currentHeight
 
             root.updateBottomState()
-            if (root.bottomScrollStablePasses >= 2 ||
-                    root.bottomScrollAttempts >= 20)
+            if (timelineScroll.bottomScrollStablePasses >= 2 ||
+                    timelineScroll.bottomScrollAttempts >= 20)
                 stop()
         }
     }
@@ -4240,15 +4230,15 @@ Item {
                                         // the ListView's bottom-follow logic owns
                                         // content growth. Do not apply a second
                                         // correction in that case.
-                                        if (root.followLatestMessages &&
-                                                root.isAtBottom)
+                                        if (timelineScroll.followLatestMessages &&
+                                                timelineScroll.isAtBottom)
                                             return
 
                                         // A direct anchor restore owns viewport
                                         // positioning until its target delegate
                                         // has been measured. Avoid applying a
                                         // second, competing height correction.
-                                        if (root.timelineAnchorRestorePending ||
+                                        if (timelineScroll.timelineAnchorRestorePending ||
                                                 messageList.moving)
                                             return
 
@@ -4705,12 +4695,7 @@ Item {
                         // viewport restores as soon as a wheel gesture arrives.
                         WheelHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: {
-                                root.userScrollSerial++
-                                root.followLatestMessages = false
-                                root.timelineAnchorRestoreSerial++
-                                root.timelineAnchorRestorePending = false
-                            }
+                            onWheel: timelineScroll.userNavigationStarted()
                         }
 
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
@@ -4720,10 +4705,8 @@ Item {
                                     : QQC2.ScrollBar.AlwaysOff
                             interactive: true
                             onPressedChanged: {
-                                if (pressed) {
-                                    root.userScrollSerial++
-                                    root.followLatestMessages = false
-                                }
+                                if (pressed)
+                                    timelineScroll.userNavigationStarted()
                             }
                             width: units.dp(10)
                             z: 20
@@ -4755,25 +4738,25 @@ Item {
 
                             if (userDrivenScroll &&
                                     Math.abs(currentContentY -
-                                             root.previousObservedContentY) > 0.5) {
-                                root.userScrollSerial++
-                                root.timelineAnchorRestoreSerial++
-                                root.timelineAnchorRestorePending = false
+                                             timelineScroll.previousObservedContentY) > 0.5) {
+                                timelineScroll.userContentMoved(
+                                    currentContentY, root.previousObservedContentY
+                                )
 
                                 // Only an explicit gesture completion at the
                                 // actual bottom may re-enable auto-follow.
                                 // Content growth can move contentY while a drag
                                 // is active, so proximity here is not evidence
                                 // that the user intentionally returned to bottom.
-                                if (currentContentY < root.previousObservedContentY)
-                                    root.followLatestMessages = false
+                                if (currentContentY < timelineScroll.previousObservedContentY)
+                                    timelineScroll.followLatestMessages = false
                             }
 
                             if (userDrivenScroll &&
-                                    currentContentY < root.previousObservedContentY - 0.5)
-                                root.userScrolledTowardHistory = true
+                                    currentContentY < timelineScroll.previousObservedContentY - 0.5)
+                                timelineScroll.userScrolledTowardHistory = true
 
-                            root.previousObservedContentY = currentContentY
+                            timelineScroll.previousObservedContentY = currentContentY
                             root.updateBottomState()
 
                             // Pagination is deferred until onMovementEnded.
@@ -4784,15 +4767,15 @@ Item {
                         onHeightChanged: {
                             // A viewport resize must not fight an active drag or
                             // flick. The user may be deliberately reading history.
-                            var shouldStayAtBottom = root.followLatestMessages &&
+                            var shouldStayAtBottom = timelineScroll.followLatestMessages &&
                                 !root.roomSearchSessionActive &&
-                                root.isAtBottom && !messageList.moving &&
+                                timelineScroll.isAtBottom && !messageList.moving &&
                                 !root.roomSearchScanning && !root.isLoadingOlder
-                            var scrollSerialAtSchedule = root.userScrollSerial
+                            var scrollSerialAtSchedule = timelineScroll.userScrollSerial
                             Qt.callLater(function() {
                                 if (shouldStayAtBottom &&
-                                           root.userScrollSerial === scrollSerialAtSchedule &&
-                                           root.followLatestMessages &&
+                                           timelineScroll.userScrollSerial === scrollSerialAtSchedule &&
+                                           timelineScroll.followLatestMessages &&
                                            !root.roomSearchSessionActive &&
                                            !messageList.moving &&
                                            !root.roomSearchScanning && !root.isLoadingOlder) {
@@ -4802,16 +4785,16 @@ Item {
                             })
                         }
                         onContentHeightChanged: {
-                            var oldHeight = root.previousMessageContentHeight
-                            var wasAtBottom = root.followLatestMessages &&
+                            var oldHeight = timelineScroll.previousMessageContentHeight
+                            var wasAtBottom = timelineScroll.followLatestMessages &&
                                 !root.roomSearchSessionActive &&
                                 oldHeight > 0 &&
                                 messageList.contentHeight > oldHeight &&
                                 messageList.contentY >= Math.max(
                                     0, oldHeight - messageList.height
                                 ) - 1
-                            root.previousMessageContentHeight = messageList.contentHeight
-                            if (root.pendingInitialScroll && !root.isLoadingInitial) {
+                            timelineScroll.previousMessageContentHeight = messageList.contentHeight
+                            if (timelineScroll.pendingInitialScroll && !root.isLoadingInitial) {
                                 Qt.callLater(function() { root.finishInitialScroll() })
                             } else if (wasAtBottom &&
                                        !messageList.moving &&
@@ -4830,34 +4813,29 @@ Item {
                                 // content changes during this drag cannot retrigger it.
                                 if (!root.isLoadingOlder)
                                     root.olderPaginationConsumedThisGesture = false
-                                root.timelineAnchorRestoreSerial++
-                                root.timelineAnchorRestorePending = false
-                                // Invalidate deferred history-anchor restores
-                                // as soon as the user's finger takes control,
-                                // before asynchronous delegate sizing can move
-                                // the ListView's content position.
-                                root.userScrollSerial++
-                                root.followLatestMessages = false
+                                // Give the gesture exclusive ownership of
+                                // viewport position and invalidate deferred work.
+                                timelineScroll.userNavigationStarted()
                             }
                         }
                         onMovementEnded: {
-                            root.previousObservedContentY = messageList.contentY
+                            timelineScroll.previousObservedContentY = messageList.contentY
                             root.updateBottomState()
                             if (!root.roomSearchSessionActive &&
-                                    root.isAtBottom &&
+                                    timelineScroll.isAtBottom &&
                                     messageList.contentY >= Math.max(
                                         0, messageList.contentHeight - messageList.height
                                     ) - 1) {
-                                root.followLatestMessages = true
+                                timelineScroll.followLatestMessages = true
                             }
 
                             // Paginate only after a real upward gesture reaches
                             // the top. Model insertions, delegate remeasurement,
                             // and anchor restoration can no longer trigger a
                             // chain of automatic requests while contentY is zero.
-                            var reachedHistoryEdge = root.userScrolledTowardHistory &&
+                            var reachedHistoryEdge = timelineScroll.userScrolledTowardHistory &&
                                 messageList.contentY <= units.gu(6)
-                            root.userScrolledTowardHistory = false
+                            timelineScroll.userScrolledTowardHistory = false
                             if (reachedHistoryEdge)
                                 root.maybeLoadOlderMessages(true)
                         }
