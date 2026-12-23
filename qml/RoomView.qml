@@ -1098,7 +1098,7 @@ Item {
         // Search navigation owns the viewport until the user closes search.
         // Do not let live timeline growth or deferred layout changes restore
         // the normal "follow newest messages" behaviour.
-        followLatestMessages = false
+        timelineScroll.userNavigationStarted()
         // The temporary row is inserted at the historical boundary. Wait for
         // ListView to process the mutation, then position exactly once.
         Qt.callLater(function() {
@@ -1115,7 +1115,7 @@ Item {
             return
         var messageIndex = findRoomMessageIndex(eventId)
         if (messageIndex >= 0) {
-            followLatestMessages = false
+            timelineScroll.userNavigationStarted()
             messageList.positionViewAtIndex(messageIndex, ListView.Center)
         }
     }
@@ -2385,8 +2385,7 @@ Item {
         }
 
         root.pendingOlderTimelineRequestId = null
-        timelineScroll.timelineAnchorRestoreSerial++
-        timelineScroll.timelineAnchorRestorePending = false
+        timelineScroll.invalidateAnchorRestore()
         timelineScroll.userScrolledTowardHistory = false
         var previousTimelineRoomId = root.timelineRoomId
         if (previousTimelineRoomId !== "" && previousTimelineRoomId !== root.roomId
@@ -2434,14 +2433,14 @@ Item {
         hasMoreHistory = true
         isLoadingOlder = false
         isLoadingInitial = roomId !== ""
-        isAtBottom = true
+        timelineScroll.isAtBottom = true
         showReturnToBottom = false
-        followLatestMessages = true
-        previousObservedContentY = 0
-        userScrollSerial++
-        previousMessageContentHeight = 0
+        timelineScroll.followLatestMessages = true
+        timelineScroll.previousObservedContentY = 0
+        timelineScroll.userScrollSerial++
+        timelineScroll.previousMessageContentHeight = 0
         readReceiptSent = false
-        pendingInitialScroll = false
+        timelineScroll.pendingInitialScroll = false
     }
 
     // =====================================
@@ -4740,7 +4739,7 @@ Item {
                                     Math.abs(currentContentY -
                                              timelineScroll.previousObservedContentY) > 0.5) {
                                 timelineScroll.userContentMoved(
-                                    currentContentY, root.previousObservedContentY
+                                    currentContentY, timelineScroll.previousObservedContentY
                                 )
 
                                 // Only an explicit gesture completion at the
