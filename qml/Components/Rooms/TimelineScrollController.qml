@@ -83,9 +83,11 @@ QtObject {
         strategy = reachedLatest ? strategyFollowing : strategyReading
     }
 
-    function beginFollowingLatest(roomId) {
+    function beginFollowingLatest(roomId, userInitiated) {
         stopAutomaticWork()
         timelineAnchorRestoreSerial++
+        if (userInitiated === true)
+            userScrollSerial++
         strategy = strategyFollowing
         bottomScrollAttempts = 0
         bottomScrollStablePasses = 0
