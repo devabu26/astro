@@ -2579,7 +2579,7 @@ Item {
 
             } catch (parseError) {
                 root.isLoadingInitial = false
-                timelineScroll.pendingInitialScroll = false
+                timelineScroll.cancelInitialScroll()
                 root.timelineLoadError = "parse"
 
                 console.log(
