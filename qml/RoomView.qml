@@ -9,6 +9,7 @@ import "BuildInfo.js" as BuildInfo
 
 Item {
     id: root
+    signal userProfileRequested(string userId, string displayName, string avatarUrl)
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
     property bool attachmentBatchActive: false
@@ -4339,6 +4340,10 @@ Item {
                                             actionTrayVisible: root.openMessageActionsId !== "" && root.openMessageActionsId === messageDelegate.messageSelectionId
                                             tapSelectionAllowed: root.selectedMessageEventId === "" || root.selectedMessageEventId === messageDelegate.messageSelectionId
                                             messageSelected: !messageBubbleItem.isImage && !messageBubbleItem.isVideo && root.selectedMessageEventId === messageDelegate.messageSelectionId
+
+                                            onUserProfileRequested: {
+                                                root.userProfileRequested(userId, displayName, avatarUrl)
+                                            }
 
                                             onMessageActionTrayToggled: {
                                                 root.openMessageActionsId = visible ? selectionId : ""
