@@ -50,6 +50,30 @@ QtObject {
             followLatestMessages = true
     }
 
+    function beginFollowingLatest(roomId) {
+        followLatestMessages = true
+        bottomScrollAttempts = 0
+        bottomScrollStablePasses = 0
+        bottomScrollLastContentHeight = -1
+        bottomScrollUserSerial = userScrollSerial
+        bottomScrollRoomId = roomId
+    }
+
+    function beginInitialScroll() {
+        pendingInitialScrollSerial = userScrollSerial
+        pendingInitialScroll = true
+    }
+
+    function finishInitialScroll(userMoved) {
+        pendingInitialScroll = false
+        if (userMoved)
+            followLatestMessages = false
+    }
+
+    function cancelInitialScroll() {
+        pendingInitialScroll = false
+    }
+
     function resetForRoom() {
         invalidateAnchorRestore()
         userScrolledTowardHistory = false
