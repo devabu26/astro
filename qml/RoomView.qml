@@ -36,7 +36,6 @@ Item {
     readonly property bool modalMediaViewerOpen:
         roomMedia.imageViewerOpen || roomMedia.pdfViewerOpen ||
         root.fullscreenVideoActive
-    property bool showReturnToBottom: false
     property bool isEncrypted: false
     property bool isLoadingInitial: roomId !== ""
     property bool isLoadingOlder: false
@@ -1253,7 +1252,7 @@ Item {
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
         timelineScroll.isAtBottom = true
-        root.showReturnToBottom = false
+        timelineScroll.showReturnToBottom = false
         timelineScroll.followLatestMessages = true
         timelineScroll.previousObservedContentY = 0
         timelineScroll.userScrollSerial++
@@ -1808,7 +1807,7 @@ Item {
         // Keep the navigation affordance independent from read-receipt and
         // auto-follow tolerance. A few GU of distance is still visibly away
         // from the newest messages, so use a much tighter threshold here.
-        root.showReturnToBottom = !messageList.atYEnd &&
+        timelineScroll.showReturnToBottom = !messageList.atYEnd &&
             messageList.contentY < bottomPosition - units.gu(1)
 
         // ListView may settle its end-state one frame after a model/layout
@@ -1823,7 +1822,7 @@ Item {
             )
             timelineScroll.isAtBottom = messageList.atYEnd ||
                 messageList.contentY >= settledBottom - units.gu(5)
-            root.showReturnToBottom = !messageList.atYEnd &&
+            timelineScroll.showReturnToBottom = !messageList.atYEnd &&
                 messageList.contentY < settledBottom - units.gu(1)
             root.markRoomReadIfAtBottom()
         })
@@ -2434,7 +2433,7 @@ Item {
         isLoadingOlder = false
         isLoadingInitial = roomId !== ""
         timelineScroll.isAtBottom = true
-        showReturnToBottom = false
+        timelineScroll.showReturnToBottom = false
         timelineScroll.followLatestMessages = true
         timelineScroll.previousObservedContentY = 0
         timelineScroll.userScrollSerial++
@@ -4742,13 +4741,6 @@ Item {
                                     currentContentY, timelineScroll.previousObservedContentY
                                 )
 
-                                // Only an explicit gesture completion at the
-                                // actual bottom may re-enable auto-follow.
-                                // Content growth can move contentY while a drag
-                                // is active, so proximity here is not evidence
-                                // that the user intentionally returned to bottom.
-                                if (currentContentY < timelineScroll.previousObservedContentY)
-                                    timelineScroll.followLatestMessages = false
                             }
 
                             if (userDrivenScroll &&
@@ -4881,7 +4873,7 @@ Item {
                         color: (root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78")
 
                         visible: messageModel.count > 0 &&
-                                 root.showReturnToBottom &&
+                                 timelineScroll.showReturnToBottom &&
                                  !root.isLoadingInitial
 
                         z: 5
