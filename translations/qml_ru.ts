@@ -1115,7 +1115,7 @@
 <context>
     <name>ChatPage</name>
     <message>
-        <location filename="../qml/ChatPage.qml" line="+518"/>
+        <location filename="../qml/ChatPage.qml" line="+533"/>
         <location line="+12"/>
         <source>Direct message</source>
         <translation type="unfinished">Direct message</translation>
@@ -1126,7 +1126,7 @@
         <translation type="unfinished">Group direct message · %1 people</translation>
     </message>
     <message>
-        <location line="+897"/>
+        <location line="+898"/>
         <source>CONVERSATIONS</source>
         <translation type="unfinished">CONVERSATIONS</translation>
     </message>
@@ -1244,7 +1244,7 @@
         <translation type="unfinished">Creating chat…</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+70"/>
         <source>Create</source>
         <translation type="unfinished">Create</translation>
     </message>
@@ -2083,7 +2083,7 @@ This action cannot be undone.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="+1475"/>
+        <location filename="../qml/Main.qml" line="+1513"/>
         <source>Call in progress</source>
         <translation type="unfinished">Call in progress</translation>
     </message>
@@ -2735,17 +2735,37 @@ Lomiri connectivity: </translation>
 <context>
     <name>ProfileInformationPage</name>
     <message>
-        <location filename="../qml/ProfileInformationPage.qml" line="+66"/>
+        <location filename="../qml/ProfileInformationPage.qml" line="+41"/>
+        <source>Please wait for your conversations to finish syncing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Matrix backend is unavailable</source>
+        <translation type="unfinished">Matrix backend is unavailable</translation>
+    </message>
+    <message>
+        <location line="+65"/>
         <source>Profile</source>
         <translation type="unfinished">Profile</translation>
     </message>
     <message>
-        <location line="+76"/>
+        <location line="+91"/>
+        <source>Starting conversation…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start conversation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+31"/>
         <source>MATRIX ID</source>
         <translation type="unfinished">MATRIX ID</translation>
     </message>
     <message>
-        <location line="+32"/>
+        <location line="+34"/>
         <source>Your unique Matrix account identifier. Long-press or select the text to copy it.</source>
         <translation type="unfinished">Your unique Matrix account identifier. Long-press or select the text to copy it.</translation>
     </message>
@@ -2753,7 +2773,7 @@ Lomiri connectivity: </translation>
 <context>
     <name>RoomInformationPage</name>
     <message>
-        <location filename="../qml/RoomInformationPage.qml" line="+47"/>
+        <location filename="../qml/RoomInformationPage.qml" line="+48"/>
         <source>Matrix backend is unavailable</source>
         <translation type="unfinished">Matrix backend is unavailable</translation>
     </message>
@@ -2764,33 +2784,32 @@ Lomiri connectivity: </translation>
     </message>
     <message>
         <location line="+52"/>
-        <location line="+248"/>
+        <location line="+234"/>
         <source>Members</source>
         <translation type="unfinished">Members</translation>
     </message>
     <message>
-        <location line="-248"/>
-        <location line="+210"/>
+        <location line="-234"/>
+        <location line="+196"/>
         <source>Child rooms</source>
         <translation type="unfinished">Child rooms</translation>
     </message>
     <message>
-        <location line="-210"/>
+        <location line="-196"/>
         <source>Room information</source>
         <translation type="unfinished">Room information</translation>
     </message>
     <message>
-        <location line="+70"/>
         <source>PARENT SPACE</source>
-        <translation type="unfinished">PARENT SPACE</translation>
+        <translation type="obsolete">PARENT SPACE</translation>
     </message>
     <message>
-        <location line="+78"/>
+        <location line="+130"/>
         <source>ROOM ID</source>
         <translation type="unfinished">ROOM ID</translation>
     </message>
     <message>
-        <location line="+32"/>
+        <location line="+34"/>
         <source>Unique Matrix identifier for this room. Long-press or select the text to copy it.</source>
         <translation type="unfinished">Unique Matrix identifier for this room. Long-press or select the text to copy it.</translation>
     </message>
@@ -2805,7 +2824,7 @@ Lomiri connectivity: </translation>
         <translation type="unfinished">ROOM</translation>
     </message>
     <message>
-        <location line="+88"/>
+        <location line="+90"/>
         <source>No child rooms found</source>
         <translation type="unfinished">No child rooms found</translation>
     </message>
@@ -3479,7 +3498,7 @@ This action cannot be undone.</translation>
 <context>
     <name>SettingsPage</name>
     <message>
-        <location filename="../qml/Settings/SettingsPage.qml" line="+47"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+48"/>
         <source>General</source>
         <translation type="unfinished">General</translation>
     </message>
@@ -3594,23 +3613,22 @@ This action cannot be undone.</translation>
         <translation type="unfinished">YOUR PREFERENCES</translation>
     </message>
     <message>
-        <location line="+187"/>
-        <location line="+843"/>
+        <location filename="../qml/Settings/GeneralSettingsPage.qml" line="+56"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+734"/>
         <source>Language</source>
         <translation type="unfinished">Language</translation>
     </message>
     <message>
-        <location line="-834"/>
+        <location line="+9"/>
         <source>Choose the language used by Astro, or follow your device language.</source>
         <translation type="unfinished">Choose the language used by Astro, or follow your device language.</translation>
     </message>
     <message>
-        <location line="+11"/>
         <source>System default</source>
-        <translation type="unfinished">System default</translation>
+        <translation type="obsolete">System default</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+91"/>
         <source>Astro uses your selected language.</source>
         <translation type="unfinished">Astro uses your selected language.</translation>
     </message>
@@ -3621,12 +3639,12 @@ This action cannot be undone.</translation>
     </message>
     <message>
         <location line="+39"/>
-        <location line="+754"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+10"/>
         <source>Date format</source>
         <translation type="unfinished">Date format</translation>
     </message>
     <message>
-        <location line="-747"/>
+        <location line="+7"/>
         <source>Choose how dates appear in conversation timelines.</source>
         <translation type="unfinished">Choose how dates appear in conversation timelines.</translation>
     </message>
@@ -3653,12 +3671,12 @@ This action cannot be undone.</translation>
     </message>
     <message>
         <location line="-52"/>
-        <location line="+652"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+10"/>
         <source>Clock format</source>
         <translation type="unfinished">Clock format</translation>
     </message>
     <message>
-        <location line="-645"/>
+        <location line="+7"/>
         <source>Choose between a 12-hour or 24-hour clock.</source>
         <translation type="unfinished">Choose between a 12-hour or 24-hour clock.</translation>
     </message>
@@ -3673,51 +3691,51 @@ This action cannot be undone.</translation>
         <translation type="unfinished">24-hour</translation>
     </message>
     <message>
-        <location line="+114"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="-515"/>
         <source>MESSAGING</source>
         <translation type="unfinished">MESSAGING</translation>
     </message>
     <message>
         <location line="+11"/>
-        <location line="+800"/>
+        <location line="+798"/>
         <source>Read receipts</source>
         <translation type="unfinished">Read receipts</translation>
     </message>
     <message>
-        <location line="-799"/>
+        <location line="-797"/>
         <source>Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference.</source>
         <translation type="unfinished">Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <location line="+804"/>
+        <location line="+802"/>
         <source>Typing indicators</source>
         <translation type="unfinished">Typing indicators</translation>
     </message>
     <message>
-        <location line="-803"/>
+        <location line="-801"/>
         <source>Send typing notifications while you write, and show typing activity from other room members.</source>
         <translation type="unfinished">Send typing notifications while you write, and show typing activity from other room members.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <location line="+808"/>
+        <location line="+806"/>
         <source>Group consecutive messages</source>
         <translation type="unfinished">Group consecutive messages</translation>
     </message>
     <message>
-        <location line="-807"/>
+        <location line="-805"/>
         <source>Group consecutive messages from the same person to make conversations easier to scan.</source>
         <translation type="unfinished">Group consecutive messages from the same person to make conversations easier to scan.</translation>
     </message>
     <message>
-        <location line="+97"/>
-        <location line="+680"/>
+        <location line="+96"/>
+        <location line="+679"/>
         <source>Message avatars</source>
         <translation type="unfinished">Message avatars</translation>
     </message>
     <message>
-        <location line="-672"/>
+        <location line="-671"/>
         <source>Choose when sender profile pictures appear in the conversation.</source>
         <translation type="unfinished">Choose when sender profile pictures appear in the conversation.</translation>
     </message>
@@ -3874,7 +3892,7 @@ This action cannot be undone.</translation>
         <translation type="unfinished">Configure decorative side banners, their design and visibility.</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+8"/>
         <source>Pattern density</source>
         <translation type="unfinished">Pattern density</translation>
     </message>
@@ -4197,7 +4215,7 @@ This action cannot be undone.</translation>
 <context>
     <name>SharedRoomsDropdown</name>
     <message>
-        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+127"/>
+        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+130"/>
         <source>SHARED ROOMS</source>
         <translation type="unfinished">SHARED ROOMS</translation>
     </message>
@@ -5225,9 +5243,13 @@ This action cannot be undone.</translation>
         <translation type="unfinished">System default</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+6"/>
+        <source>English (Australian)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>English</source>
-        <translation type="unfinished">English</translation>
+        <translation type="obsolete">English</translation>
     </message>
 </context>
 <context>

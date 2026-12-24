@@ -1115,7 +1115,7 @@
 <context>
     <name>ChatPage</name>
     <message>
-        <location filename="../qml/ChatPage.qml" line="+518"/>
+        <location filename="../qml/ChatPage.qml" line="+533"/>
         <location line="+12"/>
         <source>Direct message</source>
         <translation>Direct message</translation>
@@ -1126,7 +1126,7 @@
         <translation>Group direct message · %1 people</translation>
     </message>
     <message>
-        <location line="+897"/>
+        <location line="+898"/>
         <source>CONVERSATIONS</source>
         <translation>CONVERSATIONS</translation>
     </message>
@@ -1244,7 +1244,7 @@
         <translation>Creating chat…</translation>
     </message>
     <message>
-        <location line="+68"/>
+        <location line="+70"/>
         <source>Create</source>
         <translation>Create</translation>
     </message>
@@ -2083,7 +2083,7 @@ This action cannot be undone.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="+1512"/>
+        <location filename="../qml/Main.qml" line="+1513"/>
         <source>Call in progress</source>
         <translation>Call in progress</translation>
     </message>
@@ -2735,17 +2735,37 @@ Lomiri connectivity: </translation>
 <context>
     <name>ProfileInformationPage</name>
     <message>
-        <location filename="../qml/ProfileInformationPage.qml" line="+66"/>
+        <location filename="../qml/ProfileInformationPage.qml" line="+41"/>
+        <source>Please wait for your conversations to finish syncing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Matrix backend is unavailable</source>
+        <translation type="unfinished">Matrix backend is unavailable</translation>
+    </message>
+    <message>
+        <location line="+65"/>
         <source>Profile</source>
         <translation>Profile</translation>
     </message>
     <message>
-        <location line="+76"/>
+        <location line="+91"/>
+        <source>Starting conversation…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Start conversation</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+31"/>
         <source>MATRIX ID</source>
         <translation>MATRIX ID</translation>
     </message>
     <message>
-        <location line="+32"/>
+        <location line="+34"/>
         <source>Your unique Matrix account identifier. Long-press or select the text to copy it.</source>
         <translation>Your unique Matrix account identifier. Long-press or select the text to copy it.</translation>
     </message>
@@ -2753,7 +2773,7 @@ Lomiri connectivity: </translation>
 <context>
     <name>RoomInformationPage</name>
     <message>
-        <location filename="../qml/RoomInformationPage.qml" line="+47"/>
+        <location filename="../qml/RoomInformationPage.qml" line="+48"/>
         <source>Matrix backend is unavailable</source>
         <translation>Matrix backend is unavailable</translation>
     </message>
@@ -2764,33 +2784,32 @@ Lomiri connectivity: </translation>
     </message>
     <message>
         <location line="+52"/>
-        <location line="+248"/>
+        <location line="+234"/>
         <source>Members</source>
         <translation>Members</translation>
     </message>
     <message>
-        <location line="-248"/>
-        <location line="+210"/>
+        <location line="-234"/>
+        <location line="+196"/>
         <source>Child rooms</source>
         <translation>Child rooms</translation>
     </message>
     <message>
-        <location line="-210"/>
+        <location line="-196"/>
         <source>Room information</source>
         <translation>Room information</translation>
     </message>
     <message>
-        <location line="+70"/>
         <source>PARENT SPACE</source>
-        <translation>PARENT SPACE</translation>
+        <translation type="vanished">PARENT SPACE</translation>
     </message>
     <message>
-        <location line="+78"/>
+        <location line="+130"/>
         <source>ROOM ID</source>
         <translation>ROOM ID</translation>
     </message>
     <message>
-        <location line="+32"/>
+        <location line="+34"/>
         <source>Unique Matrix identifier for this room. Long-press or select the text to copy it.</source>
         <translation>Unique Matrix identifier for this room. Long-press or select the text to copy it.</translation>
     </message>
@@ -2805,7 +2824,7 @@ Lomiri connectivity: </translation>
         <translation>ROOM</translation>
     </message>
     <message>
-        <location line="+88"/>
+        <location line="+90"/>
         <source>No child rooms found</source>
         <translation>No child rooms found</translation>
     </message>
@@ -3043,7 +3062,7 @@ Lomiri connectivity: </translation>
         <translation>Insert emoji</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+69"/>
         <source>GIF download cancelled because the room changed</source>
         <translation>GIF download cancelled because the room changed</translation>
     </message>
@@ -3605,7 +3624,7 @@ This action cannot be undone.</translation>
         <translation>Choose the language used by Astro, or follow your device language.</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+91"/>
         <source>Astro uses your selected language.</source>
         <translation>Astro uses your selected language.</translation>
     </message>
@@ -4192,7 +4211,7 @@ This action cannot be undone.</translation>
 <context>
     <name>SharedRoomsDropdown</name>
     <message>
-        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+127"/>
+        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+130"/>
         <source>SHARED ROOMS</source>
         <translation>SHARED ROOMS</translation>
     </message>
