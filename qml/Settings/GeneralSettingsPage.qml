@@ -99,6 +99,7 @@ Item {
                                                     // the supported subtitle slot for the coloured progress.
                                                     text: modelData ? modelData.label : ""
                                                     subText: modelData && modelData.percent >= 0
+                                                        && modelData.percent < 100
                                                         ? "<font color='" +
                                                             languageColumn.languageProgressColor(modelData.percent) +
                                                             "'>" + modelData.percent + "%</font>"
