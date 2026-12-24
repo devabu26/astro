@@ -31,14 +31,14 @@ Item {
 
         if (!root.existingStorage &&
             passphrase !== confirmPassphrase.text) {
-            root.storageResult = "The passphrases do not match."
+            root.storageResult = qsTr("The passphrases do not match.")
             return
         }
 
         unlockPassphrase.text = ""
         confirmPassphrase.text = ""
 
-        root.storageResult = "Opening encrypted storage..."
+        root.storageResult = qsTr("Opening encrypted storage...")
 
         backend.openStorage(passphrase)
         passphrase = ""
@@ -87,7 +87,7 @@ Item {
         var homeserver = homeserverField.text.trim()
         if (!root.isAllowedHomeserverUrl(homeserver)) {
             root.storageResult =
-                "Astro requires HTTPS for homeserver connections. " +
+                qsTr("Astro requires HTTPS for homeserver connections. ") +
                 "Use an https:// address. HTTP is allowed only for localhost development servers."
             return
         }
@@ -96,7 +96,7 @@ Item {
         var password = matrixPassword.text
 
         matrixPassword.text = ""
-        root.storageResult = "Signing in to Matrix..."
+        root.storageResult = qsTr("Signing in to Matrix...")
 
         backend.loginMatrix(
             homeserver,
@@ -114,7 +114,7 @@ Item {
 
         root.showDeleteConfirmation = false
         root.deletingData = true
-        root.storageResult = "Deleting Astro local data..."
+        root.storageResult = qsTr("Deleting Astro local data...")
 
         root.backend.deleteAllData()
     }
@@ -134,7 +134,7 @@ Item {
             matrixPassword.text = ""
 
             root.storageResult =
-                "All local data deleted. Create new encrypted storage to continue."
+                qsTr("All local data deleted. Create new encrypted storage to continue.")
 
             console.log("ASTRO: All local data deleted.")
         }
@@ -161,17 +161,17 @@ Item {
 
             if (!storageWasUnlocked) {
                 root.storageResult =
-                    "Local data deleted. Encrypted storage was locked, " +
+                    qsTr("Local data deleted. Encrypted storage was locked, ") +
                     "so Astro could not verify or log out the saved Matrix session. " +
                     "Revoke this device from another Matrix session if necessary."
 
             } else if (logoutAttempted && logoutSucceeded) {
                 root.storageResult =
-                    "All local data deleted. This Astro device was also logged out of Matrix."
+                    qsTr("All local data deleted. This Astro device was also logged out of Matrix.")
 
             } else if (logoutAttempted) {
                 root.storageResult =
-                    "All local data deleted, but Matrix logout could not be confirmed. " +
+                    qsTr("All local data deleted, but Matrix logout could not be confirmed. ") +
                     "You may need to revoke this device from another Matrix session."
 
                 if (logoutError.length > 0)
@@ -179,7 +179,7 @@ Item {
 
             } else {
                 root.storageResult =
-                    "All local data deleted. No active Matrix session was found."
+                    qsTr("All local data deleted. No active Matrix session was found.")
             }
 
             console.log("ASTRO: Local data deletion finished.")
@@ -197,14 +197,14 @@ Item {
                     lowerStatus.indexOf("could not decrypt") !== -1) {
 
                     root.storageResult =
-                        "Unable to unlock Astro. Your storage passphrase may be incorrect. Please try again."
+                        qsTr("Unable to unlock Astro. Your storage passphrase may be incorrect. Please try again.")
 
                 } else if (lowerStatus.indexOf("could not open") !== -1 ||
                         lowerStatus.indexOf("storage") !== -1 &&
                         lowerStatus.indexOf("failed") !== -1) {
 
                     root.storageResult =
-                        "Unable to open encrypted storage. Please check your passphrase and try again."
+                        qsTr("Unable to open encrypted storage. Please check your passphrase and try again.")
 
                 } else {
                     root.storageResult = status
@@ -317,8 +317,8 @@ Item {
                     font.family: root.themeHeadingFontFamily
                     width: parent.width
                     text: root.existingStorage
-                          ? "Welcome back"
-                          : "Welcome to Astro"
+                          ? qsTr("Welcome back")
+                          : qsTr("Welcome to Astro")
 
                     color: root.themeManager ? root.themeManager.values["login.welcome_text"] : "white"
                     font.pixelSize: units.gu(3 * root.themeTextScale)
@@ -333,8 +333,8 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
 
                     text: root.existingStorage
-                          ? "Unlock your encrypted Astro storage to continue."
-                          : "Create encrypted storage to protect your Matrix account data."
+                          ? qsTr("Unlock your encrypted Astro storage to continue.")
+                          : qsTr("Create encrypted storage to protect your Matrix account data.")
 
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#9aabba"
                     font.pixelSize: units.gu(1.8 * root.themeTextScale)
@@ -409,8 +409,8 @@ Item {
                         width: parent.width
 
                         text: root.existingStorage
-                              ? "Unlock Astro"
-                              : "Create Encrypted Storage"
+                              ? qsTr("Unlock Astro")
+                              : qsTr("Create Encrypted Storage")
 
                         enabled: !root.deletingData &&
                                  unlockPassphrase.text.length > 0 &&
@@ -704,8 +704,8 @@ Item {
                 Button {
                     width: parent.width
                     text: root.deletingData
-                          ? "Deleting..."
-                          : "Delete Everything"
+                          ? qsTr("Deleting...")
+                          : qsTr("Delete Everything")
 
                     color: LomiriColors.red
                     enabled: !root.deletingData
