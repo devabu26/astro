@@ -103,13 +103,17 @@ MainView {
     function saveLanguagePreference(languageCode) {
         var requestedLanguage = String(languageCode || "")
 
-        // Store the preference in the General category, then synchronise once.
+        // Write through the Settings API explicitly. Reading the QML
+        // property immediately after assignment only verifies its in-memory
+        // value; value() reads the persisted QSettings entry.
         generalPreferences.language = requestedLanguage
+        generalPreferences.setValue("language", requestedLanguage)
         generalPreferences.sync()
 
-        // Read the value back from Settings so diagnostics distinguish a
-        // successful write from a stale in-memory dropdown selection.
-        var storedLanguage = String(generalPreferences.language || "")
+        var storedLanguage = String(
+            generalPreferences.value("language", "") || ""
+        )
+        generalPreferences.language = storedLanguage
         console.info(
             "ASTRO_LANGUAGE: stored preference",
             storedLanguage === "" ? "system" : storedLanguage
@@ -810,9 +814,13 @@ MainView {
     }
 
     Component.onCompleted: {
-        // Settings loads the saved General preference before startup.
-        // Apply that persisted value before startup routing and UI setup.
-        var storedLanguage = String(generalPreferences.language || "")
+        // Force QSettings to reload from disk, then read the persisted
+        // General/language entry instead of trusting the cached QML property.
+        generalPreferences.sync()
+        var storedLanguage = String(
+            generalPreferences.value("language", "") || ""
+        )
+        generalPreferences.language = storedLanguage
         console.info(
             "ASTRO_LANGUAGE: startup preference",
             storedLanguage === "" ? "system" : storedLanguage
