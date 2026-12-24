@@ -2829,6 +2829,21 @@ Lomiri connectivity: </translation>
         <source>No joined members found</source>
         <translation>No joined members found</translation>
     </message>
+    <message>
+        <location filename="../qml/RoomInformationPage.qml"/>
+        <source>Search members</source>
+        <translation>Search members</translation>
+    </message>
+    <message>
+        <location filename="../qml/RoomInformationPage.qml"/>
+        <source>Search members…</source>
+        <translation>Search members…</translation>
+    </message>
+    <message>
+        <location filename="../qml/RoomInformationPage.qml"/>
+        <source>No members match your search</source>
+        <translation>No members match your search</translation>
+    </message>
 </context>
 <context>
     <name>RoomNavigator</name>
