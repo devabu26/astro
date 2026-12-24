@@ -25,6 +25,8 @@ Column {
     property var seenRooms: ({})
     property var sharedRooms: []
 
+    signal roomInformationRequested(string roomId)
+
     spacing: units.gu(0.6)
 
     function reset() {
@@ -181,7 +183,9 @@ Column {
             width: root.width
             height: units.gu(5.5)
             radius: units.gu(1)
-            color: root.surface
+            color: roomMouse.pressed
+                ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                : root.surface
             border.color: root.themeManager
                 ? root.themeManager.values["components.border"] : "#30414E"
             border.width: units.gu(0.1)
@@ -205,6 +209,11 @@ Column {
                     font.pixelSize: units.gu(1.5 * root.textScale)
                     elide: Text.ElideRight
                 }
+            }
+            MouseArea {
+                id: roomMouse
+                anchors.fill: parent
+                onClicked: root.roomInformationRequested(modelData.roomId)
             }
         }
     }
