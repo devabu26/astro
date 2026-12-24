@@ -5,8 +5,6 @@ import QtQuick.Layouts 1.3
 Flickable {
     id: root
 
-    property var searchManager
-
     contentWidth: width
     contentHeight: securityContent.implicitHeight
     clip: true
@@ -55,6 +53,7 @@ Flickable {
     readonly property color verificationButtonColor: root.themeManager ? root.themeManager.values["settings.button_success"] : "#286B65"
 
     // Object and collection references
+    property var searchManager
     property var backend
     property var keyTransfer: null
     property var matrixDevices: []
