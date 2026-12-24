@@ -64,6 +64,12 @@ QString translatedRustError(const QString &code, const QString &detail)
         ).arg(detail);
     }
 
+    if (code == QStringLiteral("session.store_missing")) {
+        return QCoreApplication::translate(
+            "RustErrors", "The Matrix store for this session is missing"
+        );
+    }
+
     if (code == QStringLiteral("keys.export_credentials_required")) {
         return QCoreApplication::translate(
             "RustErrors", "An export file location and password are required"
