@@ -260,7 +260,7 @@ Item {
         if (root.pendingGifAttribution !== "")
             caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
         root.attachmentCaption = caption
-        messageComposer.statusText = "Uploading animated media…"
+        messageComposer.statusText = qsTr("Uploading animated media…")
         root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
     }
 
@@ -338,7 +338,7 @@ Item {
         root.attachmentSuccessfulCount = 0
         root.attachmentLastError = ""
         messageComposer.attachmentBusy = true
-        messageComposer.statusText = "Sending voice message…"
+        messageComposer.statusText = qsTr("Sending voice message…")
         root.backend.sendRoomVoiceMessage(
             requestKey, root.roomId, fileUrl, durationMs
         )
@@ -388,7 +388,7 @@ Item {
         }
 
         if (queued.length === 0) {
-            messageComposer.statusText = "No usable files were selected"
+            messageComposer.statusText = qsTr("No usable files were selected")
             root.finishAttachmentTransfer()
             return
         }
@@ -905,7 +905,7 @@ Item {
             return
         }
 
-        roomSearchStatus = "Searching message history…"
+        roomSearchStatus = qsTr("Searching message history…")
         continueRoomSearch()
     }
 
@@ -2631,7 +2631,7 @@ Item {
                 if (root.roomSearchScanning) {
                     root.roomSearchScanning = false
                     root.roomSearchScannedEventIds = ({})
-                    root.roomSearchStatus = "Search stopped: could not load older history"
+                    root.roomSearchStatus = qsTr("Search stopped: could not load older history")
                 }
                 console.log("ASTRO: Older timeline retrieval failed:", error)
                 return
@@ -3326,7 +3326,7 @@ Item {
             )
 
             messageComposer.statusText =
-                "Uploading " + details.fileName +
+                qsTr("Uploading ") + details.fileName +
                 " (" + percent + "%)"
         }
 
@@ -3375,7 +3375,7 @@ Item {
                 root.attachmentCompletedCount <
                     root.attachmentPendingCount) {
                 messageComposer.statusText =
-                    "Uploaded " +
+                    qsTr("Uploaded ") +
                     root.attachmentCompletedCount +
                     " of " +
                     root.attachmentPendingCount +
@@ -5810,7 +5810,7 @@ Item {
             }
             if (!fileUrl || root.pendingGifRoomId !== root.roomId) {
                 messageComposer.attachmentBusy = false
-                messageComposer.statusText = "GIF download cancelled because the room changed"
+                messageComposer.statusText = qsTr("GIF download cancelled because the room changed")
                 return
             }
             // GIF inference is local and asynchronous. When adult content is
@@ -5819,7 +5819,7 @@ Item {
             if (!root.pendingGifAllowNsfw) {
                 root.pendingGifClassificationKey = requestKey
                 root.pendingGifLocalUrl = fileUrl
-                messageComposer.statusText = "Checking animated media safety…"
+                messageComposer.statusText = qsTr("Checking animated media safety…")
                 root.backend.classifyGifFile(requestKey, fileUrl)
                 return
             }
@@ -5841,7 +5841,7 @@ Item {
             }
             if (!classifiedUrl || root.pendingGifRoomId !== root.roomId) {
                 messageComposer.attachmentBusy = false
-                messageComposer.statusText = "Animated media upload cancelled because the room changed"
+                messageComposer.statusText = qsTr("Animated media upload cancelled because the room changed")
                 return
             }
             root.uploadPendingGif(classifiedUrl)
@@ -5869,7 +5869,7 @@ Item {
 
             if (!accepted) {
                 if (error !== "")
-                    messageComposer.statusText = "Could not open file chooser: " + error
+                    messageComposer.statusText = qsTr("Could not open file chooser: ") + error
                 return
             }
 
