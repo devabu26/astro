@@ -773,7 +773,7 @@ void StorageWorker::pollRoomTimelineUpdates()
             tr("Could not retrieve MatrixRTC membership updates");
 
         if (rtcError) {
-            message = QString::fromUtf8(rtcError);
+            message = rustErrorToQString(rtcError);
             astro_string_free(rtcError);
         }
 
@@ -808,7 +808,7 @@ void StorageWorker::pollRoomTimelineUpdates()
             tr("Could not retrieve LiveKit audio events");
 
         if (rtcAudioError) {
-            message = QString::fromUtf8(rtcAudioError);
+            message = rustErrorToQString(rtcAudioError);
             astro_string_free(rtcAudioError);
         }
 
