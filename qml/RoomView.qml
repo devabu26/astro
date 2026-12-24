@@ -39,9 +39,6 @@ Item {
     property bool isEncrypted: false
     property bool isLoadingInitial: roomId !== ""
     property bool isLoadingOlder: false
-    property string pendingOlderAnchorEventId: ""
-    property real pendingOlderAnchorOffset: 0
-    property int pendingOlderAnchorScrollSerial: -1
     property bool leaveConfirmationVisible: false
     property bool leavingRoom: false
     property bool olderPaginationConsumedThisGesture: false
@@ -54,6 +51,9 @@ Item {
     property bool roomSearchVisible: false
     property bool sendReadReceiptsEnabled: true
     property bool wideLayout: false
+    property bool pendingGifAllowNsfw: false
+
+    property int pendingOlderAnchorScrollSerial: -1
     property int attachmentCompletedCount: 0
     property int attachmentPendingCount: 0
     property int attachmentRequestSerial: 0
@@ -64,9 +64,13 @@ Item {
     property int roomSearchResultCount: 0
     property int targetPaginationStartCount: -1
     property int targetRequestSerial: 0
+
+    property real pendingOlderAnchorOffset: 0
     property real reactionPickerX: 0
     property real reactionPickerY: 0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    property string pendingOlderAnchorEventId: ""
     property string activeVideoKey: ""
     property string attachmentBatchRoomId: ""
     property string attachmentCaption: ""
@@ -84,7 +88,6 @@ Item {
     property string pendingGifClassificationKey: ""
     property string pendingGifLocalUrl: ""
     property string pendingGifMediaKind: "gif"
-    property bool pendingGifAllowNsfw: false
     property string pendingGifRoomId: ""
     property string pendingGifTitle: ""
     property string pendingSharedVideoKey: ""
@@ -106,6 +109,7 @@ Item {
     property string timelineRoomId: ""
     property string typingRoomId: ""
     property string voiceRecordingRoomId: ""
+
     property var activeAttachmentTransfer: null
     property var backend
     property var chatPreferences
