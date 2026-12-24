@@ -886,6 +886,28 @@ impl MatrixClientManager {
         })
     }
 
+    /// Check one user's membership without materialising the room's full member list.
+    pub fn room_has_joined_member(&mut self, room_id: &str, user_id: &str) -> Result<bool, String> {
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?
+            .clone();
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_user_id = matrix_sdk::ruma::UserId::parse(user_id)
+            .map_err(|error| format!("Invalid Matrix user ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async move {
+            let member = room.get_member_no_sync(&parsed_user_id).await
+                .map_err(|error| format!("Could not retrieve room member: {error}"))?;
+            Ok(member.map(|member| matches!(
+                member.membership(),
+                matrix_sdk::ruma::events::room::member::MembershipState::Join
+            )).unwrap_or(false))
+        })
+    }
+
     /// Resume Matrix syncing after the application returns to the foreground.
     ///
     /// Restart continuous syncing directly. Its saved sync position allows
