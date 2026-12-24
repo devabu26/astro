@@ -12,12 +12,12 @@
   <a href="https://matrix.org/"><img src="https://img.shields.io/badge/protocol-Matrix-0DBD8B?logo=matrix&logoColor=white" alt="Matrix"></a>
   <img src="https://img.shields.io/badge/language-C%2B%2B%20%7C%20Rust%20%7C%20QML-6C8EBF" alt="C++, Rust and QML">
   <img src="https://img.shields.io/badge/license-GPL--3.0_or_later-blue" alt="GPL-3.0 or later">
-  <img src="https://img.shields.io/badge/version-1.4.1%20development-orange" alt="Version 1.4.1 in development">
+  <img src="https://img.shields.io/badge/version-1.5.0%20development-orange" alt="Version 1.5.0 in development">
 </p>
 
 Astro is an open-source Matrix client built specifically for Ubuntu Touch. It combines a Qt/QML interface, a native C++ backend and a Rust-powered Matrix core. It aims to provide a capable, privacy-conscious Matrix experience that feels at home on Ubuntu Touch devices.
 
-> **Project status:** Version 1.4.1 is under development. Messaging, end-to-end encryption, media and real-time calling are established parts of the application. Some newer features and device-specific behaviours are still being refined, so this development branch should not be treated as a stable release.
+> **Project status:** Version 1.5.0 is under development. Messaging, end-to-end encryption, media and real-time calling are established parts of the application. Some newer features and device-specific behaviours are still being refined, so this development branch should not be treated as a stable release.
 
 ## Contents
 
