@@ -40,7 +40,7 @@ pub unsafe extern "C" fn astro_matrix_login(
     match result {
         Ok(Ok(manager)) => Box::into_raw(Box::new(manager)),
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -91,7 +91,7 @@ pub unsafe extern "C" fn astro_matrix_restore(
         }
         Ok(Ok(None)) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -127,7 +127,7 @@ pub unsafe extern "C" fn astro_matrix_restore_poll(
         Ok(Ok(true)) => 1,
         Ok(Ok(false)) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn astro_matrix_logout(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
