@@ -12,13 +12,13 @@ Item {
         contentType: ContentType.All
         handler: ContentHandler.Source
         showTitle: true
-        headerText: "Choose files to attach"
+        headerText: qsTr("Choose files to attach")
         onPeerSelected: {
             peer.selectionType = ContentTransfer.Multiple
             transferHost.page.activeAttachmentTransfer = peer.request()
             transferHost.page.attachmentPickerOpen = false
             if (!transferHost.page.activeAttachmentTransfer)
-                transferHost.page.messageComposer.statusText = "Could not start file selection"
+                transferHost.page.messageComposer.statusText = qsTr("Could not start file selection")
         }
         onCancelPressed: transferHost.page.attachmentPickerOpen = false
     }
@@ -34,7 +34,7 @@ Item {
                 page.startAttachmentUploads(transfer.items)
             } else if (transfer.state === ContentTransfer.Aborted) {
                 if (!page.attachmentBatchActive) {
-                    page.messageComposer.statusText = "File selection cancelled"
+                    page.messageComposer.statusText = qsTr("File selection cancelled")
                     page.finishAttachmentTransfer()
                 }
             }
