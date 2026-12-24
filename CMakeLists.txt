@@ -256,11 +256,13 @@ add_library(AstroBackend MODULE
     backend/QMLBackend/NetworkDiagnostics.cpp
     backend/QMLBackend/NetworkDiagnostics.h
     backend/QMLBackend/ThemeManager.cpp
+    backend/QMLBackend/TranslationManager.cpp
     backend/QMLBackend/GlobalClickMonitor.cpp
     backend/QMLBackend/RenderLifecycleMonitor.cpp
     backend/QMLBackend/RenderLifecycleMonitor.h
     backend/QMLBackend/GlobalClickMonitor.h
     backend/QMLBackend/ThemeManager.h
+    backend/QMLBackend/TranslationManager.h
     backend/QMLBackend/BackendConnections.cpp
     backend/QMLBackend/BackendSecretService.cpp
     backend/QMLBackend/BackendStorage.cpp
