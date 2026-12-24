@@ -9,8 +9,6 @@ Item {
     property string avatarUrl: ""
     property var backend
     property var roomCandidates: []
-    property var directRoomCandidates: []
-    property bool directRoomsReady: false
     property bool conversationRequestActive: false
     property string conversationError: ""
     property var themeManager
@@ -38,25 +36,6 @@ Item {
     function startConversation() {
         if (root.conversationRequestActive)
             return
-        if (!root.directRoomsReady) {
-            root.conversationError = qsTranslate(
-                "ProfileInformationPage",
-                "Please wait for your conversations to finish syncing."
-            )
-            return
-        }
-
-        var candidates = root.directRoomCandidates || []
-        for (var i = 0; i < candidates.length; ++i) {
-            var candidate = candidates[i]
-            var userIds = candidate.directUserIds || []
-            if (userIds.length === 1 && userIds[0] === root.userId) {
-                root.conversationError = ""
-                root.conversationRoomRequested(candidate.roomId)
-                return
-            }
-        }
-
         if (!root.backend) {
             root.conversationError = qsTranslate(
                 "ProfileInformationPage", "Matrix backend is unavailable"
