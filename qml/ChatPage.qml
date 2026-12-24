@@ -12,6 +12,7 @@ Item {
 
     signal roomInformationRequested()
     signal userProfileRequested(string userId, string displayName, string avatarUrl)
+    signal externalLinkRequested(string url)
 
     // =========================================================
     // Properties
@@ -2183,6 +2184,7 @@ function loadRooms(json, finished) {
                 backend: root.backend
                 themeManager: root.themeManager
                 mediaPreferences: root.mediaPreferences
+                onExternalLinkRequested: root.externalLinkRequested(url)
                 chatPreferences: root.chatPreferences
                 generalPreferences: root.generalPreferences
                 roomId: root.selectedRoomId
