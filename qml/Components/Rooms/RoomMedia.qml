@@ -9,7 +9,6 @@ Item {
     property bool imageViewerOpen: false
     property bool pdfViewerOpen: false
     property bool pdfLoading: false
-    // String state
     property bool audioUsesPcmWavPlayer: false
     property bool wavAudioLoaded: false
     property bool wavAudioPlaying: false
