@@ -73,7 +73,7 @@ Item {
 
     function openMembers() {
         showingMembers = true
-        membersSearchVisible = false
+        membersSearchVisible = true
         membersSearchQuery = ""
         filteredMembersModel.clear()
         membersLoadGeneration += 1
@@ -594,50 +594,17 @@ Item {
                 visible: root.showingMembers
                 spacing: units.gu(1)
 
-                Row {
+                ThemedTextField {
+                    id: membersSearchField
                     width: parent.width - units.gu(4)
-                    anchors.horizontalCenter: parent.horizontalCenter
                     height: units.gu(5.5)
-                    spacing: units.gu(1)
-
-                    Rectangle {
-                        width: units.gu(5.5)
-                        height: parent.height
-                        radius: units.gu(0.8)
-                        color: root.surface
-                        border.color: root.cardBorder
-                        Icon {
-                            anchors.centerIn: parent
-                            name: "search"
-                            width: units.gu(2.5)
-                            height: width
-                            color: root.primaryText
-                        }
-                        Accessible.name: qsTranslate("RoomInformationPage", "Search members")
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: {
-                                root.membersSearchVisible = !root.membersSearchVisible
-                                if (root.membersSearchVisible)
-                                    membersSearchField.forceActiveFocus()
-                                else
-                                    root.membersSearchQuery = ""
-                            }
-                        }
-                    }
-
-                    ThemedTextField {
-                        id: membersSearchField
-                        width: parent.width - units.gu(6.5)
-                        height: parent.height
-                        themeManager: root.themeManager
-                        visible: root.membersSearchVisible
-                        placeholderText: qsTranslate("RoomInformationPage", "Search members…")
-                        text: root.membersSearchQuery
-                        onTextChanged: {
-                            root.membersSearchQuery = text
-                            root.rebuildFilteredMembers()
-                        }
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    themeManager: root.themeManager
+                    placeholderText: qsTranslate("RoomInformationPage", "Search members…")
+                    text: root.membersSearchQuery
+                    onTextChanged: {
+                        root.membersSearchQuery = text
+                        root.rebuildFilteredMembers()
                     }
                 }
 
