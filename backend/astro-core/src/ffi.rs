@@ -22,6 +22,14 @@ unsafe fn read_input<'a>(value: *const c_char, name: &str) -> Result<&'a str, St
 /// Rust owns the technical detail; the Qt layer owns user-facing wording.
 /// The legacy set_error() wrapper keeps existing call sites working while
 /// individual operations are migrated to stable error codes.
+fn encode_error_payload(code: &str, detail: Option<&str>) -> String {
+    serde_json::json!({
+        "code": code,
+        "detail": detail,
+    })
+    .to_string()
+}
+
 unsafe fn set_error_with_code(
     error_out: *mut *mut c_char,
     code: &str,
@@ -31,11 +39,7 @@ unsafe fn set_error_with_code(
         return;
     }
 
-    let payload = serde_json::json!({
-        "code": code,
-        "detail": detail,
-    });
-    let encoded = payload.to_string();
+    let encoded = encode_error_payload(code, detail);
     let error = CString::new(encoded)
         .expect("JSON error envelopes cannot contain literal NUL bytes");
 
@@ -78,3 +82,39 @@ pub use rooms::*;
 pub use media::*;
 pub use utility::*;
 pub use key_export::*;
+
+
+#[cfg(test)]
+mod ffi_error_tests {
+    use super::encode_error_payload;
+
+    #[test]
+    fn error_envelope_contains_stable_code_and_detail() {
+        let encoded = encode_error_payload(
+            "matrix.room_not_found",
+            Some("Room !abc:example.org was not found"),
+        );
+        let value: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(value["code"], "matrix.room_not_found");
+        assert_eq!(value["detail"], "Room !abc:example.org was not found");
+    }
+
+    #[test]
+    fn error_envelope_escapes_embedded_null_characters() {
+        let encoded = encode_error_payload("storage.failure", Some("bad\\0detail"));
+        let value: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(value["detail"], "bad\\0detail");
+        assert!(!encoded.as_bytes().contains(&0));
+    }
+
+    #[test]
+    fn error_envelope_allows_missing_detail() {
+        let encoded = encode_error_payload("matrix.session_missing", None);
+        let value: serde_json::Value = serde_json::from_str(&encoded).unwrap();
+
+        assert_eq!(value["code"], "matrix.session_missing");
+        assert!(value["detail"].is_null());
+    }
+}
