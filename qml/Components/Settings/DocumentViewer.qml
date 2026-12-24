@@ -55,7 +55,7 @@ Column {
                     || (request.status >= 200 && request.status < 300)) {
                 documentText = request.responseText
             } else {
-                errorMessage = qsTr("Unable to load this document.")
+                errorMessage = qsTranslate("DocumentViewer", "Unable to load this document.")
             }
 
             activeRequest = null
@@ -87,7 +87,7 @@ Column {
     Text {
         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
         width: parent.width
-        text: root.loading ? qsTr("Loading document...") : root.errorMessage
+        text: root.loading ? qsTranslate("DocumentViewer", "Loading document...") : root.errorMessage
         color: root.errorMessage !== "" ? root.themeManager ? root.themeManager.values["document.error_text"] : "#E58B91" : root.themeManager ? root.themeManager.values["document.secondary_text"] : "#A8B7C5"
         font.pixelSize: units.gu(1.5)
         wrapMode: Text.WordWrap
