@@ -250,6 +250,9 @@ if(ASTRO_QML_TS_FILES)
     # they exist before CMake starts installing the Click package.
     add_custom_target(astro_qm_translations ALL
         DEPENDS ${ASTRO_QML_QM_FILES})
+    if(TARGET update-qml-translations)
+        add_dependencies(astro_qm_translations update-qml-translations)
+    endif()
 
     if(ASTRO_PLATFORM_UBUNTU_TOUCH)
         set(ASTRO_QML_TRANSLATION_INSTALL_DIR "${DATA_DIR}qml/i18n")
@@ -271,7 +274,10 @@ if(ASTRO_LUPDATE_EXECUTABLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/backend/StorageWorker/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/backend/notifications/*.cpp")
-    add_custom_target(update-qml-translations
+    # Refresh the English source catalogue on every build before compiling
+    # the QM files. lupdate only touches qml_en.ts; contributor translations
+    # such as qml_es.ts remain untouched.
+    add_custom_target(update-qml-translations ALL
         COMMAND "${ASTRO_LUPDATE_EXECUTABLE}"
             ${ASTRO_QML_TRANSLATION_SOURCES}
             ${ASTRO_CPP_TRANSLATION_SOURCES}
@@ -279,7 +285,7 @@ if(ASTRO_LUPDATE_EXECUTABLE)
             -locations relative
             -ts "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_en.ts"
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        COMMENT "Extracting translatable QML and C++ strings")
+        COMMENT "Refreshing English Qt translation catalogue")
     add_custom_target(update-translations DEPENDS update-qml-translations)
 endif()
 
