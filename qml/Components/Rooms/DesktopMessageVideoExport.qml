@@ -16,17 +16,17 @@ Item {
 
     FileDialog {
         id: saveDialog
-        title: qsTr("Save video")
+        title: qsTranslate("DesktopMessageVideoExport", "Save video")
         selectExisting: false
         selectMultiple: false
-        nameFilters: [qsTr("Video files (*.mp4 *.mkv *.webm *.mov *.avi)"), qsTr("All files (*)")]
+        nameFilters: [qsTranslate("DesktopMessageVideoExport", "Video files (*.mp4 *.mkv *.webm *.mov *.avi)"), qsTranslate("DesktopMessageVideoExport", "All files (*)")]
         onAccepted: {
             var success = root.backend &&
                           root.backend.copyFileTo(root.sourceUrl, fileUrl.toString())
             root.completed(success,
-                            success ? qsTr("Video saved") : qsTr("Could not save the video"))
+                            success ? qsTranslate("DesktopMessageVideoExport", "Video saved") : qsTranslate("DesktopMessageVideoExport", "Could not save the video"))
         }
-        onRejected: root.completed(false, qsTr("Video export cancelled"))
+        onRejected: root.completed(false, qsTranslate("DesktopMessageVideoExport", "Video export cancelled"))
     }
 
     Component.onCompleted: {
