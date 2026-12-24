@@ -18,7 +18,7 @@ pub unsafe extern "C" fn astro_matrix_decline_rtc_call(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -31,11 +31,11 @@ pub unsafe extern "C" fn astro_matrix_decline_rtc_call(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while declining MatrixRTC call");
+            set_rtc_error(error_out, "Unexpected Rust panic while declining MatrixRTC call");
             -1
         }
     }
@@ -52,7 +52,7 @@ pub unsafe extern "C" fn astro_matrix_accept_rtc_call(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -64,11 +64,11 @@ pub unsafe extern "C" fn astro_matrix_accept_rtc_call(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while accepting MatrixRTC call");
+            set_rtc_error(error_out, "Unexpected Rust panic while accepting MatrixRTC call");
             -1
         }
     }
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn astro_matrix_join_rtc_room(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -97,11 +97,11 @@ pub unsafe extern "C" fn astro_matrix_join_rtc_room(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while joining MatrixRTC presence");
+            set_rtc_error(error_out, "Unexpected Rust panic while joining MatrixRTC presence");
             -1
         }
     }
@@ -118,7 +118,7 @@ pub unsafe extern "C" fn astro_matrix_leave_rtc_room(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -130,11 +130,11 @@ pub unsafe extern "C" fn astro_matrix_leave_rtc_room(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while leaving MatrixRTC presence");
+            set_rtc_error(error_out, "Unexpected Rust panic while leaving MatrixRTC presence");
             -1
         }
     }
@@ -158,7 +158,7 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -178,11 +178,11 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while starting LiveKit audio");
+            set_rtc_error(error_out, "Unexpected Rust panic while starting LiveKit audio");
             -1
         }
     }
@@ -203,7 +203,7 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_processing_options(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -219,11 +219,11 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_processing_options(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while updating call audio processing");
+            set_rtc_error(error_out, "Unexpected Rust panic while updating call audio processing");
             -1
         }
     }
@@ -244,11 +244,11 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_remote_audio_reference_frame(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
     if pcm_data.is_null() || pcm_samples == 0 || pcm_samples > 192000 {
-        set_error(error_out, "Remote speaker-reference PCM frame is invalid");
+        set_rtc_error(error_out, "Remote speaker-reference PCM frame is invalid");
         return -1;
     }
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -261,11 +261,11 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_remote_audio_reference_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while processing speaker-reference audio");
+            set_rtc_error(error_out, "Unexpected Rust panic while processing speaker-reference audio");
             -1
         }
     }
@@ -283,7 +283,7 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_video(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -295,11 +295,11 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_video(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while starting LiveKit video");
+            set_rtc_error(error_out, "Unexpected Rust panic while starting LiveKit video");
             -1
         }
     }
@@ -319,7 +319,7 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_screenshare(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -331,11 +331,11 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_screenshare(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while starting LiveKit screen share");
+            set_rtc_error(error_out, "Unexpected Rust panic while starting LiveKit screen share");
             -1
         }
     }
@@ -357,12 +357,12 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
     if frame_data.is_null() {
-        set_error(error_out, "Video frame data must not be null");
+        set_rtc_error(error_out, "Video frame data must not be null");
         return -1;
     }
 
@@ -407,11 +407,11 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while submitting LiveKit video frame");
+            set_rtc_error(error_out, "Unexpected Rust panic while submitting LiveKit video frame");
             -1
         }
     }
@@ -452,7 +452,7 @@ pub unsafe extern "C" fn astro_matrix_create_rtc_screenshare_frame(
         || plane_u_out.is_null() || stride_u_out.is_null()
         || plane_v_out.is_null() || stride_v_out.is_null()
     {
-        set_error(error_out, "Screen-share frame output pointers must not be null");
+        set_rtc_error(error_out, "Screen-share frame output pointers must not be null");
         return -1;
     }
 
@@ -495,11 +495,11 @@ pub unsafe extern "C" fn astro_matrix_create_rtc_screenshare_frame(
             0
         }
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while allocating LiveKit screen-share frame");
+            set_rtc_error(error_out, "Unexpected Rust panic while allocating LiveKit screen-share frame");
             -1
         }
     }
@@ -525,7 +525,7 @@ pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
 ) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
     if frame.is_null() {
-        set_error(error_out, "Screen-share I420 frame must not be null");
+        set_rtc_error(error_out, "Screen-share I420 frame must not be null");
         return -1;
     }
 
@@ -533,7 +533,7 @@ pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
     let frame = Box::from_raw(frame);
     if handle.is_null() {
         drop(frame);
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -549,11 +549,11 @@ pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while submitting LiveKit screen-share frame");
+            set_rtc_error(error_out, "Unexpected Rust panic while submitting LiveKit screen-share frame");
             -1
         }
     }
@@ -570,7 +570,7 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_video(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -582,11 +582,11 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_video(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while stopping LiveKit video");
+            set_rtc_error(error_out, "Unexpected Rust panic while stopping LiveKit video");
             -1
         }
     }
@@ -599,9 +599,9 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_microphone_audio_frame(
     pcm_data: *const i16, pcm_samples: u64, error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if handle.is_null() { set_error(error_out, "Matrix client handle must not be null"); return -1; }
+    if handle.is_null() { set_rtc_error(error_out, "Matrix client handle must not be null"); return -1; }
     if pcm_data.is_null() || pcm_samples == 0 || pcm_samples > 1920 {
-        set_error(error_out, "Microphone PCM frame is invalid"); return -1;
+        set_rtc_error(error_out, "Microphone PCM frame is invalid"); return -1;
     }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
@@ -610,8 +610,8 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_microphone_audio_frame(
     }));
     match result {
         Ok(Ok(())) => 0,
-        Ok(Err(message)) => { set_matrix_error(error_out, &message); -1 }
-        Err(_) => { set_error(error_out, "Unexpected Rust panic while submitting microphone audio"); -1 }
+        Ok(Err(message)) => { set_rtc_error(error_out, &message); -1 }
+        Err(_) => { set_rtc_error(error_out, "Unexpected Rust panic while submitting microphone audio"); -1 }
     }
 }
 
@@ -627,11 +627,11 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_screenshare_audio_frame(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
     if pcm_data.is_null() {
-        set_error(error_out, "Screen-share audio data must not be null");
+        set_rtc_error(error_out, "Screen-share audio data must not be null");
         return -1;
     }
 
@@ -651,11 +651,11 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_screenshare_audio_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while submitting screen-share audio");
+            set_rtc_error(error_out, "Unexpected Rust panic while submitting screen-share audio");
             -1
         }
     }
@@ -672,7 +672,7 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_screenshare(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -685,11 +685,11 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_screenshare(
         Ok(Ok(true)) => 1,
         Ok(Ok(false)) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while starting asynchronous screen-share teardown");
+            set_rtc_error(error_out, "Unexpected Rust panic while starting asynchronous screen-share teardown");
             -1
         }
     }
@@ -706,7 +706,7 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_screenshare_stop(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -719,11 +719,11 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_screenshare_stop(
         Ok(Ok(None)) => 1,
         Ok(Ok(Some(Ok(())))) => 0,
         Ok(Ok(Some(Err(message)))) | Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while polling screen-share teardown");
+            set_rtc_error(error_out, "Unexpected Rust panic while polling screen-share teardown");
             -1
         }
     }
@@ -740,7 +740,7 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_audio(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -752,11 +752,11 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_audio(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while stopping LiveKit audio");
+            set_rtc_error(error_out, "Unexpected Rust panic while stopping LiveKit audio");
             -1
         }
     }
@@ -774,7 +774,7 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_muted(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -786,11 +786,11 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_muted(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_rtc_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while changing LiveKit microphone mute state");
+            set_rtc_error(error_out, "Unexpected Rust panic while changing LiveKit microphone mute state");
             -1
         }
     }
@@ -807,7 +807,7 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_memberships_json(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -820,16 +820,14 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_memberships_json(
         Ok(json) => match CString::new(json) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_error(
-                    error_out,
+                set_rtc_error(error_out,
                     "MatrixRTC membership data contained an invalid null character",
                 );
                 ptr::null_mut()
             }
         },
         Err(_) => {
-            set_error(
-                error_out,
+            set_rtc_error(error_out,
                 "Unexpected Rust panic while polling MatrixRTC memberships",
             );
             ptr::null_mut()
@@ -849,7 +847,7 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_audio_events_json(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -862,16 +860,14 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_audio_events_json(
         Ok(json) => match CString::new(json) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_error(
-                    error_out,
+                set_rtc_error(error_out,
                     "LiveKit audio event data contained an invalid null character",
                 );
                 ptr::null_mut()
             }
         },
         Err(_) => {
-            set_error(
-                error_out,
+            set_rtc_error(error_out,
                 "Unexpected Rust panic while polling LiveKit audio events",
             );
             ptr::null_mut()
@@ -900,7 +896,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -914,7 +910,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
             let room_id = match CString::new(room_id) {
                 Ok(value) => value.into_raw(),
                 Err(_) => {
-                    set_error(error_out, "Audio frame room ID contained a null byte");
+                    set_rtc_error(error_out, "Audio frame room ID contained a null byte");
                     return ptr::null_mut();
                 }
             };
@@ -922,7 +918,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
                 Ok(value) => value.into_raw(),
                 Err(_) => {
                     unsafe { drop(CString::from_raw(room_id)); }
-                    set_error(error_out, "Audio frame identity contained a null byte");
+                    set_rtc_error(error_out, "Audio frame identity contained a null byte");
                     return ptr::null_mut();
                 }
             };
@@ -940,7 +936,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
         }
         Ok(None) => ptr::null_mut(),
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while retrieving a LiveKit audio frame");
+            set_rtc_error(error_out, "Unexpected Rust panic while retrieving a LiveKit audio frame");
             ptr::null_mut()
         }
     }
@@ -989,7 +985,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_rtc_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -1003,7 +999,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
             let room_id = match CString::new(room_id) {
                 Ok(value) => value.into_raw(),
                 Err(_) => {
-                    set_error(error_out, "Video frame room ID contained a null byte");
+                    set_rtc_error(error_out, "Video frame room ID contained a null byte");
                     return ptr::null_mut();
                 }
             };
@@ -1011,7 +1007,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
                 Ok(value) => value.into_raw(),
                 Err(_) => {
                     unsafe { drop(CString::from_raw(room_id)); }
-                    set_error(error_out, "Video frame identity contained a null byte");
+                    set_rtc_error(error_out, "Video frame identity contained a null byte");
                     return ptr::null_mut();
                 }
             };
@@ -1022,7 +1018,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
                         drop(CString::from_raw(room_id));
                         drop(CString::from_raw(identity));
                     }
-                    set_error(error_out, "Video frame source contained a null byte");
+                    set_rtc_error(error_out, "Video frame source contained a null byte");
                     return ptr::null_mut();
                 }
             };
@@ -1041,7 +1037,7 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
         }
         Ok(None) => ptr::null_mut(),
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while retrieving a LiveKit video frame");
+            set_rtc_error(error_out, "Unexpected Rust panic while retrieving a LiveKit video frame");
             ptr::null_mut()
         }
     }
