@@ -557,8 +557,8 @@ Item {
 
                         Repeater {
                             model: [
-                                { value: true, title: "Public", detail: "Discoverable and open to join", icon: "◎" },
-                                { value: false, title: "Private", detail: "Members join by invitation", icon: "▣" }
+                                { value: true, title: qsTr("Public"), detail: qsTr("Discoverable and open to join"), icon: "◎" },
+                                { value: false, title: qsTr("Private"), detail: qsTr("Members join by invitation"), icon: "▣" }
                             ]
                             delegate: Row {
                                 width: parent.width
