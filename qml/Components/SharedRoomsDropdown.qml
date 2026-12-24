@@ -3,23 +3,28 @@ import Lomiri.Components 1.3
 
 Column {
     id: root
-    property string userId: ""
-    property var backend
-    property var roomCandidates: []
-    property var themeManager
     property bool expanded: false
     property bool loading: false
     property bool loaded: false
-    property int completed: 0
-    property var seenRooms: ({})
-    property var sharedRooms: []
 
-    readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    property int completed: 0
+
     readonly property real textScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    property string userId: ""
+    readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "white"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#AAB7C2"
     readonly property color surface: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
     readonly property color accent: themeManager ? themeManager.values["components.accent"] : "#4A9EFF"
+
+    property var backend
+    property var roomCandidates: []
+    property var themeManager
+    property var seenRooms: ({})
+    property var sharedRooms: []
+
     spacing: units.gu(0.6)
 
     function reset() {
