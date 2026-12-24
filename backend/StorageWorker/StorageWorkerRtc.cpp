@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include "PulseAudioScreenShareCapture.h"
 #endif
@@ -1369,7 +1370,7 @@ void StorageWorker::declineRtcCall(const QString &roomId, const QString &eventId
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -1400,7 +1401,7 @@ void StorageWorker::acceptRtcCall(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -1431,7 +1432,7 @@ void StorageWorker::joinRtcRoom(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -1464,7 +1465,7 @@ void StorageWorker::leaveRtcRoom(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -1555,7 +1556,7 @@ void StorageWorker::startRtcAudio(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -1643,7 +1644,7 @@ void StorageWorker::setRtcAudioProcessingOptions(
     );
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0) {
@@ -1801,7 +1802,7 @@ void StorageWorker::startRtcVideo(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -2731,7 +2732,7 @@ void StorageWorker::stopRtcVideo(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -2983,7 +2984,7 @@ void StorageWorker::pushRtcVideoFrame(
     if (error) {
         if (loggedCameraSubmissionError.testAndSetOrdered(0, 1)) {
             qWarning() << "RTC video frame submission failed:"
-                       << QString::fromUtf8(error)
+                       << rustErrorToQString(error)
                        << "frame:" << width << "x" << height;
         }
         astro_string_free(error);
@@ -3631,7 +3632,7 @@ void StorageWorker::beginRtcScreenShareUnpublish(
             << "elapsedMs:" << unpublishRequestTimer.elapsed();
 
     if (error) {
-        const QString ffiError = QString::fromUtf8(error);
+        const QString ffiError = rustErrorToQString(error);
         astro_string_free(error);
         if (!ffiError.isEmpty()) {
             if (!m_rtcScreenShareStopCompletionError.isEmpty())
@@ -3683,7 +3684,7 @@ void StorageWorker::pollRtcScreenShareStop()
             );
 
             if (error) {
-                const QString ffiError = QString::fromUtf8(error);
+                const QString ffiError = rustErrorToQString(error);
                 astro_string_free(error);
                 if (!ffiError.isEmpty()) {
                     if (!m_rtcScreenShareStopCompletionError.isEmpty())
@@ -3812,7 +3813,7 @@ void StorageWorker::captureRtcScreenShareAudio()
             static_cast<uint64_t>(samples.size()), &error
         );
         if (error || result < 0) {
-            const QString message = error ? QString::fromUtf8(error)
+            const QString message = error ? rustErrorToQString(error)
                 : tr("LiveKit rejected a screen-share audio frame");
             if (error) astro_string_free(error);
             qWarning() << "ASTRO_SCREEN_SHARE_AUDIO: capture stopped:" << message;
@@ -4046,7 +4047,7 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
@@ -4143,7 +4144,7 @@ void StorageWorker::captureRtcMicrophoneAudio()
             static_cast<uint64_t>(samples.size()), &error
         );
         if (error || result < 0) {
-            const QString message = error ? QString::fromUtf8(error) : tr("LiveKit rejected microphone audio");
+            const QString message = error ? rustErrorToQString(error) : tr("LiveKit rejected microphone audio");
             if (error) astro_string_free(error);
             qWarning() << "ASTRO_MICROPHONE: capture stopped:" << message;
             if (m_rtcMicrophoneInput) {
@@ -4180,7 +4181,7 @@ void StorageWorker::setRtcAudioMuted(const QString &roomId, bool muted)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
