@@ -131,7 +131,7 @@ public slots:
     void syncMatrixRooms();
     void resumeMatrixSync();
     void fetchRoomTimeline(const QString &roomId, quint64 requestId);
-    void fetchRoomMembers(const QString &roomId);
+    void fetchRoomMembers(const QString &roomId, const QString &userId);
     void deactivateRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
