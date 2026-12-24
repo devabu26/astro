@@ -231,6 +231,8 @@ if(ASTRO_LUPDATE_EXECUTABLE)
     file(GLOB_RECURSE ASTRO_QML_TRANSLATION_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js")
+    list(APPEND ASTRO_QML_TRANSLATION_SOURCES
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend/TranslationManager.cpp")
     add_custom_target(update-qml-translations
         COMMAND "${ASTRO_LUPDATE_EXECUTABLE}"
             ${ASTRO_QML_TRANSLATION_SOURCES}
