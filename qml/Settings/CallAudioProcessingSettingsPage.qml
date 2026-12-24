@@ -37,7 +37,7 @@ Column {
 
         Text {
             width: parent.width
-            text: qsTr("AUDIO PROCESSING")
+            text: qsTranslate("CallAudioProcessingSettingsPage", "AUDIO PROCESSING")
             color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
             font.family: root.themeFont
             font.pixelSize: units.gu(1.35)
@@ -46,7 +46,7 @@ Column {
 
         Text {
             width: parent.width
-            text: qsTr("Choose which audio enhancements Astro should use during calls. Each option can be controlled independently.")
+            text: qsTranslate("CallAudioProcessingSettingsPage", "Choose which audio enhancements Astro should use during calls. Each option can be controlled independently.")
             color: root.secondaryText
             font.family: root.themeFont
             font.pixelSize: units.gu(1.5)
@@ -57,26 +57,26 @@ Column {
             model: [
                 {
                     key: "echoCancellationEnabled",
-                    title: qsTr("Echo cancellation"),
-                    description: qsTr("Reduces the sound of other participants coming back through your microphone."),
+                    title: qsTranslate("CallAudioProcessingSettingsPage", "Echo cancellation"),
+                    description: qsTranslate("CallAudioProcessingSettingsPage", "Reduces the sound of other participants coming back through your microphone."),
                     fallback: true
                 },
                 {
                     key: "noiseSuppressionEnabled",
-                    title: qsTr("Noise suppression"),
-                    description: qsTr("Reduces background noise such as fans, traffic and room noise."),
+                    title: qsTranslate("CallAudioProcessingSettingsPage", "Noise suppression"),
+                    description: qsTranslate("CallAudioProcessingSettingsPage", "Reduces background noise such as fans, traffic and room noise."),
                     fallback: true
                 },
                 {
                     key: "highPassFilterEnabled",
-                    title: qsTr("High-pass filter"),
-                    description: qsTr("Reduces low-frequency rumble, handling noise and microphone vibration."),
+                    title: qsTranslate("CallAudioProcessingSettingsPage", "High-pass filter"),
+                    description: qsTranslate("CallAudioProcessingSettingsPage", "Reduces low-frequency rumble, handling noise and microphone vibration."),
                     fallback: true
                 },
                 {
                     key: "automaticMicrophoneGainEnabled",
-                    title: qsTr("Automatic microphone gain"),
-                    description: qsTr("Automatically adjusts microphone sensitivity as your speaking volume changes. Disable this to keep using the manual microphone volume control."),
+                    title: qsTranslate("CallAudioProcessingSettingsPage", "Automatic microphone gain"),
+                    description: qsTranslate("CallAudioProcessingSettingsPage", "Automatically adjusts microphone sensitivity as your speaking volume changes. Disable this to keep using the manual microphone volume control."),
                     fallback: false
                 }
             ]
@@ -159,7 +159,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: units.gu(1.5)
                 width: parent.width - units.gu(3)
-                text: qsTr("These preferences are saved on this device and applied to new calls. Changes during a call are applied immediately; the echo canceller may need a short moment to adapt after its settings change.")
+                text: qsTranslate("CallAudioProcessingSettingsPage", "These preferences are saved on this device and applied to new calls. Changes during a call are applied immediately; the echo canceller may need a short moment to adapt after its settings change.")
                 color: root.secondaryText
                 font.family: root.themeFont
                 font.pixelSize: units.gu(1.4)
