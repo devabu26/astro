@@ -7,6 +7,7 @@ Item {
     id: root
 
     property var generalPreferences
+    property var saveLanguagePreference
     property var themeManager
     property var translationManager
     property var searchManager
@@ -120,12 +121,8 @@ Item {
                                                 var options = root.translationManager
                                                     ? root.translationManager.languageOptions : []
                                                 if (index < options.length) {
-                                                    root.generalPreferences.language = options[index].code
-                                                    root.generalPreferences.sync()
-                                                    console.log(
-                                                        "ASTRO_LANGUAGE: saved preference",
-                                                        options[index].code
-                                                    )
+                                                    if (root.saveLanguagePreference)
+                                                        root.saveLanguagePreference(options[index].code)
                                                 }
                                             }
                                         }
