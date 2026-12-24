@@ -2773,17 +2773,17 @@ Lomiri connectivity: </translation>
 <context>
     <name>RoomInformationPage</name>
     <message>
-        <location filename="../qml/RoomInformationPage.qml" line="+90"/>
+        <location filename="../qml/RoomInformationPage.qml" line="+93"/>
         <source>Matrix backend is unavailable</source>
         <translation>Matrix backend is unavailable</translation>
     </message>
     <message>
-        <location line="+77"/>
+        <location line="+102"/>
         <source>Could not read the room member list</source>
         <translation>Could not read the room member list</translation>
     </message>
     <message>
-        <location line="+52"/>
+        <location line="+60"/>
         <location line="+234"/>
         <source>Members</source>
         <translation>Members</translation>
