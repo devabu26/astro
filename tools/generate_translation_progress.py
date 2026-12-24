@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Generate compact translation completion metadata from Qt Linguist TS files."""
+
+import argparse
+import json
+import os
+import xml.etree.ElementTree as ET
+
+
+def catalogue_progress(path):
+    root = ET.parse(path).getroot()
+    active = []
+    for message in root.findall(".//message"):
+        translation = message.find("translation")
+        if translation is None:
+            continue
+        if translation.get("type") in ("obsolete", "vanished"):
+            continue
+        active.append(translation)
+
+    total = len(active)
+    translated = 0
+    for translation in active:
+        if translation.get("type") == "unfinished":
+            continue
+        variants = translation.findall("numerusform")
+        if variants:
+            complete = all("".join(v.itertext()).strip() for v in variants)
+        else:
+            complete = "".join(translation.itertext()).strip()
+        if complete:
+            translated += 1
+
+    percent = int((translated * 100 + total / 2) / total) if total else 0
+    return {"translated": translated, "total": total, "percent": percent}
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--directory", required=True)
+    parser.add_argument("--output", required=True)
+    args = parser.parse_args()
+
+    progress = {}
+    for root, _, files in os.walk(args.directory):
+        for filename in files:
+            if not (filename.startswith("qml_") and filename.endswith(".ts")):
+                continue
+            path = os.path.join(root, filename)
+            code = filename[len("qml_"):-len(".ts")]
+            progress[code] = catalogue_progress(path)
+
+    os.makedirs(os.path.dirname(args.output), exist_ok=True)
+    with open(args.output, "w", encoding="utf-8") as output:
+        json.dump(progress, output, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        output.write("\n")
+
+
+if __name__ == "__main__":
+    main()
