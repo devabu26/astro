@@ -53,7 +53,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("Theme")
+            text: qsTranslate("AppearanceSettingsPage", "Theme")
             color: root.mainText
             font.family: root.themeHeadingFontFamily
             font.bold: true
@@ -168,7 +168,7 @@ Flickable {
             width: parent.width
             visible: !root.themeManager
                      || root.themeManager.availableThemeNames.length === 0
-            text: qsTr("No themes were found.")
+            text: qsTranslate("AppearanceSettingsPage", "No themes were found.")
             color: root.mutedText
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.4)
@@ -186,7 +186,7 @@ Flickable {
                 spacing: units.gu(0.5)
 
                 Text {
-                    text: qsTr("Active theme")
+                    text: qsTranslate("AppearanceSettingsPage", "Active theme")
                     color: root.mutedText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(1.3)
@@ -225,7 +225,7 @@ Flickable {
 
                     Text {
                         width: parent.width
-                        text: qsTr("Login-page animations")
+                        text: qsTranslate("AppearanceSettingsPage", "Login-page animations")
                         color: root.mainText
                         font.family: root.fontFamily
                         font.bold: true
@@ -235,7 +235,7 @@ Flickable {
 
                     Text {
                         width: parent.width
-                        text: qsTr("Show decorative theme animations on the storage and Matrix login screens.")
+                        text: qsTranslate("AppearanceSettingsPage", "Show decorative theme animations on the storage and Matrix login screens.")
                         color: root.mutedText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.3)
@@ -309,14 +309,14 @@ Flickable {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: units.gu(0.2)
                         Text {
-                            text: qsTr("Side decorations")
+                            text: qsTranslate("AppearanceSettingsPage", "Side decorations")
                             color: root.mainText
                             font.family: root.themeHeadingFontFamily
                             font.bold: true
                             font.pixelSize: units.gu(1.8)
                         }
                         Text {
-                            text: qsTr("Display, design and appearance")
+                            text: qsTranslate("AppearanceSettingsPage", "Display, design and appearance")
                             color: root.mutedText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(1.2)
@@ -356,7 +356,7 @@ Flickable {
                     spacing: units.gu(1)
 
                     Text {
-                        text: qsTr("Display")
+                        text: qsTranslate("AppearanceSettingsPage", "Display")
                         color: root.mainText
                         font.family: root.fontFamily
                         font.bold: true
@@ -399,7 +399,7 @@ Flickable {
                     }
 
                     Text {
-                        text: qsTr("Design")
+                        text: qsTranslate("AppearanceSettingsPage", "Design")
                         color: root.mainText
                         font.family: root.fontFamily
                         font.bold: true
@@ -442,7 +442,7 @@ Flickable {
                     }
 
                     Text {
-                        text: qsTr("Pattern density")
+                        text: qsTranslate("AppearanceSettingsPage", "Pattern density")
                         color: root.mainText
                         font.family: root.fontFamily
                         font.bold: true
@@ -485,7 +485,7 @@ Flickable {
                     }
 
                     Text {
-                        text: qsTr("Width: ") + (root.sideBannerPreferences ? Number(root.sideBannerPreferences.sideBannerWidth).toFixed(1) : "2.4") + " gu"
+                        text: qsTranslate("AppearanceSettingsPage", "Width: ") + (root.sideBannerPreferences ? Number(root.sideBannerPreferences.sideBannerWidth).toFixed(1) : "2.4") + " gu"
                         color: root.mainText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.4)
@@ -507,7 +507,7 @@ Flickable {
                     }
 
                     Text {
-                        text: qsTr("Opacity: ") + (root.sideBannerPreferences ? Math.round(root.sideBannerPreferences.sideBannerOpacity * 100) : 82) + "%"
+                        text: qsTranslate("AppearanceSettingsPage", "Opacity: ") + (root.sideBannerPreferences ? Math.round(root.sideBannerPreferences.sideBannerOpacity * 100) : 82) + "%"
                         color: root.mainText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.4)
@@ -530,7 +530,7 @@ Flickable {
 
                     Text {
                         width: parent.width
-                        text: qsTr("Theme default uses botanical decoration for Romana and cathedral tracery for Gothic. Other themes use a restrained minimal frame.")
+                        text: qsTranslate("AppearanceSettingsPage", "Theme default uses botanical decoration for Romana and cathedral tracery for Gothic. Other themes use a restrained minimal frame.")
                         color: root.mutedText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.25)
@@ -542,7 +542,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("Typography preview")
+            text: qsTranslate("AppearanceSettingsPage", "Typography preview")
             color: root.mainText
             font.family: root.themeHeadingFontFamily
             font.bold: true
@@ -562,7 +562,7 @@ Flickable {
                 spacing: units.gu(0.8)
 
                 Text {
-                    text: qsTr("The quick brown fox jumps over the lazy dog.")
+                    text: qsTranslate("AppearanceSettingsPage", "The quick brown fox jumps over the lazy dog.")
                     color: root.mainText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
@@ -570,7 +570,7 @@ Flickable {
                 }
 
                 Text {
-                    text: qsTr("Secondary text preview")
+                    text: qsTranslate("AppearanceSettingsPage", "Secondary text preview")
                     color: root.mutedText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(1.3)
@@ -580,7 +580,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("Text font: ") + root.fontFamily
+            text: qsTranslate("AppearanceSettingsPage", "Text font: ") + root.fontFamily
                   + "\nBody size: " + root.bodySize + " gu"
                   + "\nHeading size: " + root.headingSize + " gu"
             color: root.mutedText
@@ -591,7 +591,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("Themes control colours, typography, chat surfaces, navigation, component geometry and avatar shape. Theme files are bundled as UTF-8 text definitions.")
+            text: qsTranslate("AppearanceSettingsPage", "Themes control colours, typography, chat surfaces, navigation, component geometry and avatar shape. Theme files are bundled as UTF-8 text definitions.")
             color: root.mutedText
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.4)
@@ -606,7 +606,7 @@ Flickable {
 
             Text {
                 anchors.centerIn: parent
-                text: qsTr("Astro header preview")
+                text: qsTranslate("AppearanceSettingsPage", "Astro header preview")
                 color: root.themeManager ? root.themeManager.values["header.text"] : "#F4F6F8"
                 font.family: root.fontFamily
                 font.pixelSize: units.gu(root.bodySize)
