@@ -375,30 +375,44 @@ impl MatrixClientManager {
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
         self.runtime.block_on(async {
-            // The room's m.direct account-data flag is not a reliable index of
-            // every existing one-to-one conversation. Before creating anything,
-            // inspect only joined rooms whose joined-member count is exactly
-            // two, then verify their actual membership. This also finds older
-            // or unmarked 1:1 rooms without downloading member lists for large
-            // group rooms.
+            // Do not make a duplicate decision from the pre-sync room cache.
+            if !self.initial_sync_complete.load(Ordering::Acquire) {
+                return Err(
+                    "Matrix is still synchronising. Please try starting the conversation again shortly."
+                        .to_string()
+                );
+            }
+
             let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
             for room in client.joined_rooms() {
                 let info = room.clone_info();
                 if info.room_type() == Some(&RoomType::Space)
-                    || info.joined_members_count() != 2
-                    // A two-person public room is still not a DM. Reuse only
-                    // invite-only rooms explicitly marked direct; missing or
-                    // other join rules are not safe to assume.
-                    || !matches!(info.join_rule(), Some(JoinRule::Invite))
-                    || !room.is_direct().await.unwrap_or(false)
+                    || !room.is_direct().await
+                        .map_err(|error| format!("Could not verify direct-room metadata: {error}"))?
                 {
                     continue;
                 }
 
-                let members = match room.members_no_sync(RoomMemberships::JOIN).await {
-                    Ok(members) => members,
-                    Err(_) => continue,
-                };
+                // A public room is not a DM. If the join rule is absent from
+                // local state, fail closed instead of creating a duplicate.
+                match info.join_rule() {
+                    Some(JoinRule::Invite) => {}
+                    Some(_) => continue,
+                    None => {
+                        return Err(format!(
+                            "Could not verify whether existing direct room {} is private. Please retry after synchronisation.",
+                            room.room_id()
+                        ));
+                    }
+                }
+
+                // Lazy member loading makes members_no_sync() incomplete.
+                // Synchronise candidate membership before deciding to create.
+                let members = room.members(RoomMemberships::JOIN).await
+                    .map_err(|error| format!(
+                        "Could not verify members of existing direct room {}: {error}",
+                        room.room_id()
+                    ))?;
                 if members.len() != 2 {
                     continue;
                 }
