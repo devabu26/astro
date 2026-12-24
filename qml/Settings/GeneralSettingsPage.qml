@@ -98,12 +98,15 @@ Item {
                                                     // Keep the language name as the primary label and use
                                                     // the supported subtitle slot for the coloured progress.
                                                     text: modelData ? modelData.label : ""
+                                                    // Keep a subtitle line for every option so
+                                                    // selecting a complete language does not
+                                                    // change the selector's height.
                                                     subText: modelData && modelData.percent >= 0
                                                         && modelData.percent < 100
                                                         ? "<font color='" +
                                                             languageColumn.languageProgressColor(modelData.percent) +
                                                             "'>" + modelData.percent + "%</font>"
-                                                        : ""
+                                                        : " "
                                                 }
                                             }
                                             selectedIndex: {
