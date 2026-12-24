@@ -899,14 +899,29 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
         self.runtime.block_on(async move {
-            // get_member() synchronizes the room's member state when lazy
-            // loading left it incomplete, avoiding false negatives for users
-            // who have not appeared in the local timeline yet.
-            let member = room.get_member(&parsed_user_id).await
-                .map_err(|error| format!("Could not retrieve room member: {error}"))?;
-            Ok(member.map(|member| {
-                RoomMemberships::JOIN.matches(member.membership())
-            }).unwrap_or(false))
+            // Query this user's m.room.member state event directly. The
+            // /state/{type}/{stateKey} endpoint avoids fetching the room's
+            // entire member list, including in lazy-loaded large rooms.
+            let request = matrix_sdk::ruma::api::client::state::get_state_event_for_key::v3::Request::new(
+                parsed_room_id,
+                matrix_sdk::ruma::events::StateEventType::RoomMember,
+                user_id.to_owned(),
+            );
+            let response = match client.send(request).await {
+                Ok(response) => response,
+                Err(error) if error.client_api_error_kind()
+                    == Some(&matrix_sdk::ruma::api::error::ErrorKind::NotFound) => {
+                    return Ok(false);
+                }
+                Err(error) => return Err(format!("Could not retrieve room member: {error}")),
+            };
+            let content = response.into_content()
+                .deserialize_as_unchecked::<matrix_sdk::ruma::events::room::member::RoomMemberEventContent>()
+                .map_err(|error| format!("Could not parse room member state: {error}"))?;
+            Ok(matches!(
+                content.membership,
+                matrix_sdk::ruma::events::room::member::MembershipState::Join
+            ))
         })
     }
 
