@@ -973,14 +973,6 @@ Item {
 
             // Explicit ListModel role access for Qt 5 compatibility.
 
-            property string entryRowType: model.rowType || ""
-            property string entryName: model.name || ""
-            property string entryPreview: model.preview || ""
-            property string entryAvatar: model.avatar || ""
-            property string entryAvatarUrl: model.avatarUrl || ""
-            property string entryColour: model.colour || (root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#526575")
-            property string entryKind: model.kind || ""
-            property string entryRoomId: model.roomId || ""
             property bool entryHasOngoingCall:
                 entryRowType === "space"
                 ? root.spaceHasOngoingCall(entryRoomId, [])
@@ -989,13 +981,12 @@ Item {
                 entryRowType === "space"
                 ? root.spaceHasCallJoinedByMe(entryRoomId, [])
                 : root.roomCallJoinedByMe(entryRoomId)
-            property int entryUnreadCount: Number(model.unreadCount || 0)
-            property int entryMentionCount: Number(model.mentionCount || 0)
-            property int entryDepth: model.depth === undefined ? 0 : model.depth
             property bool entryExpanded: model.expanded === true
             readonly property bool entryMenuOpen: root.openEntryMenuIndex === index
 
-            width: roomList.width
+            property int entryUnreadCount: Number(model.unreadCount || 0)
+            property int entryMentionCount: Number(model.mentionCount || 0)
+            property int entryDepth: model.depth === undefined ? 0 : model.depth
 
             property real avatarSize:
                 entryRowType === "room" && entryDepth > 0
@@ -1003,6 +994,17 @@ Item {
                 : entryDepth > 0
                   ? units.gu(5.25)
                   : units.gu(6)
+
+            property string entryRowType: model.rowType || ""
+            property string entryName: model.name || ""
+            property string entryPreview: model.preview || ""
+            property string entryAvatar: model.avatar || ""
+            property string entryAvatarUrl: model.avatarUrl || ""
+            property string entryColour: model.colour || (root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#526575")
+            property string entryKind: model.kind || ""
+            property string entryRoomId: model.roomId || ""
+
+            width: roomList.width
 
             height: entryRowType === "section"
                     ? units.gu(4)
