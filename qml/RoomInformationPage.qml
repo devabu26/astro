@@ -41,7 +41,7 @@ Item {
             backend.requestRoomMembers(roomId)
         else {
             membersLoading = false
-            membersError = "Matrix backend is unavailable"
+            membersError = qsTr("Matrix backend is unavailable")
         }
     }
 
@@ -80,7 +80,7 @@ Item {
                 }
                 root.membersModel = members
             } catch (e) {
-                root.membersError = "Could not read the room member list"
+                root.membersError = qsTr("Could not read the room member list")
             }
         }
     }
@@ -132,7 +132,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.showingMembers ? "Members" : root.showingChildren ? "Child rooms" : "Room information"
+                    text: root.showingMembers ? qsTr("Members") : root.showingChildren ? qsTr("Child rooms") : qsTr("Room information")
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2.5 * root.textScale)
@@ -322,7 +322,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: root.roomKind === "space" ? "SPACE" : "ROOM"
+                    text: root.roomKind === "space" ? qsTr("SPACE") : qsTr("ROOM")
                     horizontalAlignment: Text.AlignHCenter
                     color: root.secondaryText
                     font.family: root.fontFamily
@@ -342,7 +342,7 @@ Item {
                         anchors.rightMargin: units.gu(2)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr("Child rooms")
+                            text: qsTr(qsTr("Child rooms"))
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
@@ -380,7 +380,7 @@ Item {
                         spacing: units.gu(1.5)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr("Members")
+                            text: qsTr(qsTr("Members"))
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
@@ -467,7 +467,7 @@ Item {
                                 }
                                 Text {
                                     width: parent.width
-                                    text: modelData.kind === "space" ? "Space" : "Room"
+                                    text: modelData.kind === "space" ? qsTr("Space") : qsTr("Room")
                                     color: root.secondaryText
                                     font.family: root.fontFamily
                                     font.pixelSize: units.gu(1.4 * root.textScale)
