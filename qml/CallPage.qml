@@ -792,7 +792,7 @@ Item {
             return qsTr("Reconnecting...")
 
         if (audioState.active === true)
-            return qsTr("Connected")
+            return qsTr(qsTr("Connected"))
 
         if (audioStarted)
             return qsTr("Connecting...")
@@ -975,7 +975,7 @@ Item {
                 "audioActive:", root.audioState.active === true
             )
             root.stopRingback()
-            root.actionError = "No answer"
+            root.actionError = qsTr("No answer")
             root.hangUp()
         }
     }
@@ -1737,7 +1737,7 @@ Item {
 
                         font.family: root.themeHeadingFontFamily
                         width: parent.width
-                        text: root.roomName || "Voice call"
+                        text: root.roomName || qsTr("Voice call")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
@@ -2212,7 +2212,7 @@ Item {
                                 }
 
                                 Text {
-                                    text: participantTile.participantSpeaking ? "Speaking" : "Connected"
+                                    text: participantTile.participantSpeaking ? qsTr("Speaking") : qsTr("Connected")
                                     color: participantTile.participantSpeaking
                                         ? root.themeColor("call.success_bright", "#8DE0AD")
                                         : root.themeColor("call.muted_text", "#A9BAC6")
@@ -2518,7 +2518,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted
                                     ? "Muted"
-                                    : root.localSpeaking ? "Speaking" : "Mic"
+                                    : root.localSpeaking ? qsTr("Speaking") : "Mic"
                                 color: root.localSpeaking && !root.muted
                                     ? (root.themeManager
                                        ? root.themeManager.values["call.success_bright"]
@@ -2631,7 +2631,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.screenShareStarted ? "Sharing" : "Share"
+                                text: root.screenShareStarted ? qsTr("Sharing") : qsTr("Share")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
