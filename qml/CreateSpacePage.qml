@@ -48,17 +48,17 @@ Item {
             return
         if (nameField.text.trim().length === 0) {
             statusIsError = true
-            statusMessage = qsTr("Enter a name for your %1.").arg(isRoom ? qsTr("room") : qsTr("Space"))
+            statusMessage = qsTranslate("CreateSpacePage", "Enter a name for your %1.").arg(isRoom ? qsTranslate("CreateSpacePage", "room") : qsTranslate("CreateSpacePage", "Space"))
             return
         }
         if (!backend) {
             statusIsError = true
-            statusMessage = qsTr("Matrix backend is unavailable.")
+            statusMessage = qsTranslate("CreateSpacePage", "Matrix backend is unavailable.")
             return
         }
 
         statusIsError = false
-        statusMessage = isRoom ? qsTr("Creating room…") : qsTr("Creating Space…")
+        statusMessage = isRoom ? qsTranslate("CreateSpacePage", "Creating room…") : qsTranslate("CreateSpacePage", "Creating Space…")
         creating = true
         if (isRoom) {
             backend.createRoom(
@@ -146,7 +146,7 @@ Item {
                     root.statusIsError = false
                 } else {
                     root.statusIsError = true
-                    root.statusMessage = qsTr("The selected image could not be opened.")
+                    root.statusMessage = qsTranslate("CreateSpacePage", "The selected image could not be opened.")
                 }
                 root.avatarTransfer.finalize()
                 root.avatarTransfer = null
@@ -203,7 +203,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.isRoom ? qsTr("Create Room") : qsTr("Create Space")
+                    text: root.isRoom ? qsTranslate("CreateSpacePage", "Create Room") : qsTranslate("CreateSpacePage", "Create Space")
                     color: root.primaryText
                     font.family: root.headingFont
                     font.pixelSize: units.gu(2.3 * root.textScale)
@@ -229,7 +229,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: root.isRoom ? qsTr("Start a conversation with your community.") : qsTr("Build a place for your community.")
+                    text: root.isRoom ? qsTranslate("CreateSpacePage", "Start a conversation with your community.") : qsTranslate("CreateSpacePage", "Build a place for your community.")
                     color: root.secondaryText
                     wrapMode: Text.WordWrap
                     font.family: root.themeFont
@@ -271,7 +271,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: root.isRoom ? qsTr("Room avatar") : qsTr("Space avatar")
+                            text: root.isRoom ? qsTranslate("CreateSpacePage", "Room avatar") : qsTranslate("CreateSpacePage", "Space avatar")
                             color: root.primaryText
                             font.family: root.themeFont
                             font.pixelSize: units.gu(1.8 * root.textScale)
@@ -279,7 +279,7 @@ Item {
                         }
                         Text {
                             width: parent.width
-                            text: root.isRoom ? qsTr("Optional. Choose an image to represent this room.") : qsTr("Optional. Choose an image to represent this Space.")
+                            text: root.isRoom ? qsTranslate("CreateSpacePage", "Optional. Choose an image to represent this room.") : qsTranslate("CreateSpacePage", "Optional. Choose an image to represent this Space.")
                             color: root.secondaryText
                             wrapMode: Text.WordWrap
                             font.family: root.themeFont
@@ -294,7 +294,7 @@ Item {
                                 color: root.accentColour
                                 Text {
                                     anchors.centerIn: parent
-                                    text: root.avatarUrl.length > 0 ? qsTr("Change image") : qsTr("Upload image")
+                                    text: root.avatarUrl.length > 0 ? qsTranslate("CreateSpacePage", "Change image") : qsTranslate("CreateSpacePage", "Upload image")
                                     color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.textScale)
@@ -315,7 +315,7 @@ Item {
                                 visible: root.avatarUrl.length > 0
                                 Text {
                                     anchors.centerIn: parent
-                                    text: qsTr("Remove")
+                                    text: qsTranslate("CreateSpacePage", "Remove")
                                     color: root.primaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.textScale)
@@ -331,7 +331,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: root.isRoom ? qsTr("Room name") : qsTr("Space name")
+                    text: root.isRoom ? qsTranslate("CreateSpacePage", "Room name") : qsTranslate("CreateSpacePage", "Space name")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -358,7 +358,7 @@ Item {
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: qsTr("Enter a name")
+                            text: qsTranslate("CreateSpacePage", "Enter a name")
                             color: root.secondaryText
                             font: nameField.font
                             visible: nameField.text.length === 0 && !nameField.inputMethodComposing
@@ -368,7 +368,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: qsTr("Description (optional)")
+                    text: qsTranslate("CreateSpacePage", "Description (optional)")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -393,7 +393,7 @@ Item {
                         selectByMouse: true
                         Text {
                             anchors.fill: parent
-                            text: root.isRoom ? qsTr("What is this room about?") : qsTr("What is this Space about?")
+                            text: root.isRoom ? qsTranslate("CreateSpacePage", "What is this room about?") : qsTranslate("CreateSpacePage", "What is this Space about?")
                             color: root.secondaryText
                             font: descriptionField.font
                             visible: descriptionField.text.length === 0 && !descriptionField.inputMethodComposing
@@ -403,7 +403,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: qsTr("Parent Space (optional)")
+                    text: qsTranslate("CreateSpacePage", "Parent Space (optional)")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -494,7 +494,7 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: units.gu(1)
                                         verticalAlignment: Text.AlignVCenter
-                                        text: qsTr("No parent Space")
+                                        text: qsTranslate("CreateSpacePage", "No parent Space")
                                         color: root.primaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(1.45 * root.textScale)
@@ -536,7 +536,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: qsTr("Who can join?")
+                    text: qsTranslate("CreateSpacePage", "Who can join?")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -557,8 +557,8 @@ Item {
 
                         Repeater {
                             model: [
-                                { value: true, title: qsTr("Public"), detail: qsTr("Discoverable and open to join"), icon: "◎" },
-                                { value: false, title: qsTr("Private"), detail: qsTr("Members join by invitation"), icon: "▣" }
+                                { value: true, title: qsTranslate("CreateSpacePage", "Public"), detail: qsTranslate("CreateSpacePage", "Discoverable and open to join"), icon: "◎" },
+                                { value: false, title: qsTranslate("CreateSpacePage", "Private"), detail: qsTranslate("CreateSpacePage", "Members join by invitation"), icon: "▣" }
                             ]
                             delegate: Row {
                                 width: parent.width
@@ -618,7 +618,7 @@ Item {
                     opacity: nameField.text.trim().length === 0 ? 0.65 : 1
                     Text {
                         anchors.centerIn: parent
-                        text: root.creating ? "Creating…" : (root.isRoom ? qsTr("Create Room") : qsTr("Create Space"))
+                        text: root.creating ? "Creating…" : (root.isRoom ? qsTranslate("CreateSpacePage", "Create Room") : qsTranslate("CreateSpacePage", "Create Space"))
                         color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
@@ -651,7 +651,7 @@ Item {
         z: 2000
         visible: root.avatarPickerVisible
         showTitle: true
-        headerText: root.isRoom ? qsTr("Choose Room avatar") : qsTr("Choose Space avatar")
+        headerText: root.isRoom ? qsTranslate("CreateSpacePage", "Choose Room avatar") : qsTranslate("CreateSpacePage", "Choose Space avatar")
         contentType: ContentType.Pictures
         handler: ContentHandler.Source
         onPeerSelected: {
