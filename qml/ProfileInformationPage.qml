@@ -119,6 +119,51 @@ Item {
                     font.pixelSize: units.gu(2.5 * root.textScale)
                     font.bold: true
                 }
+
+                Column {
+                    width: parent.width
+                    spacing: units.gu(0.75)
+
+                    Text {
+                        text: "MATRIX ID"
+                        color: root.secondaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.35 * root.textScale)
+                        font.bold: true
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: matrixIdText.implicitHeight + units.gu(2.5)
+                        radius: units.gu(1)
+                        color: root.surface
+
+                        TextEdit {
+                            id: matrixIdText
+                            anchors.fill: parent
+                            anchors.margins: units.gu(1.25)
+                            text: root.userId
+                            color: root.primaryText
+                            font.family: "monospace"
+                            font.pixelSize: units.gu(1.55 * root.textScale)
+                            wrapMode: TextEdit.Wrap
+                            readOnly: true
+                            selectByMouse: true
+                            selectByKeyboard: true
+                            persistentSelection: true
+                            activeFocusOnPress: true
+                        }
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: "Your unique Matrix account identifier. Long-press or select the text to copy it."
+                        color: root.secondaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.35 * root.textScale)
+                        wrapMode: Text.Wrap
+                    }
+                }
             }
         }
     }
