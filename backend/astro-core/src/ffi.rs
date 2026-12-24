@@ -215,7 +215,9 @@ pub use key_export::*;
 
 #[cfg(test)]
 mod ffi_error_tests {
-    use super::encode_error_payload;
+    use super::{encode_error_payload, set_media_error, set_room_error};
+    use std::ffi::{CStr, CString};
+    use std::ptr;
 
     #[test]
     fn error_envelope_contains_stable_code_and_detail() {
@@ -236,6 +238,36 @@ mod ffi_error_tests {
 
         assert_eq!(value["detail"], "bad\0detail");
         assert!(!encoded.as_bytes().contains(&0));
+    }
+
+    #[test]
+    fn media_operation_errors_use_a_translatable_domain_code() {
+        let mut raw = ptr::null_mut();
+        unsafe {
+            set_media_error(&mut raw, "Could not download Matrix media: network failure");
+            assert!(!raw.is_null());
+            let value: serde_json::Value =
+                serde_json::from_str(CStr::from_ptr(raw).to_str().unwrap()).unwrap();
+            assert_eq!(value["code"], "media.operation_failed");
+            assert_eq!(
+                value["detail"],
+                "Could not download Matrix media: network failure"
+            );
+            drop(CString::from_raw(raw));
+        }
+    }
+
+    #[test]
+    fn common_matrix_errors_keep_their_shared_codes() {
+        let mut raw = ptr::null_mut();
+        unsafe {
+            set_room_error(&mut raw, "No active Matrix session");
+            let value: serde_json::Value =
+                serde_json::from_str(CStr::from_ptr(raw).to_str().unwrap()).unwrap();
+            assert_eq!(value["code"], "matrix.session_missing");
+            assert!(value["detail"].is_null());
+            drop(CString::from_raw(raw));
+        }
     }
 
     #[test]
