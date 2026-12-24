@@ -22,8 +22,8 @@ QString translatedRustError(const QString &code, const QString &detail)
 
     if (code == QStringLiteral("matrix.room_not_found")) {
         return QCoreApplication::translate(
-            "RustErrors", "The requested room could not be found"
-        );
+            "RustErrors", "The requested room could not be found: %1"
+        ).arg(detail);
     }
 
     if (!detail.isEmpty())
