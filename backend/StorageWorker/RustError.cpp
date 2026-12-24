@@ -45,11 +45,7 @@ QString translatedRustError(const QString &code, const QString &detail)
     }
 
     if (code == QStringLiteral("storage.open_failed")) {
-        return detail.isEmpty()
-            ? QCoreApplication::translate("RustErrors", "Could not open encrypted storage")
-            : QCoreApplication::translate(
-                "RustErrors", "Could not open encrypted storage: %1"
-            ).arg(detail);
+        return QCoreApplication::translate("RustErrors", "Could not open encrypted storage");
     }
 
     if (code == QStringLiteral("auth.login_fields_required")) {
@@ -59,15 +55,11 @@ QString translatedRustError(const QString &code, const QString &detail)
     }
 
     if (code == QStringLiteral("auth.login_failed")) {
-        return QCoreApplication::translate(
-            "RustErrors", "Matrix sign-in failed: %1"
-        ).arg(detail);
+        return QCoreApplication::translate("RustErrors", "Matrix sign-in failed");
     }
 
     if (code == QStringLiteral("session.restore_failed")) {
-        return QCoreApplication::translate(
-            "RustErrors", "Could not restore the Matrix session: %1"
-        ).arg(detail);
+        return QCoreApplication::translate("RustErrors", "Could not restore the Matrix session");
     }
 
     if (code == QStringLiteral("session.store_missing")) {
@@ -101,73 +93,65 @@ QString translatedRustError(const QString &code, const QString &detail)
     }
 
     if (code == QStringLiteral("keys.export_failed")) {
-        return detail.isEmpty()
-            ? QCoreApplication::translate("RustErrors", "Could not export Matrix room keys")
-            : QCoreApplication::translate(
-                "RustErrors", "Could not export Matrix room keys: %1"
-            ).arg(detail);
+        return QCoreApplication::translate("RustErrors", "Could not export Matrix room keys");
     }
 
     if (code == QStringLiteral("keys.import_failed")) {
-        return detail.isEmpty()
-            ? QCoreApplication::translate("RustErrors", "Could not import Matrix room keys")
-            : QCoreApplication::translate(
-                "RustErrors", "Could not import Matrix room keys: %1"
-            ).arg(detail);
+        return QCoreApplication::translate("RustErrors", "Could not import Matrix room keys");
     }
 
     if (code == QStringLiteral("media.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Media operation failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the media operation"
+        );
     }
 
     if (code == QStringLiteral("rooms.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Room operation failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the room operation"
+        );
     }
 
     if (code == QStringLiteral("messaging.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Messaging operation failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the messaging operation"
+        );
     }
 
     if (code == QStringLiteral("rtc.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Call operation failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the call operation"
+        );
     }
 
     if (code == QStringLiteral("devices.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Device management failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the device management operation"
+        );
     }
 
     if (code == QStringLiteral("verification.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Device verification failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete device verification"
+        );
     }
 
     if (code == QStringLiteral("account.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Account operation failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the account operation"
+        );
     }
 
     if (code == QStringLiteral("push.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Push notification operation failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the push notification operation"
+        );
     }
 
     if (code == QStringLiteral("room_cache.operation_failed")) {
         return QCoreApplication::translate(
-            "RustErrors", "Room cache operation failed: %1"
-        ).arg(detail);
+            "RustErrors", "Could not complete the room cache operation"
+        );
     }
 
     if (!detail.isEmpty())
