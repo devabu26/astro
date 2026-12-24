@@ -347,6 +347,9 @@ add_library(AstroBackend MODULE
 if(TARGET astro_qm_translations)
     add_dependencies(AstroBackend astro_qm_translations)
 endif()
+if(TARGET astro_translation_progress)
+    add_dependencies(AstroBackend astro_translation_progress)
+endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_sources(AstroBackend PRIVATE
