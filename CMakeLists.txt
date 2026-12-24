@@ -297,6 +297,8 @@ add_library(AstroBackend MODULE
     backend/notifications/NotificationManager.h
     backend/StorageWorker/StorageWorker.cpp
     backend/StorageWorker/StorageWorker.h
+    backend/StorageWorker/RustError.cpp
+    backend/StorageWorker/RustError.h
     backend/StorageWorker/StorageWorkerNotifications.cpp
     backend/StorageWorker/StorageWorkerMatrix.cpp
     backend/StorageWorker/StorageWorkerRtc.cpp
