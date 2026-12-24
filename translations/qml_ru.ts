@@ -2778,7 +2778,7 @@ Lomiri connectivity: </translation>
         <translation type="unfinished">Matrix backend is unavailable</translation>
     </message>
     <message>
-        <location line="+102"/>
+        <location line="+148"/>
         <source>Could not read the room member list</source>
         <translation type="unfinished">Could not read the room member list</translation>
     </message>
@@ -2839,7 +2839,7 @@ Lomiri connectivity: </translation>
         <translation type="unfinished">Room</translation>
     </message>
     <message>
-        <location line="+84"/>
+        <location line="+51"/>
         <source>Loading members…</source>
         <translation type="unfinished">Loading members…</translation>
     </message>
@@ -2849,17 +2849,16 @@ Lomiri connectivity: </translation>
         <translation type="unfinished">No joined members found</translation>
     </message>
     <message>
-        <location line="-67"/>
         <source>Search members</source>
-        <translation type="unfinished">Search members</translation>
+        <translation type="obsolete">Search members</translation>
     </message>
     <message>
-        <location line="+19"/>
+        <location line="-47"/>
         <source>Search members…</source>
         <translation type="unfinished">Search members…</translation>
     </message>
     <message>
-        <location line="+14"/>
+        <location line="+13"/>
         <source>No members match your search</source>
         <translation type="unfinished">No members match your search</translation>
     </message>
@@ -4311,7 +4310,7 @@ This action cannot be undone.</translation>
         <location line="+44"/>
         <location line="+67"/>
         <location line="+34"/>
-        <location line="+45"/>
+        <location line="+66"/>
         <location line="+83"/>
         <location line="+54"/>
         <location line="+37"/>
@@ -4425,7 +4424,7 @@ This action cannot be undone.</translation>
         <translation type="unfinished">Could not import Matrix room keys</translation>
     </message>
     <message>
-        <location filename="../backend/StorageWorker/StorageWorkerMatrix.cpp" line="-1474"/>
+        <location filename="../backend/StorageWorker/StorageWorkerMatrix.cpp" line="-1495"/>
         <location line="+266"/>
         <source>Matrix session is still restoring</source>
         <translation type="unfinished">Matrix session is still restoring</translation>
@@ -4502,7 +4501,7 @@ This action cannot be undone.</translation>
     </message>
     <message>
         <location line="+15"/>
-        <location line="+56"/>
+        <location line="+77"/>
         <location line="+83"/>
         <location line="+49"/>
         <location line="+69"/>
@@ -4524,14 +4523,19 @@ This action cannot be undone.</translation>
         <translation type="unfinished">Room ID is empty</translation>
     </message>
     <message>
-        <location line="-811"/>
+        <location line="-832"/>
         <source>Could not check room membership</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+18"/>
         <source>Could not retrieve room members</source>
         <translation type="unfinished">Could not retrieve room members</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Could not synchronize room members</source>
+        <translation type="unfinished"></translation>
     </message>
     <message>
         <location line="+44"/>
