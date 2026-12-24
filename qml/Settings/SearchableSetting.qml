@@ -7,7 +7,13 @@ Item {
     // can provide settingComponent and keep the actual controls dormant.
     default property alias contentData: content.data
 
-    property var searchManager
+    // Boolean state
+    property bool registerDefinition: true
+    property bool registerTarget: true
+    property bool available: true
+    property bool visualActive: false
+
+    // String state
     property string settingId: ""
     property string title: ""
     property string description: ""
@@ -19,20 +25,19 @@ Item {
     property string groupId: ""
     property string groupTitle: ""
     property string groupDescription: ""
-    property bool registerDefinition: true
-    property bool registerTarget: true
-    property bool available: true
     property string availabilityDescription: ""
+    property string registeredSettingId: ""
 
-    property Component settingComponent
-    property bool visualActive: false
-    property var beforeReveal
+    // Colour values
     property color highlightColor: "#4A90E2"
 
+    // Object and collection references
+    property Component settingComponent
+    property var searchManager
+    property var beforeReveal
     // Track the previous registration so changing the manager or stable ID
     // cannot leave stale entries behind.
     property var registeredSearchManager: null
-    property string registeredSettingId: ""
 
     signal navigateRequested(var searchEntry)
 
