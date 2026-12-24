@@ -25,7 +25,7 @@ pub unsafe extern "C" fn astro_matrix_export_room_keys(
 
     match result {
         Ok(Ok(())) => 1,
-        Ok(Err(error)) => { set_error(error_out, &error); -1 }
+        Ok(Err(error)) => { set_key_transfer_error(error_out, &error, false); -1 }
         Err(_) => { set_error(error_out, "Unexpected error while exporting Matrix room keys"); -1 }
     }
 }
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn astro_matrix_import_room_keys(
             *total_out = total;
             1
         }
-        Ok(Err(error)) => { set_error(error_out, &error); -1 }
+        Ok(Err(error)) => { set_key_transfer_error(error_out, &error, true); -1 }
         Err(_) => { set_error(error_out, "Unexpected error while importing Matrix room keys"); -1 }
     }
 }
