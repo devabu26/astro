@@ -25,6 +25,32 @@ pub unsafe extern "C" fn astro_matrix_get_room_members_json(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_sync_room_members_json(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_room_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = unsafe { read_input(room_id, "Room ID")? };
+        let manager = unsafe { &mut *handle };
+        manager.sync_room_members_json(room_id)
+    }));
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => { set_room_error(error_out, "Synchronized room member data contained an invalid null character"); ptr::null_mut() }
+        },
+        Ok(Err(message)) => { set_room_error(error_out, &message); ptr::null_mut() }
+        Err(_) => { set_room_error(error_out, "Unexpected Rust panic while synchronizing Matrix room members"); ptr::null_mut() }
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_room_has_joined_member(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
