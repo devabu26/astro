@@ -17,7 +17,6 @@ Item {
     property var parentSpace: null
     property var backend
     property var themeManager
-    property var membersModel: []
     property var membersQueue: []
     property int nextMemberIndex: 0
     property int membersLoadGeneration: 0
@@ -27,6 +26,10 @@ Item {
     signal backRequested()
     signal childRoomInformationRequested(string roomId)
     signal userProfileRequested(string userId, string displayName, string avatarUrl)
+
+    ListModel {
+        id: membersListModel
+    }
 
     onRoomIdChanged: {
         showingMembers = false
@@ -44,7 +47,7 @@ Item {
     function openMembers() {
         showingMembers = true
         membersLoadGeneration += 1
-        membersModel = []
+        membersListModel.clear()
         membersQueue = []
         nextMemberIndex = 0
         pendingAvatarRequestKey = ""
@@ -62,11 +65,13 @@ Item {
     function appendLoadedMember(member, avatarDataUrl) {
         if (!showingMembers || !member)
             return
-        var completedMember = Object.assign({}, member)
-        completedMember.avatar_data_url = avatarDataUrl || ""
-        var updated = membersModel.slice(0)
-        updated.push(completedMember)
-        membersModel = updated
+        membersListModel.append({
+            user_id: member.user_id || "",
+            display_name: member.display_name || member.user_id || "",
+            avatar_url: member.avatar_url || "",
+            avatar_data_url: avatarDataUrl || "",
+            is_service_member: member.is_service_member === true
+        })
     }
 
     function loadNextMember() {
@@ -122,7 +127,7 @@ Item {
                 var result = JSON.parse(json)
                 root.membersQueue = result.members || []
                 root.nextMemberIndex = 0
-                root.membersModel = []
+                membersListModel.clear()
                 Qt.callLater(root.loadNextMember)
             } catch (e) {
                 root.membersLoading = false
@@ -544,7 +549,7 @@ Item {
                 }
 
                 Text {
-                    visible: !root.membersLoading && root.membersError.length === 0 && root.membersModel.length === 0
+                    visible: !root.membersLoading && root.membersError.length === 0 && membersListModel.count === 0
                     width: parent.width
                     topPadding: units.gu(3)
                     horizontalAlignment: Text.AlignHCenter
@@ -559,7 +564,7 @@ Item {
                     width: parent.width
                     height: Math.max(0, parent.height - units.gu(6))
                     clip: true
-                    model: root.membersModel
+                    model: membersListModel
                     spacing: units.gu(0.5)
                     delegate: Rectangle {
                         width: membersList.width
@@ -578,12 +583,12 @@ Item {
                                 color: root.surface
                                 Text {
                                     anchors.centerIn: parent
-                                    text: (modelData.display_name || modelData.user_id || "?").charAt(0).toUpperCase()
+                                    text: (display_name || user_id || "?").charAt(0).toUpperCase()
                                     color: root.primaryText
                                     font.family: root.fontFamily
                                     font.bold: true
                                     font.pixelSize: units.gu(2.2)
-                                    visible: !modelData.avatar_data_url
+                                    visible: !avatar_data_url
                                 }
                                 Image {
                                     anchors.fill: parent
@@ -599,7 +604,7 @@ Item {
                                 spacing: units.gu(0.25)
                                 Text {
                                     width: parent.width
-                                    text: modelData.display_name || modelData.user_id
+                                    text: display_name || user_id
                                     color: root.primaryText
                                     font.family: root.fontFamily
                                     font.pixelSize: units.gu(1.9 * root.textScale)
@@ -607,7 +612,7 @@ Item {
                                 }
                                 Text {
                                     width: parent.width
-                                    text: modelData.user_id
+                                    text: user_id
                                     color: root.secondaryText
                                     font.family: root.fontFamily
                                     font.pixelSize: units.gu(1.45 * root.textScale)
@@ -618,9 +623,9 @@ Item {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: root.userProfileRequested(
-                                modelData.user_id,
-                                modelData.display_name || modelData.user_id,
-                                modelData.avatar_data_url || modelData.avatar_url || ""
+                                user_id,
+                                display_name || user_id,
+                                avatar_data_url || avatar_url || ""
                             )
                         }
                     }
