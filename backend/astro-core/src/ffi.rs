@@ -88,7 +88,7 @@ unsafe fn set_auth_error(error_out: *mut *mut c_char, message: &str) {
     if message == "Login fields must not be empty" {
         set_error_with_code(error_out, "auth.login_fields_required", None);
     } else {
-        set_matrix_error(error_out, message);
+        set_error_with_code(error_out, "auth.login_failed", Some(message));
     }
 }
 
@@ -97,12 +97,16 @@ unsafe fn set_session_restore_error(error_out: *mut *mut c_char, message: &str) 
         set_error_with_code(error_out, "storage.credentials_required", None);
     } else if message == "The Matrix store associated with this session is missing" {
         set_error_with_code(error_out, "session.store_missing", None);
+    } else if message == "Incorrect passphrase or damaged session file" {
+        set_error_with_code(error_out, "session.invalid_passphrase_or_damaged_file", None);
+    } else if message == "Could not decrypt Matrix session" {
+        set_error_with_code(error_out, "session.decrypt_failed", None);
     } else if let Some(detail) = message.strip_prefix("Could not restore Matrix session: ") {
         set_error_with_code(error_out, "session.restore_failed", Some(detail));
     } else if let Some(detail) = message.strip_prefix("Matrix session restore task failed: ") {
         set_error_with_code(error_out, "session.restore_failed", Some(detail));
     } else {
-        set_matrix_error(error_out, message);
+        set_error_with_code(error_out, "session.restore_failed", Some(message));
     }
 }
 
