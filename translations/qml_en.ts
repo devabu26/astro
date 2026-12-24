@@ -2083,7 +2083,7 @@ This action cannot be undone.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="+1519"/>
+        <location filename="../qml/Main.qml" line="+1517"/>
         <source>Call in progress</source>
         <translation>Call in progress</translation>
     </message>
@@ -2735,12 +2735,7 @@ Lomiri connectivity: </translation>
 <context>
     <name>ProfileInformationPage</name>
     <message>
-        <location filename="../qml/ProfileInformationPage.qml" line="+42"/>
-        <source>Please wait for your conversations to finish syncing.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <location line="+19"/>
+        <location filename="../qml/ProfileInformationPage.qml" line="+40"/>
         <source>Matrix backend is unavailable</source>
         <translation type="unfinished">Matrix backend is unavailable</translation>
     </message>
