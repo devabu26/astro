@@ -216,6 +216,34 @@ file(GLOB ASTRO_QML_TS_FILES CONFIGURE_DEPENDS
 if(ASTRO_QML_TS_FILES)
     qt5_add_translation(ASTRO_QML_QM_FILES ${ASTRO_QML_TS_FILES})
 
+    # Derive completion percentages from the same TS catalogues used to
+    # compile the runtime QM files. Keep the metadata beside those catalogues.
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(ASTRO_TRANSLATION_PROGRESS_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-qml/i18n")
+    set(ASTRO_TRANSLATION_PROGRESS_FILE
+        "${ASTRO_TRANSLATION_PROGRESS_DIR}/translation-progress.json")
+    add_custom_command(
+        OUTPUT "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${ASTRO_TRANSLATION_PROGRESS_DIR}"
+        COMMAND ${Python3_EXECUTABLE}
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_translation_progress.py"
+            --directory "${CMAKE_CURRENT_SOURCE_DIR}/translations"
+            --output "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+        DEPENDS ${ASTRO_QML_TS_FILES}
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_translation_progress.py"
+        COMMENT "Generating Qt translation completion metadata"
+        VERBATIM
+    )
+    add_custom_target(astro_translation_progress ALL
+        DEPENDS "${ASTRO_TRANSLATION_PROGRESS_FILE}")
+    if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+        install(FILES "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+            DESTINATION "${DATA_DIR}qml/i18n")
+    else()
+        install(FILES "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/astro/qml/i18n")
+    endif()
+
     # qt5_add_translation() creates build rules, but install(FILES) alone does
     # not guarantee those outputs are built by Clickable's install target.
     # Make the catalogues an explicit build dependency of AstroBackend so
