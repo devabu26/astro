@@ -11,8 +11,19 @@ The English UI text is the source language. New user-visible QML strings should 
 
 Install the Qt 5 Linguist tools, then run:
 
+Run the Qt 5 Linguist extractor from the repository root:
+
 ```sh
-cmake --build build --target update-qml-translations
+lupdate -recursive qml backend/QMLBackend/TranslationManager.cpp \
+    -locations relative -ts translations/qml_en.ts
+```
+
+This direct command does not require a configured CMake build directory. If `lupdate` is unavailable, install Fedora's Qt 5 Linguist tools (for example, `sudo dnf install qt5-linguist`).
+
+Alternatively, after configuring a CMake build directory, run:
+
+```sh
+cmake --build <build-directory> --target update-qml-translations
 ```
 
 This updates `translations/qml_en.ts` with strings marked for translation. Review the catalogue before committing it. Keep source locations and translator comments where they help explain context.
