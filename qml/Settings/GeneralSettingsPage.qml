@@ -12,6 +12,7 @@ Item {
     property var searchManager
 
     readonly property real bodyTextSize: themeManager ? themeManager.values["text.body_size"] : 1.8
+    readonly property string themeFont: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property real smallTextSize: themeManager ? themeManager.values["text.small_size"] : 1.3
     readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#a78bfa"
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
