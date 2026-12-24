@@ -40,7 +40,7 @@ pub unsafe extern "C" fn astro_matrix_login(
     match result {
         Ok(Ok(manager)) => Box::into_raw(Box::new(manager)),
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_auth_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -91,13 +91,14 @@ pub unsafe extern "C" fn astro_matrix_restore(
         }
         Ok(Ok(None)) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_storage_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(
+            set_error_with_code(
                 error_out,
-                "Unexpected Rust panic while restoring Matrix session",
+                "session.restore_failed",
+                Some("Unexpected Rust panic while restoring Matrix session"),
             );
             -1
         }
