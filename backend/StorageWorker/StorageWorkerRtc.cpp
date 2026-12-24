@@ -1023,7 +1023,7 @@ void StorageWorker::pollRtcRemoteAudioFrames()
         if (!frame) {
             if (frameError) {
                 qWarning() << "ASTRO: Remote audio frame polling failed:"
-                           << QString::fromUtf8(frameError);
+                           << rustErrorToQString(frameError);
                 astro_string_free(frameError);
             }
             break;
@@ -1265,7 +1265,7 @@ if (m_rtcEchoCancellationEnabled && !m_rtcAudioRoomId.isEmpty() && bytesPer10Ms 
                     qBound(0, queuedDelayMs + frameIndex * 10, 500), &referenceError
                 );
                 if (referenceError || referenceResult < 0) {
-                    const QString message = referenceError ? QString::fromUtf8(referenceError)
+                    const QString message = referenceError ? rustErrorToQString(referenceError)
                         : tr("WebRTC rejected speaker-reference audio");
                     if (referenceError) astro_string_free(referenceError);
                     qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:" << message;
@@ -1303,7 +1303,7 @@ void StorageWorker::pollRtcRemoteVideoFrames()
         if (!frame) {
             if (frameError) {
                 qWarning() << "ASTRO: Remote video frame polling failed:"
-                           << QString::fromUtf8(frameError);
+                           << rustErrorToQString(frameError);
                 astro_string_free(frameError);
             }
             break;
@@ -3090,7 +3090,7 @@ void StorageWorker::startRtcScreenShare(
                 includeDeviceAudio ? 1 : 0, &publishError);
             QString error;
             if (publishError) {
-                error = QString::fromUtf8(publishError);
+                error = rustErrorToQString(publishError);
                 astro_string_free(publishError);
             }
             if (publishResult < 0) {
@@ -3292,7 +3292,7 @@ void StorageWorker::captureRtcScreenShareFrame()
                 m_rtcScreenShareIncludeDeviceAudio ? 1 : 0, &publishError);
             QString error;
             if (publishError) {
-                error = QString::fromUtf8(publishError);
+                error = rustErrorToQString(publishError);
                 astro_string_free(publishError);
             }
             if (publishResult < 0) {
@@ -3393,7 +3393,7 @@ void StorageWorker::captureRtcScreenShareFrame()
                     &frameError);
             QString allocationFailure;
             if (frameError) {
-                allocationFailure = QString::fromUtf8(frameError);
+                allocationFailure = rustErrorToQString(frameError);
                 astro_string_free(frameError);
             } else if (createResult < 0 || !frameOwner->frame ||
                        !planeY || !planeU || !planeV ||
@@ -3449,7 +3449,7 @@ void StorageWorker::captureRtcScreenShareFrame()
                             submittedFrame, &submitError);
                     QString failure;
                     if (submitError) {
-                        failure = QString::fromUtf8(submitError);
+                        failure = rustErrorToQString(submitError);
                         astro_string_free(submitError);
                     } else if (pushResult < 0) {
                         failure = tr("LiveKit rejected the screen-share frame");
