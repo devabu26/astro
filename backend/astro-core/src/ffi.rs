@@ -112,6 +112,10 @@ unsafe fn set_key_transfer_error(
     };
     if message == validation {
         set_error_with_code(error_out, code, None);
+    } else if message == "No active Matrix session"
+        || message.starts_with("Matrix room not found: ")
+    {
+        set_matrix_error(error_out, message);
     } else {
         set_error_with_code(error_out, fallback_code, Some(message));
     }
