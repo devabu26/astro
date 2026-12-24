@@ -35,7 +35,7 @@ void StorageWorker::fetchRoomAvatar(
     if (!m_matrixClient) {
         emit roomAvatarFailed(
             roomId,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -43,7 +43,7 @@ void StorageWorker::fetchRoomAvatar(
     if (roomId.isEmpty() || mxcUri.isEmpty()) {
         emit roomAvatarFailed(
             roomId,
-            QStringLiteral("Room ID or avatar URI is empty")
+            tr("Room ID or avatar URI is empty")
         );
         return;
     }
@@ -53,7 +53,7 @@ void StorageWorker::fetchRoomAvatar(
 
         emit roomAvatarFailed(
             roomId,
-            QStringLiteral("Invalid avatar dimensions")
+            tr("Invalid avatar dimensions")
         );
         return;
     }
@@ -76,7 +76,7 @@ void StorageWorker::fetchRoomAvatar(
 
     if (result != 1) {
         QString message =
-            QStringLiteral("Could not download room avatar");
+            tr("Could not download room avatar");
 
         if (error) {
             message = QString::fromUtf8(error);
@@ -104,7 +104,7 @@ void StorageWorker::fetchRoomAvatar(
 
         emit roomAvatarFailed(
             roomId,
-            QStringLiteral("Downloaded room avatar is empty or too large")
+            tr("Downloaded room avatar is empty or too large")
         );
         return;
     }
@@ -137,7 +137,7 @@ void StorageWorker::fetchRoomAvatar(
 
         emit roomAvatarFailed(
             roomId,
-            QStringLiteral("Could not convert room avatar to PNG")
+            tr("Could not convert room avatar to PNG")
         );
         return;
     }
@@ -159,7 +159,7 @@ void StorageWorker::fetchSenderAvatar(
     if (!m_matrixClient) {
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -167,7 +167,7 @@ void StorageWorker::fetchSenderAvatar(
     if (requestKey.isEmpty() || mxcUri.isEmpty()) {
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Request key or avatar URI is empty")
+            tr("Request key or avatar URI is empty")
         );
         return;
     }
@@ -177,7 +177,7 @@ void StorageWorker::fetchSenderAvatar(
 
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Invalid avatar dimensions")
+            tr("Invalid avatar dimensions")
         );
         return;
     }
@@ -212,7 +212,7 @@ void StorageWorker::fetchSenderAvatar(
 
     if (result != 1) {
         QString message =
-            QStringLiteral("Could not download sender avatar");
+            tr("Could not download sender avatar");
 
         if (error) {
             message = QString::fromUtf8(error);
@@ -249,7 +249,7 @@ void StorageWorker::fetchSenderAvatar(
 
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Downloaded sender avatar is empty or too large")
+            tr("Downloaded sender avatar is empty or too large")
         );
         return;
     }
@@ -279,7 +279,7 @@ void StorageWorker::fetchSenderAvatar(
     if (!imageBuffer.open(QIODevice::ReadOnly)) {
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Could not inspect downloaded sender avatar")
+            tr("Could not inspect downloaded sender avatar")
         );
         return;
     }
@@ -295,7 +295,7 @@ void StorageWorker::fetchSenderAvatar(
                  maximumAvatarPixels)) {
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Downloaded sender avatar dimensions are too large")
+            tr("Downloaded sender avatar dimensions are too large")
         );
         return;
     }
@@ -359,7 +359,7 @@ void StorageWorker::fetchSenderAvatar(
             << "requestKey=" << requestKey;
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Downloaded sender avatar is fully transparent")
+            tr("Downloaded sender avatar is fully transparent")
         );
         return;
     }
@@ -375,7 +375,7 @@ void StorageWorker::fetchSenderAvatar(
             << "requestKey=" << requestKey;
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Could not convert sender avatar to PNG")
+            tr("Could not convert sender avatar to PNG")
         );
         return;
     }
@@ -408,7 +408,7 @@ void StorageWorker::fetchMessageImage(
     if (!m_matrixClient) {
         emit messageImageFailed(
             requestKey,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -416,7 +416,7 @@ void StorageWorker::fetchMessageImage(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageImageFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -437,7 +437,7 @@ void StorageWorker::fetchMessageImage(
 
     if (result != 1) {
         QString message =
-            QStringLiteral("Could not download message image");
+            tr("Could not download message image");
 
         if (error) {
             message = QString::fromUtf8(error);
@@ -465,7 +465,7 @@ void StorageWorker::fetchMessageImage(
 
         emit messageImageFailed(
             requestKey,
-            QStringLiteral("Downloaded image is empty or too large")
+            tr("Downloaded image is empty or too large")
         );
         return;
     }
@@ -550,7 +550,7 @@ void StorageWorker::fetchMessageImage(
 
         emit messageImageFailed(
             requestKey,
-            QStringLiteral("Could not convert message image to PNG")
+            tr("Could not convert message image to PNG")
         );
         return;
     }
@@ -576,7 +576,7 @@ void StorageWorker::exportMessageImage(
     if (!m_matrixClient) {
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -584,7 +584,7 @@ void StorageWorker::exportMessageImage(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -597,7 +597,7 @@ void StorageWorker::exportMessageImage(
     if (cacheLocation.isEmpty()) {
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Could not determine the media export directory")
+            tr("Could not determine the media export directory")
         );
         return;
     }
@@ -612,7 +612,7 @@ void StorageWorker::exportMessageImage(
     if (!directory.mkpath(cachePath)) {
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Could not create media export directory")
+            tr("Could not create media export directory")
         );
         return;
     }
@@ -696,7 +696,7 @@ void StorageWorker::exportMessageImage(
 
     if (result != 1) {
         QString message =
-            QStringLiteral("Could not download original message image");
+            tr("Could not download original message image");
 
         if (error) {
             message = QString::fromUtf8(error);
@@ -726,7 +726,7 @@ void StorageWorker::exportMessageImage(
 
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Downloaded image is empty or too large")
+            tr("Downloaded image is empty or too large")
         );
         return;
     }
@@ -738,7 +738,7 @@ void StorageWorker::exportMessageImage(
 
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Could not open export file: ") +
+            tr("Could not open export file: ") +
             output.errorString()
         );
         return;
@@ -756,7 +756,7 @@ void StorageWorker::exportMessageImage(
 
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Could not write the complete image")
+            tr("Could not write the complete image")
         );
         return;
     }
@@ -764,7 +764,7 @@ void StorageWorker::exportMessageImage(
     if (!output.commit()) {
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Could not save exported image: ") +
+            tr("Could not save exported image: ") +
             output.errorString()
         );
         return;
@@ -778,7 +778,7 @@ void StorageWorker::exportMessageImage(
 
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Could not set read permissions on exported file")
+            tr("Could not set read permissions on exported file")
         );
         return;
     }
@@ -793,7 +793,7 @@ void StorageWorker::exportMessageImage(
 
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Exported file failed verification")
+            tr("Exported file failed verification")
         );
         return;
     }
@@ -819,7 +819,7 @@ void StorageWorker::fetchMessageThumbnail(
     if (!m_matrixClient) {
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -827,7 +827,7 @@ void StorageWorker::fetchMessageThumbnail(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -837,7 +837,7 @@ void StorageWorker::fetchMessageThumbnail(
 
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("Thumbnail dimensions are invalid")
+            tr("Thumbnail dimensions are invalid")
         );
         return;
     }
@@ -860,7 +860,7 @@ void StorageWorker::fetchMessageThumbnail(
 
     if (result != 1) {
         QString message =
-            QStringLiteral("Could not download video thumbnail");
+            tr("Could not download video thumbnail");
 
         if (error) {
             message = QString::fromUtf8(error);
@@ -888,7 +888,7 @@ void StorageWorker::fetchMessageThumbnail(
 
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("Downloaded thumbnail is empty or too large")
+            tr("Downloaded thumbnail is empty or too large")
         );
         return;
     }
@@ -928,7 +928,7 @@ void StorageWorker::fetchMessageThumbnail(
 
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("Could not encode video thumbnail")
+            tr("Could not encode video thumbnail")
         );
         return;
     }
@@ -953,7 +953,7 @@ void StorageWorker::fetchMessageVideo(
     if (!m_matrixClient) {
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -961,7 +961,7 @@ void StorageWorker::fetchMessageVideo(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -989,7 +989,7 @@ void StorageWorker::fetchMessageVideo(
     if (!directory.mkpath(cachePath)) {
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Could not create the video cache directory")
+            tr("Could not create the video cache directory")
         );
         return;
     }
@@ -1101,7 +1101,7 @@ void StorageWorker::fetchMessageVideo(
 
     if (result != 1) {
         QString message =
-            QStringLiteral("Could not download message video");
+            tr("Could not download message video");
 
         if (error) {
             message = QString::fromUtf8(error);
@@ -1131,7 +1131,7 @@ void StorageWorker::fetchMessageVideo(
 
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Downloaded video is empty or too large")
+            tr("Downloaded video is empty or too large")
         );
         return;
     }
@@ -1143,7 +1143,7 @@ void StorageWorker::fetchMessageVideo(
 
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Could not open video cache file: ") +
+            tr("Could not open video cache file: ") +
             output.errorString()
         );
         return;
@@ -1161,7 +1161,7 @@ void StorageWorker::fetchMessageVideo(
 
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Could not write the complete video to cache")
+            tr("Could not write the complete video to cache")
         );
         return;
     }
@@ -1169,7 +1169,7 @@ void StorageWorker::fetchMessageVideo(
     if (!output.commit()) {
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Could not save cached video: ") +
+            tr("Could not save cached video: ") +
             output.errorString()
         );
         return;
@@ -1186,7 +1186,7 @@ void StorageWorker::fetchMessageVideo(
 
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Cached video failed verification")
+            tr("Cached video failed verification")
         );
         return;
     }
@@ -1261,12 +1261,12 @@ void StorageWorker::sendRoomAttachment(
     };
 
     if (!m_matrixClient) {
-        fail(QStringLiteral("No active Matrix session"));
+        fail(tr("No active Matrix session"));
         return;
     }
 
     if (requestKey.isEmpty() || roomId.isEmpty() || fileUrl.isEmpty()) {
-        fail(QStringLiteral("Attachment request is incomplete"));
+        fail(tr("Attachment request is incomplete"));
         return;
     }
 
@@ -1294,7 +1294,7 @@ void StorageWorker::sendRoomAttachment(
         256LL * 1024LL * 1024LL;
 
     if (fileInfo.size() <= 0) {
-        fail(QStringLiteral("Selected attachment is empty"));
+        fail(tr("Selected attachment is empty"));
         return;
     }
 
@@ -1343,7 +1343,7 @@ void StorageWorker::sendRoomAttachment(
 
     if (!eventId) {
         QString message =
-            QStringLiteral("Could not upload attachment");
+            tr("Could not upload attachment");
 
         if (error) {
             message = QString::fromUtf8(error);
@@ -1380,7 +1380,7 @@ void StorageWorker::sendRoomVoiceMessage(
     };
 
     if (!m_matrixClient) {
-        fail(QStringLiteral("No active Matrix session"));
+        fail(tr("No active Matrix session"));
         return;
     }
 
@@ -1388,17 +1388,17 @@ void StorageWorker::sendRoomVoiceMessage(
     if (requestKey.isEmpty() || roomId.isEmpty() ||
         !sourceUrl.isValid() || !sourceUrl.isLocalFile() ||
         durationMs <= 0 || durationMs > 5 * 60 * 1000) {
-        fail(QStringLiteral("Voice message request is invalid"));
+        fail(tr("Voice message request is invalid"));
         return;
     }
 
     const QFileInfo fileInfo(sourceUrl.toLocalFile());
     if (!fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable()) {
-        fail(QStringLiteral("The recorded voice message is not readable"));
+        fail(tr("The recorded voice message is not readable"));
         return;
     }
     if (fileInfo.size() <= 44 || fileInfo.size() > 64LL * 1024LL * 1024LL) {
-        fail(QStringLiteral("Voice message is empty or exceeds the 64 MiB limit"));
+        fail(tr("Voice message is empty or exceeds the 64 MiB limit"));
         return;
     }
 
@@ -1423,7 +1423,7 @@ void StorageWorker::sendRoomVoiceMessage(
     );
 
     if (!eventId) {
-        QString message = QStringLiteral("Could not upload voice message");
+        QString message = tr("Could not upload voice message");
         if (error) {
             message = QString::fromUtf8(error);
             astro_string_free(error);
@@ -1459,24 +1459,24 @@ void StorageWorker::fetchMessagePdf(
     };
 
     if (!m_matrixClient) {
-        fail(QStringLiteral("No active Matrix session"));
+        fail(tr("No active Matrix session"));
         return;
     }
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
-        fail(QStringLiteral("Request key or media source is empty"));
+        fail(tr("Request key or media source is empty"));
         return;
     }
 
     const QString dataPath =
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (dataPath.isEmpty()) {
-        fail(QStringLiteral("Could not determine the application data directory"));
+        fail(tr("Could not determine the application data directory"));
         return;
     }
 
     const QString cachePath = QDir(dataPath).filePath(QStringLiteral("pdf-cache"));
     if (!QDir().mkpath(cachePath)) {
-        fail(QStringLiteral("Could not create the PDF cache directory"));
+        fail(tr("Could not create the PDF cache directory"));
         return;
     }
 
@@ -1505,7 +1505,7 @@ void StorageWorker::fetchMessagePdf(
         m_matrixClient, sourceBytes.constData(), &data, &len, &error);
 
     if (result != 1) {
-        QString message = QStringLiteral("Could not download the PDF attachment");
+        QString message = tr("Could not download the PDF attachment");
         if (error) {
             message = QString::fromUtf8(error);
             astro_string_free(error);
@@ -1521,7 +1521,7 @@ void StorageWorker::fetchMessagePdf(
     if (!data || len == 0 || len > MaxPdfBytes) {
         if (data)
             astro_media_bytes_free(data, len);
-        fail(QStringLiteral("PDF is empty or exceeds the 64 MiB limit"));
+        fail(tr("PDF is empty or exceeds the 64 MiB limit"));
         return;
     }
 
@@ -1529,14 +1529,14 @@ void StorageWorker::fetchMessagePdf(
                             static_cast<int>(qMin<uintptr_t>(len, 1024)));
     if (!header.contains("%PDF-")) {
         astro_media_bytes_free(data, len);
-        fail(QStringLiteral("The attachment does not contain a valid PDF header"));
+        fail(tr("The attachment does not contain a valid PDF header"));
         return;
     }
 
     QSaveFile output(filePath);
     if (!output.open(QIODevice::WriteOnly)) {
         astro_media_bytes_free(data, len);
-        fail(QStringLiteral("Could not open PDF cache file: ") + output.errorString());
+        fail(tr("Could not open PDF cache file: ") + output.errorString());
         return;
     }
     const qint64 written = output.write(
@@ -1544,11 +1544,11 @@ void StorageWorker::fetchMessagePdf(
     astro_media_bytes_free(data, len);
     if (written != static_cast<qint64>(len)) {
         output.cancelWriting();
-        fail(QStringLiteral("Could not write the complete PDF to cache"));
+        fail(tr("Could not write the complete PDF to cache"));
         return;
     }
     if (!output.commit()) {
-        fail(QStringLiteral("Could not save cached PDF: ") + output.errorString());
+        fail(tr("Could not save cached PDF: ") + output.errorString());
         return;
     }
 
@@ -1558,7 +1558,7 @@ void StorageWorker::fetchMessagePdf(
         saved.size() != static_cast<qint64>(len) ||
         !verify.open(QIODevice::ReadOnly) || !verify.read(1024).contains("%PDF-")) {
         QFile::remove(filePath);
-        fail(QStringLiteral("Cached PDF failed verification"));
+        fail(tr("Cached PDF failed verification"));
         return;
     }
 
