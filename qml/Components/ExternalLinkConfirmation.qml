@@ -50,7 +50,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: qsTr("Open external link?")
+                text: qsTranslate("ExternalLinkConfirmation", "Open external link?")
                 color: root.primaryText
                 font.pixelSize: units.gu(2.3)
                 font.bold: true
@@ -59,7 +59,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: qsTr("Astro will open this link outside the app. Only continue if you trust the destination.")
+                text: qsTranslate("ExternalLinkConfirmation", "Astro will open this link outside the app. Only continue if you trust the destination.")
                 color: root.secondaryText
                 font.pixelSize: units.gu(1.6)
                 wrapMode: Text.WordWrap
@@ -81,7 +81,7 @@ Item {
 
                 Button {
                     width: (parent.width - units.gu(1)) / 2
-                    text: qsTr("Cancel")
+                    text: qsTranslate("ExternalLinkConfirmation", "Cancel")
                     onClicked: {
                         root.visible = false
                         root.pendingUrl = ""
@@ -90,7 +90,7 @@ Item {
 
                 Button {
                     width: (parent.width - units.gu(1)) / 2
-                    text: qsTr("Open link")
+                    text: qsTranslate("ExternalLinkConfirmation", "Open link")
                     color: root.accentColor
                     onClicked: {
                         var destination = root.pendingUrl
