@@ -199,7 +199,7 @@ Item {
             id = id.substring(0, colon)
         if (id.length > 0)
             return id.charAt(0).toUpperCase() + id.substring(1)
-        return "Someone"
+        return qsTr("Someone")
     }
 
     function typingIndicatorText() {
@@ -207,11 +207,10 @@ Item {
         if (count === 0)
             return ""
         if (count === 1)
-            return root.typingDisplayName(root.typingUserIds[0]) + " is typing…"
+            return qsTr("%1 is typing…").arg(root.typingDisplayName(root.typingUserIds[0]))
         if (count === 2)
-            return root.typingDisplayName(root.typingUserIds[0]) + " and " +
-                   root.typingDisplayName(root.typingUserIds[1]) + " are typing…"
-        return "Several people are typing…"
+            return qsTr("%1 and %2 are typing…").arg(root.typingDisplayName(root.typingUserIds[0])).arg(root.typingDisplayName(root.typingUserIds[1]))
+        return qsTr("Several people are typing…")
     }
 
     // The participant/presence panel is transient UI. Never carry an
@@ -286,7 +285,7 @@ Item {
             if (root.backend)
                 root.backend.openDesktopFileDialog(
                     "room-attachments",
-                    "Choose files to attach",
+                    qsTr("Choose files to attach"),
                     true
                 )
         }
@@ -1740,9 +1739,9 @@ Item {
                 : Qt.formatDate(date, datePattern)
 
         if (key === makeKey(todayStart)) {
-            label = "Today"
+            label = qsTr("Today")
         } else if (key === makeKey(yesterday)) {
-            label = "Yesterday"
+            label = qsTr("Yesterday")
         }
 
         return {
