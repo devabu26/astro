@@ -95,11 +95,14 @@ Item {
                                                 // contentItem property. Keep to its supported
                                                 // text API so the page can be instantiated.
                                                 OptionSelectorDelegate {
-                                                    // languageOptions is a QVariantList of QVariantMap
-                                                    // values, exposed to this delegate through modelData.
-                                                    text: modelData && modelData.percent >= 0
-                                                        ? modelData.label + "  " + modelData.percent + "%"
-                                                        : (modelData ? modelData.label : "")
+                                                    // Keep the language name as the primary label and use
+                                                    // the supported subtitle slot for the coloured progress.
+                                                    text: modelData ? modelData.label : ""
+                                                    subText: modelData && modelData.percent >= 0
+                                                        ? "<font color='" +
+                                                            languageColumn.languageProgressColor(modelData.percent) +
+                                                            "'>" + modelData.percent + "%</font>"
+                                                        : ""
                                                 }
                                             }
                                             selectedIndex: {
