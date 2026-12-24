@@ -3,19 +3,22 @@ import Lomiri.Components 1.3
 
 Item {
     id: root
+    property bool showingMembers: false
+    property bool showingChildren: false
+    property bool membersLoading: false
+
     property string avatarUrl: ""
     property string roomName: ""
     property string roomId: ""
     property string roomKind: "room"
+    property string membersError: ""
+
     property var childRooms: []
     property var parentSpace: null
     property var backend
     property var themeManager
-    property bool showingMembers: false
-    property bool showingChildren: false
     property var membersModel: []
-    property bool membersLoading: false
-    property string membersError: ""
+
     signal backRequested()
     signal childRoomInformationRequested(string roomId)
     signal userProfileRequested(string userId, string displayName, string avatarUrl)
