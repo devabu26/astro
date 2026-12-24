@@ -210,7 +210,7 @@ find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia Net
 
 # Qt Linguist handles QML runtime strings independently of the existing
 # gettext catalogue used for desktop-entry metadata.
-find_package(Qt5 5.12 REQUIRED COMPONENTS LinguistTools)
+find_package(Qt5LinguistTools REQUIRED)
 file(GLOB ASTRO_QML_TS_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_*.ts")
 if(ASTRO_QML_TS_FILES)
