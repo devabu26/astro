@@ -1,10 +1,14 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.5.0 LANGUAGES C CXX)
+project(astro VERSION 1.5.1 LANGUAGES C CXX)
 
 # Automatically create moc files
 # Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
 # builds deliberately avoid the Mir client development dependency.
-if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
+# Clickable may expose ARCH_RUST to both device and desktop commands.
+# Only select the Ubuntu Touch build when CMake is actually targeting ARM64;
+# native x86_64 desktop builds must use the host ONNX Runtime archive.
+if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL ""
+   AND (CMAKE_CROSSCOMPILING OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$"))
     set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
