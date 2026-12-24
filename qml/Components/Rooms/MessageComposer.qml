@@ -7,7 +7,6 @@ import Lomiri.Components 1.3
 Rectangle {
     id: root
 
-    // Boolean state
     property bool attachmentBusy: false
     property bool attachmentMenuVisible: false
     property bool formattingVisible: false
@@ -20,18 +19,18 @@ Rectangle {
     property bool typingNoticeActive: false
     property bool voiceRecording: false
     property bool voicePreviewRequested: false
-    property string voiceRecordingFileUrl: ""
+
     property int voiceRecordingDurationMs: 0
     property int voiceRecordingElapsedMs: 0
-
     // Integer state
     property int mentionHighlightIndex: 0
     property int mentionStart: -1
-
     // Real-valued state
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     // String state
+
+    property string voiceRecordingFileUrl: ""
     property string contextLabel: ""
     property string contextMode: ""
     property string mentionQuery: ""
@@ -39,18 +38,19 @@ Rectangle {
     property string statusText: ""
     property string typingText: ""
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-
     // Colour values
+
     readonly property color composerBackground: themeManager ? themeManager.values["chat.composer_background"] : "#1B2935"
     readonly property color composerText: themeManager ? themeManager.values["chat.composer_text"] : "#F4F6F8"
-
     // Object, collection and alias references
-    property alias attachmentButtonItem: attachButton
+
     property var mentionSuggestions: []
     property var mentionTokens: []
     property var roomMembers: []
     property var selectedMentionIds: []
     property var themeManager
+
+    property alias attachmentButtonItem: attachButton
 
     height: inputFrame.height + units.gu(3) +
             (root.formattingVisible ? units.gu(5.5) : 0) +
