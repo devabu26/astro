@@ -68,6 +68,10 @@
             <translation>Could not import Matrix room keys</translation>
         </message>
         <message>
+            <source>Could not complete the Matrix operation</source>
+            <translation>Could not complete the Matrix operation</translation>
+        </message>
+        <message>
             <source>Could not complete the media operation</source>
             <translation>Could not complete the media operation</translation>
         </message>
