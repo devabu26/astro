@@ -386,6 +386,11 @@ impl MatrixClientManager {
                 let info = room.clone_info();
                 if info.room_type() == Some(&RoomType::Space)
                     || info.joined_members_count() != 2
+                    // A two-person public room is still a public room, not a DM.
+                    // Only reuse rooms explicitly marked direct and known to be
+                    // non-public; unknown join rules are not safe to assume.
+                    || room.is_public() != Some(false)
+                    || !room.is_direct().await.unwrap_or(false)
                 {
                     continue;
                 }
