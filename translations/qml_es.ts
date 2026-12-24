@@ -4316,7 +4316,7 @@ This action cannot be undone.</translation>
         <location line="+421"/>
         <location line="+134"/>
         <source>No active Matrix session</source>
-        <translation type="unfinished">No active Matrix session</translation>
+        <translation>No active Matrix session</translation>
     </message>
     <message>
         <location line="-232"/>
@@ -4374,7 +4374,7 @@ This action cannot be undone.</translation>
     <message>
         <location line="+17"/>
         <source>Could not export Matrix room keys</source>
-        <translation type="unfinished">Could not export Matrix room keys</translation>
+        <translation>Could not export Matrix room keys</translation>
     </message>
     <message>
         <location line="+18"/>
@@ -4389,7 +4389,7 @@ This action cannot be undone.</translation>
     <message>
         <location line="+20"/>
         <source>Could not import Matrix room keys</source>
-        <translation type="unfinished">Could not import Matrix room keys</translation>
+        <translation>Could not import Matrix room keys</translation>
     </message>
     <message>
         <location filename="../backend/StorageWorker/StorageWorkerMatrix.cpp" line="-1455"/>
