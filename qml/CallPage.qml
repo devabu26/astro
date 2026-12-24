@@ -1,5 +1,5 @@
 
-import QtQuick 2.7
+import QtQuick 2.12
 import QtQuick.Window 2.2
 import QtMultimedia 5.12
 import QtGraphicalEffects 1.0
@@ -149,6 +149,15 @@ Item {
     function revealCallControls() {
         callControlsVisible = true
         updateCallControlsAutoHide()
+    }
+
+    function toggleCallControls() {
+        if (callControlsVisible && callControlsMayAutoHide()) {
+            callControlsHideTimer.stop()
+            callControlsVisible = false
+        } else {
+            revealCallControls()
+        }
     }
 
     function formattedCallDuration() {
@@ -2012,21 +2021,11 @@ Item {
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
 
-                // A tap on unused participant-stage space toggles the call
-                // controls. Keep this behind the participant grid so buttons
-                // and draggable nameplates retain exclusive pointer handling.
-                MouseArea {
-                    anchors.fill: parent
-                    z: 0
-                    onClicked: {
-                        if (root.callControlsVisible &&
-                                root.callControlsMayAutoHide()) {
-                            callControlsHideTimer.stop()
-                            root.callControlsVisible = false
-                        } else {
-                            root.revealCallControls()
-                        }
-                    }
+                // Observe taps across the whole participant stage, including
+                // video tiles. TapHandler coexists with Flickable scrolling and
+                // child controls; a drag or a nameplate interaction is not a tap.
+                TapHandler {
+                    onTapped: root.toggleCallControls()
                 }
 
                 Flow {
