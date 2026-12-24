@@ -3624,7 +3624,7 @@ This action cannot be undone.</translation>
         <translation>Choose the language used by Astro, or follow your device language.</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+102"/>
         <source>Astro uses your selected language.</source>
         <translation>Astro uses your selected language.</translation>
     </message>

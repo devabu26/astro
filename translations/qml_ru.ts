@@ -3628,7 +3628,7 @@ This action cannot be undone.</translation>
         <translation type="obsolete">System default</translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+102"/>
         <source>Astro uses your selected language.</source>
         <translation type="unfinished">Astro uses your selected language.</translation>
     </message>
