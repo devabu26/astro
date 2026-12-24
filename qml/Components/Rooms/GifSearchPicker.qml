@@ -500,14 +500,14 @@ Rectangle {
                         if (duplicate) continue
                         var communityLabel = String(community.name || "")
                         var author = String(creator.display_name ||
-                                            creator.name || qsTr("Threadiverse user"))
+                                            creator.name || qsTranslate("GifSearchPicker", "Threadiverse user"))
                         var postId = String(post.id || "")
                         var pageUrl = postId !== ""
                             ? "https://" + instance + "/post/" + postId
                             : normaliseMediaUrl(post.ap_id || "")
-                        var attribution = qsTr("Posted by %1").arg(author)
+                        var attribution = qsTranslate("GifSearchPicker", "Posted by %1").arg(author)
                         if (communityLabel !== "")
-                            attribution += " " + qsTr("in !%1@%2").arg(communityLabel).arg(instance)
+                            attribution += " " + qsTranslate("GifSearchPicker", "in !%1@%2").arg(communityLabel).arg(instance)
                         popularCandidates.push({
                             "url": mediaUrl,
                             "preview": normaliseMediaUrl(
@@ -632,10 +632,10 @@ Rectangle {
                                 popularCandidates.push({
                                     "url": mediaUrl,
                                     "preview": normaliseMediaUrl(attachment.preview_url || ""),
-                                    "title": qsTr("Popular GIF shared by @%1").arg(handle),
+                                    "title": qsTranslate("GifSearchPicker", "Popular GIF shared by @%1").arg(handle),
                                     "description": "",
                                     "tags": tags.join(" "),
-                                    "attribution": qsTr("Posted by @%1").arg(handle),
+                                    "attribution": qsTranslate("GifSearchPicker", "Posted by @%1").arg(handle),
                                     "license": "Licence not specified",
                                     "licenseUrl": "",
                                     "pageUrl": normaliseMediaUrl(mediaStatus.url || ""),
@@ -711,7 +711,7 @@ Rectangle {
         popularLoading = false
         loading = false
         if (ranked.length === 0)
-            errorText = qsTr("No trending GIFs are available right now. Try searching instead.")
+            errorText = qsTranslate("GifSearchPicker", "No trending GIFs are available right now. Try searching instead.")
         console.log("[AstroGIF] Loaded", resultsModel.count,
                     "popular GIFs from", popularCandidates.length,
                     "unique candidates; Lemmy:",
@@ -1768,7 +1768,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
+                errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -2339,7 +2339,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
+                errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -2703,11 +2703,11 @@ Rectangle {
                                    ? "https://" + instance + "/post/" + postId
                                    : normaliseMediaUrl(post.ap_id || "")
                     var author = String(creator.display_name ||
-                                        creator.name || qsTr("Threadiverse user"))
+                                        creator.name || qsTranslate("GifSearchPicker", "Threadiverse user"))
                     var communityName = String(community.name || "")
-                    var attribution = qsTr("Posted by %1").arg(author)
+                    var attribution = qsTranslate("GifSearchPicker", "Posted by %1").arg(author)
                     if (communityName !== "")
-                        attribution += " " + qsTr("in !%1@%2").arg(communityName).arg(instance)
+                        attribution += " " + qsTranslate("GifSearchPicker", "in !%1@%2").arg(communityName).arg(instance)
                     if (postPage !== "")
                         attribution += " · " + postPage
 
@@ -2860,7 +2860,7 @@ Rectangle {
                             ? "All enabled GIF sources are unavailable right now. Please try again."
                             : "No GIFs found. Try different keywords."
                 } else if (failedSources.length > 0) {
-                    errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
+                    errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
                 }
             }
         }
@@ -2994,20 +2994,20 @@ Rectangle {
 
                         var previewUrl = normaliseMediaUrl(attachment.preview_url || "")
                         var title = mediaKind === "video"
-                            ? qsTr("Animated GIF (MP4) shared by @%1").arg(handle)
-                            : qsTr("GIF shared by @%1").arg(handle)
+                            ? qsTranslate("GifSearchPicker", "Animated GIF (MP4) shared by @%1").arg(handle)
+                            : qsTranslate("GifSearchPicker", "GIF shared by @%1").arg(handle)
                         var description = postText
                         if (hasContentWarning)
-                            description = qsTr("Content warning: %1").arg(String(mediaStatus.spoiler_text).trim()) +
-                                          (description !== "" ? qsTr(" — %1").arg(description) : "")
+                            description = qsTranslate("GifSearchPicker", "Content warning: %1").arg(String(mediaStatus.spoiler_text).trim()) +
+                                          (description !== "" ? qsTranslate("GifSearchPicker", " — %1").arg(description) : "")
                         else if (isSensitive)
-                            description = qsTr("Marked sensitive") +
-                                          (description !== "" ? qsTr(" — %1").arg(description) : "")
+                            description = qsTranslate("GifSearchPicker", "Marked sensitive") +
+                                          (description !== "" ? qsTranslate("GifSearchPicker", " — %1").arg(description) : "")
                         if (attachment.description)
                             description += " " + String(attachment.description)
-                        var attribution = qsTr("Posted by @%1").arg(handle)
+                        var attribution = qsTranslate("GifSearchPicker", "Posted by @%1").arg(handle)
                         if (postUrl !== "")
-                            attribution += " " + qsTr("on %1").arg(postUrl)
+                            attribution += " " + qsTranslate("GifSearchPicker", "on %1").arg(postUrl)
 
                         var exists = false
                         for (var n = 0; n < allResultsModel.count; ++n) {
@@ -3109,7 +3109,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
+                errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -3219,7 +3219,7 @@ Rectangle {
                             ? "All enabled GIF sources are unavailable right now. Please try again."
                             : "No GIFs found. Try different keywords."
                 } else if (failedSources.length > 0) {
-                    errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
+                    errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
                 }
             }
         } else {
@@ -3496,7 +3496,7 @@ Rectangle {
                 id: searchTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: qsTr("Search")
+                text: qsTranslate("GifSearchPicker", "Search")
                 color: !picker.showingRecent && !picker.showingFavourites
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3521,7 +3521,7 @@ Rectangle {
                 id: favouriteTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: qsTr("Favourites")
+                text: qsTranslate("GifSearchPicker", "Favourites")
                 color: picker.showingFavourites
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3545,7 +3545,7 @@ Rectangle {
                 id: recentTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: qsTr("Recent")
+                text: qsTranslate("GifSearchPicker", "Recent")
                 color: picker.showingRecent
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3610,7 +3610,7 @@ Rectangle {
                     }
                     Text {
                         anchors.fill: parent
-                        text: qsTr("Search GIFs")
+                        text: qsTranslate("GifSearchPicker", "Search GIFs")
                         color: picker.pickerColor("emoji.muted_text", "#91A5B3")
                         font.pixelSize: units.gu(1.5)
                         verticalAlignment: Text.AlignVCenter
@@ -3949,7 +3949,7 @@ Rectangle {
             width: parent.width
             height: units.gu(2)
             visible: !picker.showingRecent && !picker.showingFavourites
-            text: qsTr("Sources: ") + picker.enabledSourceNames() +
+            text: qsTranslate("GifSearchPicker", "Sources: ") + picker.enabledSourceNames() +
                   "\nFediverse posts are public; Astro is independent of Mastodon. No reuse licence is implied."
             color: picker.pickerColor("emoji.secondary_text", "#A9BAC6")
             font.pixelSize: units.gu(0.95)
