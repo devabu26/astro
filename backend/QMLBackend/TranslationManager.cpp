@@ -65,8 +65,8 @@ void TranslationManager::rebuildLanguageOptions(
     options.append(systemOption);
 
     QVariantMap englishOption;
-    englishOption.insert(QStringLiteral("code"), QStringLiteral("en"));
-    englishOption.insert(QStringLiteral("label"), tr("English"));
+    englishOption.insert(QStringLiteral("code"), QStringLiteral("en_AU"));
+    englishOption.insert(QStringLiteral("label"), tr("English (Australian)"));
     englishOption.insert(QStringLiteral("percent"), 100);
     options.append(englishOption);
 
@@ -81,7 +81,8 @@ void TranslationManager::rebuildLanguageOptions(
         QString code = fileName;
         code.remove(QStringLiteral("qml_"));
         code.chop(3); // .qm
-        if (code.isEmpty() || code == QStringLiteral("en"))
+        if (code.isEmpty() || code == QStringLiteral("en")
+            || code == QStringLiteral("en_AU"))
             continue;
 
         const QLocale locale(code);
@@ -158,7 +159,7 @@ bool TranslationManager::setLanguage(
 
     // Keep the current translator installed when the effective catalogue is
     // unchanged. In particular, do not retranslate the entire QML engine
-    // when switching between two settings that both resolve to source English.
+    // when switching between System default and Australian English, which use source English.
     if (cataloguePath == m_activeCatalogue && m_translatorInstalled) {
         loaded = true;
     } else if (cataloguePath != m_activeCatalogue) {
@@ -211,6 +212,6 @@ bool TranslationManager::setLanguage(
             << "directory" << directory;
 
     return language.isEmpty()
-        || language == QStringLiteral("en")
+        || locale.language() == QLocale::English
         || loaded;
 }
