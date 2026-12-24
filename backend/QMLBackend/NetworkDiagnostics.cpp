@@ -225,16 +225,16 @@ void NetworkDiagnostics::refreshWhatsUtConnectivity()
     m_limitedBandwidthKnown = limitedBandwidthKnown;
     m_limitedBandwidth = limitedBandwidth;
 
-    QString hint = QStringLiteral("Unknown (property unavailable)");
+    QString hint = tr("Unknown (property unavailable)");
     if (onlineKnown) {
         if (!online) {
-            hint = QStringLiteral("Offline");
+            hint = tr("Offline");
         } else if (limitedBandwidthKnown) {
             hint = limitedBandwidth
-                ? QStringLiteral("Mobile-like (WhatsUT heuristic)")
-                : QStringLiteral("Wi-Fi-like (WhatsUT heuristic)");
+                ? tr("Mobile-like (WhatsUT heuristic)")
+                : tr("Wi-Fi-like (WhatsUT heuristic)");
         } else {
-            hint = QStringLiteral("Online; bearer type unknown");
+            hint = tr("Online; bearer type unknown");
         }
     }
 
