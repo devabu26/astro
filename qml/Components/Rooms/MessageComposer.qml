@@ -29,7 +29,7 @@ Rectangle {
 
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     // String state
-
+    // String state
     property string voiceRecordingFileUrl: ""
     property string contextLabel: ""
     property string contextMode: ""
