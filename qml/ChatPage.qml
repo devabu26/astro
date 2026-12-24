@@ -350,6 +350,21 @@ function roomChildrenForId(id) {
     return children
 }
 
+function sharedRoomCandidates() {
+    var candidates = []
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (!room.roomId || room.kind === "space")
+            continue
+        candidates.push({
+            roomId: room.roomId,
+            name: room.name || room.roomId,
+            kind: room.kind || "room"
+        })
+    }
+    return candidates
+}
+
 function openRoomInformationForId(id) {
     for (var i = 0; i < roomModel.count; ++i) {
         var room = roomModel.get(i)
