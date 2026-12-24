@@ -95,9 +95,11 @@ Item {
                                                 // contentItem property. Keep to its supported
                                                 // text API so the page can be instantiated.
                                                 OptionSelectorDelegate {
-                                                    text: percent >= 0
-                                                        ? label + "  " + percent + "%"
-                                                        : label
+                                                    // languageOptions is a QVariantList of QVariantMap
+                                                    // values, exposed to this delegate through modelData.
+                                                    text: modelData && modelData.percent >= 0
+                                                        ? modelData.label + "  " + modelData.percent + "%"
+                                                        : (modelData ? modelData.label : "")
                                                 }
                                             }
                                             selectedIndex: {
