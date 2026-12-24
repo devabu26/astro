@@ -422,7 +422,7 @@ Item {
                 spacing: units.gu(0.5)
 
                 Text {
-                    text: "Read by"
+                    text: qsTr("Read by")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
                     font.family: root.themeFontFamily
                     font.bold: true
