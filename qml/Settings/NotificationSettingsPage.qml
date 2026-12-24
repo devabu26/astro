@@ -30,18 +30,18 @@ Flickable {
 
         {
             value: "sender_room",
-            title: "Sender and room only",
-            description: "Show who sent the message and which room it belongs to. Message contents are not included."
+            title: qsTr("Sender and room only"),
+            description: qsTr("Show who sent the message and which room it belongs to. Message contents are not included.")
         },
         {
             value: "full_message",
-            title: "Full message preview",
-            description: "Show the sender, room and message text in the notification."
+            title: qsTr("Full message preview"),
+            description: qsTr("Show the sender, room and message text in the notification.")
         },
         {
             value: "private",
-            title: "Private",
-            description: "Show a generic new-message notification without sender or room details."
+            title: qsTr("Private"),
+            description: qsTr("Show a generic new-message notification without sender or room details.")
         }
     ]
 
@@ -53,7 +53,7 @@ Flickable {
         Text {
             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
-            text: "Notification delivery"
+            text: qsTr("Notification delivery")
             color: root.primaryText
             font.pixelSize: units.gu(2.2)
             font.bold: true
@@ -92,7 +92,7 @@ Flickable {
                         Text {
                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
-                            text: "Push notifications"
+                            text: qsTr("Push notifications")
                             color: root.primaryText
                             font.pixelSize: units.gu(1.8)
                             font.bold: true
@@ -102,7 +102,7 @@ Flickable {
                         Text {
                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
-                            text: "Allow the Matrix server to send notifications through the Ubuntu push service, including when Astro is in the background or closed."
+                            text: qsTr("Allow the Matrix server to send notifications through the Ubuntu push service, including when Astro is in the background or closed.")
                             color: root.secondaryText
                             font.pixelSize: units.gu(1.5)
                             wrapMode: Text.WordWrap
@@ -161,7 +161,7 @@ Flickable {
                         Text {
                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
-                            text: "Banner notifications"
+                            text: qsTr("Banner notifications")
                             color: root.primaryText
                             font.pixelSize: units.gu(1.8)
                             font.bold: true
@@ -171,7 +171,7 @@ Flickable {
                         Text {
                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
-                            text: "Show notification banners inside Astro while you are using the app."
+                            text: qsTr("Show notification banners inside Astro while you are using the app.")
                             color: root.secondaryText
                             font.pixelSize: units.gu(1.5)
                             wrapMode: Text.WordWrap
@@ -198,7 +198,7 @@ Flickable {
         Text {
             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
-            text: "These controls are independent: Turning them off does not stop Astro from syncing or prevent messages from arriving."
+            text: qsTr("These controls are independent: Turning them off does not stop Astro from syncing or prevent messages from arriving.")
             color: root.secondaryText
             font.pixelSize: units.gu(1.5)
             wrapMode: Text.WordWrap
@@ -207,7 +207,7 @@ Flickable {
         Text {
             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
-            text: "Incoming call notifications"
+            text: qsTr("Incoming call notifications")
             color: root.primaryText
             font.pixelSize: units.gu(2.2)
             font.bold: true
@@ -246,7 +246,7 @@ Flickable {
                         Text {
                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
-                            text: "Show caller name"
+                            text: qsTr("Show caller name")
                             color: root.primaryText
                             font.pixelSize: units.gu(1.8)
                             font.bold: true
@@ -256,7 +256,7 @@ Flickable {
                         Text {
                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                             width: parent.width
-                            text: "Include the verified caller's Matrix display name in incoming-call push notifications. Room names and message contents are never included."
+                            text: qsTr("Include the verified caller's Matrix display name in incoming-call push notifications. Room names and message contents are never included.")
                             color: root.secondaryText
                             font.pixelSize: units.gu(1.5)
                             wrapMode: Text.WordWrap
@@ -285,7 +285,7 @@ Flickable {
         Text {
             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
-            text: "Notification privacy"
+            text: qsTr("Notification privacy")
             color: root.primaryText
             font.pixelSize: units.gu(2.2)
             font.bold: true
@@ -295,7 +295,7 @@ Flickable {
         Text {
             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
             width: parent.width
-            text: "Choose how much information Astro includes in message notifications. This controls the information intended for push notifications as well as notification previews."
+            text: qsTr("Choose how much information Astro includes in message notifications. This controls the information intended for push notifications as well as notification previews.")
             color: root.secondaryText
             font.pixelSize: units.gu(1.6)
             wrapMode: Text.WordWrap
@@ -391,7 +391,7 @@ Flickable {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: units.gu(1.5)
 
-                text: "Privacy note: Room IDs and sender information are metadata, but they can still reveal who you communicate with. Full message previews may expose private conversations on your lock screen or to the push service."
+                text: qsTr("Privacy note: Room IDs and sender information are metadata, but they can still reveal who you communicate with. Full message previews may expose private conversations on your lock screen or to the push service.")
                 color: root.secondaryText
                 font.pixelSize: units.gu(1.4)
                 wrapMode: Text.WordWrap
