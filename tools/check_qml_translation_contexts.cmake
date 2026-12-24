@@ -15,7 +15,7 @@ foreach(ASTRO_QML_SOURCE IN LISTS ASTRO_QML_SOURCE_FILES)
 endforeach()
 
 if(ASTRO_QML_CONTEXT_VIOLATIONS)
-    list(JOIN ASTRO_QML_CONTEXT_VIOLATIONS "\n" ASTRO_QML_CONTEXT_ERROR)
+    string(REPLACE ";" "\n" ASTRO_QML_CONTEXT_ERROR "${ASTRO_QML_CONTEXT_VIOLATIONS}")
     message(FATAL_ERROR
         "Implicit qsTr() calls are not allowed in Astro QML. "
         "Use qsTranslate() with a stable explicit context instead:\n"
