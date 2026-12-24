@@ -16,17 +16,17 @@ Item {
 
     FileDialog {
         id: saveDialog
-        title: "Save video"
+        title: qsTr("Save video")
         selectExisting: false
         selectMultiple: false
-        nameFilters: ["Video files (*.mp4 *.mkv *.webm *.mov *.avi)", "All files (*)"]
+        nameFilters: [qsTr("Video files (*.mp4 *.mkv *.webm *.mov *.avi)"), qsTr("All files (*)")]
         onAccepted: {
             var success = root.backend &&
                           root.backend.copyFileTo(root.sourceUrl, fileUrl.toString())
             root.completed(success,
-                            success ? "Video saved" : "Could not save the video")
+                            success ? qsTr("Video saved") : qsTr("Could not save the video"))
         }
-        onRejected: root.completed(false, "Video export cancelled")
+        onRejected: root.completed(false, qsTr("Video export cancelled"))
     }
 
     Component.onCompleted: {
