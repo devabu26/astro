@@ -1423,6 +1423,12 @@ MainView {
                 root.showingProfileInformation = false
                 root.showingRoomInformation = false
             }
+            onSharedRoomInformationRequested: {
+                if (chatPage.openRoomInformationForId(roomId)) {
+                    root.showingProfileInformation = false
+                    root.showingRoomInformation = true
+                }
+            }
             onBackRequested: {
                 root.showingProfileInformation = false
                 root.showingRoomInformation = root.profileReturnToRoomInformation
