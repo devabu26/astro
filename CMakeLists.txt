@@ -215,6 +215,14 @@ file(GLOB ASTRO_QML_TS_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_*.ts")
 if(ASTRO_QML_TS_FILES)
     qt5_add_translation(ASTRO_QML_QM_FILES ${ASTRO_QML_TS_FILES})
+
+    # qt5_add_translation() creates build rules, but install(FILES) alone does
+    # not guarantee those outputs are built by Clickable's install target.
+    # Make the catalogues an explicit build dependency of AstroBackend so
+    # they exist before CMake starts installing the Click package.
+    add_custom_target(astro_qm_translations ALL
+        DEPENDS ${ASTRO_QML_QM_FILES})
+
     if(ASTRO_PLATFORM_UBUNTU_TOUCH)
         set(ASTRO_QML_TRANSLATION_INSTALL_DIR "${DATA_DIR}qml/i18n")
     else()
@@ -304,6 +312,11 @@ add_library(AstroBackend MODULE
     assets/fonts/mountains-of-christmas.qrc
     assets/fonts/noto-color-emoji.qrc
 )
+
+# Ensure generated Qt Linguist catalogues exist before the install step.
+if(TARGET astro_qm_translations)
+    add_dependencies(AstroBackend astro_qm_translations)
+endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_sources(AstroBackend PRIVATE
