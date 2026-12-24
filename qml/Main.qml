@@ -187,7 +187,7 @@ MainView {
     Settings {
         id: generalPreferences
         category: "General"
-        property string language: "en"
+        property string language: ""
         // Date and time presentation for message timelines.
         property string dateFormat: "locale"
         property string customDateFormat: "d MMM yyyy"
@@ -722,6 +722,27 @@ MainView {
         id: astroBackend
     }
 
+    TranslationManager {
+        id: astroTranslationManager
+    }
+
+    Component.onCompleted: {
+        astroTranslationManager.setLanguage(
+            generalPreferences.language,
+            Qt.resolvedUrl("i18n/")
+        )
+    }
+
+    Connections {
+        target: generalPreferences
+        onLanguageChanged: {
+            astroTranslationManager.setLanguage(
+                generalPreferences.language,
+                Qt.resolvedUrl("i18n/")
+            )
+        }
+    }
+
     Connections {
         target: astroBackend
         onSenderAvatarRetrieved: {
@@ -989,7 +1010,7 @@ MainView {
             // Their backing files were deleted, but the objects remain alive.
             loginAnimationPreferences.loginAnimationsEnabled = true
             loginAnimationPreferences.christmasThemePromptYear = 0
-            generalPreferences.language = "en"
+            generalPreferences.language = ""
             notificationPreferences.privacyLevel = "sender_room"
             notificationPreferences.pushNotificationsEnabled = true
             notificationPreferences.bannerNotificationsEnabled = true
@@ -1252,6 +1273,7 @@ MainView {
             notificationPreferences: notificationPreferences
             loginAnimationPreferences: loginAnimationPreferences
             generalPreferences: generalPreferences
+            translationManager: astroTranslationManager
             mediaPreferences: mediaPreferences
             audioPreferences: audioPreferences
             chatPreferences: chatPreferences
