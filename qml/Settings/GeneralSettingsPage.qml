@@ -90,35 +90,14 @@ Item {
                                             model: root.translationManager
                                                 ? root.translationManager.languageOptions : []
                                             delegate: Component {
+                                                // OptionSelectorDelegate in Lomiri.Components 1.3
+                                                // does not expose the Qt Quick Controls 2
+                                                // contentItem property. Keep to its supported
+                                                // text API so the page can be instantiated.
                                                 OptionSelectorDelegate {
-                                                    text: ""
-                                                    contentItem: Row {
-                                                        anchors.fill: parent
-                                                        anchors.leftMargin: units.gu(2)
-                                                        anchors.rightMargin: units.gu(2)
-                                                        spacing: units.gu(1)
-
-                                                        Text {
-                                                            text: label
-                                                            color: root.primaryText
-                                                            font.family: root.themeFont
-                                                            font.pixelSize: units.gu(root.bodyTextSize)
-                                                            verticalAlignment: Text.AlignVCenter
-                                                            elide: Text.ElideRight
-                                                            width: parent.width - progressLabel.width - parent.spacing
-                                                        }
-
-                                                        Text {
-                                                            id: progressLabel
-                                                            visible: percent >= 0
-                                                            text: percent >= 0 ? percent + "%" : ""
-                                                            color: languageProgressColor(percent)
-                                                            font.family: root.themeFont
-                                                            font.pixelSize: units.gu(root.bodyTextSize)
-                                                            font.bold: true
-                                                            verticalAlignment: Text.AlignVCenter
-                                                        }
-                                                    }
+                                                    text: percent >= 0
+                                                        ? label + "  " + percent + "%"
+                                                        : label
                                                 }
                                             }
                                             selectedIndex: {
