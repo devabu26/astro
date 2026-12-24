@@ -129,7 +129,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Create"
+                    text: qsTr("Create")
                     color: root.primaryText
                     font.family: root.themeHeadingFontFamily
                     font.pixelSize: units.gu(2.3 * root.textScale)
@@ -154,7 +154,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Start a new chat"
+                    text: qsTr("Start a new chat")
                     color: root.primaryText
                     font.family: root.themeHeadingFontFamily
                     font.pixelSize: units.gu(2.2 * root.textScale)
@@ -164,7 +164,7 @@ Item {
                 Text {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Enter someone's Matrix username to invite them into a new direct conversation."
+                    text: qsTr("Enter someone's Matrix username to invite them into a new direct conversation.")
                     color: root.secondaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.7 * root.textScale)
@@ -195,7 +195,7 @@ Item {
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: "@username:server.org"
+                            text: qsTr("@username:server.org")
                             color: root.secondaryText
                             font: usernameField.font
                             visible: usernameField.text.length === 0
@@ -223,7 +223,7 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: "End-to-end encryption"
+                                text: qsTr("End-to-end encryption")
                                 color: root.primaryText
                                 font.family: root.themeFont
                                 font.pixelSize: units.gu(1.7 * root.textScale)
@@ -311,7 +311,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Create Room"
+                        text: qsTr("Create Room")
                         color: root.primaryText
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
@@ -334,7 +334,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Create Space"
+                        text: qsTr("Create Space")
                         color: root.primaryText
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
