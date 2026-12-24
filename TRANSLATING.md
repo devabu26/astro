@@ -29,6 +29,18 @@ cmake --build <build-directory> --target update-translations
 
 The existing `update-qml-translations` target remains available as an alias. Extraction updates `translations/qml_en.ts` with strings marked for translation. Review the catalogue before committing it. Keep source locations and translator comments where they help explain context.
 
+## Stable QML translation contexts
+
+All user-visible QML and JavaScript strings must use `qsTranslate()` with an explicit context. Do not introduce new `qsTr()` calls.
+
+- Choose a context that identifies the feature or component owning the wording.
+- Treat the context as a stable translation identifier, not as a disposable implementation detail.
+- Once a context is used in a released catalogue, keep it unchanged when moving code between files, extracting components, or renaming files.
+- When extracting a section from an existing page, retain the original page context unless the extracted component is intended to own a separate translation context.
+- Keep the source text unchanged when moving it. If wording genuinely changes, update the source entry and review translations normally.
+
+The existing QML sources now use explicit contexts throughout. The General settings page deliberately retains the `SettingsPage` context after extraction, so existing translations remain associated with the same entries.
+
 ## Adding a language
 
 1. Copy `translations/qml_en.ts` to `translations/qml_<locale>.ts`, using a Qt locale name such as `qml_es.ts` or `qml_pt_BR.ts`.
