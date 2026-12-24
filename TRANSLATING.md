@@ -5,7 +5,7 @@ Astro uses two translation systems:
 - **Qt Linguist (`.ts` / `.qm`)** for QML interface text and C++ backend messages.
 - **gettext (`.po` / `.mo`)** for desktop-entry metadata and existing gettext strings.
 
-The English UI text is the source language. New user-visible QML strings should be wrapped in `qsTr()` (or `qsTranslate()` when an explicit context is needed). New user-visible C++ strings in `QObject`-derived classes should use `tr()`. Do not translate protocol values, identifiers, filenames, user-generated content, debug output, or other data that must remain unchanged.
+The English UI text is the source language. New user-visible QML strings should use `qsTranslate()` with a stable, intentional context. Do not use a component filename as the long-term context for strings in reusable or extracted pages. Keep the context tied to the feature or page that owns the wording, so moving QML between files does not invalidate translations. For example, General settings strings use `qsTranslate("SettingsPage", "...")` even though their implementation lives in `GeneralSettingsPage.qml`. New user-visible C++ strings in `QObject`-derived classes should use `tr()`. Do not translate protocol values, identifiers, filenames, user-generated content, debug output, or other data that must remain unchanged.
 
 ## Extracting QML and C++ strings
 
