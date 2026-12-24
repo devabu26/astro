@@ -476,14 +476,6 @@ Item {
                                     asynchronous: true
                                     visible: !!modelData.avatar_data_url
                                 }
-                                MouseArea {
-                                    anchors.fill: parent
-                                    onClicked: root.userProfileRequested(
-                                        modelData.user_id,
-                                        modelData.display_name || modelData.user_id,
-                                        modelData.avatar_data_url || modelData.avatar_url || ""
-                                    )
-                                }
                             }
                             Column {
                                 anchors.verticalCenter: parent.verticalCenter
@@ -506,6 +498,14 @@ Item {
                                     elide: Text.ElideRight
                                 }
                             }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.userProfileRequested(
+                                modelData.user_id,
+                                modelData.display_name || modelData.user_id,
+                                modelData.avatar_data_url || modelData.avatar_url || ""
+                            )
                         }
                     }
                 }
