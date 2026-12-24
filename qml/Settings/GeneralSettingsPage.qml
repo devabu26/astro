@@ -119,7 +119,9 @@ Item {
                                                 }
                                                 return 0
                                             }
-                                            onDelegateClicked: function(index) {
+                                            onDelegateClicked: {
+                                                // Use the implicit signal parameter for compatibility
+                                                // with the Qt 5 QML runtime on Ubuntu Touch.
                                                 if (!root.generalPreferences || index < 0)
                                                     return
 
@@ -128,6 +130,7 @@ Item {
                                                 if (index < options.length) {
                                                     root.generalPreferences.language = options[index].code
                                                     root.generalPreferences.sync()
+                                                    console.log("ASTRO_LANGUAGE: saved preference", options[index].code)
                                                 }
                                             }
                                         }
