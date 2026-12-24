@@ -296,6 +296,13 @@ char *astro_matrix_get_room_members_json(
     char **error_out
 );
 
+int32_t astro_matrix_room_has_joined_member(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *user_id,
+    char **error_out
+);
+
 char *astro_matrix_get_room_timeline_json(
     AstroMatrixClient *handle,
     const char *room_id,
