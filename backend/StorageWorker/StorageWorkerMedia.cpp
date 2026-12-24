@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 
 #include <QByteArray>
 #include <QBuffer>
@@ -79,7 +80,7 @@ void StorageWorker::fetchRoomAvatar(
             tr("Could not download room avatar");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -215,7 +216,7 @@ void StorageWorker::fetchSenderAvatar(
             tr("Could not download sender avatar");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -440,7 +441,7 @@ void StorageWorker::fetchMessageImage(
             tr("Could not download message image");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -697,7 +698,7 @@ void StorageWorker::exportMessageImage(
             tr("Could not download original message image");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -861,7 +862,7 @@ void StorageWorker::fetchMessageThumbnail(
             tr("Could not download video thumbnail");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -1102,7 +1103,7 @@ void StorageWorker::fetchMessageVideo(
             tr("Could not download message video");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -1344,7 +1345,7 @@ void StorageWorker::sendRoomAttachment(
             tr("Could not upload attachment");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -1423,7 +1424,7 @@ void StorageWorker::sendRoomVoiceMessage(
     if (!eventId) {
         QString message = tr("Could not upload voice message");
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
         emit matrixAttachmentSent(requestKey, roomId, QString(), message);
@@ -1505,7 +1506,7 @@ void StorageWorker::fetchMessagePdf(
     if (result != 1) {
         QString message = tr("Could not download the PDF attachment");
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
         if (data)
