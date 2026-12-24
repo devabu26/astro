@@ -1,4 +1,5 @@
 #include "StorageWorker.h"
+#include "RustError.h"
 
 #include <QByteArray>
 #include <QFileInfo>
@@ -31,7 +32,7 @@ void StorageWorker::exportMatrixRoomKeys(
     QString message;
     if (result != 1) {
         message = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not export Matrix room keys");
     }
     if (error)
@@ -77,7 +78,7 @@ void StorageWorker::importMatrixRoomKeys(
     QString message;
     if (result != 1) {
         message = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not import Matrix room keys");
     }
     if (error)
