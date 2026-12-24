@@ -2,31 +2,32 @@
 
 Astro uses two translation systems:
 
-- **Qt Linguist (`.ts` / `.qm`)** for QML interface text.
+- **Qt Linguist (`.ts` / `.qm`)** for QML interface text and C++ backend messages.
 - **gettext (`.po` / `.mo`)** for desktop-entry metadata and existing gettext strings.
 
-The English UI text is the source language. New user-visible QML strings should be wrapped in `qsTr()` (or `qsTranslate()` when an explicit context is needed). Do not wrap protocol values, identifiers, filenames, user-generated content, debug output, or other data that must remain unchanged.
+The English UI text is the source language. New user-visible QML strings should be wrapped in `qsTr()` (or `qsTranslate()` when an explicit context is needed). New user-visible C++ strings in `QObject`-derived classes should use `tr()`. Do not translate protocol values, identifiers, filenames, user-generated content, debug output, or other data that must remain unchanged.
 
-## Extracting QML strings
+## Extracting QML and C++ strings
 
-Install the Qt 5 Linguist tools, then run:
-
-Run the Qt 5 Linguist extractor from the repository root:
+Install the Qt 5 Linguist tools, then run the Qt 5 Linguist extractor from the repository root:
 
 ```sh
-lupdate -recursive qml backend/QMLBackend/TranslationManager.cpp \
+lupdate -recursive qml \
+    backend/QMLBackend/*.cpp \
+    backend/StorageWorker/*.cpp \
+    backend/notifications/*.cpp \
     -locations relative -ts translations/qml_en.ts
 ```
 
-This direct command does not require a configured CMake build directory. If `lupdate` is unavailable, install Fedora's Qt 5 Linguist tools (for example, `sudo dnf install qt5-linguist`).
+On Fedora, the executable may be named `lupdate-qt5`; use that name if `lupdate` is not available. The Qt 5 Linguist tools can be installed with `sudo dnf install qt5-linguist`.
 
 Alternatively, after configuring a CMake build directory, run:
 
 ```sh
-cmake --build <build-directory> --target update-qml-translations
+cmake --build <build-directory> --target update-translations
 ```
 
-This updates `translations/qml_en.ts` with strings marked for translation. Review the catalogue before committing it. Keep source locations and translator comments where they help explain context.
+The existing `update-qml-translations` target remains available as an alias. Extraction updates `translations/qml_en.ts` with strings marked for translation. Review the catalogue before committing it. Keep source locations and translator comments where they help explain context.
 
 ## Adding a language
 
