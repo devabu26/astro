@@ -306,7 +306,7 @@ Item {
                     themeManager: root.themeManager
                     width: Math.max(units.gu(18), parent.width - units.gu(27))
                     anchors.verticalCenter: parent.verticalCenter
-                    placeholderText: "Search all settings…"
+                    placeholderText: qsTr("Search all settings…")
                     text: root.settingsSearchText
                     onTextChanged: {
                         root.settingsSearchText = text
@@ -359,7 +359,7 @@ Item {
                         Text {
 
                             font.family: root.themeFont
-                            text: "YOUR PREFERENCES"
+                            text: qsTr("YOUR PREFERENCES")
                             color: root.accentColor
                             font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
                             font.bold: true
@@ -546,7 +546,7 @@ Item {
                                             spacing: units.gu(0.3)
 
                                             Text {
-                                                text: "Language"
+                                                text: qsTr("Language")
                                                 color: root.primaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(root.bodyTextSize)
@@ -555,7 +555,7 @@ Item {
 
                                             Text {
                                                 width: parent.width
-                                                text: "Choose the language used by Astro, or follow your device language."
+                                                text: qsTr("Choose the language used by Astro, or follow your device language.")
                                                 color: root.secondaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(root.smallTextSize)
@@ -652,14 +652,14 @@ Item {
                                             width: parent.width
                                             spacing: units.gu(0.3)
                                             Text {
-                                                text: "Date format"
+                                                text: qsTr("Date format")
                                                 color: root.primaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(root.bodyTextSize)
                                                 font.bold: true
                                             }
                                             Text {
-                                                text: "Choose how dates appear in conversation timelines."
+                                                text: qsTr("Choose how dates appear in conversation timelines.")
                                                 color: root.secondaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(root.smallTextSize)
@@ -712,7 +712,7 @@ Item {
                                             visible: root.generalPreferences &&
                                                 root.generalPreferences.dateFormat === "custom"
                                             themeManager: root.themeManager
-                                            placeholderText: "Custom format, e.g. d MMM yyyy"
+                                            placeholderText: qsTr("Custom format, e.g. d MMM yyyy")
                                             text: root.generalPreferences
                                                 ? root.generalPreferences.customDateFormat : "d MMM yyyy"
                                             onTextChanged: if (root.generalPreferences)
@@ -723,7 +723,7 @@ Item {
                                             width: parent.width
                                             visible: root.generalPreferences &&
                                                 root.generalPreferences.dateFormat === "custom"
-                                            text: "Preview: " + Qt.formatDate(new Date(2026, 11, 22),
+                                            text: qsTr("Preview: ") + Qt.formatDate(new Date(2026, 11, 22),
                                                 root.generalPreferences
                                                     ? (root.generalPreferences.customDateFormat || "d MMM yyyy")
                                                     : "d MMM yyyy")
@@ -764,14 +764,14 @@ Item {
                                             width: parent.width
                                             spacing: units.gu(0.3)
                                             Text {
-                                                text: "Clock format"
+                                                text: qsTr("Clock format")
                                                 color: root.primaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(root.bodyTextSize)
                                                 font.bold: true
                                             }
                                             Text {
-                                                text: "Choose between a 12-hour or 24-hour clock."
+                                                text: qsTr("Choose between a 12-hour or 24-hour clock.")
                                                 color: root.secondaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(root.smallTextSize)
@@ -816,7 +816,7 @@ Item {
                                         }
 
                                         Text {
-                                            text: "Preview: " + (root.generalPreferences &&
+                                            text: qsTr("Preview: ") + (root.generalPreferences &&
                                                 root.generalPreferences.timeFormat === "12h"
                                                 ? Qt.formatTime(new Date(2026, 11, 22, 13, 5), "h:mm AP")
                                                 : Qt.formatTime(new Date(2026, 11, 22, 13, 5), "HH:mm"))
@@ -900,7 +900,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: "MESSAGING"
+                                    text: qsTr("MESSAGING")
                                     color: root.accentColor
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -911,20 +911,20 @@ Item {
                                     model: [
                                         {
                                             key: "sendReadReceiptsEnabled",
-                                            title: "Read receipts",
-                                            description: "Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference.",
+                                            title: qsTr("Read receipts"),
+                                            description: qsTr("Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference."),
                                             fallback: true
                                         },
                                         {
                                             key: "typingIndicatorsEnabled",
-                                            title: "Typing indicators",
-                                            description: "Send typing notifications while you write, and show typing activity from other room members.",
+                                            title: qsTr("Typing indicators"),
+                                            description: qsTr("Send typing notifications while you write, and show typing activity from other room members."),
                                             fallback: true
                                         },
                                         {
                                             key: "groupConsecutiveMessages",
-                                            title: "Group consecutive messages",
-                                            description: "Group consecutive messages from the same person to make conversations easier to scan.",
+                                            title: qsTr("Group consecutive messages"),
+                                            description: qsTr("Group consecutive messages from the same person to make conversations easier to scan."),
                                             fallback: true
                                         },
                                     ]
@@ -1021,7 +1021,7 @@ Item {
 
                                         Text {
                                             width: parent.width
-                                            text: "Message avatars"
+                                            text: qsTr("Message avatars")
                                             color: root.primaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.8 * root.bodyTextSize / 1.8)
@@ -1029,7 +1029,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
-                                            text: "Choose when sender profile pictures appear in the conversation."
+                                            text: qsTr("Choose when sender profile pictures appear in the conversation.")
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.5 * root.bodyTextSize / 1.8)
@@ -1165,7 +1165,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: "MICROPHONE"
+                                    text: qsTr("MICROPHONE")
                                     color: root.accentColor
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -1193,7 +1193,7 @@ Item {
                                         spacing: units.gu(1)
                                         Text {
                                             width: parent.width
-                                            text: "Microphone source"
+                                            text: qsTr("Microphone source")
                                             color: root.primaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
@@ -1215,7 +1215,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
-                                            text: "Default uses the microphone selected by Ubuntu Touch. A changed source is used the next time you join a call."
+                                            text: qsTr("Default uses the microphone selected by Ubuntu Touch. A changed source is used the next time you join a call.")
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.25 * root.bodyTextSize / 1.8)
@@ -1225,7 +1225,7 @@ Item {
                                             width: parent.width
                                             Text {
                                                 width: parent.width - units.gu(8)
-                                                text: "Outgoing microphone volume"
+                                                text: qsTr("Outgoing microphone volume")
                                                 color: root.primaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.7 * root.bodyTextSize / 1.8)
@@ -1261,7 +1261,7 @@ Item {
                                             width: parent.width
                                             Text {
                                                 width: parent.width / 2
-                                                text: "0 · Silent"
+                                                text: qsTr("0 · Silent")
                                                 color: root.secondaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.2 * root.bodyTextSize / 1.8)
@@ -1269,7 +1269,7 @@ Item {
                                             Text {
                                                 width: parent.width / 2
                                                 horizontalAlignment: Text.AlignRight
-                                                text: "1.5 · Boost"
+                                                text: qsTr("1.5 · Boost")
                                                 color: root.secondaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.2 * root.bodyTextSize / 1.8)
@@ -1277,7 +1277,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
-                                            text: "1.00× is the normal microphone level. Boost can make your voice louder, but may also increase background noise or cause clipping."
+                                            text: qsTr("1.00× is the normal microphone level. Boost can make your voice louder, but may also increase background noise or cause clipping.")
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.3 * root.bodyTextSize / 1.8)
@@ -1396,8 +1396,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "general.language"
-                            title: "Language"
-                            description: "Choose the language used by Astro."
+                            title: qsTr("Language")
+                            description: qsTr("Choose the language used by Astro.")
                             keywords: "language locale translation localization"
                             category: "General"
                             pageKey: "General"
@@ -1406,8 +1406,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "general.dateFormat"
-                            title: "Date format"
-                            description: "Choose a preset or enter a custom date format for conversation timelines."
+                            title: qsTr("Date format")
+                            description: qsTr("Choose a preset or enter a custom date format for conversation timelines.")
                             keywords: "date format custom dd mm yyyy locale"
                             category: "General"
                             pageKey: "General"
@@ -1416,8 +1416,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "general.clockFormat"
-                            title: "Clock format"
-                            description: "Choose a 12-hour or 24-hour clock for message timestamps."
+                            title: qsTr("Clock format")
+                            description: qsTr("Choose a 12-hour or 24-hour clock for message timestamps.")
                             keywords: "time clock 12 hour 24 hour am pm"
                             category: "General"
                             pageKey: "General"
@@ -1433,8 +1433,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "account.displayName"
-                            title: "Display name"
-                            description: "Change the Matrix display name shown to other people."
+                            title: qsTr("Display name")
+                            description: qsTr("Change the Matrix display name shown to other people.")
                             keywords: "profile name identity matrix"
                             category: "Account"
                             pageKey: "Account"
@@ -1443,8 +1443,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "account.profilePicture"
-                            title: "Profile picture"
-                            description: "Change the profile picture associated with your Matrix account."
+                            title: qsTr("Profile picture")
+                            description: qsTr("Change the profile picture associated with your Matrix account.")
                             keywords: "avatar photo image upload"
                             category: "Account"
                             pageKey: "Account"
@@ -1453,8 +1453,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "account.logout"
-                            title: "Log out of Matrix"
-                            description: "Sign out of the active Matrix account."
+                            title: qsTr("Log out of Matrix")
+                            description: qsTr("Sign out of the active Matrix account.")
                             keywords: "sign out session logout"
                             category: "Account"
                             pageKey: "Account"
@@ -1470,8 +1470,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.theme"
-                            title: "Theme"
-                            description: "Choose the visual theme used throughout Astro."
+                            title: qsTr("Theme")
+                            description: qsTr("Choose the visual theme used throughout Astro.")
                             keywords: "colour color palette dark light theme"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1480,8 +1480,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.loginAnimations"
-                            title: "Login-page animations"
-                            description: "Show decorative theme animations on the storage and Matrix login screens."
+                            title: qsTr("Login-page animations")
+                            description: qsTr("Show decorative theme animations on the storage and Matrix login screens.")
                             keywords: "motion animation login background"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1490,8 +1490,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.sideDecorations"
-                            title: "Side decorations"
-                            description: "Configure decorative side banners, their design and visibility."
+                            title: qsTr("Side decorations")
+                            description: qsTr("Configure decorative side banners, their design and visibility.")
                             keywords: "decoration banner side display design"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1500,8 +1500,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.patternDensity"
-                            title: "Pattern density"
-                            description: "Adjust the density of decorative patterns."
+                            title: qsTr("Pattern density")
+                            description: qsTr("Adjust the density of decorative patterns.")
                             keywords: "pattern density decoration"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1510,8 +1510,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationWidth"
-                            title: "Decoration width"
-                            description: "Adjust the width of side decorations."
+                            title: qsTr("Decoration width")
+                            description: qsTr("Adjust the width of side decorations.")
                             keywords: "width banner decoration"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1520,8 +1520,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationOpacity"
-                            title: "Decoration opacity"
-                            description: "Adjust the opacity of side decorations."
+                            title: qsTr("Decoration opacity")
+                            description: qsTr("Adjust the opacity of side decorations.")
                             keywords: "opacity transparency banner"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1530,8 +1530,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationDisplay"
-                            title: "Decoration display"
-                            description: "Choose where side decorations are shown."
+                            title: qsTr("Decoration display")
+                            description: qsTr("Choose where side decorations are shown.")
                             keywords: "side banner display theme default all rooms login off"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1540,8 +1540,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationDesign"
-                            title: "Decoration design"
-                            description: "Choose the visual style used for side decorations."
+                            title: qsTr("Decoration design")
+                            description: qsTr("Choose the visual style used for side decorations.")
                             keywords: "side banner design style botanical gothic deco circuit stripes"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1557,8 +1557,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.push"
-                            title: "Push notifications"
-                            description: "Allow the Matrix server to send notifications through the Ubuntu push service."
+                            title: qsTr("Push notifications")
+                            description: qsTr("Allow the Matrix server to send notifications through the Ubuntu push service.")
                             keywords: "push background closed alerts"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1567,8 +1567,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.banners"
-                            title: "Banner notifications"
-                            description: "Show notification banners inside Astro while you are using the app."
+                            title: qsTr("Banner notifications")
+                            description: qsTr("Show notification banners inside Astro while you are using the app.")
                             keywords: "banner in-app alerts"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1577,8 +1577,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.callerName"
-                            title: "Show caller name"
-                            description: "Include the verified caller's Matrix display name in incoming-call push notifications."
+                            title: qsTr("Show caller name")
+                            description: qsTr("Include the verified caller's Matrix display name in incoming-call push notifications.")
                             keywords: "caller name incoming call privacy"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1587,8 +1587,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.privacy"
-                            title: "Notification privacy"
-                            description: "Choose how much information Astro includes in message notifications and previews."
+                            title: qsTr("Notification privacy")
+                            description: qsTr("Choose how much information Astro includes in message notifications and previews.")
                             keywords: "privacy message preview lock screen"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1604,8 +1604,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.backgroundActivity"
-                            title: "Allow Astro to run in the background"
-                            description: "Allow background activity so Astro can receive notifications and maintain services."
+                            title: qsTr("Allow Astro to run in the background")
+                            description: qsTr("Allow background activity so Astro can receive notifications and maintain services.")
                             keywords: "background battery activity"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1614,8 +1614,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.encryptedStorage"
-                            title: "Encrypted Astro storage"
-                            description: "Lock your local storage to secure your Astro data."
+                            title: qsTr("Encrypted Astro storage")
+                            description: qsTr("Lock your local storage to secure your Astro data.")
                             keywords: "encrypted vault storage local data"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1624,8 +1624,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.requirePassword"
-                            title: "Require password at startup"
-                            description: "Require your storage password when Astro starts."
+                            title: qsTr("Require password at startup")
+                            description: qsTr("Require your storage password when Astro starts.")
                             keywords: "password startup unlock authentication"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1634,8 +1634,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.lock"
-                            title: "Lock Astro"
-                            description: "Lock the local Astro storage now."
+                            title: qsTr("Lock Astro")
+                            description: qsTr("Lock the local Astro storage now.")
                             keywords: "lock vault secure"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1644,8 +1644,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.roomKeyTransfer"
-                            title: "Room encryption keys"
-                            description: "Import or export password-protected Matrix room keys."
+                            title: qsTr("Room encryption keys")
+                            description: qsTr("Import or export password-protected Matrix room keys.")
                             keywords: "room keys encryption import export backup"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1654,8 +1654,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.verifiedOnly"
-                            title: "Only send to verified users"
-                            description: "In encrypted rooms, share decryption keys only with devices trusted through verification."
+                            title: qsTr("Only send to verified users")
+                            description: qsTr("In encrypted rooms, share decryption keys only with devices trusted through verification.")
                             keywords: "verified trusted cross-signed devices encryption"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1664,8 +1664,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.unverifiedCalls"
-                            title: "Allow calls with unverified devices"
-                            description: "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner."
+                            title: qsTr("Allow calls with unverified devices")
+                            description: qsTr("Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner.")
                             keywords: "unverified devices calls media keys trust"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1674,8 +1674,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.registeredDevices"
-                            title: "Registered devices"
-                            description: "Review and manage devices registered to your Matrix account."
+                            title: qsTr("Registered devices")
+                            description: qsTr("Review and manage devices registered to your Matrix account.")
                             keywords: "sessions devices rename revoke sign out"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1684,8 +1684,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.deleteAll"
-                            title: "Delete Everything"
-                            description: "Permanently delete encrypted Astro storage, your Matrix session and local Matrix data."
+                            title: qsTr("Delete Everything")
+                            description: qsTr("Permanently delete encrypted Astro storage, your Matrix session and local Matrix data.")
                             keywords: "delete erase remove reset wipe"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1701,8 +1701,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.messageAvatars"
-                            title: "Message avatars"
-                            description: "Show avatars alongside messages in chats."
+                            title: qsTr("Message avatars")
+                            description: qsTr("Show avatars alongside messages in chats.")
                             keywords: "avatar sender profile image messages"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1711,8 +1711,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.readReceipts"
-                            title: "Read receipts"
-                            description: "Let other people know when you have read their messages."
+                            title: qsTr("Read receipts")
+                            description: qsTr("Let other people know when you have read their messages.")
                             keywords: "read receipts seen message"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1721,8 +1721,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.typingIndicators"
-                            title: "Typing indicators"
-                            description: "Send typing notifications and show typing activity from other room members."
+                            title: qsTr("Typing indicators")
+                            description: qsTr("Send typing notifications and show typing activity from other room members.")
                             keywords: "typing notifications activity"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1731,8 +1731,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.groupMessages"
-                            title: "Group consecutive messages"
-                            description: "Group consecutive messages from the same person."
+                            title: qsTr("Group consecutive messages")
+                            description: qsTr("Group consecutive messages from the same person.")
                             keywords: "message grouping conversation layout"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1748,8 +1748,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.microphone"
-                            title: "Microphone source and volume"
-                            description: "Choose the microphone input and adjust outgoing microphone level."
+                            title: qsTr("Microphone source and volume")
+                            description: qsTr("Choose the microphone input and adjust outgoing microphone level.")
                             keywords: "input device source gain volume sensitivity boost"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1758,8 +1758,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.echoCancellationEnabled"
-                            title: "Echo cancellation"
-                            description: "Reduces the sound of other participants coming back through your microphone."
+                            title: qsTr("Echo cancellation")
+                            description: qsTr("Reduces the sound of other participants coming back through your microphone.")
                             keywords: "audio call microphone processing enhancement echo"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1768,8 +1768,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.noiseSuppressionEnabled"
-                            title: "Noise suppression"
-                            description: "Reduces background noise such as fans, traffic and room noise."
+                            title: qsTr("Noise suppression")
+                            description: qsTr("Reduces background noise such as fans, traffic and room noise.")
                             keywords: "audio call microphone processing enhancement noise"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1778,8 +1778,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.highPassFilterEnabled"
-                            title: "High-pass filter"
-                            description: "Reduces low-frequency rumble, handling noise and microphone vibration."
+                            title: qsTr("High-pass filter")
+                            description: qsTr("Reduces low-frequency rumble, handling noise and microphone vibration.")
                             keywords: "audio call microphone processing enhancement filter"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1788,8 +1788,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.automaticMicrophoneGainEnabled"
-                            title: "Automatic microphone gain"
-                            description: "Automatically adjusts microphone sensitivity as your speaking volume changes."
+                            title: qsTr("Automatic microphone gain")
+                            description: qsTr("Automatically adjusts microphone sensitivity as your speaking volume changes.")
                             keywords: "audio call microphone processing enhancement volume gain"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1805,8 +1805,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.linkPreviews"
-                            title: "Show link previews"
-                            description: "Automatically show webpage titles, descriptions and images for links shared in chats."
+                            title: qsTr("Show link previews")
+                            description: qsTr("Automatically show webpage titles, descriptions and images for links shared in chats.")
                             keywords: "webpage preview URL images description"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1815,8 +1815,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.gifSupport"
-                            title: "Enable GIF support"
-                            description: "Show the GIF finder in chats and allow searching and sending animated GIFs."
+                            title: qsTr("Enable GIF support")
+                            description: qsTr("Show the GIF finder in chats and allow searching and sending animated GIFs.")
                             keywords: "animated images gif search send"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1825,8 +1825,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.gifOptions"
-                            title: "GIF options"
-                            description: "Configure GIF search behaviour and related options."
+                            title: qsTr("GIF options")
+                            description: qsTr("Configure GIF search behaviour and related options.")
                             keywords: "gif preferences options"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1835,8 +1835,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.gifSources"
-                            title: "GIF sources"
-                            description: "Choose which services appear in combined GIF searches."
+                            title: qsTr("GIF sources")
+                            description: qsTr("Choose which services appear in combined GIF searches.")
                             keywords: "providers services sources search"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1845,8 +1845,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.mastodonInstances"
-                            title: "Additional Fediverse instances"
-                            description: "Search public GIF hashtags on extra Mastodon-compatible servers."
+                            title: qsTr("Additional Fediverse instances")
+                            description: qsTr("Search public GIF hashtags on extra Mastodon-compatible servers.")
                             keywords: "fediverse mastodon instances servers domains"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1855,8 +1855,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.threadiverseInstances"
-                            title: "Additional Lemmy and PieFed instances"
-                            description: "Add public instances to include them in GIF searches and Popular GIFs."
+                            title: qsTr("Additional Lemmy and PieFed instances")
+                            description: qsTr("Add public instances to include them in GIF searches and Popular GIFs.")
                             keywords: "lemmy piefed threadiverse instances"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1865,8 +1865,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.communities"
-                            title: "Fediverse communities"
-                            description: "Choose communities used for GIF discovery."
+                            title: qsTr("Fediverse communities")
+                            description: qsTr("Choose communities used for GIF discovery.")
                             keywords: "fediverse communities hashtags"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
