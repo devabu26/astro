@@ -202,7 +202,7 @@ Item {
                         width: parent.width - units.gu(8)
                         spacing: units.gu(0.2)
                         Text {
-                            text: "PARENT SPACE"
+                            text: qsTr("PARENT SPACE")
                             color: root.secondaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(1.2 * root.textScale)
@@ -280,7 +280,7 @@ Item {
                     spacing: units.gu(0.75)
 
                     Text {
-                        text: "ROOM ID"
+                        text: qsTr("ROOM ID")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.35 * root.textScale)
@@ -312,7 +312,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: "Unique Matrix identifier for this room. Long-press or select the text to copy it."
+                        text: qsTr("Unique Matrix identifier for this room. Long-press or select the text to copy it.")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.35 * root.textScale)
@@ -342,7 +342,7 @@ Item {
                         anchors.rightMargin: units.gu(2)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Child rooms"
+                            text: qsTr("Child rooms")
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
@@ -380,7 +380,7 @@ Item {
                         spacing: units.gu(1.5)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "Members"
+                            text: qsTr("Members")
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
@@ -410,7 +410,7 @@ Item {
                     width: parent.width
                     topPadding: units.gu(3)
                     horizontalAlignment: Text.AlignHCenter
-                    text: "No child rooms found"
+                    text: qsTr("No child rooms found")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2 * root.textScale)
@@ -493,7 +493,7 @@ Item {
                     width: parent.width
                     topPadding: units.gu(3)
                     horizontalAlignment: Text.AlignHCenter
-                    text: "Loading members…"
+                    text: qsTr("Loading members…")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2 * root.textScale)
@@ -516,7 +516,7 @@ Item {
                     width: parent.width
                     topPadding: units.gu(3)
                     horizontalAlignment: Text.AlignHCenter
-                    text: "No joined members found"
+                    text: qsTr("No joined members found")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2 * root.textScale)
