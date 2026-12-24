@@ -1472,7 +1472,7 @@ MainView {
                     spacing: units.gu(0.1)
                     Text {
                         width: parent.width
-                        text: qsTr("Call in progress")
+                        text: qsTranslate("Main", "Call in progress")
                         color: astroThemeManager.values["text.primary"] || "white"
                         font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
                         font.pixelSize: units.gu(1.35)
@@ -1499,7 +1499,7 @@ MainView {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Return  ›")
+                    text: qsTranslate("Main", "Return  ›")
                     color: astroThemeManager.values["text.primary"] || "white"
                     font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
                     font.pixelSize: units.gu(1.25)
@@ -1698,12 +1698,12 @@ MainView {
                 id: promptContent
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: units.gu(2); spacing: units.gu(1.5)
-                Text { width: parent.width; text: qsTr("Merry Christmas!"); color: astroThemeManager.values["text.primary"] || "#F7F1E5"; font.family: "Mountains of Christmas"; font.bold: true; font.pixelSize: units.gu(3.2); horizontalAlignment: Text.AlignHCenter }
-                Text { width: parent.width; text: qsTr("It’s the festive season. Would you like to switch Astro to its Christmas theme?"); color: astroThemeManager.values["text.secondary"] || "#C4C9B9"; font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"; font.pixelSize: units.gu(1.7); wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
+                Text { width: parent.width; text: qsTranslate("Main", "Merry Christmas!"); color: astroThemeManager.values["text.primary"] || "#F7F1E5"; font.family: "Mountains of Christmas"; font.bold: true; font.pixelSize: units.gu(3.2); horizontalAlignment: Text.AlignHCenter }
+                Text { width: parent.width; text: qsTranslate("Main", "It’s the festive season. Would you like to switch Astro to its Christmas theme?"); color: astroThemeManager.values["text.secondary"] || "#C4C9B9"; font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"; font.pixelSize: units.gu(1.7); wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
                 Row {
                     width: parent.width; spacing: units.gu(1)
-                    Button { width: (parent.width-units.gu(1))/2; text: qsTr("Not now"); color: astroThemeManager.values["settings.button_cancel"] || "#344B3B"; onClicked: christmasThemePrompt.visible = false }
-                    Button { width: (parent.width-units.gu(1))/2; text: qsTr("Enable theme"); color: astroThemeManager.values["settings.button_primary"] || "#A64D50"; onClicked: { if (astroThemeManager.selectTheme("christmas")) christmasThemePrompt.visible = false; else console.warn("ASTRO_THEME:", astroThemeManager.lastError()) } }
+                    Button { width: (parent.width-units.gu(1))/2; text: qsTranslate("Main", "Not now"); color: astroThemeManager.values["settings.button_cancel"] || "#344B3B"; onClicked: christmasThemePrompt.visible = false }
+                    Button { width: (parent.width-units.gu(1))/2; text: qsTranslate("Main", "Enable theme"); color: astroThemeManager.values["settings.button_primary"] || "#A64D50"; onClicked: { if (astroThemeManager.selectTheme("christmas")) christmasThemePrompt.visible = false; else console.warn("ASTRO_THEME:", astroThemeManager.lastError()) } }
                 }
             }
         }
