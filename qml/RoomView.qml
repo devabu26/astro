@@ -14,6 +14,7 @@ Item {
         id: timelineScroll
     }
     signal userProfileRequested(string userId, string displayName, string avatarUrl)
+    signal externalLinkRequested(string url)
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
     property bool attachmentBatchActive: false
@@ -4521,6 +4522,7 @@ Item {
                                                     downloadItem
                                                 )
                                             }
+                                            onExternalLinkRequested: root.externalLinkRequested(url)
                                             onImageClicked: {
                                                 messageComposer.dismissKeyboard()
                                                  roomMedia.openImageViewer(
