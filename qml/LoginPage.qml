@@ -31,14 +31,14 @@ Item {
 
         if (!root.existingStorage &&
             passphrase !== confirmPassphrase.text) {
-            root.storageResult = "The passphrases do not match."
+            root.storageResult = qsTranslate("LoginPage", "The passphrases do not match.")
             return
         }
 
         unlockPassphrase.text = ""
         confirmPassphrase.text = ""
 
-        root.storageResult = "Opening encrypted storage..."
+        root.storageResult = qsTranslate("LoginPage", "Opening encrypted storage...")
 
         backend.openStorage(passphrase)
         passphrase = ""
@@ -87,7 +87,7 @@ Item {
         var homeserver = homeserverField.text.trim()
         if (!root.isAllowedHomeserverUrl(homeserver)) {
             root.storageResult =
-                "Astro requires HTTPS for homeserver connections. " +
+                qsTranslate("LoginPage", "Astro requires HTTPS for homeserver connections. ") +
                 "Use an https:// address. HTTP is allowed only for localhost development servers."
             return
         }
@@ -96,7 +96,7 @@ Item {
         var password = matrixPassword.text
 
         matrixPassword.text = ""
-        root.storageResult = "Signing in to Matrix..."
+        root.storageResult = qsTranslate("LoginPage", "Signing in to Matrix...")
 
         backend.loginMatrix(
             homeserver,
@@ -114,7 +114,7 @@ Item {
 
         root.showDeleteConfirmation = false
         root.deletingData = true
-        root.storageResult = "Deleting Astro local data..."
+        root.storageResult = qsTranslate("LoginPage", "Deleting Astro local data...")
 
         root.backend.deleteAllData()
     }
@@ -134,7 +134,7 @@ Item {
             matrixPassword.text = ""
 
             root.storageResult =
-                "All local data deleted. Create new encrypted storage to continue."
+                qsTranslate("LoginPage", "All local data deleted. Create new encrypted storage to continue.")
 
             console.log("ASTRO: All local data deleted.")
         }
@@ -161,17 +161,17 @@ Item {
 
             if (!storageWasUnlocked) {
                 root.storageResult =
-                    "Local data deleted. Encrypted storage was locked, " +
+                    qsTranslate("LoginPage", "Local data deleted. Encrypted storage was locked, ") +
                     "so Astro could not verify or log out the saved Matrix session. " +
                     "Revoke this device from another Matrix session if necessary."
 
             } else if (logoutAttempted && logoutSucceeded) {
                 root.storageResult =
-                    "All local data deleted. This Astro device was also logged out of Matrix."
+                    qsTranslate("LoginPage", "All local data deleted. This Astro device was also logged out of Matrix.")
 
             } else if (logoutAttempted) {
                 root.storageResult =
-                    "All local data deleted, but Matrix logout could not be confirmed. " +
+                    qsTranslate("LoginPage", "All local data deleted, but Matrix logout could not be confirmed. ") +
                     "You may need to revoke this device from another Matrix session."
 
                 if (logoutError.length > 0)
@@ -179,7 +179,7 @@ Item {
 
             } else {
                 root.storageResult =
-                    "All local data deleted. No active Matrix session was found."
+                    qsTranslate("LoginPage", "All local data deleted. No active Matrix session was found.")
             }
 
             console.log("ASTRO: Local data deletion finished.")
@@ -197,14 +197,14 @@ Item {
                     lowerStatus.indexOf("could not decrypt") !== -1) {
 
                     root.storageResult =
-                        "Unable to unlock Astro. Your storage passphrase may be incorrect. Please try again."
+                        qsTranslate("LoginPage", "Unable to unlock Astro. Your storage passphrase may be incorrect. Please try again.")
 
                 } else if (lowerStatus.indexOf("could not open") !== -1 ||
                         lowerStatus.indexOf("storage") !== -1 &&
                         lowerStatus.indexOf("failed") !== -1) {
 
                     root.storageResult =
-                        "Unable to open encrypted storage. Please check your passphrase and try again."
+                        qsTranslate("LoginPage", "Unable to open encrypted storage. Please check your passphrase and try again.")
 
                 } else {
                     root.storageResult = status
@@ -317,8 +317,8 @@ Item {
                     font.family: root.themeHeadingFontFamily
                     width: parent.width
                     text: root.existingStorage
-                          ? "Welcome back"
-                          : "Welcome to Astro"
+                          ? qsTranslate("LoginPage", "Welcome back")
+                          : qsTranslate("LoginPage", "Welcome to Astro")
 
                     color: root.themeManager ? root.themeManager.values["login.welcome_text"] : "white"
                     font.pixelSize: units.gu(3 * root.themeTextScale)
@@ -333,8 +333,8 @@ Item {
                     anchors.horizontalCenter: parent.horizontalCenter
 
                     text: root.existingStorage
-                          ? "Unlock your encrypted Astro storage to continue."
-                          : "Create encrypted storage to protect your Matrix account data."
+                          ? qsTranslate("LoginPage", "Unlock your encrypted Astro storage to continue.")
+                          : qsTranslate("LoginPage", "Create encrypted storage to protect your Matrix account data.")
 
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#9aabba"
                     font.pixelSize: units.gu(1.8 * root.themeTextScale)
@@ -359,7 +359,7 @@ Item {
                     Text {
 
                         font.family: root.themeFontFamily
-                        text: "STORAGE PASSPHRASE"
+                        text: qsTranslate("LoginPage", "STORAGE PASSPHRASE")
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -370,7 +370,7 @@ Item {
                         id: unlockPassphrase
 
                         width: parent.width
-                        placeholderText: "Enter passphrase"
+                        placeholderText: qsTranslate("LoginPage", "Enter passphrase")
                         echoMode: TextInput.Password
 
                         onAccepted: {
@@ -387,7 +387,7 @@ Item {
                         font.family: root.themeFontFamily
                         visible: !root.existingStorage
 
-                        text: "CONFIRM PASSPHRASE"
+                        text: qsTranslate("LoginPage", "CONFIRM PASSPHRASE")
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -399,7 +399,7 @@ Item {
 
                         width: parent.width
                         visible: !root.existingStorage
-                        placeholderText: "Confirm passphrase"
+                        placeholderText: qsTranslate("LoginPage", "Confirm passphrase")
                         echoMode: TextInput.Password
 
                         onAccepted: root.openAstroStorage()
@@ -409,8 +409,8 @@ Item {
                         width: parent.width
 
                         text: root.existingStorage
-                              ? "Unlock Astro"
-                              : "Create Encrypted Storage"
+                              ? qsTranslate("LoginPage", "Unlock Astro")
+                              : qsTranslate("LoginPage", "Create Encrypted Storage")
 
                         enabled: !root.deletingData &&
                                  unlockPassphrase.text.length > 0 &&
@@ -446,7 +446,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
-                            text: "Clear local data"
+                            text: qsTranslate("LoginPage", "Clear local data")
                             color: (root.themeManager ? root.themeManager.values["login.error_muted"] : "#E57373")
                             font.pixelSize: units.gu(1.7 * root.themeTextScale)
                         }
@@ -492,7 +492,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 width: parent.width
-                text: "Connect to Matrix"
+                text: qsTranslate("LoginPage", "Connect to Matrix")
                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                 font.pixelSize: units.gu(3 * root.themeTextScale)
                 font.bold: true
@@ -503,7 +503,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 width: parent.width
-                text: "Sign in with your Matrix account."
+                text: qsTranslate("LoginPage", "Sign in with your Matrix account.")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#9aabba"
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
@@ -512,7 +512,7 @@ Item {
             Text {
 
                 font.family: root.themeFontFamily
-                text: "HOMESERVER"
+                text: qsTranslate("LoginPage", "HOMESERVER")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -524,7 +524,7 @@ Item {
 
                 width: parent.width
                 text: "https://matrix.org"
-                placeholderText: "https://matrix.org"
+                placeholderText: qsTranslate("LoginPage", "https://matrix.org")
 
                 onAccepted: matrixUsername.forceActiveFocus()
             }
@@ -532,7 +532,7 @@ Item {
             Text {
 
                 font.family: root.themeFontFamily
-                text: "USERNAME"
+                text: qsTranslate("LoginPage", "USERNAME")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -543,7 +543,7 @@ Item {
                 id: matrixUsername
 
                 width: parent.width
-                placeholderText: "Matrix username"
+                placeholderText: qsTranslate("LoginPage", "Matrix username")
 
                 onAccepted: matrixPassword.forceActiveFocus()
             }
@@ -551,7 +551,7 @@ Item {
             Text {
 
                 font.family: root.themeFontFamily
-                text: "PASSWORD"
+                text: qsTranslate("LoginPage", "PASSWORD")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -562,7 +562,7 @@ Item {
                 id: matrixPassword
 
                 width: parent.width
-                placeholderText: "Matrix password"
+                placeholderText: qsTranslate("LoginPage", "Matrix password")
                 echoMode: TextInput.Password
 
                 onAccepted: root.signInToMatrix()
@@ -570,7 +570,7 @@ Item {
 
             Button {
                 width: parent.width
-                text: "Sign in"
+                text: qsTranslate("LoginPage", "Sign in")
 
                 enabled: !root.deletingData &&
                          homeserverField.text.trim().length > 0 &&
@@ -605,7 +605,7 @@ Item {
                     font.family: root.themeFontFamily
                     anchors.centerIn: parent
 
-                    text: "Clear local data"
+                    text: qsTranslate("LoginPage", "Clear local data")
                     color: (root.themeManager ? root.themeManager.values["login.error_muted"] : "#E57373")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
                 }
@@ -662,7 +662,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
 
-                    text: "Delete all Astro data?"
+                    text: qsTranslate("LoginPage", "Delete all Astro data?")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.pixelSize: units.gu(2.5 * root.themeTextScale)
                     font.bold: true
@@ -676,7 +676,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
 
-                    text: "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone."
+                    text: qsTranslate("LoginPage", "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone.")
 
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.info"] : "#C4CED6")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -692,7 +692,7 @@ Item {
 
                 Button {
                     width: parent.width
-                    text: "Cancel"
+                    text: qsTranslate("LoginPage", "Cancel")
 
                     enabled: !root.deletingData
 
@@ -704,8 +704,8 @@ Item {
                 Button {
                     width: parent.width
                     text: root.deletingData
-                          ? "Deleting..."
-                          : "Delete Everything"
+                          ? qsTranslate("LoginPage", "Deleting...")
+                          : qsTranslate("LoginPage", "Delete Everything")
 
                     color: LomiriColors.red
                     enabled: !root.deletingData

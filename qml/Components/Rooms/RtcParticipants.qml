@@ -227,7 +227,7 @@ Item {
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.verticalCenter: parent.verticalCenter
                     leftPadding: units.gu(1)
-                    text: "People in this call"
+                    text: qsTranslate("RtcParticipants", "People in this call")
                     color: root.themeManager ? root.themeManager.values["call.participant_text"] : "#FFFFFF"
                     font.bold: true
                     font.pixelSize: units.gu(1.5)

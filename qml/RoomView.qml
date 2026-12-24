@@ -9,6 +9,12 @@ import "BuildInfo.js" as BuildInfo
 
 Item {
     id: root
+
+    TimelineScrollController {
+        id: timelineScroll
+    }
+    signal userProfileRequested(string userId, string displayName, string avatarUrl)
+    signal externalLinkRequested(string url)
     readonly property bool applicationActive:
         Qt.application.state === Qt.ApplicationActive
     property bool attachmentBatchActive: false
@@ -20,7 +26,6 @@ Item {
     property bool deleteRequestInFlight: false
     readonly property bool desktopBuild:
         BuildInfo.isDesktop
-    property bool followLatestMessages: true
     property bool fullscreenControlsVisible: true
     readonly property bool fullscreenVideoActive:
         fullscreenVideoOutput !== null
@@ -28,14 +33,15 @@ Item {
         !root.mediaPreferences || root.mediaPreferences.gifSupportEnabled !== false
     property bool hasMoreHistory: true
     readonly property bool imageViewerOpen: roomMedia.imageViewerOpen
-    property bool isAtBottom: true
+    readonly property bool modalMediaViewerOpen:
+        roomMedia.imageViewerOpen || roomMedia.pdfViewerOpen ||
+        root.fullscreenVideoActive
     property bool isEncrypted: false
     property bool isLoadingInitial: roomId !== ""
     property bool isLoadingOlder: false
     property bool leaveConfirmationVisible: false
     property bool leavingRoom: false
     property bool olderPaginationConsumedThisGesture: false
-    property bool pendingInitialScroll: false
     property bool reactionPickerVisible: false
     property bool readReceiptSent: false
     property bool roomMenuVisible: false
@@ -44,27 +50,27 @@ Item {
     property bool roomSearchSessionActive: false
     property bool roomSearchVisible: false
     property bool sendReadReceiptsEnabled: true
-    property bool timelineAnchorRestorePending: false
-    property bool userScrolledTowardHistory: false
     property bool wideLayout: false
+    property bool pendingGifAllowNsfw: false
+
+    property int pendingOlderAnchorScrollSerial: -1
     property int attachmentCompletedCount: 0
     property int attachmentPendingCount: 0
     property int attachmentRequestSerial: 0
     property int attachmentSuccessfulCount: 0
-    property int pendingInitialScrollSerial: 0
     property int receiptPresentationRevision: 0
     property int roomSearchCurrentIndex: -1
     property int roomSearchPendingRowIndex: 0
     property int roomSearchResultCount: 0
     property int targetPaginationStartCount: -1
     property int targetRequestSerial: 0
-    property int timelineAnchorRestoreSerial: 0
-    property int userScrollSerial: 0
-    property real previousMessageContentHeight: 0
-    property real previousObservedContentY: 0
+
+    property real pendingOlderAnchorOffset: 0
     property real reactionPickerX: 0
     property real reactionPickerY: 0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
+    property string pendingOlderAnchorEventId: ""
     property string activeVideoKey: ""
     property string attachmentBatchRoomId: ""
     property string attachmentCaption: ""
@@ -79,6 +85,9 @@ Item {
     property string pendingDeleteRoomId: ""
     property string pendingGifAttribution: ""
     property string pendingGifDownloadKey: ""
+    property string pendingGifClassificationKey: ""
+    property string pendingGifLocalUrl: ""
+    property string pendingGifMediaKind: "gif"
     property string pendingGifRoomId: ""
     property string pendingGifTitle: ""
     property string pendingSharedVideoKey: ""
@@ -99,9 +108,12 @@ Item {
     property string timelineLoadError: ""
     property string timelineRoomId: ""
     property string typingRoomId: ""
+    property string voiceRecordingRoomId: ""
+
     property var activeAttachmentTransfer: null
     property var backend
     property var chatPreferences
+    property var generalPreferences
     property var mediaPreferences
     property var activeMessageBubble: null
     property var activeVideoOutputHost: null
@@ -142,10 +154,13 @@ Item {
         if (!root.applicationActive) {
             console.info("[AstroBackground] Suspending room video playback")
             root.stopSharedVideo()
+            if (root.voiceRecordingRoomId !== "")
+                root.discardVoiceRecording()
         }
     }
 
     Component.onCompleted: {
+        timelineScroll.bottomScrollTimer = bottomScrollSettleTimer
         root.refreshReadReceiptPreference()
         root.updateRoomTypingSubscription()
         root.requestRtcParticipantAvatars()
@@ -188,7 +203,7 @@ Item {
             id = id.substring(0, colon)
         if (id.length > 0)
             return id.charAt(0).toUpperCase() + id.substring(1)
-        return "Someone"
+        return qsTranslate("RoomView", "Someone")
     }
 
     function typingIndicatorText() {
@@ -196,11 +211,10 @@ Item {
         if (count === 0)
             return ""
         if (count === 1)
-            return root.typingDisplayName(root.typingUserIds[0]) + " is typing…"
+            return qsTranslate("RoomView", "%1 is typing…").arg(root.typingDisplayName(root.typingUserIds[0]))
         if (count === 2)
-            return root.typingDisplayName(root.typingUserIds[0]) + " and " +
-                   root.typingDisplayName(root.typingUserIds[1]) + " are typing…"
-        return "Several people are typing…"
+            return qsTranslate("RoomView", "%1 and %2 are typing…").arg(root.typingDisplayName(root.typingUserIds[0])).arg(root.typingDisplayName(root.typingUserIds[1]))
+        return qsTranslate("RoomView", "Several people are typing…")
     }
 
     // The participant/presence panel is transient UI. Never carry an
@@ -228,7 +242,7 @@ Item {
         messageComposer.dismissKeyboard()
     }
 
-    function selectOpenGif(url, title, attribution, mediaKind) {
+    function selectOpenGif(url, title, attribution, mediaKind, allowNsfw) {
         root.composerGifPickerVisible = false
         if (!root.backend || root.roomId === "" || root.attachmentBatchActive)
             return
@@ -236,10 +250,21 @@ Item {
         root.pendingGifDownloadKey = "astro-gif-" + Date.now().toString() + "-" + root.attachmentRequestSerial.toString()
         root.pendingGifRoomId = root.roomId
         root.pendingGifTitle = title || "animated.gif"
+        root.pendingGifMediaKind = mediaKind || "gif"
         root.pendingGifAttribution = attribution || ""
+        root.pendingGifAllowNsfw = allowNsfw === true
         messageComposer.attachmentBusy = true
         messageComposer.statusText = mediaKind === "video" ? "Downloading animated video…" : "Downloading GIF…"
         root.backend.downloadGif(root.pendingGifDownloadKey, url, root.pendingGifTitle)
+    }
+
+    function uploadPendingGif(fileUrl) {
+        var caption = messageComposer.currentMessage().trim()
+        if (root.pendingGifAttribution !== "")
+            caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
+        root.attachmentCaption = caption
+        messageComposer.statusText = qsTranslate("RoomView", "Uploading animated media…")
+        root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
     }
 
     // Active reply/edit target.
@@ -264,7 +289,7 @@ Item {
             if (root.backend)
                 root.backend.openDesktopFileDialog(
                     "room-attachments",
-                    "Choose files to attach",
+                    qsTranslate("RoomView", "Choose files to attach"),
                     true
                 )
         }
@@ -277,6 +302,49 @@ Item {
 
         if (transfer && typeof transfer.finalize === "function")
             transfer.finalize()
+    }
+
+    function discardVoiceRecording() {
+        if (root.backend)
+            root.backend.cancelVoiceRecording()
+        messageComposer.voiceRecording = false
+        messageComposer.voiceRecordingFileUrl = ""
+        messageComposer.voiceRecordingDurationMs = 0
+        messageComposer.voiceRecordingElapsedMs = 0
+        messageComposer.statusText = ""
+        root.voiceRecordingRoomId = ""
+    }
+
+    function sendVoiceRecording(fileUrl, durationMs) {
+        if (!root.backend || root.roomId === "" ||
+            root.attachmentBatchActive || messageComposer.sending ||
+            messageComposer.attachmentBusy || !fileUrl ||
+            durationMs <= 0) {
+            return
+        }
+
+        root.attachmentRequestSerial++
+        var requestKey = "astro-voice-" + Date.now().toString() + "-" +
+                         root.attachmentRequestSerial.toString()
+        var requests = Object.assign({}, root.attachmentRequests)
+        requests[requestKey] = {
+            roomId: root.roomId,
+            fileName: "Voice message",
+            isVoice: true
+        }
+        root.attachmentRequests = requests
+        messageComposer.stopVoicePreview()
+        root.attachmentBatchRoomId = root.roomId
+        root.attachmentBatchActive = true
+        root.attachmentPendingCount = 1
+        root.attachmentCompletedCount = 0
+        root.attachmentSuccessfulCount = 0
+        root.attachmentLastError = ""
+        messageComposer.attachmentBusy = true
+        messageComposer.statusText = qsTranslate("RoomView", "Sending voice message…")
+        root.backend.sendRoomVoiceMessage(
+            requestKey, root.roomId, fileUrl, durationMs
+        )
     }
 
     function startAttachmentUploads(items) {
@@ -323,7 +391,7 @@ Item {
         }
 
         if (queued.length === 0) {
-            messageComposer.statusText = "No usable files were selected"
+            messageComposer.statusText = qsTranslate("RoomView", "No usable files were selected")
             root.finishAttachmentTransfer()
             return
         }
@@ -548,6 +616,8 @@ Item {
         root.reactionPickerVisible = false
         root.reactionPickerEventId = ""
         root.isLoadingOlder = false
+        root.pendingOlderAnchorEventId = ""
+        root.pendingOlderAnchorScrollSerial = -1
         root.pendingOlderTimelineRequestId = null
         root.isLoadingInitial = false
         root.pendingTargetEventId = ""
@@ -578,7 +648,7 @@ Item {
         var anchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
         var anchorOffset = timelineAnchor ? timelineAnchor.offset : 0
         var scrollSerialAtRestore = timelineAnchor
-            ? timelineAnchor.scrollSerial : root.userScrollSerial
+            ? timelineAnchor.scrollSerial : timelineScroll.userScrollSerial
         var count = limit > 0 ? Math.min(limit, availableRows.length) : availableRows.length
         var batch = availableRows.slice(0, count)
         roomSearchHistoryPages = []
@@ -623,7 +693,7 @@ Item {
 
         if (insertedCount > 0 && anchorEventId !== "") {
             Qt.callLater(function() {
-                if (root.userScrollSerial !== scrollSerialAtRestore)
+                if (timelineScroll.userScrollSerial !== scrollSerialAtRestore)
                     return
                 root.restoreTimelineAnchor(anchorEventId, anchorOffset, scrollSerialAtRestore)
             })
@@ -673,14 +743,13 @@ Item {
                                           expectedScrollSerial,
                                           restoreSerial, attempt,
                                           fallbackContentY, fallbackContentHeight) {
-        if (restoreSerial !== root.timelineAnchorRestoreSerial ||
+        if (restoreSerial !== timelineScroll.timelineAnchorRestoreSerial ||
                 (expectedScrollSerial !== undefined &&
-                 expectedScrollSerial !== root.userScrollSerial) ||
+                 expectedScrollSerial !== timelineScroll.userScrollSerial) ||
                 messageList.moving) {
             // An obsolete retry must never clear the pending flag belonging
             // to a newer anchor restoration.
-            if (restoreSerial === root.timelineAnchorRestoreSerial)
-                root.timelineAnchorRestorePending = false
+            timelineScroll.finishAnchorRestore(restoreSerial)
             return false
         }
 
@@ -696,7 +765,7 @@ Item {
             // where it is. A content-height delta is not a reliable substitute:
             // rows can be inserted, removed, or remeasured above the viewport,
             // so applying it can jump to an unrelated position.
-            root.timelineAnchorRestorePending = false
+            timelineScroll.finishAnchorRestore(restoreSerial)
             return false
         }
 
@@ -722,7 +791,7 @@ Item {
         messageList.contentY = Math.max(
             0, Math.min(maximumY, position.y - viewportOffset)
         )
-        root.timelineAnchorRestorePending = false
+        timelineScroll.finishAnchorRestore(restoreSerial)
         return true
     }
 
@@ -730,12 +799,12 @@ Item {
                                    fallbackContentY, fallbackContentHeight) {
         if (!eventId ||
                 (expectedScrollSerial !== undefined &&
-                 expectedScrollSerial !== root.userScrollSerial))
+                 expectedScrollSerial !== timelineScroll.userScrollSerial))
             return false
 
-        root.timelineAnchorRestoreSerial++
-        var restoreSerial = root.timelineAnchorRestoreSerial
-        root.timelineAnchorRestorePending = true
+        var restoreSerial = timelineScroll.beginAnchorRestore()
+        if (restoreSerial < 0)
+            return false
         return root.restoreTimelineAnchorAttempt(
             eventId, viewportOffset, expectedScrollSerial,
             restoreSerial, 0, fallbackContentY, fallbackContentHeight
@@ -754,7 +823,7 @@ Item {
             senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || message.senderAvatarUri || ""),
             body: message.body || "",
             formattedBody: message.formatted_body || message.formattedBody || "",
-            timestamp: date.toLocaleTimeString(),
+            timestamp: root.formatMessageTime(date),
             timestampMs: Number(message.timestamp) || Number(message.timestampMs) || 0,
             dateKey: dateInfo.key,
             dateLabel: dateInfo.label,
@@ -763,7 +832,7 @@ Item {
             mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
             mediaFileName: message.media_file_name || message.mediaFileName || "",
             mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
-            mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || ""),
+            mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || (message.media_source ? JSON.stringify(message.media_source) : "")),
             mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
             mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
             videoThumbnailUrl: roomMedia.cachedMessageThumbnail(root.roomId, eventId),
@@ -785,9 +854,9 @@ Item {
                 roomMedia.requestMessageImage(row.eventId, imageSource)
             } catch (imageError) { }
         }
-        if (row.msgtype === "m.video" && row.mediaThumbnailSourceJson) {
+        if (row.msgtype === "m.video" && (row.mediaThumbnailSourceJson || row.mediaSourceJson)) {
             try {
-                var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson)
+                var thumbnailSource = JSON.parse(row.mediaThumbnailSourceJson || row.mediaSourceJson)
                 roomMedia.requestMessageThumbnail(row.eventId, thumbnailSource, row.mediaThumbnailWidth || 480, row.mediaThumbnailHeight || 270)
             } catch (thumbnailError) { }
         }
@@ -839,7 +908,7 @@ Item {
             return
         }
 
-        roomSearchStatus = "Searching message history…"
+        roomSearchStatus = qsTranslate("RoomView", "Searching message history…")
         continueRoomSearch()
     }
 
@@ -941,8 +1010,8 @@ Item {
 
         if (hasMoreHistory) {
             roomSearchStatus = roomSearchResultCount +
-                (roomSearchResultCount === 1 ? " match · searching older history…" :
-                                                " matches · searching older history…")
+                (roomSearchResultCount === 1 ? qsTranslate("RoomView", " match · searching older history…") :
+                                                qsTranslate("RoomView", " matches · searching older history…"))
             if (!isLoadingOlder && backend && roomId !== "") {
                 roomSearchOlderRequestPending = true
                 // Give rendering/input another frame before requesting the next
@@ -955,7 +1024,7 @@ Item {
         roomSearchScanning = false
         roomSearchScannedEventIds = ({})
         roomSearchStatus = roomSearchResultCount +
-            (roomSearchResultCount === 1 ? " match found" : " matches found")
+            (roomSearchResultCount === 1 ? qsTranslate("RoomView", " match found") : qsTranslate("RoomView", " matches found"))
         var finalSelectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
         if (finalSelectedIndex >= 0)
             roomSearchCurrentIndex = finalSelectedIndex
@@ -1036,7 +1105,7 @@ Item {
         // Search navigation owns the viewport until the user closes search.
         // Do not let live timeline growth or deferred layout changes restore
         // the normal "follow newest messages" behaviour.
-        followLatestMessages = false
+        timelineScroll.userNavigationStarted()
         // The temporary row is inserted at the historical boundary. Wait for
         // ListView to process the mutation, then position exactly once.
         Qt.callLater(function() {
@@ -1053,7 +1122,7 @@ Item {
             return
         var messageIndex = findRoomMessageIndex(eventId)
         if (messageIndex >= 0) {
-            followLatestMessages = false
+            timelineScroll.userNavigationStarted()
             messageList.positionViewAtIndex(messageIndex, ListView.Center)
         }
     }
@@ -1080,6 +1149,33 @@ Item {
     Connections {
         target: root.backend
         ignoreUnknownSignals: true
+
+        function onStorageReadyChanged() {
+            if (!root.backend || !root.backend.storageReady)
+                root.discardVoiceRecording()
+        }
+
+        function onVoiceRecordingStateChanged(recording) {
+            messageComposer.voiceRecording = recording
+        }
+
+        function onVoiceRecordingReady(fileUrl, durationMs) {
+            if (root.voiceRecordingRoomId !== root.roomId ||
+                root.roomId === "") {
+                root.backend.cancelVoiceRecording()
+                return
+            }
+            messageComposer.voiceRecording = false
+            messageComposer.voiceRecordingFileUrl = fileUrl
+            messageComposer.voiceRecordingDurationMs = durationMs
+            messageComposer.statusText = ""
+        }
+
+        function onVoiceRecordingFailed(error) {
+            messageComposer.voiceRecording = false
+            messageComposer.statusText = error
+            root.voiceRecordingRoomId = ""
+        }
 
         function onMatrixRoomLeaveFinished(roomId, error) {
             if (roomId !== root.roomId)
@@ -1160,14 +1256,10 @@ Item {
         root.hasMoreHistory = true
         root.isLoadingOlder = false
         root.isLoadingInitial = true
-        root.pendingInitialScroll = false
+        timelineScroll.resetForRoom()
         root.pendingTargetEventId = ""
         root.targetPaginationStartCount = -1
-        root.isAtBottom = true
-        root.followLatestMessages = true
-        root.previousObservedContentY = 0
-        root.userScrollSerial++
-        root.previousMessageContentHeight = 0
+        timelineScroll.showReturnToBottom = false
         root.timelineLoadError = ""
 
         console.log(
@@ -1187,6 +1279,11 @@ Item {
             root.isLoadingInitial ||
             root.isLoadingOlder)
             return
+
+        // A notification/deep-link target is an explicit navigation request,
+        // so it takes ownership from any pending follow or anchor operation.
+        if (timelineScroll.strategy !== timelineScroll.strategyReading)
+            timelineScroll.userNavigationStarted()
 
         // First search the messages already in the model.
         for (var i = 0; i < messageModel.count; i++) {
@@ -1279,6 +1376,7 @@ Item {
 
     signal backRequested()
     signal roomLeft(string roomId)
+    signal roomInformationRequested()
     signal callRequested(string roomId, string roomName)
     signal joinCallRequested(string roomId, string roomName)
     signal sendMessageRequested(string roomId, string message)
@@ -1575,11 +1673,41 @@ Item {
     // Scroll to bottom
     // =====================================
 
+    function formatMessageTime(date) {
+        if (!date || isNaN(date.getTime()))
+            return ""
+
+        var format = root.generalPreferences
+                ? root.generalPreferences.timeFormat : "24h"
+        return format === "12h"
+                ? Qt.formatTime(date, "h:mm AP")
+                : Qt.formatTime(date, "HH:mm")
+    }
+
+    function refreshMessageDateTime() {
+        for (var i = 0; i < messageModel.count; ++i) {
+            var timestamp = Number(messageModel.get(i).timestampMs)
+            if (!timestamp)
+                continue
+            var date = new Date(timestamp)
+            var dateInfo = root.messageDateInfo(date)
+            messageModel.setProperty(i, "timestamp", root.formatMessageTime(date))
+            messageModel.setProperty(i, "dateLabel", dateInfo.label)
+        }
+    }
+
+    Connections {
+        target: root.generalPreferences
+        onTimeFormatChanged: root.refreshMessageDateTime()
+        onDateFormatChanged: root.refreshMessageDateTime()
+        onCustomDateFormatChanged: root.refreshMessageDateTime()
+    }
+
     function messageDateInfo(date) {
         if (!date || isNaN(date.getTime())) {
             return {
                 key: "unknown",
-                label: "Unknown date"
+                label: qsTranslate("RoomView", "Unknown date")
             }
         }
 
@@ -1605,12 +1733,19 @@ Item {
             today.getDate() - 1
         )
 
-        var label = Qt.formatDate(date, "dddd, d MMMM yyyy")
+        var dateFormat = root.generalPreferences
+                ? root.generalPreferences.dateFormat : "locale"
+        var datePattern = dateFormat === "custom"
+                ? String(root.generalPreferences.customDateFormat || "d MMM yyyy")
+                : dateFormat
+        var label = dateFormat === "locale"
+                ? Qt.formatDate(date, Qt.DefaultLocaleShortDate)
+                : Qt.formatDate(date, datePattern)
 
         if (key === makeKey(todayStart)) {
-            label = "Today"
+            label = qsTranslate("RoomView", "Today")
         } else if (key === makeKey(yesterday)) {
-            label = "Yesterday"
+            label = qsTranslate("RoomView", "Yesterday")
         }
 
         return {
@@ -1619,25 +1754,21 @@ Item {
         }
     }
 
-    function scrollToBottom() {
+    function scrollToBottom(userInitiated) {
         if (messageModel.count === 0)
             return
 
-        // Explicit navigation to the latest event re-enables auto-follow.
-        root.followLatestMessages = true
+        // Explicit navigation claims the viewport and invalidates any pending
+        // history-anchor restore. Automatic initial/live updates do not count
+        // as a new user gesture.
+        timelineScroll.beginFollowingLatest(root.roomId, userInitiated !== false)
         bottomScrollAnimation.stop()
-        var requestScrollSerial = root.userScrollSerial
-        messageList.positionViewAtEnd()
 
-        // Layout can settle after the first positioning request. Do not let
-        // this deferred correction override a newer user scroll gesture.
-        Qt.callLater(function() {
-            if (root.userScrollSerial !== requestScrollSerial ||
-                    !root.followLatestMessages)
-                return
-            messageList.positionViewAtEnd()
-            root.updateBottomState()
-        })
+        // A single positionViewAtEnd() is not sufficient for a virtualised
+        // timeline: delegates can still be created or resized after the
+        // initial layout pass. Keep correcting until the end has settled.
+        messageList.positionViewAtEnd()
+        bottomScrollSettleTimer.start()
     }
 
     // Capture the first genuinely visible message before a batch mutates the
@@ -1658,7 +1789,7 @@ Item {
             return {
                 eventId: eventId,
                 offset: position.y - messageList.contentY,
-                scrollSerial: root.userScrollSerial
+                scrollSerial: timelineScroll.userScrollSerial
             }
         }
         return null
@@ -1675,8 +1806,14 @@ Item {
         // is not always a reliable measure of whether the viewport is at end.
         // Keep a small proximity allowance for fractional delegate/layout
         // rounding on Ubuntu Touch.
-        root.isAtBottom = messageList.atYEnd ||
+        timelineScroll.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
+
+        // Keep the navigation affordance independent from read-receipt and
+        // auto-follow tolerance. A few GU of distance is still visibly away
+        // from the newest messages, so use a much tighter threshold here.
+        timelineScroll.showReturnToBottom = !messageList.atYEnd &&
+            messageList.contentY < bottomPosition - units.gu(1)
 
         // ListView may settle its end-state one frame after a model/layout
         // change. Recheck after that layout pass so a newly reached bottom
@@ -1688,8 +1825,10 @@ Item {
             var settledBottom = Math.max(
                 0, messageList.contentHeight - messageList.height
             )
-            root.isAtBottom = messageList.atYEnd ||
+            timelineScroll.isAtBottom = messageList.atYEnd ||
                 messageList.contentY >= settledBottom - units.gu(5)
+            timelineScroll.showReturnToBottom = !messageList.atYEnd &&
+                messageList.contentY < settledBottom - units.gu(1)
             root.markRoomReadIfAtBottom()
         })
     }
@@ -1719,10 +1858,10 @@ Item {
         var bottomPosition = Math.max(
             0, messageList.contentHeight - messageList.height
         )
-        root.isAtBottom = messageList.atYEnd ||
+        timelineScroll.isAtBottom = messageList.atYEnd ||
             messageList.contentY >= bottomPosition - units.gu(5)
 
-        if (!root.isAtBottom) {
+        if (!timelineScroll.isAtBottom) {
             root.readReceiptSent = false
             return
         }
@@ -1730,7 +1869,7 @@ Item {
         if (
             root.readReceiptSent ||
             root.isLoadingInitial ||
-            root.pendingInitialScroll ||
+            timelineScroll.pendingInitialScroll ||
             !root.backend ||
             root.roomId === "" ||
             (root.chatPreferences && !root.chatPreferences.sendReadReceiptsEnabled)
@@ -1818,7 +1957,7 @@ Item {
     // =====================================
 
     function finishInitialScroll() {
-        if (!root.pendingInitialScroll)
+        if (!timelineScroll.pendingInitialScroll)
             return
 
         if (root.isLoadingInitial)
@@ -1828,27 +1967,29 @@ Item {
         // room's timeline was requested. This can happen when the first batch
         // has rendered but delegate sizing is still settling.
         var userMovedDuringInitialLoad =
-            root.userScrollSerial !== root.pendingInitialScrollSerial
+            timelineScroll.userScrollSerial !== timelineScroll.pendingInitialScrollSerial
 
-        root.pendingInitialScroll = false
+        timelineScroll.finishInitialScroll(userMovedDuringInitialLoad)
         if (userMovedDuringInitialLoad) {
-            root.followLatestMessages = false
-            root.previousObservedContentY = messageList.contentY
+            timelineScroll.previousObservedContentY = messageList.contentY
             root.updateBottomState()
             return
         }
 
-        root.followLatestMessages = true
-        messageList.positionViewAtEnd()
-        root.previousObservedContentY = messageList.contentY
+        // Use the same settling routine as the explicit "scroll to bottom"
+        // action. Initial delegates can still acquire their final heights after
+        // the first layout pass (media, rich text and asynchronous content), so
+        // a one-shot positionViewAtEnd() can leave the room above its newest event.
+        root.scrollToBottom(false)
+        timelineScroll.previousObservedContentY = messageList.contentY
 
         root.updateBottomState()
 
         console.log(
-            "ASTRO: Initial scroll completed. contentY:",
+            "ASTRO: Initial bottom positioning started. contentY:",
             messageList.contentY,
-            "bottom:",
-            bottomPosition
+            "contentHeight:",
+            messageList.contentHeight
         )
 
         // Do not automatically fetch older history here.
@@ -1875,7 +2016,7 @@ Item {
         if (root.roomId === "")
             return
 
-        if (root.isLoadingInitial || root.pendingInitialScroll)
+        if (root.isLoadingInitial || timelineScroll.pendingInitialScroll)
             return
 
         if (root.isLoadingOlder)
@@ -1899,6 +2040,14 @@ Item {
                 root.restoreCachedRoomHistory(60)
                 return
             }
+            // Snapshot the viewport immediately before requesting the page.
+            // While the request is in flight, user-driven movement refreshes
+            // this anchor so the eventual prepend preserves the latest position,
+            // not the position where the gesture originally began.
+            var requestAnchor = root.captureTimelineAnchor()
+            root.pendingOlderAnchorEventId = requestAnchor ? requestAnchor.eventId : ""
+            root.pendingOlderAnchorOffset = requestAnchor ? requestAnchor.offset : 0
+            root.pendingOlderAnchorScrollSerial = timelineScroll.userScrollSerial
             root.isLoadingOlder = true
             if (force !== true)
                 root.olderPaginationConsumedThisGesture = true
@@ -2143,7 +2292,7 @@ Item {
                 senderAvatarUrl: "",
                 body: String(rtcEvent.body || ""),
                 formattedBody: "",
-                timestamp: date.toLocaleTimeString(),
+                timestamp: root.formatMessageTime(date),
                 timestampMs: timestampMs,
                 dateKey: dateInfo.key,
                 dateLabel: dateInfo.label,
@@ -2178,7 +2327,7 @@ Item {
             (function(anchor, expectedRoomId) {
                 Qt.callLater(function() {
                     if (root.roomId === expectedRoomId &&
-                            root.userScrollSerial === anchor.scrollSerial) {
+                            timelineScroll.userScrollSerial === anchor.scrollSerial) {
                         root.restoreTimelineAnchor(
                             anchor.eventId, anchor.offset, anchor.scrollSerial
                         )
@@ -2195,8 +2344,10 @@ Item {
     // =====================================
 
     onVisibleChanged: {
-        if (!visible)
+        if (!visible) {
+            messageComposer.dismissKeyboard()
             messageComposer.stopTypingNotice()
+        }
         root.updateRoomTypingSubscription()
 
         console.log(
@@ -2212,6 +2363,8 @@ Item {
         if (!visible) {
             root.stopSharedVideo()
             root.collapseRtcParticipants()
+            if (root.voiceRecordingRoomId !== "")
+                root.discardVoiceRecording()
         }
     }
 
@@ -2222,14 +2375,29 @@ Item {
         } else if (!root.conversationActive) {
             root.isLoadingInitial = false
             root.isLoadingOlder = false
+            if (root.voiceRecordingRoomId !== "")
+                root.discardVoiceRecording()
         }
     }
 
     onRoomIdChanged: {
+        // Do not carry a focused editor or its transient clipboard toolbar
+        // into another conversation.
+        messageComposer.dismissKeyboard()
+        if (root.voiceRecordingRoomId !== "" &&
+            root.voiceRecordingRoomId !== root.roomId) {
+            if (root.backend)
+                root.backend.cancelVoiceRecording()
+            messageComposer.voiceRecording = false
+            messageComposer.voiceRecordingFileUrl = ""
+            messageComposer.voiceRecordingDurationMs = 0
+            messageComposer.voiceRecordingElapsedMs = 0
+            root.voiceRecordingRoomId = ""
+        }
+
         root.pendingOlderTimelineRequestId = null
-        root.timelineAnchorRestoreSerial++
-        root.timelineAnchorRestorePending = false
-        root.userScrolledTowardHistory = false
+        timelineScroll.invalidateAnchorRestore()
+        timelineScroll.userScrolledTowardHistory = false
         var previousTimelineRoomId = root.timelineRoomId
         if (previousTimelineRoomId !== "" && previousTimelineRoomId !== root.roomId
             && root.backend) {
@@ -2276,13 +2444,8 @@ Item {
         hasMoreHistory = true
         isLoadingOlder = false
         isLoadingInitial = roomId !== ""
-        isAtBottom = true
-        followLatestMessages = true
-        previousObservedContentY = 0
-        userScrollSerial++
-        previousMessageContentHeight = 0
+        timelineScroll.resetForRoom()
         readReceiptSent = false
-        pendingInitialScroll = false
     }
 
     // =====================================
@@ -2308,7 +2471,7 @@ Item {
 
             if (error !== "") {
                 root.isLoadingInitial = false
-                root.pendingInitialScroll = false
+                timelineScroll.cancelInitialScroll()
                 root.timelineLoadError = error
                 root.pendingTargetEventId = ""
                 root.targetPaginationStartCount = -1
@@ -2346,8 +2509,7 @@ Item {
 
                 // Keep the initial-loading state active until
                 // the message layout is ready for scrolling.
-                root.pendingInitialScrollSerial = root.userScrollSerial
-                root.pendingInitialScroll = true
+                timelineScroll.beginInitialScroll()
 
                 for (var i = 0; i < messages.length; i++) {
                     var message = messages[i]
@@ -2378,10 +2540,10 @@ Item {
                             message.media_source || null
                         )
                     }
-                    if ((message.msgtype || "m.text") === "m.video" && message.media_thumbnail_source) {
+                    if ((message.msgtype || "m.text") === "m.video" && (message.media_thumbnail_source || message.media_source)) {
                         roomMedia.requestMessageThumbnail(
                             message.event_id || "",
-                            message.media_thumbnail_source,
+                            message.media_thumbnail_source || message.media_source,
                             message.media_thumbnail_width || 480,
                             message.media_thumbnail_height || 270
                         )
@@ -2397,7 +2559,7 @@ Item {
                         ),
                         body: message.body || "",
                         formattedBody: message.formatted_body || "",
-                        timestamp: date.toLocaleTimeString(),
+                        timestamp: root.formatMessageTime(date),
                         timestampMs: Number(message.timestamp),
                         dateKey: dateInfo.key,
                         dateLabel: dateInfo.label,
@@ -2444,7 +2606,7 @@ Item {
 
             } catch (parseError) {
                 root.isLoadingInitial = false
-                root.pendingInitialScroll = false
+                timelineScroll.cancelInitialScroll()
                 root.timelineLoadError = "parse"
 
                 console.log(
@@ -2472,7 +2634,7 @@ Item {
                 if (root.roomSearchScanning) {
                     root.roomSearchScanning = false
                     root.roomSearchScannedEventIds = ({})
-                    root.roomSearchStatus = "Search stopped: could not load older history"
+                    root.roomSearchStatus = qsTranslate("RoomView", "Search stopped: could not load older history")
                 }
                 console.log("ASTRO: Older timeline retrieval failed:", error)
                 return
@@ -2512,8 +2674,8 @@ Item {
                         root.roomSearchScannedEventIds = ({})
                         root.roomSearchStatus = roomSearchResultCount +
                             (roomSearchResultCount === 1
-                                ? " match · search paused (history page stalled)"
-                                : " matches · search paused (history page stalled)")
+                                ? qsTranslate("RoomView", " match · search paused (history page stalled)")
+                                : qsTranslate("RoomView", " matches · search paused (history page stalled)"))
                         return
                     }
                     root.continueRoomSearch(searchPageRows)
@@ -2552,16 +2714,25 @@ Item {
                         root.roomSearchHistoryPages.push(deferredRows)
                     root.hasMoreHistory = result.reached_start !== true
                     root.isLoadingOlder = false
+                    root.pendingOlderAnchorEventId = ""
+                    root.pendingOlderAnchorScrollSerial = -1
                     return
                 }
 
-                var oldContentHeight = messageList.contentHeight
-                var oldContentY = messageList.contentY
-                var timelineAnchor = root.captureTimelineAnchor()
+                // Capture a real visible message before prepending history.
+                // If no delegate is available, leave viewport positioning to
+                // ListView rather than estimating it from total content height.
+                var timelineAnchor = root.pendingOlderAnchorEventId !== ""
+                    ? { eventId: root.pendingOlderAnchorEventId,
+                        offset: root.pendingOlderAnchorOffset,
+                        scrollSerial: root.pendingOlderAnchorScrollSerial }
+                    : root.captureTimelineAnchor()
                 var scrollSerialAtAnchor = timelineAnchor
-                    ? timelineAnchor.scrollSerial : root.userScrollSerial
+                    ? timelineAnchor.scrollSerial : timelineScroll.userScrollSerial
                 var scrollAnchorEventId = timelineAnchor ? timelineAnchor.eventId : ""
                 var scrollAnchorOffset = timelineAnchor ? timelineAnchor.offset : 0
+                root.pendingOlderAnchorEventId = ""
+                root.pendingOlderAnchorScrollSerial = -1
 
                 var isDeltaPage = result.is_delta === true
                 var seenEventIds = ({})
@@ -2629,7 +2800,7 @@ Item {
                             senderAvatarUrl: root.cachedSenderAvatar(message.sender_avatar || ""),
                             body: message.body || "",
                             formattedBody: message.formatted_body || "",
-                            timestamp: date.toLocaleTimeString(),
+                            timestamp: root.formatMessageTime(date),
                             timestampMs: Number(message.timestamp),
                             dateKey: dateInfo.key,
                             dateLabel: dateInfo.label,
@@ -2667,21 +2838,16 @@ Item {
                     Qt.callLater(function() {
                         if (root.roomId !== roomId)
                             return
-                        if (root.userScrollSerial === scrollSerialAtAnchor &&
+                        if (timelineScroll.userScrollSerial === scrollSerialAtAnchor &&
                                 !messageList.moving) {
                             if (scrollAnchorEventId !== "") {
-                                // Restore after ListView has reconciled the
-                                // inserted delegates; the deferred fallback
-                                // uses the settled content-height delta.
+                                // Restore only against the same visible event.
+                                // A total-height delta is not a safe substitute:
+                                // asynchronous media/text sizing can change rows
+                                // elsewhere and send the viewport to the wrong place.
                                 root.restoreTimelineAnchor(
                                     scrollAnchorEventId, scrollAnchorOffset,
-                                    scrollSerialAtAnchor, oldContentY, oldContentHeight
-                                )
-                            } else {
-                                var settledHeightDifference =
-                                    messageList.contentHeight - oldContentHeight
-                                messageList.contentY = Math.max(
-                                    0, oldContentY + settledHeightDifference
+                                    scrollSerialAtAnchor
                                 )
                             }
                         }
@@ -2716,7 +2882,7 @@ Item {
                 // Only follow incoming messages automatically
                 // when the user was already at the bottom.
                 var shouldStickToBottom =
-                    root.followLatestMessages && root.isAtBottom
+                    timelineScroll.followLatestMessages && timelineScroll.isAtBottom
                 var addedLatestMessage = false
 
                 for (var u = 0; u < updates.length; u++) {
@@ -2736,7 +2902,7 @@ Item {
                         // does not cause another apparent timeline jump.
                         var redactionAnchorEventId = ""
                         var redactionAnchorOffset = 0
-                        var redactionScrollSerial = root.userScrollSerial
+                        var redactionScrollSerial = timelineScroll.userScrollSerial
                         for (var anchorIndex = 0;
                              anchorIndex < messageModel.count; anchorIndex++) {
                             var anchorDelegate = messageList.itemAtIndex(anchorIndex)
@@ -2909,7 +3075,7 @@ Item {
                         ),
                         body: message.body || "",
                         formattedBody: message.formatted_body || "",
-                        timestamp: date.toLocaleTimeString(),
+                        timestamp: root.formatMessageTime(date),
                         timestampMs: Number(message.timestamp),
                         dateKey: dateInfo.key,
                         dateLabel: dateInfo.label,
@@ -2987,9 +3153,17 @@ Item {
 
                     var updatedRoomId = root.roomId
 
+                    // Capture the user's scroll generation before deferring.
+                    // A gesture may begin between this live update and the
+                    // callback; in that case the user's position takes priority.
+                    var scrollSerialAtSchedule = timelineScroll.userScrollSerial
                     Qt.callLater(function() {
-                        if (root.roomId === updatedRoomId)
-                            root.scrollToBottom()
+                        if (root.roomId === updatedRoomId &&
+                                timelineScroll.userScrollSerial === scrollSerialAtSchedule &&
+                                timelineScroll.followLatestMessages &&
+                                !messageList.moving) {
+                            root.scrollToBottom(false)
+                        }
                     })
                 } else if (liveTimelineAnchor) {
                     // Restore after ListView has processed the whole model
@@ -2998,7 +3172,7 @@ Item {
                     (function(anchor) {
                         Qt.callLater(function() {
                             if (root.roomId === roomId &&
-                                    root.userScrollSerial === anchor.scrollSerial) {
+                                    timelineScroll.userScrollSerial === anchor.scrollSerial) {
                                 root.restoreTimelineAnchor(
                                     anchor.eventId, anchor.offset, anchor.scrollSerial
                                 )
@@ -3155,7 +3329,7 @@ Item {
             )
 
             messageComposer.statusText =
-                "Uploading " + details.fileName +
+                qsTranslate("RoomView", "Uploading ") + details.fileName +
                 " (" + percent + "%)"
         }
 
@@ -3178,6 +3352,13 @@ Item {
             if (error === "") {
                 root.attachmentSuccessfulCount++
 
+                if (details.isVoice) {
+                    messageComposer.voiceRecordingFileUrl = ""
+                    messageComposer.voiceRecordingDurationMs = 0
+                    messageComposer.voiceRecordingElapsedMs = 0
+                    root.voiceRecordingRoomId = ""
+                }
+
                 console.log(
                     "ASTRO: Attachment sent:",
                     details.fileName,
@@ -3197,7 +3378,7 @@ Item {
                 root.attachmentCompletedCount <
                     root.attachmentPendingCount) {
                 messageComposer.statusText =
-                    "Uploaded " +
+                    qsTranslate("RoomView", "Uploaded ") +
                     root.attachmentCompletedCount +
                     " of " +
                     root.attachmentPendingCount +
@@ -3274,6 +3455,46 @@ Item {
         easing.type: Easing.OutCubic
     }
 
+    Timer {
+        id: bottomScrollSettleTimer
+        interval: 80
+        repeat: true
+
+        onTriggered: {
+            if (timelineScroll.strategy !== timelineScroll.strategyFollowing ||
+                    root.roomId !== timelineScroll.bottomScrollRoomId ||
+                    timelineScroll.userScrollSerial !== timelineScroll.bottomScrollUserSerial ||
+                    messageModel.count === 0) {
+                stop()
+                return
+            }
+
+            timelineScroll.bottomScrollAttempts++
+            messageList.positionViewAtEnd()
+
+            var currentHeight = messageList.contentHeight
+            var bottomPosition = Math.max(
+                0, currentHeight - messageList.height
+            )
+            var atEnd = messageList.atYEnd ||
+                messageList.contentY >= bottomPosition - 1
+
+            if (atEnd &&
+                    Math.abs(currentHeight -
+                             timelineScroll.bottomScrollLastContentHeight) < 0.5) {
+                timelineScroll.bottomScrollStablePasses++
+            } else {
+                timelineScroll.bottomScrollStablePasses = 0
+            }
+            timelineScroll.bottomScrollLastContentHeight = currentHeight
+
+            root.updateBottomState()
+            if (timelineScroll.bottomScrollStablePasses >= 2 ||
+                    timelineScroll.bottomScrollAttempts >= 20)
+                stop()
+        }
+    }
+
     // =====================================
     // Main conversation
     // =====================================
@@ -3283,6 +3504,7 @@ Item {
 
         anchors.fill: parent
         color: root.themeManager ? root.themeManager.values["background.page"] : "#101820"
+
 
         Item {
             anchors.fill: parent
@@ -3401,6 +3623,14 @@ Item {
                             asynchronous: true
                             cache: true
                             visible: status === Image.Ready
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                messageComposer.dismissKeyboard()
+                                root.roomInformationRequested()
+                            }
                         }
                     }
 
@@ -3609,7 +3839,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                     verticalCenterOffset: -units.gu(0.7)
                                 }
-                                text: "Send read receipts"
+                                text: qsTranslate("RoomView", "Send read receipts")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
@@ -3621,7 +3851,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                     verticalCenterOffset: units.gu(1.0)
                                 }
-                                text: "Off uses private receipts"
+                                text: qsTranslate("RoomView", "Off uses private receipts")
                                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"
                                 font.pixelSize: units.gu(1.25 * root.themeTextScale)
                             }
@@ -3670,7 +3900,7 @@ Item {
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-                                text: "Refresh timeline"
+                                text: qsTranslate("RoomView", "Refresh timeline")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
@@ -3707,7 +3937,7 @@ Item {
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-                                text: root.leavingRoom ? "Leaving chat…" : "Leave chat"
+                                text: root.leavingRoom ? qsTranslate("RoomView", "Leaving chat…") : qsTranslate("RoomView", "Leave chat")
                                 color: root.themeManager && root.themeManager.values["status_error"]
                                        ? root.themeManager.values["status_error"]
                                        : "#FF8585"
@@ -3764,7 +3994,7 @@ Item {
                                 clip: true
                                 focus: root.roomSearchVisible
                                 selectByMouse: true
-                                placeholderText: "Search messages"
+                                placeholderText: qsTranslate("RoomView", "Search messages")
                                 placeholderTextColor: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                                 onAccepted: root.startRoomSearch(text)
                             }
@@ -3841,7 +4071,7 @@ Item {
                             if (root.roomSearchScanning) {
                                 if (counter !== "")
                                     return counter + "  ·  Searching older history…"
-                                return "Searching message history…"
+                                return qsTranslate("RoomView", "Searching message history…")
                             }
                             return counter !== "" ? counter : root.roomSearchStatus
                         }
@@ -3943,6 +4173,12 @@ Item {
 
                         anchors.fill: parent
                         model: messageModel
+                        // Prevent overshoot beyond the first or last message.
+                        boundsBehavior: Flickable.StopAtBounds
+                        // Prepare one viewport of delegates ahead of the visible
+                        // area so fast flicks do not create every message row
+                        // synchronously as it enters the viewport.
+                        cacheBuffer: height
                         // Keep the active search match inside a narrow central
                         // viewport band. Unlike a one-shot positionViewAtIndex(),
                         // this remains valid when delegates resize or the model
@@ -3971,6 +4207,15 @@ Item {
                                     width: messageList.width
                                     height: messageDelegateColumn.height
 
+                                    // ListView delegates are sibling items. A high
+                                    // z on MessageBubble alone cannot raise its
+                                    // action tray above neighbouring delegates;
+                                    // raise the entire active row in the content
+                                    // item's stacking order while its menu is open.
+                                    z: root.openMessageActionsId !== "" &&
+                                       root.openMessageActionsId === messageDelegate.messageSelectionId
+                                       ? 1000 : 0
+
                                     // A message can resize after it has entered
                                     // the model (formatted text, media metadata,
                                     // reactions, etc.). If that happens entirely
@@ -3997,16 +4242,18 @@ Item {
                                         // the ListView's bottom-follow logic owns
                                         // content growth. Do not apply a second
                                         // correction in that case.
-                                        if (root.followLatestMessages &&
-                                                root.isAtBottom)
+                                        if (timelineScroll.followLatestMessages &&
+                                                timelineScroll.isAtBottom)
                                             return
 
                                         // A direct anchor restore owns viewport
                                         // positioning until its target delegate
                                         // has been measured. Avoid applying a
                                         // second, competing height correction.
-                                        if (root.timelineAnchorRestorePending ||
-                                                messageList.moving)
+                                        if (!timelineScroll.canCompensateDelegateHeight(
+                                                    messageList.moving
+                                                ) ||
+                                                timelineScroll.timelineAnchorRestorePending)
                                             return
 
                                         // Only rows wholly above the viewport can
@@ -4111,6 +4358,10 @@ Item {
                                             actionTrayVisible: root.openMessageActionsId !== "" && root.openMessageActionsId === messageDelegate.messageSelectionId
                                             tapSelectionAllowed: root.selectedMessageEventId === "" || root.selectedMessageEventId === messageDelegate.messageSelectionId
                                             messageSelected: !messageBubbleItem.isImage && !messageBubbleItem.isVideo && root.selectedMessageEventId === messageDelegate.messageSelectionId
+
+                                            onUserProfileRequested: {
+                                                root.userProfileRequested(userId, displayName, avatarUrl)
+                                            }
 
                                             onMessageActionTrayToggled: {
                                                 root.openMessageActionsId = visible ? selectionId : ""
@@ -4227,9 +4478,14 @@ Item {
                                             isSticker: model.msgtype === "m.sticker"
 
                                             isVideo: model.msgtype === "m.video"
-                                            isFile: model.msgtype === "m.file"
+                                            isFile: model.msgtype === "m.file" || model.msgtype === "m.audio"
+                                            isAudio: model.msgtype === "m.audio" ||
+                                                String(model.mediaMimetype || "").toLowerCase().indexOf("audio/") === 0
+                                            audioController: roomMedia
+                                            audioEventId: model.eventId
                                             fileName: model.mediaFileName || model.body || "Attachment"
                                             fileMimeType: model.mediaMimetype || ""
+                                            mediaSourceJson: model.mediaSourceJson || ""
                                             fileSize: model.mediaFileSize || 0
                                             backend: root.backend
                                             videoRequestKey: JSON.stringify([
@@ -4269,6 +4525,7 @@ Item {
                                                     downloadItem
                                                 )
                                             }
+                                            onExternalLinkRequested: root.externalLinkRequested(url)
                                             onImageClicked: {
                                                 messageComposer.dismissKeyboard()
                                                  roomMedia.openImageViewer(
@@ -4278,6 +4535,29 @@ Item {
                                                     model.mediaMimetype,
                                                     model.body
                                                 )
+                                            }
+                                            onAudioPlaybackRequested: {
+                                                messageComposer.dismissKeyboard()
+                                                try {
+                                                    var audioSource = mediaSourceJson
+                                                        ? JSON.parse(mediaSourceJson) : null
+                                                    roomMedia.toggleAudio(eventId, audioSource, mimeType)
+                                                } catch (audioError) {
+                                                    console.log("ASTRO: Invalid audio media source:", audioError)
+                                                }
+                                            }
+                                            onFileClicked: {
+                                                messageComposer.dismissKeyboard()
+                                                try {
+                                                    var pdfSource = mediaSourceJson
+                                                        ? JSON.parse(mediaSourceJson) : null
+                                                    roomMedia.requestMessagePdf(
+                                                        model.eventId, pdfSource,
+                                                        fileName || model.body || "document.pdf"
+                                                    )
+                                                } catch (pdfError) {
+                                                    console.log("ASTRO: Invalid PDF media source:", pdfError)
+                                                }
                                             }
 
                                             onPasteRequested: {
@@ -4331,7 +4611,7 @@ Item {
                                     themeManager: root.themeManager
                                     anchors.fill: parent
 
-                                    label: "Loading older messages…"
+                                    label: qsTranslate("RoomView", "Loading older messages…")
                                     spinnerSize: units.gu(3)
                                     labelSize: units.gu(1.5)
 
@@ -4366,7 +4646,7 @@ Item {
 
                                     font.family: root.themeFontFamily
                                     anchors.centerIn: parent
-                                    text: "Load older messages"
+                                    text: qsTranslate("RoomView", "Load older messages")
                                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
                                     font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
@@ -4395,7 +4675,7 @@ Item {
 
                                 text: root.timelineLoadError !== ""
                                       ? "Couldn't load messages. Use the menu to retry."
-                                      : "No messages to display"
+                                      : qsTranslate("RoomView", "No messages to display")
                                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
                                 horizontalAlignment: Text.AlignHCenter
@@ -4417,25 +4697,18 @@ Item {
                         }
 
                         clip: true
-                        boundsBehavior: Flickable.StopAtBounds
                         maximumFlickVelocity: 2500
                         flickDeceleration: 1500
                         spacing: 0
                         // Keep one viewport of delegates ready ahead of the
                         // user's scroll position without retaining full history.
-                        cacheBuffer: height
 
                         // Wheel/trackpad input does not reliably set
                         // Flickable.dragging or flicking. Invalidate deferred
                         // viewport restores as soon as a wheel gesture arrives.
                         WheelHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-                            onWheel: {
-                                root.userScrollSerial++
-                                root.followLatestMessages = false
-                                root.timelineAnchorRestoreSerial++
-                                root.timelineAnchorRestorePending = false
-                            }
+                            onWheel: timelineScroll.userNavigationStarted()
                         }
 
                         QQC2.ScrollBar.vertical: QQC2.ScrollBar {
@@ -4445,10 +4718,8 @@ Item {
                                     : QQC2.ScrollBar.AlwaysOff
                             interactive: true
                             onPressedChanged: {
-                                if (pressed) {
-                                    root.userScrollSerial++
-                                    root.followLatestMessages = false
-                                }
+                                if (pressed)
+                                    timelineScroll.userNavigationStarted()
                             }
                             width: units.dp(10)
                             z: 20
@@ -4480,25 +4751,25 @@ Item {
 
                             if (userDrivenScroll &&
                                     Math.abs(currentContentY -
-                                             root.previousObservedContentY) > 0.5) {
-                                root.userScrollSerial++
-                                root.timelineAnchorRestoreSerial++
-                                root.timelineAnchorRestorePending = false
-
-                                // Only an explicit gesture completion at the
-                                // actual bottom may re-enable auto-follow.
-                                // Content growth can move contentY while a drag
-                                // is active, so proximity here is not evidence
-                                // that the user intentionally returned to bottom.
-                                if (currentContentY < root.previousObservedContentY)
-                                    root.followLatestMessages = false
+                                             timelineScroll.previousObservedContentY) > 0.5) {
+                                timelineScroll.userContentMoved(
+                                    currentContentY, timelineScroll.previousObservedContentY
+                                )
+                                if (root.isLoadingOlder) {
+                                    var movingAnchor = root.captureTimelineAnchor()
+                                    if (movingAnchor) {
+                                        root.pendingOlderAnchorEventId = movingAnchor.eventId
+                                        root.pendingOlderAnchorOffset = movingAnchor.offset
+                                        root.pendingOlderAnchorScrollSerial = timelineScroll.userScrollSerial
+                                    }
+                                }
                             }
 
                             if (userDrivenScroll &&
-                                    currentContentY < root.previousObservedContentY - 0.5)
-                                root.userScrolledTowardHistory = true
+                                    currentContentY < timelineScroll.previousObservedContentY - 0.5)
+                                timelineScroll.userScrolledTowardHistory = true
 
-                            root.previousObservedContentY = currentContentY
+                            timelineScroll.previousObservedContentY = currentContentY
                             root.updateBottomState()
 
                             // Pagination is deferred until onMovementEnded.
@@ -4509,40 +4780,47 @@ Item {
                         onHeightChanged: {
                             // A viewport resize must not fight an active drag or
                             // flick. The user may be deliberately reading history.
-                            var shouldStayAtBottom = root.followLatestMessages &&
+                            var shouldStayAtBottom = timelineScroll.followLatestMessages &&
                                 !root.roomSearchSessionActive &&
-                                root.isAtBottom && !messageList.moving &&
+                                timelineScroll.isAtBottom && !messageList.moving &&
                                 !root.roomSearchScanning && !root.isLoadingOlder
-                            var scrollSerialAtSchedule = root.userScrollSerial
+                            var scrollSerialAtSchedule = timelineScroll.userScrollSerial
                             Qt.callLater(function() {
                                 if (shouldStayAtBottom &&
-                                           root.userScrollSerial === scrollSerialAtSchedule &&
-                                           root.followLatestMessages &&
-                                           !root.roomSearchSessionActive &&
-                                           !messageList.moving &&
-                                           !root.roomSearchScanning && !root.isLoadingOlder) {
+                                        timelineScroll.userScrollSerial === scrollSerialAtSchedule &&
+                                        timelineScroll.canFollowContentGrowth(
+                                            messageList.moving,
+                                            root.roomSearchSessionActive || root.roomSearchScanning,
+                                            root.isLoadingOlder
+                                        ) &&
+                                        !bottomScrollSettleTimer.running) {
                                     messageList.positionViewAtEnd()
                                 }
                                 root.updateBottomState()
                             })
                         }
                         onContentHeightChanged: {
-                            var oldHeight = root.previousMessageContentHeight
-                            var wasAtBottom = root.followLatestMessages &&
+                            var oldHeight = timelineScroll.previousMessageContentHeight
+                            var wasAtBottom = timelineScroll.followLatestMessages &&
                                 !root.roomSearchSessionActive &&
                                 oldHeight > 0 &&
                                 messageList.contentHeight > oldHeight &&
                                 messageList.contentY >= Math.max(
                                     0, oldHeight - messageList.height
                                 ) - 1
-                            root.previousMessageContentHeight = messageList.contentHeight
-                            if (root.pendingInitialScroll && !root.isLoadingInitial) {
+                            timelineScroll.previousMessageContentHeight = messageList.contentHeight
+                            if (timelineScroll.pendingInitialScroll && !root.isLoadingInitial) {
                                 Qt.callLater(function() { root.finishInitialScroll() })
                             } else if (wasAtBottom &&
-                                       !messageList.moving &&
-                                       !root.roomSearchScanning && !root.isLoadingOlder) {
-                                // Only follow growth when the view was already at
-                                // the old end and the user is not actively scrolling.
+                                       timelineScroll.canFollowContentGrowth(
+                                           messageList.moving,
+                                           root.roomSearchSessionActive || root.roomSearchScanning,
+                                           root.isLoadingOlder
+                                       ) &&
+                                       !bottomScrollSettleTimer.running) {
+                                // Follow-latest is the only strategy allowed to
+                                // react to content growth. An active settle timer
+                                // retains exclusive viewport ownership.
                                 messageList.positionViewAtEnd()
                                 root.updateBottomState()
                             } else {
@@ -4555,34 +4833,29 @@ Item {
                                 // content changes during this drag cannot retrigger it.
                                 if (!root.isLoadingOlder)
                                     root.olderPaginationConsumedThisGesture = false
-                                root.timelineAnchorRestoreSerial++
-                                root.timelineAnchorRestorePending = false
-                                // Invalidate deferred history-anchor restores
-                                // as soon as the user's finger takes control,
-                                // before asynchronous delegate sizing can move
-                                // the ListView's content position.
-                                root.userScrollSerial++
-                                root.followLatestMessages = false
+                                // Give the gesture exclusive ownership of
+                                // viewport position and invalidate deferred work.
+                                timelineScroll.userNavigationStarted()
                             }
                         }
                         onMovementEnded: {
-                            root.previousObservedContentY = messageList.contentY
+                            timelineScroll.previousObservedContentY = messageList.contentY
                             root.updateBottomState()
                             if (!root.roomSearchSessionActive &&
-                                    root.isAtBottom &&
+                                    timelineScroll.isAtBottom &&
                                     messageList.contentY >= Math.max(
                                         0, messageList.contentHeight - messageList.height
                                     ) - 1) {
-                                root.followLatestMessages = true
+                                timelineScroll.userMovementEnded(true)
                             }
 
                             // Paginate only after a real upward gesture reaches
                             // the top. Model insertions, delegate remeasurement,
                             // and anchor restoration can no longer trigger a
                             // chain of automatic requests while contentY is zero.
-                            var reachedHistoryEdge = root.userScrolledTowardHistory &&
+                            var reachedHistoryEdge = timelineScroll.userScrolledTowardHistory &&
                                 messageList.contentY <= units.gu(6)
-                            root.userScrolledTowardHistory = false
+                            timelineScroll.userScrolledTowardHistory = false
                             if (reachedHistoryEdge)
                                 root.maybeLoadOlderMessages(true)
                         }
@@ -4629,7 +4902,7 @@ Item {
                         color: (root.themeManager ? root.themeManager.values["media.button_background"] : "#245B78")
 
                         visible: messageModel.count > 0 &&
-                                 !root.isAtBottom &&
+                                 timelineScroll.showReturnToBottom &&
                                  !root.isLoadingInitial
 
                         z: 5
@@ -4683,7 +4956,7 @@ Item {
                             themeManager: root.themeManager
                             anchors.fill: parent
 
-                            label: "Loading messages…"
+                            label: qsTranslate("RoomView", "Loading messages…")
                             spinnerSize: units.gu(5)
                             labelSize: units.gu(1.8)
 
@@ -4757,6 +5030,22 @@ Item {
                     onAttachRequested: {
                         root.openAttachmentPicker(caption)
                     }
+                    onVoiceRecordRequested: {
+                        if (!root.backend || root.roomId === "")
+                            return
+                        root.voiceRecordingRoomId = root.roomId
+                        messageComposer.stopTypingNotice()
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        messageComposer.statusText = ""
+                        root.backend.startVoiceRecording()
+                    }
+                    onVoiceStopRequested: {
+                        if (root.backend)
+                            root.backend.stopVoiceRecording()
+                    }
+                    onVoiceDiscardRequested: root.discardVoiceRecording()
+                    onVoiceSendRequested: root.sendVoiceRecording(fileUrl, durationMs)
                     onEmojiRequested: {
                         messageComposer.attachmentMenuVisible = false
                         messageComposer.pasteVisible = false
@@ -4805,7 +5094,7 @@ Item {
         )
 
         width: units.gu(27)
-        height: units.gu(18)
+        height: units.gu(23.5)
         radius: units.gu(1.5)
         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
         border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
@@ -4858,7 +5147,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "File"
+                        text: qsTranslate("RoomView", "File")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -4906,7 +5195,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "Emoji"
+                        text: qsTranslate("RoomView", "Emoji")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -4954,7 +5243,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "Find GIF"
+                        text: qsTranslate("RoomView", "Find GIF")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -4968,6 +5257,50 @@ Item {
                         messageComposer.attachmentMenuVisible = false
                         messageComposer.pasteVisible = false
                         root.openGifPicker()
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: units.gu(5.5)
+                radius: units.gu(1)
+                color: formattingOptionMouse.pressed
+                    ? (root.themeManager
+                        ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                    : "transparent"
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.5)
+                    spacing: units.gu(1.5)
+                    Text {
+                        width: units.gu(3)
+                        height: parent.height
+                        text: qsTranslate("RoomView", "B")
+                        font.bold: true
+                        color: root.themeManager
+                            ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(2.2)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Text {
+                        height: parent.height
+                        text: qsTranslate("RoomView", "Show Formatting")
+                        color: root.themeManager
+                            ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(1.8)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+                MouseArea {
+                    id: formattingOptionMouse
+                    anchors.fill: parent
+                    onClicked: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        messageComposer.formattingVisible =
+                            !messageComposer.formattingVisible
                     }
                 }
             }
@@ -5266,6 +5599,24 @@ Item {
         }
     }
 
+    // Observe taps outside the composer without taking the pointer
+    // grab from message delegates, controls, or the timeline. This also
+    // dismisses the IME when the user taps an otherwise empty room background.
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+
+        onTapped: {
+            var point = messageComposer.mapFromItem(
+                root, centroid.position.x, centroid.position.y
+            )
+            if (point.x < 0 || point.y < 0 ||
+                    point.x > messageComposer.width ||
+                    point.y > messageComposer.height) {
+                messageComposer.dismissKeyboard()
+            }
+        }
+    }
+
     MouseArea {
         id: dismissMessageActionsArea
         anchors.fill: parent
@@ -5308,6 +5659,25 @@ Item {
 
         backend: root.backend
         roomId: root.roomId
+    }
+
+
+    // Block gestures from reaching the timeline while a media viewer is open.
+    // RoomMedia is deliberately stacked above this blocker so viewer controls
+    // remain usable; message delegates and their swipe/reaction handlers do not.
+    MouseArea {
+        id: mediaViewerInputBlocker
+        anchors.fill: parent
+        z: 999
+        visible: root.modalMediaViewerOpen
+        enabled: visible
+        preventStealing: true
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse.accepted = true
+        onClicked: mouse.accepted = true
+        onDoubleClicked: mouse.accepted = true
+        onPressAndHold: mouse.accepted = true
+        onWheel: wheel.accepted = true
     }
 
 
@@ -5374,7 +5744,7 @@ Item {
         id: composerEmojiPicker
         themeManager: root.themeManager
 
-        pickerTitle: "Insert emoji"
+        pickerTitle: qsTranslate("RoomView", "Insert emoji")
         z: 3101
         visible: root.composerEmojiPickerVisible
 
@@ -5426,7 +5796,7 @@ Item {
         y: Math.max(units.gu(1), root.height - height - units.gu(2) - messageComposer.height -
                     (Qt.inputMethod.visible ? Math.min(Qt.inputMethod.keyboardRectangle.height,
                     root.height - messageComposer.height - height) : 0))
-        onGifSelected: root.selectOpenGif(url, title, attribution, mediaKind)
+        onGifSelected: root.selectOpenGif(url, title, attribution, mediaKind, allowNsfw)
         onDismissed: root.composerGifPickerVisible = false
     }
 
@@ -5443,15 +5813,41 @@ Item {
             }
             if (!fileUrl || root.pendingGifRoomId !== root.roomId) {
                 messageComposer.attachmentBusy = false
-                messageComposer.statusText = "GIF download cancelled because the room changed"
+                messageComposer.statusText = qsTranslate("RoomView", "GIF download cancelled because the room changed")
                 return
             }
-            var caption = messageComposer.currentMessage().trim()
-            if (root.pendingGifAttribution !== "")
-                caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
-            root.attachmentCaption = caption
-            messageComposer.statusText = "Uploading animated media…"
-            root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
+            // GIF inference is local and asynchronous. When adult content is
+            // disabled, unsupported media (including GIFV/MP4) receives an
+            // "unknown" verdict and is not allowed through as if it were safe.
+            if (!root.pendingGifAllowNsfw) {
+                root.pendingGifClassificationKey = requestKey
+                root.pendingGifLocalUrl = fileUrl
+                messageComposer.statusText = qsTranslate("RoomView", "Checking animated media safety…")
+                root.backend.classifyGifFile(requestKey, fileUrl)
+                return
+            }
+            root.uploadPendingGif(fileUrl)
+        }
+
+        onGifClassificationFinished: {
+            if (requestKey !== root.pendingGifClassificationKey)
+                return
+            root.pendingGifClassificationKey = ""
+            var classifiedUrl = root.pendingGifLocalUrl
+            root.pendingGifLocalUrl = ""
+            if (status !== "safe") {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = status === "unsafe"
+                    ? qsTranslate("RoomView", "This animated media was blocked by the adult-content filter.")
+                    : "Could not verify this GIF's safety; it was not sent. " + error
+                return
+            }
+            if (!classifiedUrl || root.pendingGifRoomId !== root.roomId) {
+                messageComposer.attachmentBusy = false
+                messageComposer.statusText = qsTranslate("RoomView", "Animated media upload cancelled because the room changed")
+                return
+            }
+            root.uploadPendingGif(classifiedUrl)
         }
     }
 
@@ -5476,7 +5872,7 @@ Item {
 
             if (!accepted) {
                 if (error !== "")
-                    messageComposer.statusText = "Could not open file chooser: " + error
+                    messageComposer.statusText = qsTranslate("RoomView", "Could not open file chooser: ") + error
                 return
             }
 
@@ -5543,7 +5939,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Leave chat?"
+                    text: qsTranslate("RoomView", "Leave chat?")
                     color: root.themeManager
                            ? root.themeManager.values["text.primary"]
                            : "white"
@@ -5554,9 +5950,9 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Are you sure you want to leave "
-                          + (root.roomName !== "" ? root.roomName : "this chat")
-                          + "? You will no longer receive messages from this room."
+                    text: qsTranslate("RoomView", "Are you sure you want to leave ")
+                          + (root.roomName !== "" ? root.roomName : qsTranslate("RoomView", "this chat"))
+                          + qsTranslate("RoomView", "? You will no longer receive messages from this room.")
                     color: root.themeManager
                            ? root.themeManager.values["text.secondary"]
                            : "#A8B7C5"
@@ -5596,7 +5992,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: "Cancel"
+                            text: qsTranslate("RoomView", "Cancel")
                             color: root.themeManager
                                    ? root.themeManager.values["text.primary"]
                                    : "white"
@@ -5629,7 +6025,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: root.leavingRoom ? "Leaving…" : "Leave chat"
+                            text: root.leavingRoom ? "Leaving…" : qsTranslate("RoomView", "Leave chat")
                             color: root.themeManager
                                    ? root.themeManager.values["text.primary"]
                                    : "white"
@@ -5691,7 +6087,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "Delete message?"
+                    text: qsTranslate("RoomView", "Delete message?")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.bold: true
                     font.pixelSize: units.gu(2.2 * root.themeTextScale)
@@ -5715,7 +6111,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "This will remove the message for room participants."
+                    text: qsTranslate("RoomView", "This will remove the message for room participants.")
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.Wrap
@@ -5742,7 +6138,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
-                                text: "Cancel"
+                                text: qsTranslate("RoomView", "Cancel")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }

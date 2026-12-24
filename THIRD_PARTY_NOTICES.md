@@ -21,6 +21,33 @@ are retained in the accompanying licence file. The synonym data has been
 filtered and transformed for Astro; no endorsement by the upstream projects
 is implied.
 
+## NSFW image-classification model
+
+Astro bundles the Yahoo OpenNSFW ResNet-50 model in ONNX format for local
+image classification. The model is downloaded from the immutable
+[opennsfw-onnx model-v1 release](https://github.com/gawryco/opennsfw-onnx/releases/tag/model-v1)
+during the build and its SHA-256 is verified before packaging.
+
+- File: `assets/models/open-nsfw.onnx`
+- Upstream: [Yahoo open_nsfw](https://github.com/yahoo/open_nsfw), distributed
+  in ONNX form by [gawryco/opennsfw-onnx](https://github.com/gawryco/opennsfw-onnx)
+- Model copyright: Copyright (c) 2016 Yahoo Inc.
+- Licence: BSD 2-Clause; complete notice:
+  [assets/licenses/open_nsfw-BSD-2-Clause.txt](assets/licenses/open_nsfw-BSD-2-Clause.txt)
+- SHA-256:
+  `864bb37bf8863564b87eb330ab8c785a79a773f4e7c43cb96db52ed8611305fa`
+- Size: 23,590,724 bytes (approximately 22.5 MiB)
+
+The model weights are redistributed unmodified. Astro's build fails if the
+download fails or the checksum differs; users do not need network access to
+obtain the model after installing the application. Astro bundles the ONNX Runtime 1.32.0 CPU shared library for Linux AArch64
+(Ubuntu Touch) and x86-64 (desktop). The exact upstream release archives are
+pinned by SHA-256 in CMakeLists.txt and verified before extraction. The runtime
+is installed beside AstroBackend and loaded through the plugin's relative
+runtime search path. Microsoft's complete upstream third-party notices are
+shipped in `assets/licenses/onnxruntime-ThirdPartyNotices.txt`; the runtime's
+MIT licence is included in `assets/licenses/onnxruntime-LICENSE.txt`.
+
 ## Bundled fonts
 
 Each font remains separately licensed. Its complete licence text is included
@@ -52,10 +79,7 @@ The complete licence texts are also shipped with Astro under the corresponding
 `assets/` directories. The Rust software dependency inventory is generated
 from the locked dependency graph by running
 `python3 scripts/generate-third-party-software.py`; review its output and resolve
-unknown licence declarations before release. The native Qt, GLib, Mir and
-Ubuntu Touch framework dependencies are supplied by the build/runtime platform
-and must be checked against the exact target image or distribution package
-metadata. They are not relicensed or bundled as independent Astro assets.
+unknown licence declarations before release. The native Qt, Qt Multimedia, GLib, Mir and Ubuntu Touch framework dependencies are supplied by the build/runtime platform and must be checked against the exact target image or distribution package metadata. They are not relicensed or bundled as independent Astro assets. MP4/GIFV frame sampling uses Qt Multimedia's QMediaPlayer and QVideoProbe APIs with the platform-provided multimedia backend; Astro does not bundle or link an FFmpeg decoder. The sampler reads downloaded media locally and extracts a bounded set of representative frames; no media is sent to an external classification service.
 
 ## Updating these notices
 

@@ -10,6 +10,10 @@ import "Components"
 Item {
     id: root
 
+    signal roomInformationRequested()
+    signal userProfileRequested(string userId, string displayName, string avatarUrl)
+    signal externalLinkRequested(string url)
+
     // =========================================================
     // Properties
     // =========================================================
@@ -22,6 +26,7 @@ Item {
     property bool roomsLoading: false
     property bool sortMenuVisible: false
     property bool initialRoomPopulationComplete: false
+    property bool directRoomIndexReady: false
     property bool pendingRoomResponseFinished: false
     property bool roomOptionsMenuOpen: false
     readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
@@ -70,6 +75,7 @@ Item {
     // Object and collection references
     property var backend
     property var chatPreferences
+    property var generalPreferences
     property var mainRoot
     property var mediaPreferences
     property var pendingRoomIds: []
@@ -320,6 +326,108 @@ function roomNameForId(id) {
     return id
 }
 
+function roomChildrenForId(id) {
+    var children = []
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        var parents = room.parentSpaceIds || []
+        if (typeof parents === "string") {
+            try { parents = JSON.parse(parents) } catch (e) { parents = [] }
+        }
+        if (Array.isArray(parents) && parents.indexOf(id) !== -1) {
+            children.push({
+                roomId: room.roomId,
+                name: room.name,
+                kind: room.kind || "room",
+                avatarUrl: room.avatarUrl || ""
+            })
+        }
+    }
+    children.sort(function(a, b) {
+        return String(a.name || "").toLowerCase().localeCompare(
+            String(b.name || "").toLowerCase()
+        )
+    })
+    return children
+}
+
+function directRoomCandidates() {
+    var candidates = []
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (room.kind !== "dm")
+            continue
+        candidates.push({
+            roomId: room.roomId,
+            directUserIds: room.directUserIds || []
+        })
+    }
+    return candidates
+}
+
+function sharedRoomCandidates() {
+    var candidates = []
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (!room.roomId || room.kind === "space")
+            continue
+        candidates.push({
+            roomId: room.roomId,
+            name: room.name || room.roomId,
+            kind: room.kind || "room"
+        })
+    }
+    return candidates
+}
+
+function roomParentForId(id) {
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (room.roomId !== id)
+            continue
+        var parents = room.parentSpaceIds || []
+        if (typeof parents === "string") {
+            try { parents = JSON.parse(parents) } catch (e) { parents = [] }
+        }
+        if (!Array.isArray(parents))
+            return null
+        for (var p = 0; p < parents.length; ++p) {
+            var parentId = String(parents[p] || "")
+            if (!parentId)
+                continue
+            for (var j = 0; j < roomModel.count; ++j) {
+                var parent = roomModel.get(j)
+                if (parent.roomId === parentId) {
+                    return {
+                        roomId: parentId,
+                        name: parent.name || parentId,
+                        avatarUrl: parent.avatarUrl || ""
+                    }
+                }
+            }
+        }
+        return null
+    }
+    return null
+}
+
+function openRoomInformationForId(id) {
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (room.roomId !== id)
+            continue
+        root.selectedRoomId = room.roomId
+        root.selectedRoom = room.name
+        root.selectedPreview = room.preview || ""
+        root.selectedRoomAvatarUrl = room.avatarUrl || ""
+        root.selectedRoomKind = room.kind || "room"
+        root.selectedRoomEncrypted = room.isEncrypted === true
+        root.roomInformationRequested()
+        return true
+    }
+    return false
+}
+
 function roomAvatarForId(id) {
     if (!id)
         return ""
@@ -422,7 +530,7 @@ function roomDataForModel(room) {
     var kind = room.kind || "room"
     var preview = room.topic || (
         kind === "space" ? "Matrix Space" :
-        kind === "dm" ? "Direct message" :
+        kind === "dm" ? qsTranslate("ChatPage", "Direct message") :
         "Matrix room"
     )
 
@@ -433,8 +541,8 @@ function roomDataForModel(room) {
         preview = "Space · " + preview
     else if (kind === "dm")
         preview = memberCount > 2
-                ? "Group direct message · " + memberCount + " people"
-                : "Direct message"
+                ? qsTranslate("ChatPage", "Group direct message · %1 people").arg(memberCount)
+                : qsTranslate("ChatPage", "Direct message")
 
     return {
         name: roomName,
@@ -447,6 +555,7 @@ function roomDataForModel(room) {
         kind: kind,
         memberCount: memberCount,
         isEncrypted: room.is_encrypted === true,
+        directUserIds: room.direct_user_ids || [],
         unreadCount: Number(room.unread_count || 0),
         mentionCount: Number(room.mention_count || 0),
         parentSpaceIds: JSON.stringify(room.parent_space_ids || []),
@@ -1330,7 +1439,7 @@ function loadRooms(json, finished) {
                                 verticalCenterOffset: parent.actionsOnSecondLine ? -units.gu(2.5) : 0
                             }
 
-                            text: "CONVERSATIONS"
+                            text: qsTranslate("ChatPage", "CONVERSATIONS")
                             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                             font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             font.bold: true
@@ -1402,7 +1511,7 @@ function loadRooms(json, finished) {
                                 verticalCenter: parent.verticalCenter
                             }
 
-                            text: "Synchronising Matrix..."
+                            text: qsTranslate("ChatPage", "Synchronising Matrix...")
                             color: (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         }
@@ -1475,7 +1584,7 @@ function loadRooms(json, finished) {
 
                                         Text {
                                             anchors.fill: parent
-                                            text: "Search rooms, people or Spaces"
+                                            text: qsTranslate("ChatPage", "Search rooms, people or Spaces")
                                             color: root.christmasThemeActive ? "#E9C9A0" : (root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5")
                                             font.family: root.themeFontFamily
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
@@ -1550,22 +1659,22 @@ function loadRooms(json, finished) {
                                     Repeater {
                                         model: [
                                             {
-                                                label: "All",
+                                                label: qsTranslate("ChatPage", "All"),
                                                 value: "all",
                                                 icon: "view-list-symbolic"
                                             },
                                             {
-                                                label: "Spaces",
+                                                label: qsTranslate("ChatPage", "Spaces"),
                                                 value: "spaces",
                                                 icon: "view-grid-symbolic"
                                             },
                                             {
-                                                label: "Direct",
+                                                label: qsTranslate("ChatPage", "Direct"),
                                                 value: "direct",
                                                 icon: "contact"
                                             },
                                             {
-                                                label: "Rooms",
+                                                label: qsTranslate("ChatPage", "Rooms"),
                                                 value: "rooms",
                                                 icon: "tag"
                                             }
@@ -1843,7 +1952,7 @@ function loadRooms(json, finished) {
                                         font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
-                                        text: "Expand all Spaces"
+                                        text: qsTranslate("ChatPage", "Expand all Spaces")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -1871,7 +1980,7 @@ function loadRooms(json, finished) {
                                         font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
-                                        text: "Collapse all Spaces"
+                                        text: qsTranslate("ChatPage", "Collapse all Spaces")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -1936,6 +2045,31 @@ function loadRooms(json, finished) {
                             root.inviteStatus = ""
                             root.inviteInProgress = false
                             root.inviteDialogVisible = true
+                        }
+
+                        onRoomInformationRequested: {
+                            if (root.mainRoot && root.mainRoot.matrixRestoring)
+                                return
+
+                            root.dismissSearchKeyboard()
+                            root.selectedRoomId = roomId
+                            root.selectedRoom = name
+                            root.selectedPreview = preview
+                            root.selectedRoomAvatarUrl = ""
+                            root.selectedRoomKind = "room"
+                            root.selectedRoomEncrypted = false
+
+                            for (var i = 0; i < roomModel.count; i++) {
+                                var room = roomModel.get(i)
+                                if (room.roomId === roomId) {
+                                    root.selectedRoomAvatarUrl = room.avatarUrl || ""
+                                    root.selectedRoomKind = room.kind || "room"
+                                    root.selectedRoomEncrypted = room.isEncrypted === true
+                                    break
+                                }
+                            }
+
+                            root.roomInformationRequested()
                         }
 
                         onRoomSelected: {
@@ -2024,7 +2158,7 @@ function loadRooms(json, finished) {
                                 }
 
                                 Text {
-                                    text: "Settings"
+                                    text: qsTranslate("ChatPage", "Settings")
                                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -2112,7 +2246,9 @@ function loadRooms(json, finished) {
                 backend: root.backend
                 themeManager: root.themeManager
                 mediaPreferences: root.mediaPreferences
+                onExternalLinkRequested: root.externalLinkRequested(url)
                 chatPreferences: root.chatPreferences
+                generalPreferences: root.generalPreferences
                 roomId: root.selectedRoomId
                 conversationActive: root.showConversation
                 roomName: root.selectedRoom
@@ -2157,6 +2293,9 @@ function loadRooms(json, finished) {
                     if (root.backend)
                         root.backend.refreshMatrixRooms()
                 }
+
+                onRoomInformationRequested: root.roomInformationRequested()
+                onUserProfileRequested: root.userProfileRequested(userId, displayName, avatarUrl)
 
                 onCallRequested: {
                     if (!root.mainRoot || root.mainRoot.matrixRestoring)
@@ -2271,7 +2410,7 @@ function loadRooms(json, finished) {
                 spacing: units.gu(1.4)
 
                 Text {
-                    text: "Invite to " + root.inviteRoomName
+                    text: qsTranslate("ChatPage", "Invite to ") + root.inviteRoomName
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.family: root.themeManager ? root.themeManager.values["text.heading_font_family"] : "Ubuntu"
                     font.pixelSize: units.gu(2.1)
@@ -2280,7 +2419,7 @@ function loadRooms(json, finished) {
                     wrapMode: Text.Wrap
                 }
                 Text {
-                    text: "Enter a Matrix username (for example, @alice:matrix.org)."
+                    text: qsTranslate("ChatPage", "Enter a Matrix username (for example, @alice:matrix.org).")
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"
                     font.pixelSize: units.gu(1.5)
                     width: parent.width
@@ -2310,12 +2449,12 @@ function loadRooms(json, finished) {
                     radius: units.gu(1)
                     color: root.themeManager ? root.themeManager.values["components.accent"] : "#477FA0"
                     opacity: root.inviteUserId.trim().length > 0 && !root.inviteInProgress ? 1 : 0.55
-                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? "Inviting…" : "Invite"; color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
+                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? qsTranslate("ChatPage", "Inviting…") : qsTranslate("ChatPage", "Invite"); color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
                     MouseArea {
                         anchors.fill: parent
                         enabled: root.inviteUserId.trim().length > 0 && !root.inviteInProgress
                         onClicked: {
-                            if (!root.backend) { root.inviteStatus = "Matrix is not available."; return }
+                            if (!root.backend) { root.inviteStatus = qsTranslate("ChatPage", "Matrix is not available."); return }
                             root.inviteInProgress = true
                             root.inviteStatus = ""
                             root.backend.inviteUserToRoom(root.inviteRoomId, root.inviteUserId.trim())
@@ -2327,15 +2466,15 @@ function loadRooms(json, finished) {
                     height: units.gu(4.5)
                     radius: units.gu(1)
                     color: root.themeManager ? root.themeManager.values["chat.menu_separator"] : "#344B5C"
-                    Text { anchors.centerIn: parent; text: "Copy invite link"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
+                    Text { anchors.centerIn: parent; text: qsTranslate("ChatPage", "Copy invite link"); color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
                             var link = "https://matrix.to/#/" + encodeURIComponent(root.inviteRoomId)
                             if (root.backend && root.backend.copyTextToClipboard(link))
-                                root.inviteStatus = "Room link copied. People may still need an invitation or permission to join."
+                                root.inviteStatus = qsTranslate("ChatPage", "Room link copied. People may still need an invitation or permission to join.")
                             else
-                                root.inviteStatus = "Could not copy the room link."
+                                root.inviteStatus = qsTranslate("ChatPage", "Could not copy the room link.")
                         }
                     }
                 }
@@ -2352,7 +2491,7 @@ function loadRooms(json, finished) {
                     height: units.gu(4)
                     radius: units.gu(1)
                     color: "transparent"
-                    Text { anchors.centerIn: parent; text: "Close"; color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
+                    Text { anchors.centerIn: parent; text: qsTranslate("ChatPage", "Close"); color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
                     MouseArea { anchors.fill: parent; onClicked: root.inviteDialogVisible = false }
                 }
             }
@@ -2365,7 +2504,7 @@ function loadRooms(json, finished) {
             if (roomId !== root.inviteRoomId)
                 return
             root.inviteInProgress = false
-            root.inviteStatus = error === "" ? "Invitation sent to " + userId : error
+            root.inviteStatus = error === "" ? qsTranslate("ChatPage", "Invitation sent to %1").arg(userId) : error
             if (error === "" && root.backend)
                 root.backend.refreshMatrixRooms()
         }

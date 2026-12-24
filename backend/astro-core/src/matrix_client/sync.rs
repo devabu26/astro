@@ -59,6 +59,7 @@ impl MatrixClientManager {
             let active_timeline_room = Arc::clone(&self.active_timeline_room);
             let pending_timeline_recovery =
                 Arc::clone(&self.pending_timeline_recovery);
+            let initial_sync_complete = Arc::clone(&self.initial_sync_complete);
             let (cancel_tx, mut cancel_rx) = tokio::sync::oneshot::channel::<()>();
 
             let thread = std::thread::Builder::new()
@@ -98,6 +99,7 @@ impl MatrixClientManager {
                             let callback_recovery_queue =
                                 Arc::clone(&pending_timeline_recovery);
                             let callback_disconnected = Arc::clone(&sync_was_disconnected);
+                            let callback_initial_sync_complete = Arc::clone(&initial_sync_complete);
 
                             let sync_result = tokio::select! {
                                 _ = &mut cancel_rx => {
@@ -111,6 +113,7 @@ impl MatrixClientManager {
                                         let recovery_queue =
                                             Arc::clone(&callback_recovery_queue);
                                         let disconnected = Arc::clone(&callback_disconnected);
+                                        let initial_sync_complete = Arc::clone(&callback_initial_sync_complete);
 
                                         async move {
                                             match result {
@@ -119,6 +122,9 @@ impl MatrixClientManager {
                                                     Err(error)
                                                 }
                                                 Ok(_) => {
+                                                    // The SDK store is ready for duplicate-safe room lookups
+                                                    // only after a successful homeserver response is applied.
+                                                    initial_sync_complete.store(true, Ordering::Release);
                                                     if disconnected.swap(false, Ordering::AcqRel) {
                                                         let room_id = active_room
                                                             .lock()
@@ -714,7 +720,7 @@ impl MatrixClientManager {
                             "room"
                         };
 
-                        let (name, avatar_url, human_member_count) = if is_dm {
+                        let (name, avatar_url, human_member_count, direct_user_ids) = if is_dm {
                             let members = room
                                 .members_no_sync(RoomMemberships::JOIN)
                                 .await
@@ -747,6 +753,16 @@ impl MatrixClientManager {
                                 .iter()
                                 .filter(|member| !member.is_service_member())
                                 .count();
+                            // Keep every other joined member in the index. A
+                            // conversation is a one-to-one DM only when this list
+                            // contains exactly the profile user and nobody else.
+                            let direct_user_ids: Vec<String> = members
+                                .iter()
+                                .filter(|member| {
+                                    Some(member.user_id()) != current_user_id.as_deref()
+                                })
+                                .map(|member| member.user_id().to_string())
+                                .collect();
 
                             let name = if other_member_names.len() > 1 {
                                 format!(
@@ -765,7 +781,7 @@ impl MatrixClientManager {
                                 .and_then(|member| member.avatar_url().map(ToString::to_string))
                                 .or_else(|| info.avatar_url().map(ToString::to_string));
 
-                            (name, avatar_url, human_member_count)
+                            (name, avatar_url, human_member_count, direct_user_ids)
                         } else {
                             let name = info
                                 .name()
@@ -774,7 +790,7 @@ impl MatrixClientManager {
 
                             let avatar_url = info.avatar_url().map(ToString::to_string);
 
-                            (name, avatar_url, info.joined_members_count() as usize)
+                            (name, avatar_url, info.joined_members_count() as usize, Vec::new())
                         };
 
                         if !is_dm && !is_space {
@@ -802,6 +818,7 @@ impl MatrixClientManager {
                             "avatar_url": avatar_url,
                             "member_count": info.joined_members_count(),
                             "human_member_count": human_member_count,
+                            "direct_user_ids": direct_user_ids,
                             "unread_count": unread.notification_count,
                             "mention_count": unread.highlight_count,
                             "last_activity": last_activity,
@@ -840,6 +857,100 @@ impl MatrixClientManager {
         }
 
         Ok(rooms_json)
+    }
+
+    /// Return the currently cached joined members without waiting for a
+    /// homeserver member-list request. This is the fast first phase shown by
+    /// the room information page.
+    pub fn room_members_json(&mut self, room_id: &str) -> Result<String, String> {
+        self.room_members_json_with_sync(room_id, false)
+    }
+
+    /// Synchronize the full member list, then return the updated local snapshot.
+    /// The UI can merge this second phase into the already visible cached list.
+    pub fn sync_room_members_json(&mut self, room_id: &str) -> Result<String, String> {
+        self.room_members_json_with_sync(room_id, true)
+    }
+
+    fn room_members_json_with_sync(
+        &mut self,
+        room_id: &str,
+        synchronize: bool,
+    ) -> Result<String, String> {
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?
+            .clone();
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let room = client
+            .get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+        self.runtime.block_on(async move {
+            if synchronize {
+                room.sync_members().await
+                    .map_err(|error| format!("Could not synchronize room members: {error}"))?;
+            }
+
+            let members = room.members_no_sync(RoomMemberships::JOIN).await
+                .map_err(|error| format!("Could not retrieve room members: {error}"))?;
+            let mut entries = members.into_iter().map(|member| {
+                let user_id = member.user_id().to_string();
+                let display_name = member.display_name()
+                    .map(str::trim).filter(|name| !name.is_empty())
+                    .map(str::to_owned).unwrap_or_else(|| user_id.clone());
+                serde_json::json!({
+                    "user_id": user_id,
+                    "display_name": display_name,
+                    "avatar_url": member.avatar_url().map(ToString::to_string),
+                    "is_service_member": member.is_service_member()
+                })
+            }).collect::<Vec<_>>();
+            entries.sort_by(|a, b| {
+                a["display_name"].as_str().unwrap_or_default().to_lowercase()
+                    .cmp(&b["display_name"].as_str().unwrap_or_default().to_lowercase())
+            });
+            Ok(serde_json::json!({
+                "room_id": room_id,
+                "members": entries,
+                "is_final": synchronize
+            }).to_string())
+        })
+    }
+
+    /// Check one user's membership without materialising the room's full member list.
+    pub fn room_has_joined_member(&mut self, room_id: &str, user_id: &str) -> Result<bool, String> {
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?
+            .clone();
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_user_id = matrix_sdk::ruma::UserId::parse(user_id)
+            .map_err(|error| format!("Invalid Matrix user ID: {error}"))?;
+        self.runtime.block_on(async move {
+            // Query this user's m.room.member state event directly. The
+            // /state/{type}/{stateKey} endpoint avoids fetching the room's
+            // entire member list, including in lazy-loaded large rooms.
+            let request = matrix_sdk::ruma::api::client::state::get_state_event_for_key::v3::Request::new(
+                parsed_room_id,
+                matrix_sdk::ruma::events::StateEventType::RoomMember,
+                parsed_user_id.to_string(),
+            );
+            let response = match client.send(request).await {
+                Ok(response) => response,
+                Err(error) if error.client_api_error_kind()
+                    == Some(&matrix_sdk::ruma::api::error::ErrorKind::NotFound) => {
+                    return Ok(false);
+                }
+                Err(error) => return Err(format!("Could not retrieve room member: {error}")),
+            };
+            let content = response.into_content()
+                .deserialize_as_unchecked::<matrix_sdk::ruma::events::room::member::RoomMemberEventContent>()
+                .map_err(|error| format!("Could not parse room member state: {error}"))?;
+            Ok(matches!(
+                content.membership,
+                matrix_sdk::ruma::events::room::member::MembershipState::Join
+            ))
+        })
     }
 
     /// Resume Matrix syncing after the application returns to the foreground.

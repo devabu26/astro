@@ -16,17 +16,17 @@ Item {
 
     FileDialog {
         id: saveDialog
-        title: "Save media"
+        title: qsTranslate("DesktopImageViewerExport", "Save media")
         selectExisting: false
         selectMultiple: false
-        nameFilters: ["Media files (*)", "All files (*)"]
+        nameFilters: [qsTranslate("DesktopImageViewerExport", "Media files (*)"), qsTranslate("DesktopImageViewerExport", "All files (*)")]
         onAccepted: {
             var success = root.backend &&
                           root.backend.copyFileTo(root.sourceUrl, fileUrl.toString())
             root.completed(success,
-                            success ? "File saved" : "Could not save the file")
+                            success ? qsTranslate("DesktopImageViewerExport", "File saved") : qsTranslate("DesktopImageViewerExport", "Could not save the file"))
         }
-        onRejected: root.completed(false, "Export cancelled")
+        onRejected: root.completed(false, qsTranslate("DesktopImageViewerExport", "Export cancelled"))
     }
 
     Component.onCompleted: {

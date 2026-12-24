@@ -1,7 +1,7 @@
 use super::*;
 
 use matrix_sdk::ruma::api::client::room::create_room::v3::{Request as CreateRoomRequest, RoomPreset};
-use matrix_sdk::ruma::events::{room::encryption::RoomEncryptionEventContent, InitialStateEvent};
+use matrix_sdk::ruma::events::{room::{encryption::RoomEncryptionEventContent, join_rules::JoinRule}, InitialStateEvent};
 use matrix_sdk::ruma::UserId;
 use matrix_sdk::notification_settings::{IsEncrypted, IsOneToOne, RoomNotificationMode};
 
@@ -55,38 +55,136 @@ fn utf16_range_to_byte_range(message: &str, start: usize, length: usize) -> Opti
     Some((byte_start?, byte_end?))
 }
 
-fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)]) -> String {
-    let mut links = mention_links.to_vec();
-    links.sort_by_key(|(start, _, _)| *start);
+fn render_formatted_inline(
+    message: &str,
+    mention_links: &[(usize, usize, String)],
+) -> String {
     let mut output = String::new();
     let mut cursor = 0usize;
+    let mut links = mention_links.to_vec();
+    links.sort_by_key(|(start, _, _)| *start);
 
-    for (start, end, user_id) in links {
-        if start < cursor || end <= start || end > message.len()
-            || !message.is_char_boundary(start) || !message.is_char_boundary(end)
-        {
+    while cursor < message.len() {
+        if let Some((start, end, user_id)) = links.iter().find(|(start, end, _)| {
+            *start == cursor && *end > *start && *end <= message.len()
+                && message.is_char_boundary(*end)
+        }) {
+            let label = &message[*start..*end];
+            if label.starts_with('@') {
+                let href = format!("https://matrix.to/#/{user_id}");
+                output.push_str(&format!(
+                    "<a href=\"{}\">{}</a>",
+                    escape_matrix_html(&href),
+                    escape_matrix_html(label)
+                ));
+                cursor = *end;
+                continue;
+            }
+        }
+
+        let formats = [
+            ("**", "<strong>", "</strong>"),
+            ("~~", "<del>", "</del>"),
+            ("`", "<code>", "</code>"),
+            ("*", "<em>", "</em>"),
+            ("_", "<em>", "</em>"),
+        ];
+        let mut matched = false;
+        for (marker, open, close) in formats {
+            if message[cursor..].starts_with(marker) {
+                let inner_start = cursor + marker.len();
+                if let Some(relative_end) = message[inner_start..].find(marker) {
+                    let inner_end = inner_start + relative_end;
+                    if inner_end > inner_start && message.is_char_boundary(inner_end) {
+                        let inner_links: Vec<(usize, usize, String)> = links.iter()
+                            .filter_map(|(link_start, link_end, user_id)| {
+                                if *link_start >= inner_start && *link_end <= inner_end {
+                                    Some((
+                                        *link_start - inner_start,
+                                        *link_end - inner_start,
+                                        user_id.clone(),
+                                    ))
+                                } else {
+                                    None
+                                }
+                            })
+                            .collect();
+                        output.push_str(open);
+                        output.push_str(&render_formatted_inline(
+                            &message[inner_start..inner_end],
+                            &inner_links,
+                        ));
+                        output.push_str(close);
+                        cursor = inner_end + marker.len();
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if matched {
             continue;
         }
-        let label = &message[start..end];
-        if !label.starts_with('@') {
-            continue;
+
+        let ch = message[cursor..].chars().next().expect("cursor is within message");
+        if ch == '\n' {
+            output.push_str("<br />");
+        } else {
+            output.push_str(&escape_matrix_html(&ch.to_string()));
         }
-        output.push_str(&escape_matrix_html(&message[cursor..start]));
-        let href = format!("https://matrix.to/#/{user_id}");
-        output.push_str(&format!(
-            "<a href=\"{}\">{}</a>",
-            escape_matrix_html(&href),
-            escape_matrix_html(label)
-        ));
-        cursor = end;
+        cursor += ch.len_utf8();
     }
-    output.push_str(&escape_matrix_html(&message[cursor..]));
-    output.replace('\n', "<br />")
+    output
+}
+
+fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)]) -> String {
+    render_formatted_inline(message, mention_links)
+}
+
+fn contains_supported_formatting(message: &str) -> bool {
+    ["**", "~~", "`", "*", "_"].iter().any(|marker| {
+        message.match_indices(marker).count() >= 2
+    })
+}
+
+fn plain_text_from_formatting(message: &str) -> String {
+    let mut output = String::new();
+    let mut cursor = 0usize;
+    let formats = ["**", "~~", "`", "*", "_"];
+    while cursor < message.len() {
+        let mut matched = false;
+        for marker in formats {
+            if message[cursor..].starts_with(marker) {
+                let inner_start = cursor + marker.len();
+                if let Some(relative_end) = message[inner_start..].find(marker) {
+                    let inner_end = inner_start + relative_end;
+                    if inner_end > inner_start && message.is_char_boundary(inner_end) {
+                        output.push_str(&plain_text_from_formatting(
+                            &message[inner_start..inner_end],
+                        ));
+                        cursor = inner_end + marker.len();
+                        matched = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if matched {
+            continue;
+        }
+        let ch = message[cursor..].chars().next().expect("cursor is within message");
+        output.push(ch);
+        cursor += ch.len_utf8();
+    }
+    output
 }
 
 #[cfg(test)]
 mod mention_format_tests {
-    use super::{formatted_mention_body, parse_mention_token, utf16_range_to_byte_range};
+    use super::{
+        formatted_mention_body, parse_mention_token, plain_text_from_formatting,
+        utf16_range_to_byte_range,
+    };
 
     #[test]
     fn exact_ranges_link_only_the_selected_occurrence() {
@@ -114,6 +212,39 @@ mod mention_format_tests {
     }
 
     #[test]
+    fn renders_supported_inline_formatting_as_matrix_html() {
+        let html = formatted_mention_body(
+            "**bold** and *italic* and ~~removed~~ and `code`",
+            &[],
+        );
+        assert_eq!(
+            html,
+            "<strong>bold</strong> and <em>italic</em> and <del>removed</del> and <code>code</code>"
+        );
+    }
+
+    #[test]
+    fn plain_fallback_removes_formatting_markers() {
+        assert_eq!(
+            plain_text_from_formatting("**bold** and *italic* and `code`"),
+            "bold and italic and code"
+        );
+    }
+
+    #[test]
+    fn formatting_does_not_disable_mention_links() {
+        let message = "**hello @Alice**";
+        let (start, end) = utf16_range_to_byte_range(message, 8, 6).unwrap();
+        let html = formatted_mention_body(
+            message,
+            &[(start, end, "@alice:example.org".to_owned())],
+        );
+        assert!(html.starts_with("<strong>hello "));
+        assert!(html.contains("<a href=\"https://matrix.to/#/@alice:example.org\">@Alice</a>"));
+        assert!(html.ends_with("</strong>"));
+    }
+
+    #[test]
     fn escapes_untrusted_message_text() {
         let html = formatted_mention_body(
             "<script>alert(1)</script>",
@@ -122,6 +253,112 @@ mod mention_format_tests {
         assert_eq!(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
     }
 }
+
+
+fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
+    if bins == 0 || data.len() < 44 || &data[0..4] != b"RIFF" ||
+        &data[8..12] != b"WAVE" {
+        return None;
+    }
+
+    let mut offset = 12usize;
+    let mut pcm_16bit_mono = false;
+    while offset.checked_add(8)? <= data.len() {
+        let chunk_size = u32::from_le_bytes(
+            data.get(offset + 4..offset + 8)?.try_into().ok()?
+        ) as usize;
+        let chunk_start = offset.checked_add(8)?;
+        let chunk_end = chunk_start.checked_add(chunk_size)?;
+        if chunk_end > data.len() {
+            return None;
+        }
+
+        if &data[offset..offset + 4] == b"fmt " {
+            if chunk_size < 16 {
+                return None;
+            }
+            let format = u16::from_le_bytes(data[chunk_start..chunk_start + 2].try_into().ok()?);
+            let channels = u16::from_le_bytes(data[chunk_start + 2..chunk_start + 4].try_into().ok()?);
+            let bits_per_sample = u16::from_le_bytes(data[chunk_start + 14..chunk_start + 16].try_into().ok()?);
+            pcm_16bit_mono = format == 1 && channels == 1 && bits_per_sample == 16;
+        } else if &data[offset..offset + 4] == b"data" {
+            if !pcm_16bit_mono || chunk_end <= chunk_start {
+                return None;
+            }
+
+            let sample_count = (chunk_end - chunk_start) / 2;
+            if sample_count == 0 {
+                return None;
+            }
+
+            let mut waveform = Vec::with_capacity(bins);
+            for bin in 0..bins {
+                let first = bin * sample_count / bins;
+                let last = ((bin + 1) * sample_count / bins)
+                    .max(first + 1)
+                    .min(sample_count);
+                let byte_start = chunk_start + first * 2;
+                let byte_end = chunk_start + last * 2;
+                let peak = data[byte_start..byte_end]
+                    .chunks_exact(2)
+                    .map(|sample| {
+                        i16::from_le_bytes([sample[0], sample[1]]).unsigned_abs() as f32
+                            / 32768.0
+                    })
+                    .fold(0.0f32, f32::max);
+                waveform.push(peak.clamp(0.0, 1.0));
+            }
+            return Some(waveform);
+        }
+
+        offset = chunk_start.checked_add(chunk_size)?
+            .checked_add(chunk_size & 1)?;
+    }
+
+    None
+}
+
+
+#[cfg(test)]
+mod voice_waveform_tests {
+    use super::wav_voice_waveform;
+
+    fn pcm_wav(samples: &[i16]) -> Vec<u8> {
+        let data_size = (samples.len() * 2) as u32;
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data_size).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&48000u32.to_le_bytes());
+        wav.extend_from_slice(&96000u32.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&data_size.to_le_bytes());
+        for sample in samples {
+            wav.extend_from_slice(&sample.to_le_bytes());
+        }
+        wav
+    }
+
+    #[test]
+    fn waveform_uses_real_pcm_peak_levels() {
+        let wav = pcm_wav(&[0, 16384, -32768, 0]);
+        let waveform = wav_voice_waveform(&wav, 2).unwrap();
+        assert_eq!(waveform, vec![0.5, 1.0]);
+    }
+
+    #[test]
+    fn waveform_rejects_non_wav_and_empty_audio() {
+        assert!(wav_voice_waveform(b"not a wav", 16).is_none());
+        let wav = pcm_wav(&[]);
+        assert!(wav_voice_waveform(&wav, 16).is_none());
+    }
+}
+
 
 impl MatrixClientManager {
     pub fn create_direct_chat(
@@ -138,6 +375,65 @@ impl MatrixClientManager {
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
         self.runtime.block_on(async {
+            // Do not make a duplicate decision from the pre-sync room cache.
+            if !self.initial_sync_complete.load(Ordering::Acquire) {
+                return Err(
+                    "Matrix is still synchronising. Please try starting the conversation again shortly."
+                        .to_string()
+                );
+            }
+
+            let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
+            for room in client.joined_rooms() {
+                let info = room.clone_info();
+                if info.room_type() == Some(&RoomType::Space)
+                    || info.joined_members_count() != 2
+                {
+                    continue;
+                }
+
+                // Do not require the m.direct account-data marker here: older
+                // one-to-one conversations may not be indexed there. A private,
+                // invite-only room with exactly these two joined users is still
+                // the existing conversation. Public rooms are never reused.
+                // If join-rule state is absent, fail closed rather than risk a
+                // duplicate while the local room cache is incomplete.
+                match info.join_rule() {
+                    Some(JoinRule::Invite) => {}
+                    Some(_) => continue,
+                    None => {
+                        return Err(format!(
+                            "Could not verify whether existing direct room {} is private. Please retry after synchronisation.",
+                            room.room_id()
+                        ));
+                    }
+                }
+
+                // Lazy member loading makes members_no_sync() incomplete.
+                // Synchronise candidate membership before deciding to create.
+                let members = room.members(RoomMemberships::JOIN).await
+                    .map_err(|error| format!(
+                        "Could not verify members of existing direct room {}: {error}",
+                        room.room_id()
+                    ))?;
+                if members.len() != 2 {
+                    continue;
+                }
+
+                let other_members: Vec<_> = members
+                    .iter()
+                    .filter(|member| {
+                        Some(member.user_id()) != current_user_id.as_deref()
+                    })
+                    .collect();
+
+                if other_members.len() == 1
+                    && other_members[0].user_id().as_str() == parsed_user_id.as_str()
+                {
+                    return Ok(room.room_id().to_string());
+                }
+            }
+
             let mut request = CreateRoomRequest::new();
             request.invite = vec![parsed_user_id];
             request.is_direct = true;
@@ -286,11 +582,12 @@ impl MatrixClientManager {
                     Some((byte_start, byte_end, user_id.to_string()))
                 })
                 .collect();
-            let mut content = if mention_links.is_empty() {
+            let mut content = if mention_links.is_empty()
+                && !contains_supported_formatting(message) {
                 RoomMessageEventContent::text_plain(message.to_owned())
             } else {
                 RoomMessageEventContent::text_html(
-                    message.to_owned(),
+                    plain_text_from_formatting(message),
                     formatted_mention_body(message, &mention_links),
                 )
             };
@@ -628,6 +925,99 @@ impl MatrixClientManager {
             .map_err(|error| {
                 format!("Could not upload and send attachment: {error}")
             })
+    }
+
+
+    /// Upload and send a recorded Matrix voice message.
+    ///
+    /// This uses AttachmentInfo::Voice so the SDK emits the MSC3245 voice
+    /// marker and MSC1767 audio details, while retaining normal encrypted
+    /// media upload for encrypted rooms.
+    pub fn send_room_voice_message(
+        &self,
+        room_id: &str,
+        file_path: &str,
+        duration_ms: u64,
+        progress_callback: Option<extern "C" fn(*mut c_void, usize, usize)>,
+        progress_context: *mut c_void,
+    ) -> Result<String, String> {
+        const MAX_VOICE_SIZE: u64 = 64 * 1024 * 1024;
+        const MAX_VOICE_DURATION_MS: u64 = 5 * 60 * 1000;
+
+        if file_path.trim().is_empty() {
+            return Err("Voice recording path must not be empty".into());
+        }
+        if duration_ms == 0 || duration_ms > MAX_VOICE_DURATION_MS {
+            return Err("Voice recording duration must be between 1 ms and 5 minutes".into());
+        }
+
+        let path = Path::new(file_path);
+        let metadata = fs::metadata(path)
+            .map_err(|error| format!("Could not inspect voice recording: {error}"))?;
+        if !metadata.is_file() || metadata.len() <= 44 || metadata.len() > MAX_VOICE_SIZE {
+            return Err("Voice recording is empty, invalid, or exceeds the 64 MiB limit".into());
+        }
+
+        let data = fs::read(path)
+            .map_err(|error| format!("Could not read voice recording: {error}"))?;
+        let waveform = wav_voice_waveform(&data, 48)
+            .ok_or_else(|| "Voice recording is not a supported PCM WAV file".to_string())?;
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        let file_size = matrix_sdk::ruma::UInt::try_from(data.len() as u64)
+            .map_err(|_| "Voice recording size is outside the Matrix metadata range".to_string())?;
+        let config = matrix_sdk::attachment::AttachmentConfig::new()
+            .info(matrix_sdk::attachment::AttachmentInfo::Voice(
+                matrix_sdk::attachment::BaseAudioInfo {
+                    duration: Some(Duration::from_millis(duration_ms)),
+                    size: Some(file_size),
+                    waveform: Some(waveform),
+                },
+            ));
+
+        let progress = SharedObservable::new(TransmissionProgress::default());
+        let mut subscriber = progress.subscribe();
+        let send_progress = progress.clone();
+
+        let content_type: mime::Mime = "audio/wav"
+            .parse()
+            .expect("static WAV MIME type is valid");
+        let send_future = async move {
+            room.send_attachment(
+                "voice-message.wav".to_owned(),
+                &content_type,
+                data,
+                config,
+            )
+            .with_send_progress_observable(send_progress)
+            .await
+        };
+
+        let result = self.runtime.block_on(async {
+            tokio::pin!(send_future);
+            loop {
+                tokio::select! {
+                    result = &mut send_future => break result,
+                    update = subscriber.next() => {
+                        if let Some(update) = update {
+                            if let Some(callback) = progress_callback {
+                                callback(progress_context, update.current, update.total);
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        result
+            .map(|response| response.event_id.to_string())
+            .map_err(|error| format!("Could not upload and send voice message: {error}"))
     }
 
     /// Toggle a Matrix reaction on an existing room timeline event.

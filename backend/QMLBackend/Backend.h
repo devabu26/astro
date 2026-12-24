@@ -7,6 +7,8 @@
 #include <QPointer>
 #include <QVariantMap>
 #include <QHash>
+#include <QAudioFormat>
+#include <QVector>
 
 class QThread;
 class NativeAalCamera;
@@ -16,6 +18,12 @@ class StorageWorker;
 class NotificationManager;
 class NetworkDiagnostics;
 class QNetworkAccessManager;
+class QThreadPool;
+class QAudioInput;
+class QAudioOutput;
+class QAudioDecoder;
+class QFile;
+class QTemporaryFile;
 
 class Backend : public QObject
 {
@@ -154,6 +162,21 @@ public:
         const QString &mediaSourceJson,
         const QString &mimeType
     );
+    Q_INVOKABLE void requestMessagePdf(const QString &requestKey, const QString &mediaSourceJson);
+    Q_INVOKABLE void requestAudioWaveform(const QString &requestKey, const QString &fileUrl, int sampleCount = 40);
+    Q_INVOKABLE void cancelAudioWaveform();
+    Q_INVOKABLE void startVoiceRecording();
+    Q_INVOKABLE void stopVoiceRecording();
+    Q_INVOKABLE void cancelVoiceRecording();
+    Q_INVOKABLE bool startWavPlayback(const QString &fileUrl);
+    Q_INVOKABLE bool startDecodedAudioPlayback(const QString &fileUrl);
+    Q_INVOKABLE void pauseWavPlayback();
+    Q_INVOKABLE void resumeWavPlayback();
+    Q_INVOKABLE void seekWavPlayback(qint64 positionMs);
+    Q_INVOKABLE void stopWavPlayback();
+    Q_INVOKABLE int openPdfDocument(const QString &fileUrl);
+    Q_INVOKABLE QString renderPdfPage(int pageNumber, qreal scaleFactor);
+    Q_INVOKABLE void closePdfDocument();
     Q_INVOKABLE bool copyFileTo(const QString &sourceUrl, const QString &destinationUrl);
     Q_INVOKABLE void openDesktopFileDialog(
         const QString &requestId,
@@ -167,6 +190,7 @@ public:
     );
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
+    Q_INVOKABLE void requestRoomMembers(const QString &roomId, const QString &userId = QString());
     Q_INVOKABLE void releaseRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
     Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
@@ -230,11 +254,21 @@ public:
         const QString &url,
         const QString &fileName
     );
+    Q_INVOKABLE void classifyGifFile(
+        const QString &requestKey,
+        const QString &fileUrl
+    );
     Q_INVOKABLE void sendRoomAttachment(
         const QString &requestKey,
         const QString &roomId,
         const QString &fileUrl,
         const QString &caption
+    );
+    Q_INVOKABLE void sendRoomVoiceMessage(
+        const QString &requestKey,
+        const QString &roomId,
+        const QString &fileUrl,
+        qint64 durationMs
     );
     Q_INVOKABLE void toggleRoomReaction(
         const QString &roomId,
@@ -279,6 +313,9 @@ signals:
     // ---------------------------------------------------------
 
     void storageReadyChanged();
+    void voiceRecordingReady(const QString &fileUrl, qint64 durationMs);
+    void voiceRecordingFailed(const QString &error);
+    void voiceRecordingStateChanged(bool recording);
     void requireStoragePasswordAtStartupChanged();
     void rtcCameraChanged();
     void storageStatusChanged(const QString &status);
@@ -316,6 +353,8 @@ signals:
     void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesRetrieved(const QString &json, const QString &error);
     void matrixRoomsRetrieved(const QString &json, bool finished);
+
+    void matrixRoomMembersRetrieved(const QString &roomId, const QString &json, const QString &error);
 
     void matrixTimelineRetrieved(
         const QString &roomId,
@@ -510,10 +549,24 @@ signals:
         const QString &requestKey,
         const QString &error
     );
+    void audioWaveformReady(const QString &requestKey, const QVariantList &levels);
+    void audioWaveformFailed(const QString &requestKey, const QString &error);
+    void wavPlaybackUpdated(qint64 positionMs, qint64 durationMs, bool playing);
+    void wavPlaybackFinished();
+    void wavPlaybackFailed(const QString &error);
+    void messagePdfRetrieved(const QString &requestKey, const QString &fileUrl);
+    void messagePdfFailed(const QString &requestKey, const QString &error);
 
     void gifDownloadFinished(
         const QString &requestKey,
         const QString &fileUrl,
+        const QString &error
+    );
+    // status is "safe", "unsafe", or "unknown". Unknown is never a safe verdict.
+    void gifClassificationFinished(
+        const QString &requestKey,
+        const QString &status,
+        float unsafeProbability,
         const QString &error
     );
 
@@ -554,6 +607,7 @@ signals:
     void requestSyncMatrixRooms();
     void requestResumeMatrixSync();
     void requestFetchRoomTimeline(const QString &roomId, quint64 requestId);
+    void requestFetchRoomMembers(const QString &roomId, const QString &userId);
     void requestReleaseRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
@@ -606,6 +660,12 @@ signals:
         const QString &roomId,
         const QString &fileUrl,
         const QString &caption
+    );
+    void requestSendRoomVoiceMessage(
+        const QString &requestKey,
+        const QString &roomId,
+        const QString &fileUrl,
+        qint64 durationMs
     );
     void requestToggleRoomReaction(
         const QString &roomId,
@@ -681,13 +741,38 @@ signals:
         const QString &mediaSourceJson,
         const QString &mimeType
     );
+    void requestFetchMessagePdf(const QString &requestKey, const QString &mediaSourceJson);
 
 private slots:
     void onDesktopFileDialogResponse(uint response, const QVariantMap &results);
 
 private:
+    void startWavPlaybackOutput(bool resumeAfterStart);
+
     quint64 m_nextTimelineRequestId = 0;
     QHash<QString, quint64> m_timelineRequestIds;
+    QByteArray m_openPdfBytes;
+    QAudioInput *m_voiceAudioInput = nullptr;
+    QAudioOutput *m_wavPlaybackOutput = nullptr;
+    QFile *m_wavPlaybackFile = nullptr;
+    QAudioDecoder *m_audioPlaybackDecoder = nullptr;
+    QTemporaryFile *m_decodedAudioFile = nullptr;
+    QString m_decodedAudioTempPath;
+    qint64 m_wavPlaybackDataOffset = 44;
+    qint64 m_wavPlaybackDataBytes = 0;
+    qint64 m_wavPlaybackBytesPerSecond = 0;
+    qint64 m_wavPlaybackBasePositionMs = 0;
+    QAudioDecoder *m_audioWaveformDecoder = nullptr;
+    QString m_audioWaveformRequestKey;
+    QVector<qreal> m_audioWaveformEnvelope;
+    qreal m_audioWaveformBucketEnergy = 0.0;
+    int m_audioWaveformBucketFrames = 0;
+    int m_audioWaveformFramesPerBucket = 480;
+    QAudioFormat m_voiceAudioFormat;
+    QAudioFormat m_wavPlaybackFormat;
+    QFile *m_voiceRecordingFile = nullptr;
+    QString m_voiceRecordingPath;
+    bool m_voiceRecordingFinalizing = false;
 
     QString m_desktopFileDialogRequestId;
     QString m_desktopFileDialogRequestPath;
@@ -714,6 +799,8 @@ private:
     NotificationManager *m_notificationManager = nullptr;
     NetworkDiagnostics *m_networkDiagnostics = nullptr;
     QNetworkAccessManager *m_gifNetworkAccessManager = nullptr;
+    QThreadPool *m_gifClassifierPool = nullptr;
+    int m_pendingGifClassifications = 0;
 
     // Direct libhybris preview callbacks remain independent of Qt Quick.
     NativeAalCamera *m_nativeRtcCamera = nullptr;

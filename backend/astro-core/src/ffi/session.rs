@@ -40,11 +40,11 @@ pub unsafe extern "C" fn astro_matrix_login(
     match result {
         Ok(Ok(manager)) => Box::into_raw(Box::new(manager)),
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_auth_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic during Matrix login");
+            set_error_with_code(error_out, "auth.login_failed", Some("Unexpected Rust panic during Matrix login"));
             ptr::null_mut()
         }
     }
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn astro_matrix_restore(
     }
 
     if client_out.is_null() {
-        set_error(error_out, "Client output pointer must not be null");
+        set_session_error(error_out, "Client output pointer must not be null");
         return -1;
     }
 
@@ -91,13 +91,14 @@ pub unsafe extern "C" fn astro_matrix_restore(
         }
         Ok(Ok(None)) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_session_restore_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(
+            set_error_with_code(
                 error_out,
-                "Unexpected Rust panic while restoring Matrix session",
+                "session.restore_failed",
+                Some("Unexpected Rust panic while restoring Matrix session"),
             );
             -1
         }
@@ -114,7 +115,7 @@ pub unsafe extern "C" fn astro_matrix_restore_poll(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_session_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -127,11 +128,11 @@ pub unsafe extern "C" fn astro_matrix_restore_poll(
         Ok(Ok(true)) => 1,
         Ok(Ok(false)) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_session_restore_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while polling Matrix session restore");
+            set_error_with_code(error_out, "session.restore_failed", Some("Unexpected Rust panic while polling Matrix session restore"));
             -1
         }
     }
@@ -148,7 +149,7 @@ pub unsafe extern "C" fn astro_matrix_logout(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_session_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -160,11 +161,11 @@ pub unsafe extern "C" fn astro_matrix_logout(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_session_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic during Matrix logout");
+            set_session_error(error_out, "Unexpected Rust panic during Matrix logout");
             -1
         }
     }

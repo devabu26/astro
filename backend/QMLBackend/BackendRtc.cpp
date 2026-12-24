@@ -73,8 +73,8 @@ void Backend::declineRtcCall(const QString &roomId, const QString &eventId)
         emit matrixRtcActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID or call event ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID or call event ID is empty")
         );
         return;
     }
@@ -90,8 +90,8 @@ void Backend::acceptRtcCall(const QString &roomId)
         emit matrixRtcActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -107,8 +107,8 @@ void Backend::joinRtcRoom(const QString &roomId)
         emit matrixRtcActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -122,8 +122,8 @@ void Backend::leaveRtcRoom(const QString &roomId)
         emit matrixRtcActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -145,8 +145,8 @@ void Backend::startRtcAudio(
         emit matrixRtcAudioActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -191,8 +191,8 @@ void Backend::stopRtcAudio(const QString &roomId)
         emit matrixRtcAudioActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -207,8 +207,8 @@ void Backend::setRtcAudioMuted(const QString &roomId, bool muted)
         emit matrixRtcAudioActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -227,8 +227,8 @@ void Backend::startRtcVideo(
         emit matrixRtcVideoActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -236,7 +236,7 @@ void Backend::startRtcVideo(
     if (width < 2 || height < 2) {
         emit matrixRtcVideoActionFinished(
             roomId,
-            QStringLiteral("Invalid video dimensions")
+            tr("Invalid video dimensions")
         );
         return;
     }
@@ -263,15 +263,15 @@ void Backend::startRtcScreenShare(
         emit matrixRtcScreenShareActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
 
     if (width < 2 || height < 2) {
         emit matrixRtcScreenShareActionFinished(
-            roomId, QStringLiteral("Invalid screen-share dimensions")
+            roomId, tr("Invalid screen-share dimensions")
         );
         return;
     }
@@ -290,8 +290,8 @@ void Backend::stopRtcScreenShare(const QString &roomId)
         emit matrixRtcScreenShareActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -317,8 +317,8 @@ void Backend::switchRtcCamera(const QString &roomId)
         emit matrixRtcVideoActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Camera is not running for this room")
+                ? tr("Encrypted storage is not open")
+                : tr("Camera is not running for this room")
         );
         return;
     }
@@ -326,7 +326,7 @@ void Backend::switchRtcCamera(const QString &roomId)
     const QList<QCameraInfo> cameras = QCameraInfo::availableCameras();
     if (cameras.size() < 2) {
         emit matrixRtcVideoActionFinished(
-            roomId, QStringLiteral("Only one camera is available")
+            roomId, tr("Only one camera is available")
         );
         return;
     }
@@ -341,7 +341,7 @@ void Backend::switchRtcCamera(const QString &roomId)
     if (selected.deviceName().isEmpty() ||
         selected.deviceName() == m_nativeRtcCameraDeviceId) {
         emit matrixRtcVideoActionFinished(
-            roomId, QStringLiteral("Could not find another camera device")
+            roomId, tr("Could not find another camera device")
         );
         return;
     }
@@ -361,10 +361,10 @@ void Backend::startRtcBackgroundCamera(
         emit matrixRtcBackgroundCameraActionFinished(
             roomId, false, QString(),
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
+                ? tr("Encrypted storage is not open")
                 : roomId.isEmpty()
-                    ? QStringLiteral("Room ID is empty")
-                    : QStringLiteral("Native camera service is unavailable")
+                    ? tr("Room ID is empty")
+                    : tr("Native camera service is unavailable")
         );
         return;
     }
@@ -400,8 +400,8 @@ void Backend::startRtcBackgroundCamera(
 
     if (selected.deviceName().isEmpty()) {
         const QString error = deviceId.isEmpty()
-            ? QStringLiteral("No native camera device is available")
-            : QStringLiteral("The requested camera device is unavailable");
+            ? tr("No native camera device is available")
+            : tr("The requested camera device is unavailable");
         emit matrixRtcBackgroundCameraActionFinished(
             roomId, false, QString(), error
         );
@@ -481,8 +481,8 @@ void Backend::stopRtcVideo(const QString &roomId)
         emit matrixRtcVideoActionFinished(
             roomId,
             !m_storageReady
-                ? QStringLiteral("Encrypted storage is not open")
-                : QStringLiteral("Room ID is empty")
+                ? tr("Encrypted storage is not open")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -645,7 +645,7 @@ void Backend::setRtcScreenShareAudioGain(qreal gain)
 QStringList Backend::rtcMicrophoneDevices() const
 {
     QStringList devices;
-    devices.append(QStringLiteral("Default (system microphone)"));
+    devices.append(tr("Default (system microphone)"));
     const QList<QAudioDeviceInfo> inputs = QAudioDeviceInfo::availableDevices(QAudio::AudioInput);
     for (const QAudioDeviceInfo &device : inputs) {
         const QString name = device.deviceName().trimmed();

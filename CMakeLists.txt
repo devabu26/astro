@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.4.0 LANGUAGES C CXX)
+project(astro VERSION 1.5.0 LANGUAGES C CXX)
 
 # Automatically create moc files
 # Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
@@ -12,6 +12,10 @@ if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
 else()
     set(ASTRO_PLATFORM_UBUNTU_TOUCH OFF)
 endif()
+
+# The NSFW classifier currently samples animated GIFs only.
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(POPPLER REQUIRED IMPORTED_TARGET poppler-qt5)
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     link_directories(${MIR1CLIENT_LIBRARY_DIRS} ${PULSEAUDIO_LIBRARY_DIRS})
@@ -100,6 +104,89 @@ install(DIRECTORY assets DESTINATION ${DATA_DIR}
     PATTERN "*.ttf.b64" EXCLUDE
     PATTERN "NotoColorEmoji.ttf" EXCLUDE
 )
+
+# ONNX Runtime is bundled from Microsoft's official CPU release. Select the
+# target architecture (Ubuntu Touch Click builds use ARCH_RUST=aarch64...).
+set(ASTRO_ORT_VERSION "1.32.0")
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(ASTRO_ORT_ARCH "aarch64")
+    set(ASTRO_ORT_SHA256 "81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+    set(ASTRO_ORT_ARCH "aarch64")
+    set(ASTRO_ORT_SHA256 "81a46251dd90da4122f4b9ceb4433f836fbc79ee1eddffca7c09033af81a1939")
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+    set(ASTRO_ORT_ARCH "x64")
+    set(ASTRO_ORT_SHA256 "bb169b7e374731730d2ae406fb39de7be4b315f413a9132efe896261c31bb503")
+else()
+    message(FATAL_ERROR "No pinned ONNX Runtime CPU archive for ${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+set(ASTRO_ORT_ARCHIVE "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}.tgz")
+set(ASTRO_ORT_ROOT "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-linux-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}")
+set(ASTRO_ORT_URL
+    "https://github.com/microsoft/onnxruntime/releases/download/v${ASTRO_ORT_VERSION}/onnxruntime-linux-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}.tgz")
+if(NOT EXISTS "${ASTRO_ORT_ARCHIVE}")
+    file(DOWNLOAD "${ASTRO_ORT_URL}" "${ASTRO_ORT_ARCHIVE}"
+        EXPECTED_HASH "SHA256=${ASTRO_ORT_SHA256}"
+        TLS_VERIFY ON SHOW_PROGRESS STATUS ASTRO_ORT_DOWNLOAD_STATUS)
+    list(GET ASTRO_ORT_DOWNLOAD_STATUS 0 ASTRO_ORT_DOWNLOAD_CODE)
+    if(NOT ASTRO_ORT_DOWNLOAD_CODE EQUAL 0)
+        list(GET ASTRO_ORT_DOWNLOAD_STATUS 1 ASTRO_ORT_DOWNLOAD_MESSAGE)
+        message(FATAL_ERROR "Could not download pinned ONNX Runtime: ${ASTRO_ORT_DOWNLOAD_MESSAGE}")
+    endif()
+else()
+    file(SHA256 "${ASTRO_ORT_ARCHIVE}" ASTRO_ORT_ARCHIVE_SHA256)
+    if(NOT ASTRO_ORT_ARCHIVE_SHA256 STREQUAL ASTRO_ORT_SHA256)
+        message(FATAL_ERROR "ONNX Runtime archive checksum mismatch")
+    endif()
+endif()
+if(NOT EXISTS "${ASTRO_ORT_ROOT}/include/onnxruntime_cxx_api.h")
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-extract")
+    execute_process(COMMAND ${CMAKE_COMMAND} -E tar xzf "${ASTRO_ORT_ARCHIVE}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-extract"
+        RESULT_VARIABLE ASTRO_ORT_EXTRACT_RESULT)
+    if(NOT ASTRO_ORT_EXTRACT_RESULT EQUAL 0)
+        message(FATAL_ERROR "Could not extract ONNX Runtime archive")
+    endif()
+    set(ASTRO_ORT_ROOT "${CMAKE_CURRENT_BINARY_DIR}/onnxruntime-extract/onnxruntime-linux-${ASTRO_ORT_ARCH}-${ASTRO_ORT_VERSION}")
+endif()
+set(ASTRO_ORT_LIBRARY "${ASTRO_ORT_ROOT}/lib/libonnxruntime.so.${ASTRO_ORT_VERSION}")
+if(NOT EXISTS "${ASTRO_ORT_LIBRARY}")
+    message(FATAL_ERROR "ONNX Runtime shared library was not found at ${ASTRO_ORT_LIBRARY}")
+endif()
+
+# Yahoo OpenNSFW ONNX model. Fetch the immutable upstream model release at
+# configure time and verify its published SHA-256 before it can enter a Click.
+# The binary is installed as an application asset; no first-run network access
+# or per-user model download is required.
+set(ASTRO_NSFW_MODEL_DIR "${CMAKE_CURRENT_BINARY_DIR}/nsfw-model")
+set(ASTRO_NSFW_MODEL_FILE "${ASTRO_NSFW_MODEL_DIR}/open-nsfw.onnx")
+set(ASTRO_NSFW_MODEL_URL
+    "https://github.com/gawryco/opennsfw-onnx/releases/download/model-v1/open-nsfw.onnx")
+set(ASTRO_NSFW_MODEL_SHA256
+    "864bb37bf8863564b87eb330ab8c785a79a773f4e7c43cb96db52ed8611305fa")
+file(MAKE_DIRECTORY "${ASTRO_NSFW_MODEL_DIR}")
+if(EXISTS "${ASTRO_NSFW_MODEL_FILE}")
+    file(SHA256 "${ASTRO_NSFW_MODEL_FILE}" ASTRO_NSFW_MODEL_ACTUAL_SHA256)
+else()
+    file(DOWNLOAD "${ASTRO_NSFW_MODEL_URL}" "${ASTRO_NSFW_MODEL_FILE}"
+        EXPECTED_HASH "SHA256=${ASTRO_NSFW_MODEL_SHA256}"
+        TLS_VERIFY ON
+        SHOW_PROGRESS
+        STATUS ASTRO_NSFW_MODEL_DOWNLOAD_STATUS
+    )
+    list(GET ASTRO_NSFW_MODEL_DOWNLOAD_STATUS 0 ASTRO_NSFW_MODEL_DOWNLOAD_CODE)
+    if(NOT ASTRO_NSFW_MODEL_DOWNLOAD_CODE EQUAL 0)
+        list(GET ASTRO_NSFW_MODEL_DOWNLOAD_STATUS 1 ASTRO_NSFW_MODEL_DOWNLOAD_MESSAGE)
+        message(FATAL_ERROR "Could not download the pinned OpenNSFW model: ${ASTRO_NSFW_MODEL_DOWNLOAD_MESSAGE}")
+    endif()
+    set(ASTRO_NSFW_MODEL_ACTUAL_SHA256 "${ASTRO_NSFW_MODEL_SHA256}")
+endif()
+if(NOT ASTRO_NSFW_MODEL_ACTUAL_SHA256 STREQUAL ASTRO_NSFW_MODEL_SHA256)
+    message(FATAL_ERROR
+        "OpenNSFW model checksum mismatch: expected ${ASTRO_NSFW_MODEL_SHA256}, got ${ASTRO_NSFW_MODEL_ACTUAL_SHA256}")
+endif()
+install(FILES "${ASTRO_NSFW_MODEL_FILE}"
+    DESTINATION "${DATA_DIR}assets/models")
 install(DIRECTORY qml DESTINATION ${DATA_DIR})
 install(FILES README.md LICENSE THIRD_PARTY_NOTICES.md SUPPORT.md DESTINATION ${DATA_DIR})
 
@@ -121,6 +208,103 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 # Astro C++ QML backend
 find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia Network)
 
+# Qt Linguist handles QML and C++ runtime strings independently of the
+# existing gettext catalogue used for desktop-entry metadata.
+find_package(Qt5LinguistTools REQUIRED)
+# Pick up translation catalogues when they are added to the repository.
+# CONFIGURE_DEPENDS makes CMake reconfigure when the catalogue set changes.
+file(GLOB ASTRO_QML_TS_FILES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_*.ts")
+if(ASTRO_QML_TS_FILES)
+    qt5_add_translation(ASTRO_QML_QM_FILES ${ASTRO_QML_TS_FILES})
+
+    # Derive completion percentages from the same TS catalogues used to
+    # compile the runtime QM files. Keep the metadata beside those catalogues.
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(ASTRO_TRANSLATION_PROGRESS_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-qml/i18n")
+    set(ASTRO_TRANSLATION_PROGRESS_FILE
+        "${ASTRO_TRANSLATION_PROGRESS_DIR}/translation-progress.json")
+    add_custom_command(
+        OUTPUT "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${ASTRO_TRANSLATION_PROGRESS_DIR}"
+        COMMAND ${Python3_EXECUTABLE}
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_translation_progress.py"
+            --directory "${CMAKE_CURRENT_SOURCE_DIR}/translations"
+            --output "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+        DEPENDS ${ASTRO_QML_TS_FILES}
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_translation_progress.py"
+        COMMENT "Generating Qt translation completion metadata"
+        VERBATIM
+    )
+    add_custom_target(astro_translation_progress ALL
+        DEPENDS "${ASTRO_TRANSLATION_PROGRESS_FILE}")
+    if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+        install(FILES "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+            DESTINATION "${DATA_DIR}qml/i18n")
+    else()
+        install(FILES "${ASTRO_TRANSLATION_PROGRESS_FILE}"
+            DESTINATION "${CMAKE_INSTALL_DATADIR}/astro/qml/i18n")
+    endif()
+
+    # qt5_add_translation() creates build rules, but install(FILES) alone does
+    # not guarantee those outputs are built by Clickable's install target.
+    # Make the catalogues an explicit build dependency of AstroBackend so
+    # they exist before CMake starts installing the Click package.
+    add_custom_target(astro_qm_translations ALL
+        DEPENDS ${ASTRO_QML_QM_FILES})
+    if(TARGET update-qml-translations)
+        add_dependencies(astro_qm_translations update-qml-translations)
+    endif()
+
+    if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+        set(ASTRO_QML_TRANSLATION_INSTALL_DIR "${DATA_DIR}qml/i18n")
+    else()
+        set(ASTRO_QML_TRANSLATION_INSTALL_DIR
+            "${CMAKE_INSTALL_DATADIR}/astro/qml/i18n")
+    endif()
+    install(FILES ${ASTRO_QML_QM_FILES}
+        DESTINATION "${ASTRO_QML_TRANSLATION_INSTALL_DIR}")
+endif()
+
+# Keep implicit QML translation contexts out of the codebase. This check
+# runs on every build, even when Qt Linguist's lupdate executable is absent.
+add_custom_target(check-qml-translation-contexts ALL
+    COMMAND "${CMAKE_COMMAND}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_qml_translation_contexts.cmake"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Checking for implicit QML translation contexts")
+
+# Refresh the source catalogue after adding qsTranslate() in QML or tr() in C++.
+find_program(ASTRO_LUPDATE_EXECUTABLE NAMES lupdate lupdate-qt5)
+if(ASTRO_LUPDATE_EXECUTABLE AND ASTRO_QML_TS_FILES)
+    file(GLOB_RECURSE ASTRO_QML_TRANSLATION_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js")
+    file(GLOB_RECURSE ASTRO_CPP_TRANSLATION_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/StorageWorker/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/notifications/*.cpp")
+    # Refresh every Qt Linguist catalogue on each build before compiling
+    # the QM files. lupdate adds new source entries to each locale while
+    # preserving existing translations that still match their context/source.
+    add_custom_target(update-qml-translations ALL
+        COMMAND "${ASTRO_LUPDATE_EXECUTABLE}"
+            ${ASTRO_QML_TRANSLATION_SOURCES}
+            ${ASTRO_CPP_TRANSLATION_SOURCES}
+            -recursive
+            -locations relative
+            -ts ${ASTRO_QML_TS_FILES}
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Refreshing Qt translation catalogues")
+    # The progress metadata must be generated after lupdate has populated any
+    # newly added catalogue (notably the source-English qml_en.ts seed).
+    if(TARGET astro_translation_progress)
+        add_dependencies(astro_translation_progress update-qml-translations)
+    endif()
+    add_custom_target(update-translations DEPENDS update-qml-translations)
+    add_dependencies(update-qml-translations check-qml-translation-contexts)
+endif()
+
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     # Keep all Mir client calls in a short-lived child process. QtUbuntu's
     # application process only receives raw frames over the helper's pipe.
@@ -136,17 +320,21 @@ add_library(AstroBackend MODULE
     backend/QMLBackend/NetworkDiagnostics.cpp
     backend/QMLBackend/NetworkDiagnostics.h
     backend/QMLBackend/ThemeManager.cpp
+    backend/QMLBackend/TranslationManager.cpp
     backend/QMLBackend/GlobalClickMonitor.cpp
     backend/QMLBackend/RenderLifecycleMonitor.cpp
     backend/QMLBackend/RenderLifecycleMonitor.h
     backend/QMLBackend/GlobalClickMonitor.h
     backend/QMLBackend/ThemeManager.h
+    backend/QMLBackend/TranslationManager.h
     backend/QMLBackend/BackendConnections.cpp
     backend/QMLBackend/BackendSecretService.cpp
     backend/QMLBackend/BackendStorage.cpp
     backend/QMLBackend/BackendMatrix.cpp
     backend/QMLBackend/BackendNotifications.cpp
     backend/QMLBackend/BackendMedia.cpp
+    backend/QMLBackend/GifNsfwClassifier.cpp
+    backend/QMLBackend/GifNsfwClassifier.h
     backend/QMLBackend/BackendRtc.cpp
     backend/QMLBackend/RtcVideoItem.cpp
     backend/QMLBackend/RtcVideoItem.h
@@ -159,6 +347,8 @@ add_library(AstroBackend MODULE
     backend/notifications/NotificationManager.h
     backend/StorageWorker/StorageWorker.cpp
     backend/StorageWorker/StorageWorker.h
+    backend/StorageWorker/RustError.cpp
+    backend/StorageWorker/RustError.h
     backend/StorageWorker/StorageWorkerNotifications.cpp
     backend/StorageWorker/StorageWorkerMatrix.cpp
     backend/StorageWorker/StorageWorkerRtc.cpp
@@ -175,6 +365,14 @@ add_library(AstroBackend MODULE
     assets/fonts/noto-color-emoji.qrc
 )
 
+# Ensure generated Qt Linguist catalogues exist before the install step.
+if(TARGET astro_qm_translations)
+    add_dependencies(AstroBackend astro_qm_translations)
+endif()
+if(TARGET astro_translation_progress)
+    add_dependencies(AstroBackend astro_translation_progress)
+endif()
+
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_sources(AstroBackend PRIVATE
         backend/StorageWorker/PulseAudioScreenShareCapture.cpp
@@ -187,9 +385,68 @@ target_include_directories(AstroBackend PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend
 )
 
+# Link the bundled ONNX Runtime CPU library. Keep it beside the plugin and
+# resolve it relative to the plugin at runtime on both Click and desktop.
+target_include_directories(AstroBackend PRIVATE "${ASTRO_ORT_ROOT}/include")
+target_link_libraries(AstroBackend PRIVATE "${ASTRO_ORT_LIBRARY}")
+if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
+    target_compile_definitions(AstroBackend PRIVATE
+        ASTRO_NSFW_MODEL_INSTALL_PATH="${CMAKE_INSTALL_PREFIX}/${DATA_DIR}assets/models/open-nsfw.onnx")
+endif()
+set_target_properties(AstroBackend PROPERTIES
+    BUILD_RPATH "${ASTRO_ORT_ROOT}/lib"
+    INSTALL_RPATH "$ORIGIN"
+)
+# Use the legacy DT_RPATH so the plugin's bundled ONNX Runtime library
+# can be resolved relative to AstroBackend on Ubuntu Touch.
+set_property(TARGET AstroBackend APPEND_STRING PROPERTY
+    LINK_FLAGS " -Wl,--disable-new-dtags"
+)
+# The ELF SONAME is libonnxruntime.so.1, which is the name recorded
+# in AstroBackend's DT_NEEDED entry. Install the payload once under that
+# loader name; installing both the versioned filename and SONAME would put
+# two full copies of the same large shared library in every Click package.
+install(FILES "${ASTRO_ORT_LIBRARY}"
+    DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
+    RENAME "libonnxruntime.so.1")
+# Official Linux archives may include the shared-provider support library.
+# Ship it beside ONNX Runtime when present so dynamically loaded EP support
+# resolves locally without relying on a system-wide library path.
+set(ASTRO_ORT_SHARED_PROVIDERS
+    "${ASTRO_ORT_ROOT}/lib/libonnxruntime_providers_shared.so")
+if(EXISTS "${ASTRO_ORT_SHARED_PROVIDERS}")
+    install(FILES "${ASTRO_ORT_SHARED_PROVIDERS}"
+        DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend")
+endif()
+
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     target_include_directories(AstroBackend PRIVATE ${MIR1CLIENT_INCLUDE_DIRS} ${PULSEAUDIO_INCLUDE_DIRS})
     target_compile_definitions(AstroBackend PRIVATE ASTRO_PLATFORM_UBUNTU_TOUCH)
+endif()
+
+# Poppler Qt5 and its core library are not guaranteed to exist on the
+# Ubuntu Touch runtime image. Bundle both SONAMEs beside AstroBackend.
+if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    foreach(ASTRO_POPPLER_COMPONENT poppler-qt5 poppler)
+        find_library(ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY
+            NAMES ${ASTRO_POPPLER_COMPONENT}
+            HINTS ${POPPLER_LIBRARY_DIRS})
+        if(NOT ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY)
+            message(FATAL_ERROR "Could not locate Poppler runtime library: ${ASTRO_POPPLER_COMPONENT}")
+        endif()
+        execute_process(
+            COMMAND ${CMAKE_READELF} -d "${ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY}"
+            OUTPUT_VARIABLE ASTRO_POPPLER_DYNAMIC_SECTION
+            RESULT_VARIABLE ASTRO_POPPLER_READELF_RESULT)
+        if(NOT ASTRO_POPPLER_READELF_RESULT EQUAL 0 OR
+           NOT ASTRO_POPPLER_DYNAMIC_SECTION MATCHES "SONAME.*\\[(lib${ASTRO_POPPLER_COMPONENT}\\.so\\.[^]]+)\\]")
+            message(FATAL_ERROR "Could not determine Poppler SONAME for ${ASTRO_POPPLER_COMPONENT}")
+        endif()
+        set(ASTRO_POPPLER_SONAME "${CMAKE_MATCH_1}")
+        install(FILES "${ASTRO_POPPLER_${ASTRO_POPPLER_COMPONENT}_LIBRARY}"
+            DESTINATION "${QT_IMPORTS_DIR}/Astro/Backend"
+            RENAME "${ASTRO_POPPLER_SONAME}")
+    endforeach()
 endif()
 
 target_link_libraries(AstroBackend
@@ -201,6 +458,7 @@ target_link_libraries(AstroBackend
         Qt5::Gui
         Qt5::Multimedia
         Qt5::Network
+        PkgConfig::POPPLER
 )
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)

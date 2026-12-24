@@ -313,12 +313,6 @@ fn timeline_item_to_json(
         _ => (None, None),
     };
 
-    let sender_name = sender_display_name
-        .as_deref()
-        .filter(|name| !name.trim().is_empty())
-        .map(str::to_owned)
-        .unwrap_or_else(|| event.sender().to_string());
-
     // Convert selected non-message timeline items into readable room events.
     // These remain distinct from ordinary Matrix message events.
     let room_event_body = if is_encrypted {
@@ -407,6 +401,7 @@ fn timeline_item_to_json(
         event_body
     } else if let Some(message) = message {
         match message.msgtype() {
+            MessageType::Audio(audio) => audio.caption().unwrap_or(""),
             MessageType::File(file) => file.caption().unwrap_or(""),
             _ => fallback_body,
         }
@@ -438,6 +433,14 @@ fn timeline_item_to_json(
 
     if let Some(message) = message {
         match message.msgtype() {
+            MessageType::Audio(audio) => {
+                msgtype = "m.audio";
+                media_source = serde_json::to_value(&audio.source).ok();
+                media_mimetype = audio.info.as_ref().and_then(|info| info.mimetype.clone());
+                media_file_name = Some(audio.filename().to_owned());
+                media_file_size = audio.info.as_ref().and_then(|info| info.size.as_ref()).and_then(|size| serde_json::to_value(size).ok()).and_then(|value| value.as_u64());
+            }
+
             MessageType::Image(image) => {
                 msgtype = "m.image";
 
@@ -925,6 +928,7 @@ pub struct MatrixClientManager {
     restore_task: Option<tokio::task::JoinHandle<Result<(), String>>>,
     session_path: PathBuf,
     sync_task: Option<SyncTask>,
+    initial_sync_complete: Arc<AtomicBool>,
     rtc_sticky_task: Option<RtcStickyTask>,
     active_timeline_room: Arc<Mutex<Option<String>>>,
     pending_timeline_recovery: Arc<Mutex<Vec<String>>>,

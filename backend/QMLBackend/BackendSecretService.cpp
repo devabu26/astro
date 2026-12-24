@@ -239,7 +239,7 @@ void Backend::testSecretService()
 
             if (reply.isError()) {
                 emit secretServiceTestFinished(
-                    QStringLiteral("Keyring session failed: ")
+                    tr("Keyring session failed: ")
                     + reply.error().message()
                 );
 
@@ -276,7 +276,7 @@ void Backend::testSecretService()
                 QStringLiteral(
                     "org.freedesktop.Secret.Item.Label"
                 ),
-                QStringLiteral("Astro Keyring diagnostic")
+                tr("Astro Keyring diagnostic")
             );
 
             properties.insert(
@@ -318,7 +318,7 @@ void Backend::testSecretService()
 
                     if (createReply.isError()) {
                         emit secretServiceTestFinished(
-                            QStringLiteral("Keyring store failed: ")
+                            tr("Keyring store failed: ")
                             + createReply.error().message()
                         );
 

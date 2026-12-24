@@ -23,6 +23,7 @@ Item {
 
     // Object references
     property var activeRequest: null
+    signal externalLinkRequested(string url)
     property var themeManager
 
     function safePageUrl(value) {
@@ -225,7 +226,7 @@ Item {
 
         MouseArea {
             anchors.fill: parent
-            onClicked: Qt.openUrlExternally(root.url)
+            onClicked: root.externalLinkRequested(root.url)
         }
     }
 }

@@ -51,17 +51,17 @@ Item {
 
         if (!userId.startsWith("@") || userId.indexOf(":") < 2) {
             statusIsError = true
-            statusMessage = "Enter a full Matrix username, e.g. @alice:example.org"
+            statusMessage = qsTranslate("CreatePage", "Enter a full Matrix username, e.g. @alice:example.org")
             return
         }
 
         if (!root.backend) {
             statusIsError = true
-            statusMessage = "Matrix backend is unavailable"
+            statusMessage = qsTranslate("CreatePage", "Matrix backend is unavailable")
             return
         }
 
-        statusMessage = "Creating chat…"
+        statusMessage = qsTranslate("CreatePage", "Creating chat…")
         statusIsError = false
         creating = true
         root.backend.createDirectChat(userId, encrypted)
@@ -71,6 +71,8 @@ Item {
         target: root.backend
 
         onMatrixDirectChatCreated: {
+            if (!root.visible)
+                return
             root.creating = false
             if (error && error.length > 0) {
                 root.statusIsError = true
@@ -129,7 +131,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Create"
+                    text: qsTranslate("CreatePage", "Create")
                     color: root.primaryText
                     font.family: root.themeHeadingFontFamily
                     font.pixelSize: units.gu(2.3 * root.textScale)
@@ -154,7 +156,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Start a new chat"
+                    text: qsTranslate("CreatePage", "Start a new chat")
                     color: root.primaryText
                     font.family: root.themeHeadingFontFamily
                     font.pixelSize: units.gu(2.2 * root.textScale)
@@ -164,7 +166,7 @@ Item {
                 Text {
                     width: parent.width
                     wrapMode: Text.WordWrap
-                    text: "Enter someone's Matrix username to invite them into a new direct conversation."
+                    text: qsTranslate("CreatePage", "Enter someone's Matrix username to invite them into a new direct conversation.")
                     color: root.secondaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.7 * root.textScale)
@@ -195,7 +197,7 @@ Item {
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: "@username:server.org"
+                            text: qsTranslate("CreatePage", "@username:server.org")
                             color: root.secondaryText
                             font: usernameField.font
                             visible: usernameField.text.length === 0
@@ -223,7 +225,7 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: "End-to-end encryption"
+                                text: qsTranslate("CreatePage", "End-to-end encryption")
                                 color: root.primaryText
                                 font.family: root.themeFont
                                 font.pixelSize: units.gu(1.7 * root.textScale)
@@ -287,7 +289,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        text: root.creating ? "Creating…" : "Create chat"
+                        text: root.creating ? qsTranslate("CreatePage", "Creating…") : qsTranslate("CreatePage", "Create chat")
                         color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
@@ -311,7 +313,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Create Room"
+                        text: qsTranslate("CreatePage", "Create Room")
                         color: root.primaryText
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
@@ -334,7 +336,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        text: "Create Space"
+                        text: qsTranslate("CreatePage", "Create Space")
                         color: root.primaryText
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)

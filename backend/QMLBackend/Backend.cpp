@@ -6,6 +6,8 @@
 #include "notifications/NotificationManager.h"
 #include "NetworkDiagnostics.h"
 
+#include <QThreadPool>
+
 #include <QCoreApplication>
 #include <QGuiApplication>
 #include <QClipboard>
@@ -71,13 +73,13 @@ void Backend::openDesktopFileDialog(
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     emit desktopFileDialogFinished(
         requestId, false, QStringList(),
-        QStringLiteral("Desktop file selection is unavailable on Ubuntu Touch")
+        tr("Desktop file selection is unavailable on Ubuntu Touch")
     );
 #else
     if (requestId.isEmpty()) {
         emit desktopFileDialogFinished(
             requestId, false, QStringList(),
-            QStringLiteral("Invalid file chooser request")
+            tr("Invalid file chooser request")
         );
         return;
     }
@@ -85,7 +87,7 @@ void Backend::openDesktopFileDialog(
     if (!m_desktopFileDialogRequestId.isEmpty()) {
         emit desktopFileDialogFinished(
             requestId, false, QStringList(),
-            QStringLiteral("Another file chooser is already open")
+            tr("Another file chooser is already open")
         );
         return;
     }
@@ -125,7 +127,7 @@ void Backend::openDesktopFileDialog(
             m_desktopFileDialogRequestId.clear();
             emit desktopFileDialogFinished(
                 requestId, false, QStringList(),
-                QStringLiteral("The desktop portal returned an empty request path")
+                tr("The desktop portal returned an empty request path")
             );
             return;
         }
@@ -141,7 +143,7 @@ void Backend::openDesktopFileDialog(
             m_desktopFileDialogRequestPath.clear();
             emit desktopFileDialogFinished(
                 requestId, false, QStringList(),
-                QStringLiteral("Could not listen for the desktop file chooser response")
+                tr("Could not listen for the desktop file chooser response")
             );
         }
     });
@@ -157,13 +159,13 @@ void Backend::saveDesktopFileDialog(
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     emit desktopFileDialogFinished(
         requestId, false, QStringList(),
-        QStringLiteral("Desktop file selection is unavailable on Ubuntu Touch")
+        tr("Desktop file selection is unavailable on Ubuntu Touch")
     );
 #else
     if (requestId.isEmpty() || !m_desktopFileDialogRequestId.isEmpty()) {
         emit desktopFileDialogFinished(
             requestId, false, QStringList(),
-            QStringLiteral("Another file chooser is already open or the request is invalid")
+            tr("Another file chooser is already open or the request is invalid")
         );
         return;
     }
@@ -206,7 +208,7 @@ void Backend::saveDesktopFileDialog(
             m_desktopFileDialogRequestId.clear();
             emit desktopFileDialogFinished(
                 requestId, false, QStringList(),
-                QStringLiteral("The desktop portal returned an empty request path")
+                tr("The desktop portal returned an empty request path")
             );
             return;
         }
@@ -222,7 +224,7 @@ void Backend::saveDesktopFileDialog(
             m_desktopFileDialogRequestPath.clear();
             emit desktopFileDialogFinished(
                 requestId, false, QStringList(),
-                QStringLiteral("Could not listen for the desktop file chooser response")
+                tr("Could not listen for the desktop file chooser response")
             );
         }
     });
@@ -304,7 +306,7 @@ void Backend::setAllowUnverifiedRtcDevices(bool enabled)
     const QString path = privacySettingsFilePath();
     if (path.isEmpty()) {
         emit storageStatusChanged(
-            QStringLiteral("Could not locate Astro privacy settings")
+            tr("Could not locate Astro privacy settings")
         );
         return;
     }
@@ -314,7 +316,7 @@ void Backend::setAllowUnverifiedRtcDevices(bool enabled)
     settings.sync();
     if (settings.status() != QSettings::NoError) {
         emit storageStatusChanged(
-            QStringLiteral("Could not save RTC device-trust preference")
+            tr("Could not save RTC device-trust preference")
         );
         return;
     }
@@ -324,8 +326,8 @@ void Backend::setAllowUnverifiedRtcDevices(bool enabled)
     emit requestSetRtcAllowUnverifiedDevices(enabled);
     emit storageStatusChanged(
         enabled
-            ? QStringLiteral("Compatibility enabled. Encrypted calls may exchange media keys with devices that are not owner-cross-signed.")
-            : QStringLiteral("Strict device trust restored for encrypted calls.")
+            ? tr("Compatibility enabled. Encrypted calls may exchange media keys with devices that are not owner-cross-signed.")
+            : tr("Strict device trust restored for encrypted calls.")
     );
     qWarning() << "ASTRO_RTC_E2EE: allow unverified devices set to" << enabled;
 }
@@ -338,7 +340,7 @@ void Backend::setOnlySendToVerifiedUsers(bool enabled)
     const QString path = privacySettingsFilePath();
     if (path.isEmpty()) {
         emit storageStatusChanged(
-            QStringLiteral("Could not locate Astro privacy settings")
+            tr("Could not locate Astro privacy settings")
         );
         return;
     }
@@ -348,7 +350,7 @@ void Backend::setOnlySendToVerifiedUsers(bool enabled)
     settings.sync();
     if (settings.status() != QSettings::NoError) {
         emit storageStatusChanged(
-            QStringLiteral("Could not save encryption privacy preference")
+            tr("Could not save encryption privacy preference")
         );
         return;
     }
@@ -356,7 +358,7 @@ void Backend::setOnlySendToVerifiedUsers(bool enabled)
     m_onlySendToVerifiedUsers = enabled;
     emit onlySendToVerifiedUsersChanged();
     emit storageStatusChanged(
-        QStringLiteral("Encryption preference saved. Reconnect to Matrix for this change to take effect.")
+        tr("Encryption preference saved. Reconnect to Matrix for this change to take effect.")
     );
     qInfo() << "ASTRO_E2EE: only send to verified users set to" << enabled;
 }
@@ -390,6 +392,14 @@ bool Backend::setRoomSendReadReceipts(const QString &roomId, bool enabled)
 
 Backend::~Backend()
 {
+    stopWavPlayback();
+    cancelVoiceRecording();
+
+    // Finish classifier jobs before QObject members and queued callbacks are
+    // torn down. Inference itself never waits for a GUI-thread callback.
+    if (m_gifClassifierPool)
+        m_gifClassifierPool->waitForDone();
+
     // Stop native libhybris capture before the Matrix worker is shut down.
     if (m_nativeRtcCamera)
         m_nativeRtcCamera->stop();

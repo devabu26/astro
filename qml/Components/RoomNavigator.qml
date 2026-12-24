@@ -73,6 +73,7 @@ Item {
     }
 
     signal roomSelected(string roomId, string name, string preview)
+    signal roomInformationRequested(string roomId, string name, string preview)
     signal roomInviteRequested(string roomId, string name)
 
     ListModel {
@@ -972,14 +973,6 @@ Item {
 
             // Explicit ListModel role access for Qt 5 compatibility.
 
-            property string entryRowType: model.rowType || ""
-            property string entryName: model.name || ""
-            property string entryPreview: model.preview || ""
-            property string entryAvatar: model.avatar || ""
-            property string entryAvatarUrl: model.avatarUrl || ""
-            property string entryColour: model.colour || (root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#526575")
-            property string entryKind: model.kind || ""
-            property string entryRoomId: model.roomId || ""
             property bool entryHasOngoingCall:
                 entryRowType === "space"
                 ? root.spaceHasOngoingCall(entryRoomId, [])
@@ -988,13 +981,12 @@ Item {
                 entryRowType === "space"
                 ? root.spaceHasCallJoinedByMe(entryRoomId, [])
                 : root.roomCallJoinedByMe(entryRoomId)
-            property int entryUnreadCount: Number(model.unreadCount || 0)
-            property int entryMentionCount: Number(model.mentionCount || 0)
-            property int entryDepth: model.depth === undefined ? 0 : model.depth
             property bool entryExpanded: model.expanded === true
             readonly property bool entryMenuOpen: root.openEntryMenuIndex === index
 
-            width: roomList.width
+            property int entryUnreadCount: Number(model.unreadCount || 0)
+            property int entryMentionCount: Number(model.mentionCount || 0)
+            property int entryDepth: model.depth === undefined ? 0 : model.depth
 
             property real avatarSize:
                 entryRowType === "room" && entryDepth > 0
@@ -1002,6 +994,17 @@ Item {
                 : entryDepth > 0
                   ? units.gu(5.25)
                   : units.gu(6)
+
+            property string entryRowType: model.rowType || ""
+            property string entryName: model.name || ""
+            property string entryPreview: model.preview || ""
+            property string entryAvatar: model.avatar || ""
+            property string entryAvatarUrl: model.avatarUrl || ""
+            property string entryColour: model.colour || (root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#526575")
+            property string entryKind: model.kind || ""
+            property string entryRoomId: model.roomId || ""
+
+            width: roomList.width
 
             height: entryRowType === "section"
                     ? units.gu(4)
@@ -1165,6 +1168,22 @@ Item {
                                 : entryKind === "room"
                                   ? units.gu(2.5)
                                   : units.gu(2.2)
+                        }
+
+                        // The avatar is a shortcut to the room/Space
+                        // information page; the rest of the row keeps its
+                        // existing select/expand behaviour.
+                        MouseArea {
+                            anchors.fill: parent
+                            z: 20
+                            onClicked: {
+                                root.closeEntryMenu()
+                                root.roomInformationRequested(
+                                    entryRoomId,
+                                    entryName,
+                                    entryPreview
+                                )
+                            }
                         }
 
                         // -------------------------------------
@@ -1444,7 +1463,7 @@ Item {
                 color: inviteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
                 Text {
                     anchors.centerIn: parent
-                    text: "Invite…"
+                    text: qsTranslate("RoomNavigator", "Invite…")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)

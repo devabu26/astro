@@ -13,7 +13,7 @@ pub unsafe extern "C" fn astro_matrix_create_direct_chat(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_messaging_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -27,16 +27,16 @@ pub unsafe extern "C" fn astro_matrix_create_direct_chat(
         Ok(Ok(room_id)) => match CString::new(room_id) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_error(error_out, "Invalid room ID returned by Matrix");
+                set_messaging_error(error_out, "Invalid room ID returned by Matrix");
                 ptr::null_mut()
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_messaging_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while creating direct chat");
+            set_messaging_error(error_out, "Unexpected Rust panic while creating direct chat");
             ptr::null_mut()
         }
     }
@@ -51,7 +51,7 @@ pub unsafe extern "C" fn astro_matrix_invite_user_to_room(
     error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if handle.is_null() { set_error(error_out, "Matrix client handle must not be null"); return -1; }
+    if handle.is_null() { set_messaging_error(error_out, "Matrix client handle must not be null"); return -1; }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         let user_id = read_input(user_id, "Matrix user ID")?;
@@ -59,8 +59,8 @@ pub unsafe extern "C" fn astro_matrix_invite_user_to_room(
     }));
     match result {
         Ok(Ok(())) => 1,
-        Ok(Err(message)) => { set_error(error_out, &message); -1 }
-        Err(_) => { set_error(error_out, "Unexpected Rust panic while inviting Matrix user"); -1 }
+        Ok(Err(message)) => { set_messaging_error(error_out, &message); -1 }
+        Err(_) => { set_messaging_error(error_out, "Unexpected Rust panic while inviting Matrix user"); -1 }
     }
 }
 
@@ -78,7 +78,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_message(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_messaging_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -97,17 +97,16 @@ pub unsafe extern "C" fn astro_matrix_send_room_message(
         Ok(Ok(event_id)) => match CString::new(event_id) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_error(error_out, "Invalid event ID returned by Matrix");
+                set_messaging_error(error_out, "Invalid event ID returned by Matrix");
                 ptr::null_mut()
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_messaging_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
-            set_error(
-                error_out,
+            set_messaging_error(error_out,
                 "Unexpected Rust panic while sending Matrix message",
             );
             ptr::null_mut()
@@ -119,49 +118,49 @@ pub unsafe extern "C" fn astro_matrix_send_room_message(
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_subscribe_room_typing(handle: *mut MatrixClientManager, room_id: *const c_char, error_out: *mut *mut c_char) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if handle.is_null() { set_error(error_out, "Matrix client handle must not be null"); return -1; }
+    if handle.is_null() { set_messaging_error(error_out, "Matrix client handle must not be null"); return -1; }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         (&mut *handle).subscribe_room_typing(room_id)
     }));
-    match result { Ok(Ok(())) => 1, Ok(Err(e)) => { set_error(error_out, &e); -1 }, Err(_) => { set_error(error_out, "Unexpected Rust panic while subscribing to typing updates"); -1 } }
+    match result { Ok(Ok(())) => 1, Ok(Err(e)) => { set_messaging_error(error_out, &e); -1 }, Err(_) => { set_messaging_error(error_out, "Unexpected Rust panic while subscribing to typing updates"); -1 } }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_unsubscribe_room_typing(handle: *mut MatrixClientManager, room_id: *const c_char, error_out: *mut *mut c_char) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if handle.is_null() { set_error(error_out, "Matrix client handle must not be null"); return -1; }
+    if handle.is_null() { set_messaging_error(error_out, "Matrix client handle must not be null"); return -1; }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         (&mut *handle).unsubscribe_room_typing(room_id);
         Ok::<(), String>(())
     }));
-    match result { Ok(Ok(())) => 1, Ok(Err(e)) => { set_error(error_out, &e); -1 }, Err(_) => { set_error(error_out, "Unexpected Rust panic while unsubscribing from typing updates"); -1 } }
+    match result { Ok(Ok(())) => 1, Ok(Err(e)) => { set_messaging_error(error_out, &e); -1 }, Err(_) => { set_messaging_error(error_out, "Unexpected Rust panic while unsubscribing from typing updates"); -1 } }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_set_room_typing(handle: *mut MatrixClientManager, room_id: *const c_char, typing: i32, error_out: *mut *mut c_char) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if handle.is_null() { set_error(error_out, "Matrix client handle must not be null"); return -1; }
+    if handle.is_null() { set_messaging_error(error_out, "Matrix client handle must not be null"); return -1; }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         (&*handle).set_room_typing_notice(room_id, typing != 0)
     }));
-    match result { Ok(Ok(())) => 1, Ok(Err(e)) => { set_error(error_out, &e); -1 }, Err(_) => { set_error(error_out, "Unexpected Rust panic while updating typing notice"); -1 } }
+    match result { Ok(Ok(())) => 1, Ok(Err(e)) => { set_messaging_error(error_out, &e); -1 }, Err(_) => { set_messaging_error(error_out, "Unexpected Rust panic while updating typing notice"); -1 } }
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_poll_room_typing(handle: *mut MatrixClientManager, room_id: *const c_char, error_out: *mut *mut c_char) -> *mut c_char {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if handle.is_null() { set_error(error_out, "Matrix client handle must not be null"); return ptr::null_mut(); }
+    if handle.is_null() { set_messaging_error(error_out, "Matrix client handle must not be null"); return ptr::null_mut(); }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         (&*handle).poll_room_typing(room_id)
     }));
     match result {
-        Ok(Ok(json)) => match CString::new(json) { Ok(v) => v.into_raw(), Err(_) => { set_error(error_out, "Invalid typing data returned by Matrix"); ptr::null_mut() } },
-        Ok(Err(e)) => { set_error(error_out, &e); ptr::null_mut() },
-        Err(_) => { set_error(error_out, "Unexpected Rust panic while polling typing updates"); ptr::null_mut() }
+        Ok(Ok(json)) => match CString::new(json) { Ok(v) => v.into_raw(), Err(_) => { set_messaging_error(error_out, "Invalid typing data returned by Matrix"); ptr::null_mut() } },
+        Ok(Err(e)) => { set_messaging_error(error_out, &e); ptr::null_mut() },
+        Err(_) => { set_messaging_error(error_out, "Unexpected Rust panic while polling typing updates"); ptr::null_mut() }
     }
 }
 
@@ -183,7 +182,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_attachment(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_messaging_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -209,17 +208,16 @@ pub unsafe extern "C" fn astro_matrix_send_room_attachment(
         Ok(Ok(event_id)) => match CString::new(event_id) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_error(error_out, "Invalid event ID returned by Matrix");
+                set_messaging_error(error_out, "Invalid event ID returned by Matrix");
                 ptr::null_mut()
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_messaging_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
-            set_error(
-                error_out,
+            set_messaging_error(error_out,
                 "Unexpected Rust panic while sending Matrix attachment",
             );
             ptr::null_mut()
@@ -227,6 +225,56 @@ pub unsafe extern "C" fn astro_matrix_send_room_attachment(
     }
 }
 
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_send_room_voice_message(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    file_path: *const c_char,
+    duration_ms: u64,
+    progress_callback: Option<extern "C" fn(*mut c_void, usize, usize)>,
+    progress_context: *mut c_void,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_messaging_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = read_input(room_id, "Room ID")?;
+        let file_path = read_input(file_path, "Voice recording path")?;
+        (&*handle).send_room_voice_message(
+            room_id,
+            file_path,
+            duration_ms,
+            progress_callback,
+            progress_context,
+        )
+    }));
+
+    match result {
+        Ok(Ok(event_id)) => match CString::new(event_id) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_messaging_error(error_out, "Invalid event ID returned by Matrix");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_messaging_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_messaging_error(error_out, "Unexpected Rust panic while sending Matrix voice message");
+            ptr::null_mut()
+        }
+    }
+}
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_toggle_room_reaction(
@@ -241,7 +289,7 @@ pub unsafe extern "C" fn astro_matrix_toggle_room_reaction(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_messaging_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -263,12 +311,11 @@ pub unsafe extern "C" fn astro_matrix_toggle_room_reaction(
             }
         }
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_messaging_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(
-                error_out,
+            set_messaging_error(error_out,
                 "Unexpected Rust panic while toggling Matrix reaction",
             );
             -1
@@ -291,7 +338,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_reply(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_messaging_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -308,11 +355,11 @@ pub unsafe extern "C" fn astro_matrix_send_room_reply(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_messaging_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while sending Matrix reply");
+            set_messaging_error(error_out, "Unexpected Rust panic while sending Matrix reply");
             -1
         }
     }
@@ -332,7 +379,7 @@ pub unsafe extern "C" fn astro_matrix_edit_room_message(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_messaging_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -346,11 +393,11 @@ pub unsafe extern "C" fn astro_matrix_edit_room_message(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_messaging_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while editing Matrix message");
+            set_messaging_error(error_out, "Unexpected Rust panic while editing Matrix message");
             -1
         }
     }
@@ -369,7 +416,7 @@ pub unsafe extern "C" fn astro_matrix_redact_room_event(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_messaging_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -382,11 +429,11 @@ pub unsafe extern "C" fn astro_matrix_redact_room_event(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_messaging_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while redacting Matrix event");
+            set_messaging_error(error_out, "Unexpected Rust panic while redacting Matrix event");
             -1
         }
     }

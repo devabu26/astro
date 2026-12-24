@@ -10,7 +10,7 @@ pub unsafe extern "C" fn astro_matrix_export_room_keys(
 ) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_key_transfer_error(error_out, "Matrix client handle must not be null", false);
         return -1;
     }
 
@@ -25,8 +25,8 @@ pub unsafe extern "C" fn astro_matrix_export_room_keys(
 
     match result {
         Ok(Ok(())) => 1,
-        Ok(Err(error)) => { set_error(error_out, &error); -1 }
-        Err(_) => { set_error(error_out, "Unexpected error while exporting Matrix room keys"); -1 }
+        Ok(Err(error)) => { set_key_transfer_error(error_out, &error, false); -1 }
+        Err(_) => { set_error_with_code(error_out, "keys.export_failed", Some("Unexpected error while exporting Matrix room keys")); -1 }
     }
 }
 
@@ -43,11 +43,11 @@ pub unsafe extern "C" fn astro_matrix_import_room_keys(
     if !imported_out.is_null() { *imported_out = 0; }
     if !total_out.is_null() { *total_out = 0; }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_key_transfer_error(error_out, "Matrix client handle must not be null", true);
         return -1;
     }
     if imported_out.is_null() || total_out.is_null() {
-        set_error(error_out, "Import result pointers must not be null");
+        set_key_transfer_error(error_out, "Import result pointers must not be null", true);
         return -1;
     }
 
@@ -66,7 +66,7 @@ pub unsafe extern "C" fn astro_matrix_import_room_keys(
             *total_out = total;
             1
         }
-        Ok(Err(error)) => { set_error(error_out, &error); -1 }
-        Err(_) => { set_error(error_out, "Unexpected error while importing Matrix room keys"); -1 }
+        Ok(Err(error)) => { set_key_transfer_error(error_out, &error, true); -1 }
+        Err(_) => { set_error_with_code(error_out, "keys.import_failed", Some("Unexpected error while importing Matrix room keys")); -1 }
     }
 }

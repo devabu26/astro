@@ -7,6 +7,46 @@ import QtGraphicalEffects 1.0
 
 Item {
     id: root
+    property bool isAudio: false
+    property var audioController
+    property string audioEventId: ""
+    readonly property bool audioIsActive: root.audioController &&
+        root.audioController.activeAudioEventId === root.audioEventId
+    readonly property bool audioIsPlaying: root.audioIsActive &&
+        root.audioController.audioIsPlaying(root.audioEventId)
+    readonly property bool audioIsLoading: root.audioIsActive &&
+        root.audioController.audioIsLoading(root.audioEventId)
+    // RoomMedia emits this signal for every playback-position update.
+    // Track it explicitly so waveform delegates refresh as playback advances.
+    property int audioProgressRevision: 0
+    Connections {
+        target: root.audioController
+        ignoreUnknownSignals: true
+        onAudioPlaybackStateChanged: root.audioProgressRevision++
+    }
+    // Poll playback position while active. Qt 5 does not consistently
+    // reevaluate nested Repeater delegate bindings from controller signals,
+    // so this keeps the played portion of the waveform moving on every tick.
+    Timer {
+        interval: 100
+        repeat: true
+        running: root.audioIsPlaying
+        onTriggered: root.audioProgressRevision++
+    }
+    readonly property real audioProgress: {
+        // Keep an explicit dependency on the playback tick. Some Qt 5 QML
+        // bindings do not reliably invalidate when the only use of a
+        // dependency is an otherwise-unused local variable.
+        var revision = root.audioProgressRevision
+        if (!root.audioIsActive || !root.audioController ||
+                root.audioController.audioDuration <= 0)
+            return revision * 0
+        var duration = Number(root.audioController.audioDuration)
+        var position = Number(root.audioController.audioPosition)
+        return Math.max(0, Math.min(1, position / duration)) + revision * 0
+    }
+    readonly property var audioWaveformLevels: root.audioController
+        ? root.audioController.audioWaveformFor(root.audioEventId) : []
     property bool actionTrayVisible: false
     property bool collapsed: false
     readonly property bool desktopBuild:
@@ -15,6 +55,12 @@ Item {
     readonly property bool isActiveVideoPlayback:
         root.isVideo && root.videoRequestKey !== "" &&
         root.sharedPlaybackKey === root.videoRequestKey
+    // Media sent without a caption should sit directly on the timeline; the
+    // media component provides its own controls/surface where one is needed.
+    readonly property bool isMediaOnlyMessage:
+        (root.isImage || root.isVideo || root.isFile || root.isAudio || root.isSticker) &&
+        (!root.body || root.body === root.fileName) &&
+        !String(root.formattedBody || "").trim()
     property bool isEncrypted: false
     property bool isFile: false
     property bool isImage: false
@@ -55,6 +101,17 @@ Item {
     property string fileName: ""
     property string formattedBody: ""
     property string imageUrl: ""
+    property string mediaSourceJson: ""
+
+    Component.onCompleted: root.requestOwnAudioWaveform()
+    onMediaSourceJsonChanged: root.requestOwnAudioWaveform()
+    onIsAudioChanged: root.requestOwnAudioWaveform()
+
+    function requestOwnAudioWaveform() {
+        if (root.isAudio && root.audioController && root.mediaSourceJson)
+            root.audioController.requestMessageAudioWaveform(
+                root.audioEventId, root.mediaSourceJson, root.fileMimeType)
+    }
     property string msgtype: "m.text"
     property string reactionsJson: "[]"
     property string readReceiptsJson: "[]"
@@ -93,6 +150,7 @@ Item {
     property var sharedVideoOutput: null
     property var sharedVideoPlayer: null
     property var themeManager
+    signal externalLinkRequested(string url)
     readonly property var usernameColours: themeManager
         && themeManager.values["chat.username_colours"]
         && themeManager.values["chat.username_colours"].length > 0
@@ -121,6 +179,9 @@ Item {
     z: root.isActiveVideoPlayback ? 2 : 0
 
     signal imageClicked(string imageUrl)
+    signal userProfileRequested(string userId, string displayName, string avatarUrl)
+    signal fileClicked(string fileName, string mimeType, string mediaSourceJson)
+    signal audioPlaybackRequested(string eventId, string mediaSourceJson, string mimeType)
     signal videoFullscreenRequested(var output, var originalParent, var mediaPlayer,var downloadItem)
     signal pasteRequested()
     signal selectionRequested(string selectionId)
@@ -163,7 +224,7 @@ Item {
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
-            .replace(/\\x27/g, "&#39;")
+            .replace(/\x27/g, "&#39;")
     }
 
     function decodeMentionHtml(value) {
@@ -241,6 +302,20 @@ Item {
 
     function themedFormattedBody() {
         var html = root.applyThemeFontToHtml(root.formattedBody)
+
+        // QTextDocument's HTML subset does not consistently render the
+        // semantic <del> and <code> tags used by Matrix clients. Convert
+        // them to explicit rich-text styling that Qt's TextEdit supports.
+        html = html.replace(/<\/?(?:del|s|strike)\b[^>]*>/gi,
+            function (tag) {
+                return /^<\s*\//.test(tag)
+                    ? "</span>"
+                    : '<span style="text-decoration: line-through">'
+            })
+        html = html.replace(/<code\b[^>]*>/gi,
+            '<span style="font-family: monospace; background-color: #303944">')
+        html = html.replace(/<\/code\s*>/gi, "</span>")
+
         var accent = String(root.mentionAccentColor)
         var linkPattern = /<a\b([^>]*\bhref\s*=\s*(["'])https:\/\/matrix\.to\/#\/([^"']+)\2[^>]*)>([\s\S]*?)<\/a>/gi
         return html.replace(linkPattern, function (whole, attributes, quote, target, label) {
@@ -347,7 +422,7 @@ Item {
                 spacing: units.gu(0.5)
 
                 Text {
-                    text: "Read by"
+                    text: qsTranslate("MessageBubble", "Read by")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
                     font.family: root.themeFontFamily
                     font.bold: true
@@ -425,7 +500,7 @@ Item {
 
                                     Text {
                                         width: parent.width
-                                        text: modelData.display_name || modelData.user_id || "Unknown user"
+                                        text: modelData.display_name || modelData.user_id || qsTranslate("MessageBubble", "Unknown user")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
                                         font.family: root.themeFontFamily
                                         font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -834,6 +909,16 @@ Item {
             }
 
             visible: true
+
+            MouseArea {
+                anchors.fill: parent
+                enabled: root.showAvatar && root.sender.length > 0
+                onClicked: root.userProfileRequested(
+                    root.sender,
+                    root.senderDisplayName || root.sender,
+                    root.avatarUrl
+                )
+            }
         }
 
         Rectangle {
@@ -898,7 +983,8 @@ Item {
 
             radius: units.gu(root.themeManager ? root.themeManager.values["components.message_corner_radius"] : 1.5)
 
-            color: root.isActiveVideoPlayback
+            color: (root.isActiveVideoPlayback ||
+                    (root.isMediaOnlyMessage && root.swipeProgress <= 0))
                    ? "transparent"
                    : Qt.tint(
                        Qt.lighter(
@@ -909,7 +995,11 @@ Item {
                        ),
                        Qt.rgba(root.replyAccentColor.r, root.replyAccentColor.g, root.replyAccentColor.b, root.swipeProgress * 0.55)
                    )
-            border.width: root.messageSelected ? units.gu(0.25) : units.gu(root.themeManager ? root.themeManager.values["components.border_width"] : 0)
+            border.width: root.messageSelected
+                          ? units.gu(0.25)
+                          : (root.isMediaOnlyMessage
+                             ? 0
+                             : units.gu(root.themeManager ? root.themeManager.values["components.border_width"] : 0))
             border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
             Column {
                 id: messageContent
@@ -947,27 +1037,54 @@ Item {
                         width: messageContent.width
                         url: modelData
                         themeManager: root.themeManager
+                        onExternalLinkRequested: root.externalLinkRequested(url)
                     }
                 }
 
-                MessageImage {
+                Item {
+                    id: imageWithTimestamp
                     width: root.isSticker
                         ? Math.min(parent.width, root.actionTrayRevealDistance)
                         : Math.min(parent.width, units.gu(42))
+                    height: image.height + imageTimestamp.height
+                    visible: root.isImage && root.imageUrl !== ""
 
-                    imageHeightLimit: root.isSticker
-                        ? root.actionTrayRevealDistance
-                        : units.gu(32)
-                    cornerRadius: root.mediaCornerRadius
+                    MessageImage {
+                        id: image
+                        width: parent.width
+                        imageHeightLimit: root.isSticker
+                            ? root.actionTrayRevealDistance
+                            : units.gu(32)
+                        cornerRadius: root.mediaCornerRadius
+                        outlineColor: root.themeManager
+                            ? root.themeManager.values["components.border"] : "#40515D"
+                        source: root.imageUrl
+                        inViewport: root.imageInViewport
 
-                    source: root.imageUrl
-                    inViewport: root.imageInViewport
-                    visible: root.isImage && source !== ""
+                        onImageClicked: root.imageClicked(imageUrl)
+                        onSwipeStarted: root.beginMediaSwipe()
+                        onSwipeMoved: root.updateMediaSwipe(dx, dy)
+                        onSwipeEnded: root.finishMediaSwipe(cancelled)
+                    }
 
-                    onImageClicked: root.imageClicked(imageUrl)
-                    onSwipeStarted: root.beginMediaSwipe()
-                    onSwipeMoved: root.updateMediaSwipe(dx, dy)
-                    onSwipeEnded: root.finishMediaSwipe(cancelled)
+                    Text {
+                        id: imageTimestamp
+                        anchors.top: image.bottom
+                        anchors.right: parent.right
+                        width: parent.width
+                        height: units.gu(2.8)
+                        text: root.timestamp
+                        color: root.themeManager
+                            ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu(
+                            (root.themeManager
+                                ? root.themeManager.values["text.timestamp_size"] : 1.3) *
+                            root.themeTextScale
+                        )
+                        verticalAlignment: Text.AlignVCenter
+                        horizontalAlignment: Text.AlignRight
+                    }
                 }
 
                 Loader {
@@ -1030,15 +1147,21 @@ Item {
                 Rectangle {
                     id: fileAttachmentCard
                     width: Math.min(parent.width, units.gu(42))
-                    height: units.gu(9)
+                    height: root.isAudio ? units.gu(11.5) : units.gu(9)
                     radius: root.mediaCornerRadius
                     visible: root.isFile
-                    color: root.themeManager
-                        ? root.themeManager.values["media.background"]
-                        : "#182631"
+                    // Attachment cards belong to the chat palette, not the
+                    // intentionally dark full-screen media-player palette.
+                    color: root.isAudio
+                        ? (root.themeManager
+                           ? root.themeManager.values["media.background"] : "#17131D")
+                        : (root.themeManager
+                           ? root.themeManager.values["chat.message_received"] : "#FFFFFF")
                     border.width: units.gu(0.15)
                     border.color: root.themeManager
-                        ? root.themeManager.values["components.border"]
+                        ? (root.isAudio
+                           ? root.themeManager.values["media.accent_secondary"]
+                           : root.themeManager.values["components.border"])
                         : "#40515D"
 
                     Row {
@@ -1051,14 +1174,55 @@ Item {
                             height: width
                             radius: Math.max(units.gu(0.8), root.mediaCornerRadius * 0.65)
                             color: root.themeManager
-                                ? root.themeManager.values["media.control_background"]
-                                : "#304653"
+                                ? (root.isAudio
+                                   ? root.themeManager.values["media.control_background"]
+                                   : root.themeManager.values["background.surface_raised"])
+                                : "#EEF1F4"
                             anchors.verticalCenter: parent.verticalCenter
 
+                            Canvas {
+                                id: audioPlayGlyph
+                                anchors.centerIn: parent
+                                width: units.gu(2.7)
+                                height: units.gu(2.7)
+                                visible: root.isAudio && !root.audioIsLoading
+                                onPaint: {
+                                    var ctx = getContext("2d")
+                                    ctx.clearRect(0, 0, width, height)
+                                    ctx.fillStyle = root.themeManager
+                                        ? root.themeManager.values["components.accent"] : "#3978A8"
+                                    if (root.audioIsPlaying) {
+                                        ctx.fillRect(width * 0.12, height * 0.12,
+                                                     width * 0.25, height * 0.76)
+                                        ctx.fillRect(width * 0.63, height * 0.12,
+                                                     width * 0.25, height * 0.76)
+                                    } else {
+                                        ctx.beginPath()
+                                        ctx.moveTo(width * 0.2, height * 0.08)
+                                        ctx.lineTo(width * 0.88, height * 0.5)
+                                        ctx.lineTo(width * 0.2, height * 0.92)
+                                        ctx.closePath()
+                                        ctx.fill()
+                                    }
+                                }
+                                Connections {
+                                    target: root
+                                    onAudioIsPlayingChanged: audioPlayGlyph.requestPaint()
+                                    onAudioIsLoadingChanged: audioPlayGlyph.requestPaint()
+                                }
+                            }
                             Text {
                                 anchors.centerIn: parent
+                                visible: !root.isAudio
                                 text: "📄"
                                 font.pixelSize: units.gu(3.2)
+                            }
+                            ActivityIndicator {
+                                anchors.centerIn: parent
+                                visible: root.isAudio && root.audioIsLoading
+                                running: visible
+                                width: units.gu(2.5)
+                                height: width
                             }
                         }
 
@@ -1069,9 +1233,9 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: root.fileName || root.body || "Attachment"
+                                text: root.fileName || root.body || qsTranslate("MessageBubble", "Attachment")
                                 color: root.themeManager
-                                    ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                                    ? root.themeManager.values["text.primary"] : "#202020"
                                 font.family: root.themeFontFamily
                                 font.pixelSize: units.gu(1.65 * root.themeTextScale)
                                 font.bold: true
@@ -1080,15 +1244,112 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: root.fileTypeLabel() +
-                                    (root.formattedFileSize() !== ""
-                                        ? " · " + root.formattedFileSize() : "")
+                                text: root.isAudio
+                                    ? (root.audioIsLoading ? i18n.tr("Loading audio…") :
+                                       (root.audioController && root.audioController.audioErrorMessage && root.audioIsActive
+                                            ? root.audioController.audioErrorMessage
+                                            : root.fileTypeLabel() +
+                                              (root.formattedFileSize() !== ""
+                                                  ? " · " + root.formattedFileSize() : "")))
+                                    : root.fileTypeLabel() +
+                                      (root.formattedFileSize() !== ""
+                                          ? " · " + root.formattedFileSize() : "")
                                 color: root.themeManager
-                                    ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                    ? root.themeManager.values["text.secondary"] : "#606060"
                                 font.family: root.themeFontFamily
                                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
                                 elide: Text.ElideRight
                             }
+                            Item {
+                                id: audioWaveform
+                                visible: root.isAudio
+                                width: parent.width
+                                height: units.gu(3.8)
+
+                                Repeater {
+                                    model: 40
+                                    delegate: Rectangle {
+                                        property real level: root.audioWaveformLevels &&
+                                            root.audioWaveformLevels.length > index
+                                                ? Number(root.audioWaveformLevels[index])
+                                                : 0.08
+                                        // Make each delegate observe the playback
+                                        // tick directly. Qt 5 can otherwise keep
+                                        // nested Repeater colour bindings stale
+                                        // when the controller's properties change.
+                                        property real playedFraction: {
+                                            var tick = root.audioProgressRevision
+                                            if (!root.audioIsActive || !root.audioController ||
+                                                    root.audioController.audioDuration <= 0)
+                                                return 0
+                                            return Math.max(0, Math.min(1,
+                                                Number(root.audioController.audioPosition) /
+                                                Number(root.audioController.audioDuration))) + tick * 0
+                                        }
+                                        width: Math.max(units.gu(0.12),
+                                            (audioWaveform.width / 40) * 0.48)
+                                        height: Math.max(units.gu(0.35),
+                                            audioWaveform.height * level * 0.82)
+                                        x: index * audioWaveform.width / 40
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        radius: width / 2
+                                        // Each theme defines its own played and
+                                        // remaining waveform colours.
+                                        color: root.themeManager
+                                            ? (root.audioIsActive &&
+                                               ((index + 0.5) / 40) <= playedFraction
+                                                ? root.themeManager.values["media.audio_waveform_played"]
+                                                : root.themeManager.values["media.audio_waveform_unplayed"])
+                                            : (root.audioIsActive &&
+                                               ((index + 0.5) / 40) <= root.audioProgress
+                                                ? "#4A9EFF" : "#747B86")
+                                    }
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: root.audioIsActive &&
+                                             root.audioController.audioDuration > 0
+                                    onPressed: root.audioController.seekAudio(
+                                        root.audioEventId, mouse.x / width)
+                                    onPositionChanged: {
+                                        if (pressed)
+                                            root.audioController.seekAudio(
+                                                root.audioEventId, mouse.x / width)
+                                    }
+                                }
+                            }
+
+                            Text {
+                                visible: root.isAudio
+                                width: parent.width
+                                text: root.audioIsActive
+                                    ? root.audioController.formatAudioTime(root.audioController.audioPosition) +
+                                      " / " + root.audioController.formatAudioTime(root.audioController.audioDuration)
+                                    : (root.audioController && root.audioController.audioUsesSoundEffect
+                                        ? i18n.tr("WAV audio")
+                                        : root.fileTypeLabel())
+                                color: root.themeManager
+                                    ? root.themeManager.values["text.secondary"] : "#A9BAC6"
+                                font.family: root.themeFontFamily
+                                font.pixelSize: units.gu(1.2 * root.themeTextScale)
+                            }
+                        }
+                    }
+
+                    MouseArea {
+                        // Keep the attachment tap target behind its contents so
+                        // the waveform's own MouseArea can receive seek gestures.
+                        z: -1
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.isAudio) {
+                                root.audioPlaybackRequested(root.audioEventId,
+                                    root.mediaSourceJson, root.fileMimeType)
+                            } else if (root.fileMimeType.toLowerCase() === "application/pdf" ||
+                                    String(root.fileName).toLowerCase().endsWith(".pdf"))
+                                root.fileClicked(root.fileName, root.fileMimeType,
+                                                 root.mediaSourceJson)
                         }
                     }
                 }
@@ -1105,6 +1366,8 @@ Item {
                     width: parent.width
                     height: bodyText.height
                     visible: !root.isSticker &&
+                             !(root.isMediaOnlyMessage &&
+                               (root.body === "" || root.body === root.fileName)) &&
                              !(root.isFile &&
                                (root.body === "" || root.body === root.fileName))
                     Text {
@@ -1142,7 +1405,7 @@ Item {
                         // rich-text bodies are wrapped with the active theme font
                         // because QTextDocument may ignore TextEdit.font.family.
                         text: root.isEncrypted
-                              ? "Encrypted message — unable to decrypt"
+                              ? qsTranslate("MessageBubble", "Encrypted message — unable to decrypt")
                               : (root.formattedBody
                                  ? root.themedFormattedBody()
                                  : root.highlightedPlainBody())
@@ -1362,14 +1625,22 @@ Item {
 
 
                 Column {
-                    width: parent.width
-                    height: units.gu(5)
+                    // Keep media timestamps aligned with the media's right edge
+                    // (including GIFs delivered as video messages), rather than
+                    // stretching them to the full message bubble width.
+                    width: (root.isImage || root.isVideo)
+                        ? Math.min(parent.width, units.gu(42))
+                        : parent.width
+                    height: units.gu(2.8) + (seenByText.visible ? units.gu(2) : 0)
                     spacing: units.gu(0.1)
                     transform: Translate { x: root.swipeOffset }
 
                     Text {
                         width: parent.width
                         height: units.gu(2.8)
+                        // Images and GIFs render their timestamp directly below
+                        // the media surface; don't repeat it in the message footer.
+                        visible: !root.isImage
                         text: root.timestamp
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A9BAC6"
                         font.family: root.themeFontFamily
@@ -1399,79 +1670,235 @@ Item {
                 }
             }
 
-            Row {
+            Item {
                 id: messageActionTray
 
                 transform: Translate { x: -root.swipeOffset }
                 x: root.swipeOffset > 0
                    ? units.gu(0.7)
                    : parent.width - width - units.gu(0.7)
-                y: units.gu(0.7)
+                // Keep the complete tray inside the message row. When the
+                // row is shorter than the tray (the common case), align the
+                // tray bottom with the row bottom so the menu opens upward
+                // instead of being clipped by the timeline at the viewport edge.
+                y: parent.height >= height + units.gu(1)
+                   ? (parent.height - height) / 2
+                   : parent.height - height - units.gu(0.5)
 
-                spacing: units.gu(0.4)
+                width: units.gu(25)
+                height: quickReactionBar.height + units.gu(0.7) +
+                        actionMenuSurface.height
                 visible: root.actionTrayVisible
-                z: 10
+                z: 20
 
-                Repeater {
-                    model: root.isOwn
-                           ? (root.msgtype === "m.text"
-                              ? [
-                                  { glyph: "☺", action: "react" },
-                                  { glyph: "↩", action: "reply" },
-                                  { glyph: "📋", action: "copy" },
-                                  { glyph: "✏", action: "edit" },
-                                  { glyph: "🗑", action: "delete" }
-                                ]
-                              : [
-                                  { glyph: "☺", action: "react" },
-                                  { glyph: "↩", action: "reply" },
-                                  { glyph: "📋", action: "copy" },
-                                  { glyph: "🗑", action: "delete" }
-                                ])
-                           : [
-                               { glyph: "☺", action: "react" },
-                               { glyph: "↩", action: "reply" },
-                               { glyph: "📋", action: "copy" }
-                             ]
+                Rectangle {
+                    id: quickReactionBar
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: units.gu(24)
+                    height: units.gu(5)
+                    radius: height / 2
+                    color: root.themeManager
+                           ? root.themeManager.values["chat.control_background"]
+                           : "#202124"
+                    border.width: units.gu(0.08)
+                    border.color: root.themeManager
+                                  ? root.themeManager.values["chat.control_border"]
+                                  : "#46515B"
 
-                    delegate: Rectangle {
-                        width: units.gu(4)
-                        height: units.gu(4)
-                        radius: units.gu(1)
-                        color: actionMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#66849A") : (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354957")
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(0.35)
+                        spacing: 0
 
-                        Text {
+                        Repeater {
+                            model: ["❤️", "👍", "👎", "😂", "😮"]
 
-                            font.family: root.themeManager ? root.themeManager.values["emoji.font_family"] : "Noto Color Emoji [GOOG]"
-                            anchors.centerIn: parent
-                            text: modelData.glyph
-                            color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                            font.pixelSize: units.gu(2.3 * root.themeTextScale)
+                            delegate: Item {
+                                width: (parent.width - units.gu(0.2)) / 5
+                                height: parent.height
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    anchors.margins: units.gu(0.15)
+                                    radius: width / 2
+                                    color: quickReactionMouse.pressed
+                                           ? (root.themeManager
+                                              ? root.themeManager.values["chat.control_hover"]
+                                              : "#46515B")
+                                           : "transparent"
+                                }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: modelData
+                                    font.family: root.themeManager
+                                                  ? root.themeManager.values["emoji.font_family"]
+                                                  : "Noto Color Emoji [GOOG]"
+                                    font.pixelSize: units.gu(2.35)
+                                }
+
+                                MouseArea {
+                                    id: quickReactionMouse
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        root.reactionRequested(
+                                            root.selectionId,
+                                            modelData
+                                        )
+                                    }
+                                }
+                            }
                         }
+                    }
+                }
 
-                        MouseArea {
-                            id: actionMouse
-                            anchors.fill: parent
+                DropShadow {
+                    anchors.fill: actionMenuSurface
+                    source: actionMenuSurface
+                    horizontalOffset: 0
+                    verticalOffset: units.gu(0.6)
+                    radius: units.gu(2)
+                    samples: 17
+                    color: "#55000000"
+                    z: -1
+                }
 
-                            onClicked: {
-                                if (modelData.action === "react") {
-                                    var anchor = messageActionTray.mapToItem(
-                                        root, 0, 0
-                                    )
-                                    root.reactionPickerRequested(
-                                        root.selectionId,
-                                        anchor.x,
-                                        anchor.y + messageActionTray.height
-                                    )
-                                } else if (modelData.action === "copy") {
-                                    bodyText.selectAll()
-                                    bodyText.copy()
-                                    root.clearTextSelection()
-                                } else {
-                                    root.messageActionRequested(
-                                        root.selectionId,
-                                        modelData.action
-                                    )
+                Rectangle {
+                    id: actionMenuSurface
+                    anchors.top: quickReactionBar.bottom
+                    anchors.topMargin: units.gu(0.7)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: units.gu(24)
+                    height: actionMenuColumn.implicitHeight + units.gu(1.2)
+                    radius: units.gu(1.6)
+                    color: root.themeManager
+                           ? root.themeManager.values["chat.control_background"]
+                           : "#202124"
+                    border.width: units.gu(0.08)
+                    border.color: root.themeManager
+                                  ? root.themeManager.values["chat.control_border"]
+                                  : "#46515B"
+
+                    Column {
+                        id: actionMenuColumn
+                        anchors.fill: parent
+                        anchors.margins: units.gu(0.6)
+                        spacing: units.gu(0.2)
+
+                        Repeater {
+                            model: root.isOwn
+                                   ? (root.msgtype === "m.text"
+                                      ? [
+                                          { glyph: "↩", label: qsTranslate("MessageBubble", "Reply"), action: "reply" },
+                                          { glyph: "☺", label: qsTranslate("MessageBubble", "More Reactions"), action: "react" },
+                                          { glyph: "▤", label: qsTranslate("MessageBubble", "Copy Message"), action: "copy" },
+                                          { glyph: "✎", label: qsTranslate("MessageBubble", "Edit Message"), action: "edit" },
+                                          { separator: true },
+                                          { glyph: "▤", label: qsTranslate("MessageBubble", "Delete Message"), action: "delete" }
+                                        ]
+                                      : [
+                                          { glyph: "↩", label: qsTranslate("MessageBubble", "Reply"), action: "reply" },
+                                          { glyph: "☺", label: qsTranslate("MessageBubble", "More Reactions"), action: "react" },
+                                          { glyph: "▤", label: qsTranslate("MessageBubble", "Copy Message"), action: "copy" },
+                                          { separator: true },
+                                          { glyph: "▤", label: qsTranslate("MessageBubble", "Delete Message"), action: "delete" }
+                                        ])
+                                   : [
+                                       { glyph: "↩", label: qsTranslate("MessageBubble", "Reply"), action: "reply" },
+                                       { glyph: "☺", label: qsTranslate("MessageBubble", "More Reactions"), action: "react" },
+                                       { glyph: "▤", label: qsTranslate("MessageBubble", "Copy Message"), action: "copy" }
+                                     ]
+
+                            delegate: Item {
+                                width: actionMenuColumn.width
+                                height: modelData.separator ? units.gu(0.9) : units.gu(4.4)
+
+                                Rectangle {
+                                    visible: modelData.separator === true
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: parent.width - units.gu(1.2)
+                                    height: units.gu(0.08)
+                                    x: units.gu(0.6)
+                                    color: root.themeManager
+                                           ? root.themeManager.values["chat.control_border"]
+                                           : "#46515B"
+                                }
+
+                                Rectangle {
+                                    anchors.fill: parent
+                                    visible: !modelData.separator
+                                    radius: units.gu(0.8)
+                                    color: actionMenuMouse.pressed
+                                           ? (root.themeManager
+                                              ? root.themeManager.values["chat.control_hover"]
+                                              : "#46515B")
+                                           : "transparent"
+                                }
+
+                                Row {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: units.gu(0.8)
+                                    anchors.rightMargin: units.gu(0.5)
+                                    visible: !modelData.separator
+                                    spacing: units.gu(1.1)
+
+                                    Text {
+                                        width: units.gu(2.4)
+                                        height: parent.height
+                                        text: modelData.glyph || ""
+                                        color: modelData.action === "delete"
+                                               ? "#E36B78"
+                                               : (root.themeManager
+                                                  ? root.themeManager.values["text.secondary"]
+                                                  : "#C3C8CE")
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(2.1 * root.themeTextScale)
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
+                                    }
+
+                                    Text {
+                                        width: parent.width - units.gu(3.5)
+                                        height: parent.height
+                                        text: modelData.label || ""
+                                        color: modelData.action === "delete"
+                                               ? "#E36B78"
+                                               : (root.themeManager
+                                                  ? root.themeManager.values["text.primary"]
+                                                  : "#FFFFFF")
+                                        font.family: root.themeFontFamily
+                                        font.pixelSize: units.gu(1.65 * root.themeTextScale)
+                                        verticalAlignment: Text.AlignVCenter
+                                        elide: Text.ElideRight
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: actionMenuMouse
+                                    anchors.fill: parent
+                                    enabled: !modelData.separator
+                                    onClicked: {
+                                        if (modelData.action === "copy") {
+                                            bodyText.selectAll()
+                                            bodyText.copy()
+                                            root.clearTextSelection()
+                                        } else if (modelData.action === "react") {
+                                            var anchor = messageActionTray.mapToItem(
+                                                root, 0, 0
+                                            )
+                                            root.reactionPickerRequested(
+                                                root.selectionId,
+                                                anchor.x,
+                                                anchor.y + messageActionTray.height
+                                            )
+                                        } else {
+                                            root.messageActionRequested(
+                                                root.selectionId,
+                                                modelData.action
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1569,9 +1996,9 @@ Item {
 
                     Repeater {
                         model: [
-                            { label: "Paste", action: "paste" },
-                            { label: "Copy", action: "copy" },
-                            { label: "Select All", action: "selectAll" }
+                            { label: qsTranslate("MessageBubble", "Paste"), action: "paste" },
+                            { label: qsTranslate("MessageBubble", "Copy"), action: "copy" },
+                            { label: qsTranslate("MessageBubble", "Select All"), action: "selectAll" }
                         ]
 
                         delegate: Rectangle {

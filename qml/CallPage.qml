@@ -1,5 +1,5 @@
 
-import QtQuick 2.7
+import QtQuick 2.12
 import QtQuick.Window 2.2
 import QtMultimedia 5.12
 import QtGraphicalEffects 1.0
@@ -8,8 +8,6 @@ import Astro.Backend 1.0
 
 Item {
     id: root
-    property double callStartedAtMs: 0
-    property int callDurationSeconds: 0
     property bool audioStarted: false
     property bool autoHangup: false
     readonly property bool callActive:
@@ -35,13 +33,19 @@ Item {
     property bool callControlsVisible: true
     property bool poppedOutParticipantIsLocal: false
     property bool videoStarted: false
+
+    property int callDurationSeconds: 0
     property int cameraResolutionHeight: 640
     property int cameraResolutionWidth: 480
+
+    property double callStartedAtMs: 0
+
     property real localAudioLevel: 0
     property real poppedOutParticipantX: 0
     property real poppedOutParticipantY: 0
     property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
     property string actionError: ""
     property string displayMode: "grid"
     property string nativeCameraDeviceId: ""
@@ -57,6 +61,7 @@ Item {
     property string screenShareRoomId: ""
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+
     property var audioPreferences: null
     property var audioState: ({})
     property var backend
@@ -144,6 +149,15 @@ Item {
     function revealCallControls() {
         callControlsVisible = true
         updateCallControlsAutoHide()
+    }
+
+    function toggleCallControls() {
+        if (callControlsVisible && callControlsMayAutoHide()) {
+            callControlsHideTimer.stop()
+            callControlsVisible = false
+        } else {
+            revealCallControls()
+        }
     }
 
     function formattedCallDuration() {
@@ -751,10 +765,10 @@ Item {
 
     function statusText() {
         if (pendingOperation === "join")
-            return "Joining call..."
+            return qsTranslate("CallPage", "Joining call...")
 
         if (pendingOperation === "start")
-            return "Connecting audio..."
+            return qsTranslate("CallPage", "Connecting audio...")
 
         if (pendingOperation === "mute")
             return pendingMuted
@@ -762,45 +776,45 @@ Item {
                     : "Unmuting microphone..."
 
         if (pendingOperation === "startVideo")
-            return "Starting camera..."
+            return qsTranslate("CallPage", "Starting camera...")
 
         if (pendingOperation === "startScreenShare")
-            return "Starting screen share..."
+            return qsTranslate("CallPage", "Starting screen share...")
 
         if (pendingOperation === "stopScreenShare")
-            return "Stopping screen share..."
+            return qsTranslate("CallPage", "Stopping screen share...")
 
         if (pendingOperation === "stopScreenShareForHangup")
-            return "Stopping screen share before leaving..."
+            return qsTranslate("CallPage", "Stopping screen share before leaving...")
 
         if (pendingOperation === "stopVideo")
-            return "Stopping camera..."
+            return qsTranslate("CallPage", "Stopping camera...")
 
         if (pendingOperation === "switchCamera")
-            return "Switching camera..."
+            return qsTranslate("CallPage", "Switching camera...")
 
         if (pendingOperation === "stopVideoForHangup")
-            return "Stopping camera before leaving..."
+            return qsTranslate("CallPage", "Stopping camera before leaving...")
 
         if (pendingOperation === "stop")
-            return "Disconnecting audio..."
+            return qsTranslate("CallPage", "Disconnecting audio...")
 
         if (pendingOperation === "leave")
-            return "Leaving call..."
+            return qsTranslate("CallPage", "Leaving call...")
 
         if (audioState.reconnecting === true)
-            return "Reconnecting..."
+            return qsTranslate("CallPage", "Reconnecting...")
 
         if (audioState.active === true)
-            return "Connected"
+            return qsTranslate("CallPage", qsTranslate("CallPage", "Connected"))
 
         if (audioStarted)
-            return "Connecting..."
+            return qsTranslate("CallPage", "Connecting...")
 
         if (membershipJoined)
-            return "Call presence joined"
+            return qsTranslate("CallPage", "Call presence joined")
 
-        return "Not connected"
+        return qsTranslate("CallPage", "Not connected")
     }
 
     function participantInitial(name) {
@@ -975,7 +989,7 @@ Item {
                 "audioActive:", root.audioState.active === true
             )
             root.stopRingback()
-            root.actionError = "No answer"
+            root.actionError = qsTranslate("CallPage", "No answer")
             root.hangUp()
         }
     }
@@ -1737,7 +1751,7 @@ Item {
 
                         font.family: root.themeHeadingFontFamily
                         width: parent.width
-                        text: root.roomName || "Voice call"
+                        text: root.roomName || qsTranslate("CallPage", "Voice call")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
@@ -1748,7 +1762,7 @@ Item {
                         spacing: units.gu(1)
                         Text {
                             font.family: root.themeFontFamily
-                            text: "MatrixRTC"
+                            text: qsTranslate("CallPage", "MatrixRTC")
                             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
                             font.pixelSize: units.gu(1.3 * root.themeTextScale)
                         }
@@ -1788,7 +1802,7 @@ Item {
                             anchors.centerIn: parent
                             spacing: 0
                             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "▦"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.8 * root.themeTextScale) }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Display"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTranslate("CallPage", "Display"); color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -1976,7 +1990,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     visible: root.videoStarted
-                    text: "Camera is publishing"
+                    text: qsTranslate("CallPage", "Camera is publishing")
                     color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8DE0AD")
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
@@ -2179,7 +2193,7 @@ Item {
                                                status === "encryptionfailed" ||
                                                status === "internalerror"
                                     }
-                                    text: "🔒 Encryption failed"
+                                    text: qsTranslate("CallPage", "🔒 Encryption failed")
                                     color: root.themeColor("call.danger_bright", "#FF6B6B")
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.35 * root.themeTextScale)
@@ -2188,14 +2202,14 @@ Item {
 
                                 Text {
                                     visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
-                                    text: "🔒 Waiting for encryption key"
+                                    text: qsTranslate("CallPage", "🔒 Waiting for encryption key")
                                     color: root.themeColor("call.warning_bright", "#FFC66D")
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.3 * root.themeTextScale)
                                 }
 
                                 Text {
-                                    text: participantTile.participantSpeaking ? "Speaking" : "Connected"
+                                    text: participantTile.participantSpeaking ? qsTranslate("CallPage", "Speaking") : qsTranslate("CallPage", "Connected")
                                     color: participantTile.participantSpeaking
                                         ? root.themeColor("call.success_bright", "#8DE0AD")
                                         : root.themeColor("call.muted_text", "#A9BAC6")
@@ -2384,6 +2398,16 @@ Item {
                     }
                 }
             }
+
+            // Attach to the stage viewport, not the Flickable's contentItem.
+            // The contentItem can be shorter than the viewport, which would
+            // leave taps outside the current content extent unable to reveal
+            // the controls. A parent-level TapHandler observes taps across
+            // the complete stage while leaving Flickable drags and child
+            // controls available.
+            TapHandler {
+                onTapped: root.toggleCallControls()
+            }
         }
 
         // Controls
@@ -2501,7 +2525,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted
                                     ? "Muted"
-                                    : root.localSpeaking ? "Speaking" : "Mic"
+                                    : root.localSpeaking ? qsTranslate("CallPage", "Speaking") : "Mic"
                                 color: root.localSpeaking && !root.muted
                                     ? (root.themeManager
                                        ? root.themeManager.values["call.success_bright"]
@@ -2614,7 +2638,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.screenShareStarted ? "Sharing" : "Share"
+                                text: root.screenShareStarted ? qsTranslate("CallPage", "Sharing") : qsTranslate("CallPage", "Share")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
@@ -2678,7 +2702,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Flip"
+                                text: qsTranslate("CallPage", "Flip")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
@@ -2772,34 +2796,6 @@ Item {
             }
         }
     }
-    // Only the bottom third of the participant stage is a gesture
-    // target for showing/hiding controls. Taps elsewhere remain available
-    // to the video tiles and their interactions.
-    MouseArea {
-        anchors.fill: parent
-        z: 101
-        propagateComposedEvents: true
-        onPressed: {
-            var stageTop = units.gu(8)
-            var stageBottom = callControlsPanel.y
-            var stageHeight = Math.max(0, stageBottom - stageTop)
-            var inBottomThird = stageHeight > 0 &&
-                    mouse.y >= stageTop + stageHeight * 2 / 3 &&
-                    mouse.y < stageBottom
-
-            if (inBottomThird) {
-                if (root.callControlsVisible &&
-                        root.callControlsMayAutoHide()) {
-                    callControlsHideTimer.stop()
-                    root.callControlsVisible = false
-                } else {
-                    root.revealCallControls()
-                }
-            }
-            mouse.accepted = false
-        }
-    }
-
     Timer {
         id: callControlsHideTimer
         interval: 5000
@@ -2864,7 +2860,7 @@ Item {
             anchors.fill: parent
             anchors.margins: units.gu(1)
             spacing: units.gu(0.7)
-            Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
+            Text { width: parent.width; text: qsTranslate("CallPage", "Display mode"); color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
             Repeater {
                 model: [
                     { value: "grid", label: "Grid view", detail: "Show all participants" },
@@ -2889,7 +2885,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: "Your camera appears as a regular tile. Use ↗ on any tile to pop it out."
+                text: qsTranslate("CallPage", "Your camera appears as a regular tile. Use ↗ on any tile to pop it out.")
                 color: root.themeColor("text.secondary", "#B8C8D4")
                 font.family: root.themeFontFamily
                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
@@ -2948,7 +2944,7 @@ Item {
                 font.family: root.themeFontFamily
                 id: cameraResolutionHeading
                 width: parent.width
-                text: "Available camera resolutions"
+                text: qsTranslate("CallPage", "Available camera resolutions")
                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                 font.bold: true
                 font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -2959,7 +2955,7 @@ Item {
                 font.family: root.themeFontFamily
                 width: parent.width
                 visible: root.cameraResolutions.length === 0
-                text: "No preview sizes reported by this camera."
+                text: qsTranslate("CallPage", "No preview sizes reported by this camera.")
                 color: root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1"
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.3 * root.themeTextScale)
@@ -3050,7 +3046,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "Shared device audio"
+                text: qsTranslate("CallPage", "Shared device audio")
                 color: root.themeColor("text.primary", "white")
                 font.family: root.themeFontFamily
                 font.bold: true
@@ -3061,7 +3057,7 @@ Item {
                 width: parent.width
                 Text {
                     width: parent.width * 0.65
-                    text: "Outgoing level"
+                    text: qsTranslate("CallPage", "Outgoing level")
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.35 * root.themeTextScale)
@@ -3091,14 +3087,14 @@ Item {
                 width: parent.width
                 Text {
                     width: parent.width / 2
-                    text: "0% Muted"
+                    text: qsTranslate("CallPage", "0% Muted")
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.1 * root.themeTextScale)
                 }
                 Text {
                     width: parent.width / 2
-                    text: "300% Boost"
+                    text: qsTranslate("CallPage", "300% Boost")
                     horizontalAlignment: Text.AlignRight
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
@@ -3108,7 +3104,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "0% mutes shared device audio. Boosting can cause clipping when the source is already loud."
+                text: qsTranslate("CallPage", "0% mutes shared device audio. Boosting can cause clipping when the source is already loud.")
                 color: root.themeColor("text.secondary", "#b8c8d4")
                 wrapMode: Text.WordWrap
                 font.family: root.themeFontFamily
@@ -3154,7 +3150,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "Share your screen"
+                    text: qsTranslate("CallPage", "Share your screen")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.pixelSize: units.gu(2.3 * root.themeTextScale)
                     font.bold: true
@@ -3165,7 +3161,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "Would you also like to share audio playing on this device? Your microphone setting is unchanged."
+                    text: qsTranslate("CallPage", "Would you also like to share audio playing on this device? Your microphone setting is unchanged.")
                     color: root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1"
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     wrapMode: Text.Wrap
@@ -3174,20 +3170,20 @@ Item {
 
                 Button {
                     width: parent.width
-                    text: "Share screen only"
+                    text: qsTranslate("CallPage", "Share screen only")
                     onClicked: root.beginScreenShare(false)
                 }
 
                 Button {
                     width: parent.width
-                    text: "Share screen + device audio"
+                    text: qsTranslate("CallPage", "Share screen + device audio")
                     color: (root.themeManager ? root.themeManager.values["call.action_success"] : "#287A55")
                     onClicked: root.beginScreenShare(true)
                 }
 
                 Button {
                     width: parent.width
-                    text: "Cancel"
+                    text: qsTranslate("CallPage", "Cancel")
                     onClicked: root.screenShareChoiceVisible = false
                 }
             }

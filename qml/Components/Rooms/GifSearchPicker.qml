@@ -38,6 +38,7 @@ Rectangle {
         Math.floor(gifGrid.contentY / Math.max(1, gifGrid.cellHeight)) * 2 - 2)
     property int rankingAdditionalBatchStart: 0
     property int requestSerial: 0
+    property double lastPopularRefreshMs: 0
     property int requestedSourceCount: 0
     property int resultPageSize: 60
     property int visibleResultLimit: 60
@@ -92,7 +93,7 @@ Rectangle {
     property var themeManager
     property var wikimediaResolvingUrls: ({})
 
-    signal gifSelected(string url, string title, string attribution, string mediaKind)
+    signal gifSelected(string url, string title, string attribution, string mediaKind, bool allowNsfw)
     signal dismissed()
     // The media viewer writes favourites while this picker is hidden. Reload
     // the shared Settings value whenever the picker returns to the foreground.
@@ -103,6 +104,8 @@ Rectangle {
         } else {
             closeVideoPreview()
         }
+        if (visible && showingPopular && searchText.trim() === "")
+            loadPopularGifs(false)
     }
     onApplicationActiveChanged: {
         if (!applicationActive && videoPlayerLoader.item)
@@ -274,12 +277,23 @@ Rectangle {
 
     // Build the landing feed from public Mastodon-compatible timelines,
     // then rank GIF attachments by engagement where available.
-    function loadPopularGifs() {
-        if (popularLoading || resultsModel.count > 0)
+    function loadPopularGifs(forceRefresh) {
+        var now = Date.now()
+        var refreshAgeMs = 5 * 60 * 1000
+        if (popularLoading)
             return
-        // Invalidate old search callbacks before aborting: Qt may deliver an
-        // abort completion synchronously. Popular requests get a fresh serial.
+        if (!forceRefresh && resultsModel.count > 0 &&
+                now - lastPopularRefreshMs < refreshAgeMs)
+            return
+        // Popular is a live discovery feed, not a persistent top-20 cache.
+        // Refresh it when reopened and periodically while visible.
+        // Invalidate callbacks before aborting because Qt may deliver DONE
+        // synchronously for an aborted request.
         var serial = ++requestSerial
+        lastPopularRefreshMs = now
+        resultsModel.clear()
+        allResultsModel.clear()
+        visibleResultLimit = resultPageSize
         for (var requestIndex = 0; requestIndex < activeXhrs.length; ++requestIndex) {
             try { activeXhrs[requestIndex].abort() } catch (abortError) {}
         }
@@ -296,10 +310,14 @@ Rectangle {
                         ? [] : picker.mastodonSearchInstances()
         var endpoints = [
             "trends/statuses?limit=40",
-            "timelines/public?limit=40",
+            "timelines/public?limit=40&local=true",
             "timelines/tag/gif?limit=40",
             "timelines/tag/reactiongif?limit=40",
-            "timelines/tag/memes?limit=40"
+            "timelines/tag/memes?limit=40",
+            // Chronological discovery complements trending/hot feeds. The
+            // ranking stage still requires meaningful engagement, so a new
+            // post is never considered popular merely because it is recent.
+            "timelines/public?limit=40&local=false"
         ]
         var communities = []
         if (!mediaPreferences ||
@@ -342,8 +360,8 @@ Rectangle {
             ? [] : picker.allThreadiverseSearchInstances()
         // Fetch each instance's general feed, but distribute focused
         // community lookups across instances to keep request volume bounded.
-        var threadiverseRequests = threadiverseInstances.length +
-                                   communities.length
+        var threadiverseRequests = threadiverseInstances.length * 2 +
+            (threadiverseInstances.length > 0 ? communities.length * 2 : 0)
         popularPendingRequests = instances.length * endpoints.length +
                                  threadiverseRequests
         for (var i = 0; i < instances.length; ++i) {
@@ -354,7 +372,9 @@ Rectangle {
             var threadiverseHost = threadiverseInstances[t].host
             var threadiverseIsPieFed = threadiverseInstances[t].isPieFed
             requestPopularThreadiverse(threadiverseHost, "", serial,
-                                       threadiverseIsPieFed)
+                                       threadiverseIsPieFed, "Hot")
+            requestPopularThreadiverse(threadiverseHost, "", serial,
+                                       threadiverseIsPieFed, "New")
         }
         for (var communityIndex = 0;
              communityIndex < communities.length &&
@@ -364,7 +384,10 @@ Rectangle {
             // PieFed uses the local community slug in community_name.
             requestPopularThreadiverse(communityTarget.host,
                                        communities[communityIndex], serial,
-                                       communityTarget.isPieFed)
+                                       communityTarget.isPieFed, "Hot")
+            requestPopularThreadiverse(communityTarget.host,
+                                       communities[communityIndex], serial,
+                                       communityTarget.isPieFed, "New")
         }
     }
 
@@ -394,7 +417,7 @@ Rectangle {
         xhr.onabort = function() { finish("aborted") }
     }
 
-    function requestPopularThreadiverse(instance, communityName, serial, isPieFed) {
+    function requestPopularThreadiverse(instance, communityName, serial, isPieFed, sort) {
         var xhr = new XMLHttpRequest()
         activeXhrs.push(xhr)
         isPieFed = isPieFed === true || picker.isPieFedThreadiverseInstance(instance)
@@ -403,18 +426,17 @@ Rectangle {
         // GIF in their title or body, so /search silently excludes them.
         // Filter the returned feed by the actual media URL below instead.
         var apiPath = isPieFed ? "/api/alpha/post/list" : "/api/v3/post/list"
-        // Use the same hot feed for both APIs; TopAll has inconsistent
-        // coverage across instances and often buries recent GIF posts.
-        var sort = "Hot"
+        // Query both engagement-ranked and chronological feeds. The latter
+        // finds emerging posts that have not yet entered a Hot feed.
         var url = "https://" + instance + apiPath +
-                  "?type_=All&sort=" + sort +
+                  "?type_=All&sort=" + encodeURIComponent(sort || "Hot") +
                   "&listing_type=All&limit=50&page=1"
         if (communityName !== "")
             url += "&community_name=" + encodeURIComponent(communityName)
         xhr.open("GET", url)
         xhr.setRequestHeader("Accept", "application/json")
         watchGifRequest(xhr, serial, (isPieFed ? "PieFed " : "Lemmy ") +
-                        instance + " popular " + communityName, function() {
+                        instance + " " + (sort || "Hot") + " " + communityName, function() {
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
                     var payload = JSON.parse(xhr.responseText)
@@ -452,28 +474,40 @@ Rectangle {
                         var upvotes = Number(counts.upvotes || post.upvotes || 0)
                         var comments = Number(counts.comments || post.comments ||
                                               post.comments_count || 0)
-                        var score = Number(counts.score || post.score || 0)
-                        score = Math.max(score, upvotes) + comments
+                        var engagement = Math.max(Number(counts.score || post.score || 0),
+                                                   upvotes) + comments
+                        // New-feed membership is not popularity. Require at
+                        // least two engagement actions and give recency only
+                        // a modest multiplier, never a replacement for reach.
+                        if (engagement < 2)
+                            continue
+                        var published = Date.parse(post.published || post.updated || "")
+                        var ageHours = isNaN(published) ? 24 :
+                            Math.max(0, (Date.now() - published) / 3600000)
+                        var score = engagement * (1 + 2 / (ageHours + 6))
                         var duplicate = false
                         for (var n = 0; n < popularCandidates.length; ++n) {
                             if (popularCandidates[n].url === mediaUrl) {
                                 duplicate = true
-                                if (score > popularCandidates[n].popularity)
+                                if (score > popularCandidates[n].popularity) {
                                     popularCandidates[n].popularity = score
+                                    popularCandidates[n].engagement = engagement
+                                    popularCandidates[n].ageHours = ageHours
+                                }
                                 break
                             }
                         }
                         if (duplicate) continue
                         var communityLabel = String(community.name || "")
                         var author = String(creator.display_name ||
-                                            creator.name || "Threadiverse user")
+                                            creator.name || qsTranslate("GifSearchPicker", "Threadiverse user"))
                         var postId = String(post.id || "")
                         var pageUrl = postId !== ""
                             ? "https://" + instance + "/post/" + postId
                             : normaliseMediaUrl(post.ap_id || "")
-                        var attribution = "Posted by " + author
+                        var attribution = qsTranslate("GifSearchPicker", "Posted by %1").arg(author)
                         if (communityLabel !== "")
-                            attribution += " in !" + communityLabel + "@" + instance
+                            attribution += " " + qsTranslate("GifSearchPicker", "in !%1@%2").arg(communityLabel).arg(instance)
                         popularCandidates.push({
                             "url": mediaUrl,
                             "preview": normaliseMediaUrl(
@@ -490,7 +524,9 @@ Rectangle {
                                         ? "PieFed" : "Lemmy",
                             "mediaKind": "gif",
                             "frameCount": 0,
-                            "popularity": score
+                            "popularity": score,
+                            "engagement": engagement,
+                            "ageHours": ageHours
                         })
                     }
                 } catch (e) {
@@ -523,15 +559,21 @@ Rectangle {
                         statuses = []
                     for (var i = 0; i < statuses.length; ++i) {
                         var status = statuses[i]
-                        if (!status || (status.visibility && status.visibility !== "public") ||
-                                status.sensitive === true ||
-                                String(status.spoiler_text || "").trim() !== "")
+                        if (!status)
                             continue
-                        var account = status.account || {}
+                        // Boosts wrap the original post; safety metadata and
+                        // attachments belong to the embedded status.
+                        var mediaStatus = status.reblog || status
+                        if ((mediaStatus.visibility &&
+                             mediaStatus.visibility !== "public") ||
+                                (!nsfwResultsEnabled() &&
+                                 fediverseStatusIsNsfw(mediaStatus)))
+                            continue
+                        var account = mediaStatus.account || {}
                         var handle = String(account.acct || account.username || "Fediverse user")
                         if (handle.indexOf("@") < 0)
                             handle += "@" + instance
-                        var attachments = status.media_attachments || []
+                        var attachments = mediaStatus.media_attachments || []
                         for (var j = 0; j < attachments.length; ++j) {
                             var attachment = attachments[j]
                             if (!attachment)
@@ -559,37 +601,50 @@ Rectangle {
                             }
                             if (mediaUrl === "")
                                 continue
-                            var score = Number(status.favourites_count || 0) +
-                                        Number(status.reblogs_count || 0) * 2
+                            var engagement = Number(mediaStatus.favourites_count || 0) +
+                                             Number(mediaStatus.reblogs_count || 0) * 2
+                            if (engagement < 2)
+                                continue
+                            var published = Date.parse(mediaStatus.created_at || "")
+                            var ageHours = isNaN(published) ? 24 :
+                                Math.max(0, (Date.now() - published) / 3600000)
+                            // Recency helps surface rising posts, but a fresh
+                            // item must still demonstrate real engagement.
+                            var score = engagement * (1 + 2 / (ageHours + 6))
                             var exists = false
                             for (var n = 0; n < popularCandidates.length; ++n) {
                                 if (popularCandidates[n].url === mediaUrl) {
                                     exists = true
-                                    if (score > popularCandidates[n].popularity)
+                                    if (score > popularCandidates[n].popularity) {
                                         popularCandidates[n].popularity = score
+                                        popularCandidates[n].engagement = engagement
+                                        popularCandidates[n].ageHours = ageHours
+                                    }
                                     break
                                 }
                             }
                             if (!exists) {
                                 var tags = []
-                                var rawTags = status.tags || []
+                                var rawTags = mediaStatus.tags || []
                                 for (var t = 0; t < rawTags.length; ++t)
                                     if (rawTags[t] && rawTags[t].name)
                                         tags.push(String(rawTags[t].name))
                                 popularCandidates.push({
                                     "url": mediaUrl,
                                     "preview": normaliseMediaUrl(attachment.preview_url || ""),
-                                    "title": "Popular GIF shared by @" + handle,
+                                    "title": qsTranslate("GifSearchPicker", "Popular GIF shared by @%1").arg(handle),
                                     "description": "",
                                     "tags": tags.join(" "),
-                                    "attribution": "Posted by @" + handle,
+                                    "attribution": qsTranslate("GifSearchPicker", "Posted by @%1").arg(handle),
                                     "license": "Licence not specified",
                                     "licenseUrl": "",
-                                    "pageUrl": normaliseMediaUrl(status.url || ""),
+                                    "pageUrl": normaliseMediaUrl(mediaStatus.url || ""),
                                     "provider": "Fediverse",
                                     "mediaKind": mediaKind,
                                     "frameCount": 0,
-                                    "popularity": score
+                                    "popularity": score,
+                                    "engagement": engagement,
+                                    "ageHours": ageHours
                                 })
                             }
                         }
@@ -648,13 +703,15 @@ Rectangle {
         for (var j = 0; j < selected.length; ++j) {
             var item = selected[j]
             delete item.popularity
+            delete item.engagement
+            delete item.ageHours
             resultsModel.append(item)
             allResultsModel.append(item)
         }
         popularLoading = false
         loading = false
         if (ranked.length === 0)
-            errorText = "No trending GIFs are available right now. Try searching instead."
+            errorText = qsTranslate("GifSearchPicker", "No trending GIFs are available right now. Try searching instead.")
         console.log("[AstroGIF] Loaded", resultsModel.count,
                     "popular GIFs from", popularCandidates.length,
                     "unique candidates; Lemmy:",
@@ -824,7 +881,8 @@ Rectangle {
 
     function selectGif(item) {
         saveRecentGif(item)
-        gifSelected(item.url, item.title, item.attribution, item.mediaKind || "gif")
+        gifSelected(item.url, item.title, item.attribution, item.mediaKind || "gif",
+                    nsfwResultsEnabled())
     }
 
     // The picker and its selected-media viewer should use most of the
@@ -1710,7 +1768,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = "Some results could not be loaded; showing the available GIFs."
+                errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -1804,6 +1862,52 @@ Rectangle {
             item.source, item.creator, item.pageUrl, item.url
         ]
         return containsNsfwMetadata(metadata)
+    }
+
+    // Mastodon-compatible statuses expose safety signals in several places.
+    // Inspect the original status (including boosts), its text/tags/account,
+    // and every attachment description instead of trusting only `sensitive`.
+    // A non-empty CW is treated conservatively as sensitive; when the user has
+    // not opted in, it must never enter the Popular feed or search results.
+    function fediverseStatusIsNsfw(status) {
+        if (!status)
+            return false
+        if (hasNsfwFlag(status.sensitive) ||
+                hasNsfwFlag(status.nsfw) ||
+                hasNsfwFlag(status.is_sensitive) ||
+                hasNsfwFlag(status.is_nsfw) ||
+                String(status.spoiler_text || status.content_warning || "").trim() !== "")
+            return true
+
+        var account = status.account || {}
+        var attachments = status.media_attachments || []
+        var attachmentMetadata = []
+        for (var i = 0; i < attachments.length; ++i) {
+            var attachment = attachments[i]
+            if (!attachment)
+                continue
+            if (hasNsfwFlag(attachment.sensitive) ||
+                    hasNsfwFlag(attachment.nsfw) ||
+                    hasNsfwFlag(attachment.is_sensitive))
+                return true
+            attachmentMetadata.push(attachment.description || "",
+                                    attachment.name || "",
+                                    attachment.alt_text || "")
+        }
+
+        return resultIsNsfw({
+            "title": status.title || "",
+            "description": status.content || status.text || "",
+            "tags": status.tags || [],
+            "subject": status.subject || "",
+            "url": status.url || "",
+            "content_warning": status.spoiler_text || status.content_warning || "",
+            "nsfwMetadata": [
+                status.sensitive, status.nsfw, status.visibility,
+                account.acct, account.username, account.display_name,
+                account.note, attachmentMetadata
+            ]
+        })
     }
 
     function archiveIsTextItem(doc, itemMeta) {
@@ -2235,7 +2339,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = "Some results could not be loaded; showing the available GIFs."
+                errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -2599,11 +2703,11 @@ Rectangle {
                                    ? "https://" + instance + "/post/" + postId
                                    : normaliseMediaUrl(post.ap_id || "")
                     var author = String(creator.display_name ||
-                                        creator.name || "Threadiverse user")
+                                        creator.name || qsTranslate("GifSearchPicker", "Threadiverse user"))
                     var communityName = String(community.name || "")
-                    var attribution = "Posted by " + author
+                    var attribution = qsTranslate("GifSearchPicker", "Posted by %1").arg(author)
                     if (communityName !== "")
-                        attribution += " in !" + communityName + "@" + instance
+                        attribution += " " + qsTranslate("GifSearchPicker", "in !%1@%2").arg(communityName).arg(instance)
                     if (postPage !== "")
                         attribution += " · " + postPage
 
@@ -2756,7 +2860,7 @@ Rectangle {
                             ? "All enabled GIF sources are unavailable right now. Please try again."
                             : "No GIFs found. Try different keywords."
                 } else if (failedSources.length > 0) {
-                    errorText = "Some results could not be loaded; showing the available GIFs."
+                    errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
                 }
             }
         }
@@ -2814,9 +2918,8 @@ Rectangle {
                         continue
                     }
                     var hasContentWarning = String(mediaStatus.spoiler_text || "").trim() !== ""
-                    var isSensitive = mediaStatus.sensitive === true
-                    if ((hasContentWarning || isSensitive) &&
-                            (!mediaPreferences || mediaPreferences.gifFediverseNsfwEnabled !== true)) {
+                    var isSensitive = fediverseStatusIsNsfw(mediaStatus)
+                    if (isSensitive && !nsfwResultsEnabled()) {
                         skippedSensitive++
                         continue
                     }
@@ -2890,21 +2993,21 @@ Rectangle {
                         }
 
                         var previewUrl = normaliseMediaUrl(attachment.preview_url || "")
-                        var title = (mediaKind === "video" ? "Animated GIF (MP4) shared by @" :
-                                                             "GIF shared by @") + handle
+                        var title = mediaKind === "video"
+                            ? qsTranslate("GifSearchPicker", "Animated GIF (MP4) shared by @%1").arg(handle)
+                            : qsTranslate("GifSearchPicker", "GIF shared by @%1").arg(handle)
                         var description = postText
                         if (hasContentWarning)
-                            description = "Content warning: " +
-                                          String(mediaStatus.spoiler_text).trim() +
-                                          (description !== "" ? " — " + description : "")
+                            description = qsTranslate("GifSearchPicker", "Content warning: %1").arg(String(mediaStatus.spoiler_text).trim()) +
+                                          (description !== "" ? qsTranslate("GifSearchPicker", " — %1").arg(description) : "")
                         else if (isSensitive)
-                            description = "Marked sensitive" +
-                                          (description !== "" ? " — " + description : "")
+                            description = qsTranslate("GifSearchPicker", "Marked sensitive") +
+                                          (description !== "" ? qsTranslate("GifSearchPicker", " — %1").arg(description) : "")
                         if (attachment.description)
                             description += " " + String(attachment.description)
-                        var attribution = "Posted by @" + handle
+                        var attribution = qsTranslate("GifSearchPicker", "Posted by @%1").arg(handle)
                         if (postUrl !== "")
-                            attribution += " on " + postUrl
+                            attribution += " " + qsTranslate("GifSearchPicker", "on %1").arg(postUrl)
 
                         var exists = false
                         for (var n = 0; n < allResultsModel.count; ++n) {
@@ -3006,7 +3109,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = "Some results could not be loaded; showing the available GIFs."
+                errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -3116,7 +3219,7 @@ Rectangle {
                             ? "All enabled GIF sources are unavailable right now. Please try again."
                             : "No GIFs found. Try different keywords."
                 } else if (failedSources.length > 0) {
-                    errorText = "Some results could not be loaded; showing the available GIFs."
+                    errorText = qsTranslate("GifSearchPicker", "Some results could not be loaded; showing the available GIFs.")
                 }
             }
         } else {
@@ -3323,6 +3426,15 @@ Rectangle {
     // A short debounce avoids firing a network request for every keystroke,
     // while still making GIF search feel live as the user types.
     Timer {
+        id: popularRefreshTimer
+        interval: 5 * 60 * 1000
+        repeat: true
+        running: picker.visible && picker.showingPopular &&
+                 picker.applicationActive
+        onTriggered: picker.loadPopularGifs(true)
+    }
+
+    Timer {
         id: gifSearchTimer
         interval: 350
         repeat: false
@@ -3384,7 +3496,7 @@ Rectangle {
                 id: searchTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: "Search"
+                text: qsTranslate("GifSearchPicker", "Search")
                 color: !picker.showingRecent && !picker.showingFavourites
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3409,7 +3521,7 @@ Rectangle {
                 id: favouriteTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: "Favourites"
+                text: qsTranslate("GifSearchPicker", "Favourites")
                 color: picker.showingFavourites
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3433,7 +3545,7 @@ Rectangle {
                 id: recentTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: "Recent"
+                text: qsTranslate("GifSearchPicker", "Recent")
                 color: picker.showingRecent
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3498,7 +3610,7 @@ Rectangle {
                     }
                     Text {
                         anchors.fill: parent
-                        text: "Search GIFs"
+                        text: qsTranslate("GifSearchPicker", "Search GIFs")
                         color: picker.pickerColor("emoji.muted_text", "#91A5B3")
                         font.pixelSize: units.gu(1.5)
                         verticalAlignment: Text.AlignVCenter
@@ -3837,7 +3949,7 @@ Rectangle {
             width: parent.width
             height: units.gu(2)
             visible: !picker.showingRecent && !picker.showingFavourites
-            text: "Sources: " + picker.enabledSourceNames() +
+            text: qsTranslate("GifSearchPicker", "Sources: ") + picker.enabledSourceNames() +
                   "\nFediverse posts are public; Astro is independent of Mastodon. No reuse licence is implied."
             color: picker.pickerColor("emoji.secondary_text", "#A9BAC6")
             font.pixelSize: units.gu(0.95)
@@ -3972,6 +4084,7 @@ Rectangle {
                             Item {
                                 id: videoPlayerHost
                                 property var activePlayer: null
+                                property var pendingLoopPlayer: null
                                 property string pendingLoopUrl: ""
 
                                 // Keep one VideoOutput alive for the entire preview.
@@ -3989,10 +4102,12 @@ Rectangle {
                                         onStatusChanged: {
                                             if (status === MediaPlayer.LoadedMedia) {
                                                 picker.videoPlaybackError = ""
+                                                videoPlayerHost.handlePlayerLoaded(this)
                                             } else if (status === MediaPlayer.EndOfMedia) {
                                                 videoPlayerHost.scheduleVideoLoop(this)
                                             } else if (status === MediaPlayer.InvalidMedia) {
                                                 picker.videoPlaybackError = "This video could not be opened."
+                                                videoPlayerHost.handlePlayerInvalid(this)
                                             }
                                         }
 
@@ -4012,6 +4127,33 @@ Rectangle {
                                     pendingLoopUrl = String(player.source || "")
                                     videoLoopTimer.stop()
                                     videoLoopTimer.start()
+                                }
+
+                                function handlePlayerLoaded(player) {
+                                    if (!player || player !== pendingLoopPlayer)
+                                        return
+
+                                    // Do not detach the finished player until its
+                                    // replacement has loaded. Swapping VideoOutput
+                                    // while the decoder is still preparing caused
+                                    // a visible resize/jump and sometimes stopped
+                                    // the loop before the first replacement frame.
+                                    var oldPlayer = activePlayer
+                                    pendingLoopPlayer = null
+                                    activePlayer = player
+                                    videoOutput.source = player
+                                    player.play()
+                                    if (oldPlayer && oldPlayer !== player) {
+                                        oldPlayer.stop()
+                                        oldPlayer.destroy()
+                                    }
+                                }
+
+                                function handlePlayerInvalid(player) {
+                                    if (player && player === pendingLoopPlayer) {
+                                        pendingLoopPlayer = null
+                                        player.destroy()
+                                    }
                                 }
 
                                 function startVideo(url) {
@@ -4041,22 +4183,18 @@ Rectangle {
                                                 String(picker.selectedMedia.mediaKind || "") !== "video")
                                             return
 
-                                        // Preserve the VideoOutput while giving media-hub
-                                        // a fresh player/session for the next iteration.
-                                        var oldPlayer = videoPlayerHost.activePlayer
+                                        // Prepare a fresh media-hub session, but
+                                        // keep the finished player attached to the
+                                        // VideoOutput until the replacement reports
+                                        // LoadedMedia. This avoids swapping to an
+                                        // uninitialised renderer at the loop boundary.
                                         var newPlayer = gifPickerVideoPlayerComponent.createObject(videoPlayerHost)
                                         if (!newPlayer) {
                                             picker.videoPlaybackError = "Could not restart video playback."
                                             return
                                         }
-                                        videoPlayerHost.activePlayer = newPlayer
-                                        videoOutput.source = newPlayer
-                                        if (oldPlayer) {
-                                            oldPlayer.stop()
-                                            oldPlayer.destroy()
-                                        }
+                                        videoPlayerHost.pendingLoopPlayer = newPlayer
                                         newPlayer.source = url
-                                        newPlayer.play()
                                     }
                                 }
 
@@ -4074,6 +4212,11 @@ Rectangle {
                                 Component.onDestruction: {
                                     videoLoopTimer.stop()
                                     videoOutput.source = null
+                                    if (pendingLoopPlayer) {
+                                        pendingLoopPlayer.stop()
+                                        pendingLoopPlayer.destroy()
+                                        pendingLoopPlayer = null
+                                    }
                                     if (activePlayer) {
                                         activePlayer.stop()
                                         activePlayer.destroy()

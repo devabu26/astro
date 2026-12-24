@@ -11,10 +11,10 @@ import QtQuick 2.7
 Item {
     id: root
 
-    property var searchManager
+    property bool discoveryActive: true
     property string pageKey: ""
     property Component definitionsComponent
-    property bool discoveryActive: true
+    property var searchManager
 
     Loader {
         id: definitionsLoader

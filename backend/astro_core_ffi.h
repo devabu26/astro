@@ -130,6 +130,17 @@ char *astro_matrix_send_room_attachment(
     char **error_out
 );
 
+
+char *astro_matrix_send_room_voice_message(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *file_path,
+    uint64_t duration_ms,
+    AstroAttachmentProgressCallback progress_callback,
+    void *progress_context,
+    char **error_out
+);
+
 /* Matrix reaction toggle: 1 added, 0 removed, -1 error. */
 int32_t astro_matrix_toggle_room_reaction(
     AstroMatrixClient *handle,
@@ -276,6 +287,25 @@ int32_t astro_matrix_resume_sync(
 int32_t astro_matrix_pause_sync(
     AstroMatrixClient *handle,
     int32_t stop_rtc_sticky,
+    char **error_out
+);
+
+char *astro_matrix_get_room_members_json(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    char **error_out
+);
+
+char *astro_matrix_sync_room_members_json(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    char **error_out
+);
+
+int32_t astro_matrix_room_has_joined_member(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *user_id,
     char **error_out
 );
 

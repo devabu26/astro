@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include "PulseAudioScreenShareCapture.h"
 #endif
@@ -175,27 +176,27 @@ StorageWorker::~StorageWorker()
 void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifiedUsers)
 {
     if (m_matrixClient || m_matrixRestoreInProgress || !m_storagePassphrase.isEmpty()) {
-        emit storageFailed(QStringLiteral("Encrypted storage is already open"));
+        emit storageFailed(tr("Encrypted storage is already open"));
         return;
     }
 
     const QString dataPath =
         QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
     if (dataPath.isEmpty()) {
-        emit storageFailed(QStringLiteral("Could not determine the application data directory"));
+        emit storageFailed(tr("Could not determine the application data directory"));
         return;
     }
 
     QDir directory;
     if (!directory.mkpath(dataPath)) {
-        emit storageFailed(QStringLiteral("Could not create the application data directory"));
+        emit storageFailed(tr("Could not create the application data directory"));
         return;
     }
 
     const QByteArray pathBytes = dataPath.toUtf8();
     QByteArray passphraseBytes = passphrase.toUtf8();
     if (passphraseBytes.isEmpty()) {
-        emit storageFailed(QStringLiteral("The storage passphrase must not be empty"));
+        emit storageFailed(tr("The storage passphrase must not be empty"));
         return;
     }
 
@@ -215,7 +216,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     );
     if (cacheResult < 0) {
         qWarning() << "ASTRO_STARTUP_CACHE: could not load room snapshot:"
-                   << (error ? QString::fromUtf8(error) : QStringLiteral("unknown error"));
+                   << (error ? rustErrorToQString(error) : QStringLiteral("unknown error"));
         // Do not delete the cache here. A failed decrypt can mean that the
         // user entered the wrong storage passphrase. Wait until the saved
         // Matrix session has independently validated the passphrase before
@@ -267,8 +268,8 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
 
     if (result < 0 || (result == 1 && !client)) {
         QString message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not initialise Matrix session restoration");
+            ? rustErrorToQString(error)
+            : tr("Could not initialise Matrix session restoration");
         if (error)
             astro_string_free(error);
         m_matrixRestoreInProgress = false;
@@ -346,8 +347,8 @@ void StorageWorker::pollMatrixSessionRestore()
 
     if (result < 0) {
         QString message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not restore Matrix session");
+            ? rustErrorToQString(error)
+            : tr("Could not restore Matrix session");
         if (error)
             astro_string_free(error);
 
@@ -358,12 +359,12 @@ void StorageWorker::pollMatrixSessionRestore()
             // Cached data proves the storage key is correct. Keep storage
             // unlocked and let the user sign in again if SDK restore failed.
             emit sessionRestored(false);
-            emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+            emit storageFailed(tr("Could not restore Matrix session: ") + message);
         } else {
             m_storagePassphrase.fill('\0');
             m_storagePassphrase.clear();
             m_storagePath.clear();
-            emit storageFailed(QStringLiteral("Could not restore Matrix session: ") + message);
+            emit storageFailed(tr("Could not restore Matrix session: ") + message);
         }
         return;
     }
@@ -481,7 +482,7 @@ void StorageWorker::deleteAllData(const QString &path)
             false,
             false,
             QString(),
-            QStringLiteral("Refused to delete an invalid application data path")
+            tr("Refused to delete an invalid application data path")
         );
         return;
     }
@@ -546,7 +547,7 @@ void StorageWorker::deleteAllData(const QString &path)
             false,
             false,
             QString(),
-            QStringLiteral("Refused to delete an unsafe Astro data, config or cache path")
+            tr("Refused to delete an unsafe Astro data, config or cache path")
         );
         return;
     }
@@ -575,7 +576,7 @@ void StorageWorker::deleteAllData(const QString &path)
                     false,
                     false,
                     QString(),
-                    QStringLiteral("Astro data, config and cache paths overlap")
+                    tr("Astro data, config and cache paths overlap")
                 );
                 return;
             }
@@ -605,7 +606,7 @@ void StorageWorker::deleteAllData(const QString &path)
                     false,
                     false,
                     QString(),
-                    QStringLiteral("Refused to delete an unsafe Qt settings file")
+                    tr("Refused to delete an unsafe Qt settings file")
                 );
                 return;
             }
@@ -651,7 +652,7 @@ void StorageWorker::deleteAllData(const QString &path)
                 );
 
                 if (error)
-                    logoutError = QString::fromUtf8(error);
+                    logoutError = rustErrorToQString(error);
             }
 
             if (error)
@@ -679,7 +680,7 @@ void StorageWorker::deleteAllData(const QString &path)
     const QString deletionError =
         deleted
             ? QString()
-            : QStringLiteral("Could not completely delete Astro local data: %1")
+            : tr("Could not completely delete Astro local data: %1")
                   .arg(deletionFailures.join(QStringLiteral(", ")));
 
     emit dataDeletionFinished(

@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 
 #include <QByteArray>
 
@@ -17,7 +18,7 @@ void StorageWorker::runVerificationAction(
             userId,
             flowId,
             actionName,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -27,7 +28,7 @@ void StorageWorker::runVerificationAction(
             userId,
             flowId,
             actionName,
-            QStringLiteral("User ID or verification flow ID is empty")
+            tr("User ID or verification flow ID is empty")
         );
         return;
     }
@@ -48,8 +49,8 @@ void StorageWorker::runVerificationAction(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Matrix verification action failed");
+            ? rustErrorToQString(error)
+            : tr("Matrix verification action failed");
     }
 
     if (error) {
@@ -124,8 +125,8 @@ void StorageWorker::requestDeviceVerification(
         emit matrixDeviceVerificationFinished(
             deviceId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Device ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Device ID is empty")
         );
         return;
     }
@@ -143,8 +144,8 @@ void StorageWorker::requestDeviceVerification(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not start device verification");
+            ? rustErrorToQString(error)
+            : tr("Could not start device verification");
     }
 
     if (error) {
@@ -166,10 +167,10 @@ void StorageWorker::renameMatrixDevice(
         emit matrixDeviceRenameFinished(
             deviceId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
+                ? tr("No active Matrix session")
                 : deviceId.isEmpty()
-                    ? QStringLiteral("Device ID is empty")
-                    : QStringLiteral("Device name cannot be empty")
+                    ? tr("Device ID is empty")
+                    : tr("Device name cannot be empty")
         );
         return;
     }
@@ -190,8 +191,8 @@ void StorageWorker::renameMatrixDevice(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not rename Matrix device");
+            ? rustErrorToQString(error)
+            : tr("Could not rename Matrix device");
     }
 
     if (error) {
@@ -210,10 +211,10 @@ void StorageWorker::revokeMatrixDevice(
         emit matrixDeviceRevocationFinished(
             deviceId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
+                ? tr("No active Matrix session")
                 : deviceId.isEmpty()
-                    ? QStringLiteral("Device ID is empty")
-                    : QStringLiteral("Account password is required")
+                    ? tr("Device ID is empty")
+                    : tr("Account password is required")
         );
         return;
     }
@@ -239,8 +240,8 @@ void StorageWorker::revokeMatrixDevice(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not sign out Matrix device");
+            ? rustErrorToQString(error)
+            : tr("Could not sign out Matrix device");
     }
 
     if (error) {
@@ -259,8 +260,8 @@ void StorageWorker::checkMatrixDeviceManagementUrl(
             deviceId,
             QString(),
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Device ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Device ID is empty")
         );
         return;
     }
@@ -284,8 +285,8 @@ void StorageWorker::checkMatrixDeviceManagementUrl(
         urlString = QString::fromUtf8(url);
     } else {
         errorMessage = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not retrieve device management URL");
+            ? rustErrorToQString(error)
+            : tr("Could not retrieve device management URL");
     }
 
     if (url) {

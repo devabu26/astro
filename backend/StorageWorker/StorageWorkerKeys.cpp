@@ -1,4 +1,5 @@
 #include "StorageWorker.h"
+#include "RustError.h"
 
 #include <QByteArray>
 #include <QFileInfo>
@@ -14,8 +15,8 @@ void StorageWorker::exportMatrixRoomKeys(
         emit matrixRoomKeysExported(
             path,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("An export location and password are required")
+                ? tr("No active Matrix session")
+                : tr("An export location and password are required")
         );
         return;
     }
@@ -31,8 +32,8 @@ void StorageWorker::exportMatrixRoomKeys(
     QString message;
     if (result != 1) {
         message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not export Matrix room keys");
+            ? rustErrorToQString(error)
+            : tr("Could not export Matrix room keys");
     }
     if (error)
         astro_string_free(error);
@@ -49,8 +50,8 @@ void StorageWorker::importMatrixRoomKeys(
         emit matrixRoomKeysImported(
             0, 0,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("An import file and password are required")
+                ? tr("No active Matrix session")
+                : tr("An import file and password are required")
         );
         return;
     }
@@ -58,7 +59,7 @@ void StorageWorker::importMatrixRoomKeys(
     const QFileInfo fileInfo(path);
     if (!fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable()) {
         emit matrixRoomKeysImported(
-            0, 0, QStringLiteral("The selected encryption-data file cannot be read")
+            0, 0, tr("The selected encryption-data file cannot be read")
         );
         return;
     }
@@ -77,8 +78,8 @@ void StorageWorker::importMatrixRoomKeys(
     QString message;
     if (result != 1) {
         message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not import Matrix room keys");
+            ? rustErrorToQString(error)
+            : tr("Could not import Matrix room keys");
     }
     if (error)
         astro_string_free(error);

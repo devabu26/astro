@@ -408,6 +408,8 @@ Backend::Backend(QObject *parent)
                 emit applicationStateChanged(stateValue);
                 if (m_applicationActive != active) {
                     m_applicationActive = active;
+                    if (!active)
+                        cancelVoiceRecording();
                     emit applicationActiveChanged(active);
                 }
             }
@@ -763,6 +765,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestFetchRoomMembers,
+       m_storageWorker,
+       &StorageWorker::fetchRoomMembers,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestFetchRoomTimeline,
        m_storageWorker,
        &StorageWorker::fetchRoomTimeline,
@@ -940,6 +950,14 @@ Backend::Backend(QObject *parent)
         &Backend::requestSendRoomAttachment,
         m_storageWorker,
         &StorageWorker::sendRoomAttachment,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestSendRoomVoiceMessage,
+        m_storageWorker,
+        &StorageWorker::sendRoomVoiceMessage,
         Qt::QueuedConnection
     );
 
@@ -1172,6 +1190,13 @@ Backend::Backend(QObject *parent)
     );
 
 
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixRoomMembersUpdated,
+       this,
+       &Backend::matrixRoomMembersRetrieved
+   );
+
    // Forward room timeline results to QML.
    connect(
        m_storageWorker,
@@ -1316,6 +1341,14 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    connect(
+        this,
+        &Backend::requestFetchMessagePdf,
+        m_storageWorker,
+        &StorageWorker::fetchMessagePdf,
+        Qt::QueuedConnection
+    );
+
     // =========================================================
     // Storage worker response connections
     // =========================================================
@@ -1385,7 +1418,7 @@ Backend::Backend(QObject *parent)
             m_matrixSessionActive = false;
 
             emit storageStatusChanged(
-                QStringLiteral("Encrypted storage closed")
+                tr("Encrypted storage closed")
             );
         }
     );
@@ -1418,7 +1451,7 @@ Backend::Backend(QObject *parent)
             m_storageOperationInProgress = false;
 
             emit storageStatusChanged(
-                QStringLiteral("Matrix room sync failed: ") + error
+                tr("Matrix room sync failed: ") + error
             );
         },
         Qt::QueuedConnection
@@ -1457,7 +1490,7 @@ Backend::Backend(QObject *parent)
 
             emit storageStatusChanged(
                 restored
-                    ? QStringLiteral("Matrix session restored")
+                    ? tr("Matrix session restored")
                     : QStringLiteral(
                         "Storage unlocked. Please sign in to Matrix."
                     )
@@ -1502,7 +1535,7 @@ Backend::Backend(QObject *parent)
             emit matrixLogoutSucceeded();
 
             emit storageStatusChanged(
-                QStringLiteral("Logged out of Matrix")
+                tr("Logged out of Matrix")
             );
         }
     );
@@ -1567,7 +1600,7 @@ Backend::Backend(QObject *parent)
            m_storageOperationInProgress = false;
 
            emit storageStatusChanged(
-               QStringLiteral("Matrix rooms retrieved")
+               tr("Matrix rooms retrieved")
            );
        },
        Qt::QueuedConnection
@@ -1581,7 +1614,7 @@ Backend::Backend(QObject *parent)
 
            if (!error.isEmpty()) {
                emit storageStatusChanged(
-                   QStringLiteral("Matrix sync resume failed: ") + error
+                   tr("Matrix sync resume failed: ") + error
                );
            }
        },
@@ -1826,6 +1859,15 @@ Backend::Backend(QObject *parent)
             emit messageVideoFailed(requestKey, error);
         }
     );
+
+    connect(m_storageWorker, &StorageWorker::messagePdfRetrieved,
+            this, [this](const QString &key, const QString &url) {
+        emit messagePdfRetrieved(key, url);
+    });
+    connect(m_storageWorker, &StorageWorker::messagePdfFailed,
+            this, [this](const QString &key, const QString &error) {
+        emit messagePdfFailed(key, error);
+    });
 
     // ---------------------------------------------------------
     // Start the worker thread after all connections exist.

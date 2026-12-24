@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include "PulseAudioScreenShareCapture.h"
 #endif
@@ -1022,7 +1023,7 @@ void StorageWorker::pollRtcRemoteAudioFrames()
         if (!frame) {
             if (frameError) {
                 qWarning() << "ASTRO: Remote audio frame polling failed:"
-                           << QString::fromUtf8(frameError);
+                           << rustErrorToQString(frameError);
                 astro_string_free(frameError);
             }
             break;
@@ -1264,8 +1265,8 @@ if (m_rtcEchoCancellationEnabled && !m_rtcAudioRoomId.isEmpty() && bytesPer10Ms 
                     qBound(0, queuedDelayMs + frameIndex * 10, 500), &referenceError
                 );
                 if (referenceError || referenceResult < 0) {
-                    const QString message = referenceError ? QString::fromUtf8(referenceError)
-                        : QStringLiteral("WebRTC rejected speaker-reference audio");
+                    const QString message = referenceError ? rustErrorToQString(referenceError)
+                        : tr("WebRTC rejected speaker-reference audio");
                     if (referenceError) astro_string_free(referenceError);
                     qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:" << message;
                     m_rtcRemoteAudioReferencePending.clear();
@@ -1302,7 +1303,7 @@ void StorageWorker::pollRtcRemoteVideoFrames()
         if (!frame) {
             if (frameError) {
                 qWarning() << "ASTRO: Remote video frame polling failed:"
-                           << QString::fromUtf8(frameError);
+                           << rustErrorToQString(frameError);
                 astro_string_free(frameError);
             }
             break;
@@ -1353,8 +1354,8 @@ void StorageWorker::declineRtcCall(const QString &roomId, const QString &eventId
         emit matrixRtcActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID or call event ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID or call event ID is empty")
         );
         return;
     }
@@ -1369,11 +1370,11 @@ void StorageWorker::declineRtcCall(const QString &roomId, const QString &eventId
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not decline call");
+        errorMessage = tr("Could not decline call");
 
     emit matrixRtcActionFinished(roomId, errorMessage);
 }
@@ -1386,8 +1387,8 @@ void StorageWorker::acceptRtcCall(const QString &roomId)
         emit matrixRtcActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -1400,11 +1401,11 @@ void StorageWorker::acceptRtcCall(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not accept call");
+        errorMessage = tr("Could not accept call");
 
     emit matrixRtcActionFinished(roomId, errorMessage);
 }
@@ -1417,8 +1418,8 @@ void StorageWorker::joinRtcRoom(const QString &roomId)
         emit matrixRtcActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -1431,11 +1432,11 @@ void StorageWorker::joinRtcRoom(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not join call presence");
+        errorMessage = tr("Could not join call presence");
 
     if (result >= 0 && errorMessage.isEmpty())
         m_rtcJoinedRoomId = roomId;
@@ -1450,8 +1451,8 @@ void StorageWorker::leaveRtcRoom(const QString &roomId)
         emit matrixRtcActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -1464,11 +1465,11 @@ void StorageWorker::leaveRtcRoom(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not leave call presence");
+        errorMessage = tr("Could not leave call presence");
 
     if (result >= 0 && errorMessage.isEmpty() &&
         m_rtcJoinedRoomId == roomId)
@@ -1491,14 +1492,14 @@ void StorageWorker::startRtcAudio(
         emit matrixRtcAudioActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
 
     if (m_rtcMicrophoneInput) {
-        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("Another microphone capture is already active"));
+        emit matrixRtcAudioActionFinished(roomId, tr("Another microphone capture is already active"));
         return;
     }
     QAudioDeviceInfo inputDevice = QAudioDeviceInfo::defaultInputDevice();
@@ -1519,7 +1520,7 @@ void StorageWorker::startRtcAudio(
         }
     }
     if (inputDevice.isNull()) {
-        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("No default microphone input device is available"));
+        emit matrixRtcAudioActionFinished(roomId, tr("No default microphone input device is available"));
         return;
     }
     QAudioFormat format;
@@ -1534,7 +1535,7 @@ void StorageWorker::startRtcAudio(
         format.sampleSize() != 16 || format.byteOrder() != QAudioFormat::LittleEndian ||
         (format.channelCount() != 1 && format.channelCount() != 2) ||
         format.sampleRate() < 8000 || format.sampleRate() > 96000 || format.sampleRate() % 100 != 0) {
-        emit matrixRtcAudioActionFinished(roomId, QStringLiteral("The microphone does not support a compatible 10 ms PCM capture format"));
+        emit matrixRtcAudioActionFinished(roomId, tr("The microphone does not support a compatible 10 ms PCM capture format"));
         return;
     }
     qInfo() << "ASTRO_MICROPHONE: opening input" << inputDevice.deviceName()
@@ -1555,11 +1556,11 @@ void StorageWorker::startRtcAudio(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not start LiveKit audio");
+        errorMessage = tr("Could not start LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
         m_rtcMicrophoneInput = new QAudioInput(inputDevice, format, this);
@@ -1571,7 +1572,7 @@ void StorageWorker::startRtcAudio(
         m_rtcMicrophoneDevice = m_rtcMicrophoneInput->start();
         if (!m_rtcMicrophoneDevice || m_rtcMicrophoneInput->error() != QAudio::NoError ||
             m_rtcMicrophoneInput->state() == QAudio::StoppedState) {
-            errorMessage = QStringLiteral("Could not open microphone input: %1").arg(inputDevice.deviceName());
+            errorMessage = tr("Could not open microphone input: %1").arg(inputDevice.deviceName());
             if (m_rtcMicrophoneInput) {
                 m_rtcMicrophoneInput->stop();
                 m_rtcMicrophoneInput->deleteLater();
@@ -1643,7 +1644,7 @@ void StorageWorker::setRtcAudioProcessingOptions(
     );
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0) {
@@ -1775,8 +1776,8 @@ void StorageWorker::startRtcVideo(
         emit matrixRtcVideoActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -1784,7 +1785,7 @@ void StorageWorker::startRtcVideo(
     if (width < 2 || height < 2) {
         emit matrixRtcVideoActionFinished(
             roomId,
-            QStringLiteral("Invalid camera dimensions")
+            tr("Invalid camera dimensions")
         );
         return;
     }
@@ -1801,11 +1802,11 @@ void StorageWorker::startRtcVideo(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not start LiveKit video");
+        errorMessage = tr("Could not start LiveKit video");
 
     if (result >= 0 && errorMessage.isEmpty()) {
         // Foreground QML frames and background native-camera frames share this
@@ -1858,8 +1859,8 @@ void StorageWorker::startRtcBackgroundCamera(
 
         if (!m_matrixClient || roomId.isEmpty()) {
             errorMessage = !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty");
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty");
         } else if (!m_rtcVideoSurface || m_rtcVideoRoomId != roomId) {
             errorMessage = QStringLiteral(
                 "The LiveKit camera track is not ready"
@@ -2322,7 +2323,7 @@ void StorageWorker::startRtcBackgroundCamera(
 
                     const QString message = m_rtcCamera
                         ? m_rtcCamera->errorString()
-                        : QStringLiteral("The native camera disappeared");
+                        : tr("The native camera disappeared");
                     m_rtcBackgroundCameraStartPending = false;
                     m_rtcBackgroundCameraPendingRoomId.clear();
                     m_rtcBackgroundCameraPendingDeviceId.clear();
@@ -2717,8 +2718,8 @@ void StorageWorker::stopRtcVideo(const QString &roomId)
         emit matrixRtcVideoActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -2731,11 +2732,11 @@ void StorageWorker::stopRtcVideo(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not stop LiveKit video");
+        errorMessage = tr("Could not stop LiveKit video");
 
     emit matrixRtcVideoActionFinished(roomId, errorMessage);
 }
@@ -2792,10 +2793,10 @@ void StorageWorker::switchRtcCamera(const QString &roomId)
         emit matrixRtcVideoActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
+                ? tr("No active Matrix session")
                 : !m_rtcCamera
-                    ? QStringLiteral("Camera is not running")
-                    : QStringLiteral("Room ID is empty or camera belongs to another room")
+                    ? tr("Camera is not running")
+                    : tr("Room ID is empty or camera belongs to another room")
         );
         return;
     }
@@ -2804,7 +2805,7 @@ void StorageWorker::switchRtcCamera(const QString &roomId)
     if (cameras.size() < 2) {
         emit matrixRtcVideoActionFinished(
             roomId,
-            QStringLiteral("Only one camera is available")
+            tr("Only one camera is available")
         );
         return;
     }
@@ -2837,7 +2838,7 @@ void StorageWorker::switchRtcCamera(const QString &roomId)
         selected.deviceName() == currentDevice) {
         emit matrixRtcVideoActionFinished(
             roomId,
-            QStringLiteral("Could not find another camera device")
+            tr("Could not find another camera device")
         );
         return;
     }
@@ -2874,7 +2875,7 @@ void StorageWorker::finishRtcCameraSwitch(
         m_rtcCamera || m_rtcBackgroundCameraStopPending) {
         emit matrixRtcVideoActionFinished(
             roomId,
-            QStringLiteral("Camera could not be switched after releasing the previous device")
+            tr("Camera could not be switched after releasing the previous device")
         );
         return;
     }
@@ -2889,7 +2890,7 @@ void StorageWorker::finishRtcCameraSwitch(
     if (selected.deviceName().isEmpty()) {
         emit matrixRtcVideoActionFinished(
             roomId,
-            QStringLiteral("The selected camera is no longer available")
+            tr("The selected camera is no longer available")
         );
         return;
     }
@@ -2898,7 +2899,7 @@ void StorageWorker::finishRtcCameraSwitch(
         !makeRtcCameraOpenGLContextCurrent()) {
         emit matrixRtcVideoActionFinished(
             roomId,
-            QStringLiteral("Could not activate the camera OpenGL context")
+            tr("Could not activate the camera OpenGL context")
         );
         return;
     }
@@ -2938,7 +2939,7 @@ void StorageWorker::finishRtcCameraSwitch(
 
     const QString switchError = m_rtcCamera->isAvailable()
         ? QString()
-        : QStringLiteral("The selected camera is unavailable");
+        : tr("The selected camera is unavailable");
     if (!switchError.isEmpty()) {
         stopRtcBackgroundCamera(roomId);
     } else {
@@ -2983,7 +2984,7 @@ void StorageWorker::pushRtcVideoFrame(
     if (error) {
         if (loggedCameraSubmissionError.testAndSetOrdered(0, 1)) {
             qWarning() << "RTC video frame submission failed:"
-                       << QString::fromUtf8(error)
+                       << rustErrorToQString(error)
                        << "frame:" << width << "x" << height;
         }
         astro_string_free(error);
@@ -3021,19 +3022,19 @@ void StorageWorker::startRtcScreenShare(
     if (!m_rtcScreenShareStopPendingRoomId.isEmpty()) {
         emit matrixRtcScreenShareActionFinished(
             roomId,
-            QStringLiteral("Screen-share teardown is still in progress")
+            tr("Screen-share teardown is still in progress")
         );
         return;
     }
     if (!m_matrixClient || roomId.isEmpty()) {
         emit matrixRtcScreenShareActionFinished(roomId,
-            !m_matrixClient ? QStringLiteral("No active Matrix session")
-                            : QStringLiteral("Room ID is empty"));
+            !m_matrixClient ? tr("No active Matrix session")
+                            : tr("Room ID is empty"));
         return;
     }
     if (m_rtcScreenShareTimer) {
         emit matrixRtcScreenShareActionFinished(
-            roomId, QStringLiteral("Screen sharing is already running"));
+            roomId, tr("Screen sharing is already running"));
         return;
     }
     if (m_rtcScreenShareHelper &&
@@ -3089,12 +3090,12 @@ void StorageWorker::startRtcScreenShare(
                 includeDeviceAudio ? 1 : 0, &publishError);
             QString error;
             if (publishError) {
-                error = QString::fromUtf8(publishError);
+                error = rustErrorToQString(publishError);
                 astro_string_free(publishError);
             }
             if (publishResult < 0) {
                 if (error.isEmpty())
-                    error = QStringLiteral("Could not republish the LiveKit screen-share track");
+                    error = tr("Could not republish the LiveKit screen-share track");
                 failStart(error);
                 return;
             }
@@ -3102,7 +3103,7 @@ void StorageWorker::startRtcScreenShare(
                 QString audioError;
                 if (!startRtcScreenShareAudioCapture(roomId, &audioError)) {
                     failStart(audioError.isEmpty()
-                        ? QStringLiteral("Could not start device audio capture")
+                        ? tr("Could not start device audio capture")
                         : audioError);
                     return;
                 }
@@ -3127,7 +3128,7 @@ void StorageWorker::startRtcScreenShare(
 
         const qint64 commandBytes = m_rtcScreenShareHelper->write("resume\n", 7);
         if (commandBytes != 7) {
-            failStart(QStringLiteral("Could not resume the retained Mir capture helper"));
+            failStart(tr("Could not resume the retained Mir capture helper"));
             return;
         }
         qInfo() << "ASTRO_SCREEN_SHARE: reused retained Mir helper"
@@ -3145,7 +3146,7 @@ void StorageWorker::startRtcScreenShare(
                        << "bufferedBytes:" << m_rtcScreenShareHelperBuffer.size();
             stopRtcScreenShareCapture(roomId);
             beginRtcScreenShareUnpublish(
-                roomId, QStringLiteral("Retained Mir helper did not deliver a resumed frame within 5 seconds"));
+                roomId, tr("Retained Mir helper did not deliver a resumed frame within 5 seconds"));
         });
         return;
     }
@@ -3175,7 +3176,7 @@ void StorageWorker::startRtcScreenShare(
             m_rtcScreenShareRoomId == roomId) {
             stopRtcScreenShareCapture(roomId);
             beginRtcScreenShareUnpublish(
-                roomId, QStringLiteral("Could not start the isolated Mir capture helper"));
+                roomId, tr("Could not start the isolated Mir capture helper"));
         }
     });
     connect(m_rtcScreenShareHelper,
@@ -3195,7 +3196,7 @@ void StorageWorker::startRtcScreenShare(
         if (m_rtcScreenShareRoomId == roomId) {
             stopRtcScreenShareCapture(roomId);
             beginRtcScreenShareUnpublish(
-                roomId, QStringLiteral("The isolated Mir screen-capture process exited"));
+                roomId, tr("The isolated Mir screen-capture process exited"));
         }
     });
     QString helperPath = QStringLiteral(
@@ -3214,7 +3215,7 @@ void StorageWorker::startRtcScreenShare(
         qWarning() << "ASTRO_SCREEN_SHARE: helper startup timed out";
         stopRtcScreenShareCapture(roomId);
         beginRtcScreenShareUnpublish(
-            roomId, QStringLiteral("Mir helper did not deliver a screen frame within 5 seconds"));
+            roomId, tr("Mir helper did not deliver a screen frame within 5 seconds"));
     });
     qInfo() << "ASTRO_SCREEN_SHARE: isolated Mir helper startup requested";
 }
@@ -3232,7 +3233,7 @@ void StorageWorker::startRtcScreenShare(
     Q_UNUSED(includeDeviceAudio);
     emit matrixRtcScreenShareActionFinished(
         roomId,
-        QStringLiteral("Screen sharing is not available in this desktop build")
+        tr("Screen sharing is not available in this desktop build")
     );
 }
 #endif
@@ -3277,7 +3278,7 @@ void StorageWorker::captureRtcScreenShareFrame()
             const QString roomId = m_rtcScreenShareRoomId;
             stopRtcScreenShareCapture(roomId);
             beginRtcScreenShareUnpublish(
-                roomId, QStringLiteral("The Mir helper returned an invalid frame format"));
+                roomId, tr("The Mir helper returned an invalid frame format"));
             return;
         }
 
@@ -3291,12 +3292,12 @@ void StorageWorker::captureRtcScreenShareFrame()
                 m_rtcScreenShareIncludeDeviceAudio ? 1 : 0, &publishError);
             QString error;
             if (publishError) {
-                error = QString::fromUtf8(publishError);
+                error = rustErrorToQString(publishError);
                 astro_string_free(publishError);
             }
             if (publishResult < 0) {
                 if (error.isEmpty())
-                    error = QStringLiteral("Could not publish the LiveKit screen-share track");
+                    error = tr("Could not publish the LiveKit screen-share track");
                 const QString roomId = m_rtcScreenShareRoomId;
                 stopRtcScreenShareCapture(roomId);
                 beginRtcScreenShareUnpublish(roomId, error);
@@ -3311,7 +3312,7 @@ void StorageWorker::captureRtcScreenShareFrame()
                     beginRtcScreenShareUnpublish(
                         roomId,
                         audioError.isEmpty()
-                            ? QStringLiteral("Could not start device audio capture")
+                            ? tr("Could not start device audio capture")
                             : audioError);
                     return;
                 }
@@ -3344,7 +3345,7 @@ void StorageWorker::captureRtcScreenShareFrame()
             const QString roomId = m_rtcScreenShareRoomId;
             stopRtcScreenShareCapture(roomId);
             beginRtcScreenShareUnpublish(
-                roomId, QStringLiteral("The Mir helper sent a malformed frame"));
+                roomId, tr("The Mir helper sent a malformed frame"));
             return;
         }
         const int completeFrameBytes = 4 + static_cast<int>(frameBytes);
@@ -3392,14 +3393,14 @@ void StorageWorker::captureRtcScreenShareFrame()
                     &frameError);
             QString allocationFailure;
             if (frameError) {
-                allocationFailure = QString::fromUtf8(frameError);
+                allocationFailure = rustErrorToQString(frameError);
                 astro_string_free(frameError);
             } else if (createResult < 0 || !frameOwner->frame ||
                        !planeY || !planeU || !planeV ||
                        strideY < static_cast<uint32_t>(width) ||
                        strideU < static_cast<uint32_t>(width / 2) ||
                        strideV < static_cast<uint32_t>(width / 2)) {
-                allocationFailure = QStringLiteral("Could not allocate a LiveKit I420 screen frame");
+                allocationFailure = tr("Could not allocate a LiveKit I420 screen frame");
             }
 
             const bool converted = allocationFailure.isEmpty() &&
@@ -3434,7 +3435,7 @@ void StorageWorker::captureRtcScreenShareFrame()
                         return;
                     }
                     if (!converted) {
-                        failFrame(QStringLiteral("Could not convert the Mir frame to I420"));
+                        failFrame(tr("Could not convert the Mir frame to I420"));
                         return;
                     }
 
@@ -3448,10 +3449,10 @@ void StorageWorker::captureRtcScreenShareFrame()
                             submittedFrame, &submitError);
                     QString failure;
                     if (submitError) {
-                        failure = QString::fromUtf8(submitError);
+                        failure = rustErrorToQString(submitError);
                         astro_string_free(submitError);
                     } else if (pushResult < 0) {
-                        failure = QStringLiteral("LiveKit rejected the screen-share frame");
+                        failure = tr("LiveKit rejected the screen-share frame");
                     }
                     if (!failure.isEmpty()) {
                         failFrame(failure);
@@ -3493,7 +3494,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
             return;
         emit matrixRtcScreenShareActionFinished(
             roomId,
-            QStringLiteral("Another screen-share teardown is already running")
+            tr("Another screen-share teardown is already running")
         );
         return;
     }
@@ -3501,7 +3502,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     if (m_rtcScreenShareTimer && m_rtcScreenShareRoomId != roomId) {
         emit matrixRtcScreenShareActionFinished(
             roomId,
-            QStringLiteral("Screen sharing is active in another room")
+            tr("Screen sharing is active in another room")
         );
         return;
     }
@@ -3509,8 +3510,8 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
     if (!m_matrixClient || roomId.isEmpty()) {
         emit matrixRtcScreenShareActionFinished(
             roomId,
-            !m_matrixClient ? QStringLiteral("No active Matrix session")
-                            : QStringLiteral("Room ID is empty")
+            !m_matrixClient ? tr("No active Matrix session")
+                            : tr("Room ID is empty")
         );
         return;
     }
@@ -3571,7 +3572,7 @@ void StorageWorker::stopRtcScreenShare(const QString &roomId)
 {
     emit matrixRtcScreenShareActionFinished(
         roomId,
-        QStringLiteral("Screen sharing is not available in this desktop build")
+        tr("Screen sharing is not available in this desktop build")
     );
 }
 #endif
@@ -3585,7 +3586,7 @@ void StorageWorker::beginRtcScreenShareUnpublish(
 {
     if (roomId.isEmpty()) {
         emit matrixRtcScreenShareActionFinished(
-            roomId, QStringLiteral("Room ID is empty")
+            roomId, tr("Room ID is empty")
         );
         return;
     }
@@ -3598,7 +3599,7 @@ void StorageWorker::beginRtcScreenShareUnpublish(
         }
         emit matrixRtcScreenShareActionFinished(
             roomId,
-            QStringLiteral("Another screen-share teardown is already running")
+            tr("Another screen-share teardown is already running")
         );
         return;
     }
@@ -3611,7 +3612,7 @@ void StorageWorker::beginRtcScreenShareUnpublish(
     if (!m_matrixClient) {
         if (m_rtcScreenShareStopCompletionError.isEmpty())
             m_rtcScreenShareStopCompletionError =
-                QStringLiteral("No active Matrix session");
+                tr("No active Matrix session");
         m_rtcScreenShareUnpublishFinished = true;
         pollRtcScreenShareStop();
         return;
@@ -3631,7 +3632,7 @@ void StorageWorker::beginRtcScreenShareUnpublish(
             << "elapsedMs:" << unpublishRequestTimer.elapsed();
 
     if (error) {
-        const QString ffiError = QString::fromUtf8(error);
+        const QString ffiError = rustErrorToQString(error);
         astro_string_free(error);
         if (!ffiError.isEmpty()) {
             if (!m_rtcScreenShareStopCompletionError.isEmpty())
@@ -3643,7 +3644,7 @@ void StorageWorker::beginRtcScreenShareUnpublish(
     if (result <= 0) {
         if (result < 0 && m_rtcScreenShareStopCompletionError.isEmpty())
             m_rtcScreenShareStopCompletionError =
-                QStringLiteral("Could not start LiveKit screen-share teardown");
+                tr("Could not start LiveKit screen-share teardown");
         m_rtcScreenShareUnpublishFinished = true;
         pollRtcScreenShareStop();
         return;
@@ -3673,7 +3674,7 @@ void StorageWorker::pollRtcScreenShareStop()
             if (!m_rtcScreenShareStopCompletionError.isEmpty())
                 m_rtcScreenShareStopCompletionError += QStringLiteral("; ");
             m_rtcScreenShareStopCompletionError +=
-                QStringLiteral("Matrix session closed during screen-share teardown");
+                tr("Matrix session closed during screen-share teardown");
             m_rtcScreenShareUnpublishFinished = true;
         } else {
             const QByteArray roomIdBytes = roomId.toUtf8();
@@ -3683,7 +3684,7 @@ void StorageWorker::pollRtcScreenShareStop()
             );
 
             if (error) {
-                const QString ffiError = QString::fromUtf8(error);
+                const QString ffiError = rustErrorToQString(error);
                 astro_string_free(error);
                 if (!ffiError.isEmpty()) {
                     if (!m_rtcScreenShareStopCompletionError.isEmpty())
@@ -3698,7 +3699,7 @@ void StorageWorker::pollRtcScreenShareStop()
             if (result < 0 &&
                 m_rtcScreenShareStopCompletionError.isEmpty()) {
                 m_rtcScreenShareStopCompletionError =
-                    QStringLiteral("Could not finish LiveKit screen-share teardown");
+                    tr("Could not finish LiveKit screen-share teardown");
             }
             m_rtcScreenShareUnpublishFinished = true;
             qInfo() << "ASTRO_SCREEN_SHARE_STOP: LiveKit unpublish completed"
@@ -3760,7 +3761,7 @@ bool StorageWorker::startRtcScreenShareAudioCapture(
             << "format: 48 kHz stereo S16LE";
     return true;
 #else
-    if (error) *error = QStringLiteral("Selective PulseAudio screen-share capture is available only on Ubuntu Touch");
+    if (error) *error = tr("Selective PulseAudio screen-share capture is available only on Ubuntu Touch");
     return false;
 #endif
 }
@@ -3812,8 +3813,8 @@ void StorageWorker::captureRtcScreenShareAudio()
             static_cast<uint64_t>(samples.size()), &error
         );
         if (error || result < 0) {
-            const QString message = error ? QString::fromUtf8(error)
-                : QStringLiteral("LiveKit rejected a screen-share audio frame");
+            const QString message = error ? rustErrorToQString(error)
+                : tr("LiveKit rejected a screen-share audio frame");
             if (error) astro_string_free(error);
             qWarning() << "ASTRO_SCREEN_SHARE_AUDIO: capture stopped:" << message;
             if (m_rtcScreenShareAudioTimer) {
@@ -4032,8 +4033,8 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         emit matrixRtcAudioActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -4046,11 +4047,11 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not stop LiveKit audio");
+        errorMessage = tr("Could not stop LiveKit audio");
 
     if (result >= 0 && errorMessage.isEmpty()) {
         if (m_rtcAudioRoomId == roomId)
@@ -4143,7 +4144,7 @@ void StorageWorker::captureRtcMicrophoneAudio()
             static_cast<uint64_t>(samples.size()), &error
         );
         if (error || result < 0) {
-            const QString message = error ? QString::fromUtf8(error) : QStringLiteral("LiveKit rejected microphone audio");
+            const QString message = error ? rustErrorToQString(error) : tr("LiveKit rejected microphone audio");
             if (error) astro_string_free(error);
             qWarning() << "ASTRO_MICROPHONE: capture stopped:" << message;
             if (m_rtcMicrophoneInput) {
@@ -4166,8 +4167,8 @@ void StorageWorker::setRtcAudioMuted(const QString &roomId, bool muted)
         emit matrixRtcAudioActionFinished(
             roomId,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID is empty")
+                ? tr("No active Matrix session")
+                : tr("Room ID is empty")
         );
         return;
     }
@@ -4180,11 +4181,11 @@ void StorageWorker::setRtcAudioMuted(const QString &roomId, bool muted)
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result < 0 && errorMessage.isEmpty())
-        errorMessage = QStringLiteral("Could not change LiveKit microphone mute state");
+        errorMessage = tr("Could not change LiveKit microphone mute state");
 
     emit matrixRtcAudioActionFinished(roomId, errorMessage);
 }

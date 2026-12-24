@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 
 #include <QStandardPaths>
 
@@ -54,13 +55,13 @@
 void StorageWorker::fetchMatrixRooms()
 {
     if (m_matrixRestoreInProgress) {
-        emit matrixRoomsFailed(QStringLiteral("Matrix session is still restoring"));
+        emit matrixRoomsFailed(tr("Matrix session is still restoring"));
         return;
     }
 
     if (!m_matrixClient) {
         emit matrixRoomsFailed(
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -75,10 +76,10 @@ void StorageWorker::fetchMatrixRooms()
 
     if (!json) {
         QString message =
-            QStringLiteral("Could not retrieve cached Matrix rooms");
+            tr("Could not retrieve cached Matrix rooms");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -107,7 +108,7 @@ void StorageWorker::fetchMatrixRooms()
                 jsonBytes.constData(),
                 &cacheError) < 0) {
             qWarning() << "ASTRO_STARTUP_CACHE: could not seed room snapshot:"
-                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+                       << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
         } else {
             qInfo() << "ASTRO_STARTUP_CACHE: seeded encrypted room snapshot from SDK cache";
         }
@@ -123,7 +124,7 @@ void StorageWorker::fetchMatrixAccountProfile()
     if (!m_matrixClient) {
         emit matrixAccountProfileUpdated(
             QString(),
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -136,8 +137,8 @@ void StorageWorker::fetchMatrixAccountProfile()
 
     if (!json) {
         const QString message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not retrieve Matrix account profile");
+            ? rustErrorToQString(error)
+            : tr("Could not retrieve Matrix account profile");
 
         if (error)
             astro_string_free(error);
@@ -162,13 +163,13 @@ void StorageWorker::setMatrixAccountDisplayName(const QString &displayName)
     };
 
     if (!m_matrixClient) {
-        finish(QStringLiteral("No active Matrix session"));
+        finish(tr("No active Matrix session"));
         return;
     }
 
     const QString cleaned = displayName.trimmed();
     if (cleaned.isEmpty()) {
-        finish(QStringLiteral("Display name must not be empty"));
+        finish(tr("Display name must not be empty"));
         return;
     }
 
@@ -180,8 +181,8 @@ void StorageWorker::setMatrixAccountDisplayName(const QString &displayName)
 
     QString message;
     if (result < 0) {
-        message = error ? QString::fromUtf8(error)
-                        : QStringLiteral("Could not update Matrix display name");
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not update Matrix display name");
     }
     if (error)
         astro_string_free(error);
@@ -196,30 +197,30 @@ void StorageWorker::uploadMatrixAccountAvatar(const QString &fileUrl)
     };
 
     if (!m_matrixClient) {
-        finish(QStringLiteral("No active Matrix session"));
+        finish(tr("No active Matrix session"));
         return;
     }
 
     const QUrl sourceUrl(fileUrl);
     if (!sourceUrl.isValid() || !sourceUrl.isLocalFile()) {
-        finish(QStringLiteral("The selected profile picture is not a local file"));
+        finish(tr("The selected profile picture is not a local file"));
         return;
     }
 
     const QFileInfo fileInfo(sourceUrl.toLocalFile());
     constexpr qint64 maximumAvatarSize = 10LL * 1024LL * 1024LL;
     if (!fileInfo.exists() || !fileInfo.isFile() || !fileInfo.isReadable()) {
-        finish(QStringLiteral("Selected profile picture is not readable"));
+        finish(tr("Selected profile picture is not readable"));
         return;
     }
     if (fileInfo.size() <= 0 || fileInfo.size() > maximumAvatarSize) {
-        finish(QStringLiteral("Profile picture must be between 1 byte and 10 MiB"));
+        finish(tr("Profile picture must be between 1 byte and 10 MiB"));
         return;
     }
 
     QImage image;
     if (!image.load(fileInfo.absoluteFilePath())) {
-        finish(QStringLiteral("Selected file is not a supported image"));
+        finish(tr("Selected file is not a supported image"));
         return;
     }
 
@@ -231,7 +232,7 @@ void StorageWorker::uploadMatrixAccountAvatar(const QString &fileUrl)
         ? mimeType.name() : QString();
 
     if (!contentType.startsWith(QStringLiteral("image/"))) {
-        finish(QStringLiteral("Selected file is not an image"));
+        finish(tr("Selected file is not an image"));
         return;
     }
 
@@ -244,8 +245,8 @@ void StorageWorker::uploadMatrixAccountAvatar(const QString &fileUrl)
 
     QString message;
     if (result < 0) {
-        message = error ? QString::fromUtf8(error)
-                        : QStringLiteral("Could not upload Matrix profile picture");
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not upload Matrix profile picture");
     }
     if (error)
         astro_string_free(error);
@@ -258,7 +259,7 @@ void StorageWorker::removeMatrixAccountAvatar()
     if (!m_matrixClient) {
         emit matrixAccountProfileChangeFinished(
             QStringLiteral("remove-avatar"),
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -268,8 +269,8 @@ void StorageWorker::removeMatrixAccountAvatar()
 
     QString message;
     if (result < 0) {
-        message = error ? QString::fromUtf8(error)
-                        : QStringLiteral("Could not remove Matrix profile picture");
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not remove Matrix profile picture");
     }
     if (error)
         astro_string_free(error);
@@ -282,7 +283,7 @@ void StorageWorker::fetchMatrixDevices()
     if (!m_matrixClient) {
         emit matrixDevicesUpdated(
             QString(),
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -296,8 +297,8 @@ void StorageWorker::fetchMatrixDevices()
 
     if (!json) {
         const QString message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not retrieve registered Matrix devices");
+            ? rustErrorToQString(error)
+            : tr("Could not retrieve registered Matrix devices");
 
         if (error) {
             astro_string_free(error);
@@ -320,13 +321,13 @@ void StorageWorker::fetchMatrixDevices()
 void StorageWorker::syncMatrixRooms()
 {
     if (m_matrixRestoreInProgress) {
-        emit matrixRoomsFailed(QStringLiteral("Matrix session is still restoring"));
+        emit matrixRoomsFailed(tr("Matrix session is still restoring"));
         return;
     }
 
     if (!m_matrixClient) {
         emit matrixRoomsFailed(
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -341,10 +342,10 @@ void StorageWorker::syncMatrixRooms()
 
     if (!json) {
         QString message =
-            QStringLiteral("Could not refresh Matrix rooms");
+            tr("Could not refresh Matrix rooms");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -373,7 +374,7 @@ void StorageWorker::syncMatrixRooms()
         );
         if (cacheSaved < 0) {
             qWarning() << "ASTRO_STARTUP_CACHE: could not save room snapshot:"
-                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+                       << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
         } else {
             qInfo() << "ASTRO_STARTUP_CACHE: saved encrypted room snapshot";
         }
@@ -393,7 +394,7 @@ void StorageWorker::resumeMatrixSync()
 
     if (!m_matrixClient) {
         emit matrixSyncResumeFinished(
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -406,12 +407,12 @@ void StorageWorker::resumeMatrixSync()
 
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
 
     if (result == 0 && message.isEmpty()) {
-        message = QStringLiteral("Could not resume Matrix syncing");
+        message = tr("Could not resume Matrix syncing");
     }
 
     emit matrixSyncResumeFinished(message);
@@ -422,6 +423,70 @@ void StorageWorker::resumeMatrixSync()
 // Room timeline retrieval
 // =============================================================
 
+void StorageWorker::fetchRoomMembers(const QString &roomId, const QString &userId)
+{
+    if (!m_matrixClient || roomId.trimmed().isEmpty()) {
+        emit matrixRoomMembersUpdated(roomId, QString(),
+            m_matrixClient ? tr("Room ID is empty")
+                           : tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray userIdBytes = userId.trimmed().toUtf8();
+    char *error = nullptr;
+    if (!userIdBytes.isEmpty()) {
+        const int32_t isMember = astro_matrix_room_has_joined_member(
+            m_matrixClient, roomIdBytes.constData(), userIdBytes.constData(), &error);
+        if (isMember < 0) {
+            const QString message = error ? rustErrorToQString(error)
+                                          : tr("Could not check room membership");
+            if (error) astro_string_free(error);
+            emit matrixRoomMembersUpdated(roomId, QString(), message);
+            return;
+        }
+        if (error) astro_string_free(error);
+        const QJsonObject resultObject{{"room_id", roomId},
+                                       {"user_id", QString::fromUtf8(userIdBytes)},
+                                       {"is_member", isMember == 1}};
+        emit matrixRoomMembersUpdated(roomId,
+            QString::fromUtf8(QJsonDocument(resultObject).toJson(QJsonDocument::Compact)), QString());
+        return;
+    }
+    // Deliver the local snapshot immediately so the UI can start rendering
+    // members while the full list is synchronized in the worker thread.
+    char *json = astro_matrix_get_room_members_json(m_matrixClient, roomIdBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not retrieve room members");
+        if (error) astro_string_free(error);
+        emit matrixRoomMembersUpdated(roomId, QString(), message);
+        return;
+    }
+    const QString cachedResult = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) {
+        astro_string_free(error);
+        error = nullptr;
+    }
+    emit matrixRoomMembersUpdated(roomId, cachedResult, QString());
+
+    // This may require a homeserver request for rooms using lazy member
+    // loading. Keep it off the UI thread and publish the refreshed snapshot
+    // when the SDK has synchronized its local member store.
+    json = astro_matrix_sync_room_members_json(m_matrixClient, roomIdBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not synchronize room members");
+        if (error) astro_string_free(error);
+        emit matrixRoomMembersUpdated(roomId, QString(), message);
+        return;
+    }
+    const QString synchronizedResult = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixRoomMembersUpdated(roomId, synchronizedResult, QString());
+}
+
 void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
 {
     if (!m_matrixClient) {
@@ -429,7 +494,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
             roomId,
             requestId,
             QString(),
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -439,7 +504,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
             roomId,
             requestId,
             QString(),
-            QStringLiteral("Room ID is empty")
+            tr("Room ID is empty")
         );
         return;
     }
@@ -455,10 +520,10 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
 
     if (!json) {
         QString message =
-            QStringLiteral("Could not retrieve room timeline");
+            tr("Could not retrieve room timeline");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -496,8 +561,8 @@ void StorageWorker::deactivateRoomTimeline(const QString &roomId)
 
     if (result != 1) {
         const QString message = error
-            ? QString::fromUtf8(error)
-            : QStringLiteral("Could not release inactive room timeline");
+            ? rustErrorToQString(error)
+            : tr("Could not release inactive room timeline");
         qWarning() << "ASTRO: Timeline release failed for" << roomId << message;
     }
 
@@ -512,7 +577,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
             roomId,
             0,
             QString(),
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -522,7 +587,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
             roomId,
             0,
             QString(),
-            QStringLiteral("Room ID is empty")
+            tr("Room ID is empty")
         );
         return;
     }
@@ -538,10 +603,10 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
 
     if (!json) {
         QString message =
-            QStringLiteral("Could not refresh room timeline");
+            tr("Could not refresh room timeline");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -566,12 +631,12 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
 void StorageWorker::leaveMatrixRoom(const QString &roomId)
 {
     if (!m_matrixClient) {
-        emit matrixRoomLeaveFinished(roomId, QStringLiteral("No active Matrix session"));
+        emit matrixRoomLeaveFinished(roomId, tr("No active Matrix session"));
         return;
     }
 
     if (roomId.isEmpty()) {
-        emit matrixRoomLeaveFinished(roomId, QStringLiteral("Room ID is empty"));
+        emit matrixRoomLeaveFinished(roomId, tr("Room ID is empty"));
         return;
     }
 
@@ -585,7 +650,7 @@ void StorageWorker::leaveMatrixRoom(const QString &roomId)
 
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -595,7 +660,7 @@ void StorageWorker::leaveMatrixRoom(const QString &roomId)
     } else {
         emit matrixRoomLeaveFinished(
             roomId,
-            message.isEmpty() ? QStringLiteral("Could not leave Matrix room") : message
+            message.isEmpty() ? tr("Could not leave Matrix room") : message
         );
     }
 }
@@ -603,12 +668,12 @@ void StorageWorker::leaveMatrixRoom(const QString &roomId)
 void StorageWorker::inviteUserToRoom(const QString &roomId, const QString &userId)
 {
     if (!m_matrixClient) {
-        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("No active Matrix session"));
+        emit matrixRoomInviteFinished(roomId, userId, tr("No active Matrix session"));
         return;
     }
     const QString trimmedUserId = userId.trimmed();
     if (roomId.trimmed().isEmpty() || trimmedUserId.isEmpty()) {
-        emit matrixRoomInviteFinished(roomId, userId, QStringLiteral("Room ID and Matrix username are required"));
+        emit matrixRoomInviteFinished(roomId, userId, tr("Room ID and Matrix username are required"));
         return;
     }
     const QByteArray roomIdBytes = roomId.toUtf8();
@@ -619,28 +684,28 @@ void StorageWorker::inviteUserToRoom(const QString &roomId, const QString &userI
     );
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result == 1)
         emit matrixRoomInviteFinished(roomId, trimmedUserId, QString());
     else
         emit matrixRoomInviteFinished(roomId, trimmedUserId,
-            message.isEmpty() ? QStringLiteral("Could not invite Matrix user") : message);
+            message.isEmpty() ? tr("Could not invite Matrix user") : message);
 }
 
 void StorageWorker::setRoomNotificationsMuted(const QString &roomId, bool muted)
 {
     if (!m_matrixClient) {
         emit matrixRoomNotificationsMuteFinished(
-            roomId, muted, QStringLiteral("No active Matrix session")
+            roomId, muted, tr("No active Matrix session")
         );
         return;
     }
     const QString id = roomId.trimmed();
     if (id.isEmpty()) {
         emit matrixRoomNotificationsMuteFinished(
-            roomId, muted, QStringLiteral("Room ID is empty")
+            roomId, muted, tr("Room ID is empty")
         );
         return;
     }
@@ -652,7 +717,7 @@ void StorageWorker::setRoomNotificationsMuted(const QString &roomId, bool muted)
     );
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -660,7 +725,7 @@ void StorageWorker::setRoomNotificationsMuted(const QString &roomId, bool muted)
         id, muted,
         result == 1 ? QString()
                     : (message.isEmpty()
-                        ? QStringLiteral("Could not update room notification settings")
+                        ? tr("Could not update room notification settings")
                         : message)
     );
 }
@@ -672,7 +737,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId, quint64 requestI
             roomId,
             requestId,
             QString(),
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -682,7 +747,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId, quint64 requestI
             roomId,
             requestId,
             QString(),
-            QStringLiteral("Room ID is empty")
+            tr("Room ID is empty")
         );
         return;
     }
@@ -698,10 +763,10 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId, quint64 requestI
 
     if (!json) {
         QString message =
-            QStringLiteral("Could not retrieve older room messages");
+            tr("Could not retrieve older room messages");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -745,10 +810,10 @@ void StorageWorker::pollRoomTimelineUpdates()
 
     if (!rtcJson) {
         QString message =
-            QStringLiteral("Could not retrieve MatrixRTC membership updates");
+            tr("Could not retrieve MatrixRTC membership updates");
 
         if (rtcError) {
-            message = QString::fromUtf8(rtcError);
+            message = rustErrorToQString(rtcError);
             astro_string_free(rtcError);
         }
 
@@ -780,10 +845,10 @@ void StorageWorker::pollRoomTimelineUpdates()
 
     if (!rtcAudioJson) {
         QString message =
-            QStringLiteral("Could not retrieve LiveKit audio events");
+            tr("Could not retrieve LiveKit audio events");
 
         if (rtcAudioError) {
-            message = QString::fromUtf8(rtcAudioError);
+            message = rustErrorToQString(rtcAudioError);
             astro_string_free(rtcAudioError);
         }
 
@@ -817,10 +882,10 @@ void StorageWorker::pollRoomTimelineUpdates()
 
     if (!json) {
         QString message =
-            QStringLiteral("Could not retrieve live timeline updates");
+            tr("Could not retrieve live timeline updates");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -864,10 +929,10 @@ void StorageWorker::markRoomAsRead(const QString &roomId, bool sendPublicReceipt
     );
 
     if (result < 0) {
-        QString message = QStringLiteral("Could not mark room as read");
+        QString message = tr("Could not mark room as read");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -898,7 +963,7 @@ void StorageWorker::createSpace(
 )
 {
     if (!m_matrixClient) {
-        emit matrixSpaceCreated(QString(), QStringLiteral("No active Matrix session"));
+        emit matrixSpaceCreated(QString(), tr("No active Matrix session"));
         return;
     }
 
@@ -907,7 +972,7 @@ void StorageWorker::createSpace(
     if (!avatarUrl.trimmed().isEmpty()) {
         const QUrl url(avatarUrl);
         if (!url.isLocalFile()) {
-            emit matrixSpaceCreated(QString(), QStringLiteral("The selected avatar is not a local image"));
+            emit matrixSpaceCreated(QString(), tr("The selected avatar is not a local image"));
             return;
         }
 
@@ -921,7 +986,7 @@ void StorageWorker::createSpace(
         if (orientedImage.isNull()) {
             emit matrixSpaceCreated(
                 QString(),
-                QStringLiteral("The selected Space avatar could not be decoded")
+                tr("The selected Space avatar could not be decoded")
             );
             return;
         }
@@ -932,7 +997,7 @@ void StorageWorker::createSpace(
         if (!normalizedAvatar.open()) {
             emit matrixSpaceCreated(
                 QString(),
-                QStringLiteral("Could not prepare the Space avatar for upload")
+                tr("Could not prepare the Space avatar for upload")
             );
             return;
         }
@@ -940,7 +1005,7 @@ void StorageWorker::createSpace(
             !normalizedAvatar.flush()) {
             emit matrixSpaceCreated(
                 QString(),
-                QStringLiteral("Could not normalize the Space avatar image")
+                tr("Could not normalize the Space avatar image")
             );
             return;
         }
@@ -965,7 +1030,7 @@ void StorageWorker::createSpace(
     );
 
     if (!roomId) {
-        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not create Space");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not create Space");
         if (error) astro_string_free(error);
         emit matrixSpaceCreated(QString(), message);
         return;
@@ -987,7 +1052,7 @@ void StorageWorker::createRoom(
 )
 {
     if (!m_matrixClient) {
-        emit matrixRoomCreated(QString(), QStringLiteral("No active Matrix session"));
+        emit matrixRoomCreated(QString(), tr("No active Matrix session"));
         return;
     }
 
@@ -996,7 +1061,7 @@ void StorageWorker::createRoom(
     if (!avatarUrl.trimmed().isEmpty()) {
         const QUrl url(avatarUrl);
         if (!url.isLocalFile()) {
-            emit matrixRoomCreated(QString(), QStringLiteral("The selected avatar is not a local image"));
+            emit matrixRoomCreated(QString(), tr("The selected avatar is not a local image"));
             return;
         }
 
@@ -1010,7 +1075,7 @@ void StorageWorker::createRoom(
         if (orientedImage.isNull()) {
             emit matrixRoomCreated(
                 QString(),
-                QStringLiteral("The selected Room avatar could not be decoded")
+                tr("The selected Room avatar could not be decoded")
             );
             return;
         }
@@ -1021,7 +1086,7 @@ void StorageWorker::createRoom(
         if (!normalizedAvatar.open()) {
             emit matrixRoomCreated(
                 QString(),
-                QStringLiteral("Could not prepare the Room avatar for upload")
+                tr("Could not prepare the Room avatar for upload")
             );
             return;
         }
@@ -1029,7 +1094,7 @@ void StorageWorker::createRoom(
             !normalizedAvatar.flush()) {
             emit matrixRoomCreated(
                 QString(),
-                QStringLiteral("Could not normalize the Room avatar image")
+                tr("Could not normalize the Room avatar image")
             );
             return;
         }
@@ -1054,7 +1119,7 @@ void StorageWorker::createRoom(
     );
 
     if (!roomId) {
-        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not create room");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not create room");
         if (error) astro_string_free(error);
         emit matrixRoomCreated(QString(), message);
         return;
@@ -1077,13 +1142,13 @@ void StorageWorker::createDirectChat(
 )
 {
     if (!m_matrixClient) {
-        emit matrixDirectChatCreated(QString(), QStringLiteral("No active Matrix session"));
+        emit matrixDirectChatCreated(QString(), tr("No active Matrix session"));
         return;
     }
 
     const QString trimmedUserId = userId.trimmed();
     if (trimmedUserId.isEmpty()) {
-        emit matrixDirectChatCreated(QString(), QStringLiteral("Enter a Matrix username"));
+        emit matrixDirectChatCreated(QString(), tr("Enter a Matrix username"));
         return;
     }
 
@@ -1097,9 +1162,9 @@ void StorageWorker::createDirectChat(
     );
 
     if (!roomId) {
-        QString errorMessage = QStringLiteral("Could not create direct chat");
+        QString errorMessage = tr("Could not create direct chat");
         if (error) {
-            errorMessage = QString::fromUtf8(error);
+            errorMessage = rustErrorToQString(error);
             astro_string_free(error);
         }
         emit matrixDirectChatCreated(QString(), errorMessage);
@@ -1136,7 +1201,7 @@ void StorageWorker::watchRoomTyping(const QString &roomId)
     char *error = nullptr;
     const int result = astro_matrix_subscribe_room_typing(m_matrixClient, roomBytes.constData(), &error);
     if (result < 0) {
-        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not subscribe to typing updates");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not subscribe to typing updates");
         if (error) astro_string_free(error);
         qWarning() << "ASTRO_TYPING:" << message;
         emit matrixTypingUsersChanged(roomId, QStringList());
@@ -1155,7 +1220,7 @@ void StorageWorker::setRoomTyping(const QString &roomId, bool typing)
     char *error = nullptr;
     const int result = astro_matrix_set_room_typing(m_matrixClient, roomBytes.constData(), typing ? 1 : 0, &error);
     if (result < 0) {
-        const QString message = error ? QString::fromUtf8(error) : QStringLiteral("Could not update typing notice");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not update typing notice");
         if (error) astro_string_free(error);
         qWarning() << "ASTRO_TYPING:" << message;
         return;
@@ -1170,7 +1235,7 @@ void StorageWorker::pollRoomTyping()
     char *error = nullptr;
     char *json = astro_matrix_poll_room_typing(m_matrixClient, roomBytes.constData(), &error);
     if (!json) {
-        if (error) { qWarning() << "ASTRO_TYPING: poll failed:" << QString::fromUtf8(error); astro_string_free(error); }
+        if (error) { qWarning() << "ASTRO_TYPING: poll failed:" << rustErrorToQString(error); astro_string_free(error); }
         return;
     }
     if (error) astro_string_free(error);
@@ -1197,7 +1262,7 @@ void StorageWorker::sendRoomMessage(
         emit matrixMessageSent(
             roomId,
             QString(),
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -1206,7 +1271,7 @@ void StorageWorker::sendRoomMessage(
         emit matrixMessageSent(
             roomId,
             QString(),
-            QStringLiteral("Room ID is empty")
+            tr("Room ID is empty")
         );
         return;
     }
@@ -1215,7 +1280,7 @@ void StorageWorker::sendRoomMessage(
         emit matrixMessageSent(
             roomId,
             QString(),
-            QStringLiteral("Message must not be empty")
+            tr("Message must not be empty")
         );
         return;
     }
@@ -1237,10 +1302,10 @@ void StorageWorker::sendRoomMessage(
 
     if (!eventId) {
         QString errorMessage =
-            QStringLiteral("Could not send Matrix message");
+            tr("Could not send Matrix message");
 
         if (error) {
-            errorMessage = QString::fromUtf8(error);
+            errorMessage = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -1319,7 +1384,7 @@ void StorageWorker::toggleRoomReaction(
     if (!m_matrixClient) {
         emit matrixReactionToggled(
             roomId, eventId, reactionKey, false,
-            QStringLiteral("No active Matrix session")
+            tr("No active Matrix session")
         );
         return;
     }
@@ -1327,7 +1392,7 @@ void StorageWorker::toggleRoomReaction(
     if (roomId.isEmpty() || eventId.isEmpty() || reactionKey.isEmpty()) {
         emit matrixReactionToggled(
             roomId, eventId, reactionKey, false,
-            QStringLiteral("Room ID, event ID and reaction key are required")
+            tr("Room ID, event ID and reaction key are required")
         );
         return;
     }
@@ -1349,13 +1414,13 @@ void StorageWorker::toggleRoomReaction(
     QString errorMessage;
 
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
     if (result < 0) {
         if (errorMessage.isEmpty()) {
-            errorMessage = QStringLiteral("Could not toggle Matrix reaction");
+            errorMessage = tr("Could not toggle Matrix reaction");
         }
 
         emit matrixReactionToggled(
@@ -1388,8 +1453,8 @@ void StorageWorker::sendRoomReply(
         emit matrixMessageActionFinished(
             roomId, eventId, action,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID, event ID and message are required")
+                ? tr("No active Matrix session")
+                : tr("Room ID, event ID and message are required")
         );
         return;
     }
@@ -1412,12 +1477,12 @@ void StorageWorker::sendRoomReply(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
     if (result != 1 && errorMessage.isEmpty()) {
-        errorMessage = QStringLiteral("Could not send Matrix reply");
+        errorMessage = tr("Could not send Matrix reply");
     }
 
     emit matrixMessageActionFinished(
@@ -1439,8 +1504,8 @@ void StorageWorker::editRoomMessage(
         emit matrixMessageActionFinished(
             roomId, eventId, action,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID, event ID and message are required")
+                ? tr("No active Matrix session")
+                : tr("Room ID, event ID and message are required")
         );
         return;
     }
@@ -1460,12 +1525,12 @@ void StorageWorker::editRoomMessage(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
     if (result != 1 && errorMessage.isEmpty()) {
-        errorMessage = QStringLiteral("Could not edit Matrix message");
+        errorMessage = tr("Could not edit Matrix message");
     }
 
     emit matrixMessageActionFinished(
@@ -1485,8 +1550,8 @@ void StorageWorker::redactRoomEvent(
         emit matrixMessageActionFinished(
             roomId, eventId, action,
             !m_matrixClient
-                ? QStringLiteral("No active Matrix session")
-                : QStringLiteral("Room ID and event ID are required")
+                ? tr("No active Matrix session")
+                : tr("Room ID and event ID are required")
         );
         return;
     }
@@ -1504,12 +1569,12 @@ void StorageWorker::redactRoomEvent(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
     if (result != 1 && errorMessage.isEmpty()) {
-        errorMessage = QStringLiteral("Could not delete Matrix message");
+        errorMessage = tr("Could not delete Matrix message");
     }
 
     emit matrixMessageActionFinished(
@@ -1529,14 +1594,14 @@ void StorageWorker::loginMatrix(
 {
     if (m_storagePassphrase.isEmpty()) {
         emit storageFailed(
-            QStringLiteral("Encrypted storage is not unlocked")
+            tr("Encrypted storage is not unlocked")
         );
         return;
     }
 
     if (m_matrixClient) {
         emit storageFailed(
-            QStringLiteral("A Matrix session is already active")
+            tr("A Matrix session is already active")
         );
         return;
     }
@@ -1593,10 +1658,10 @@ void StorageWorker::loginMatrix(
 
     if (!client) {
         QString message =
-            QStringLiteral("Matrix login failed");
+            tr("Matrix login failed");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
         }
 
         if (error) {
@@ -1629,7 +1694,7 @@ void StorageWorker::logoutMatrix()
     if (!m_typingRoomId.isEmpty()) { setRoomTyping(m_typingRoomId, false); watchRoomTyping(QString()); }
     if (!m_matrixClient) {
         emit storageFailed(
-            QStringLiteral("No Matrix session is active")
+            tr("No Matrix session is active")
         );
         return;
     }
@@ -1660,10 +1725,10 @@ void StorageWorker::logoutMatrix()
 
     if (result != 0) {
         QString message =
-            QStringLiteral("Matrix logout failed");
+            tr("Matrix logout failed");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
         }
 
         if (error) {
@@ -1696,7 +1761,7 @@ void StorageWorker::logoutMatrix()
         char *cacheError = nullptr;
         if (astro_room_cache_delete(pathBytes.constData(), &cacheError) < 0) {
             qWarning() << "ASTRO_STARTUP_CACHE: could not remove room snapshot:"
-                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+                       << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
         }
         if (cacheError)
             astro_string_free(cacheError);

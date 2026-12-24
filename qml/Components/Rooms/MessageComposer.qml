@@ -1,6 +1,7 @@
 
 import "../../BuildInfo.js" as BuildInfo
-import QtQuick 2.7
+import QtQuick 2.12
+import QtMultimedia 5.8
 import Lomiri.Components 1.3
 
 Rectangle {
@@ -9,6 +10,7 @@ Rectangle {
     // Boolean state
     property bool attachmentBusy: false
     property bool attachmentMenuVisible: false
+    property bool formattingVisible: false
     readonly property bool desktopBuild: BuildInfo.isDesktop
     property bool gifSupportEnabled: true
     readonly property bool inlineActionsAvailable:
@@ -16,15 +18,19 @@ Rectangle {
     property bool pasteVisible: false
     property bool sending: false
     property bool typingNoticeActive: false
+    property bool voiceRecording: false
+    property bool voicePreviewRequested: false
 
+    property int voiceRecordingDurationMs: 0
+    property int voiceRecordingElapsedMs: 0
     // Integer state
     property int mentionHighlightIndex: 0
     property int mentionStart: -1
-
     // Real-valued state
-    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
+    readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     // String state
+    property string voiceRecordingFileUrl: ""
     property string contextLabel: ""
     property string contextMode: ""
     property string mentionQuery: ""
@@ -32,21 +38,24 @@ Rectangle {
     property string statusText: ""
     property string typingText: ""
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
-
     // Colour values
+
     readonly property color composerBackground: themeManager ? themeManager.values["chat.composer_background"] : "#1B2935"
     readonly property color composerText: themeManager ? themeManager.values["chat.composer_text"] : "#F4F6F8"
-
     // Object, collection and alias references
-    property alias attachmentButtonItem: attachButton
+
     property var mentionSuggestions: []
     property var mentionTokens: []
     property var roomMembers: []
     property var selectedMentionIds: []
     property var themeManager
 
+    property alias attachmentButtonItem: attachButton
+
     height: inputFrame.height + units.gu(3) +
-            (root.statusText !== "" ? units.gu(2.5) : 0) +
+            (root.formattingVisible ? units.gu(5.5) : 0) +
+            ((root.statusText !== "" || root.voiceRecording ||
+              root.voiceRecordingFileUrl !== "") ? units.gu(2.5) : 0) +
             (root.contextLabel !== "" ? units.gu(2.5) : 0) +
             (root.typingText !== "" ? units.gu(2.5) : 0)
     color: root.composerBackground
@@ -57,12 +66,58 @@ Rectangle {
     signal gifRequested()
     signal contextCancelRequested()
     signal typingChanged(bool typing)
+    signal voiceRecordRequested()
+    signal voiceStopRequested()
+    signal voiceDiscardRequested()
+    signal voiceSendRequested(string fileUrl, int durationMs)
+
+    function applyFormatting(marker) {
+        if (root.sending || root.attachmentBusy || root.voiceRecording ||
+                root.voiceRecordingFileUrl !== "")
+            return
+        var start = Math.min(messageInput.selectionStart, messageInput.selectionEnd)
+        var end = Math.max(messageInput.selectionStart, messageInput.selectionEnd)
+        var selected = start !== end
+        var value = selected ? messageInput.text.substring(start, end) : ""
+        var replacement = marker + value + marker
+        var targetCursor = selected
+                ? start + replacement.length
+                : start + marker.length
+
+        messageInput.forceActiveFocus()
+        messageInput.remove(start, end)
+        messageInput.insert(start, replacement)
+        root.formattingVisible = true
+        root.pasteVisible = false
+        Qt.inputMethod.show()
+
+        // Showing the Ubuntu Touch input method can asynchronously restore
+        // its previous cursor/selection after the text edit. Reapply the
+        // intended caret once that focus/IME transition has settled.
+        Qt.callLater(function() {
+            messageInput.forceActiveFocus()
+            messageInput.deselect()
+            messageInput.cursorPosition = targetCursor
+            Qt.inputMethod.show()
+        })
+    }
+
+    function updateSelectionClipboardActions() {
+        // Selection changes must not open the editing menu. It is shown only
+        // by the explicit long-press gesture; ordinary taps remain TextEdit
+        // taps so they place the caret and bring up the keyboard.
+        if (root.sending || root.attachmentBusy ||
+                root.voiceRecording || root.voiceRecordingFileUrl !== "")
+            root.pasteVisible = false
+    }
 
     function updateTypingActivity() {
         var hasMessage = root.currentMessage().trim().length > 0 &&
                          root.contextMode !== "edit" &&
                          !root.sending &&
-                         !root.attachmentBusy
+                         !root.attachmentBusy &&
+                         !root.voiceRecording &&
+                         root.voiceRecordingFileUrl === ""
 
         if (!hasMessage) {
             root.stopTypingNotice()
@@ -337,7 +392,9 @@ Rectangle {
     }
 
     function dismissKeyboard() {
+        root.pasteVisible = false
         messageInput.focus = false
+        Qt.inputMethod.hide()
     }
 
     function setInputText(value) {
@@ -410,6 +467,56 @@ Rectangle {
         })
     }
 
+    function stopVoicePreview() {
+        root.voicePreviewRequested = false
+        voicePreviewPlayer.stop()
+    }
+
+    function toggleVoicePreview() {
+        if (voicePreviewPlayer.playing) {
+            root.stopVoicePreview()
+            return
+        }
+
+        root.voicePreviewRequested = true
+        if (voicePreviewPlayer.status === SoundEffect.Ready)
+            voicePreviewPlayer.play()
+    }
+
+    // Ubuntu Touch's QMediaPlayer/MediaHub path does not reliably recognise
+    // the valid PCM WAV produced by our recorder. SoundEffect uses the
+    // platform's short-WAV backend, which is already used successfully for
+    // Astro's call tones.
+    SoundEffect {
+        id: voicePreviewPlayer
+        source: root.voiceRecordingFileUrl
+        loops: 1
+
+        onStatusChanged: {
+            if (status === SoundEffect.Ready && root.voicePreviewRequested) {
+                play()
+                root.voicePreviewRequested = false
+            } else if (status === SoundEffect.Error) {
+                root.voicePreviewRequested = false
+                console.warn("ASTRO_VOICE_PREVIEW: could not load recording",
+                             source)
+                root.statusText = qsTranslate("MessageComposer", "Could not play this recording")
+            }
+        }
+    }
+
+    Timer {
+        id: voiceRecordingClock
+        interval: 1000
+        repeat: true
+        running: root.voiceRecording
+        onTriggered: {
+            root.voiceRecordingElapsedMs += 1000
+            if (root.voiceRecordingElapsedMs >= 5 * 60 * 1000)
+                root.voiceStopRequested()
+        }
+    }
+
     Timer {
         id: typingIdleTimer
         interval: 4000
@@ -417,9 +524,26 @@ Rectangle {
         onTriggered: root.stopTypingNotice()
     }
 
+    Connections {
+        target: Qt.inputMethod
+        onVisibleChanged: {
+            if (!Qt.inputMethod.visible)
+                root.pasteVisible = false
+        }
+    }
+
     onContextModeChanged: root.updateTypingActivity()
     onSendingChanged: root.updateTypingActivity()
     onAttachmentBusyChanged: root.updateTypingActivity()
+    onVoiceRecordingChanged: {
+        if (root.voiceRecording)
+            root.stopTypingNotice()
+        root.updateTypingActivity()
+    }
+    onVoiceRecordingFileUrlChanged: {
+        root.stopVoicePreview()
+        root.updateTypingActivity()
+    }
 
     Rectangle {
         id: inputFrame
@@ -459,8 +583,8 @@ Rectangle {
             id: attachButton
 
             anchors {
-                right: clipboardButton.left
-                rightMargin: units.gu(0.25)
+                right: parent.right
+                rightMargin: units.gu(1)
                 verticalCenter: parent.verticalCenter
             }
 
@@ -482,7 +606,7 @@ Rectangle {
             MouseArea {
                 id: attachMouse
                 anchors.fill: parent
-                enabled: !root.sending && !root.attachmentBusy
+                enabled: !root.sending && !root.attachmentBusy && !root.voiceRecording && root.voiceRecordingFileUrl === ""
 
                 onClicked: {
                     root.pasteVisible = false
@@ -533,15 +657,20 @@ Rectangle {
             }
 
             color: mentionHighlightOverlay.visible ? "transparent" : root.composerText
+            // Keep the caret tied to actual editor/IME focus. QtQuick's
+            // default cursor blinking is retained by the TextEdit; the
+            // custom delegate only supplies its themed appearance.
+            cursorVisible: activeFocus && Qt.inputMethod.visible
             cursorDelegate: Rectangle {
                 width: units.dp(1)
+                height: messageInput.cursorRectangle.height
                 color: root.composerText
             }
             selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477fa0"
             font.pixelSize: units.gu((root.themeManager ? root.themeManager.values["text.message_size"] : 1.8) * root.themeTextScale)
             wrapMode: TextEdit.Wrap
             textFormat: TextEdit.PlainText
-            readOnly: root.sending || root.attachmentBusy
+            readOnly: root.sending || root.attachmentBusy || root.voiceRecording || root.voiceRecordingFileUrl !== ""
             verticalAlignment: TextEdit.AlignVCenter
             selectByMouse: true
             clip: true
@@ -552,7 +681,44 @@ Rectangle {
                 root.updateMentionSuggestions()
             }
             onCursorPositionChanged: root.updateMentionSuggestions()
+            onSelectionStartChanged: root.updateSelectionClipboardActions()
+            onSelectionEndChanged: root.updateSelectionClipboardActions()
             onPreeditTextChanged: root.updateTypingActivity()
+
+            // TapHandler uses a passive pointer grab, so a long press can
+            // expose editing actions without interfering with caret placement,
+            // text selection, or normal typing in the TextEdit.
+            TapHandler {
+                acceptedButtons: Qt.LeftButton
+
+                // TapHandler observes the gesture without taking the pointer
+                // away from TextEdit. A normal tap therefore keeps native
+                // caret placement, focus and keyboard behaviour.
+                onTapped: {
+                    // Explicitly map the tap back to a TextEdit character
+                    // position. On Ubuntu Touch, the passive TapHandler can
+                    // receive the tap without the TextEdit updating its caret.
+                    var tappedPosition = messageInput.positionAt(
+                        point.position.x, point.position.y
+                    )
+                    messageInput.forceActiveFocus()
+                    messageInput.cursorPosition = tappedPosition
+                    messageInput.deselect()
+                    Qt.inputMethod.show()
+                    if (root.pasteVisible)
+                        root.pasteVisible = false
+                }
+
+                onLongPressed: {
+                    if (!root.sending && !root.attachmentBusy &&
+                            !root.voiceRecording &&
+                            root.voiceRecordingFileUrl === "") {
+                        messageInput.forceActiveFocus()
+                        Qt.inputMethod.show()
+                        root.pasteVisible = true
+                    }
+                }
+            }
 
             Keys.onPressed: {
                 if (root.mentionSuggestions.length > 0 &&
@@ -587,57 +753,25 @@ Rectangle {
                 font.family: root.themeFontFamily
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(0.5)
-                text: "Also write a message…"
+                text: qsTranslate("MessageComposer", "Also write a message…")
                 color: (root.themeManager ? root.themeManager.values["chat.control_muted"] : "#91A4B2")
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 verticalAlignment: Text.AlignVCenter
 
                 visible: messageInput.text.length === 0
                          && messageInput.preeditText.length === 0
+                         && !root.voiceRecording
+                         && root.voiceRecordingFileUrl === ""
 
                 enabled: false
             }
         }
 
         Rectangle {
-            id: clipboardButton
-
+            id: emojiButton
             anchors {
                 right: parent.right
                 rightMargin: units.gu(1)
-                verticalCenter: parent.verticalCenter
-            }
-
-            width: units.gu(4)
-            height: units.gu(4)
-            radius: units.gu(1)
-            color: clipboardMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
-
-            Text {
-
-                font.family: root.themeFontFamily
-                anchors.centerIn: parent
-                text: "▤"
-                color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8")
-                font.pixelSize: units.gu(2.5 * root.themeTextScale)
-            }
-
-            MouseArea {
-                id: clipboardMouse
-                anchors.fill: parent
-
-                onClicked: {
-                    root.attachmentMenuVisible = false
-                    root.pasteVisible = !root.pasteVisible
-                }
-            }
-        }
-
-        Rectangle {
-            id: emojiButton
-            anchors {
-                right: clipboardButton.left
-                rightMargin: units.gu(0.25)
                 verticalCenter: parent.verticalCenter
             }
             width: units.gu(4)
@@ -680,7 +814,7 @@ Rectangle {
             color: gifButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
             Text {
                 anchors.centerIn: parent
-                text: "GIF"
+                text: qsTranslate("MessageComposer", "GIF")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
                 font.bold: true
                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
@@ -731,6 +865,60 @@ Rectangle {
         }
     }
 
+    Rectangle {
+        id: formattingToolbar
+        visible: root.formattingVisible
+        z: 150
+        anchors.left: inputFrame.left
+        anchors.right: inputFrame.right
+        anchors.bottom: inputFrame.top
+        anchors.bottomMargin: units.gu(0.5)
+        height: units.gu(5)
+        radius: units.gu(1.2)
+        color: root.themeManager
+            ? root.themeManager.values["chat.control_background"] : "#354B5B"
+        border.color: root.themeManager
+            ? root.themeManager.values["chat.control_border"] : "#587184"
+
+        Row {
+            anchors.fill: parent
+            anchors.margins: units.gu(0.35)
+            spacing: units.gu(0.25)
+            Repeater {
+                model: [
+                    { label: "B", marker: "**", bold: true, italic: false },
+                    { label: "I", marker: "*", bold: false, italic: true },
+                    { label: "S", marker: "~~", bold: false, italic: false },
+                    { label: "</>", marker: "`", bold: false, italic: false }
+                ]
+                delegate: Rectangle {
+                    width: (parent.width - units.gu(1)) / 4
+                    height: parent.height
+                    radius: units.gu(0.8)
+                    color: formatMouse.pressed
+                        ? (root.themeManager
+                            ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                        : "transparent"
+                    Text {
+                        anchors.centerIn: parent
+                        text: modelData.label
+                        color: root.themeManager
+                            ? root.themeManager.values["text.primary"] : "white"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                        font.bold: modelData.bold
+                        font.italic: modelData.italic
+                    }
+                    MouseArea {
+                        id: formatMouse
+                        anchors.fill: parent
+                        onClicked: root.applyFormatting(modelData.marker)
+                    }
+                }
+            }
+        }
+    }
+
     Text {
 
         font.family: root.themeFontFamily
@@ -739,7 +927,7 @@ Rectangle {
         anchors {
             left: inputFrame.left
             right: contextCancelButton.left
-            bottom: inputFrame.top
+            bottom: root.formattingVisible ? formattingToolbar.top : inputFrame.top
             bottomMargin: units.gu(0.2)
         }
 
@@ -758,7 +946,7 @@ Rectangle {
 
         anchors {
             right: inputFrame.right
-            bottom: inputFrame.top
+            bottom: root.formattingVisible ? formattingToolbar.top : inputFrame.top
             bottomMargin: units.gu(0.2)
         }
 
@@ -791,19 +979,85 @@ Rectangle {
 
         anchors {
             left: inputFrame.left
-            right: inputFrame.right
+            right: (root.voiceRecording || root.voiceRecordingFileUrl !== "")
+                    ? voiceDiscardButton.left : inputFrame.right
             bottom: root.contextLabel !== ""
                     ? contextLabelText.top : inputFrame.top
             bottomMargin: units.gu(0.2)
         }
 
         height: units.gu(2.2)
-        text: root.statusText
+        text: root.voiceRecording
+              ? qsTranslate("MessageComposer", "Recording voice message · %1").arg(
+                Math.floor(root.voiceRecordingElapsedMs / 60000) + ":" +
+                ("0" + Math.floor((root.voiceRecordingElapsedMs % 60000) / 1000)).slice(-2))
+              : root.statusText !== ""
+                ? root.statusText
+                : root.voiceRecordingFileUrl !== ""
+                  ? qsTranslate("MessageComposer", "Voice message ready · %1").arg(
+                    Math.floor(root.voiceRecordingDurationMs / 60000) + ":" +
+                    ("0" + Math.floor((root.voiceRecordingDurationMs % 60000) / 1000)).slice(-2))
+                  : ""
         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8")
         font.pixelSize: units.gu(1.4 * root.themeTextScale)
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
-        visible: root.statusText !== ""
+        visible: root.statusText !== "" || root.voiceRecording || root.voiceRecordingFileUrl !== ""
+    }
+
+    Rectangle {
+        id: voicePreviewPlayButton
+        anchors {
+            right: inputFrame.right
+            bottom: inputFrame.top
+            bottomMargin: units.gu(0.2)
+        }
+        width: units.gu(4)
+        height: units.gu(2.2)
+        radius: units.gu(0.5)
+        visible: root.voiceRecordingFileUrl !== "" && !root.voiceRecording
+        color: voicePreviewMouse.pressed
+               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+               : "transparent"
+        Text {
+            anchors.centerIn: parent
+            text: voicePreviewPlayer.playing ? "■" : "▶"
+            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+            font.pixelSize: units.gu(1.5 * root.themeTextScale)
+        }
+        MouseArea {
+            id: voicePreviewMouse
+            anchors.fill: parent
+            onClicked: root.toggleVoicePreview()
+        }
+    }
+
+    Rectangle {
+        id: voiceDiscardButton
+        anchors {
+            right: voicePreviewPlayButton.left
+            bottom: inputFrame.top
+            bottomMargin: units.gu(0.2)
+        }
+        width: units.gu(7)
+        height: units.gu(2.2)
+        radius: units.gu(0.5)
+        visible: root.voiceRecording || root.voiceRecordingFileUrl !== ""
+        color: voiceDiscardMouse.pressed
+               ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+               : "transparent"
+        Text {
+            anchors.centerIn: parent
+            text: root.voiceRecording ? qsTranslate("MessageComposer", "Cancel") : qsTranslate("MessageComposer", "Discard")
+            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+            font.family: root.themeFontFamily
+            font.pixelSize: units.gu(1.25 * root.themeTextScale)
+        }
+        MouseArea {
+            id: voiceDiscardMouse
+            anchors.fill: parent
+            onClicked: root.voiceDiscardRequested()
+        }
     }
 
     Item {
@@ -811,7 +1065,8 @@ Rectangle {
         anchors {
             left: inputFrame.left
             right: inputFrame.right
-            bottom: root.statusText !== ""
+            bottom: (root.statusText !== "" || root.voiceRecording ||
+                     root.voiceRecordingFileUrl !== "")
                     ? attachmentStatusLabel.top
                     : (root.contextLabel !== ""
                        ? contextLabelText.top : inputFrame.top)
@@ -862,9 +1117,12 @@ Rectangle {
     // Floating text-editing toolbar.
     Rectangle {
         id: pastePopover
+        // Keep the editing actions above the formatting toolbar when both
+        // are visible, so the copy/paste menu remains fully accessible.
+        z: 180
 
         anchors {
-            right: inputFrame.right
+            horizontalCenter: inputFrame.horizontalCenter
             bottom: inputFrame.top
             bottomMargin: units.gu(1)
         }
@@ -875,7 +1133,6 @@ Rectangle {
         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
         border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
         visible: root.pasteVisible && !root.sending && !root.attachmentBusy
-        z: 10
 
         Row {
             anchors.fill: parent
@@ -884,13 +1141,14 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { label: "Paste", action: "paste" },
-                    { label: "Copy", action: "copy" },
-                    { label: "Select All", action: "selectAll" }
+                    { label: qsTranslate("MessageComposer", "Cut"), action: "cut" },
+                    { label: qsTranslate("MessageComposer", "Copy"), action: "copy" },
+                    { label: qsTranslate("MessageComposer", "Select All"), action: "selectAll" },
+                    { label: qsTranslate("MessageComposer", "Paste"), action: "paste" }
                 ]
 
                 delegate: Rectangle {
-                    width: (parent.width - units.gu(1)) / 3
+                    width: (parent.width - units.gu(1.5)) / 4
                     height: parent.height
                     radius: units.gu(1)
                     color: toolbarMouse.pressed
@@ -913,22 +1171,34 @@ Rectangle {
                         id: toolbarMouse
                         anchors.fill: parent
 
-                        enabled: modelData.action !== "copy" ||
+                        enabled: (modelData.action !== "copy" &&
+                                  modelData.action !== "cut") ||
                                  messageInput.selectionStart !==
                                  messageInput.selectionEnd
 
                         onClicked: {
-                            if (modelData.action === "paste") {
-                                messageInput.forceActiveFocus()
-                                messageInput.paste()
-                                root.pasteVisible = false
+                            // Every toolbar action consumes the transient menu.
+                            root.pasteVisible = false
+                            if (modelData.action === "cut") {
+                                messageInput.cut()
                             } else if (modelData.action === "copy") {
                                 messageInput.copy()
-                                root.pasteVisible = false
                             } else if (modelData.action === "selectAll") {
                                 messageInput.forceActiveFocus()
-                                messageInput.cursorPosition = 0
-                                messageInput.select(messageInput.text.length, 0)                            }
+                                Qt.inputMethod.show()
+                                // Apply selection after focus/IME activation.
+                                // On the Ubuntu Touch Qt build, selecting in
+                                // the same event turn can use a stale cursor
+                                // boundary and omit the final character.
+                                Qt.callLater(function() {
+                                    var end = messageInput.text.length
+                                    messageInput.select(0, end)
+                                })
+                            } else if (modelData.action === "paste") {
+                                messageInput.forceActiveFocus()
+                                messageInput.paste()
+                                Qt.inputMethod.show()
+                            }
                         }
                     }
                 }
@@ -944,7 +1214,7 @@ Rectangle {
         z: 200
         anchors.left: inputFrame.left
         anchors.right: inputFrame.right
-        anchors.bottom: inputFrame.top
+        anchors.bottom: root.formattingVisible ? formattingToolbar.top : inputFrame.top
         anchors.bottomMargin: units.gu(0.5)
         height: Math.min(root.mentionSuggestions.length, 5) * units.gu(5)
         radius: units.gu(1)
@@ -1002,20 +1272,22 @@ Rectangle {
 
         radius: units.gu(3)
 
-       color: root.currentMessage().trim().length > 0 &&
+       color: (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
+               root.currentMessage().trim().length > 0 || root.contextMode === "") &&
               !root.sending && !root.attachmentBusy
-       ? (root.themeManager ? root.themeManager.values["chat.control_active"] : "#245B78") : (root.themeManager ? root.themeManager.values["navigation.selected_background"] : "#293C4C")
+       ? (root.themeManager ? root.themeManager.values["chat.control_active"] : "#245B78")
+       : (root.themeManager ? root.themeManager.values["navigation.selected_background"] : "#293C4C")
 
-opacity: root.currentMessage().trim().length > 0 &&
-         !root.sending && !root.attachmentBusy
-         ? 1 : 0.55
+       opacity: (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
+                 root.currentMessage().trim().length > 0 || root.contextMode === "") &&
+                !root.sending && !root.attachmentBusy ? 1 : 0.55
 
         Text {
 
             font.family: root.themeFontFamily
             anchors.centerIn: parent
 
-            text: "➤"
+            text: root.voiceRecording ? "■" : (root.voiceRecordingFileUrl !== "" ? "➤" : (root.currentMessage().trim().length > 0 ? "➤" : "🎙"))
             color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
             font.pixelSize: units.gu(2.5 * root.themeTextScale)
@@ -1024,11 +1296,25 @@ opacity: root.currentMessage().trim().length > 0 &&
         MouseArea {
             anchors.fill: parent
 
-            enabled: root.currentMessage().trim().length > 0
-         && !root.sending && !root.attachmentBusy
+            enabled: !root.sending && !root.attachmentBusy &&
+                     (root.voiceRecording || root.voiceRecordingFileUrl !== "" ||
+                      root.currentMessage().trim().length > 0 ||
+                      root.contextMode === "")
 
             onClicked: {
-                root.submitMessage()
+                if (root.voiceRecording) {
+                    root.voiceStopRequested()
+                } else if (root.voiceRecordingFileUrl !== "") {
+                    root.voiceSendRequested(
+                        root.voiceRecordingFileUrl,
+                        root.voiceRecordingDurationMs
+                    )
+                } else if (root.currentMessage().trim().length > 0) {
+                    root.submitMessage()
+                } else {
+                    root.voiceRecordingElapsedMs = 0
+                    root.voiceRecordRequested()
+                }
             }
         }
     }

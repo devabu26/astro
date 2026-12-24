@@ -131,6 +131,7 @@ public slots:
     void syncMatrixRooms();
     void resumeMatrixSync();
     void fetchRoomTimeline(const QString &roomId, quint64 requestId);
+    void fetchRoomMembers(const QString &roomId, const QString &userId);
     void deactivateRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
@@ -194,6 +195,12 @@ public slots:
         const QString &roomId,
         const QString &fileUrl,
         const QString &caption
+    );
+    void sendRoomVoiceMessage(
+        const QString &requestKey,
+        const QString &roomId,
+        const QString &fileUrl,
+        qint64 durationMs
     );
 
     void toggleRoomReaction(
@@ -294,6 +301,11 @@ public slots:
         const QString &mimeType
     );
 
+    void fetchMessagePdf(
+        const QString &requestKey,
+        const QString &mediaSourceJson
+    );
+
 
 signals:
     void rtcScreenShareMirCleanupFinished();
@@ -346,6 +358,8 @@ signals:
     void matrixRoomLeaveFinished(const QString &roomId, const QString &error);
     void matrixRoomInviteFinished(const QString &roomId, const QString &userId, const QString &error);
     void matrixRoomNotificationsMuteFinished(const QString &roomId, bool muted, const QString &error);
+
+    void matrixRoomMembersUpdated(const QString &roomId, const QString &json, const QString &error);
 
     void matrixTimelineUpdated(
         const QString &roomId,
@@ -530,6 +544,9 @@ signals:
         const QString &requestKey,
         const QString &error
     );
+
+    void messagePdfRetrieved(const QString &requestKey, const QString &fileUrl);
+    void messagePdfFailed(const QString &requestKey, const QString &error);
 
 
 private:

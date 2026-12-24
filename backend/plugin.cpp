@@ -3,6 +3,7 @@
 #include "RtcVideoItem.h"
 #include "RtcCameraVideoFilter.h"
 #include "ThemeManager.h"
+#include "TranslationManager.h"
 #include "GlobalClickMonitor.h"
 #include "RenderLifecycleMonitor.h"
 
@@ -180,6 +181,13 @@ void AstroBackendPlugin::registerTypes(const char *uri)
         1,
         0,
         "ThemeManager"
+    );
+
+    qmlRegisterType<TranslationManager>(
+        uri,
+        1,
+        0,
+        "TranslationManager"
     );
 
     qmlRegisterType<Backend>(

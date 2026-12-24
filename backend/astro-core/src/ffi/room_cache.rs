@@ -10,7 +10,7 @@ pub unsafe extern "C" fn astro_room_cache_load(
     if !json_out.is_null() { *json_out = ptr::null_mut(); }
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
     if json_out.is_null() {
-        set_error(error_out, "Room cache output pointer must not be null");
+        set_room_cache_error(error_out, "Room cache output pointer must not be null");
         return -1;
     }
     let result = catch_unwind(AssertUnwindSafe(|| {
@@ -21,11 +21,11 @@ pub unsafe extern "C" fn astro_room_cache_load(
     match result {
         Ok(Ok(Some(json))) => match CString::new(json) {
             Ok(value) => { *json_out = value.into_raw(); 1 }
-            Err(_) => { set_error(error_out, "Cached room data contains a null character"); -1 }
+            Err(_) => { set_room_cache_error(error_out, "Cached room data contains a null character"); -1 }
         },
         Ok(Ok(None)) => 0,
-        Ok(Err(message)) => { set_error(error_out, &message); -1 }
-        Err(_) => { set_error(error_out, "Unexpected Rust panic while loading room cache"); -1 }
+        Ok(Err(message)) => { set_room_cache_error(error_out, &message); -1 }
+        Err(_) => { set_room_cache_error(error_out, "Unexpected Rust panic while loading room cache"); -1 }
     }
 }
 
@@ -45,8 +45,8 @@ pub unsafe extern "C" fn astro_room_cache_save(
     }));
     match result {
         Ok(Ok(())) => 1,
-        Ok(Err(message)) => { set_error(error_out, &message); -1 }
-        Err(_) => { set_error(error_out, "Unexpected Rust panic while saving room cache"); -1 }
+        Ok(Err(message)) => { set_room_cache_error(error_out, &message); -1 }
+        Err(_) => { set_room_cache_error(error_out, "Unexpected Rust panic while saving room cache"); -1 }
     }
 }
 
@@ -62,7 +62,7 @@ pub unsafe extern "C" fn astro_room_cache_delete(
     }));
     match result {
         Ok(Ok(())) => 1,
-        Ok(Err(message)) => { set_error(error_out, &message); -1 }
-        Err(_) => { set_error(error_out, "Unexpected Rust panic while deleting room cache"); -1 }
+        Ok(Err(message)) => { set_room_cache_error(error_out, &message); -1 }
+        Err(_) => { set_room_cache_error(error_out, "Unexpected Rust panic while deleting room cache"); -1 }
     }
 }

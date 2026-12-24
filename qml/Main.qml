@@ -1,5 +1,6 @@
 
 import QtQuick 2.7
+import QtQuick.Window 2.2
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 import QtMultimedia 5.0
@@ -12,8 +13,6 @@ MainView {
     objectName: "mainView"
     applicationName: "astro.madabu"
 
-    width: units.gu(45)
-    height: units.gu(75)
 
     // =========================================================
     // Application properties
@@ -31,6 +30,9 @@ MainView {
     property bool pendingEncryptedActivitySync: false
     property bool pendingIncomingCallPush: false
     property bool showingCallPage: false
+    property bool showingRoomInformation: false
+    property bool showingProfileInformation: false
+    property bool profileReturnToRoomInformation: false
     property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
         (chatPage && chatPage.initialRoomPopulationComplete)
@@ -47,6 +49,9 @@ MainView {
     property real sideBannerWidth: loginAnimationPreferences.sideBannerWidth
 
     // String state
+    property string profileUserId: ""
+    property string profileUserName: ""
+    property string profileAvatarUrl: ""
     property string callRoomId: ""
     property string callRoomName: ""
     property string lastNotificationUrl: ""
@@ -91,6 +96,39 @@ MainView {
         }
     }
 
+    function saveLanguagePreference(languageCode) {
+        var requestedLanguage = String(languageCode || "")
+
+        // Write through the Settings API explicitly. Reading the QML
+        // property immediately after assignment only verifies its in-memory
+        // value; value() reads the persisted QSettings entry.
+        generalPreferences.language = requestedLanguage
+        generalPreferences.setValue("language", requestedLanguage)
+        generalPreferences.sync()
+
+        var storedLanguage = String(
+            generalPreferences.value("language", "") || ""
+        )
+        generalPreferences.language = storedLanguage
+        console.info(
+            "ASTRO_LANGUAGE: stored preference",
+            storedLanguage === "" ? "system" : storedLanguage
+        )
+        if (storedLanguage !== requestedLanguage) {
+            console.warn(
+                "ASTRO_LANGUAGE: preference mismatch",
+                "requested:", requestedLanguage,
+                "stored:", storedLanguage
+            )
+        }
+
+        astroTranslationManager.setLanguage(
+            storedLanguage,
+            Qt.resolvedUrl("i18n/")
+        )
+        return storedLanguage === requestedLanguage
+    }
+
     function logThemeDiagnostics(source) {
         if (!astroThemeManager) {
             console.warn("ASTRO_THEME_DIAG:", source, "ThemeManager is NULL")
@@ -121,6 +159,7 @@ MainView {
 
         root.callRoomId = roomId
         root.callRoomName = roomName || ""
+        root.showingRoomInformation = false
         root.showingCallPage = true
 
         if (startImmediately) {
@@ -180,7 +219,11 @@ MainView {
     Settings {
         id: generalPreferences
         category: "General"
-        property string language: "en"
+        property string language: ""
+        // Date and time presentation for message timelines.
+        property string dateFormat: "locale"
+        property string customDateFormat: "d MMM yyyy"
+        property string timeFormat: "24h"
     }
 
     Settings {
@@ -450,8 +493,7 @@ MainView {
             return
 
         // Keep an already loaded avatar when duplicate ring events arrive.
-        // A failed request clears the pending key, allowing a later duplicate
-        // event to make one fresh attempt.
+        // A failed request clears the pending key, allowing a later duplicate        // event to make one fresh attempt.
         if (incomingCallBanner.avatarUrl !== "")
             return
 
@@ -711,6 +753,10 @@ MainView {
         id: astroBackend
     }
 
+    TranslationManager {
+        id: astroTranslationManager
+    }
+
     Connections {
         target: astroBackend
         onSenderAvatarRetrieved: {
@@ -763,6 +809,22 @@ MainView {
     }
 
     Component.onCompleted: {
+        // Force QSettings to reload from disk, then read the persisted
+        // General/language entry instead of trusting the cached QML property.
+        generalPreferences.sync()
+        var storedLanguage = String(
+            generalPreferences.value("language", "") || ""
+        )
+        generalPreferences.language = storedLanguage
+        console.info(
+            "ASTRO_LANGUAGE: startup preference",
+            storedLanguage === "" ? "system" : storedLanguage
+        )
+        astroTranslationManager.setLanguage(
+            storedLanguage,
+            Qt.resolvedUrl("i18n/")
+        )
+
         astroBackend.setPushPrivacyLevel(
             notificationPreferences.privacyLevel
         )
@@ -930,7 +992,6 @@ MainView {
             console.log(
                 "ASTRO: Login complete; fetching Matrix rooms"
             )
-
             if (astroBackend.refreshMatrixRooms()) {
                 chatPage.startRoomLoading()
             }
@@ -978,7 +1039,7 @@ MainView {
             // Their backing files were deleted, but the objects remain alive.
             loginAnimationPreferences.loginAnimationsEnabled = true
             loginAnimationPreferences.christmasThemePromptYear = 0
-            generalPreferences.language = "en"
+            generalPreferences.language = ""
             notificationPreferences.privacyLevel = "sender_room"
             notificationPreferences.pushNotificationsEnabled = true
             notificationPreferences.bannerNotificationsEnabled = true
@@ -1031,6 +1092,7 @@ MainView {
             // loadRooms() stops the animation only after
             // the final network synchronisation response.
             chatPage.loadRooms(json, finished)
+            chatPage.directRoomIndexReady = finished
             root.matrixRoomsReady = true
             root.openPendingNotificationIfReady()
             root.showPendingLiveIncomingCalls()
@@ -1241,6 +1303,8 @@ MainView {
             notificationPreferences: notificationPreferences
             loginAnimationPreferences: loginAnimationPreferences
             generalPreferences: generalPreferences
+            saveLanguagePreference: root.saveLanguagePreference
+            translationManager: astroTranslationManager
             mediaPreferences: mediaPreferences
             audioPreferences: audioPreferences
             chatPreferences: chatPreferences
@@ -1268,14 +1332,105 @@ MainView {
             themeManager: astroThemeManager
             mediaPreferences: mediaPreferences
             chatPreferences: chatPreferences
+            generalPreferences: generalPreferences
             roomAvatarRequestsEnabled: !root.matrixRestoring
 
             visible: astroBackend.storageReady &&
                      root.matrixAuthenticated &&
                      !root.showingSettings &&
-                     !root.showingCallPage
-            enabled: !root.matrixRestoring
+                     !root.showingCallPage &&
+                     !root.showingRoomInformation &&
+                     !root.showingProfileInformation
+            enabled: !root.matrixRestoring &&
+                     !root.showingRoomInformation
             z: root.showingCallPage ? 0 : 1
+
+            onExternalLinkRequested: externalLinkConfirmation.request(url)
+
+            onRoomInformationRequested: {
+                if (!root.matrixRestoring && !root.showingSettings &&
+                    !root.showingCallPage) {
+                    root.showingProfileInformation = false
+                    root.showingRoomInformation = true
+                }
+            }
+            onUserProfileRequested: {
+                if (root.matrixRestoring || root.showingSettings || root.showingCallPage)
+                    return
+                root.profileUserId = userId
+                root.profileUserName = displayName
+                root.profileAvatarUrl = avatarUrl
+                root.profileReturnToRoomInformation = false
+                root.showingRoomInformation = false
+                root.showingProfileInformation = true
+            }
+        }
+
+        // =====================================================
+        // Dedicated room information page
+        // =====================================================
+
+        RoomInformationPage {
+            anchors.fill: parent
+            z: 2
+            visible: astroBackend.storageReady &&
+                     root.matrixAuthenticated &&
+                     !root.showingSettings &&
+                     !root.showingCallPage &&
+                     root.showingRoomInformation &&
+                     !root.showingProfileInformation
+            enabled: visible
+            roomName: chatPage.selectedRoom
+            roomId: chatPage.selectedRoomId
+            avatarUrl: chatPage.selectedRoomAvatarUrl
+            roomKind: chatPage.selectedRoomKind
+            childRooms: chatPage.roomChildrenForId(chatPage.selectedRoomId)
+            parentSpace: chatPage.roomParentForId(chatPage.selectedRoomId)
+            backend: astroBackend
+            themeManager: astroThemeManager
+            onBackRequested: root.showingRoomInformation = false
+            onChildRoomInformationRequested: {
+                chatPage.openRoomInformationForId(roomId)
+            }
+            onUserProfileRequested: {
+                root.profileUserId = userId
+                root.profileUserName = displayName
+                root.profileAvatarUrl = avatarUrl
+                root.profileReturnToRoomInformation = true
+                root.showingProfileInformation = true
+            }
+        }
+
+        ProfileInformationPage {
+            anchors.fill: parent
+            z: 3
+            visible: astroBackend.storageReady &&
+                     root.matrixAuthenticated &&
+                     !root.showingSettings &&
+                     !root.showingCallPage &&
+                     root.showingProfileInformation
+            enabled: visible
+            userId: root.profileUserId
+            userName: root.profileUserName
+            avatarUrl: root.profileAvatarUrl
+            backend: astroBackend
+            roomCandidates: chatPage.sharedRoomCandidates()
+            themeManager: astroThemeManager
+            onConversationRoomRequested: {
+                chatPage.openNotification(roomId, "")
+                root.showingProfileInformation = false
+                root.showingRoomInformation = false
+            }
+            onSharedRoomInformationRequested: {
+                if (chatPage.openRoomInformationForId(roomId)) {
+                    root.showingProfileInformation = false
+                    root.showingRoomInformation = true
+                }
+            }
+            onBackRequested: {
+                root.showingProfileInformation = false
+                root.showingRoomInformation = root.profileReturnToRoomInformation
+            }
         }
 
         // =====================================================
@@ -1348,8 +1503,7 @@ MainView {
                 anchors.leftMargin: units.gu(1.5)
                 anchors.rightMargin: units.gu(1)
                 spacing: units.gu(1)
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                Text {                    anchors.verticalCenter: parent.verticalCenter
                     text: "●"
                     color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
                     font.pixelSize: units.gu(1.5)
@@ -1360,7 +1514,7 @@ MainView {
                     spacing: units.gu(0.1)
                     Text {
                         width: parent.width
-                        text: "Call in progress"
+                        text: qsTranslate("Main", "Call in progress")
                         color: astroThemeManager.values["text.primary"] || "white"
                         font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
                         font.pixelSize: units.gu(1.35)
@@ -1387,7 +1541,7 @@ MainView {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Return  ›"
+                    text: qsTranslate("Main", "Return  ›")
                     color: astroThemeManager.values["text.primary"] || "white"
                     font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
                     font.pixelSize: units.gu(1.25)
@@ -1586,12 +1740,12 @@ MainView {
                 id: promptContent
                 anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
                 anchors.margins: units.gu(2); spacing: units.gu(1.5)
-                Text { width: parent.width; text: "Merry Christmas!"; color: astroThemeManager.values["text.primary"] || "#F7F1E5"; font.family: "Mountains of Christmas"; font.bold: true; font.pixelSize: units.gu(3.2); horizontalAlignment: Text.AlignHCenter }
-                Text { width: parent.width; text: "It’s the festive season. Would you like to switch Astro to its Christmas theme?"; color: astroThemeManager.values["text.secondary"] || "#C4C9B9"; font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"; font.pixelSize: units.gu(1.7); wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
+                Text { width: parent.width; text: qsTranslate("Main", "Merry Christmas!"); color: astroThemeManager.values["text.primary"] || "#F7F1E5"; font.family: "Mountains of Christmas"; font.bold: true; font.pixelSize: units.gu(3.2); horizontalAlignment: Text.AlignHCenter }
+                Text { width: parent.width; text: qsTranslate("Main", "It’s the festive season. Would you like to switch Astro to its Christmas theme?"); color: astroThemeManager.values["text.secondary"] || "#C4C9B9"; font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"; font.pixelSize: units.gu(1.7); wrapMode: Text.WordWrap; horizontalAlignment: Text.AlignHCenter }
                 Row {
                     width: parent.width; spacing: units.gu(1)
-                    Button { width: (parent.width-units.gu(1))/2; text: "Not now"; color: astroThemeManager.values["settings.button_cancel"] || "#344B3B"; onClicked: christmasThemePrompt.visible = false }
-                    Button { width: (parent.width-units.gu(1))/2; text: "Enable theme"; color: astroThemeManager.values["settings.button_primary"] || "#A64D50"; onClicked: { if (astroThemeManager.selectTheme("christmas")) christmasThemePrompt.visible = false; else console.warn("ASTRO_THEME:", astroThemeManager.lastError()) } }
+                    Button { width: (parent.width-units.gu(1))/2; text: qsTranslate("Main", "Not now"); color: astroThemeManager.values["settings.button_cancel"] || "#344B3B"; onClicked: christmasThemePrompt.visible = false }
+                    Button { width: (parent.width-units.gu(1))/2; text: qsTranslate("Main", "Enable theme"); color: astroThemeManager.values["settings.button_primary"] || "#A64D50"; onClicked: { if (astroThemeManager.selectTheme("christmas")) christmasThemePrompt.visible = false; else console.warn("ASTRO_THEME:", astroThemeManager.lastError()) } }
                 }
             }
         }
@@ -1619,5 +1773,11 @@ MainView {
         onMismatchRequested: {
             astroBackend.mismatchVerification(userId, flowId)
         }
+    ExternalLinkConfirmation {
+        id: externalLinkConfirmation
+        themeManager: astroThemeManager
+        onConfirmed: Qt.openUrlExternally(url)
+    }
+
     }
 }
