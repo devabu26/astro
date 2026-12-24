@@ -44,16 +44,16 @@ Item {
     property var translationManager
     property var categories: [
 
-        { name: "General", subtitle: qsTr("Language and accessibility"), symbol: "⚙" },
-        { name: "Account", subtitle: qsTr("Matrix identity and sign-in"), symbol: "♙" },
-        { name: "Appearance", subtitle: qsTr("Themes, colours and chat layout"), symbol: "◐" },
-        { name: "Notifications", subtitle: qsTr("Messages, alerts and sounds"), symbol: "♢" },
-        { name: "Privacy & Security", subtitle: qsTr("Encryption and account security"), symbol: "◆" },
-        { name: "Chats & Rooms", subtitle: qsTr("Messages and room behaviour"), symbol: "▤" },
-        { name: "Calls", subtitle: qsTr("Audio, video and screen sharing"), symbol: "🕽" },
-        { name: "Network Diagnostics", subtitle: qsTr("Connection status and bearer information"), symbol: "⌁" },
-        { name: "Media & Storage", subtitle: qsTr("Images, stickers, downloads and cache"), symbol: "▧" },
-        { name: "About Astro", subtitle: qsTr("Version and project information"), symbol: "ⓘ" }
+        { name: "General", displayName: qsTr("General"), subtitle: qsTr("Language and accessibility"), symbol: "⚙" },
+        { name: "Account", displayName: qsTr("Account"), subtitle: qsTr("Matrix identity and sign-in"), symbol: "♙" },
+        { name: "Appearance", displayName: qsTr("Appearance"), subtitle: qsTr("Themes, colours and chat layout"), symbol: "◐" },
+        { name: "Notifications", displayName: qsTr("Notifications"), subtitle: qsTr("Messages, alerts and sounds"), symbol: "♢" },
+        { name: "Privacy & Security", displayName: qsTr("Privacy & Security"), subtitle: qsTr("Encryption and account security"), symbol: "◆" },
+        { name: "Chats & Rooms", displayName: qsTr("Chats & Rooms"), subtitle: qsTr("Messages and room behaviour"), symbol: "▤" },
+        { name: "Calls", displayName: qsTr("Calls"), subtitle: qsTr("Audio, video and screen sharing"), symbol: "🕽" },
+        { name: "Network Diagnostics", displayName: qsTr("Network Diagnostics"), subtitle: qsTr("Connection status and bearer information"), symbol: "⌁" },
+        { name: "Media & Storage", displayName: qsTr("Media & Storage"), subtitle: qsTr("Images, stickers, downloads and cache"), symbol: "▧" },
+        { name: "About Astro", displayName: qsTr("About Astro"), subtitle: qsTr("Version and project information"), symbol: "ⓘ" }
     ]
 
     property string pendingSearchSettingId: ""
@@ -197,6 +197,14 @@ Item {
         return ""
     }
 
+    function categoryTitle(name) {
+        for (var i = 0; i < categories.length; ++i) {
+            if (categories[i].name === name)
+                return categories[i].displayName
+        }
+        return name
+    }
+
     Component.onCompleted: {
         updateSettingsSearch()
         if (wideLayout)
@@ -283,7 +291,7 @@ Item {
                         font.family: root.themeHeadingFontFamily
                         text: root.selectedCategory === ""
                               || root.wideLayout
-                              ? "Settings" : root.selectedCategory
+                              ? qsTr("Settings") : root.categoryTitle(root.selectedCategory)
                         color: root.primaryText
                         font.pixelSize: units.gu(root.headingTextSize)
                         font.bold: true
@@ -423,7 +431,7 @@ Item {
 
                                             font.family: root.themeFont
                                             width: parent.width
-                                            text: modelData.name
+                                            text: modelData.displayName
                                             color: root.primaryText
                                             font.pixelSize: units.gu(root.bodyTextSize)
                                             font.bold:
