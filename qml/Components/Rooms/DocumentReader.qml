@@ -11,14 +11,20 @@ Item {
     id: reader
 
     property bool opened: false
+    property bool loading: false
+
+    property int pageCount: 0
+    property int currentPage: 0
+
+    property real renderedScale: 2.5
+
     property string documentName: ""
     property string pageImageUrl: ""
     property string documentUrl: ""
-    property bool loading: false
     property string errorMessage: ""
-    property int pageCount: 0
-    property int currentPage: 0
+
     property var themeManager
+
     function themeValue(key, fallback) {
         return reader.themeManager && reader.themeManager.values && reader.themeManager.values[key] !== undefined ? reader.themeManager.values[key] : fallback
     }
@@ -27,11 +33,6 @@ Item {
     signal previousRequested()
     signal nextRequested()
     signal renderRequested(int pageNumber, real scaleFactor)
-
-    // The first raster is preloaded at 2.5x, which makes the common double-tap
-    // zoom sharp without waiting for another Poppler render. Higher zoom levels
-    // can still request additional detail, subject to the backend's pixel cap.
-    property real renderedScale: 2.5
 
     // Keep PDF pages on the same gesture model as the full-screen image viewer:
     // pinch to zoom, double-tap to toggle 2.5x, and drag to pan while enlarged.
