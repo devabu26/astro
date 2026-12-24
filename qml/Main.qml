@@ -1332,6 +1332,7 @@ MainView {
             avatarUrl: chatPage.selectedRoomAvatarUrl
             roomKind: chatPage.selectedRoomKind
             childRooms: chatPage.roomChildrenForId(chatPage.selectedRoomId)
+            parentSpace: chatPage.roomParentForId(chatPage.selectedRoomId)
             backend: astroBackend
             themeManager: astroThemeManager
             onBackRequested: root.showingRoomInformation = false
