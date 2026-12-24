@@ -53,7 +53,7 @@ Column {
         pendingRoomId = ""
         loading = true
         var candidates = roomCandidates || []
-        if (!backend || candidates.length === 0) {
+        if (!backend || !userId || candidates.length === 0) {
             loading = false
             loaded = true
             return
