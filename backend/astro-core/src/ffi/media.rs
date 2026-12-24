@@ -75,7 +75,7 @@ pub unsafe extern "C" fn astro_matrix_thumbnail(
         }
 
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
 
@@ -160,7 +160,7 @@ pub unsafe extern "C" fn astro_matrix_media_thumbnail(
         }
 
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
 
@@ -238,7 +238,7 @@ pub unsafe extern "C" fn astro_matrix_image(
         }
 
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
 
@@ -313,7 +313,7 @@ pub unsafe extern "C" fn astro_matrix_video(
         }
 
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
 
