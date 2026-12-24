@@ -990,7 +990,7 @@ Rectangle {
         text: root.voiceRecording
               ? qsTr("Recording voice message · %1").arg(
                 Math.floor(root.voiceRecordingElapsedMs / 60000) + ":" +
-                ("0" + Math.floor((root.voiceRecordingElapsedMs % 60000) / 1000)).slice(-2)
+                ("0" + Math.floor((root.voiceRecordingElapsedMs % 60000) / 1000)).slice(-2))
               : root.statusText !== ""
                 ? root.statusText
                 : root.voiceRecordingFileUrl !== ""
