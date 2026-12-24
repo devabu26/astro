@@ -32,7 +32,7 @@ pub unsafe extern "C" fn astro_matrix_create_direct_chat(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -59,7 +59,7 @@ pub unsafe extern "C" fn astro_matrix_invite_user_to_room(
     }));
     match result {
         Ok(Ok(())) => 1,
-        Ok(Err(message)) => { set_error(error_out, &message); -1 }
+        Ok(Err(message)) => { set_matrix_error(error_out, &message); -1 }
         Err(_) => { set_error(error_out, "Unexpected Rust panic while inviting Matrix user"); -1 }
     }
 }
@@ -102,7 +102,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_message(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -214,7 +214,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_attachment(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -268,7 +268,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_voice_message(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -313,7 +313,7 @@ pub unsafe extern "C" fn astro_matrix_toggle_room_reaction(
             }
         }
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -358,7 +358,7 @@ pub unsafe extern "C" fn astro_matrix_send_room_reply(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -396,7 +396,7 @@ pub unsafe extern "C" fn astro_matrix_edit_room_message(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -432,7 +432,7 @@ pub unsafe extern "C" fn astro_matrix_redact_room_event(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
