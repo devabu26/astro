@@ -515,7 +515,7 @@ function roomDataForModel(room) {
     var kind = room.kind || "room"
     var preview = room.topic || (
         kind === "space" ? "Matrix Space" :
-        kind === "dm" ? qsTr("Direct message") :
+        kind === "dm" ? qsTranslate("ChatPage", "Direct message") :
         "Matrix room"
     )
 
@@ -526,8 +526,8 @@ function roomDataForModel(room) {
         preview = "Space · " + preview
     else if (kind === "dm")
         preview = memberCount > 2
-                ? qsTr("Group direct message · %1 people").arg(memberCount)
-                : qsTr("Direct message")
+                ? qsTranslate("ChatPage", "Group direct message · %1 people").arg(memberCount)
+                : qsTranslate("ChatPage", "Direct message")
 
     return {
         name: roomName,
@@ -1423,7 +1423,7 @@ function loadRooms(json, finished) {
                                 verticalCenterOffset: parent.actionsOnSecondLine ? -units.gu(2.5) : 0
                             }
 
-                            text: qsTr("CONVERSATIONS")
+                            text: qsTranslate("ChatPage", "CONVERSATIONS")
                             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                             font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             font.bold: true
@@ -1495,7 +1495,7 @@ function loadRooms(json, finished) {
                                 verticalCenter: parent.verticalCenter
                             }
 
-                            text: qsTr("Synchronising Matrix...")
+                            text: qsTranslate("ChatPage", "Synchronising Matrix...")
                             color: (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         }
@@ -1568,7 +1568,7 @@ function loadRooms(json, finished) {
 
                                         Text {
                                             anchors.fill: parent
-                                            text: qsTr("Search rooms, people or Spaces")
+                                            text: qsTranslate("ChatPage", "Search rooms, people or Spaces")
                                             color: root.christmasThemeActive ? "#E9C9A0" : (root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5")
                                             font.family: root.themeFontFamily
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
@@ -1643,22 +1643,22 @@ function loadRooms(json, finished) {
                                     Repeater {
                                         model: [
                                             {
-                                                label: qsTr("All"),
+                                                label: qsTranslate("ChatPage", "All"),
                                                 value: "all",
                                                 icon: "view-list-symbolic"
                                             },
                                             {
-                                                label: qsTr("Spaces"),
+                                                label: qsTranslate("ChatPage", "Spaces"),
                                                 value: "spaces",
                                                 icon: "view-grid-symbolic"
                                             },
                                             {
-                                                label: qsTr("Direct"),
+                                                label: qsTranslate("ChatPage", "Direct"),
                                                 value: "direct",
                                                 icon: "contact"
                                             },
                                             {
-                                                label: qsTr("Rooms"),
+                                                label: qsTranslate("ChatPage", "Rooms"),
                                                 value: "rooms",
                                                 icon: "tag"
                                             }
@@ -1936,7 +1936,7 @@ function loadRooms(json, finished) {
                                         font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
-                                        text: qsTr("Expand all Spaces")
+                                        text: qsTranslate("ChatPage", "Expand all Spaces")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -1964,7 +1964,7 @@ function loadRooms(json, finished) {
                                         font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
-                                        text: qsTr("Collapse all Spaces")
+                                        text: qsTranslate("ChatPage", "Collapse all Spaces")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -2142,7 +2142,7 @@ function loadRooms(json, finished) {
                                 }
 
                                 Text {
-                                    text: qsTr("Settings")
+                                    text: qsTranslate("ChatPage", "Settings")
                                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -2394,7 +2394,7 @@ function loadRooms(json, finished) {
                 spacing: units.gu(1.4)
 
                 Text {
-                    text: qsTr("Invite to ") + root.inviteRoomName
+                    text: qsTranslate("ChatPage", "Invite to ") + root.inviteRoomName
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.family: root.themeManager ? root.themeManager.values["text.heading_font_family"] : "Ubuntu"
                     font.pixelSize: units.gu(2.1)
@@ -2403,7 +2403,7 @@ function loadRooms(json, finished) {
                     wrapMode: Text.Wrap
                 }
                 Text {
-                    text: qsTr("Enter a Matrix username (for example, @alice:matrix.org).")
+                    text: qsTranslate("ChatPage", "Enter a Matrix username (for example, @alice:matrix.org).")
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"
                     font.pixelSize: units.gu(1.5)
                     width: parent.width
@@ -2433,12 +2433,12 @@ function loadRooms(json, finished) {
                     radius: units.gu(1)
                     color: root.themeManager ? root.themeManager.values["components.accent"] : "#477FA0"
                     opacity: root.inviteUserId.trim().length > 0 && !root.inviteInProgress ? 1 : 0.55
-                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? qsTr("Inviting…") : qsTr("Invite"); color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
+                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? qsTranslate("ChatPage", "Inviting…") : qsTranslate("ChatPage", "Invite"); color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
                     MouseArea {
                         anchors.fill: parent
                         enabled: root.inviteUserId.trim().length > 0 && !root.inviteInProgress
                         onClicked: {
-                            if (!root.backend) { root.inviteStatus = qsTr("Matrix is not available."); return }
+                            if (!root.backend) { root.inviteStatus = qsTranslate("ChatPage", "Matrix is not available."); return }
                             root.inviteInProgress = true
                             root.inviteStatus = ""
                             root.backend.inviteUserToRoom(root.inviteRoomId, root.inviteUserId.trim())
@@ -2450,15 +2450,15 @@ function loadRooms(json, finished) {
                     height: units.gu(4.5)
                     radius: units.gu(1)
                     color: root.themeManager ? root.themeManager.values["chat.menu_separator"] : "#344B5C"
-                    Text { anchors.centerIn: parent; text: qsTr("Copy invite link"); color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
+                    Text { anchors.centerIn: parent; text: qsTranslate("ChatPage", "Copy invite link"); color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
                             var link = "https://matrix.to/#/" + encodeURIComponent(root.inviteRoomId)
                             if (root.backend && root.backend.copyTextToClipboard(link))
-                                root.inviteStatus = qsTr("Room link copied. People may still need an invitation or permission to join.")
+                                root.inviteStatus = qsTranslate("ChatPage", "Room link copied. People may still need an invitation or permission to join.")
                             else
-                                root.inviteStatus = qsTr("Could not copy the room link.")
+                                root.inviteStatus = qsTranslate("ChatPage", "Could not copy the room link.")
                         }
                     }
                 }
@@ -2475,7 +2475,7 @@ function loadRooms(json, finished) {
                     height: units.gu(4)
                     radius: units.gu(1)
                     color: "transparent"
-                    Text { anchors.centerIn: parent; text: qsTr("Close"); color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
+                    Text { anchors.centerIn: parent; text: qsTranslate("ChatPage", "Close"); color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
                     MouseArea { anchors.fill: parent; onClicked: root.inviteDialogVisible = false }
                 }
             }
@@ -2488,7 +2488,7 @@ function loadRooms(json, finished) {
             if (roomId !== root.inviteRoomId)
                 return
             root.inviteInProgress = false
-            root.inviteStatus = error === "" ? qsTr("Invitation sent to %1").arg(userId) : error
+            root.inviteStatus = error === "" ? qsTranslate("ChatPage", "Invitation sent to %1").arg(userId) : error
             if (error === "" && root.backend)
                 root.backend.refreshMatrixRooms()
         }
