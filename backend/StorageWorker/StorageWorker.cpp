@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
 #include "PulseAudioScreenShareCapture.h"
 #endif
@@ -215,7 +216,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     );
     if (cacheResult < 0) {
         qWarning() << "ASTRO_STARTUP_CACHE: could not load room snapshot:"
-                   << (error ? QString::fromUtf8(error) : QStringLiteral("unknown error"));
+                   << (error ? rustErrorToQString(error) : QStringLiteral("unknown error"));
         // Do not delete the cache here. A failed decrypt can mean that the
         // user entered the wrong storage passphrase. Wait until the saved
         // Matrix session has independently validated the passphrase before
@@ -267,7 +268,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
 
     if (result < 0 || (result == 1 && !client)) {
         QString message = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not initialise Matrix session restoration");
         if (error)
             astro_string_free(error);
@@ -346,7 +347,7 @@ void StorageWorker::pollMatrixSessionRestore()
 
     if (result < 0) {
         QString message = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not restore Matrix session");
         if (error)
             astro_string_free(error);
@@ -651,7 +652,7 @@ void StorageWorker::deleteAllData(const QString &path)
                 );
 
                 if (error)
-                    logoutError = QString::fromUtf8(error);
+                    logoutError = rustErrorToQString(error);
             }
 
             if (error)
