@@ -151,7 +151,7 @@ Item {
                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                         width: parent.width
                         visible: model.roomId !== "" && model.eventId !== ""
-                        text: "Tap to open message  ·  Swipe to dismiss"
+                        text: qsTr("Tap to open message  ·  Swipe to dismiss")
                         color: root.themeManager ? root.themeManager.values["notification.secondary"] : "#A9BAC7"
                         font.pixelSize: units.gu(1.2)
                     }
