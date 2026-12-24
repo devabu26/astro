@@ -30,5 +30,6 @@ private:
     QString m_activeLanguage = QStringLiteral("system");
     QVariantList m_languageOptions;
     QTranslator m_translator;
+    QString m_activeCatalogue;
     bool m_translatorInstalled = false;
 };
