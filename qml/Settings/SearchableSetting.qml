@@ -47,10 +47,8 @@ Item {
 
     Rectangle {
         id: searchHighlight
-        // Outline only the setting's rendered control, not the full
-        // SearchableSetting wrapper. Wrappers can be stretched by their
-        // containing section or layout, while the content item remains sized
-        // to the individual setting.
+        // Outline only the rendered setting control, not the full wrapper.
+        // Wrappers can be stretched by their containing section or layout.
         anchors.fill: root.settingComponent ? visualLoader : content
         z: 2
         radius: units.gu(1)
