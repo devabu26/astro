@@ -315,7 +315,7 @@ Item {
                                 visible: root.avatarUrl.length > 0
                                 Text {
                                     anchors.centerIn: parent
-                                    text: "Remove"
+                                    text: qsTr("Remove")
                                     color: root.primaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.textScale)
@@ -358,7 +358,7 @@ Item {
                         Text {
                             anchors.fill: parent
                             verticalAlignment: Text.AlignVCenter
-                            text: "Enter a name"
+                            text: qsTr("Enter a name")
                             color: root.secondaryText
                             font: nameField.font
                             visible: nameField.text.length === 0 && !nameField.inputMethodComposing
@@ -368,7 +368,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Description (optional)"
+                    text: qsTr("Description (optional)")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -403,7 +403,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Parent Space (optional)"
+                    text: qsTr("Parent Space (optional)")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -494,7 +494,7 @@ Item {
                                         anchors.fill: parent
                                         anchors.leftMargin: units.gu(1)
                                         verticalAlignment: Text.AlignVCenter
-                                        text: "No parent Space"
+                                        text: qsTr("No parent Space")
                                         color: root.primaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(1.45 * root.textScale)
@@ -536,7 +536,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Who can join?"
+                    text: qsTr("Who can join?")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
