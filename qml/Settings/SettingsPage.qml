@@ -613,8 +613,8 @@ Item {
                                             width: parent.width
                                             text: root.generalPreferences
                                                 && root.generalPreferences.language !== ""
-                                                ? "Astro uses your selected language."
-                                                : "Astro follows the language configured on your device."
+                                                ? qsTr("Astro uses your selected language.")
+                                                : qsTr("Astro follows the language configured on your device.")
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(root.smallTextSize)
