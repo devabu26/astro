@@ -571,47 +571,40 @@ Item {
                                             }
                                         }
 
-                                        Flow {
+                                        OptionSelector {
+                                            id: languageSelector
                                             width: parent.width
-                                            spacing: units.gu(0.6)
+                                            model: [qsTr("System default")].concat(
+                                                root.translationManager
+                                                    ? root.translationManager.languageOptions.map(function(option) {
+                                                        return option.label
+                                                    })
+                                                    : []
+                                            )
+                                            selectedIndex: {
+                                                if (!root.generalPreferences
+                                                        || root.generalPreferences.language === "")
+                                                    return 0
 
-                                            Repeater {
-                                                model: root.translationManager
+                                                var options = root.translationManager
                                                     ? root.translationManager.languageOptions : []
+                                                for (var i = 0; i < options.length; ++i) {
+                                                    if (options[i].code === root.generalPreferences.language)
+                                                        return i + 1
+                                                }
+                                                return 0
+                                            }
+                                            onSelectedIndexChanged: {
+                                                if (!root.generalPreferences || selectedIndex < 0)
+                                                    return
 
-                                                delegate: Rectangle {
-                                                    property bool selected:
-                                                        root.generalPreferences
-                                                        && root.generalPreferences.language === modelData.code
-
-                                                    width: languageOptionText.implicitWidth + units.gu(2.5)
-                                                    height: units.gu(4)
-                                                    radius: units.gu(0.8)
-                                                    color: selected ? root.accentColor
-                                                        : (root.themeManager
-                                                           ? root.themeManager.values["background.surface_raised"]
-                                                           : "#263B4D")
-                                                    border.color: selected ? root.accentColor
-                                                        : (root.themeManager
-                                                           ? root.themeManager.values["components.border"]
-                                                           : "#30414E")
-
-                                                    Text {
-                                                        id: languageOptionText
-                                                        anchors.centerIn: parent
-                                                        text: modelData.label
-                                                        color: selected ? "#FFFFFF" : root.primaryText
-                                                        font.family: root.themeFont
-                                                        font.pixelSize: units.gu(root.smallTextSize)
-                                                    }
-
-                                                    MouseArea {
-                                                        anchors.fill: parent
-                                                        onClicked: {
-                                                            if (root.generalPreferences)
-                                                                root.generalPreferences.language = modelData.code
-                                                        }
-                                                    }
+                                                if (selectedIndex === 0) {
+                                                    root.generalPreferences.language = ""
+                                                } else {
+                                                    var options = root.translationManager
+                                                        ? root.translationManager.languageOptions : []
+                                                    if (selectedIndex <= options.length)
+                                                        root.generalPreferences.language = options[selectedIndex - 1].code
                                                 }
                                             }
                                         }
