@@ -1292,6 +1292,8 @@ MainView {
                      !root.showingRoomInformation
             z: root.showingCallPage ? 0 : 1
 
+            onExternalLinkRequested: externalLinkConfirmation.request(url)
+
             onRoomInformationRequested: {
                 if (!root.matrixRestoring && !root.showingSettings &&
                     !root.showingCallPage) {
@@ -1705,5 +1707,11 @@ MainView {
         onMismatchRequested: {
             astroBackend.mismatchVerification(userId, flowId)
         }
+    ExternalLinkConfirmation {
+        id: externalLinkConfirmation
+        themeManager: astroThemeManager
+        onConfirmed: Qt.openUrlExternally(url)
+    }
+
     }
 }
