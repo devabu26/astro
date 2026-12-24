@@ -41,6 +41,7 @@ Item {
     property var mediaPreferences
     property var notificationPreferences
     property var themeManager
+    property var translationManager
     property var categories: [
 
         { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
