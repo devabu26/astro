@@ -892,9 +892,6 @@ impl MatrixClientManager {
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
         let parsed_user_id = matrix_sdk::ruma::UserId::parse(user_id)
             .map_err(|error| format!("Invalid Matrix user ID: {error}"))?;
-        let room = client.get_room(&parsed_room_id)
-            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
-
         self.runtime.block_on(async move {
             // Query this user's m.room.member state event directly. The
             // /state/{type}/{stateKey} endpoint avoids fetching the room's
