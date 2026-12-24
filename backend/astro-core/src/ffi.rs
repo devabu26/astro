@@ -95,6 +95,9 @@ unsafe fn set_account_error(error_out: *mut *mut c_char, message: &str) {
 unsafe fn set_push_error(error_out: *mut *mut c_char, message: &str) {
     set_operation_error(error_out, "push.operation_failed", message);
 }
+unsafe fn set_session_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "session.operation_failed", message);
+}
 unsafe fn set_room_cache_error(error_out: *mut *mut c_char, message: &str) {
     set_operation_error(error_out, "room_cache.operation_failed", message);
 }
