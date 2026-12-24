@@ -37,7 +37,7 @@ Column {
 
         Text {
             width: parent.width
-            text: "AUDIO PROCESSING"
+            text: qsTr("AUDIO PROCESSING")
             color: root.themeManager ? root.themeManager.values["components.accent"] : "#A78BFA"
             font.family: root.themeFont
             font.pixelSize: units.gu(1.35)
@@ -46,7 +46,7 @@ Column {
 
         Text {
             width: parent.width
-            text: "Choose which audio enhancements Astro should use during calls. Each option can be controlled independently."
+            text: qsTr("Choose which audio enhancements Astro should use during calls. Each option can be controlled independently.")
             color: root.secondaryText
             font.family: root.themeFont
             font.pixelSize: units.gu(1.5)
@@ -57,26 +57,26 @@ Column {
             model: [
                 {
                     key: "echoCancellationEnabled",
-                    title: "Echo cancellation",
-                    description: "Reduces the sound of other participants coming back through your microphone.",
+                    title: qsTr("Echo cancellation"),
+                    description: qsTr("Reduces the sound of other participants coming back through your microphone."),
                     fallback: true
                 },
                 {
                     key: "noiseSuppressionEnabled",
-                    title: "Noise suppression",
-                    description: "Reduces background noise such as fans, traffic and room noise.",
+                    title: qsTr("Noise suppression"),
+                    description: qsTr("Reduces background noise such as fans, traffic and room noise."),
                     fallback: true
                 },
                 {
                     key: "highPassFilterEnabled",
-                    title: "High-pass filter",
-                    description: "Reduces low-frequency rumble, handling noise and microphone vibration.",
+                    title: qsTr("High-pass filter"),
+                    description: qsTr("Reduces low-frequency rumble, handling noise and microphone vibration."),
                     fallback: true
                 },
                 {
                     key: "automaticMicrophoneGainEnabled",
-                    title: "Automatic microphone gain",
-                    description: "Automatically adjusts microphone sensitivity as your speaking volume changes. Disable this to keep using the manual microphone volume control.",
+                    title: qsTr("Automatic microphone gain"),
+                    description: qsTr("Automatically adjusts microphone sensitivity as your speaking volume changes. Disable this to keep using the manual microphone volume control."),
                     fallback: false
                 }
             ]
@@ -159,7 +159,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: units.gu(1.5)
                 width: parent.width - units.gu(3)
-                text: "These preferences are saved on this device and applied to new calls. Changes during a call are applied immediately; the echo canceller may need a short moment to adapt after its settings change."
+                text: qsTr("These preferences are saved on this device and applied to new calls. Changes during a call are applied immediately; the echo canceller may need a short moment to adapt after its settings change.")
                 color: root.secondaryText
                 font.family: root.themeFont
                 font.pixelSize: units.gu(1.4)
