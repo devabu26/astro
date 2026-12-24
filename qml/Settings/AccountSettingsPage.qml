@@ -299,7 +299,7 @@ Item {
                     spacing: units.gu(0.7)
 
                     Label {
-                        text: "Matrix account"
+                        text: qsTr("Matrix account")
                         color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
                         fontSize: "small"
                     }
@@ -353,13 +353,13 @@ Item {
         }
 
         Label {
-            text: "PROFILE"
+            text: qsTr("PROFILE")
             color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
             fontSize: "small"
         }
 
         Label {
-            text: "Display name"
+            text: qsTr("Display name")
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
 
@@ -392,7 +392,7 @@ Item {
 
                 Text {
                     anchors.fill: parent
-                    text: "Your Matrix display name"
+                    text: qsTr("Your Matrix display name")
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     verticalAlignment: Text.AlignVCenter
@@ -417,19 +417,19 @@ Item {
         }
 
         Label {
-            text: "Profile picture"
+            text: qsTr("Profile picture")
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
 
         Label {
             width: parent.width
-            text: "Your display name and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Images up to 10 MiB are supported."
+            text: qsTr("Your display name and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Images up to 10 MiB are supported.")
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
         }
 
         Label {
-            text: "SESSION"
+            text: qsTr("SESSION")
             color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
             fontSize: "small"
         }
@@ -441,7 +441,7 @@ Item {
             settingId: "account.logout"
             Button {
             width: parent.width
-            text: "Log out of Matrix"
+            text: qsTr("Log out of Matrix")
             color: UbuntuColors.orange
 
             onClicked: {
@@ -453,7 +453,7 @@ Item {
         }
 
         Label {
-            text: "Logging out ends your current Matrix session."
+            text: qsTr("Logging out ends your current Matrix session.")
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
         }
