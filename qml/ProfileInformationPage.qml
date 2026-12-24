@@ -24,6 +24,8 @@ Item {
         ? themeManager.values["background.surface_raised"] : "#223342"
     readonly property color pageColor: themeManager
         ? themeManager.values["background.page"] : "#101820"
+    readonly property color cardBorder: themeManager
+        ? themeManager.values["components.border"] : "#30414E"
 
     Rectangle { anchors.fill: parent; color: root.pageColor }
 
@@ -94,10 +96,12 @@ Item {
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: units.gu(20)
+                    width: units.gu(16)
                     height: width
                     radius: width / 2
                     color: root.surface
+                    border.color: root.cardBorder
+                    border.width: units.gu(0.25)
                     clip: true
 
                     Text {
@@ -149,8 +153,10 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: matrixIdText.implicitHeight + units.gu(2.5)
-                        radius: units.gu(1)
+                        radius: units.gu(1.1)
                         color: root.surface
+                        border.color: root.cardBorder
+                        border.width: units.gu(0.1)
 
                         TextEdit {
                             id: matrixIdText
