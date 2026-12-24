@@ -1359,6 +1359,8 @@ MainView {
             userId: root.profileUserId
             userName: root.profileUserName
             avatarUrl: root.profileAvatarUrl
+            backend: astroBackend
+            roomCandidates: chatPage.sharedRoomCandidates()
             themeManager: astroThemeManager
             onBackRequested: {
                 root.showingProfileInformation = false
