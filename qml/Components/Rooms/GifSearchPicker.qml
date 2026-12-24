@@ -711,7 +711,7 @@ Rectangle {
         popularLoading = false
         loading = false
         if (ranked.length === 0)
-            errorText = "No trending GIFs are available right now. Try searching instead."
+            errorText = qsTr("No trending GIFs are available right now. Try searching instead.")
         console.log("[AstroGIF] Loaded", resultsModel.count,
                     "popular GIFs from", popularCandidates.length,
                     "unique candidates; Lemmy:",
@@ -1768,7 +1768,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = "Some results could not be loaded; showing the available GIFs."
+                errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -2339,7 +2339,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = "Some results could not be loaded; showing the available GIFs."
+                errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -2860,7 +2860,7 @@ Rectangle {
                             ? "All enabled GIF sources are unavailable right now. Please try again."
                             : "No GIFs found. Try different keywords."
                 } else if (failedSources.length > 0) {
-                    errorText = "Some results could not be loaded; showing the available GIFs."
+                    errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
                 }
             }
         }
@@ -3109,7 +3109,7 @@ Rectangle {
                         ? "All enabled GIF sources are unavailable right now. Please try again."
                         : "No GIFs found. Try different keywords."
             } else if (failedSources.length > 0) {
-                errorText = "Some results could not be loaded; showing the available GIFs."
+                errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
             }
         }
     }
@@ -3219,7 +3219,7 @@ Rectangle {
                             ? "All enabled GIF sources are unavailable right now. Please try again."
                             : "No GIFs found. Try different keywords."
                 } else if (failedSources.length > 0) {
-                    errorText = "Some results could not be loaded; showing the available GIFs."
+                    errorText = qsTr("Some results could not be loaded; showing the available GIFs.")
                 }
             }
         } else {
