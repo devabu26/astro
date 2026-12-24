@@ -26,6 +26,72 @@ QString translatedRustError(const QString &code, const QString &detail)
         ).arg(detail);
     }
 
+    if (code == QStringLiteral("storage.path_required")) {
+        return QCoreApplication::translate(
+            "RustErrors", "A storage location is required"
+        );
+    }
+
+    if (code == QStringLiteral("storage.passphrase_required")) {
+        return QCoreApplication::translate(
+            "RustErrors", "A storage passphrase is required"
+        );
+    }
+
+    if (code == QStringLiteral("storage.credentials_required")) {
+        return QCoreApplication::translate(
+            "RustErrors", "A storage location and passphrase are required"
+        );
+    }
+
+    if (code == QStringLiteral("storage.open_failed")) {
+        return detail.isEmpty()
+            ? QCoreApplication::translate("RustErrors", "Could not open encrypted storage")
+            : QCoreApplication::translate(
+                "RustErrors", "Could not open encrypted storage: %1"
+            ).arg(detail);
+    }
+
+    if (code == QStringLiteral("auth.login_fields_required")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Complete all login fields"
+        );
+    }
+
+    if (code == QStringLiteral("session.restore_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Could not restore the Matrix session: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("keys.export_credentials_required")) {
+        return QCoreApplication::translate(
+            "RustErrors", "An export file location and password are required"
+        );
+    }
+
+    if (code == QStringLiteral("keys.import_credentials_required")) {
+        return QCoreApplication::translate(
+            "RustErrors", "An import file location and password are required"
+        );
+    }
+
+    if (code == QStringLiteral("keys.export_failed")) {
+        return detail.isEmpty()
+            ? QCoreApplication::translate("RustErrors", "Could not export Matrix room keys")
+            : QCoreApplication::translate(
+                "RustErrors", "Could not export Matrix room keys: %1"
+            ).arg(detail);
+    }
+
+    if (code == QStringLiteral("keys.import_failed")) {
+        return detail.isEmpty()
+            ? QCoreApplication::translate("RustErrors", "Could not import Matrix room keys")
+            : QCoreApplication::translate(
+                "RustErrors", "Could not import Matrix room keys: %1"
+            ).arg(detail);
+    }
+
     if (!detail.isEmpty())
         return detail;
 
