@@ -65,6 +65,7 @@ Rust does not maintain a separate translation catalogue. It returns errors throu
 - `code` is a stable, language-independent identifier. Use lowercase, namespaced identifiers such as `matrix.room_not_found` or `storage.invalid_passphrase`; never use translated text as an identifier.
 - `detail` is optional technical context. Do not rely on it as the user-facing message.
 - Rust FFI code should use `set_error_with_code(error_out, code, detail)` for migrated operations. The existing `set_error()` wrapper emits `rust.legacy` and preserves the old message while operations are migrated.
+- Matrix FFI boundaries use `set_matrix_error()` to promote the established `No active Matrix session` and `Matrix room not found: ...` diagnostics to `matrix.session_missing` and `matrix.room_not_found`. Other diagnostics remain on the legacy path until they receive an explicit classification.
 - C++ StorageWorker code should pass FFI errors through `rustErrorToQString()`. Add the user-facing wording for each stable code to the mapping in `RustError.cpp` using `QCoreApplication::translate("RustErrors", "...")`.
 - Keep Matrix event types, identifiers, protocol values, debug logs, and raw SDK diagnostics out of the translation catalogue.
 
