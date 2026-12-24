@@ -55,6 +55,18 @@ unsafe fn set_error(error_out: *mut *mut c_char, message: &str) {
     set_error_with_code(error_out, "rust.legacy", Some(message));
 }
 
+/// Classify common Matrix domain errors at the FFI boundary. Unrecognised
+/// diagnostics remain legacy payloads until their owning operation is migrated.
+unsafe fn set_matrix_error(error_out: *mut *mut c_char, message: &str) {
+    if message == "No active Matrix session" {
+        set_error_with_code(error_out, "matrix.session_missing", None);
+    } else if let Some(room_id) = message.strip_prefix("Matrix room not found: ") {
+        set_error_with_code(error_out, "matrix.room_not_found", Some(room_id));
+    } else {
+        set_error(error_out, message);
+    }
+}
+
 mod storage;
 mod room_cache;
 mod session;
