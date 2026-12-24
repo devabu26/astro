@@ -44,16 +44,16 @@ Item {
     property var translationManager
     property var categories: [
 
-        { name: "General", subtitle: "Language and accessibility", symbol: "⚙" },
-        { name: "Account", subtitle: "Matrix identity and sign-in", symbol: "♙" },
-        { name: "Appearance", subtitle: "Themes, colours and chat layout", symbol: "◐" },
-        { name: "Notifications", subtitle: "Messages, alerts and sounds", symbol: "♢" },
-        { name: "Privacy & Security", subtitle: "Encryption and account security", symbol: "◆" },
-        { name: "Chats & Rooms", subtitle: "Messages and room behaviour", symbol: "▤" },
-        { name: "Calls", subtitle: "Audio, video and screen sharing", symbol: "🕽" },
-        { name: "Network Diagnostics", subtitle: "Connection status and bearer information", symbol: "⌁" },
-        { name: "Media & Storage", subtitle: "Images, stickers, downloads and cache", symbol: "▧" },
-        { name: "About Astro", subtitle: "Version and project information", symbol: "ⓘ" }
+        { name: "General", subtitle: qsTr("Language and accessibility"), symbol: "⚙" },
+        { name: "Account", subtitle: qsTr("Matrix identity and sign-in"), symbol: "♙" },
+        { name: "Appearance", subtitle: qsTr("Themes, colours and chat layout"), symbol: "◐" },
+        { name: "Notifications", subtitle: qsTr("Messages, alerts and sounds"), symbol: "♢" },
+        { name: "Privacy & Security", subtitle: qsTr("Encryption and account security"), symbol: "◆" },
+        { name: "Chats & Rooms", subtitle: qsTr("Messages and room behaviour"), symbol: "▤" },
+        { name: "Calls", subtitle: qsTr("Audio, video and screen sharing"), symbol: "🕽" },
+        { name: "Network Diagnostics", subtitle: qsTr("Connection status and bearer information"), symbol: "⌁" },
+        { name: "Media & Storage", subtitle: qsTr("Images, stickers, downloads and cache"), symbol: "▧" },
+        { name: "About Astro", subtitle: qsTr("Version and project information"), symbol: "ⓘ" }
     ]
 
     property string pendingSearchSettingId: ""
@@ -673,12 +673,12 @@ Item {
                                             spacing: units.gu(0.6)
                                             Repeater {
                                                 model: [
-                                                    { label: "System", value: "locale" },
+                                                    { label: qsTr("System"), value: "locale" },
                                                     { label: "DD/MM/YYYY", value: "dd/MM/yyyy" },
                                                     { label: "MM/DD/YYYY", value: "MM/dd/yyyy" },
                                                     { label: "YYYY-MM-DD", value: "yyyy-MM-dd" },
                                                     { label: "D MMM YYYY", value: "d MMM yyyy" },
-                                                    { label: "Custom", value: "custom" }
+                                                    { label: qsTr("Custom"), value: "custom" }
                                                 ]
                                                 delegate: Rectangle {
                                                     property bool selected: root.generalPreferences &&
