@@ -48,17 +48,17 @@ Item {
             return
         if (nameField.text.trim().length === 0) {
             statusIsError = true
-            statusMessage = "Enter a name for your " + (isRoom ? "room." : "Space.")
+            statusMessage = qsTr("Enter a name for your %1.").arg(isRoom ? qsTr("room") : qsTr("Space"))
             return
         }
         if (!backend) {
             statusIsError = true
-            statusMessage = "Matrix backend is unavailable."
+            statusMessage = qsTr("Matrix backend is unavailable.")
             return
         }
 
         statusIsError = false
-        statusMessage = isRoom ? "Creating room…" : "Creating Space…"
+        statusMessage = isRoom ? qsTr("Creating room…") : qsTr("Creating Space…")
         creating = true
         if (isRoom) {
             backend.createRoom(
@@ -146,7 +146,7 @@ Item {
                     root.statusIsError = false
                 } else {
                     root.statusIsError = true
-                    root.statusMessage = "The selected image could not be opened."
+                    root.statusMessage = qsTr("The selected image could not be opened.")
                 }
                 root.avatarTransfer.finalize()
                 root.avatarTransfer = null
@@ -203,7 +203,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.isRoom ? "Create Room" : "Create Space"
+                    text: root.isRoom ? qsTr("Create Room") : qsTr("Create Space")
                     color: root.primaryText
                     font.family: root.headingFont
                     font.pixelSize: units.gu(2.3 * root.textScale)
@@ -229,7 +229,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: root.isRoom ? "Start a conversation with your community." : "Build a place for your community."
+                    text: root.isRoom ? qsTr("Start a conversation with your community.") : qsTr("Build a place for your community.")
                     color: root.secondaryText
                     wrapMode: Text.WordWrap
                     font.family: root.themeFont
@@ -271,7 +271,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: root.isRoom ? "Room avatar" : "Space avatar"
+                            text: root.isRoom ? qsTr("Room avatar") : qsTr("Space avatar")
                             color: root.primaryText
                             font.family: root.themeFont
                             font.pixelSize: units.gu(1.8 * root.textScale)
@@ -279,7 +279,7 @@ Item {
                         }
                         Text {
                             width: parent.width
-                            text: root.isRoom ? "Optional. Choose an image to represent this room." : "Optional. Choose an image to represent this Space."
+                            text: root.isRoom ? qsTr("Optional. Choose an image to represent this room.") : qsTr("Optional. Choose an image to represent this Space.")
                             color: root.secondaryText
                             wrapMode: Text.WordWrap
                             font.family: root.themeFont
@@ -294,7 +294,7 @@ Item {
                                 color: root.accentColour
                                 Text {
                                     anchors.centerIn: parent
-                                    text: root.avatarUrl.length > 0 ? "Change image" : "Upload image"
+                                    text: root.avatarUrl.length > 0 ? qsTr("Change image") : qsTr("Upload image")
                                     color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.textScale)
@@ -331,7 +331,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: root.isRoom ? "Room name" : "Space name"
+                    text: root.isRoom ? qsTr("Room name") : qsTr("Space name")
                     color: root.primaryText
                     font.family: root.themeFont
                     font.pixelSize: units.gu(1.6 * root.textScale)
@@ -393,7 +393,7 @@ Item {
                         selectByMouse: true
                         Text {
                             anchors.fill: parent
-                            text: root.isRoom ? "What is this room about?" : "What is this Space about?"
+                            text: root.isRoom ? qsTr("What is this room about?") : qsTr("What is this Space about?")
                             color: root.secondaryText
                             font: descriptionField.font
                             visible: descriptionField.text.length === 0 && !descriptionField.inputMethodComposing
@@ -618,7 +618,7 @@ Item {
                     opacity: nameField.text.trim().length === 0 ? 0.65 : 1
                     Text {
                         anchors.centerIn: parent
-                        text: root.creating ? "Creating…" : (root.isRoom ? "Create Room" : "Create Space")
+                        text: root.creating ? "Creating…" : (root.isRoom ? qsTr("Create Room") : qsTr("Create Space"))
                         color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
@@ -651,7 +651,7 @@ Item {
         z: 2000
         visible: root.avatarPickerVisible
         showTitle: true
-        headerText: root.isRoom ? "Choose Room avatar" : "Choose Space avatar"
+        headerText: root.isRoom ? qsTr("Choose Room avatar") : qsTr("Choose Space avatar")
         contentType: ContentType.Pictures
         handler: ContentHandler.Source
         onPeerSelected: {
