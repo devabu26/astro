@@ -63,7 +63,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("Profile")
+                    text: qsTranslate("ProfileInformationPage", "Profile")
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2.5 * root.textScale)
@@ -139,7 +139,7 @@ Item {
                     spacing: units.gu(0.75)
 
                     Text {
-                        text: qsTr("MATRIX ID")
+                        text: qsTranslate("ProfileInformationPage", "MATRIX ID")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.35 * root.textScale)
@@ -171,7 +171,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: qsTr("Your unique Matrix account identifier. Long-press or select the text to copy it.")
+                        text: qsTranslate("ProfileInformationPage", "Your unique Matrix account identifier. Long-press or select the text to copy it.")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.35 * root.textScale)
