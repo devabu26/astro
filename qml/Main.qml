@@ -13,12 +13,6 @@ MainView {
     objectName: "mainView"
     applicationName: "astro.madabu"
 
-    // Use the usable desktop geometry so the Lomiri system panel
-    // (including the notification/status area) is not counted as app space.
-    // Keep the full width because the system panel only reduces vertical space.
-    width: Screen.width
-    height: Screen.desktopAvailableHeight > 0
-        ? Screen.desktopAvailableHeight : Screen.height
 
     // =========================================================
     // Application properties
