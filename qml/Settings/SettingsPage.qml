@@ -497,8 +497,7 @@ Item {
                         Text {
 
                             font.family: root.themeFont
-                            text: root.categoryTitle(root.selectedCategory)
-                            color: root.primaryText
+                            text: root.categoryTitle(root.selectedCategory)                            color: root.primaryText
                             font.pixelSize: units.gu(root.headingTextSize)
                             font.bold: true
                             visible: root.selectedCategory !== ""
@@ -518,315 +517,19 @@ Item {
                         }
 
                         // GENERAL
-                        Column {
+                        Loader {
                             width: parent.width
-                            spacing: units.gu(1)
-                            visible: root.selectedCategory === "General"
-                            height: visible ? implicitHeight : 0
+                            height: active ? Math.max(units.gu(10), detailViewport.height - units.gu(9)) : 0
+                            active: root.selectedCategory === "General"
+                            source: Qt.resolvedUrl("GeneralSettingsPage.qml")
 
-                            SearchableSetting {
-                                width: parent.width
-                                searchManager: settingsSearchManager
-                                registerDefinition: false
-                                settingId: "general.language"
-
-                                Rectangle {
-                                    width: parent.width
-                                    height: languageColumn.implicitHeight + units.gu(3)
-                                    radius: units.gu(root.themeManager
-                                        ? root.themeManager.values["components.corner_radius"] : 1.5)
-                                    color: root.themeManager
-                                        ? root.themeManager.values["background.surface"] : "#1B2935"
-                                    border.color: root.themeManager
-                                        ? root.themeManager.values["components.border"] : "#30414E"
-                                    border.width: units.gu(0.1)
-
-                                    Column {
-                                        id: languageColumn
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        anchors.margins: units.gu(1.5)
-                                        spacing: units.gu(1)
-
-                                        Column {
-                                            width: parent.width
-                                            spacing: units.gu(0.3)
-
-                                            Text {
-                                                text: qsTr("Language")
-                                                color: root.primaryText
-                                                font.family: root.themeFont
-                                                font.pixelSize: units.gu(root.bodyTextSize)
-                                                font.bold: true
-                                            }
-
-                                            Text {
-                                                width: parent.width
-                                                text: qsTr("Choose the language used by Astro, or follow your device language.")
-                                                color: root.secondaryText
-                                                font.family: root.themeFont
-                                                font.pixelSize: units.gu(root.smallTextSize)
-                                                wrapMode: Text.WordWrap
-                                            }
-                                        }
-
-                                        OptionSelector {
-                                            id: languageSelector
-                                            width: parent.width
-                                            model: [qsTr("System default")].concat(
-                                                root.translationManager
-                                                    ? root.translationManager.languageOptions.map(function(option) {
-                                                        return option.label
-                                                    })
-                                                    : []
-                                            )
-                                            selectedIndex: {
-                                                if (!root.generalPreferences
-                                                        || root.generalPreferences.language === "")
-                                                    return 0
-
-                                                var options = root.translationManager
-                                                    ? root.translationManager.languageOptions : []
-                                                for (var i = 0; i < options.length; ++i) {
-                                                    if (options[i].code === root.generalPreferences.language)
-                                                        return i + 1
-                                                }
-                                                return 0
-                                            }
-                                            onSelectedIndexChanged: {
-                                                if (!root.generalPreferences || selectedIndex < 0)
-                                                    return
-
-                                                if (selectedIndex === 0) {
-                                                    root.generalPreferences.language = ""
-                                                } else {
-                                                    var options = root.translationManager
-                                                        ? root.translationManager.languageOptions : []
-                                                    if (selectedIndex <= options.length)
-                                                        root.generalPreferences.language = options[selectedIndex - 1].code
-                                                }
-                                            }
-                                        }
-
-                                        Text {
-                                            width: parent.width
-                                            text: root.generalPreferences
-                                                && root.generalPreferences.language !== ""
-                                                ? qsTr("Astro uses your selected language.")
-                                                : qsTr("Astro follows the language configured on your device.")
-                                            color: root.secondaryText
-                                            font.family: root.themeFont
-                                            font.pixelSize: units.gu(root.smallTextSize)
-                                            wrapMode: Text.WordWrap
-                                        }
-                                    }
-                                }
-                            }
-
-                            SearchableSetting {
-                                width: parent.width
-                                searchManager: settingsSearchManager
-                                registerDefinition: false
-                                settingId: "general.dateFormat"
-
-                                Rectangle {
-                                    width: parent.width
-                                    height: dateFormatColumn.implicitHeight + units.gu(3)
-                                    radius: units.gu(root.themeManager
-                                        ? root.themeManager.values["components.corner_radius"] : 1.5)
-                                    color: root.themeManager
-                                        ? root.themeManager.values["background.surface"] : "#1B2935"
-                                    border.color: root.themeManager
-                                        ? root.themeManager.values["components.border"] : "#30414E"
-                                    border.width: units.gu(0.1)
-
-                                    Column {
-                                        id: dateFormatColumn
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        anchors.margins: units.gu(1.5)
-                                        spacing: units.gu(1)
-
-                                        Column {
-                                            width: parent.width
-                                            spacing: units.gu(0.3)
-                                            Text {
-                                                text: qsTr("Date format")
-                                                color: root.primaryText
-                                                font.family: root.themeFont
-                                                font.pixelSize: units.gu(root.bodyTextSize)
-                                                font.bold: true
-                                            }
-                                            Text {
-                                                text: qsTr("Choose how dates appear in conversation timelines.")
-                                                color: root.secondaryText
-                                                font.family: root.themeFont
-                                                font.pixelSize: units.gu(root.smallTextSize)
-                                                wrapMode: Text.WordWrap
-                                                width: parent.width
-                                            }
-                                        }
-
-                                        Flow {
-                                            width: parent.width
-                                            spacing: units.gu(0.6)
-                                            Repeater {
-                                                model: [
-                                                    { label: qsTr("System"), value: "locale" },
-                                                    { label: "DD/MM/YYYY", value: "dd/MM/yyyy" },
-                                                    { label: "MM/DD/YYYY", value: "MM/dd/yyyy" },
-                                                    { label: "YYYY-MM-DD", value: "yyyy-MM-dd" },
-                                                    { label: "D MMM YYYY", value: "d MMM yyyy" },
-                                                    { label: qsTr("Custom"), value: "custom" }
-                                                ]
-                                                delegate: Rectangle {
-                                                    property bool selected: root.generalPreferences &&
-                                                        root.generalPreferences.dateFormat === modelData.value
-                                                    width: dateFormatOptionText.implicitWidth + units.gu(2)
-                                                    height: units.gu(4)
-                                                    radius: units.gu(0.8)
-                                                    color: selected ? root.accentColor :
-                                                        (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263B4D")
-                                                    border.color: selected ? root.accentColor :
-                                                        (root.themeManager ? root.themeManager.values["components.border"] : "#30414E")
-                                                    Text {
-                                                        id: dateFormatOptionText
-                                                        anchors.centerIn: parent
-                                                        text: modelData.label
-                                                        color: selected ? "#FFFFFF" : root.primaryText
-                                                        font.family: root.themeFont
-                                                        font.pixelSize: units.gu(root.smallTextSize)
-                                                    }
-                                                    MouseArea {
-                                                        anchors.fill: parent
-                                                        onClicked: if (root.generalPreferences)
-                                                            root.generalPreferences.dateFormat = modelData.value
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        ThemedTextField {
-                                            width: parent.width
-                                            visible: root.generalPreferences &&
-                                                root.generalPreferences.dateFormat === "custom"
-                                            themeManager: root.themeManager
-                                            placeholderText: qsTr("Custom format, e.g. d MMM yyyy")
-                                            text: root.generalPreferences
-                                                ? root.generalPreferences.customDateFormat : "d MMM yyyy"
-                                            onTextChanged: if (root.generalPreferences)
-                                                root.generalPreferences.customDateFormat = text
-                                        }
-
-                                        Text {
-                                            width: parent.width
-                                            visible: root.generalPreferences &&
-                                                root.generalPreferences.dateFormat === "custom"
-                                            text: qsTr("Preview: ") + Qt.formatDate(new Date(2026, 11, 22),
-                                                root.generalPreferences
-                                                    ? (root.generalPreferences.customDateFormat || "d MMM yyyy")
-                                                    : "d MMM yyyy")
-                                            color: root.secondaryText
-                                            font.family: root.themeFont
-                                            font.pixelSize: units.gu(root.smallTextSize)
-                                        }
-                                    }
-                                }
-                            }
-
-                            SearchableSetting {
-                                width: parent.width
-                                searchManager: settingsSearchManager
-                                registerDefinition: false
-                                settingId: "general.clockFormat"
-
-                                Rectangle {
-                                    width: parent.width
-                                    height: clockFormatColumn.implicitHeight + units.gu(3)
-                                    radius: units.gu(root.themeManager
-                                        ? root.themeManager.values["components.corner_radius"] : 1.5)
-                                    color: root.themeManager
-                                        ? root.themeManager.values["background.surface"] : "#1B2935"
-                                    border.color: root.themeManager
-                                        ? root.themeManager.values["components.border"] : "#30414E"
-                                    border.width: units.gu(0.1)
-
-                                    Column {
-                                        id: clockFormatColumn
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.top: parent.top
-                                        anchors.margins: units.gu(1.5)
-                                        spacing: units.gu(1)
-
-                                        Column {
-                                            width: parent.width
-                                            spacing: units.gu(0.3)
-                                            Text {
-                                                text: qsTr("Clock format")
-                                                color: root.primaryText
-                                                font.family: root.themeFont
-                                                font.pixelSize: units.gu(root.bodyTextSize)
-                                                font.bold: true
-                                            }
-                                            Text {
-                                                text: qsTr("Choose between a 12-hour or 24-hour clock.")
-                                                color: root.secondaryText
-                                                font.family: root.themeFont
-                                                font.pixelSize: units.gu(root.smallTextSize)
-                                                wrapMode: Text.WordWrap
-                                                width: parent.width
-                                            }
-                                        }
-
-                                        Flow {
-                                            width: parent.width
-                                            spacing: units.gu(0.6)
-                                            Repeater {
-                                                model: [
-                                                    { label: qsTr("12-hour (AM/PM)"), value: "12h" },
-                                                    { label: qsTr("24-hour"), value: "24h" }
-                                                ]
-                                                delegate: Rectangle {
-                                                    property bool selected: root.generalPreferences &&
-                                                        root.generalPreferences.timeFormat === modelData.value
-                                                    width: clockFormatOptionText.implicitWidth + units.gu(2)
-                                                    height: units.gu(4)
-                                                    radius: units.gu(0.8)
-                                                    color: selected ? root.accentColor :
-                                                        (root.themeManager ? root.themeManager.values["background.surface_raised"] : "#263B4D")
-                                                    border.color: selected ? root.accentColor :
-                                                        (root.themeManager ? root.themeManager.values["components.border"] : "#30414E")
-                                                    Text {
-                                                        id: clockFormatOptionText
-                                                        anchors.centerIn: parent
-                                                        text: modelData.label
-                                                        color: selected ? "#FFFFFF" : root.primaryText
-                                                        font.family: root.themeFont
-                                                        font.pixelSize: units.gu(root.smallTextSize)
-                                                    }
-                                                    MouseArea {
-                                                        anchors.fill: parent
-                                                        onClicked: if (root.generalPreferences)
-                                                            root.generalPreferences.timeFormat = modelData.value
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Text {
-                                            text: qsTr("Preview: ") + (root.generalPreferences &&
-                                                root.generalPreferences.timeFormat === "12h"
-                                                ? Qt.formatTime(new Date(2026, 11, 22, 13, 5), "h:mm AP")
-                                                : Qt.formatTime(new Date(2026, 11, 22, 13, 5), "HH:mm"))
-                                            color: root.secondaryText
-                                            font.family: root.themeFont
-                                            font.pixelSize: units.gu(root.smallTextSize)
-                                        }
-                                    }
-                                }
+                            onLoaded: {
+                                if (!item)
+                                    return
+                                item.generalPreferences = root.generalPreferences
+                                item.themeManager = root.themeManager
+                                item.translationManager = root.translationManager
+                                item.searchManager = settingsSearchManager
                             }
                         }
 
@@ -997,7 +700,6 @@ Item {
                                     }
                                     }
                                 }
-
                                 SearchableSetting {
                                     width: parent.width
                                     searchManager: settingsSearchManager
@@ -1497,8 +1199,7 @@ Component {
                             category: "Appearance"
                             pageKey: "Appearance"
                             sectionId: "Side decorations"
-                        }
-            SearchableSetting {
+                        }            SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.patternDensity"
                             title: qsTr("Pattern density")
