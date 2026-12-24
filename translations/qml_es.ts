@@ -1158,8 +1158,7 @@
     <message>
         <location line="+5"/>
         <source>Rooms</source>
-        <translatorcomment>Habitaciones</translatorcomment>
-        <translation>Rooms</translation>
+        <translation>Habitaciones</translation>
     </message>
     <message>
         <location line="+278"/>
