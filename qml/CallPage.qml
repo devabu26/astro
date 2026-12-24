@@ -751,10 +751,10 @@ Item {
 
     function statusText() {
         if (pendingOperation === "join")
-            return "Joining call..."
+            return qsTr("Joining call...")
 
         if (pendingOperation === "start")
-            return "Connecting audio..."
+            return qsTr("Connecting audio...")
 
         if (pendingOperation === "mute")
             return pendingMuted
@@ -762,45 +762,45 @@ Item {
                     : "Unmuting microphone..."
 
         if (pendingOperation === "startVideo")
-            return "Starting camera..."
+            return qsTr("Starting camera...")
 
         if (pendingOperation === "startScreenShare")
-            return "Starting screen share..."
+            return qsTr("Starting screen share...")
 
         if (pendingOperation === "stopScreenShare")
-            return "Stopping screen share..."
+            return qsTr("Stopping screen share...")
 
         if (pendingOperation === "stopScreenShareForHangup")
-            return "Stopping screen share before leaving..."
+            return qsTr("Stopping screen share before leaving...")
 
         if (pendingOperation === "stopVideo")
-            return "Stopping camera..."
+            return qsTr("Stopping camera...")
 
         if (pendingOperation === "switchCamera")
-            return "Switching camera..."
+            return qsTr("Switching camera...")
 
         if (pendingOperation === "stopVideoForHangup")
-            return "Stopping camera before leaving..."
+            return qsTr("Stopping camera before leaving...")
 
         if (pendingOperation === "stop")
-            return "Disconnecting audio..."
+            return qsTr("Disconnecting audio...")
 
         if (pendingOperation === "leave")
-            return "Leaving call..."
+            return qsTr("Leaving call...")
 
         if (audioState.reconnecting === true)
-            return "Reconnecting..."
+            return qsTr("Reconnecting...")
 
         if (audioState.active === true)
-            return "Connected"
+            return qsTr("Connected")
 
         if (audioStarted)
-            return "Connecting..."
+            return qsTr("Connecting...")
 
         if (membershipJoined)
-            return "Call presence joined"
+            return qsTr("Call presence joined")
 
-        return "Not connected"
+        return qsTr("Not connected")
     }
 
     function participantInitial(name) {
@@ -1788,7 +1788,7 @@ Item {
                             anchors.centerIn: parent
                             spacing: 0
                             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "▦"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.8 * root.themeTextScale) }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Display"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Display"); color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -2853,7 +2853,7 @@ Item {
             anchors.fill: parent
             anchors.margins: units.gu(1)
             spacing: units.gu(0.7)
-            Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
+            Text { width: parent.width; text: qsTr("Display mode"); color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
             Repeater {
                 model: [
                     { value: "grid", label: "Grid view", detail: "Show all participants" },
