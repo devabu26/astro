@@ -148,6 +148,12 @@ QString translatedRustError(const QString &code, const QString &detail)
         );
     }
 
+    if (code == QStringLiteral("session.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Could not complete the session operation"
+        );
+    }
+
     if (code == QStringLiteral("room_cache.operation_failed")) {
         return QCoreApplication::translate(
             "RustErrors", "Could not complete the room cache operation"
