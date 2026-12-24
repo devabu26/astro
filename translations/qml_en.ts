@@ -3023,7 +3023,7 @@ Lomiri connectivity: </source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+91"/>
         <source>GIF download cancelled because the room changed</source>
         <translation type="unfinished"></translation>
     </message>
@@ -3583,7 +3583,7 @@ This action cannot be undone.</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location line="+91"/>
+        <location line="+69"/>
         <source>Astro uses your selected language.</source>
         <translation type="unfinished"></translation>
     </message>
