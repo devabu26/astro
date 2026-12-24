@@ -187,6 +187,14 @@ Item {
                             cache: true
                             visible: status === Image.Ready
                         }
+                        MouseArea {
+                            anchors.fill: parent
+                            z: 2
+                            onClicked: {
+                                if (root.parentSpace && root.parentSpace.roomId)
+                                    root.childRoomInformationRequested(root.parentSpace.roomId)
+                            }
+                        }
                     }
 
                     Column {
