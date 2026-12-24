@@ -16,6 +16,7 @@ Item {
     property var themeManager
     signal backRequested()
     signal conversationRoomRequested(string roomId)
+    signal sharedRoomInformationRequested(string roomId)
 
     readonly property string fontFamily: themeManager
         ? themeManager.values["text.font_family"] : "Ubuntu"
@@ -293,6 +294,7 @@ Item {
                         backend: root.backend
                         roomCandidates: root.roomCandidates
                         themeManager: root.themeManager
+                        onRoomInformationRequested: root.sharedRoomInformationRequested(roomId)
                     }
                 }
             }
