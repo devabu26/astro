@@ -20,15 +20,28 @@ def catalogue_progress(path):
 
     total = len(active)
     translated = 0
-    for translation in active:
-        if translation.get("type") == "unfinished":
+    for message in root.findall(".//message"):
+        translation = message.find("translation")
+        if translation is None:
             continue
+        if translation.get("type") in ("obsolete", "vanished", "unfinished"):
+            continue
+
+        source = message.findtext("source", default="").strip()
         variants = translation.findall("numerusform")
         if variants:
-            complete = all("".join(v.itertext()).strip() for v in variants)
+            variant_texts = ["".join(v.itertext()).strip() for v in variants]
+            # A plural translation is complete only when every required form
+            # is present, and counts as translated only when at least one
+            # form differs from the source text.
+            complete = all(variant_texts)
+            changed = any(value != source for value in variant_texts if value)
         else:
-            complete = "".join(translation.itertext()).strip()
-        if complete:
+            value = "".join(translation.itertext()).strip()
+            complete = bool(value)
+            changed = bool(value) and value != source
+
+        if complete and changed:
             translated += 1
 
     percent = int((translated * 100 + total / 2) / total) if total else 0
