@@ -928,6 +928,7 @@ pub struct MatrixClientManager {
     restore_task: Option<tokio::task::JoinHandle<Result<(), String>>>,
     session_path: PathBuf,
     sync_task: Option<SyncTask>,
+    initial_sync_complete: Arc<AtomicBool>,
     rtc_sticky_task: Option<RtcStickyTask>,
     active_timeline_room: Arc<Mutex<Option<String>>>,
     pending_timeline_recovery: Arc<Mutex<Vec<String>>>,
