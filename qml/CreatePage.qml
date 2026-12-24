@@ -51,17 +51,17 @@ Item {
 
         if (!userId.startsWith("@") || userId.indexOf(":") < 2) {
             statusIsError = true
-            statusMessage = "Enter a full Matrix username, e.g. @alice:example.org"
+            statusMessage = qsTr("Enter a full Matrix username, e.g. @alice:example.org")
             return
         }
 
         if (!root.backend) {
             statusIsError = true
-            statusMessage = "Matrix backend is unavailable"
+            statusMessage = qsTr("Matrix backend is unavailable")
             return
         }
 
-        statusMessage = "Creating chat…"
+        statusMessage = qsTr("Creating chat…")
         statusIsError = false
         creating = true
         root.backend.createDirectChat(userId, encrypted)
@@ -287,7 +287,7 @@ Item {
 
                     Text {
                         anchors.centerIn: parent
-                        text: root.creating ? "Creating…" : "Create chat"
+                        text: root.creating ? qsTr("Creating…") : qsTr("Create chat")
                         color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                         font.family: root.themeFont
                         font.pixelSize: units.gu(1.8 * root.textScale)
