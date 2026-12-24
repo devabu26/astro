@@ -15,7 +15,7 @@ Item {
     property real spinnerSize: units.gu(3)
 
     // String state
-    property string label: "Loading…"
+    property string label: qsTr("Loading…")
 
     // Object references
     property var themeManager
