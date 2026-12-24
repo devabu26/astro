@@ -1,5 +1,6 @@
 import QtQuick 2.15
 import Lomiri.Components 1.3
+import "Components"
 
 Item {
     id: root
@@ -12,6 +13,8 @@ Item {
     property string roomId: ""
     property string roomKind: "room"
     property string membersError: ""
+    property bool membersSearchVisible: false
+    property string membersSearchQuery: ""
 
     property var childRooms: []
     property var parentSpace: null
@@ -31,6 +34,10 @@ Item {
         id: membersListModel
     }
 
+    ListModel {
+        id: filteredMembersModel
+    }
+
     onRoomIdChanged: {
         showingMembers = false
         showingChildren = false
@@ -44,8 +51,30 @@ Item {
     readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
     readonly property color cardBorder: themeManager ? themeManager.values["components.border"] : "#30414E"
 
+    function memberMatchesSearch(member, query) {
+        var needle = (query || "").trim().toLocaleLowerCase()
+        if (needle.length === 0)
+            return true
+        var name = String(member.display_name || "").toLocaleLowerCase()
+        var userId = String(member.user_id || "").toLocaleLowerCase()
+        return name.indexOf(needle) !== -1 || userId.indexOf(needle) !== -1
+    }
+
+    function rebuildFilteredMembers() {
+        filteredMembersModel.clear()
+        var needle = membersSearchQuery.trim().toLocaleLowerCase()
+        for (var i = 0; i < membersListModel.count; ++i) {
+            var member = membersListModel.get(i)
+            if (memberMatchesSearch(member, needle))
+                filteredMembersModel.append(member)
+        }
+    }
+
     function openMembers() {
         showingMembers = true
+        membersSearchVisible = false
+        membersSearchQuery = ""
+        filteredMembersModel.clear()
         membersLoadGeneration += 1
         membersListModel.clear()
         membersQueue = []
@@ -65,13 +94,16 @@ Item {
     function appendLoadedMember(member, avatarDataUrl) {
         if (!showingMembers || !member)
             return
-        membersListModel.append({
+        var completedMember = {
             user_id: member.user_id || "",
             display_name: member.display_name || member.user_id || "",
             avatar_url: member.avatar_url || "",
             avatar_data_url: avatarDataUrl || "",
             is_service_member: member.is_service_member === true
-        })
+        }
+        membersListModel.append(completedMember)
+        if (memberMatchesSearch(completedMember, membersSearchQuery))
+            filteredMembersModel.append(completedMember)
     }
 
     function loadNextMember() {
@@ -128,6 +160,7 @@ Item {
                 root.membersQueue = result.members || []
                 root.nextMemberIndex = 0
                 membersListModel.clear()
+                filteredMembersModel.clear()
                 Qt.callLater(root.loadNextMember)
             } catch (e) {
                 root.membersLoading = false
@@ -525,6 +558,62 @@ Item {
                 visible: root.showingMembers
                 spacing: units.gu(1)
 
+                Row {
+                    width: parent.width - units.gu(4)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    height: units.gu(5.5)
+                    spacing: units.gu(1)
+
+                    Rectangle {
+                        width: units.gu(5.5)
+                        height: parent.height
+                        radius: units.gu(0.8)
+                        color: root.surface
+                        border.color: root.cardBorder
+                        Text {
+                            anchors.centerIn: parent
+                            text: "⌕"
+                            color: root.primaryText
+                            font.pixelSize: units.gu(3)
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: {
+                                root.membersSearchVisible = !root.membersSearchVisible
+                                if (root.membersSearchVisible)
+                                    membersSearchField.forceActiveFocus()
+                                else
+                                    root.membersSearchQuery = ""
+                            }
+                        }
+                    }
+
+                    ThemedTextField {
+                        id: membersSearchField
+                        width: parent.width - units.gu(6.5)
+                        height: parent.height
+                        themeManager: root.themeManager
+                        visible: root.membersSearchVisible
+                        placeholderText: qsTranslate("RoomInformationPage", "Search members…")
+                        text: root.membersSearchQuery
+                        onTextChanged: {
+                            root.membersSearchQuery = text
+                            root.rebuildFilteredMembers()
+                        }
+                    }
+                }
+
+                Text {
+                    visible: root.membersSearchVisible && root.membersSearchQuery.trim().length > 0 && membersListModel.count > 0 && filteredMembersModel.count === 0
+                    width: parent.width
+                    topPadding: units.gu(2)
+                    horizontalAlignment: Text.AlignHCenter
+                    text: qsTranslate("RoomInformationPage", "No members match your search")
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.8 * root.textScale)
+                }
+
                 Text {
                     visible: root.membersLoading
                     width: parent.width
@@ -564,7 +653,7 @@ Item {
                     width: parent.width
                     height: Math.max(0, parent.height - units.gu(6))
                     clip: true
-                    model: membersListModel
+                    model: filteredMembersModel
                     spacing: units.gu(0.5)
                     delegate: Rectangle {
                         width: membersList.width
