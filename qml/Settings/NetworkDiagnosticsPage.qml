@@ -47,7 +47,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "NETWORK STATUS"
+            text: qsTr("NETWORK STATUS")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -106,7 +106,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "WI-FI"
+            text: qsTr("WI-FI")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -128,7 +128,7 @@ Flickable {
                 anchors.margins: units.gu(1.5)
                 spacing: units.gu(0.8)
                 Text {
-                    text: "Wi-Fi radio"
+                    text: qsTr("Wi-Fi radio")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -143,7 +143,7 @@ Flickable {
                     font.bold: true
                 }
                 Text {
-                    text: "Active Wi-Fi bearer: " +
+                    text: qsTr("Active Wi-Fi bearer: ") +
                           (!root.diagnostics ? "Unavailable"
                            : (root.diagnostics.wifiActive ? "Detected" : "Not detected"))
                     color: root.secondaryText
@@ -155,7 +155,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "MOBILE DATA"
+            text: qsTr("MOBILE DATA")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -177,7 +177,7 @@ Flickable {
                 anchors.margins: units.gu(1.5)
                 spacing: units.gu(0.8)
                 Text {
-                    text: "Cellular modem"
+                    text: qsTr("Cellular modem")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -192,7 +192,7 @@ Flickable {
                     font.bold: true
                 }
                 Text {
-                    text: "Active mobile-data bearer: " +
+                    text: qsTr("Active mobile-data bearer: ") +
                           (!root.diagnostics ? "Unavailable"
                            : (root.diagnostics.cellularActive ? "Detected" : "Not detected"))
                     color: root.secondaryText
@@ -201,7 +201,7 @@ Flickable {
                 }
                 Text {
                     visible: root.diagnostics && root.diagnostics.flightModeKnown
-                    text: "Flight mode: " +
+                    text: qsTr("Flight mode: ") +
                           (root.diagnostics && root.diagnostics.flightMode ? "On" : "Off")
                     color: root.secondaryText
                     font.family: root.fontFamily
@@ -212,7 +212,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "CONNECTION DETAILS"
+            text: qsTr("CONNECTION DETAILS")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -237,7 +237,7 @@ Flickable {
                     width: parent.width
                     spacing: units.gu(0.3)
                     Text {
-                        text: "Connection type"
+                        text: qsTr("Connection type")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.smallSize)
@@ -261,7 +261,7 @@ Flickable {
                     width: parent.width
                     spacing: units.gu(0.3)
                     Text {
-                        text: "Active network bearers"
+                        text: qsTr("Active network bearers")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.smallSize)
@@ -280,7 +280,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "DIAGNOSTIC SUMMARY"
+            text: qsTr("DIAGNOSTIC SUMMARY")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -309,13 +309,13 @@ Flickable {
         }
 
         Button {
-            text: "Run network API probes again"
+            text: qsTr("Run network API probes again")
             onClicked: if (root.diagnostics) root.diagnostics.refreshDiagnostics()
         }
 
         Text {
             width: parent.width
-            text: "LOMIRI BEARER HINT (WHATSUT METHOD)"
+            text: qsTr("LOMIRI BEARER HINT (WHATSUT METHOD)")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -333,7 +333,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "PLATFORM API PROBES"
+            text: qsTr("PLATFORM API PROBES")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -363,7 +363,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: "Wi-Fi radio state and cellular modem availability are reported independently. Active link detection uses Qt network-interface enumeration. Wi-Fi and cellular classification depends on operating-system interface metadata and Linux cellular interface naming; unrecognised interfaces remain unknown. The WhatsUT-style bearer hint is only a fallback heuristic: LimitedBandwidth does not prove the physical transport type. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read."
+            text: qsTr("Wi-Fi radio state and cellular modem availability are reported independently. Active link detection uses Qt network-interface enumeration. Wi-Fi and cellular classification depends on operating-system interface metadata and Linux cellular interface naming; unrecognised interfaces remain unknown. The WhatsUT-style bearer hint is only a fallback heuristic: LimitedBandwidth does not prove the physical transport type. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read.")
             color: root.secondaryText
             font.family: root.fontFamily
             font.pixelSize: units.gu(root.smallSize)
