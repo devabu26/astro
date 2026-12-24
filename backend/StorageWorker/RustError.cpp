@@ -116,6 +116,60 @@ QString translatedRustError(const QString &code, const QString &detail)
             ).arg(detail);
     }
 
+    if (code == QStringLiteral("media.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Media operation failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("rooms.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Room operation failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("messaging.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Messaging operation failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("rtc.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Call operation failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("devices.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Device management failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("verification.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Device verification failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("account.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Account operation failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("push.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Push notification operation failed: %1"
+        ).arg(detail);
+    }
+
+    if (code == QStringLiteral("room_cache.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Room cache operation failed: %1"
+        ).arg(detail);
+    }
+
     if (!detail.isEmpty())
         return detail;
 
