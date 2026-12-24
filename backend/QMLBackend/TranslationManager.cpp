@@ -135,7 +135,18 @@ bool TranslationManager::setLanguage(
     // "System default" and "English" are equivalent on an English device.
     QString cataloguePath;
     const QString localeName = locale.name();
-    if (locale.language() != QLocale::English) {
+    if (locale.language() == QLocale::English) {
+        // Load the explicit English catalogue instead of relying solely on
+        // source strings. This makes an English selection take precedence
+        // over any other installed translator (including a system-locale
+        // translator) and ensures switching from another language restores
+        // the English text consistently.
+        const QString englishCatalogue = QDir(directory).filePath(
+            QStringLiteral("qml_en.qm")
+        );
+        if (QFileInfo::exists(englishCatalogue))
+            cataloguePath = QFileInfo(englishCatalogue).absoluteFilePath();
+    } else {
         const QString specificCatalogue = QDir(directory).filePath(
             QStringLiteral("qml_") + localeName + QStringLiteral(".qm")
         );
