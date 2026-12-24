@@ -6,6 +6,8 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QUrl>
+#include <QTranslator>
+#include <QLocale>
 #include <QWindow>
 #include <QQmlContext>
 
@@ -18,6 +20,20 @@ int main(int argc, char *argv[])
     QGuiApplication::setApplicationDisplayName(QStringLiteral("Astro"));
     QGuiApplication::setDesktopFileName(QStringLiteral("astro"));
     QCoreApplication::setOrganizationName(QStringLiteral("Astro"));
+
+    // Load the QML catalogue before constructing the engine so qsTr() calls
+    // in the first component pass already use the selected system locale.
+    QTranslator qmlTranslator;
+    const QString translationsDir = QDir::cleanPath(
+        QCoreApplication::applicationDirPath()
+        + QStringLiteral("/../@CMAKE_INSTALL_DATADIR@/astro/qml/i18n")
+    );
+    if (qmlTranslator.load(QLocale(), QStringLiteral("qml"),
+                           QStringLiteral("_"), translationsDir)) {
+        app.installTranslator(&qmlTranslator);
+        qInfo() << "Astro: loaded QML translations for"
+                << QLocale().name();
+    }
 
     // Set the native desktop window icon as well as the .desktop launcher
     // icon. The installed scalable icon lives in the standard hicolor theme.
