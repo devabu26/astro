@@ -500,14 +500,14 @@ Rectangle {
                         if (duplicate) continue
                         var communityLabel = String(community.name || "")
                         var author = String(creator.display_name ||
-                                            creator.name || "Threadiverse user")
+                                            creator.name || qsTr("Threadiverse user"))
                         var postId = String(post.id || "")
                         var pageUrl = postId !== ""
                             ? "https://" + instance + "/post/" + postId
                             : normaliseMediaUrl(post.ap_id || "")
-                        var attribution = "Posted by " + author
+                        var attribution = qsTr("Posted by %1").arg(author)
                         if (communityLabel !== "")
-                            attribution += " in !" + communityLabel + "@" + instance
+                            attribution += " " + qsTr("in !%1@%2").arg(communityLabel).arg(instance)
                         popularCandidates.push({
                             "url": mediaUrl,
                             "preview": normaliseMediaUrl(
@@ -632,10 +632,10 @@ Rectangle {
                                 popularCandidates.push({
                                     "url": mediaUrl,
                                     "preview": normaliseMediaUrl(attachment.preview_url || ""),
-                                    "title": "Popular GIF shared by @" + handle,
+                                    "title": qsTr("Popular GIF shared by @%1").arg(handle),
                                     "description": "",
                                     "tags": tags.join(" "),
-                                    "attribution": "Posted by @" + handle,
+                                    "attribution": qsTr("Posted by @%1").arg(handle),
                                     "license": "Licence not specified",
                                     "licenseUrl": "",
                                     "pageUrl": normaliseMediaUrl(mediaStatus.url || ""),
@@ -2703,11 +2703,11 @@ Rectangle {
                                    ? "https://" + instance + "/post/" + postId
                                    : normaliseMediaUrl(post.ap_id || "")
                     var author = String(creator.display_name ||
-                                        creator.name || "Threadiverse user")
+                                        creator.name || qsTr("Threadiverse user"))
                     var communityName = String(community.name || "")
-                    var attribution = "Posted by " + author
+                    var attribution = qsTr("Posted by %1").arg(author)
                     if (communityName !== "")
-                        attribution += " in !" + communityName + "@" + instance
+                        attribution += " " + qsTr("in !%1@%2").arg(communityName).arg(instance)
                     if (postPage !== "")
                         attribution += " · " + postPage
 
@@ -2993,21 +2993,21 @@ Rectangle {
                         }
 
                         var previewUrl = normaliseMediaUrl(attachment.preview_url || "")
-                        var title = (mediaKind === "video" ? "Animated GIF (MP4) shared by @" :
-                                                             "GIF shared by @") + handle
+                        var title = mediaKind === "video"
+                            ? qsTr("Animated GIF (MP4) shared by @%1").arg(handle)
+                            : qsTr("GIF shared by @%1").arg(handle)
                         var description = postText
                         if (hasContentWarning)
-                            description = "Content warning: " +
-                                          String(mediaStatus.spoiler_text).trim() +
-                                          (description !== "" ? " — " + description : "")
+                            description = qsTr("Content warning: %1").arg(String(mediaStatus.spoiler_text).trim()) +
+                                          (description !== "" ? qsTr(" — %1").arg(description) : "")
                         else if (isSensitive)
-                            description = "Marked sensitive" +
-                                          (description !== "" ? " — " + description : "")
+                            description = qsTr("Marked sensitive") +
+                                          (description !== "" ? qsTr(" — %1").arg(description) : "")
                         if (attachment.description)
                             description += " " + String(attachment.description)
-                        var attribution = "Posted by @" + handle
+                        var attribution = qsTr("Posted by @%1").arg(handle)
                         if (postUrl !== "")
-                            attribution += " on " + postUrl
+                            attribution += " " + qsTr("on %1").arg(postUrl)
 
                         var exists = false
                         for (var n = 0; n < allResultsModel.count; ++n) {
