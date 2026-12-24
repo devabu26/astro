@@ -44,7 +44,7 @@ Item {
             backend.requestRoomMembers(roomId)
         else {
             membersLoading = false
-            membersError = qsTr("Matrix backend is unavailable")
+            membersError = qsTranslate("RoomInformationPage", "Matrix backend is unavailable")
         }
     }
 
@@ -83,7 +83,7 @@ Item {
                 }
                 root.membersModel = members
             } catch (e) {
-                root.membersError = qsTr("Could not read the room member list")
+                root.membersError = qsTranslate("RoomInformationPage", "Could not read the room member list")
             }
         }
     }
@@ -135,7 +135,7 @@ Item {
 
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.showingMembers ? qsTr("Members") : root.showingChildren ? qsTr("Child rooms") : qsTr("Room information")
+                    text: root.showingMembers ? qsTranslate("RoomInformationPage", "Members") : root.showingChildren ? qsTranslate("RoomInformationPage", "Child rooms") : qsTranslate("RoomInformationPage", "Room information")
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2.5 * root.textScale)
@@ -205,7 +205,7 @@ Item {
                         width: parent.width - units.gu(8)
                         spacing: units.gu(0.2)
                         Text {
-                            text: qsTr("PARENT SPACE")
+                            text: qsTranslate("RoomInformationPage", "PARENT SPACE")
                             color: root.secondaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(1.2 * root.textScale)
@@ -283,7 +283,7 @@ Item {
                     spacing: units.gu(0.75)
 
                     Text {
-                        text: qsTr("ROOM ID")
+                        text: qsTranslate("RoomInformationPage", "ROOM ID")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.35 * root.textScale)
@@ -315,7 +315,7 @@ Item {
 
                     Text {
                         width: parent.width
-                        text: qsTr("Unique Matrix identifier for this room. Long-press or select the text to copy it.")
+                        text: qsTranslate("RoomInformationPage", "Unique Matrix identifier for this room. Long-press or select the text to copy it.")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.35 * root.textScale)
@@ -325,7 +325,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: root.roomKind === "space" ? qsTr("SPACE") : qsTr("ROOM")
+                    text: root.roomKind === "space" ? qsTranslate("RoomInformationPage", "SPACE") : qsTranslate("RoomInformationPage", "ROOM")
                     horizontalAlignment: Text.AlignHCenter
                     color: root.secondaryText
                     font.family: root.fontFamily
@@ -345,7 +345,7 @@ Item {
                         anchors.rightMargin: units.gu(2)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr(qsTr("Child rooms"))
+                            text: qsTranslate("RoomInformationPage", qsTranslate("RoomInformationPage", "Child rooms"))
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
@@ -383,7 +383,7 @@ Item {
                         spacing: units.gu(1.5)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: qsTr(qsTr("Members"))
+                            text: qsTranslate("RoomInformationPage", qsTranslate("RoomInformationPage", "Members"))
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
@@ -413,7 +413,7 @@ Item {
                     width: parent.width
                     topPadding: units.gu(3)
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("No child rooms found")
+                    text: qsTranslate("RoomInformationPage", "No child rooms found")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2 * root.textScale)
@@ -470,7 +470,7 @@ Item {
                                 }
                                 Text {
                                     width: parent.width
-                                    text: modelData.kind === "space" ? qsTr("Space") : qsTr("Room")
+                                    text: modelData.kind === "space" ? qsTranslate("RoomInformationPage", "Space") : qsTranslate("RoomInformationPage", "Room")
                                     color: root.secondaryText
                                     font.family: root.fontFamily
                                     font.pixelSize: units.gu(1.4 * root.textScale)
@@ -496,7 +496,7 @@ Item {
                     width: parent.width
                     topPadding: units.gu(3)
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("Loading members…")
+                    text: qsTranslate("RoomInformationPage", "Loading members…")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2 * root.textScale)
@@ -519,7 +519,7 @@ Item {
                     width: parent.width
                     topPadding: units.gu(3)
                     horizontalAlignment: Text.AlignHCenter
-                    text: qsTr("No joined members found")
+                    text: qsTranslate("RoomInformationPage", "No joined members found")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(2 * root.textScale)
