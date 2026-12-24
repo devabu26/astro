@@ -67,6 +67,56 @@ unsafe fn set_matrix_error(error_out: *mut *mut c_char, message: &str) {
     }
 }
 
+/// Classify storage boundary failures without guessing whether an SDK failure
+/// means an incorrect passphrase. SDK diagnostics remain attached as detail.
+unsafe fn set_storage_error(error_out: *mut *mut c_char, message: &str) {
+    let code = match message {
+        "Storage path must not be empty" => "storage.path_required",
+        "Passphrase must not be empty" => "storage.passphrase_required",
+        "Storage path and passphrase must not be empty" => "storage.credentials_required",
+        _ => "storage.open_failed",
+    };
+    let detail = if code == "storage.open_failed" {
+        Some(message)
+    } else {
+        None
+    };
+    set_error_with_code(error_out, code, detail);
+}
+
+unsafe fn set_auth_error(error_out: *mut *mut c_char, message: &str) {
+    if message == "Login fields must not be empty" {
+        set_error_with_code(error_out, "auth.login_fields_required", None);
+    } else {
+        set_matrix_error(error_out, message);
+    }
+}
+
+unsafe fn set_key_transfer_error(
+    error_out: *mut *mut c_char,
+    message: &str,
+    importing: bool,
+) {
+    let (validation, code, fallback_code) = if importing {
+        (
+            "Import file path and password are required",
+            "keys.import_credentials_required",
+            "keys.import_failed",
+        )
+    } else {
+        (
+            "Export file path and password are required",
+            "keys.export_credentials_required",
+            "keys.export_failed",
+        )
+    };
+    if message == validation {
+        set_error_with_code(error_out, code, None);
+    } else {
+        set_error_with_code(error_out, fallback_code, Some(message));
+    }
+}
+
 mod storage;
 mod room_cache;
 mod session;
