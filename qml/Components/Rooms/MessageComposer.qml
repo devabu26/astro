@@ -996,7 +996,7 @@ Rectangle {
                 : root.voiceRecordingFileUrl !== ""
                   ? qsTr("Voice message ready · %1").arg(
                     Math.floor(root.voiceRecordingDurationMs / 60000) + ":" +
-                    ("0" + Math.floor((root.voiceRecordingDurationMs % 60000) / 1000)).slice(-2)
+                    ("0" + Math.floor((root.voiceRecordingDurationMs % 60000) / 1000)).slice(-2))
                   : ""
         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8")
         font.pixelSize: units.gu(1.4 * root.themeTextScale)
