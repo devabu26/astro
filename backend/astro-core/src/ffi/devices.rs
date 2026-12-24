@@ -27,7 +27,7 @@ pub unsafe extern "C" fn astro_matrix_rename_device(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn astro_matrix_revoke_device(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -109,7 +109,7 @@ pub unsafe extern "C" fn astro_matrix_get_devices_json(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -171,7 +171,7 @@ pub unsafe extern "C" fn astro_matrix_device_management_url(
         }
         Ok(Ok(None)) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
