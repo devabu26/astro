@@ -29,11 +29,11 @@ pub unsafe extern "C" fn astro_storage_open(
     match result {
         Ok(Ok(manager)) => Box::into_raw(Box::new(manager)),
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_storage_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while opening storage");
+            set_error_with_code(error_out, "storage.open_failed", Some("Unexpected Rust panic while opening storage"));
             ptr::null_mut()
         }
     }
