@@ -208,6 +208,39 @@ add_custom_target(${PROJECT_NAME}_FILES ALL SOURCES ${PROJECT_SRC_FILES})
 # Astro C++ QML backend
 find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia Network)
 
+# Qt Linguist handles QML runtime strings independently of the existing
+# gettext catalogue used for desktop-entry metadata.
+find_package(Qt5 5.12 REQUIRED COMPONENTS LinguistTools)
+file(GLOB ASTRO_QML_TS_FILES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_*.ts")
+if(ASTRO_QML_TS_FILES)
+    qt5_add_translation(ASTRO_QML_QM_FILES ${ASTRO_QML_TS_FILES})
+    if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+        set(ASTRO_QML_TRANSLATION_INSTALL_DIR "${DATA_DIR}qml/i18n")
+    else()
+        set(ASTRO_QML_TRANSLATION_INSTALL_DIR
+            "${CMAKE_INSTALL_DATADIR}/astro/qml/i18n")
+    endif()
+    install(FILES ${ASTRO_QML_QM_FILES}
+        DESTINATION "${ASTRO_QML_TRANSLATION_INSTALL_DIR}")
+endif()
+
+# Run this target after adding qsTr()/qsTranslate() to user-visible QML text.
+find_program(ASTRO_LUPDATE_EXECUTABLE NAMES lupdate)
+if(ASTRO_LUPDATE_EXECUTABLE)
+    file(GLOB_RECURSE ASTRO_QML_TRANSLATION_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js")
+    add_custom_target(update-qml-translations
+        COMMAND "${ASTRO_LUPDATE_EXECUTABLE}"
+            ${ASTRO_QML_TRANSLATION_SOURCES}
+            -recursive
+            -locations relative
+            -ts "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_en.ts"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+        COMMENT "Extracting translatable QML strings")
+endif()
+
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
     # Keep all Mir client calls in a short-lived child process. QtUbuntu's
     # application process only receives raw frames over the helper's pipe.
