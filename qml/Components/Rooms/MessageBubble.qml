@@ -150,6 +150,7 @@ Item {
     property var sharedVideoOutput: null
     property var sharedVideoPlayer: null
     property var themeManager
+    signal externalLinkRequested(string url)
     readonly property var usernameColours: themeManager
         && themeManager.values["chat.username_colours"]
         && themeManager.values["chat.username_colours"].length > 0
@@ -1036,6 +1037,7 @@ Item {
                         width: messageContent.width
                         url: modelData
                         themeManager: root.themeManager
+                        onExternalLinkRequested: root.externalLinkRequested(url)
                     }
                 }
 
