@@ -1,7 +1,7 @@
 use super::*;
 
 use matrix_sdk::ruma::api::client::room::create_room::v3::{Request as CreateRoomRequest, RoomPreset};
-use matrix_sdk::ruma::events::{room::encryption::RoomEncryptionEventContent, InitialStateEvent};
+use matrix_sdk::ruma::events::{room::{encryption::RoomEncryptionEventContent, join_rules::JoinRule}, InitialStateEvent};
 use matrix_sdk::ruma::UserId;
 use matrix_sdk::notification_settings::{IsEncrypted, IsOneToOne, RoomNotificationMode};
 
@@ -389,7 +389,7 @@ impl MatrixClientManager {
                     // A two-person public room is still a public room, not a DM.
                     // Only reuse rooms explicitly marked direct and known to be
                     // non-public; unknown join rules are not safe to assume.
-                    || room.is_public() != Some(false)
+                    || !matches!(info.join_rule(), Some(JoinRule::Invite))
                     || !room.is_direct().await.unwrap_or(false)
                 {
                     continue;
