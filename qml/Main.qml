@@ -13,10 +13,12 @@ MainView {
     objectName: "mainView"
     applicationName: "astro.madabu"
 
-    // Follow the actual display geometry instead of imposing a fixed
-    // 45x75gu window, which can leave unused screen space on devices.
+    // Use the usable desktop geometry so the Lomiri system panel
+    // (including the notification/status area) is not counted as app space.
+    // Keep the full width because the system panel only reduces vertical space.
     width: Screen.width
-    height: Screen.height
+    height: Screen.desktopAvailableHeight > 0
+        ? Screen.desktopAvailableHeight : Screen.height
 
     // =========================================================
     // Application properties
@@ -497,8 +499,7 @@ MainView {
             return
 
         // Keep an already loaded avatar when duplicate ring events arrive.
-        // A failed request clears the pending key, allowing a later duplicate
-        // event to make one fresh attempt.
+        // A failed request clears the pending key, allowing a later duplicate        // event to make one fresh attempt.
         if (incomingCallBanner.avatarUrl !== "")
             return
 
@@ -997,7 +998,6 @@ MainView {
             console.log(
                 "ASTRO: Login complete; fetching Matrix rooms"
             )
-
             if (astroBackend.refreshMatrixRooms()) {
                 chatPage.startRoomLoading()
             }
@@ -1497,8 +1497,7 @@ MainView {
                 anchors.leftMargin: units.gu(1.5)
                 anchors.rightMargin: units.gu(1)
                 spacing: units.gu(1)
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
+                Text {                    anchors.verticalCenter: parent.verticalCenter
                     text: "●"
                     color: astroThemeManager.values["call.success_bright"] || "#8DE0AD"
                     font.pixelSize: units.gu(1.5)
