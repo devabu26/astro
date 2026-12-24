@@ -16,6 +16,7 @@ Item {
     property int pageCount: 0
     property int currentPage: 0
 
+    // The first raster is preloaded at 2.5x for sharp double-tap zoom.
     property real renderedScale: 2.5
 
     property string documentName: ""
