@@ -500,7 +500,7 @@ Rectangle {
                 root.voicePreviewRequested = false
                 console.warn("ASTRO_VOICE_PREVIEW: could not load recording",
                              source)
-                root.statusText = "Could not play this recording"
+                root.statusText = qsTr("Could not play this recording")
             }
         }
     }
@@ -988,13 +988,13 @@ Rectangle {
 
         height: units.gu(2.2)
         text: root.voiceRecording
-              ? "Recording voice message · " +
+              ? qsTr("Recording voice message · %1").arg(
                 Math.floor(root.voiceRecordingElapsedMs / 60000) + ":" +
                 ("0" + Math.floor((root.voiceRecordingElapsedMs % 60000) / 1000)).slice(-2)
               : root.statusText !== ""
                 ? root.statusText
                 : root.voiceRecordingFileUrl !== ""
-                  ? "Voice message ready · " +
+                  ? qsTr("Voice message ready · %1").arg(
                     Math.floor(root.voiceRecordingDurationMs / 60000) + ":" +
                     ("0" + Math.floor((root.voiceRecordingDurationMs % 60000) / 1000)).slice(-2)
                   : ""
@@ -1048,7 +1048,7 @@ Rectangle {
                : "transparent"
         Text {
             anchors.centerIn: parent
-            text: root.voiceRecording ? "Cancel" : "Discard"
+            text: root.voiceRecording ? qsTr("Cancel") : qsTr("Discard")
             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
             font.family: root.themeFontFamily
             font.pixelSize: units.gu(1.25 * root.themeTextScale)
@@ -1141,10 +1141,10 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { label: "Cut", action: "cut" },
-                    { label: "Copy", action: "copy" },
-                    { label: "Select All", action: "selectAll" },
-                    { label: "Paste", action: "paste" }
+                    { label: qsTr("Cut"), action: "cut" },
+                    { label: qsTr("Copy"), action: "copy" },
+                    { label: qsTr("Select All"), action: "selectAll" },
+                    { label: qsTr("Paste"), action: "paste" }
                 ]
 
                 delegate: Rectangle {
