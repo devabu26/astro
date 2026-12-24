@@ -152,7 +152,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: "LINK PREVIEWS"
+                            text: qsTr("LINK PREVIEWS")
                             color: root.accentColor
                             font.family: root.themeFont
                             font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -186,7 +186,7 @@ Item {
 
                                     Text {
                                         width: parent.width
-                                        text: "Show link previews"
+                                        text: qsTr("Show link previews")
                                         color: root.primaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(root.bodyTextSize)
@@ -194,7 +194,7 @@ Item {
                                     }
                                     Text {
                                         width: parent.width
-                                        text: "Automatically show webpage titles, descriptions and images for links shared in chats."
+                                        text: qsTr("Automatically show webpage titles, descriptions and images for links shared in chats.")
                                         color: root.secondaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(root.smallTextSize)
@@ -236,7 +236,7 @@ Item {
 
                         Text {
                             width: parent.width
-                            text: "GIF SUPPORT"
+                            text: qsTr("GIF SUPPORT")
                             color: root.accentColor
                             font.family: root.themeFont
                             font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -270,7 +270,7 @@ Item {
 
                                     Text {
                                         width: parent.width
-                                        text: "Enable GIF support"
+                                        text: qsTr("Enable GIF support")
                                         color: root.primaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(root.bodyTextSize)
@@ -278,7 +278,7 @@ Item {
                                     }
                                     Text {
                                         width: parent.width
-                                        text: "Show the GIF finder in chats and allow searching and sending animated GIFs."
+                                        text: qsTr("Show the GIF finder in chats and allow searching and sending animated GIFs.")
                                         color: root.secondaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(root.smallTextSize)
@@ -342,7 +342,7 @@ Item {
                                 Text {
                                     width: parent.width - units.gu(4)
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "GIF options"
+                                    text: qsTr("GIF options")
                                     color: root.primaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.bodyTextSize)
@@ -377,7 +377,7 @@ Item {
                         Text {
                             width: parent.width
                             visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
-                            text: "GIF SOURCES"
+                            text: qsTr("GIF SOURCES")
                             color: root.accentColor
                             font.family: root.themeFont
                             font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -387,7 +387,7 @@ Item {
                         Text {
                             width: parent.width
                             visible: root.mediaPreferences && root.mediaPreferences.gifSupportEnabled
-                            text: "Choose which services appear in combined GIF searches. All are enabled by default."
+                            text: qsTr("Choose which services appear in combined GIF searches. All are enabled by default.")
                             color: root.secondaryText
                             font.family: root.themeFont
                             font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -513,7 +513,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: "Additional Fediverse instances"
+                                    text: qsTr("Additional Fediverse instances")
                                     color: root.primaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.bodyTextSize)
@@ -521,7 +521,7 @@ Item {
                                 }
                                 Text {
                                     width: parent.width
-                                    text: "Search public GIF hashtags on extra Mastodon-compatible servers. Enter a domain only; each added server increases the number of requests."
+                                    text: qsTr("Search public GIF hashtags on extra Mastodon-compatible servers. Enter a domain only; each added server increases the number of requests.")
                                     color: root.secondaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.smallTextSize)
@@ -554,7 +554,7 @@ Item {
                                             Text {
                                                 anchors.fill: parent
                                                 verticalAlignment: Text.AlignVCenter
-                                                text: "e.g. mastodon.example"
+                                                text: qsTr("e.g. mastodon.example")
                                                 color: root.secondaryText
                                                 font.pixelSize: units.gu(root.smallTextSize)
                                                 visible: customFediverseInstanceInput.text.length === 0
@@ -569,7 +569,7 @@ Item {
                                         color: root.accentColor
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "Add"
+                                            text: qsTr("Add")
                                             color: "#FFFFFF"
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(root.bodyTextSize)
@@ -610,7 +610,7 @@ Item {
                                         Text {
                                             width: units.gu(4)
                                             height: parent.height
-                                            text: "Remove"
+                                            text: qsTr("Remove")
                                             color: root.accentColor
                                             font.pixelSize: units.gu(root.smallTextSize)
                                             horizontalAlignment: Text.AlignRight
@@ -659,7 +659,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: "Additional Lemmy and PieFed instances"
+                                    text: qsTr("Additional Lemmy and PieFed instances")
                                     color: root.primaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.bodyTextSize)
@@ -667,7 +667,7 @@ Item {
                                 }
                                 Text {
                                     width: parent.width
-                                    text: "Add public instances to include them in GIF searches and Popular GIFs. Enter a domain only; each instance adds requests."
+                                    text: qsTr("Add public instances to include them in GIF searches and Popular GIFs. Enter a domain only; each instance adds requests.")
                                     color: root.secondaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.smallTextSize)
@@ -675,7 +675,7 @@ Item {
                                 }
                                 Text {
                                     width: parent.width
-                                    text: "Lemmy"
+                                    text: qsTr("Lemmy")
                                     color: root.primaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.bodyTextSize)
@@ -708,7 +708,7 @@ Item {
                                             Text {
                                                 anchors.fill: parent
                                                 verticalAlignment: Text.AlignVCenter
-                                                text: "e.g. lemmy.example.org"
+                                                text: qsTr("e.g. lemmy.example.org")
                                                 color: root.secondaryText
                                                 font.pixelSize: units.gu(root.smallTextSize)
                                                 visible: customLemmyInstanceInput.text.length === 0
@@ -723,7 +723,7 @@ Item {
                                         color: root.accentColor
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "Add"
+                                            text: qsTr("Add")
                                             color: "#FFFFFF"
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(root.bodyTextSize)
@@ -756,7 +756,7 @@ Item {
                                         Text {
                                             width: units.gu(4)
                                             height: parent.height
-                                            text: "Remove"
+                                            text: qsTr("Remove")
                                             color: root.accentColor
                                             font.pixelSize: units.gu(root.smallTextSize)
                                             horizontalAlignment: Text.AlignRight
@@ -770,7 +770,7 @@ Item {
                                 }
                                 Text {
                                     width: parent.width
-                                    text: "PieFed"
+                                    text: qsTr("PieFed")
                                     color: root.primaryText
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(root.bodyTextSize)
@@ -803,7 +803,7 @@ Item {
                                             Text {
                                                 anchors.fill: parent
                                                 verticalAlignment: Text.AlignVCenter
-                                                text: "e.g. piefed.example.org"
+                                                text: qsTr("e.g. piefed.example.org")
                                                 color: root.secondaryText
                                                 font.pixelSize: units.gu(root.smallTextSize)
                                                 visible: customPieFedInstanceInput.text.length === 0
@@ -818,7 +818,7 @@ Item {
                                         color: root.accentColor
                                         Text {
                                             anchors.centerIn: parent
-                                            text: "Add"
+                                            text: qsTr("Add")
                                             color: "#FFFFFF"
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(root.bodyTextSize)
@@ -851,7 +851,7 @@ Item {
                                         Text {
                                             width: units.gu(4)
                                             height: parent.height
-                                            text: "Remove"
+                                            text: qsTr("Remove")
                                             color: root.accentColor
                                             font.pixelSize: units.gu(root.smallTextSize)
                                             horizontalAlignment: Text.AlignRight
@@ -909,7 +909,7 @@ Item {
                                     spacing: units.gu(0.2)
                                     Text {
                                         width: parent.width
-                                        text: "Fediverse communities"
+                                        text: qsTr("Fediverse communities")
                                         color: root.primaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(root.bodyTextSize)
@@ -917,7 +917,7 @@ Item {
                                     }
                                     Text {
                                         width: parent.width
-                                        text: "Choose which Lemmy and PieFed communities to search."
+                                        text: qsTr("Choose which Lemmy and PieFed communities to search.")
                                         color: root.secondaryText
                                         font.family: root.themeFont
                                         font.pixelSize: units.gu(root.smallTextSize)
@@ -1041,7 +1041,7 @@ Item {
                                 !root.mediaPreferences.gifWikimediaEnabled &&
                                 !root.mediaPreferences.gifOpenverseEnabled &&
                                 !root.mediaPreferences.gifCitiesEnabled
-                            text: "Enable at least one GIF source to search for GIFs."
+                            text: qsTr("Enable at least one GIF source to search for GIFs.")
                             color: root.themeManager
                                 ? root.themeManager.values["components.warning"] : "#E7B45A"
                             font.family: root.themeFont
