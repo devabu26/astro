@@ -520,76 +520,107 @@ Item {
                                 searchManager: settingsSearchManager
                                 registerDefinition: false
                                 settingId: "general.language"
-                                Rectangle {
-                                width: parent.width
-                                height: units.gu(8)
-                                radius: units.gu(root.themeManager
-                                    ? root.themeManager.values["components.corner_radius"] : 1.5)
-                                color: root.themeManager
-                                    ? root.themeManager.values["background.surface"] : "#1B2935"
-                                border.color: root.themeManager
-                                    ? root.themeManager.values["components.border"] : "#30414E"
-                                border.width: units.gu(0.1)
 
-                                Row {
-                                    anchors.fill: parent
-                                    anchors.margins: units.gu(1.5)
-                                    spacing: units.gu(1)
+                                Rectangle {
+                                    width: parent.width
+                                    height: languageColumn.implicitHeight + units.gu(3)
+                                    radius: units.gu(root.themeManager
+                                        ? root.themeManager.values["components.corner_radius"] : 1.5)
+                                    color: root.themeManager
+                                        ? root.themeManager.values["background.surface"] : "#1B2935"
+                                    border.color: root.themeManager
+                                        ? root.themeManager.values["components.border"] : "#30414E"
+                                    border.width: units.gu(0.1)
 
                                     Column {
-                                        width: parent.width - units.gu(13)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        spacing: units.gu(0.3)
+                                        id: languageColumn
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.top: parent.top
+                                        anchors.margins: units.gu(1.5)
+                                        spacing: units.gu(1)
 
-                                        Text {
-                                            text: "Language"
-                                            color: root.primaryText
-                                            font.family: root.themeFont
-                                            font.pixelSize: units.gu(root.bodyTextSize)
-                                            font.bold: true
+                                        Column {
+                                            width: parent.width
+                                            spacing: units.gu(0.3)
+
+                                            Text {
+                                                text: "Language"
+                                                color: root.primaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.bodyTextSize)
+                                                font.bold: true
+                                            }
+
+                                            Text {
+                                                width: parent.width
+                                                text: "Choose the language used by Astro, or follow your device language."
+                                                color: root.secondaryText
+                                                font.family: root.themeFont
+                                                font.pixelSize: units.gu(root.smallTextSize)
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        Flow {
+                                            width: parent.width
+                                            spacing: units.gu(0.6)
+
+                                            Repeater {
+                                                model: root.translationManager
+                                                    ? root.translationManager.languageOptions : []
+
+                                                delegate: Rectangle {
+                                                    property bool selected:
+                                                        root.generalPreferences
+                                                        && root.generalPreferences.language === modelData.code
+
+                                                    width: languageOptionText.implicitWidth + units.gu(2.5)
+                                                    height: units.gu(4)
+                                                    radius: units.gu(0.8)
+                                                    color: selected ? root.accentColor
+                                                        : (root.themeManager
+                                                           ? root.themeManager.values["background.surface_raised"]
+                                                           : "#263B4D")
+                                                    border.color: selected ? root.accentColor
+                                                        : (root.themeManager
+                                                           ? root.themeManager.values["components.border"]
+                                                           : "#30414E")
+
+                                                    Text {
+                                                        id: languageOptionText
+                                                        anchors.centerIn: parent
+                                                        text: modelData.label
+                                                        color: selected ? "#FFFFFF" : root.primaryText
+                                                        font.family: root.themeFont
+                                                        font.pixelSize: units.gu(root.smallTextSize)
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: {
+                                                            if (root.generalPreferences)
+                                                                root.generalPreferences.language = modelData.code
+                                                        }
+                                                    }
+                                                }
+                                            }
                                         }
 
                                         Text {
-                                            text: "Choose the language used by Astro."
+                                            width: parent.width
+                                            text: root.generalPreferences
+                                                && root.generalPreferences.language !== ""
+                                                ? "Astro uses your selected language."
+                                                : "Astro follows the language configured on your device."
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(root.smallTextSize)
                                             wrapMode: Text.WordWrap
                                         }
                                     }
-
-                                    Rectangle {
-                                        width: units.gu(11)
-                                        height: units.gu(4)
-                                        radius: units.gu(1)
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        color: root.themeManager
-                                            ? root.themeManager.values["settings.category_selected"] : "#263B4D"
-                                        border.color: root.accentColor
-                                        border.width: units.gu(0.2)
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "English"
-                                            color: root.primaryText
-                                            font.family: root.themeFont
-                                            font.pixelSize: units.gu(root.bodyTextSize)
-                                            font.bold: true
-                                        }
-
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            onClicked: {
-                                                if (root.generalPreferences)
-                                                    root.generalPreferences.language = "en"
-                                            }
-                                        }
-                                    }
-                                }
-                            
                                 }
                             }
-
 
                             SearchableSetting {
                                 width: parent.width
