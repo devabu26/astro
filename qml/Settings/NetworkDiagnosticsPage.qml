@@ -136,7 +136,7 @@ Flickable {
                 Text {
                     text: !root.diagnostics || !root.diagnostics.wifiEnabledKnown
                           ? qsTr("Status unavailable")
-                          : (root.diagnostics.wifiEnabled ? "Enabled" : "Disabled")
+                          : (root.diagnostics.wifiEnabled ? qsTr("Enabled") : qsTr("Disabled"))
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
@@ -144,8 +144,8 @@ Flickable {
                 }
                 Text {
                     text: qsTr("Active Wi-Fi bearer: ") +
-                          (!root.diagnostics ? "Unavailable"
-                           : (root.diagnostics.wifiActive ? "Detected" : "Not detected"))
+                          (!root.diagnostics ? qsTr("Unavailable")
+                           : (root.diagnostics.wifiActive ? qsTr("Detected") : qsTr("Not detected")))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -185,7 +185,7 @@ Flickable {
                 Text {
                     text: !root.diagnostics || !root.diagnostics.modemAvailableKnown
                           ? qsTr("Availability unavailable")
-                          : (root.diagnostics.modemAvailable ? "Available" : "Not available")
+                          : (root.diagnostics.modemAvailable ? qsTr("Available") : qsTr("Not available"))
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
@@ -194,7 +194,7 @@ Flickable {
                 Text {
                     text: qsTr("Active mobile-data bearer: ") +
                           (!root.diagnostics ? "Unavailable"
-                           : (root.diagnostics.cellularActive ? "Detected" : "Not detected"))
+                           : (root.diagnostics.cellularActive ? qsTr("Detected") : qsTr("Not detected")))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -202,7 +202,7 @@ Flickable {
                 Text {
                     visible: root.diagnostics && root.diagnostics.flightModeKnown
                     text: qsTr("Flight mode: ") +
-                          (root.diagnostics && root.diagnostics.flightMode ? "On" : "Off")
+                          (root.diagnostics && root.diagnostics.flightMode ? qsTr("On") : qsTr("Off"))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
