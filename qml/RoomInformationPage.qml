@@ -149,102 +149,59 @@ Item {
             width: parent.width
             height: parent.height - units.gu(8)
 
-            // A compact, clearly interactive link to the containing Space.
-            Rectangle {
-                id: parentSpaceCard
+            // The parent Space is represented by its avatar in the top-right.
+            // The crown marks this room's parent and the avatar remains tappable.
+            Item {
+                id: parentSpaceIndicator
                 visible: !!root.parentSpace && !root.showingMembers && !root.showingChildren
-                x: (parent.width - width) / 2
+                x: parent.width - width - units.gu(2)
                 y: units.gu(2)
-                width: Math.min(parent.width - units.gu(4), units.gu(36))
-                height: units.gu(8)
-                radius: units.gu(1.5)
-                color: parentSpaceMouse.pressed
-                    ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
-                    : root.surface
-                border.color: root.cardBorder
-                border.width: units.gu(0.15)
+                width: units.gu(6)
+                height: units.gu(6)
 
-                Row {
+                Rectangle {
+                    id: parentSpaceAvatarCircle
                     anchors.fill: parent
-                    anchors.leftMargin: units.gu(1.5)
-                    anchors.rightMargin: units.gu(1.5)
-                    spacing: units.gu(1.5)
+                    radius: width / 2
+                    color: root.themeManager
+                        ? root.themeManager.values["navigation.avatar_background"] : "#536879"
+                    border.color: root.cardBorder
+                    border.width: units.gu(0.15)
+                    clip: true
 
-                    Rectangle {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: units.gu(5.25)
-                        height: width
-                        radius: width / 2
-                        color: root.themeManager
-                            ? root.themeManager.values["navigation.avatar_background"] : "#536879"
-                        border.color: root.cardBorder
-                        border.width: units.gu(0.1)
-                        clip: true
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: root.parentSpace && root.parentSpace.name
-                                ? root.parentSpace.name.charAt(0).toUpperCase() : "S"
-                            color: root.primaryText
-                            font.family: root.fontFamily
-                            font.bold: true
-                            font.pixelSize: units.gu(2.4)
-                            visible: parentSpaceAvatar.status !== Image.Ready
-                        }
-
-                        Image {
-                            id: parentSpaceAvatar
-                            anchors.fill: parent
-                            source: root.parentSpace ? root.parentSpace.avatarUrl || "" : ""
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            cache: true
-                            visible: status === Image.Ready
-                        }
+                    Text {
+                        anchors.centerIn: parent
+                        text: root.parentSpace && root.parentSpace.name
+                            ? root.parentSpace.name.charAt(0).toUpperCase() : "S"
+                        color: root.primaryText
+                        font.family: root.fontFamily
+                        font.bold: true
+                        font.pixelSize: units.gu(2.7)
+                        visible: parentSpaceAvatar.status !== Image.Ready
                     }
 
-                    Column {
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - units.gu(12)
-                        spacing: units.gu(0.35)
-
-                        Text {
-                            text: qsTranslate("RoomInformationPage", "PARENT SPACE")
-                            color: root.secondaryText
-                            font.family: root.fontFamily
-                            font.pixelSize: units.gu(1.2 * root.textScale)
-                            font.bold: true
-                            font.letterSpacing: units.gu(0.08)
-                        }
-
-                        Text {
-                            width: parent.width
-                            text: root.parentSpace
-                                ? (root.parentSpace.name || root.parentSpace.roomId || "") : ""
-                            color: root.primaryText
-                            font.family: root.fontFamily
-                            font.pixelSize: units.gu(1.8 * root.textScale)
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                    }
-
-                    Item {
-                        width: units.gu(2)
-                        height: 1
-                        anchors.verticalCenter: parent.verticalCenter
-                        Text {
-                            anchors.centerIn: parent
-                            text: "›"
-                            color: root.secondaryText
-                            font.family: root.fontFamily
-                            font.pixelSize: units.gu(3.2)
-                        }
+                    Image {
+                        id: parentSpaceAvatar
+                        anchors.fill: parent
+                        source: root.parentSpace ? root.parentSpace.avatarUrl || "" : ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        cache: true
+                        visible: status === Image.Ready
                     }
                 }
 
+                Text {
+                    anchors.left: parent.left
+                    anchors.top: parent.top
+                    anchors.leftMargin: -units.gu(0.65)
+                    anchors.topMargin: -units.gu(0.65)
+                    text: "👑"
+                    font.pixelSize: units.gu(2.3)
+                    z: 1
+                }
+
                 MouseArea {
-                    id: parentSpaceMouse
                     anchors.fill: parent
                     onClicked: {
                         if (root.parentSpace && root.parentSpace.roomId)
