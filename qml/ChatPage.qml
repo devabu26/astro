@@ -1423,7 +1423,7 @@ function loadRooms(json, finished) {
                                 verticalCenterOffset: parent.actionsOnSecondLine ? -units.gu(2.5) : 0
                             }
 
-                            text: "CONVERSATIONS"
+                            text: qsTr("CONVERSATIONS")
                             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                             font.pixelSize: units.gu(1.5 * root.themeTextScale)
                             font.bold: true
@@ -1495,7 +1495,7 @@ function loadRooms(json, finished) {
                                 verticalCenter: parent.verticalCenter
                             }
 
-                            text: "Synchronising Matrix..."
+                            text: qsTr("Synchronising Matrix...")
                             color: (root.themeManager ? root.themeManager.values["chat.menu_muted"] : "#B4C4D1")
                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
                         }
@@ -1568,7 +1568,7 @@ function loadRooms(json, finished) {
 
                                         Text {
                                             anchors.fill: parent
-                                            text: "Search rooms, people or Spaces"
+                                            text: qsTr("Search rooms, people or Spaces")
                                             color: root.christmasThemeActive ? "#E9C9A0" : (root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5")
                                             font.family: root.themeFontFamily
                                             font.pixelSize: units.gu(1.6 * root.themeTextScale)
@@ -1643,22 +1643,22 @@ function loadRooms(json, finished) {
                                     Repeater {
                                         model: [
                                             {
-                                                label: "All",
+                                                label: qsTr("All"),
                                                 value: "all",
                                                 icon: "view-list-symbolic"
                                             },
                                             {
-                                                label: "Spaces",
+                                                label: qsTr("Spaces"),
                                                 value: "spaces",
                                                 icon: "view-grid-symbolic"
                                             },
                                             {
-                                                label: "Direct",
+                                                label: qsTr("Direct"),
                                                 value: "direct",
                                                 icon: "contact"
                                             },
                                             {
-                                                label: "Rooms",
+                                                label: qsTr("Rooms"),
                                                 value: "rooms",
                                                 icon: "tag"
                                             }
@@ -1936,7 +1936,7 @@ function loadRooms(json, finished) {
                                         font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
-                                        text: "Expand all Spaces"
+                                        text: qsTr("Expand all Spaces")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -1964,7 +1964,7 @@ function loadRooms(json, finished) {
                                         font.family: root.themeFontFamily
                                         anchors.centerIn: parent
 
-                                        text: "Collapse all Spaces"
+                                        text: qsTr("Collapse all Spaces")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
 
                                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -2142,7 +2142,7 @@ function loadRooms(json, finished) {
                                 }
 
                                 Text {
-                                    text: "Settings"
+                                    text: qsTr("Settings")
                                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -2394,7 +2394,7 @@ function loadRooms(json, finished) {
                 spacing: units.gu(1.4)
 
                 Text {
-                    text: "Invite to " + root.inviteRoomName
+                    text: qsTr("Invite to ") + root.inviteRoomName
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.family: root.themeManager ? root.themeManager.values["text.heading_font_family"] : "Ubuntu"
                     font.pixelSize: units.gu(2.1)
@@ -2403,7 +2403,7 @@ function loadRooms(json, finished) {
                     wrapMode: Text.Wrap
                 }
                 Text {
-                    text: "Enter a Matrix username (for example, @alice:matrix.org)."
+                    text: qsTr("Enter a Matrix username (for example, @alice:matrix.org).")
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"
                     font.pixelSize: units.gu(1.5)
                     width: parent.width
