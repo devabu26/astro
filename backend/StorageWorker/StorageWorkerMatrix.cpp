@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 
 #include <QStandardPaths>
 
@@ -78,7 +79,7 @@ void StorageWorker::fetchMatrixRooms()
             tr("Could not retrieve cached Matrix rooms");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -107,7 +108,7 @@ void StorageWorker::fetchMatrixRooms()
                 jsonBytes.constData(),
                 &cacheError) < 0) {
             qWarning() << "ASTRO_STARTUP_CACHE: could not seed room snapshot:"
-                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+                       << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
         } else {
             qInfo() << "ASTRO_STARTUP_CACHE: seeded encrypted room snapshot from SDK cache";
         }
@@ -136,7 +137,7 @@ void StorageWorker::fetchMatrixAccountProfile()
 
     if (!json) {
         const QString message = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not retrieve Matrix account profile");
 
         if (error)
@@ -180,7 +181,7 @@ void StorageWorker::setMatrixAccountDisplayName(const QString &displayName)
 
     QString message;
     if (result < 0) {
-        message = error ? QString::fromUtf8(error)
+        message = error ? rustErrorToQString(error)
                         : tr("Could not update Matrix display name");
     }
     if (error)
@@ -244,7 +245,7 @@ void StorageWorker::uploadMatrixAccountAvatar(const QString &fileUrl)
 
     QString message;
     if (result < 0) {
-        message = error ? QString::fromUtf8(error)
+        message = error ? rustErrorToQString(error)
                         : tr("Could not upload Matrix profile picture");
     }
     if (error)
@@ -268,7 +269,7 @@ void StorageWorker::removeMatrixAccountAvatar()
 
     QString message;
     if (result < 0) {
-        message = error ? QString::fromUtf8(error)
+        message = error ? rustErrorToQString(error)
                         : tr("Could not remove Matrix profile picture");
     }
     if (error)
@@ -296,7 +297,7 @@ void StorageWorker::fetchMatrixDevices()
 
     if (!json) {
         const QString message = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not retrieve registered Matrix devices");
 
         if (error) {
@@ -344,7 +345,7 @@ void StorageWorker::syncMatrixRooms()
             tr("Could not refresh Matrix rooms");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -373,7 +374,7 @@ void StorageWorker::syncMatrixRooms()
         );
         if (cacheSaved < 0) {
             qWarning() << "ASTRO_STARTUP_CACHE: could not save room snapshot:"
-                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+                       << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
         } else {
             qInfo() << "ASTRO_STARTUP_CACHE: saved encrypted room snapshot";
         }
@@ -406,7 +407,7 @@ void StorageWorker::resumeMatrixSync()
 
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -434,7 +435,7 @@ void StorageWorker::fetchRoomMembers(const QString &roomId)
     char *error = nullptr;
     char *json = astro_matrix_get_room_members_json(m_matrixClient, roomIdBytes.constData(), &error);
     if (!json) {
-        const QString message = error ? QString::fromUtf8(error)
+        const QString message = error ? rustErrorToQString(error)
                                       : tr("Could not retrieve room members");
         if (error) astro_string_free(error);
         emit matrixRoomMembersUpdated(roomId, QString(), message);
@@ -482,7 +483,7 @@ void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
             tr("Could not retrieve room timeline");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -520,7 +521,7 @@ void StorageWorker::deactivateRoomTimeline(const QString &roomId)
 
     if (result != 1) {
         const QString message = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not release inactive room timeline");
         qWarning() << "ASTRO: Timeline release failed for" << roomId << message;
     }
@@ -565,7 +566,7 @@ void StorageWorker::refreshRoomTimeline(const QString &roomId)
             tr("Could not refresh room timeline");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -609,7 +610,7 @@ void StorageWorker::leaveMatrixRoom(const QString &roomId)
 
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -643,7 +644,7 @@ void StorageWorker::inviteUserToRoom(const QString &roomId, const QString &userI
     );
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
     if (result == 1)
@@ -676,7 +677,7 @@ void StorageWorker::setRoomNotificationsMuted(const QString &roomId, bool muted)
     );
     QString message;
     if (error) {
-        message = QString::fromUtf8(error);
+        message = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -725,7 +726,7 @@ void StorageWorker::paginateRoomTimeline(const QString &roomId, quint64 requestI
             tr("Could not retrieve older room messages");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -844,7 +845,7 @@ void StorageWorker::pollRoomTimelineUpdates()
             tr("Could not retrieve live timeline updates");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -891,7 +892,7 @@ void StorageWorker::markRoomAsRead(const QString &roomId, bool sendPublicReceipt
         QString message = tr("Could not mark room as read");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -989,7 +990,7 @@ void StorageWorker::createSpace(
     );
 
     if (!roomId) {
-        const QString message = error ? QString::fromUtf8(error) : tr("Could not create Space");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not create Space");
         if (error) astro_string_free(error);
         emit matrixSpaceCreated(QString(), message);
         return;
@@ -1078,7 +1079,7 @@ void StorageWorker::createRoom(
     );
 
     if (!roomId) {
-        const QString message = error ? QString::fromUtf8(error) : tr("Could not create room");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not create room");
         if (error) astro_string_free(error);
         emit matrixRoomCreated(QString(), message);
         return;
@@ -1123,7 +1124,7 @@ void StorageWorker::createDirectChat(
     if (!roomId) {
         QString errorMessage = tr("Could not create direct chat");
         if (error) {
-            errorMessage = QString::fromUtf8(error);
+            errorMessage = rustErrorToQString(error);
             astro_string_free(error);
         }
         emit matrixDirectChatCreated(QString(), errorMessage);
@@ -1160,7 +1161,7 @@ void StorageWorker::watchRoomTyping(const QString &roomId)
     char *error = nullptr;
     const int result = astro_matrix_subscribe_room_typing(m_matrixClient, roomBytes.constData(), &error);
     if (result < 0) {
-        const QString message = error ? QString::fromUtf8(error) : tr("Could not subscribe to typing updates");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not subscribe to typing updates");
         if (error) astro_string_free(error);
         qWarning() << "ASTRO_TYPING:" << message;
         emit matrixTypingUsersChanged(roomId, QStringList());
@@ -1179,7 +1180,7 @@ void StorageWorker::setRoomTyping(const QString &roomId, bool typing)
     char *error = nullptr;
     const int result = astro_matrix_set_room_typing(m_matrixClient, roomBytes.constData(), typing ? 1 : 0, &error);
     if (result < 0) {
-        const QString message = error ? QString::fromUtf8(error) : tr("Could not update typing notice");
+        const QString message = error ? rustErrorToQString(error) : tr("Could not update typing notice");
         if (error) astro_string_free(error);
         qWarning() << "ASTRO_TYPING:" << message;
         return;
@@ -1194,7 +1195,7 @@ void StorageWorker::pollRoomTyping()
     char *error = nullptr;
     char *json = astro_matrix_poll_room_typing(m_matrixClient, roomBytes.constData(), &error);
     if (!json) {
-        if (error) { qWarning() << "ASTRO_TYPING: poll failed:" << QString::fromUtf8(error); astro_string_free(error); }
+        if (error) { qWarning() << "ASTRO_TYPING: poll failed:" << rustErrorToQString(error); astro_string_free(error); }
         return;
     }
     if (error) astro_string_free(error);
@@ -1264,7 +1265,7 @@ void StorageWorker::sendRoomMessage(
             tr("Could not send Matrix message");
 
         if (error) {
-            errorMessage = QString::fromUtf8(error);
+            errorMessage = rustErrorToQString(error);
             astro_string_free(error);
         }
 
@@ -1373,7 +1374,7 @@ void StorageWorker::toggleRoomReaction(
     QString errorMessage;
 
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -1436,7 +1437,7 @@ void StorageWorker::sendRoomReply(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -1484,7 +1485,7 @@ void StorageWorker::editRoomMessage(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -1528,7 +1529,7 @@ void StorageWorker::redactRoomEvent(
 
     QString errorMessage;
     if (error) {
-        errorMessage = QString::fromUtf8(error);
+        errorMessage = rustErrorToQString(error);
         astro_string_free(error);
     }
 
@@ -1620,7 +1621,7 @@ void StorageWorker::loginMatrix(
             tr("Matrix login failed");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
         }
 
         if (error) {
@@ -1687,7 +1688,7 @@ void StorageWorker::logoutMatrix()
             tr("Matrix logout failed");
 
         if (error) {
-            message = QString::fromUtf8(error);
+            message = rustErrorToQString(error);
         }
 
         if (error) {
@@ -1720,7 +1721,7 @@ void StorageWorker::logoutMatrix()
         char *cacheError = nullptr;
         if (astro_room_cache_delete(pathBytes.constData(), &cacheError) < 0) {
             qWarning() << "ASTRO_STARTUP_CACHE: could not remove room snapshot:"
-                       << (cacheError ? QString::fromUtf8(cacheError) : QStringLiteral("unknown error"));
+                       << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
         }
         if (cacheError)
             astro_string_free(cacheError);
