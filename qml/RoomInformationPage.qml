@@ -8,6 +8,7 @@ Item {
     property string roomId: ""
     property string roomKind: "room"
     property var childRooms: []
+    property var parentSpace: null
     property var backend
     property var themeManager
     property bool showingMembers: false
@@ -143,6 +144,81 @@ Item {
         Item {
             width: parent.width
             height: parent.height - units.gu(8)
+
+            // Show the containing Space for rooms nested beneath one.
+            Rectangle {
+                visible: !!root.parentSpace && !root.showingMembers && !root.showingChildren
+                x: units.gu(2)
+                y: units.gu(2)
+                width: Math.min(parent.width - units.gu(4), units.gu(34))
+                height: units.gu(7)
+                radius: units.gu(1)
+                color: root.surface
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.25)
+                    anchors.rightMargin: units.gu(1.25)
+                    spacing: units.gu(1.25)
+
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: units.gu(4.5)
+                        height: width
+                        radius: width / 2
+                        color: root.themeManager
+                            ? root.themeManager.values["navigation.avatar_background"] : "#536879"
+                        clip: true
+                        Text {
+                            anchors.centerIn: parent
+                            text: root.parentSpace && root.parentSpace.name
+                                ? root.parentSpace.name.charAt(0).toUpperCase() : "S"
+                            color: root.primaryText
+                            font.family: root.fontFamily
+                            font.bold: true
+                            visible: parentSpaceAvatar.status !== Image.Ready
+                        }
+                        Image {
+                            id: parentSpaceAvatar
+                            anchors.fill: parent
+                            source: root.parentSpace ? root.parentSpace.avatarUrl || "" : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            cache: true
+                            visible: status === Image.Ready
+                        }
+                    }
+
+                    Column {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - units.gu(8)
+                        spacing: units.gu(0.2)
+                        Text {
+                            text: "PARENT SPACE"
+                            color: root.secondaryText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(1.2 * root.textScale)
+                            font.bold: true
+                        }
+                        Text {
+                            width: parent.width
+                            text: root.parentSpace ? root.parentSpace.name : ""
+                            color: root.primaryText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(1.65 * root.textScale)
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: {
+                        if (root.parentSpace && root.parentSpace.roomId)
+                            root.childRoomInformationRequested(root.parentSpace.roomId)
+                    }
+                }
+            }
 
             // The profile page and member list are mutually exclusive full-page views.
             Column {
