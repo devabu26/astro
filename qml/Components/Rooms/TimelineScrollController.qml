@@ -5,14 +5,6 @@ import QtQuick 2.15
 QtObject {
     id: controller
 
-    readonly property string strategyIdle: "idle"
-    readonly property string strategyFollowing: "following-latest"
-    readonly property string strategyReading: "reading-history"
-    readonly property string strategyRestoring: "restoring-anchor"
-    readonly property string strategyInitial: "initial-positioning"
-    property string strategy: strategyFollowing
-    property string strategyBeforeRestore: strategyReading
-
     property bool followLatestMessages: strategy === strategyFollowing
     property bool isAtBottom: true
     property bool showReturnToBottom: false
@@ -31,6 +23,13 @@ QtObject {
     property real previousMessageContentHeight: 0
     property real bottomScrollLastContentHeight: -1
 
+    readonly property string strategyIdle: "idle"
+    readonly property string strategyFollowing: "following-latest"
+    readonly property string strategyReading: "reading-history"
+    readonly property string strategyRestoring: "restoring-anchor"
+    readonly property string strategyInitial: "initial-positioning"
+    property string strategy: strategyFollowing
+    property string strategyBeforeRestore: strategyReading
     property string bottomScrollRoomId: ""
 
     function stopAutomaticWork() {
