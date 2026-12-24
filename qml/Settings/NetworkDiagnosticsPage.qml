@@ -193,7 +193,7 @@ Flickable {
                 }
                 Text {
                     text: qsTr("Active mobile-data bearer: ") +
-                          (!root.diagnostics ? "Unavailable"
+                          (!root.diagnostics ? qsTr("Unavailable")
                            : (root.diagnostics.cellularActive ? qsTr("Detected") : qsTr("Not detected")))
                     color: root.secondaryText
                     font.family: root.fontFamily
