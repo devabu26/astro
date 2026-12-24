@@ -387,14 +387,17 @@ impl MatrixClientManager {
             for room in client.joined_rooms() {
                 let info = room.clone_info();
                 if info.room_type() == Some(&RoomType::Space)
-                    || !room.is_direct().await
-                        .map_err(|error| format!("Could not verify direct-room metadata: {error}"))?
+                    || info.joined_members_count() != 2
                 {
                     continue;
                 }
 
-                // A public room is not a DM. If the join rule is absent from
-                // local state, fail closed instead of creating a duplicate.
+                // Do not require the m.direct account-data marker here: older
+                // one-to-one conversations may not be indexed there. A private,
+                // invite-only room with exactly these two joined users is still
+                // the existing conversation. Public rooms are never reused.
+                // If join-rule state is absent, fail closed rather than risk a
+                // duplicate while the local room cache is incomplete.
                 match info.join_rule() {
                     Some(JoinRule::Invite) => {}
                     Some(_) => continue,
