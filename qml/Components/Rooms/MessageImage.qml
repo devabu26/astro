@@ -10,8 +10,10 @@ Item {
 
     // Real-valued dimensions
     property real cornerRadius: units.gu(1.5)
-    property color outlineColor: "#40515D"
     property real imageHeightLimit: units.gu(32)
+
+    // Colour values
+    property color outlineColor: "#40515D"
 
     // String state
     property string source: ""
