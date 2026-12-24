@@ -2007,6 +2007,24 @@ Item {
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
 
+                // A tap on unused participant-stage space toggles the call
+                // controls. Keep this behind the participant grid so buttons
+                // and draggable nameplates retain exclusive pointer handling.
+                MouseArea {
+                    anchors.fill: parent
+                    z: 0
+                    onPressed: mouse.accepted = false
+                    onClicked: {
+                        if (root.callControlsVisible &&
+                                root.callControlsMayAutoHide()) {
+                            callControlsHideTimer.stop()
+                            root.callControlsVisible = false
+                        } else {
+                            root.revealCallControls()
+                        }
+                    }
+                }
+
                 Flow {
                     id: participantGrid
                     anchors.margins: root.displayMode === "activeSpeaker" || root.participants.length === 1
@@ -2772,34 +2790,6 @@ Item {
             }
         }
     }
-    // Only the bottom third of the participant stage is a gesture
-    // target for showing/hiding controls. Taps elsewhere remain available
-    // to the video tiles and their interactions.
-    MouseArea {
-        anchors.fill: parent
-        z: 101
-        propagateComposedEvents: true
-        onPressed: {
-            var stageTop = units.gu(8)
-            var stageBottom = callControlsPanel.y
-            var stageHeight = Math.max(0, stageBottom - stageTop)
-            var inBottomThird = stageHeight > 0 &&
-                    mouse.y >= stageTop + stageHeight * 2 / 3 &&
-                    mouse.y < stageBottom
-
-            if (inBottomThird) {
-                if (root.callControlsVisible &&
-                        root.callControlsMayAutoHide()) {
-                    callControlsHideTimer.stop()
-                    root.callControlsVisible = false
-                } else {
-                    root.revealCallControls()
-                }
-            }
-            mouse.accepted = false
-        }
-    }
-
     Timer {
         id: callControlsHideTimer
         interval: 5000
