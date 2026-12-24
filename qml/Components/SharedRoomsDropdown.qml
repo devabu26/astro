@@ -8,6 +8,8 @@ Column {
     property bool loaded: false
 
     property int completed: 0
+    property int nextCandidateIndex: 0
+    property string pendingRoomId: ""
 
     readonly property real textScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
 
@@ -33,6 +35,8 @@ Column {
         seenRooms = ({})
         sharedRooms = []
         completed = 0
+        nextCandidateIndex = 0
+        pendingRoomId = ""
         loading = false
         loaded = false
         if (expanded)
@@ -45,6 +49,8 @@ Column {
         seenRooms = ({})
         sharedRooms = []
         completed = 0
+        nextCandidateIndex = 0
+        pendingRoomId = ""
         loading = true
         var candidates = roomCandidates || []
         if (!backend || candidates.length === 0) {
@@ -52,12 +58,25 @@ Column {
             loaded = true
             return
         }
-        for (var i = 0; i < candidates.length; ++i)
-            backend.requestRoomMembers(candidates[i].roomId)
+        requestNext()
+    }
+
+    function requestNext() {
+        if (!loading || pendingRoomId.length > 0)
+            return
+        var candidates = roomCandidates || []
+        if (nextCandidateIndex >= candidates.length) {
+            loading = false
+            loaded = true
+            return
+        }
+        var candidate = candidates[nextCandidateIndex]
+        pendingRoomId = candidate.roomId
+        backend.requestRoomMembers(candidate.roomId, userId)
     }
 
     function receive(roomId, json, error) {
-        if (!loading || !roomId)
+        if (!loading || !roomId || roomId !== pendingRoomId)
             return
         var candidates = roomCandidates || []
         var candidate = null
@@ -72,13 +91,9 @@ Column {
         var shared = false
         if (!error || !error.length) {
             try {
-                var members = JSON.parse(json).members || []
-                for (var m = 0; m < members.length; ++m) {
-                    if (members[m].user_id === userId) {
-                        shared = true
-                        break
-                    }
-                }
+                var result = JSON.parse(json)
+                if (result.user_id === userId)
+                    shared = result.is_member === true
             } catch (e) {
                 console.warn("ASTRO_PROFILE: Could not parse room members", roomId)
             }
@@ -97,10 +112,9 @@ Column {
             sharedRooms = rooms
         }
         completed += 1
-        if (completed >= candidates.length) {
-            loading = false
-            loaded = true
-        }
+        nextCandidateIndex += 1
+        pendingRoomId = ""
+        requestNext()
     }
 
     onUserIdChanged: reset()
