@@ -1158,7 +1158,8 @@
     <message>
         <location line="+5"/>
         <source>Rooms</source>
-        <translation type="unfinished">Rooms</translation>
+        <translatorcomment>Habitaciones</translatorcomment>
+        <translation>Rooms</translation>
     </message>
     <message>
         <location line="+278"/>
@@ -1600,7 +1601,7 @@
     <message>
         <location line="+56"/>
         <source>Please wait…</source>
-        <translation type="unfinished">Please wait…</translation>
+        <translation>Por favor, espere...</translation>
     </message>
 </context>
 <context>
@@ -2083,7 +2084,7 @@ This action cannot be undone.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="+1475"/>
+        <location filename="../qml/Main.qml" line="+1512"/>
         <source>Call in progress</source>
         <translation type="unfinished">Call in progress</translation>
     </message>
@@ -3464,14 +3465,14 @@ This action cannot be undone.</translation>
 <context>
     <name>SettingsPage</name>
     <message>
-        <location filename="../qml/Settings/SettingsPage.qml" line="+47"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+48"/>
         <source>General</source>
         <translation type="unfinished">General</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Language and accessibility</source>
-        <translation type="unfinished">Language and accessibility</translation>
+        <translation>Idioma y accesibilidad</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3579,23 +3580,22 @@ This action cannot be undone.</translation>
         <translation type="unfinished">YOUR PREFERENCES</translation>
     </message>
     <message>
-        <location line="+187"/>
-        <location line="+843"/>
+        <location filename="../qml/Settings/GeneralSettingsPage.qml" line="+56"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+734"/>
         <source>Language</source>
-        <translation type="unfinished">Language</translation>
+        <translation>Idioma</translation>
     </message>
     <message>
-        <location line="-834"/>
+        <location line="+9"/>
         <source>Choose the language used by Astro, or follow your device language.</source>
         <translation type="unfinished">Choose the language used by Astro, or follow your device language.</translation>
     </message>
     <message>
-        <location line="+11"/>
         <source>System default</source>
-        <translation type="unfinished">System default</translation>
+        <translation type="obsolete">System default</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+91"/>
         <source>Astro uses your selected language.</source>
         <translation type="unfinished">Astro uses your selected language.</translation>
     </message>
@@ -3606,19 +3606,19 @@ This action cannot be undone.</translation>
     </message>
     <message>
         <location line="+39"/>
-        <location line="+754"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+10"/>
         <source>Date format</source>
         <translation type="unfinished">Date format</translation>
     </message>
     <message>
-        <location line="-747"/>
+        <location line="+7"/>
         <source>Choose how dates appear in conversation timelines.</source>
         <translation type="unfinished">Choose how dates appear in conversation timelines.</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>System</source>
-        <translation type="unfinished">System</translation>
+        <translation>Sistema</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -3638,12 +3638,12 @@ This action cannot be undone.</translation>
     </message>
     <message>
         <location line="-52"/>
-        <location line="+652"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="+10"/>
         <source>Clock format</source>
         <translation type="unfinished">Clock format</translation>
     </message>
     <message>
-        <location line="-645"/>
+        <location line="+7"/>
         <source>Choose between a 12-hour or 24-hour clock.</source>
         <translation type="unfinished">Choose between a 12-hour or 24-hour clock.</translation>
     </message>
@@ -3658,51 +3658,51 @@ This action cannot be undone.</translation>
         <translation type="unfinished">24-hour</translation>
     </message>
     <message>
-        <location line="+114"/>
+        <location filename="../qml/Settings/SettingsPage.qml" line="-515"/>
         <source>MESSAGING</source>
         <translation type="unfinished">MESSAGING</translation>
     </message>
     <message>
         <location line="+11"/>
-        <location line="+800"/>
+        <location line="+798"/>
         <source>Read receipts</source>
         <translation type="unfinished">Read receipts</translation>
     </message>
     <message>
-        <location line="-799"/>
+        <location line="-797"/>
         <source>Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference.</source>
         <translation type="unfinished">Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <location line="+804"/>
+        <location line="+802"/>
         <source>Typing indicators</source>
         <translation type="unfinished">Typing indicators</translation>
     </message>
     <message>
-        <location line="-803"/>
+        <location line="-801"/>
         <source>Send typing notifications while you write, and show typing activity from other room members.</source>
         <translation type="unfinished">Send typing notifications while you write, and show typing activity from other room members.</translation>
     </message>
     <message>
         <location line="+5"/>
-        <location line="+808"/>
+        <location line="+806"/>
         <source>Group consecutive messages</source>
         <translation type="unfinished">Group consecutive messages</translation>
     </message>
     <message>
-        <location line="-807"/>
+        <location line="-805"/>
         <source>Group consecutive messages from the same person to make conversations easier to scan.</source>
         <translation type="unfinished">Group consecutive messages from the same person to make conversations easier to scan.</translation>
     </message>
     <message>
-        <location line="+97"/>
-        <location line="+680"/>
+        <location line="+96"/>
+        <location line="+679"/>
         <source>Message avatars</source>
         <translation type="unfinished">Message avatars</translation>
     </message>
     <message>
-        <location line="-672"/>
+        <location line="-671"/>
         <source>Choose when sender profile pictures appear in the conversation.</source>
         <translation type="unfinished">Choose when sender profile pictures appear in the conversation.</translation>
     </message>
@@ -3710,7 +3710,7 @@ This action cannot be undone.</translation>
         <location line="+24"/>
         <location line="+29"/>
         <source>Default</source>
-        <translation type="unfinished">Default</translation>
+        <translation>Predeterminado</translation>
     </message>
     <message>
         <location line="-27"/>
@@ -3731,7 +3731,7 @@ This action cannot be undone.</translation>
     <message>
         <location line="+1"/>
         <source>All</source>
-        <translation type="unfinished">All</translation>
+        <translation>Todo</translation>
     </message>
     <message>
         <location line="+0"/>
@@ -3746,7 +3746,7 @@ This action cannot be undone.</translation>
     <message>
         <location line="+81"/>
         <source>MICROPHONE</source>
-        <translation type="unfinished">MICROPHONE</translation>
+        <translation>MICRÓFONO</translation>
     </message>
     <message>
         <location line="+28"/>
@@ -3831,7 +3831,7 @@ This action cannot be undone.</translation>
     <message>
         <location line="+16"/>
         <source>Theme</source>
-        <translation type="unfinished">Theme</translation>
+        <translation>Tema</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3859,7 +3859,7 @@ This action cannot be undone.</translation>
         <translation type="unfinished">Configure decorative side banners, their design and visibility.</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+8"/>
         <source>Pattern density</source>
         <translation type="unfinished">Pattern density</translation>
     </message>
@@ -5210,9 +5210,13 @@ This action cannot be undone.</translation>
         <translation type="unfinished">System default</translation>
     </message>
     <message>
-        <location line="+5"/>
+        <location line="+6"/>
+        <source>English (Australian)</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
         <source>English</source>
-        <translation type="unfinished">English</translation>
+        <translation type="obsolete">English</translation>
     </message>
 </context>
 <context>
