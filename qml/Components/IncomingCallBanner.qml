@@ -188,7 +188,7 @@ Item {
                 spacing: units.gu(1)
 
                 Button {
-                    text: "Join"
+                    text: qsTr("Join")
                     color: root.themeManager && root.themeManager.values["call.action_success"] ? root.themeManager.values["call.action_success"] : "#0E8420"
                     onClicked: {
                         root.acceptRequested(root.roomId, root.eventId)
@@ -197,7 +197,7 @@ Item {
                 }
 
                 Button {
-                    text: "Decline"
+                    text: qsTr("Decline")
                     color: root.themeManager && root.themeManager.values["call.action_danger"] ? root.themeManager.values["call.action_danger"] : "#D40000"
                     onClicked: {
                         root.declineRequested(root.roomId, root.eventId)
@@ -206,7 +206,7 @@ Item {
                 }
 
                 Button {
-                    text: "Dismiss"
+                    text: qsTr("Dismiss")
                     onClicked: {
                         root.dismissRequested(root.roomId, root.eventId)
                         root.clear()
