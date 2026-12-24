@@ -1418,7 +1418,7 @@ Backend::Backend(QObject *parent)
             m_matrixSessionActive = false;
 
             emit storageStatusChanged(
-                QStringLiteral("Encrypted storage closed")
+                tr("Encrypted storage closed")
             );
         }
     );
@@ -1451,7 +1451,7 @@ Backend::Backend(QObject *parent)
             m_storageOperationInProgress = false;
 
             emit storageStatusChanged(
-                QStringLiteral("Matrix room sync failed: ") + error
+                tr("Matrix room sync failed: ") + error
             );
         },
         Qt::QueuedConnection
@@ -1490,7 +1490,7 @@ Backend::Backend(QObject *parent)
 
             emit storageStatusChanged(
                 restored
-                    ? QStringLiteral("Matrix session restored")
+                    ? tr("Matrix session restored")
                     : QStringLiteral(
                         "Storage unlocked. Please sign in to Matrix."
                     )
@@ -1535,7 +1535,7 @@ Backend::Backend(QObject *parent)
             emit matrixLogoutSucceeded();
 
             emit storageStatusChanged(
-                QStringLiteral("Logged out of Matrix")
+                tr("Logged out of Matrix")
             );
         }
     );
@@ -1600,7 +1600,7 @@ Backend::Backend(QObject *parent)
            m_storageOperationInProgress = false;
 
            emit storageStatusChanged(
-               QStringLiteral("Matrix rooms retrieved")
+               tr("Matrix rooms retrieved")
            );
        },
        Qt::QueuedConnection
@@ -1614,7 +1614,7 @@ Backend::Backend(QObject *parent)
 
            if (!error.isEmpty()) {
                emit storageStatusChanged(
-                   QStringLiteral("Matrix sync resume failed: ") + error
+                   tr("Matrix sync resume failed: ") + error
                );
            }
        },
