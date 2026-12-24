@@ -9,20 +9,20 @@ Rectangle {
     property string searchText: ""
     property string selectedCategory: "recent"
     property var categories: [
-        { key: "recent", icon: "🕘", label: qsTr("Recent") },
-        { key: "all", icon: "✨", label: qsTr("All") },
-        { key: "faces", icon: "😀", label: qsTr("Faces") },
-        { key: "people", icon: "🧑", label: qsTr("People") },
-        { key: "hands", icon: "👋", label: qsTr("Hands") },
-        { key: "hearts", icon: "❤️", label: qsTr("Hearts") },
-        { key: "animals", icon: "🐱", label: qsTr("Animals") },
-        { key: "nature", icon: "🌿", label: qsTr("Nature") },
-        { key: "food", icon: "🍕", label: qsTr("Food") },
-        { key: "travel", icon: "🚀", label: qsTr("Travel") },
-        { key: "activities", icon: "⚽", label: qsTr("Activities") },
-        { key: "objects", icon: "💡", label: qsTr("Objects") },
-        { key: "symbols", icon: "🔣", label: qsTr("Symbols") },
-        { key: "flags", icon: "🏳️", label: qsTr("Flags") }
+        { key: "recent", icon: "🕘", label: qsTranslate("EmojiReactionPicker", "Recent") },
+        { key: "all", icon: "✨", label: qsTranslate("EmojiReactionPicker", "All") },
+        { key: "faces", icon: "😀", label: qsTranslate("EmojiReactionPicker", "Faces") },
+        { key: "people", icon: "🧑", label: qsTranslate("EmojiReactionPicker", "People") },
+        { key: "hands", icon: "👋", label: qsTranslate("EmojiReactionPicker", "Hands") },
+        { key: "hearts", icon: "❤️", label: qsTranslate("EmojiReactionPicker", "Hearts") },
+        { key: "animals", icon: "🐱", label: qsTranslate("EmojiReactionPicker", "Animals") },
+        { key: "nature", icon: "🌿", label: qsTranslate("EmojiReactionPicker", "Nature") },
+        { key: "food", icon: "🍕", label: qsTranslate("EmojiReactionPicker", "Food") },
+        { key: "travel", icon: "🚀", label: qsTranslate("EmojiReactionPicker", "Travel") },
+        { key: "activities", icon: "⚽", label: qsTranslate("EmojiReactionPicker", "Activities") },
+        { key: "objects", icon: "💡", label: qsTranslate("EmojiReactionPicker", "Objects") },
+        { key: "symbols", icon: "🔣", label: qsTranslate("EmojiReactionPicker", "Symbols") },
+        { key: "flags", icon: "🏳️", label: qsTranslate("EmojiReactionPicker", "Flags") }
     ]
     property var emojiList: EmojiData.emojiList
     readonly property var recentEmojiList: {
@@ -187,7 +187,7 @@ Rectangle {
                 Text {
                     font.family: picker.themeManager ? picker.themeManager.values["text.font_family"] : "Ubuntu"
                     anchors.fill: parent
-                    text: qsTr("Search emoji")
+                    text: qsTranslate("EmojiReactionPicker", "Search emoji")
                     color: (picker.themeManager ? picker.themeManager.values["emoji.muted_text"] : "#91A5B3")
                     font.pixelSize: units.gu(1.7)
                     verticalAlignment: Text.AlignVCenter
@@ -251,10 +251,10 @@ Rectangle {
                 anchors.centerIn: parent
                 width: parent.width - units.gu(3)
                 text: picker.searchText.length > 0
-                      ? qsTr("No matching emoji")
+                      ? qsTranslate("EmojiReactionPicker", "No matching emoji")
                       : (picker.selectedCategory === "recent"
-                         ? qsTr("Your recently used emoji will appear here")
-                         : qsTr("No emoji available"))
+                         ? qsTranslate("EmojiReactionPicker", "Your recently used emoji will appear here")
+                         : qsTranslate("EmojiReactionPicker", "No emoji available"))
                 color: picker.themeManager
                        ? picker.themeManager.values["emoji.muted_text"]
                        : "#91A5B3"
