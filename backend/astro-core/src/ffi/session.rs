@@ -91,7 +91,7 @@ pub unsafe extern "C" fn astro_matrix_restore(
         }
         Ok(Ok(None)) => 0,
         Ok(Err(message)) => {
-            set_storage_error(error_out, &message);
+            set_session_restore_error(error_out, &message);
             -1
         }
         Err(_) => {
