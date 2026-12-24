@@ -119,7 +119,7 @@ Column {
             Text {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - units.gu(9)
-                text: "SHARED ROOMS"
+                text: qsTr("SHARED ROOMS")
                 color: root.primaryText
                 font.family: root.fontFamily
                 font.pixelSize: units.gu(1.55 * root.textScale)
@@ -152,7 +152,7 @@ Column {
     Text {
         width: parent.width
         visible: root.expanded && root.loading
-        text: "Checking joined rooms… " + root.completed + "/" + (root.roomCandidates ? root.roomCandidates.length : 0)
+        text: qsTr("Checking joined rooms… ") + root.completed + "/" + (root.roomCandidates ? root.roomCandidates.length : 0)
         color: root.secondaryText
         font.family: root.fontFamily
         font.pixelSize: units.gu(1.35 * root.textScale)
@@ -161,7 +161,7 @@ Column {
     Text {
         width: parent.width
         visible: root.expanded && root.loaded && root.sharedRooms.length === 0
-        text: "No shared rooms found."
+        text: qsTr("No shared rooms found.")
         color: root.secondaryText
         font.family: root.fontFamily
         font.pixelSize: units.gu(1.4 * root.textScale)
