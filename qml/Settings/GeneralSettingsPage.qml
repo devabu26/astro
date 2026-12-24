@@ -85,6 +85,29 @@ Item {
                                             )
                                         }
 
+                                        function savedLanguageIndex() {
+                                            var options = root.translationManager
+                                                ? root.translationManager.languageOptions : []
+                                            var savedCode = root.generalPreferences
+                                                ? root.generalPreferences.language : ""
+
+                                            if (savedCode === "")
+                                                return 0
+
+                                            for (var i = 0; i < options.length; ++i) {
+                                                if (options[i].code === savedCode)
+                                                    return i
+                                            }
+                                            return 0
+                                        }
+
+                                        function refreshLanguageSelection() {
+                                            // OptionSelector manages selectedIndex internally
+                                            // after a delegate click. Reapply the preference
+                                            // explicitly whenever the page or model is rebuilt.
+                                            languageSelector.selectedIndex = savedLanguageIndex()
+                                        }
+
                                         OptionSelector {
                                             id: languageSelector
                                             width: parent.width
@@ -101,19 +124,7 @@ Item {
                                                         : " "
                                                 }
                                             }
-                                            selectedIndex: {
-                                                var options = root.translationManager
-                                                    ? root.translationManager.languageOptions : []
-                                                if (!root.generalPreferences
-                                                        || root.generalPreferences.language === "")
-                                                    return 0
-
-                                                for (var i = 0; i < options.length; ++i) {
-                                                    if (options[i].code === root.generalPreferences.language)
-                                                        return i
-                                                }
-                                                return 0
-                                            }
+                                            Component.onCompleted: Qt.callLater(languageColumn.refreshLanguageSelection)
                                             onDelegateClicked: {
                                                 if (!root.generalPreferences || index < 0)
                                                     return
@@ -123,8 +134,19 @@ Item {
                                                 if (index < options.length) {
                                                     if (root.saveLanguagePreference)
                                                         root.saveLanguagePreference(options[index].code)
+                                                    Qt.callLater(languageColumn.refreshLanguageSelection)
                                                 }
                                             }
+                                        }
+
+                                        Connections {
+                                            target: root.generalPreferences
+                                            onLanguageChanged: Qt.callLater(languageColumn.refreshLanguageSelection)
+                                        }
+
+                                        Connections {
+                                            target: root.translationManager
+                                            onLanguageOptionsChanged: Qt.callLater(languageColumn.refreshLanguageSelection)
                                         }
 
                                         Text {
