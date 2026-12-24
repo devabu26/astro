@@ -234,7 +234,7 @@ void Backend::openStorage(const QString &passphrase)
     m_storageOperationInProgress = true;
 
     emit storageStatusChanged(
-        QStringLiteral("Opening encrypted storage...")
+        tr("Opening encrypted storage...")
     );
 
     emit requestOpenStorage(passphrase, m_onlySendToVerifiedUsers);
