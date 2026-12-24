@@ -24,22 +24,22 @@ pub unsafe extern "C" fn astro_matrix_thumbnail(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_media_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
     if mxc_uri.is_null() {
-        set_error(error_out, "MXC URI must not be null");
+        set_media_error(error_out, "MXC URI must not be null");
         return -1;
     }
 
     if data_out.is_null() || len_out.is_null() {
-        set_error(error_out, "Media output pointers must not be null");
+        set_media_error(error_out, "Media output pointers must not be null");
         return -1;
     }
 
     if width == 0 || height == 0 {
-        set_error(error_out, "Thumbnail dimensions must be greater than zero");
+        set_media_error(error_out, "Thumbnail dimensions must be greater than zero");
         return -1;
     }
 
@@ -75,13 +75,12 @@ pub unsafe extern "C" fn astro_matrix_thumbnail(
         }
 
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_media_error(error_out, &message);
             -1
         }
 
         Err(_) => {
-            set_error(
-                error_out,
+            set_media_error(error_out,
                 "Unexpected Rust panic while downloading thumbnail",
             );
             -1
@@ -113,22 +112,22 @@ pub unsafe extern "C" fn astro_matrix_media_thumbnail(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_media_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
     if media_source_json.is_null() {
-        set_error(error_out, "Media source JSON must not be null");
+        set_media_error(error_out, "Media source JSON must not be null");
         return -1;
     }
 
     if data_out.is_null() || len_out.is_null() {
-        set_error(error_out, "Media output pointers must not be null");
+        set_media_error(error_out, "Media output pointers must not be null");
         return -1;
     }
 
     if width == 0 || height == 0 {
-        set_error(error_out, "Thumbnail dimensions must be greater than zero");
+        set_media_error(error_out, "Thumbnail dimensions must be greater than zero");
         return -1;
     }
 
@@ -160,13 +159,12 @@ pub unsafe extern "C" fn astro_matrix_media_thumbnail(
         }
 
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_media_error(error_out, &message);
             -1
         }
 
         Err(_) => {
-            set_error(
-                error_out,
+            set_media_error(error_out,
                 "Unexpected Rust panic while downloading media thumbnail",
             );
             -1
@@ -196,17 +194,17 @@ pub unsafe extern "C" fn astro_matrix_image(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_media_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
     if media_source_json.is_null() {
-        set_error(error_out, "Media source JSON must not be null");
+        set_media_error(error_out, "Media source JSON must not be null");
         return -1;
     }
 
     if data_out.is_null() || len_out.is_null() {
-        set_error(error_out, "Media output pointers must not be null");
+        set_media_error(error_out, "Media output pointers must not be null");
         return -1;
     }
 
@@ -238,12 +236,12 @@ pub unsafe extern "C" fn astro_matrix_image(
         }
 
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_media_error(error_out, &message);
             -1
         }
 
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while downloading image");
+            set_media_error(error_out, "Unexpected Rust panic while downloading image");
             -1
         }
     }
@@ -271,17 +269,17 @@ pub unsafe extern "C" fn astro_matrix_video(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_media_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
     if media_source_json.is_null() {
-        set_error(error_out, "Media source JSON must not be null");
+        set_media_error(error_out, "Media source JSON must not be null");
         return -1;
     }
 
     if data_out.is_null() || len_out.is_null() {
-        set_error(error_out, "Media output pointers must not be null");
+        set_media_error(error_out, "Media output pointers must not be null");
         return -1;
     }
 
@@ -313,12 +311,12 @@ pub unsafe extern "C" fn astro_matrix_video(
         }
 
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_media_error(error_out, &message);
             -1
         }
 
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while downloading video");
+            set_media_error(error_out, "Unexpected Rust panic while downloading video");
             -1
         }
     }
