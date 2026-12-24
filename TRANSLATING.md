@@ -16,7 +16,7 @@ lupdate -recursive qml \
     backend/QMLBackend/*.cpp \
     backend/StorageWorker/*.cpp \
     backend/notifications/*.cpp \
-    -locations relative -ts translations/qml_en.ts
+    -locations relative -ts translations/qml_*.ts
 ```
 
 On Fedora, the executable may be named `lupdate-qt5`; use that name if `lupdate` is not available. The Qt 5 Linguist tools can be installed with `sudo dnf install qt5-linguist`.
@@ -27,7 +27,7 @@ Alternatively, after configuring a CMake build directory, run:
 cmake --build <build-directory> --target update-translations
 ```
 
-The existing `update-qml-translations` target remains available as an alias. Extraction updates `translations/qml_en.ts` with strings marked for translation. Review the catalogue before committing it. Keep source locations and translator comments where they help explain context.
+The existing `update-qml-translations` target remains available as an alias. The build runs extraction against every `translations/qml_*.ts` catalogue, adding new entries to each language while preserving matching translations. New entries in non-English catalogues are marked unfinished for translators to complete. Review the updated catalogues before committing them. Keep source locations and translator comments where they help explain context.
 
 ## Stable QML translation contexts
 
