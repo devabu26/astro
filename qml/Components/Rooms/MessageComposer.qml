@@ -7,6 +7,7 @@ import Lomiri.Components 1.3
 Rectangle {
     id: root
 
+    // Boolean state
     property bool attachmentBusy: false
     property bool attachmentMenuVisible: false
     property bool formattingVisible: false
