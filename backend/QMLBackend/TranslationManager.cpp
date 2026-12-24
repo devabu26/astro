@@ -61,6 +61,7 @@ void TranslationManager::rebuildLanguageOptions(
     QVariantMap systemOption;
     systemOption.insert(QStringLiteral("code"), QString());
     systemOption.insert(QStringLiteral("label"), tr("System default"));
+    systemOption.insert(QStringLiteral("percent"), -1);
     options.append(systemOption);
 
     QVariantMap englishOption;
@@ -93,17 +94,20 @@ void TranslationManager::rebuildLanguageOptions(
         QString label = locale.nativeLanguageName();
         if (label.isEmpty())
             label = code;
+        if (!label.isEmpty())
+            label[0] = label.at(0).toUpper();
         if (locale.country() != QLocale::AnyCountry) {
             const QString country = QLocale::countryToString(locale.country());
             if (!country.isEmpty())
                 label += QStringLiteral(" (") + country + QLatin1Char(')');
         }
-        option.insert(QStringLiteral("percent"),
-                       progressByLanguage.value(code).toMap()
-                           .value(QStringLiteral("percent"), 0));
-        const int percent = option.value(QStringLiteral("percent")).toInt();
-        if (percent < 100)
-            label += QStringLiteral(" (%1%)").arg(percent);
+        const int percent = qBound(
+            0,
+            progressByLanguage.value(code).toMap()
+                .value(QStringLiteral("percent"), 0).toInt(),
+            100
+        );
+        option.insert(QStringLiteral("percent"), percent);
         option.insert(QStringLiteral("label"), label);
         options.append(option);
     }
