@@ -20,28 +20,22 @@ def catalogue_progress(path):
 
     total = len(active)
     translated = 0
-    for message in root.findall(".//message"):
-        translation = message.find("translation")
-        if translation is None:
-            continue
-        if translation.get("type") in ("obsolete", "vanished", "unfinished"):
+    for translation in active:
+        # Qt Linguist status is authoritative. Identical source/translation
+        # text can be valid across languages (shared words, names, technical
+        # terms), so never infer unfinished status by comparing the strings.
+        if translation.get("type") == "unfinished":
             continue
 
-        source = message.findtext("source", default="").strip()
         variants = translation.findall("numerusform")
         if variants:
-            variant_texts = ["".join(v.itertext()).strip() for v in variants]
-            # A plural translation is complete only when every required form
-            # is present, and counts as translated only when at least one
-            # form differs from the source text.
-            complete = all(variant_texts)
-            changed = any(value != source for value in variant_texts if value)
+            # A plural message is complete only when every required form
+            # contains text.
+            complete = all("".join(v.itertext()).strip() for v in variants)
         else:
-            value = "".join(translation.itertext()).strip()
-            complete = bool(value)
-            changed = bool(value) and value != source
+            complete = bool("".join(translation.itertext()).strip())
 
-        if complete and changed:
+        if complete:
             translated += 1
 
     percent = int((translated * 100 + total / 2) / total) if total else 0
