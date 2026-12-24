@@ -35,7 +35,7 @@ pub unsafe extern "C" fn astro_matrix_register_push_token(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -75,7 +75,7 @@ pub unsafe extern "C" fn astro_matrix_unregister_push_token(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
