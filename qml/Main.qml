@@ -1415,8 +1415,6 @@ MainView {
             avatarUrl: root.profileAvatarUrl
             backend: astroBackend
             roomCandidates: chatPage.sharedRoomCandidates()
-            directRoomCandidates: chatPage.directRoomCandidates()
-            directRoomsReady: chatPage.directRoomIndexReady
             themeManager: astroThemeManager
             onConversationRoomRequested: {
                 chatPage.openNotification(roomId, "")
