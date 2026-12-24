@@ -729,6 +729,11 @@ MainView {
     Connections {
         target: generalPreferences
         onLanguageChanged: {
+            // Qt.labs.settings persists this property automatically. Sync
+            // immediately so a language choice survives an abrupt app exit
+            // instead of waiting for the settings backend's normal flush.
+            generalPreferences.sync()
+
             astroTranslationManager.setLanguage(
                 generalPreferences.language,
                 Qt.resolvedUrl("i18n/")
