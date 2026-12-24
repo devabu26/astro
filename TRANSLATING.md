@@ -49,3 +49,23 @@ Astro starts in the system locale by default. The General settings page offers *
 The runtime `TranslationManager` loads the selected catalogue and asks the QML engine to retranslate existing bindings, so changing language does not require an application restart. If no catalogue exists for the selected locale, Astro safely falls back to the original English source strings.
 
 Only strings marked with `qsTr()` or `qsTranslate()` are extracted. The language selector and catalogue pipeline are in place, but the wider QML interface still needs its user-visible strings migrated before translations can cover the whole application.
+
+
+## Rust errors and the Qt translation boundary
+
+Rust does not maintain a separate translation catalogue. It returns errors through the FFI as a JSON envelope:
+
+```json
+{
+  "code": "matrix.room_not_found",
+  "detail": "Optional technical diagnostic"
+}
+```
+
+- `code` is a stable, language-independent identifier. Use lowercase, namespaced identifiers such as `matrix.room_not_found` or `storage.invalid_passphrase`; never use translated text as an identifier.
+- `detail` is optional technical context. Do not rely on it as the user-facing message.
+- Rust FFI code should use `set_error_with_code(error_out, code, detail)` for migrated operations. The existing `set_error()` wrapper emits `rust.legacy` and preserves the old message while operations are migrated.
+- C++ StorageWorker code should pass FFI errors through `rustErrorToQString()`. Add the user-facing wording for each stable code to the mapping in `RustError.cpp` using `QCoreApplication::translate("RustErrors", "...")`.
+- Keep Matrix event types, identifiers, protocol values, debug logs, and raw SDK diagnostics out of the translation catalogue.
+
+The C++ helper accepts both structured envelopes and legacy plain-text errors, allowing Rust operations to migrate incrementally without breaking existing callers. Unknown codes preserve their diagnostic detail as a safe fallback. Runtime language changes are handled by the same Qt Linguist catalogue as QML and the rest of C++.
