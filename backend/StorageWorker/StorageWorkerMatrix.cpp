@@ -423,7 +423,7 @@ void StorageWorker::resumeMatrixSync()
 // Room timeline retrieval
 // =============================================================
 
-void StorageWorker::fetchRoomMembers(const QString &roomId)
+void StorageWorker::fetchRoomMembers(const QString &roomId, const QString &userId)
 {
     if (!m_matrixClient || roomId.trimmed().isEmpty()) {
         emit matrixRoomMembersUpdated(roomId, QString(),
@@ -432,7 +432,26 @@ void StorageWorker::fetchRoomMembers(const QString &roomId)
         return;
     }
     const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray userIdBytes = userId.trimmed().toUtf8();
     char *error = nullptr;
+    if (!userIdBytes.isEmpty()) {
+        const int32_t isMember = astro_matrix_room_has_joined_member(
+            m_matrixClient, roomIdBytes.constData(), userIdBytes.constData(), &error);
+        if (isMember < 0) {
+            const QString message = error ? rustErrorToQString(error)
+                                          : tr("Could not check room membership");
+            if (error) astro_string_free(error);
+            emit matrixRoomMembersUpdated(roomId, QString(), message);
+            return;
+        }
+        if (error) astro_string_free(error);
+        const QJsonObject resultObject{{"room_id", roomId},
+                                       {"user_id", QString::fromUtf8(userIdBytes)},
+                                       {"is_member", isMember == 1}};
+        emit matrixRoomMembersUpdated(roomId,
+            QString::fromUtf8(QJsonDocument(resultObject).toJson(QJsonDocument::Compact)), QString());
+        return;
+    }
     char *json = astro_matrix_get_room_members_json(m_matrixClient, roomIdBytes.constData(), &error);
     if (!json) {
         const QString message = error ? rustErrorToQString(error)
