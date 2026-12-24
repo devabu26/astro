@@ -208,6 +208,7 @@ impl MatrixClientManager {
             restore_task: None,
             session_path,
             sync_task: None,
+            initial_sync_complete: Arc::new(AtomicBool::new(false)),
             rtc_sticky_task: None,
             active_timeline_room: Arc::new(Mutex::new(None)),
             pending_timeline_recovery: Arc::new(Mutex::new(Vec::new())),
