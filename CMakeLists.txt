@@ -233,9 +233,14 @@ if(ASTRO_LUPDATE_EXECUTABLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js")
     list(APPEND ASTRO_QML_TRANSLATION_SOURCES
         "${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend/TranslationManager.cpp")
+    file(GLOB_RECURSE ASTRO_CPP_TRANSLATION_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/StorageWorker/*.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/backend/notifications/*.cpp")
     add_custom_target(update-qml-translations
         COMMAND "${ASTRO_LUPDATE_EXECUTABLE}"
             ${ASTRO_QML_TRANSLATION_SOURCES}
+            ${ASTRO_CPP_TRANSLATION_SOURCES}
             -recursive
             -locations relative
             -ts "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_en.ts"
