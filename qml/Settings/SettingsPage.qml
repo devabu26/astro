@@ -44,16 +44,16 @@ Item {
     property var translationManager
     property var categories: [
 
-        { name: "General", displayName: qsTr("General"), subtitle: qsTr("Language and accessibility"), symbol: "⚙" },
-        { name: "Account", displayName: qsTr("Account"), subtitle: qsTr("Matrix identity and sign-in"), symbol: "♙" },
-        { name: "Appearance", displayName: qsTr("Appearance"), subtitle: qsTr("Themes, colours and chat layout"), symbol: "◐" },
-        { name: "Notifications", displayName: qsTr("Notifications"), subtitle: qsTr("Messages, alerts and sounds"), symbol: "♢" },
-        { name: "Privacy & Security", displayName: qsTr("Privacy & Security"), subtitle: qsTr("Encryption and account security"), symbol: "◆" },
-        { name: "Chats & Rooms", displayName: qsTr("Chats & Rooms"), subtitle: qsTr("Messages and room behaviour"), symbol: "▤" },
-        { name: "Calls", displayName: qsTr("Calls"), subtitle: qsTr("Audio, video and screen sharing"), symbol: "🕽" },
-        { name: "Network Diagnostics", displayName: qsTr("Network Diagnostics"), subtitle: qsTr("Connection status and bearer information"), symbol: "⌁" },
-        { name: "Media & Storage", displayName: qsTr("Media & Storage"), subtitle: qsTr("Images, stickers, downloads and cache"), symbol: "▧" },
-        { name: "About Astro", displayName: qsTr("About Astro"), subtitle: qsTr("Version and project information"), symbol: "ⓘ" }
+        { name: "General", displayName: qsTranslate("SettingsPage", "General"), subtitle: qsTranslate("SettingsPage", "Language and accessibility"), symbol: "⚙" },
+        { name: "Account", displayName: qsTranslate("SettingsPage", "Account"), subtitle: qsTranslate("SettingsPage", "Matrix identity and sign-in"), symbol: "♙" },
+        { name: "Appearance", displayName: qsTranslate("SettingsPage", "Appearance"), subtitle: qsTranslate("SettingsPage", "Themes, colours and chat layout"), symbol: "◐" },
+        { name: "Notifications", displayName: qsTranslate("SettingsPage", "Notifications"), subtitle: qsTranslate("SettingsPage", "Messages, alerts and sounds"), symbol: "♢" },
+        { name: "Privacy & Security", displayName: qsTranslate("SettingsPage", "Privacy & Security"), subtitle: qsTranslate("SettingsPage", "Encryption and account security"), symbol: "◆" },
+        { name: "Chats & Rooms", displayName: qsTranslate("SettingsPage", "Chats & Rooms"), subtitle: qsTranslate("SettingsPage", "Messages and room behaviour"), symbol: "▤" },
+        { name: "Calls", displayName: qsTranslate("SettingsPage", "Calls"), subtitle: qsTranslate("SettingsPage", "Audio, video and screen sharing"), symbol: "🕽" },
+        { name: "Network Diagnostics", displayName: qsTranslate("SettingsPage", "Network Diagnostics"), subtitle: qsTranslate("SettingsPage", "Connection status and bearer information"), symbol: "⌁" },
+        { name: "Media & Storage", displayName: qsTranslate("SettingsPage", "Media & Storage"), subtitle: qsTranslate("SettingsPage", "Images, stickers, downloads and cache"), symbol: "▧" },
+        { name: "About Astro", displayName: qsTranslate("SettingsPage", "About Astro"), subtitle: qsTranslate("SettingsPage", "Version and project information"), symbol: "ⓘ" }
     ]
 
     property string pendingSearchSettingId: ""
@@ -291,7 +291,7 @@ Item {
                         font.family: root.themeHeadingFontFamily
                         text: root.selectedCategory === ""
                               || root.wideLayout
-                              ? qsTr("Settings") : root.categoryTitle(root.selectedCategory)
+                              ? qsTranslate("SettingsPage", "Settings") : root.categoryTitle(root.selectedCategory)
                         color: root.primaryText
                         font.pixelSize: units.gu(root.headingTextSize)
                         font.bold: true
@@ -314,7 +314,7 @@ Item {
                     themeManager: root.themeManager
                     width: Math.max(units.gu(18), parent.width - units.gu(27))
                     anchors.verticalCenter: parent.verticalCenter
-                    placeholderText: qsTr("Search all settings…")
+                    placeholderText: qsTranslate("SettingsPage", "Search all settings…")
                     text: root.settingsSearchText
                     onTextChanged: {
                         root.settingsSearchText = text
@@ -367,7 +367,7 @@ Item {
                         Text {
 
                             font.family: root.themeFont
-                            text: qsTr("YOUR PREFERENCES")
+                            text: qsTranslate("SettingsPage", "YOUR PREFERENCES")
                             color: root.accentColor
                             font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
                             font.bold: true
@@ -605,7 +605,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: qsTr("MESSAGING")
+                                    text: qsTranslate("SettingsPage", "MESSAGING")
                                     color: root.accentColor
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -616,20 +616,20 @@ Item {
                                     model: [
                                         {
                                             key: "sendReadReceiptsEnabled",
-                                            title: qsTr("Read receipts"),
-                                            description: qsTr("Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference."),
+                                            title: qsTranslate("SettingsPage", "Read receipts"),
+                                            description: qsTranslate("SettingsPage", "Let other people know when you have read their messages. This applies alongside any per-room read-receipt preference."),
                                             fallback: true
                                         },
                                         {
                                             key: "typingIndicatorsEnabled",
-                                            title: qsTr("Typing indicators"),
-                                            description: qsTr("Send typing notifications while you write, and show typing activity from other room members."),
+                                            title: qsTranslate("SettingsPage", "Typing indicators"),
+                                            description: qsTranslate("SettingsPage", "Send typing notifications while you write, and show typing activity from other room members."),
                                             fallback: true
                                         },
                                         {
                                             key: "groupConsecutiveMessages",
-                                            title: qsTr("Group consecutive messages"),
-                                            description: qsTr("Group consecutive messages from the same person to make conversations easier to scan."),
+                                            title: qsTranslate("SettingsPage", "Group consecutive messages"),
+                                            description: qsTranslate("SettingsPage", "Group consecutive messages from the same person to make conversations easier to scan."),
                                             fallback: true
                                         },
                                     ]
@@ -725,7 +725,7 @@ Item {
 
                                         Text {
                                             width: parent.width
-                                            text: qsTr("Message avatars")
+                                            text: qsTranslate("SettingsPage", "Message avatars")
                                             color: root.primaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.8 * root.bodyTextSize / 1.8)
@@ -733,7 +733,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
-                                            text: qsTr("Choose when sender profile pictures appear in the conversation.")
+                                            text: qsTranslate("SettingsPage", "Choose when sender profile pictures appear in the conversation.")
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.5 * root.bodyTextSize / 1.8)
@@ -757,9 +757,9 @@ Item {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 text: !root.chatPreferences ||
                                                     root.chatPreferences.messageAvatarDisplayMode === "default"
-                                                    ? qsTr("Default")
+                                                    ? qsTranslate("SettingsPage", "Default")
                                                     : root.chatPreferences.messageAvatarDisplayMode === "all"
-                                                      ? qsTr("All — show every message") : qsTr("None")
+                                                      ? qsTranslate("SettingsPage", "All — show every message") : qsTranslate("SettingsPage", "None")
                                                 color: root.primaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
@@ -786,9 +786,9 @@ Item {
                                             spacing: units.gu(0.3)
                                             Repeater {
                                                 model: [
-                                                    { value: "default", label: qsTr("Default"), detail: qsTr("Show an avatar at the start of each sender's message group.") },
-                                                    { value: "all", label: qsTr("All"), detail: qsTr("Show an avatar beside every message.") },
-                                                    { value: "none", label: qsTr("None"), detail: qsTr("Hide message avatars.") }
+                                                    { value: "default", label: qsTranslate("SettingsPage", "Default"), detail: qsTranslate("SettingsPage", "Show an avatar at the start of each sender's message group.") },
+                                                    { value: "all", label: qsTranslate("SettingsPage", "All"), detail: qsTranslate("SettingsPage", "Show an avatar beside every message.") },
+                                                    { value: "none", label: qsTranslate("SettingsPage", "None"), detail: qsTranslate("SettingsPage", "Hide message avatars.") }
                                                 ]
                                                 delegate: Rectangle {
                                                     width: avatarModeMenu.width
@@ -869,7 +869,7 @@ Item {
 
                                 Text {
                                     width: parent.width
-                                    text: qsTr("MICROPHONE")
+                                    text: qsTranslate("SettingsPage", "MICROPHONE")
                                     color: root.accentColor
                                     font.family: root.themeFont
                                     font.pixelSize: units.gu(1.35 * root.bodyTextSize / 1.8)
@@ -897,7 +897,7 @@ Item {
                                         spacing: units.gu(1)
                                         Text {
                                             width: parent.width
-                                            text: qsTr("Microphone source")
+                                            text: qsTranslate("SettingsPage", "Microphone source")
                                             color: root.primaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
@@ -905,7 +905,7 @@ Item {
                                         OptionSelector {
                                             id: microphoneSourceSelector
                                             width: parent.width
-                                            model: root.backend ? root.backend.rtcMicrophoneDevices() : [qsTr("Default (system microphone)")]
+                                            model: root.backend ? root.backend.rtcMicrophoneDevices() : [qsTranslate("SettingsPage", "Default (system microphone)")]
                                             selectedIndex: {
                                                 if (!root.backend) return 0
                                                 var selectedDevice = root.backend.rtcMicrophoneDevice()
@@ -919,7 +919,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
-                                            text: qsTr("Default uses the microphone selected by Ubuntu Touch. A changed source is used the next time you join a call.")
+                                            text: qsTranslate("SettingsPage", "Default uses the microphone selected by Ubuntu Touch. A changed source is used the next time you join a call.")
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.25 * root.bodyTextSize / 1.8)
@@ -929,7 +929,7 @@ Item {
                                             width: parent.width
                                             Text {
                                                 width: parent.width - units.gu(8)
-                                                text: qsTr("Outgoing microphone volume")
+                                                text: qsTranslate("SettingsPage", "Outgoing microphone volume")
                                                 color: root.primaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.7 * root.bodyTextSize / 1.8)
@@ -965,7 +965,7 @@ Item {
                                             width: parent.width
                                             Text {
                                                 width: parent.width / 2
-                                                text: qsTr("0 · Silent")
+                                                text: qsTranslate("SettingsPage", "0 · Silent")
                                                 color: root.secondaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.2 * root.bodyTextSize / 1.8)
@@ -973,7 +973,7 @@ Item {
                                             Text {
                                                 width: parent.width / 2
                                                 horizontalAlignment: Text.AlignRight
-                                                text: qsTr("1.5 · Boost")
+                                                text: qsTranslate("SettingsPage", "1.5 · Boost")
                                                 color: root.secondaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.2 * root.bodyTextSize / 1.8)
@@ -981,7 +981,7 @@ Item {
                                         }
                                         Text {
                                             width: parent.width
-                                            text: qsTr("1.00× is the normal microphone level. Boost can make your voice louder, but may also increase background noise or cause clipping.")
+                                            text: qsTranslate("SettingsPage", "1.00× is the normal microphone level. Boost can make your voice louder, but may also increase background noise or cause clipping.")
                                             color: root.secondaryText
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.3 * root.bodyTextSize / 1.8)
@@ -1100,8 +1100,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "general.language"
-                            title: qsTr("Language")
-                            description: qsTr("Choose the language used by Astro.")
+                            title: qsTranslate("SettingsPage", "Language")
+                            description: qsTranslate("SettingsPage", "Choose the language used by Astro.")
                             keywords: "language locale translation localization"
                             category: "General"
                             pageKey: "General"
@@ -1110,8 +1110,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "general.dateFormat"
-                            title: qsTr("Date format")
-                            description: qsTr("Choose a preset or enter a custom date format for conversation timelines.")
+                            title: qsTranslate("SettingsPage", "Date format")
+                            description: qsTranslate("SettingsPage", "Choose a preset or enter a custom date format for conversation timelines.")
                             keywords: "date format custom dd mm yyyy locale"
                             category: "General"
                             pageKey: "General"
@@ -1120,8 +1120,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "general.clockFormat"
-                            title: qsTr("Clock format")
-                            description: qsTr("Choose a 12-hour or 24-hour clock for message timestamps.")
+                            title: qsTranslate("SettingsPage", "Clock format")
+                            description: qsTranslate("SettingsPage", "Choose a 12-hour or 24-hour clock for message timestamps.")
                             keywords: "time clock 12 hour 24 hour am pm"
                             category: "General"
                             pageKey: "General"
@@ -1137,8 +1137,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "account.displayName"
-                            title: qsTr("Display name")
-                            description: qsTr("Change the Matrix display name shown to other people.")
+                            title: qsTranslate("SettingsPage", "Display name")
+                            description: qsTranslate("SettingsPage", "Change the Matrix display name shown to other people.")
                             keywords: "profile name identity matrix"
                             category: "Account"
                             pageKey: "Account"
@@ -1147,8 +1147,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "account.profilePicture"
-                            title: qsTr("Profile picture")
-                            description: qsTr("Change the profile picture associated with your Matrix account.")
+                            title: qsTranslate("SettingsPage", "Profile picture")
+                            description: qsTranslate("SettingsPage", "Change the profile picture associated with your Matrix account.")
                             keywords: "avatar photo image upload"
                             category: "Account"
                             pageKey: "Account"
@@ -1157,8 +1157,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "account.logout"
-                            title: qsTr("Log out of Matrix")
-                            description: qsTr("Sign out of the active Matrix account.")
+                            title: qsTranslate("SettingsPage", "Log out of Matrix")
+                            description: qsTranslate("SettingsPage", "Sign out of the active Matrix account.")
                             keywords: "sign out session logout"
                             category: "Account"
                             pageKey: "Account"
@@ -1174,8 +1174,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.theme"
-                            title: qsTr("Theme")
-                            description: qsTr("Choose the visual theme used throughout Astro.")
+                            title: qsTranslate("SettingsPage", "Theme")
+                            description: qsTranslate("SettingsPage", "Choose the visual theme used throughout Astro.")
                             keywords: "colour color palette dark light theme"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1184,8 +1184,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.loginAnimations"
-                            title: qsTr("Login-page animations")
-                            description: qsTr("Show decorative theme animations on the storage and Matrix login screens.")
+                            title: qsTranslate("SettingsPage", "Login-page animations")
+                            description: qsTranslate("SettingsPage", "Show decorative theme animations on the storage and Matrix login screens.")
                             keywords: "motion animation login background"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1194,8 +1194,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.sideDecorations"
-                            title: qsTr("Side decorations")
-                            description: qsTr("Configure decorative side banners, their design and visibility.")
+                            title: qsTranslate("SettingsPage", "Side decorations")
+                            description: qsTranslate("SettingsPage", "Configure decorative side banners, their design and visibility.")
                             keywords: "decoration banner side display design"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1203,8 +1203,8 @@ Component {
                         }            SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.patternDensity"
-                            title: qsTr("Pattern density")
-                            description: qsTr("Adjust the density of decorative patterns.")
+                            title: qsTranslate("SettingsPage", "Pattern density")
+                            description: qsTranslate("SettingsPage", "Adjust the density of decorative patterns.")
                             keywords: "pattern density decoration"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1213,8 +1213,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationWidth"
-                            title: qsTr("Decoration width")
-                            description: qsTr("Adjust the width of side decorations.")
+                            title: qsTranslate("SettingsPage", "Decoration width")
+                            description: qsTranslate("SettingsPage", "Adjust the width of side decorations.")
                             keywords: "width banner decoration"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1223,8 +1223,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationOpacity"
-                            title: qsTr("Decoration opacity")
-                            description: qsTr("Adjust the opacity of side decorations.")
+                            title: qsTranslate("SettingsPage", "Decoration opacity")
+                            description: qsTranslate("SettingsPage", "Adjust the opacity of side decorations.")
                             keywords: "opacity transparency banner"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1233,8 +1233,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationDisplay"
-                            title: qsTr("Decoration display")
-                            description: qsTr("Choose where side decorations are shown.")
+                            title: qsTranslate("SettingsPage", "Decoration display")
+                            description: qsTranslate("SettingsPage", "Choose where side decorations are shown.")
                             keywords: "side banner display theme default all rooms login off"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1243,8 +1243,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "appearance.decorationDesign"
-                            title: qsTr("Decoration design")
-                            description: qsTr("Choose the visual style used for side decorations.")
+                            title: qsTranslate("SettingsPage", "Decoration design")
+                            description: qsTranslate("SettingsPage", "Choose the visual style used for side decorations.")
                             keywords: "side banner design style botanical gothic deco circuit stripes"
                             category: "Appearance"
                             pageKey: "Appearance"
@@ -1260,8 +1260,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.push"
-                            title: qsTr("Push notifications")
-                            description: qsTr("Allow the Matrix server to send notifications through the Ubuntu push service.")
+                            title: qsTranslate("SettingsPage", "Push notifications")
+                            description: qsTranslate("SettingsPage", "Allow the Matrix server to send notifications through the Ubuntu push service.")
                             keywords: "push background closed alerts"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1270,8 +1270,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.banners"
-                            title: qsTr("Banner notifications")
-                            description: qsTr("Show notification banners inside Astro while you are using the app.")
+                            title: qsTranslate("SettingsPage", "Banner notifications")
+                            description: qsTranslate("SettingsPage", "Show notification banners inside Astro while you are using the app.")
                             keywords: "banner in-app alerts"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1280,8 +1280,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.callerName"
-                            title: qsTr("Show caller name")
-                            description: qsTr("Include the verified caller's Matrix display name in incoming-call push notifications.")
+                            title: qsTranslate("SettingsPage", "Show caller name")
+                            description: qsTranslate("SettingsPage", "Include the verified caller's Matrix display name in incoming-call push notifications.")
                             keywords: "caller name incoming call privacy"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1290,8 +1290,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "notifications.privacy"
-                            title: qsTr("Notification privacy")
-                            description: qsTr("Choose how much information Astro includes in message notifications and previews.")
+                            title: qsTranslate("SettingsPage", "Notification privacy")
+                            description: qsTranslate("SettingsPage", "Choose how much information Astro includes in message notifications and previews.")
                             keywords: "privacy message preview lock screen"
                             category: "Notifications"
                             pageKey: "Notifications"
@@ -1307,8 +1307,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.backgroundActivity"
-                            title: qsTr("Allow Astro to run in the background")
-                            description: qsTr("Allow background activity so Astro can receive notifications and maintain services.")
+                            title: qsTranslate("SettingsPage", "Allow Astro to run in the background")
+                            description: qsTranslate("SettingsPage", "Allow background activity so Astro can receive notifications and maintain services.")
                             keywords: "background battery activity"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1317,8 +1317,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.encryptedStorage"
-                            title: qsTr("Encrypted Astro storage")
-                            description: qsTr("Lock your local storage to secure your Astro data.")
+                            title: qsTranslate("SettingsPage", "Encrypted Astro storage")
+                            description: qsTranslate("SettingsPage", "Lock your local storage to secure your Astro data.")
                             keywords: "encrypted vault storage local data"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1327,8 +1327,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.requirePassword"
-                            title: qsTr("Require password at startup")
-                            description: qsTr("Require your storage password when Astro starts.")
+                            title: qsTranslate("SettingsPage", "Require password at startup")
+                            description: qsTranslate("SettingsPage", "Require your storage password when Astro starts.")
                             keywords: "password startup unlock authentication"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1337,8 +1337,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.lock"
-                            title: qsTr("Lock Astro")
-                            description: qsTr("Lock the local Astro storage now.")
+                            title: qsTranslate("SettingsPage", "Lock Astro")
+                            description: qsTranslate("SettingsPage", "Lock the local Astro storage now.")
                             keywords: "lock vault secure"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1347,8 +1347,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.roomKeyTransfer"
-                            title: qsTr("Room encryption keys")
-                            description: qsTr("Import or export password-protected Matrix room keys.")
+                            title: qsTranslate("SettingsPage", "Room encryption keys")
+                            description: qsTranslate("SettingsPage", "Import or export password-protected Matrix room keys.")
                             keywords: "room keys encryption import export backup"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1357,8 +1357,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.verifiedOnly"
-                            title: qsTr("Only send to verified users")
-                            description: qsTr("In encrypted rooms, share decryption keys only with devices trusted through verification.")
+                            title: qsTranslate("SettingsPage", "Only send to verified users")
+                            description: qsTranslate("SettingsPage", "In encrypted rooms, share decryption keys only with devices trusted through verification.")
                             keywords: "verified trusted cross-signed devices encryption"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1367,8 +1367,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.unverifiedCalls"
-                            title: qsTr("Allow calls with unverified devices")
-                            description: qsTr("Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner.")
+                            title: qsTranslate("SettingsPage", "Allow calls with unverified devices")
+                            description: qsTranslate("SettingsPage", "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner.")
                             keywords: "unverified devices calls media keys trust"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1377,8 +1377,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.registeredDevices"
-                            title: qsTr("Registered devices")
-                            description: qsTr("Review and manage devices registered to your Matrix account.")
+                            title: qsTranslate("SettingsPage", "Registered devices")
+                            description: qsTranslate("SettingsPage", "Review and manage devices registered to your Matrix account.")
                             keywords: "sessions devices rename revoke sign out"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1387,8 +1387,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "security.deleteAll"
-                            title: qsTr("Delete Everything")
-                            description: qsTr("Permanently delete encrypted Astro storage, your Matrix session and local Matrix data.")
+                            title: qsTranslate("SettingsPage", "Delete Everything")
+                            description: qsTranslate("SettingsPage", "Permanently delete encrypted Astro storage, your Matrix session and local Matrix data.")
                             keywords: "delete erase remove reset wipe"
                             category: "Privacy & Security"
                             pageKey: "Privacy & Security"
@@ -1404,8 +1404,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.messageAvatars"
-                            title: qsTr("Message avatars")
-                            description: qsTr("Show avatars alongside messages in chats.")
+                            title: qsTranslate("SettingsPage", "Message avatars")
+                            description: qsTranslate("SettingsPage", "Show avatars alongside messages in chats.")
                             keywords: "avatar sender profile image messages"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1414,8 +1414,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.readReceipts"
-                            title: qsTr("Read receipts")
-                            description: qsTr("Let other people know when you have read their messages.")
+                            title: qsTranslate("SettingsPage", "Read receipts")
+                            description: qsTranslate("SettingsPage", "Let other people know when you have read their messages.")
                             keywords: "read receipts seen message"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1424,8 +1424,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.typingIndicators"
-                            title: qsTr("Typing indicators")
-                            description: qsTr("Send typing notifications and show typing activity from other room members.")
+                            title: qsTranslate("SettingsPage", "Typing indicators")
+                            description: qsTranslate("SettingsPage", "Send typing notifications and show typing activity from other room members.")
                             keywords: "typing notifications activity"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1434,8 +1434,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "chats.groupMessages"
-                            title: qsTr("Group consecutive messages")
-                            description: qsTr("Group consecutive messages from the same person.")
+                            title: qsTranslate("SettingsPage", "Group consecutive messages")
+                            description: qsTranslate("SettingsPage", "Group consecutive messages from the same person.")
                             keywords: "message grouping conversation layout"
                             category: "Chats & Rooms"
                             pageKey: "Chats & Rooms"
@@ -1451,8 +1451,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.microphone"
-                            title: qsTr("Microphone source and volume")
-                            description: qsTr("Choose the microphone input and adjust outgoing microphone level.")
+                            title: qsTranslate("SettingsPage", "Microphone source and volume")
+                            description: qsTranslate("SettingsPage", "Choose the microphone input and adjust outgoing microphone level.")
                             keywords: "input device source gain volume sensitivity boost"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1461,8 +1461,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.echoCancellationEnabled"
-                            title: qsTr("Echo cancellation")
-                            description: qsTr("Reduces the sound of other participants coming back through your microphone.")
+                            title: qsTranslate("SettingsPage", "Echo cancellation")
+                            description: qsTranslate("SettingsPage", "Reduces the sound of other participants coming back through your microphone.")
                             keywords: "audio call microphone processing enhancement echo"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1471,8 +1471,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.noiseSuppressionEnabled"
-                            title: qsTr("Noise suppression")
-                            description: qsTr("Reduces background noise such as fans, traffic and room noise.")
+                            title: qsTranslate("SettingsPage", "Noise suppression")
+                            description: qsTranslate("SettingsPage", "Reduces background noise such as fans, traffic and room noise.")
                             keywords: "audio call microphone processing enhancement noise"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1481,8 +1481,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.highPassFilterEnabled"
-                            title: qsTr("High-pass filter")
-                            description: qsTr("Reduces low-frequency rumble, handling noise and microphone vibration.")
+                            title: qsTranslate("SettingsPage", "High-pass filter")
+                            description: qsTranslate("SettingsPage", "Reduces low-frequency rumble, handling noise and microphone vibration.")
                             keywords: "audio call microphone processing enhancement filter"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1491,8 +1491,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "calls.audio.automaticMicrophoneGainEnabled"
-                            title: qsTr("Automatic microphone gain")
-                            description: qsTr("Automatically adjusts microphone sensitivity as your speaking volume changes.")
+                            title: qsTranslate("SettingsPage", "Automatic microphone gain")
+                            description: qsTranslate("SettingsPage", "Automatically adjusts microphone sensitivity as your speaking volume changes.")
                             keywords: "audio call microphone processing enhancement volume gain"
                             category: "Calls"
                             pageKey: "Calls"
@@ -1508,8 +1508,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.linkPreviews"
-                            title: qsTr("Show link previews")
-                            description: qsTr("Automatically show webpage titles, descriptions and images for links shared in chats.")
+                            title: qsTranslate("SettingsPage", "Show link previews")
+                            description: qsTranslate("SettingsPage", "Automatically show webpage titles, descriptions and images for links shared in chats.")
                             keywords: "webpage preview URL images description"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1518,8 +1518,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.gifSupport"
-                            title: qsTr("Enable GIF support")
-                            description: qsTr("Show the GIF finder in chats and allow searching and sending animated GIFs.")
+                            title: qsTranslate("SettingsPage", "Enable GIF support")
+                            description: qsTranslate("SettingsPage", "Show the GIF finder in chats and allow searching and sending animated GIFs.")
                             keywords: "animated images gif search send"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1528,8 +1528,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.gifOptions"
-                            title: qsTr("GIF options")
-                            description: qsTr("Configure GIF search behaviour and related options.")
+                            title: qsTranslate("SettingsPage", "GIF options")
+                            description: qsTranslate("SettingsPage", "Configure GIF search behaviour and related options.")
                             keywords: "gif preferences options"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1538,8 +1538,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.gifSources"
-                            title: qsTr("GIF sources")
-                            description: qsTr("Choose which services appear in combined GIF searches.")
+                            title: qsTranslate("SettingsPage", "GIF sources")
+                            description: qsTranslate("SettingsPage", "Choose which services appear in combined GIF searches.")
                             keywords: "providers services sources search"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1548,8 +1548,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.mastodonInstances"
-                            title: qsTr("Additional Fediverse instances")
-                            description: qsTr("Search public GIF hashtags on extra Mastodon-compatible servers.")
+                            title: qsTranslate("SettingsPage", "Additional Fediverse instances")
+                            description: qsTranslate("SettingsPage", "Search public GIF hashtags on extra Mastodon-compatible servers.")
                             keywords: "fediverse mastodon instances servers domains"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1558,8 +1558,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.threadiverseInstances"
-                            title: qsTr("Additional Lemmy and PieFed instances")
-                            description: qsTr("Add public instances to include them in GIF searches and Popular GIFs.")
+                            title: qsTranslate("SettingsPage", "Additional Lemmy and PieFed instances")
+                            description: qsTranslate("SettingsPage", "Add public instances to include them in GIF searches and Popular GIFs.")
                             keywords: "lemmy piefed threadiverse instances"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
@@ -1568,8 +1568,8 @@ Component {
             SearchableSetting {
                             searchManager: settingsSearchManager
                             settingId: "media.communities"
-                            title: qsTr("Fediverse communities")
-                            description: qsTr("Choose communities used for GIF discovery.")
+                            title: qsTranslate("SettingsPage", "Fediverse communities")
+                            description: qsTranslate("SettingsPage", "Choose communities used for GIF discovery.")
                             keywords: "fediverse communities hashtags"
                             category: "Media & Storage"
                             pageKey: "Media & Storage"
