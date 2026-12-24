@@ -59,6 +59,7 @@ impl MatrixClientManager {
             let active_timeline_room = Arc::clone(&self.active_timeline_room);
             let pending_timeline_recovery =
                 Arc::clone(&self.pending_timeline_recovery);
+            let initial_sync_complete = Arc::clone(&self.initial_sync_complete);
             let (cancel_tx, mut cancel_rx) = tokio::sync::oneshot::channel::<()>();
 
             let thread = std::thread::Builder::new()
@@ -98,6 +99,7 @@ impl MatrixClientManager {
                             let callback_recovery_queue =
                                 Arc::clone(&pending_timeline_recovery);
                             let callback_disconnected = Arc::clone(&sync_was_disconnected);
+                            let callback_initial_sync_complete = Arc::clone(&initial_sync_complete);
 
                             let sync_result = tokio::select! {
                                 _ = &mut cancel_rx => {
@@ -111,6 +113,7 @@ impl MatrixClientManager {
                                         let recovery_queue =
                                             Arc::clone(&callback_recovery_queue);
                                         let disconnected = Arc::clone(&callback_disconnected);
+                                        let initial_sync_complete = Arc::clone(&callback_initial_sync_complete);
 
                                         async move {
                                             match result {
@@ -119,6 +122,9 @@ impl MatrixClientManager {
                                                     Err(error)
                                                 }
                                                 Ok(_) => {
+                                                    // The SDK store is ready for duplicate-safe room lookups
+                                                    // only after a successful homeserver response is applied.
+                                                    initial_sync_complete.store(true, Ordering::Release);
                                                     if disconnected.swap(false, Ordering::AcqRel) {
                                                         let room_id = active_room
                                                             .lock()
