@@ -500,7 +500,7 @@ Item {
 
                                     Text {
                                         width: parent.width
-                                        text: modelData.display_name || modelData.user_id || "Unknown user"
+                                        text: modelData.display_name || modelData.user_id || qsTr("Unknown user")
                                         color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
                                         font.family: root.themeFontFamily
                                         font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -1233,7 +1233,7 @@ Item {
 
                             Text {
                                 width: parent.width
-                                text: root.fileName || root.body || "Attachment"
+                                text: root.fileName || root.body || qsTr("Attachment")
                                 color: root.themeManager
                                     ? root.themeManager.values["text.primary"] : "#202020"
                                 font.family: root.themeFontFamily
@@ -1405,7 +1405,7 @@ Item {
                         // rich-text bodies are wrapped with the active theme font
                         // because QTextDocument may ignore TextEdit.font.family.
                         text: root.isEncrypted
-                              ? "Encrypted message — unable to decrypt"
+                              ? qsTr("Encrypted message — unable to decrypt")
                               : (root.formattedBody
                                  ? root.themedFormattedBody()
                                  : root.highlightedPlainBody())
@@ -1790,24 +1790,24 @@ Item {
                             model: root.isOwn
                                    ? (root.msgtype === "m.text"
                                       ? [
-                                          { glyph: "↩", label: "Reply", action: "reply" },
-                                          { glyph: "☺", label: "More Reactions", action: "react" },
-                                          { glyph: "▤", label: "Copy Message", action: "copy" },
-                                          { glyph: "✎", label: "Edit Message", action: "edit" },
+                                          { glyph: "↩", label: qsTr("Reply"), action: "reply" },
+                                          { glyph: "☺", label: qsTr("More Reactions"), action: "react" },
+                                          { glyph: "▤", label: qsTr("Copy Message"), action: "copy" },
+                                          { glyph: "✎", label: qsTr("Edit Message"), action: "edit" },
                                           { separator: true },
-                                          { glyph: "▤", label: "Delete Message", action: "delete" }
+                                          { glyph: "▤", label: qsTr("Delete Message"), action: "delete" }
                                         ]
                                       : [
-                                          { glyph: "↩", label: "Reply", action: "reply" },
-                                          { glyph: "☺", label: "More Reactions", action: "react" },
-                                          { glyph: "▤", label: "Copy Message", action: "copy" },
+                                          { glyph: "↩", label: qsTr("Reply"), action: "reply" },
+                                          { glyph: "☺", label: qsTr("More Reactions"), action: "react" },
+                                          { glyph: "▤", label: qsTr("Copy Message"), action: "copy" },
                                           { separator: true },
-                                          { glyph: "▤", label: "Delete Message", action: "delete" }
+                                          { glyph: "▤", label: qsTr("Delete Message"), action: "delete" }
                                         ])
                                    : [
-                                       { glyph: "↩", label: "Reply", action: "reply" },
-                                       { glyph: "☺", label: "More Reactions", action: "react" },
-                                       { glyph: "▤", label: "Copy Message", action: "copy" }
+                                       { glyph: "↩", label: qsTr("Reply"), action: "reply" },
+                                       { glyph: "☺", label: qsTr("More Reactions"), action: "react" },
+                                       { glyph: "▤", label: qsTr("Copy Message"), action: "copy" }
                                      ]
 
                             delegate: Item {
@@ -1996,9 +1996,9 @@ Item {
 
                     Repeater {
                         model: [
-                            { label: "Paste", action: "paste" },
-                            { label: "Copy", action: "copy" },
-                            { label: "Select All", action: "selectAll" }
+                            { label: qsTr("Paste"), action: "paste" },
+                            { label: qsTr("Copy"), action: "copy" },
+                            { label: qsTr("Select All"), action: "selectAll" }
                         ]
 
                         delegate: Rectangle {
