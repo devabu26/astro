@@ -7,6 +7,7 @@
 #include <QQmlEngine>
 #include <QUrl>
 #include <QDebug>
+#include <QVariantMap>
 
 TranslationManager::TranslationManager(QObject *parent)
     : QObject(parent)
