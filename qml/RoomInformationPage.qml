@@ -570,12 +570,14 @@ Item {
                         radius: units.gu(0.8)
                         color: root.surface
                         border.color: root.cardBorder
-                        Text {
+                        Icon {
                             anchors.centerIn: parent
-                            text: "⌕"
+                            name: "search"
+                            width: units.gu(2.5)
+                            height: width
                             color: root.primaryText
-                            font.pixelSize: units.gu(3)
                         }
+                        Accessible.name: qsTranslate("RoomInformationPage", "Search members")
                         MouseArea {
                             anchors.fill: parent
                             onClicked: {
@@ -604,7 +606,7 @@ Item {
                 }
 
                 Text {
-                    visible: root.membersSearchVisible && root.membersSearchQuery.trim().length > 0 && membersListModel.count > 0 && filteredMembersModel.count === 0
+                    visible: !root.membersLoading && root.membersSearchVisible && root.membersSearchQuery.trim().length > 0 && membersListModel.count > 0 && filteredMembersModel.count === 0
                     width: parent.width
                     topPadding: units.gu(2)
                     horizontalAlignment: Text.AlignHCenter
