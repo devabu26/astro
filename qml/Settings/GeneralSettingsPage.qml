@@ -115,14 +115,16 @@ Item {
                                                 }
                                                 return 0
                                             }
-                                            onSelectedIndexChanged: {
-                                                if (!root.generalPreferences || selectedIndex < 0)
+                                            onDelegateClicked: function(index) {
+                                                if (!root.generalPreferences || index < 0)
                                                     return
 
                                                 var options = root.translationManager
                                                     ? root.translationManager.languageOptions : []
-                                                if (selectedIndex < options.length)
-                                                    root.generalPreferences.language = options[selectedIndex].code
+                                                if (index < options.length) {
+                                                    root.generalPreferences.language = options[index].code
+                                                    root.generalPreferences.sync()
+                                                }
                                             }
                                         }
 
