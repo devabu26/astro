@@ -8,6 +8,9 @@
 #include <QUrl>
 #include <QDebug>
 #include <QVariantMap>
+#include <QFile>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 TranslationManager::TranslationManager(QObject *parent)
     : QObject(parent)
@@ -33,6 +36,26 @@ QVariantList TranslationManager::languageOptions() const
 void TranslationManager::rebuildLanguageOptions(
     const QString &translationsDirectory)
 {
+    QVariantMap progressByLanguage;
+    QFile progressFile(QDir(translationsDirectory).filePath(
+        QStringLiteral("translation-progress.json")));
+    if (progressFile.open(QIODevice::ReadOnly)) {
+        const QJsonDocument progressDocument =
+            QJsonDocument::fromJson(progressFile.readAll());
+        if (progressDocument.isObject()) {
+            const QJsonObject progressObject = progressDocument.object();
+            for (auto it = progressObject.constBegin();
+                 it != progressObject.constEnd(); ++it) {
+                const QJsonObject entry = it.value().toObject();
+                progressByLanguage.insert(it.key(), QVariantMap{
+                    {QStringLiteral("percent"), entry.value(QStringLiteral("percent")).toInt()},
+                    {QStringLiteral("translated"), entry.value(QStringLiteral("translated")).toInt()},
+                    {QStringLiteral("total"), entry.value(QStringLiteral("total")).toInt()}
+                });
+            }
+        }
+    }
+
     QVariantList options;
 
     QVariantMap systemOption;
@@ -43,6 +66,7 @@ void TranslationManager::rebuildLanguageOptions(
     QVariantMap englishOption;
     englishOption.insert(QStringLiteral("code"), QStringLiteral("en"));
     englishOption.insert(QStringLiteral("label"), tr("English"));
+    englishOption.insert(QStringLiteral("percent"), 100);
     options.append(englishOption);
 
     const QDir directory(translationsDirectory);
@@ -74,6 +98,12 @@ void TranslationManager::rebuildLanguageOptions(
             if (!country.isEmpty())
                 label += QStringLiteral(" (") + country + QLatin1Char(')');
         }
+        option.insert(QStringLiteral("percent"),
+                       progressByLanguage.value(code).toMap()
+                           .value(QStringLiteral("percent"), 0));
+        const int percent = option.value(QStringLiteral("percent")).toInt();
+        if (percent < 100)
+            label += QStringLiteral(" (%1%)").arg(percent);
         option.insert(QStringLiteral("label"), label);
         options.append(option);
     }
