@@ -329,7 +329,7 @@ Flickable {
                                     Text {
                                         width: parent.width - units.gu(4)
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: "BACKGROUND ACTIVITY & ASTRO STORAGE"
+                                        text: qsTr("BACKGROUND ACTIVITY & ASTRO STORAGE")
                                         color: root.accentColor
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         font.pixelSize: units.gu(1.5)
@@ -378,7 +378,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
-                                        text: "Allow Astro to run in the background"
+                                        text: qsTr("Allow Astro to run in the background")
                                         color: root.primaryText
                                         font.pixelSize: units.gu(1.8)
                                         font.bold: true
@@ -388,7 +388,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
-                                        text: "Prevent Ubuntu Touch from suspending Astro when you switch apps or turn off the screen. This may increase battery and data usage."
+                                        text: qsTr("Prevent Ubuntu Touch from suspending Astro when you switch apps or turn off the screen. This may increase battery and data usage.")
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.35)
                                         wrapMode: Text.WordWrap
@@ -397,7 +397,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
-                                        text: "Background permission is managed by Ubuntu Touch. Check its current state in UT Tweak Tool."
+                                        text: qsTr("Background permission is managed by Ubuntu Touch. Check its current state in UT Tweak Tool.")
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.4)
                                         wrapMode: Text.WordWrap
@@ -406,7 +406,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         id: utTweaksLink
-                                        text: "Open UT Tweak Tool"
+                                        text: qsTr("Open UT Tweak Tool")
                                         color: root.themeManager ? root.themeManager.values["settings.status_info"] : "#8ECBFF"
                                         font.pixelSize: units.gu(1.45)
                                         font.underline: true
@@ -444,7 +444,7 @@ Flickable {
 
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                        text: "Encrypted Astro storage"
+                                        text: qsTr("Encrypted Astro storage")
                                         color: root.primaryText
                                         font.pixelSize: units.gu(1.8)
                                     }
@@ -452,7 +452,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         width: parent.width
-                                        text: "Lock your local storage to secure your Astro data."
+                                        text: qsTr("Lock your local storage to secure your Astro data.")
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.4)
                                         wrapMode: Text.WordWrap
@@ -477,7 +477,7 @@ Flickable {
 
                                     Text {
                                         width: parent.width
-                                        text: "Require password at startup"
+                                        text: qsTr("Require password at startup")
                                         color: root.primaryText
                                         font.pixelSize: units.gu(1.7)
                                         wrapMode: Text.WordWrap
@@ -521,7 +521,7 @@ Flickable {
                                 settingId: "security.lock"
                                 Button {
                                 width: parent.width
-                                text: "Lock Astro"
+                                text: qsTr("Lock Astro")
                                 color: root.primaryButtonColor
 
                                 onClicked: {
@@ -553,7 +553,7 @@ Flickable {
                                     Text {
                                         width: parent.width - units.gu(4)
                                         anchors.verticalCenter: parent.verticalCenter
-                                        text: "MATRIX SECURITY"
+                                        text: qsTr("MATRIX SECURITY")
                                         color: root.accentColor
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         font.pixelSize: units.gu(1.5)
@@ -598,21 +598,21 @@ Flickable {
                                     spacing: units.gu(1)
                                     Text {
                                         width: parent.width
-                                        text: "ROOM ENCRYPTION DATA"
+                                        text: qsTr("ROOM ENCRYPTION DATA")
                                         color: root.primaryText
                                         font.pixelSize: units.gu(1.8)
                                         font.bold: true
                                     }
                                     Text {
                                         width: parent.width
-                                        text: "Import a password-protected copy of your Matrix room keys to decrypt historical messages, or export your current keys for safekeeping and transfer to another device."
+                                        text: qsTr("Import a password-protected copy of your Matrix room keys to decrypt historical messages, or export your current keys for safekeeping and transfer to another device.")
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.4)
                                         wrapMode: Text.WordWrap
                                     }
                                     Button {
                                         width: parent.width
-                                        text: "Import encryption data"
+                                        text: qsTr("Import encryption data")
                                         color: root.primaryButtonColor
                                         enabled: !root.keyTransferBusy
                                         onClicked: {
@@ -632,7 +632,7 @@ Flickable {
                                     }
                                     Button {
                                         width: parent.width
-                                        text: "Export encryption data"
+                                        text: qsTr("Export encryption data")
                                         color: root.secondaryButtonColor
                                         enabled: !root.keyTransferBusy
                                         onClicked: {
@@ -681,7 +681,7 @@ Flickable {
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
-                                text: "CHAT ENCRYPTION TRUST"
+                                text: qsTr("CHAT ENCRYPTION TRUST")
                                 color: root.primaryText
                                 font.pixelSize: units.gu(1.8)
                                 font.bold: true
@@ -690,7 +690,7 @@ Flickable {
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
-                                text: "Astro shares encrypted-room keys only with devices signed by their owner's cross-signing identity. Incoming encrypted messages can be decrypted regardless of the sender device's cross-signing trust status. Your own Astro device must also be cross-signed before it can send encrypted-room messages."
+                                text: qsTr("Astro shares encrypted-room keys only with devices signed by their owner's cross-signing identity. Incoming encrypted messages can be decrypted regardless of the sender device's cross-signing trust status. Your own Astro device must also be cross-signed before it can send encrypted-room messages.")
                                 color: root.secondaryText
                                 font.pixelSize: units.gu(1.4)
                                 wrapMode: Text.WordWrap
@@ -726,7 +726,7 @@ Flickable {
 
                                             Text {
                                                 width: parent.width
-                                                text: "Only send to verified users"
+                                                text: qsTr("Only send to verified users")
                                                 color: root.primaryText
                                                 font.family: root.themeManager
                                                             ? root.themeManager.values["text.font_family"]
@@ -738,7 +738,7 @@ Flickable {
 
                                             Text {
                                                 width: parent.width
-                                                text: "In encrypted rooms, share decryption keys only with devices trusted through verification. Unverified members and devices will not be able to read new messages."
+                                                text: qsTr("In encrypted rooms, share decryption keys only with devices trusted through verification. Unverified members and devices will not be able to read new messages.")
                                                 color: root.secondaryText
                                                 font.family: root.themeManager
                                                             ? root.themeManager.values["text.font_family"]
@@ -765,7 +765,7 @@ Flickable {
 
                                     Text {
                                         width: parent.width
-                                        text: "Changes take effect after you reconnect to your Matrix account."
+                                        text: qsTr("Changes take effect after you reconnect to your Matrix account.")
                                         color: root.themeManager
                                                ? root.themeManager.values["settings.status_info"]
                                                : "#8ECBFF"
@@ -783,7 +783,7 @@ Flickable {
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
-                                text: "CALL DEVICE TRUST"
+                                text: qsTr("CALL DEVICE TRUST")
                                 color: root.primaryText
                                 font.pixelSize: units.gu(1.8)
                                 font.bold: true
@@ -818,7 +818,7 @@ Flickable {
 
                                             Text {
                                                 width: parent.width
-                                                text: "Allow calls with unverified devices"
+                                                text: qsTr("Allow calls with unverified devices")
                                                 color: root.primaryText
                                                 font.family: root.themeManager
                                                             ? root.themeManager.values["text.font_family"]
@@ -830,7 +830,7 @@ Flickable {
 
                                             Text {
                                                 width: parent.width
-                                                text: "Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner. This can restore video and audio with some contacts, but reduces device-identity assurance."
+                                                text: qsTr("Allow encrypted calls to exchange media keys with devices that are not cross-signed by their owner. This can restore video and audio with some contacts, but reduces device-identity assurance.")
                                                 color: root.secondaryText
                                                 font.family: root.themeManager
                                                             ? root.themeManager.values["text.font_family"]
@@ -857,7 +857,7 @@ Flickable {
 
                                     Text {
                                         width: parent.width
-                                        text: "Off by default. Calls remain end-to-end encrypted; this only relaxes the MatrixRTC device cross-signing check. The setting applies immediately to new key exchanges."
+                                        text: qsTr("Off by default. Calls remain end-to-end encrypted; this only relaxes the MatrixRTC device cross-signing check. The setting applies immediately to new key exchanges.")
                                         color: root.themeManager
                                                ? root.themeManager.values["settings.status_info"]
                                                : "#8ECBFF"
@@ -875,7 +875,7 @@ Flickable {
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
-                                text: "REGISTERED DEVICES"
+                                text: qsTr("REGISTERED DEVICES")
                                 color: root.primaryText
                                 font.pixelSize: units.gu(1.8)
                                 font.bold: true
@@ -884,7 +884,7 @@ Flickable {
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
-                                text: "Sessions registered to your Matrix account. Last-seen information does not indicate whether a device is currently online."
+                                text: qsTr("Sessions registered to your Matrix account. Last-seen information does not indicate whether a device is currently online.")
                                 color: root.secondaryText
                                 font.pixelSize: units.gu(1.4)
                                 wrapMode: Text.WordWrap
@@ -905,7 +905,7 @@ Flickable {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
                                 visible: root.matrixDevicesLoading
-                                text: "Retrieving registered devices…"
+                                text: qsTr("Retrieving registered devices…")
                                 color: root.secondaryText
                                 font.pixelSize: units.gu(1.4)
                             }
@@ -926,7 +926,7 @@ Flickable {
                                 visible: !root.matrixDevicesLoading &&
                                          root.matrixDevicesError === "" &&
                                          root.matrixDevices.length === 0
-                                text: "No registered devices were returned."
+                                text: qsTr("No registered devices were returned.")
                                 color: root.secondaryText
                                 font.pixelSize: units.gu(1.4)
                             }
@@ -1007,7 +1007,7 @@ Flickable {
 
                                         Button {
                                             width: parent.width
-                                            text: "Edit device name"
+                                            text: qsTr("Edit device name")
                                             color: root.secondaryButtonColor
 
                                             onClicked:
@@ -1020,7 +1020,7 @@ Flickable {
                                             visible: !modelData.is_current &&
                                                      modelData.is_verified === false
 
-                                            text: "Verify this device"
+                                            text: qsTr("Verify this device")
                                             color: root.verificationButtonColor
 
                                             onClicked: {
@@ -1035,7 +1035,7 @@ Flickable {
                                         Button {
                                             width: parent.width
                                             visible: !modelData.is_current
-                                            text: "Sign out device"
+                                            text: qsTr("Sign out device")
                                             color: root.dangerButtonColor
 
                                             onClicked:
@@ -1090,7 +1090,7 @@ Flickable {
                     beforeReveal: function() { root.dangerZoneExpanded = true }
                                     Button {
                                     width: parent.width
-                                    text: "Delete Everything"
+                                    text: qsTr("Delete Everything")
                                     color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
 
                                     onClicked: resetOverlay.visible = true
@@ -1101,7 +1101,7 @@ Flickable {
                                 Text {
                                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                     width: parent.width
-                                    text: "Permanently deletes encrypted Astro storage, your Matrix session and local Matrix data."
+                                    text: qsTr("Permanently deletes encrypted Astro storage, your Matrix session and local Matrix data.")
                                     color: root.secondaryText
                                     font.pixelSize: units.gu(1.35)
                                     wrapMode: Text.WordWrap
@@ -1146,7 +1146,7 @@ Flickable {
             Text {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
-                text: "Delete all Astro data?"
+                text: qsTr("Delete all Astro data?")
                 color: root.primaryText
                 font.pixelSize: units.gu(2.5)
                 font.bold: true
@@ -1157,7 +1157,7 @@ Flickable {
             Text {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
-                text: "This will permanently delete your encrypted Astro storage, Matrix session and local Matrix data. You will need to sign in again.\n\nThis action cannot be undone."
+                text: qsTr("This will permanently delete your encrypted Astro storage, Matrix session and local Matrix data. You will need to sign in again.\n\nThis action cannot be undone.")
                 color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.7)
                 horizontalAlignment: Text.AlignHCenter
@@ -1171,7 +1171,7 @@ Flickable {
 
             Button {
                 width: parent.width
-                text: "Cancel"
+                text: qsTr("Cancel")
                 color: root.cancelButtonColor
 
                 onClicked: resetOverlay.visible = false
@@ -1179,7 +1179,7 @@ Flickable {
 
             Button {
                 width: parent.width
-                text: "Delete Everything"
+                text: qsTr("Delete Everything")
                 color: root.dangerButtonColor
 
                 onClicked: {
@@ -1228,7 +1228,7 @@ Flickable {
             Text {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
-                text: "Sign out this device?"
+                text: qsTr("Sign out this device?")
                 color: root.primaryText
                 font.pixelSize: units.gu(2.4)
                 font.bold: true
@@ -1239,7 +1239,7 @@ Flickable {
             Text {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
-                text: "This will sign out " +
+                text: qsTr("This will sign out ") +
                       root.devicePendingRevocationName +
                       " from your Matrix account. The device will need to sign in again."
                 color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
@@ -1251,7 +1251,7 @@ Flickable {
             Text {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
-                text: "MATRIX ACCOUNT PASSWORD"
+                text: qsTr("MATRIX ACCOUNT PASSWORD")
                 color: root.secondaryText
                 font.pixelSize: units.gu(1.35)
                 font.bold: true
@@ -1261,7 +1261,7 @@ Flickable {
                 id: deviceRevocationPassword
 
                 width: parent.width
-                placeholderText: "Enter your Matrix password"
+                placeholderText: qsTr("Enter your Matrix password")
                 echoMode: TextInput.Password
                 enabled: !root.deviceRevocationInProgress
 
@@ -1280,7 +1280,7 @@ Flickable {
 
             Button {
                 width: parent.width
-                text: "Cancel"
+                text: qsTr("Cancel")
                 color: root.cancelButtonColor
                 enabled: !root.deviceRevocationInProgress
 
@@ -1342,7 +1342,7 @@ Flickable {
             Text {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
-                text: "Rename Matrix device"
+                text: qsTr("Rename Matrix device")
                 color: root.primaryText
                 font.pixelSize: units.gu(2.4)
                 font.bold: true
@@ -1353,7 +1353,7 @@ Flickable {
             Text {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
-                text: "Choose a display name for this registered session."
+                text: qsTr("Choose a display name for this registered session.")
                 color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"
                 font.pixelSize: units.gu(1.6)
                 wrapMode: Text.WordWrap
@@ -1362,7 +1362,7 @@ Flickable {
             TextField {
                 id: deviceRenameInput
                 width: parent.width
-                placeholderText: "Device display name"
+                placeholderText: qsTr("Device display name")
                 enabled: !root.deviceRenameInProgress
                 onAccepted: root.submitDeviceRename()
             }
@@ -1379,7 +1379,7 @@ Flickable {
 
             Button {
                 width: parent.width
-                text: "Cancel"
+                text: qsTr("Cancel")
                 color: root.cancelButtonColor
                 enabled: !root.deviceRenameInProgress
 
@@ -1548,7 +1548,7 @@ Flickable {
             }
             Button {
                 width: parent.width
-                text: "Cancel"
+                text: qsTr("Cancel")
                 color: root.cancelButtonColor
                 enabled: !root.keyTransferBusy
                 onClicked: {
