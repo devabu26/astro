@@ -272,7 +272,7 @@ add_custom_target(check-qml-translation-contexts ALL
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     COMMENT "Checking for implicit QML translation contexts")
 
-# Run this target after adding qsTr()/qsTranslate() in QML or tr() in C++.
+# Refresh the source catalogue after adding qsTranslate() in QML or tr() in C++.
 find_program(ASTRO_LUPDATE_EXECUTABLE NAMES lupdate lupdate-qt5)
 if(ASTRO_LUPDATE_EXECUTABLE)
     file(GLOB_RECURSE ASTRO_QML_TRANSLATION_SOURCES CONFIGURE_DEPENDS
