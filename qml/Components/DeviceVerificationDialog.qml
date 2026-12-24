@@ -130,7 +130,7 @@ Item {
                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                 width: parent.width
 
-                text: qsTr("Verify device")
+                text: qsTranslate("DeviceVerificationDialog", "Verify device")
                 color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
 
                 font.pixelSize: units.gu(2.5)
@@ -173,7 +173,7 @@ Item {
 
                 visible: root.roomId !== ""
 
-                text: qsTr("Room verification request")
+                text: qsTranslate("DeviceVerificationDialog", "Room verification request")
                 color: root.themeManager ? root.themeManager.values["verification.muted"] : "#9AABBA"
 
                 font.pixelSize: units.gu(1.4)
@@ -198,7 +198,7 @@ Item {
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
-                    text: qsTr("This device wants to verify your session.")
+                    text: qsTranslate("DeviceVerificationDialog", "This device wants to verify your session.")
 
                     color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
                     font.pixelSize: units.gu(1.7)
@@ -211,7 +211,7 @@ Item {
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
-                    text: qsTr("Accept only if you recognise this verification request.")
+                    text: qsTranslate("DeviceVerificationDialog", "Accept only if you recognise this verification request.")
 
                     color: root.themeManager ? root.themeManager.values["verification.secondary_text"] : "#B8C7D3"
                     font.pixelSize: units.gu(1.4)
@@ -227,7 +227,7 @@ Item {
                     Button {
                         width: (parent.width - units.gu(1)) / 2
 
-                        text: qsTr("Reject")
+                        text: qsTranslate("DeviceVerificationDialog", "Reject")
                         color: root.themeManager ? root.themeManager.values["verification.danger_background"] : "#703B43"
                         enabled: !root.busy
 
@@ -243,7 +243,7 @@ Item {
                     Button {
                         width: (parent.width - units.gu(1)) / 2
 
-                        text: qsTr("Accept")
+                        text: qsTranslate("DeviceVerificationDialog", "Accept")
                         color: root.themeManager ? root.themeManager.values["verification.success_background"] : "#287A55"
                         enabled: !root.busy
 
@@ -273,7 +273,7 @@ Item {
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
-                    text: qsTr("Waiting for the other device…")
+                    text: qsTranslate("DeviceVerificationDialog", "Waiting for the other device…")
                     color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
 
                     font.pixelSize: units.gu(1.7)
@@ -286,7 +286,7 @@ Item {
                     height: units.gu(7)
 
                     active: root.visible
-                    label: qsTr("Establishing secure verification")
+                    label: qsTranslate("DeviceVerificationDialog", "Establishing secure verification")
                 }
             }
 
@@ -303,7 +303,7 @@ Item {
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
-                    text: qsTr("Compare these emoji")
+                    text: qsTranslate("DeviceVerificationDialog", "Compare these emoji")
                     color: root.themeManager ? root.themeManager.values["verification.primary_text"] : "#FFFFFF"
 
                     font.pixelSize: units.gu(2)
@@ -316,7 +316,7 @@ Item {
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     width: parent.width
 
-                    text: qsTr("Check that the emoji appear in the same order on both devices.")
+                    text: qsTranslate("DeviceVerificationDialog", "Check that the emoji appear in the same order on both devices.")
 
                     color: root.themeManager ? root.themeManager.values["verification.secondary_text"] : "#B8C7D3"
                     font.pixelSize: units.gu(1.4)
@@ -372,7 +372,7 @@ Item {
 
                     visible: root.verificationState === "confirmed"
 
-                    text: qsTr("Waiting for verification to finish…")
+                    text: qsTranslate("DeviceVerificationDialog", "Waiting for verification to finish…")
                     color: root.themeManager ? root.themeManager.values["verification.identity"] : "#80B9E8"
 
                     font.pixelSize: units.gu(1.5)
@@ -388,7 +388,7 @@ Item {
                     Button {
                         width: (parent.width - units.gu(1)) / 2
 
-                        text: qsTr("Not a match")
+                        text: qsTranslate("DeviceVerificationDialog", "Not a match")
                         color: root.themeManager ? root.themeManager.values["verification.danger_background"] : "#703B43"
                         enabled: !root.busy
 
@@ -404,7 +404,7 @@ Item {
                     Button {
                         width: (parent.width - units.gu(1)) / 2
 
-                        text: qsTr("They match")
+                        text: qsTranslate("DeviceVerificationDialog", "They match")
                         color: root.themeManager ? root.themeManager.values["verification.success_background"] : "#287A55"
                         enabled: !root.busy
 
@@ -426,7 +426,7 @@ Item {
 
                 visible: root.verificationState === "done"
 
-                text: qsTr("✓  Device successfully verified")
+                text: qsTranslate("DeviceVerificationDialog", "✓  Device successfully verified")
                 color: root.themeManager ? root.themeManager.values["verification.success_text"] : "#70D69B"
 
                 font.pixelSize: units.gu(1.8)
@@ -482,7 +482,7 @@ Item {
                 visible: root.busy
                 active: root.busy
 
-                label: qsTr("Please wait…")
+                label: qsTranslate("DeviceVerificationDialog", "Please wait…")
             }
 
             // Close / cancel button
