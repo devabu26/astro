@@ -84,78 +84,48 @@ Item {
                                             )
                                         }
 
-                                        // Match the date and clock controls: each option's
-                                        // selected state is derived directly from the persisted
-                                        // Settings property, rather than an OptionSelector index.
-                                        Flow {
+                                        OptionSelector {
+                                            id: languageSelector
                                             width: parent.width
-                                            spacing: units.gu(0.6)
-
-                                            Repeater {
-                                                model: root.translationManager
+                                            model: root.translationManager
+                                                ? root.translationManager.languageOptions : []
+                                            delegate: Component {
+                                                OptionSelectorDelegate {
+                                                    text: modelData ? modelData.label : ""
+                                                    subText: modelData && modelData.percent >= 0
+                                                        && modelData.percent < 100
+                                                        ? "<font color='" +
+                                                            languageColumn.languageProgressColor(modelData.percent) +
+                                                            "'>" + modelData.percent + "%</font>"
+                                                        : " "
+                                                }
+                                            }
+                                            selectedIndex: {
+                                                var options = root.translationManager
                                                     ? root.translationManager.languageOptions : []
+                                                if (!root.generalPreferences
+                                                        || root.generalPreferences.language === "")
+                                                    return 0
 
-                                                delegate: Rectangle {
-                                                    property bool selected: root.generalPreferences
-                                                        && root.generalPreferences.language === modelData.code
+                                                for (var i = 0; i < options.length; ++i) {
+                                                    if (options[i].code === root.generalPreferences.language)
+                                                        return i
+                                                }
+                                                return 0
+                                            }
+                                            onDelegateClicked: {
+                                                if (!root.generalPreferences || index < 0)
+                                                    return
 
-                                                    width: Math.max(
-                                                        languageOptionLabel.implicitWidth,
-                                                        languageOptionProgress.visible
-                                                            ? languageOptionProgress.implicitWidth : 0
-                                                    ) + units.gu(2)
-                                                    height: units.gu(5.2)
-                                                    radius: units.gu(0.8)
-                                                    color: selected ? root.accentColor :
-                                                        (root.themeManager
-                                                            ? root.themeManager.values["background.surface_raised"]
-                                                            : "#263B4D")
-                                                    border.color: selected ? root.accentColor :
-                                                        (root.themeManager
-                                                            ? root.themeManager.values["components.border"]
-                                                            : "#30414E")
-
-                                                    Column {
-                                                        anchors.centerIn: parent
-                                                        spacing: units.gu(0.1)
-
-                                                        Text {
-                                                            id: languageOptionLabel
-                                                            anchors.horizontalCenter: parent.horizontalCenter
-                                                            text: modelData.label
-                                                            color: selected ? "#FFFFFF" : root.primaryText
-                                                            font.family: root.themeFont
-                                                            font.pixelSize: units.gu(root.smallTextSize)
-                                                        }
-
-                                                        Text {
-                                                            id: languageOptionProgress
-                                                            anchors.horizontalCenter: parent.horizontalCenter
-                                                            visible: modelData.percent >= 0
-                                                                && modelData.percent < 100
-                                                            text: visible ? modelData.percent + "%" : ""
-                                                            color: languageColumn.languageProgressColor(
-                                                                modelData.percent
-                                                            )
-                                                            font.family: root.themeFont
-                                                            font.pixelSize: units.gu(root.smallTextSize * 0.85)
-                                                        }
-                                                    }
-
-                                                    MouseArea {
-                                                        anchors.fill: parent
-                                                        onClicked: {
-                                                            if (!root.generalPreferences)
-                                                                return
-
-                                                            root.generalPreferences.language = modelData.code
-                                                            root.generalPreferences.sync()
-                                                            console.log(
-                                                                "ASTRO_LANGUAGE: saved preference",
-                                                                modelData.code
-                                                            )
-                                                        }
-                                                    }
+                                                var options = root.translationManager
+                                                    ? root.translationManager.languageOptions : []
+                                                if (index < options.length) {
+                                                    root.generalPreferences.language = options[index].code
+                                                    root.generalPreferences.sync()
+                                                    console.log(
+                                                        "ASTRO_LANGUAGE: saved preference",
+                                                        options[index].code
+                                                    )
                                                 }
                                             }
                                         }
