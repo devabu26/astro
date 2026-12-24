@@ -899,12 +899,14 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
         self.runtime.block_on(async move {
-            let member = room.get_member_no_sync(&parsed_user_id).await
+            // get_member() synchronizes the room's member state when lazy
+            // loading left it incomplete, avoiding false negatives for users
+            // who have not appeared in the local timeline yet.
+            let member = room.get_member(&parsed_user_id).await
                 .map_err(|error| format!("Could not retrieve room member: {error}"))?;
-            Ok(member.map(|member| matches!(
-                member.membership(),
-                matrix_sdk::ruma::events::room::member::MembershipState::Join
-            )).unwrap_or(false))
+            Ok(member.map(|member| {
+                RoomMemberships::JOIN.matches(member.membership())
+            }).unwrap_or(false))
         })
     }
 
