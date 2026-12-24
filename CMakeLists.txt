@@ -211,8 +211,14 @@ find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia Net
 # Qt Linguist handles QML and C++ runtime strings independently of the
 # existing gettext catalogue used for desktop-entry metadata.
 find_package(Qt5LinguistTools REQUIRED)
+# Always maintain the source-English catalogue, even before the file exists.
+# lupdate creates it on the first build and refreshes it on subsequent builds.
+set(ASTRO_ENGLISH_TS_FILE
+    "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_en.ts")
 file(GLOB ASTRO_QML_TS_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_*.ts")
+list(REMOVE_ITEM ASTRO_QML_TS_FILES "${ASTRO_ENGLISH_TS_FILE}")
+list(INSERT ASTRO_QML_TS_FILES 0 "${ASTRO_ENGLISH_TS_FILE}")
 if(ASTRO_QML_TS_FILES)
     qt5_add_translation(ASTRO_QML_QM_FILES ${ASTRO_QML_TS_FILES})
 
