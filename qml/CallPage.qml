@@ -1748,7 +1748,7 @@ Item {
                         spacing: units.gu(1)
                         Text {
                             font.family: root.themeFontFamily
-                            text: "MatrixRTC"
+                            text: qsTr("MatrixRTC")
                             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
                             font.pixelSize: units.gu(1.3 * root.themeTextScale)
                         }
@@ -1976,7 +1976,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     visible: root.videoStarted
-                    text: "Camera is publishing"
+                    text: qsTr("Camera is publishing")
                     color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8DE0AD")
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
@@ -2196,7 +2196,7 @@ Item {
                                                status === "encryptionfailed" ||
                                                status === "internalerror"
                                     }
-                                    text: "🔒 Encryption failed"
+                                    text: qsTr("🔒 Encryption failed")
                                     color: root.themeColor("call.danger_bright", "#FF6B6B")
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.35 * root.themeTextScale)
@@ -2205,7 +2205,7 @@ Item {
 
                                 Text {
                                     visible: String(modelData.encryptionStatus || "").toLowerCase() === "missingkey"
-                                    text: "🔒 Waiting for encryption key"
+                                    text: qsTr("🔒 Waiting for encryption key")
                                     color: root.themeColor("call.warning_bright", "#FFC66D")
                                     font.family: root.themeFontFamily
                                     font.pixelSize: units.gu(1.3 * root.themeTextScale)
@@ -2695,7 +2695,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: "Flip"
+                                text: qsTr("Flip")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
@@ -2878,7 +2878,7 @@ Item {
             }
             Text {
                 width: parent.width
-                text: "Your camera appears as a regular tile. Use ↗ on any tile to pop it out."
+                text: qsTr("Your camera appears as a regular tile. Use ↗ on any tile to pop it out.")
                 color: root.themeColor("text.secondary", "#B8C8D4")
                 font.family: root.themeFontFamily
                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
@@ -2937,7 +2937,7 @@ Item {
                 font.family: root.themeFontFamily
                 id: cameraResolutionHeading
                 width: parent.width
-                text: "Available camera resolutions"
+                text: qsTr("Available camera resolutions")
                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                 font.bold: true
                 font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -2948,7 +2948,7 @@ Item {
                 font.family: root.themeFontFamily
                 width: parent.width
                 visible: root.cameraResolutions.length === 0
-                text: "No preview sizes reported by this camera."
+                text: qsTr("No preview sizes reported by this camera.")
                 color: root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1"
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.3 * root.themeTextScale)
@@ -3039,7 +3039,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "Shared device audio"
+                text: qsTr("Shared device audio")
                 color: root.themeColor("text.primary", "white")
                 font.family: root.themeFontFamily
                 font.bold: true
@@ -3050,7 +3050,7 @@ Item {
                 width: parent.width
                 Text {
                     width: parent.width * 0.65
-                    text: "Outgoing level"
+                    text: qsTr("Outgoing level")
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.35 * root.themeTextScale)
@@ -3080,14 +3080,14 @@ Item {
                 width: parent.width
                 Text {
                     width: parent.width / 2
-                    text: "0% Muted"
+                    text: qsTr("0% Muted")
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.1 * root.themeTextScale)
                 }
                 Text {
                     width: parent.width / 2
-                    text: "300% Boost"
+                    text: qsTr("300% Boost")
                     horizontalAlignment: Text.AlignRight
                     color: root.themeColor("text.secondary", "#b8c8d4")
                     font.family: root.themeFontFamily
@@ -3097,7 +3097,7 @@ Item {
 
             Text {
                 width: parent.width
-                text: "0% mutes shared device audio. Boosting can cause clipping when the source is already loud."
+                text: qsTr("0% mutes shared device audio. Boosting can cause clipping when the source is already loud.")
                 color: root.themeColor("text.secondary", "#b8c8d4")
                 wrapMode: Text.WordWrap
                 font.family: root.themeFontFamily
@@ -3143,7 +3143,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "Share your screen"
+                    text: qsTr("Share your screen")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.pixelSize: units.gu(2.3 * root.themeTextScale)
                     font.bold: true
@@ -3154,7 +3154,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "Would you also like to share audio playing on this device? Your microphone setting is unchanged."
+                    text: qsTr("Would you also like to share audio playing on this device? Your microphone setting is unchanged.")
                     color: root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1"
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     wrapMode: Text.Wrap
@@ -3163,20 +3163,20 @@ Item {
 
                 Button {
                     width: parent.width
-                    text: "Share screen only"
+                    text: qsTr("Share screen only")
                     onClicked: root.beginScreenShare(false)
                 }
 
                 Button {
                     width: parent.width
-                    text: "Share screen + device audio"
+                    text: qsTr("Share screen + device audio")
                     color: (root.themeManager ? root.themeManager.values["call.action_success"] : "#287A55")
                     onClicked: root.beginScreenShare(true)
                 }
 
                 Button {
                     width: parent.width
-                    text: "Cancel"
+                    text: qsTr("Cancel")
                     onClicked: root.screenShareChoiceVisible = false
                 }
             }
