@@ -406,7 +406,7 @@ impl MatrixClientManager {
                     .collect();
 
                 if other_members.len() == 1
-                    && other_members[0].user_id() == parsed_user_id.as_ref()
+                    && other_members[0].user_id().as_str() == parsed_user_id.as_str()
                 {
                     return Ok(room.room_id().to_string());
                 }
