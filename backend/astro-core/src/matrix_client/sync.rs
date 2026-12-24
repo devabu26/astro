@@ -860,6 +860,9 @@ impl MatrixClientManager {
             .clone();
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let room = client
+            .get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         self.runtime.block_on(async move {
             let members = room.members_no_sync(RoomMemberships::JOIN).await
                 .map_err(|error| format!("Could not retrieve room members: {error}"))?;
