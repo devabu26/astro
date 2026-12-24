@@ -3496,7 +3496,7 @@ Rectangle {
                 id: searchTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: "Search"
+                text: qsTr("Search")
                 color: !picker.showingRecent && !picker.showingFavourites
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3521,7 +3521,7 @@ Rectangle {
                 id: favouriteTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: "Favourites"
+                text: qsTr("Favourites")
                 color: picker.showingFavourites
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3545,7 +3545,7 @@ Rectangle {
                 id: recentTab
                 width: (parent.width - closeButton.width - parent.spacing * 3) / 3
                 height: parent.height
-                text: "Recent"
+                text: qsTr("Recent")
                 color: picker.showingRecent
                        ? picker.pickerColor("emoji.accent", "#F0A45D")
                        : picker.pickerColor("emoji.secondary_text", "#A9BAC6")
@@ -3610,7 +3610,7 @@ Rectangle {
                     }
                     Text {
                         anchors.fill: parent
-                        text: "Search GIFs"
+                        text: qsTr("Search GIFs")
                         color: picker.pickerColor("emoji.muted_text", "#91A5B3")
                         font.pixelSize: units.gu(1.5)
                         verticalAlignment: Text.AlignVCenter
@@ -3949,7 +3949,7 @@ Rectangle {
             width: parent.width
             height: units.gu(2)
             visible: !picker.showingRecent && !picker.showingFavourites
-            text: "Sources: " + picker.enabledSourceNames() +
+            text: qsTr("Sources: ") + picker.enabledSourceNames() +
                   "\nFediverse posts are public; Astro is independent of Mastodon. No reuse licence is implied."
             color: picker.pickerColor("emoji.secondary_text", "#A9BAC6")
             font.pixelSize: units.gu(0.95)
