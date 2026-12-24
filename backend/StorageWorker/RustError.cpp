@@ -9,8 +9,8 @@ namespace {
 
 QString translatedRustError(const QString &code, const QString &detail)
 {
-    // Keep this mapping deliberately small. Stable codes are added here as
-    // Rust operations migrate; unknown codes retain their diagnostic detail.
+    // Keep every stable Rust FFI code mapped to Qt Linguist source text.
+    // Unknown codes retain their diagnostic detail as a compatibility fallback.
     if (code == QStringLiteral("rust.legacy"))
         return detail;
 
