@@ -211,14 +211,10 @@ find_package(Qt5 5.12 REQUIRED COMPONENTS Core Gui Qml Quick DBus Multimedia Net
 # Qt Linguist handles QML and C++ runtime strings independently of the
 # existing gettext catalogue used for desktop-entry metadata.
 find_package(Qt5LinguistTools REQUIRED)
-# Always maintain the source-English catalogue, even before the file exists.
-# lupdate creates it on the first build and refreshes it on subsequent builds.
-set(ASTRO_ENGLISH_TS_FILE
-    "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_en.ts")
+# Pick up translation catalogues when they are added to the repository.
+# CONFIGURE_DEPENDS makes CMake reconfigure when the catalogue set changes.
 file(GLOB ASTRO_QML_TS_FILES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_*.ts")
-list(REMOVE_ITEM ASTRO_QML_TS_FILES "${ASTRO_ENGLISH_TS_FILE}")
-list(INSERT ASTRO_QML_TS_FILES 0 "${ASTRO_ENGLISH_TS_FILE}")
 if(ASTRO_QML_TS_FILES)
     qt5_add_translation(ASTRO_QML_QM_FILES ${ASTRO_QML_TS_FILES})
 
@@ -280,7 +276,7 @@ add_custom_target(check-qml-translation-contexts ALL
 
 # Refresh the source catalogue after adding qsTranslate() in QML or tr() in C++.
 find_program(ASTRO_LUPDATE_EXECUTABLE NAMES lupdate lupdate-qt5)
-if(ASTRO_LUPDATE_EXECUTABLE)
+if(ASTRO_LUPDATE_EXECUTABLE AND ASTRO_QML_TS_FILES)
     file(GLOB_RECURSE ASTRO_QML_TRANSLATION_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.qml"
         "${CMAKE_CURRENT_SOURCE_DIR}/qml/*.js")
