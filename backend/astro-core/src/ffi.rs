@@ -57,6 +57,48 @@ unsafe fn set_error(error_out: *mut *mut c_char, message: &str) {
 
 /// Classify common Matrix domain errors at the FFI boundary. Unrecognised
 /// diagnostics remain legacy payloads until their owning operation is migrated.
+unsafe fn set_operation_error(
+    error_out: *mut *mut c_char,
+    code: &str,
+    message: &str,
+) {
+    if message == "No active Matrix session"
+        || message.starts_with("Matrix room not found: ")
+    {
+        set_matrix_error(error_out, message);
+    } else {
+        set_error_with_code(error_out, code, Some(message));
+    }
+}
+
+unsafe fn set_media_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "media.operation_failed", message);
+}
+unsafe fn set_room_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "rooms.operation_failed", message);
+}
+unsafe fn set_messaging_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "messaging.operation_failed", message);
+}
+unsafe fn set_rtc_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "rtc.operation_failed", message);
+}
+unsafe fn set_device_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "devices.operation_failed", message);
+}
+unsafe fn set_verification_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "verification.operation_failed", message);
+}
+unsafe fn set_account_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "account.operation_failed", message);
+}
+unsafe fn set_push_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "push.operation_failed", message);
+}
+unsafe fn set_room_cache_error(error_out: *mut *mut c_char, message: &str) {
+    set_operation_error(error_out, "room_cache.operation_failed", message);
+}
+
 unsafe fn set_matrix_error(error_out: *mut *mut c_char, message: &str) {
     if message == "No active Matrix session" {
         set_error_with_code(error_out, "matrix.session_missing", None);
