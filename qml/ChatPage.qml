@@ -365,6 +365,37 @@ function sharedRoomCandidates() {
     return candidates
 }
 
+function roomParentForId(id) {
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (room.roomId !== id)
+            continue
+        var parents = room.parentSpaceIds || []
+        if (typeof parents === "string") {
+            try { parents = JSON.parse(parents) } catch (e) { parents = [] }
+        }
+        if (!Array.isArray(parents))
+            return null
+        for (var p = 0; p < parents.length; ++p) {
+            var parentId = String(parents[p] || "")
+            if (!parentId)
+                continue
+            for (var j = 0; j < roomModel.count; ++j) {
+                var parent = roomModel.get(j)
+                if (parent.roomId === parentId) {
+                    return {
+                        roomId: parentId,
+                        name: parent.name || parentId,
+                        avatarUrl: parent.avatarUrl || ""
+                    }
+                }
+            }
+        }
+        return null
+    }
+    return null
+}
+
 function openRoomInformationForId(id) {
     for (var i = 0; i < roomModel.count; ++i) {
         var room = roomModel.get(i)
