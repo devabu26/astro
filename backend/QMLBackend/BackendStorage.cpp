@@ -127,7 +127,7 @@ void Backend::setRequireStoragePasswordAtStartup(bool required)
     if (path.isEmpty()) {
         qWarning() << "ASTRO_STORAGE: Could not locate security settings file";
         emit storageStatusChanged(
-            QStringLiteral("Could not locate Astro security settings")
+            tr("Could not locate Astro security settings")
         );
         return;
     }
@@ -146,7 +146,7 @@ void Backend::setRequireStoragePasswordAtStartup(bool required)
                    << "status:" << settings.status()
                    << "path:" << path;
         emit storageStatusChanged(
-            QStringLiteral("Could not save the startup password preference")
+            tr("Could not save the startup password preference")
         );
         return;
     }
@@ -261,7 +261,7 @@ void Backend::closeStorage()
 
     if (!m_storageReady) {
         emit storageStatusChanged(
-            QStringLiteral("Encrypted storage is not open")
+            tr("Encrypted storage is not open")
         );
 
         return;
@@ -270,7 +270,7 @@ void Backend::closeStorage()
     m_storageOperationInProgress = true;
 
     emit storageStatusChanged(
-        QStringLiteral("Closing encrypted storage...")
+        tr("Closing encrypted storage...")
     );
 
     emit requestCloseStorage();
@@ -286,7 +286,7 @@ void Backend::deleteAllData()
     cancelVoiceRecording();
     if (m_storageOperationInProgress) {
         emit storageStatusChanged(
-            QStringLiteral("Another operation is already in progress")
+            tr("Another operation is already in progress")
         );
         return;
     }
@@ -295,7 +295,7 @@ void Backend::deleteAllData()
 
     if (path.isEmpty()) {
         emit storageStatusChanged(
-            QStringLiteral("Could not determine Astro data directory")
+            tr("Could not determine Astro data directory")
         );
         return;
     }
@@ -303,7 +303,7 @@ void Backend::deleteAllData()
     m_storageOperationInProgress = true;
 
     emit storageStatusChanged(
-        QStringLiteral("Deleting Astro local data...")
+        tr("Deleting Astro local data...")
     );
 
     // Run logout, client cleanup and deletion on the storage thread.
