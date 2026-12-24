@@ -1704,7 +1704,7 @@ Item {
         if (!date || isNaN(date.getTime())) {
             return {
                 key: "unknown",
-                label: "Unknown date"
+                label: qsTr("Unknown date")
             }
         }
 
@@ -3836,7 +3836,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                     verticalCenterOffset: -units.gu(0.7)
                                 }
-                                text: "Send read receipts"
+                                text: qsTr("Send read receipts")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
@@ -3848,7 +3848,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                     verticalCenterOffset: units.gu(1.0)
                                 }
-                                text: "Off uses private receipts"
+                                text: qsTr("Off uses private receipts")
                                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"
                                 font.pixelSize: units.gu(1.25 * root.themeTextScale)
                             }
@@ -3897,7 +3897,7 @@ Item {
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-                                text: "Refresh timeline"
+                                text: qsTr("Refresh timeline")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
@@ -3991,7 +3991,7 @@ Item {
                                 clip: true
                                 focus: root.roomSearchVisible
                                 selectByMouse: true
-                                placeholderText: "Search messages"
+                                placeholderText: qsTr("Search messages")
                                 placeholderTextColor: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                                 onAccepted: root.startRoomSearch(text)
                             }
@@ -4608,7 +4608,7 @@ Item {
                                     themeManager: root.themeManager
                                     anchors.fill: parent
 
-                                    label: "Loading older messages…"
+                                    label: qsTr("Loading older messages…")
                                     spinnerSize: units.gu(3)
                                     labelSize: units.gu(1.5)
 
@@ -4643,7 +4643,7 @@ Item {
 
                                     font.family: root.themeFontFamily
                                     anchors.centerIn: parent
-                                    text: "Load older messages"
+                                    text: qsTr("Load older messages")
                                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
                                     font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
@@ -4953,7 +4953,7 @@ Item {
                             themeManager: root.themeManager
                             anchors.fill: parent
 
-                            label: "Loading messages…"
+                            label: qsTr("Loading messages…")
                             spinnerSize: units.gu(5)
                             labelSize: units.gu(1.8)
 
@@ -5144,7 +5144,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "File"
+                        text: qsTr("File")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -5192,7 +5192,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "Emoji"
+                        text: qsTr("Emoji")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -5240,7 +5240,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: "Find GIF"
+                        text: qsTr("Find GIF")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -5274,7 +5274,7 @@ Item {
                     Text {
                         width: units.gu(3)
                         height: parent.height
-                        text: "B"
+                        text: qsTr("B")
                         font.bold: true
                         color: root.themeManager
                             ? root.themeManager.values["text.primary"] : "white"
@@ -5283,7 +5283,7 @@ Item {
                     }
                     Text {
                         height: parent.height
-                        text: "Show Formatting"
+                        text: qsTr("Show Formatting")
                         color: root.themeManager
                             ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8)
@@ -5936,7 +5936,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Leave chat?"
+                    text: qsTr("Leave chat?")
                     color: root.themeManager
                            ? root.themeManager.values["text.primary"]
                            : "white"
@@ -5947,7 +5947,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: "Are you sure you want to leave "
+                    text: qsTr("Are you sure you want to leave ")
                           + (root.roomName !== "" ? root.roomName : "this chat")
                           + "? You will no longer receive messages from this room."
                     color: root.themeManager
@@ -5989,7 +5989,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: "Cancel"
+                            text: qsTr("Cancel")
                             color: root.themeManager
                                    ? root.themeManager.values["text.primary"]
                                    : "white"
@@ -6084,7 +6084,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "Delete message?"
+                    text: qsTr("Delete message?")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.bold: true
                     font.pixelSize: units.gu(2.2 * root.themeTextScale)
@@ -6108,7 +6108,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: "This will remove the message for room participants."
+                    text: qsTr("This will remove the message for room participants.")
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.Wrap
@@ -6135,7 +6135,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
-                                text: "Cancel"
+                                text: qsTr("Cancel")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
