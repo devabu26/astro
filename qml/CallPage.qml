@@ -8,8 +8,6 @@ import Astro.Backend 1.0
 
 Item {
     id: root
-    property double callStartedAtMs: 0
-    property int callDurationSeconds: 0
     property bool audioStarted: false
     property bool autoHangup: false
     readonly property bool callActive:
@@ -35,13 +33,19 @@ Item {
     property bool callControlsVisible: true
     property bool poppedOutParticipantIsLocal: false
     property bool videoStarted: false
+
+    property int callDurationSeconds: 0
     property int cameraResolutionHeight: 640
     property int cameraResolutionWidth: 480
+
+    property double callStartedAtMs: 0
+
     property real localAudioLevel: 0
     property real poppedOutParticipantX: 0
     property real poppedOutParticipantY: 0
     property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
+
     property string actionError: ""
     property string displayMode: "grid"
     property string nativeCameraDeviceId: ""
@@ -57,6 +61,7 @@ Item {
     property string screenShareRoomId: ""
     readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
+
     property var audioPreferences: null
     property var audioState: ({})
     property var backend
