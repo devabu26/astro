@@ -6,12 +6,18 @@ Item {
     id: root
 
 
-    // Boolean state
     property bool imageViewerOpen: false
     property bool pdfViewerOpen: false
     property bool pdfLoading: false
-
     // String state
+    property bool audioUsesPcmWavPlayer: false
+    property bool wavAudioLoaded: false
+    property bool wavAudioPlaying: false
+    property bool audioLoading: false
+
+    property int audioPosition: 0
+    property int audioDuration: 0
+
     property string roomId: ""
     property string viewedEventId: ""
     property string viewedFileName: "media"
@@ -26,22 +32,16 @@ Item {
     property string activeAudioEventId: ""
     property string activeAudioRequestKey: ""
     property string activeAudioMimeType: ""
-    property bool audioUsesPcmWavPlayer: false
-    property bool wavAudioLoaded: false
-    property bool wavAudioPlaying: false
     property string audioErrorMessage: ""
-    property bool audioLoading: false
-    property int audioPosition: 0
-    property int audioDuration: 0
+    property string audioWaveformDecodingKey: ""
+    // Object and collection references
+
     property var audioWaveformLevels: []
     // Per-event waveform and downloaded-media caches; independent of active playback.
     property var audioWaveformCache: ({})
     property var audioMediaFileCache: ({})
     property var audioMediaRequests: ({})
     property var audioWaveformQueue: []
-    property string audioWaveformDecodingKey: ""
-
-    // Object and collection references
     property var backend
     property var imageCache: ({})
     property var imageRequests: ({})
