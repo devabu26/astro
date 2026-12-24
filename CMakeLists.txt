@@ -533,9 +533,35 @@ if(ASTRO_PLATFORM_UBUNTU_TOUCH)
         "CXX_aarch64_unknown_linux_gnu=/usr/local/bin/astro-clang++-arm64"
     )
 else()
+    # webrtc-sys bundles Chromium's WebRTC build and requires Clang 21+
+    # because its hermetic libc++ ABI is not compatible with GCC.
+    find_program(ASTRO_HOST_CLANGXX
+        NAMES clang++-23 clang++-22 clang++-21 clang++)
+    if(NOT ASTRO_HOST_CLANGXX)
+        message(FATAL_ERROR
+            "Native desktop builds require Clang 21 or later for webrtc-sys. "
+            "Install clang++-21 (or newer) and reconfigure.")
+    endif()
+    execute_process(
+        COMMAND "${ASTRO_HOST_CLANGXX}" --version
+        OUTPUT_VARIABLE ASTRO_HOST_CLANGXX_VERSION_OUTPUT
+        ERROR_VARIABLE ASTRO_HOST_CLANGXX_VERSION_ERROR
+        RESULT_VARIABLE ASTRO_HOST_CLANGXX_VERSION_RESULT)
+    if(NOT ASTRO_HOST_CLANGXX_VERSION_RESULT EQUAL 0 OR
+       NOT ASTRO_HOST_CLANGXX_VERSION_OUTPUT MATCHES "clang version ([0-9]+)")
+        message(FATAL_ERROR
+            "Could not determine the version of ${ASTRO_HOST_CLANGXX}: "
+            "${ASTRO_HOST_CLANGXX_VERSION_ERROR}")
+    endif()
+    set(ASTRO_HOST_CLANGXX_VERSION "${CMAKE_MATCH_1}")
+    if(ASTRO_HOST_CLANGXX_VERSION LESS 21)
+        message(FATAL_ERROR
+            "Native desktop builds require Clang 21 or later for webrtc-sys; "
+            "found Clang ${ASTRO_HOST_CLANGXX_VERSION} at ${ASTRO_HOST_CLANGXX}.")
+    endif()
     set(RUST_BUILD_ENV
         "CC=${CMAKE_C_COMPILER}"
-        "CXX=${CMAKE_CXX_COMPILER}"
+        "CXX=${ASTRO_HOST_CLANGXX}"
     )
 endif()
 
