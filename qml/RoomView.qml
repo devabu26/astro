@@ -203,7 +203,7 @@ Item {
             id = id.substring(0, colon)
         if (id.length > 0)
             return id.charAt(0).toUpperCase() + id.substring(1)
-        return qsTr("Someone")
+        return qsTranslate("RoomView", "Someone")
     }
 
     function typingIndicatorText() {
@@ -211,10 +211,10 @@ Item {
         if (count === 0)
             return ""
         if (count === 1)
-            return qsTr("%1 is typing…").arg(root.typingDisplayName(root.typingUserIds[0]))
+            return qsTranslate("RoomView", "%1 is typing…").arg(root.typingDisplayName(root.typingUserIds[0]))
         if (count === 2)
-            return qsTr("%1 and %2 are typing…").arg(root.typingDisplayName(root.typingUserIds[0])).arg(root.typingDisplayName(root.typingUserIds[1]))
-        return qsTr("Several people are typing…")
+            return qsTranslate("RoomView", "%1 and %2 are typing…").arg(root.typingDisplayName(root.typingUserIds[0])).arg(root.typingDisplayName(root.typingUserIds[1]))
+        return qsTranslate("RoomView", "Several people are typing…")
     }
 
     // The participant/presence panel is transient UI. Never carry an
@@ -263,7 +263,7 @@ Item {
         if (root.pendingGifAttribution !== "")
             caption += (caption !== "" ? "\n\n" : "") + root.pendingGifAttribution
         root.attachmentCaption = caption
-        messageComposer.statusText = qsTr("Uploading animated media…")
+        messageComposer.statusText = qsTranslate("RoomView", "Uploading animated media…")
         root.startAttachmentUploads([{ url: fileUrl, text: root.pendingGifTitle }])
     }
 
@@ -289,7 +289,7 @@ Item {
             if (root.backend)
                 root.backend.openDesktopFileDialog(
                     "room-attachments",
-                    qsTr("Choose files to attach"),
+                    qsTranslate("RoomView", "Choose files to attach"),
                     true
                 )
         }
@@ -341,7 +341,7 @@ Item {
         root.attachmentSuccessfulCount = 0
         root.attachmentLastError = ""
         messageComposer.attachmentBusy = true
-        messageComposer.statusText = qsTr("Sending voice message…")
+        messageComposer.statusText = qsTranslate("RoomView", "Sending voice message…")
         root.backend.sendRoomVoiceMessage(
             requestKey, root.roomId, fileUrl, durationMs
         )
@@ -391,7 +391,7 @@ Item {
         }
 
         if (queued.length === 0) {
-            messageComposer.statusText = qsTr("No usable files were selected")
+            messageComposer.statusText = qsTranslate("RoomView", "No usable files were selected")
             root.finishAttachmentTransfer()
             return
         }
@@ -908,7 +908,7 @@ Item {
             return
         }
 
-        roomSearchStatus = qsTr("Searching message history…")
+        roomSearchStatus = qsTranslate("RoomView", "Searching message history…")
         continueRoomSearch()
     }
 
@@ -1010,8 +1010,8 @@ Item {
 
         if (hasMoreHistory) {
             roomSearchStatus = roomSearchResultCount +
-                (roomSearchResultCount === 1 ? qsTr(" match · searching older history…") :
-                                                qsTr(" matches · searching older history…"))
+                (roomSearchResultCount === 1 ? qsTranslate("RoomView", " match · searching older history…") :
+                                                qsTranslate("RoomView", " matches · searching older history…"))
             if (!isLoadingOlder && backend && roomId !== "") {
                 roomSearchOlderRequestPending = true
                 // Give rendering/input another frame before requesting the next
@@ -1024,7 +1024,7 @@ Item {
         roomSearchScanning = false
         roomSearchScannedEventIds = ({})
         roomSearchStatus = roomSearchResultCount +
-            (roomSearchResultCount === 1 ? qsTr(" match found") : qsTr(" matches found"))
+            (roomSearchResultCount === 1 ? qsTranslate("RoomView", " match found") : qsTranslate("RoomView", " matches found"))
         var finalSelectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
         if (finalSelectedIndex >= 0)
             roomSearchCurrentIndex = finalSelectedIndex
@@ -1707,7 +1707,7 @@ Item {
         if (!date || isNaN(date.getTime())) {
             return {
                 key: "unknown",
-                label: qsTr("Unknown date")
+                label: qsTranslate("RoomView", "Unknown date")
             }
         }
 
@@ -1743,9 +1743,9 @@ Item {
                 : Qt.formatDate(date, datePattern)
 
         if (key === makeKey(todayStart)) {
-            label = qsTr("Today")
+            label = qsTranslate("RoomView", "Today")
         } else if (key === makeKey(yesterday)) {
-            label = qsTr("Yesterday")
+            label = qsTranslate("RoomView", "Yesterday")
         }
 
         return {
@@ -2634,7 +2634,7 @@ Item {
                 if (root.roomSearchScanning) {
                     root.roomSearchScanning = false
                     root.roomSearchScannedEventIds = ({})
-                    root.roomSearchStatus = qsTr("Search stopped: could not load older history")
+                    root.roomSearchStatus = qsTranslate("RoomView", "Search stopped: could not load older history")
                 }
                 console.log("ASTRO: Older timeline retrieval failed:", error)
                 return
@@ -2674,8 +2674,8 @@ Item {
                         root.roomSearchScannedEventIds = ({})
                         root.roomSearchStatus = roomSearchResultCount +
                             (roomSearchResultCount === 1
-                                ? qsTr(" match · search paused (history page stalled)")
-                                : qsTr(" matches · search paused (history page stalled)"))
+                                ? qsTranslate("RoomView", " match · search paused (history page stalled)")
+                                : qsTranslate("RoomView", " matches · search paused (history page stalled)"))
                         return
                     }
                     root.continueRoomSearch(searchPageRows)
@@ -3329,7 +3329,7 @@ Item {
             )
 
             messageComposer.statusText =
-                qsTr("Uploading ") + details.fileName +
+                qsTranslate("RoomView", "Uploading ") + details.fileName +
                 " (" + percent + "%)"
         }
 
@@ -3378,7 +3378,7 @@ Item {
                 root.attachmentCompletedCount <
                     root.attachmentPendingCount) {
                 messageComposer.statusText =
-                    qsTr("Uploaded ") +
+                    qsTranslate("RoomView", "Uploaded ") +
                     root.attachmentCompletedCount +
                     " of " +
                     root.attachmentPendingCount +
@@ -3839,7 +3839,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                     verticalCenterOffset: -units.gu(0.7)
                                 }
-                                text: qsTr("Send read receipts")
+                                text: qsTranslate("RoomView", "Send read receipts")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
@@ -3851,7 +3851,7 @@ Item {
                                     verticalCenter: parent.verticalCenter
                                     verticalCenterOffset: units.gu(1.0)
                                 }
-                                text: qsTr("Off uses private receipts")
+                                text: qsTranslate("RoomView", "Off uses private receipts")
                                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#AAB7C2"
                                 font.pixelSize: units.gu(1.25 * root.themeTextScale)
                             }
@@ -3900,7 +3900,7 @@ Item {
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-                                text: qsTr("Refresh timeline")
+                                text: qsTranslate("RoomView", "Refresh timeline")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
@@ -3937,7 +3937,7 @@ Item {
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-                                text: root.leavingRoom ? qsTr("Leaving chat…") : qsTr("Leave chat")
+                                text: root.leavingRoom ? qsTranslate("RoomView", "Leaving chat…") : qsTranslate("RoomView", "Leave chat")
                                 color: root.themeManager && root.themeManager.values["status_error"]
                                        ? root.themeManager.values["status_error"]
                                        : "#FF8585"
@@ -3994,7 +3994,7 @@ Item {
                                 clip: true
                                 focus: root.roomSearchVisible
                                 selectByMouse: true
-                                placeholderText: qsTr("Search messages")
+                                placeholderText: qsTranslate("RoomView", "Search messages")
                                 placeholderTextColor: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                                 onAccepted: root.startRoomSearch(text)
                             }
@@ -4071,7 +4071,7 @@ Item {
                             if (root.roomSearchScanning) {
                                 if (counter !== "")
                                     return counter + "  ·  Searching older history…"
-                                return qsTr("Searching message history…")
+                                return qsTranslate("RoomView", "Searching message history…")
                             }
                             return counter !== "" ? counter : root.roomSearchStatus
                         }
@@ -4611,7 +4611,7 @@ Item {
                                     themeManager: root.themeManager
                                     anchors.fill: parent
 
-                                    label: qsTr("Loading older messages…")
+                                    label: qsTranslate("RoomView", "Loading older messages…")
                                     spinnerSize: units.gu(3)
                                     labelSize: units.gu(1.5)
 
@@ -4646,7 +4646,7 @@ Item {
 
                                     font.family: root.themeFontFamily
                                     anchors.centerIn: parent
-                                    text: qsTr("Load older messages")
+                                    text: qsTranslate("RoomView", "Load older messages")
                                     color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
                                     font.pixelSize: units.gu(1.6 * root.themeTextScale)
                                 }
@@ -4675,7 +4675,7 @@ Item {
 
                                 text: root.timelineLoadError !== ""
                                       ? "Couldn't load messages. Use the menu to retry."
-                                      : qsTr("No messages to display")
+                                      : qsTranslate("RoomView", "No messages to display")
                                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
                                 horizontalAlignment: Text.AlignHCenter
@@ -4956,7 +4956,7 @@ Item {
                             themeManager: root.themeManager
                             anchors.fill: parent
 
-                            label: qsTr("Loading messages…")
+                            label: qsTranslate("RoomView", "Loading messages…")
                             spinnerSize: units.gu(5)
                             labelSize: units.gu(1.8)
 
@@ -5147,7 +5147,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: qsTr("File")
+                        text: qsTranslate("RoomView", "File")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -5195,7 +5195,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: qsTr("Emoji")
+                        text: qsTranslate("RoomView", "Emoji")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -5243,7 +5243,7 @@ Item {
 
                         font.family: root.themeFontFamily
                         height: parent.height
-                        text: qsTr("Find GIF")
+                        text: qsTranslate("RoomView", "Find GIF")
                         color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
@@ -5277,7 +5277,7 @@ Item {
                     Text {
                         width: units.gu(3)
                         height: parent.height
-                        text: qsTr("B")
+                        text: qsTranslate("RoomView", "B")
                         font.bold: true
                         color: root.themeManager
                             ? root.themeManager.values["text.primary"] : "white"
@@ -5286,7 +5286,7 @@ Item {
                     }
                     Text {
                         height: parent.height
-                        text: qsTr("Show Formatting")
+                        text: qsTranslate("RoomView", "Show Formatting")
                         color: root.themeManager
                             ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.8)
@@ -5744,7 +5744,7 @@ Item {
         id: composerEmojiPicker
         themeManager: root.themeManager
 
-        pickerTitle: qsTr("Insert emoji")
+        pickerTitle: qsTranslate("RoomView", "Insert emoji")
         z: 3101
         visible: root.composerEmojiPickerVisible
 
@@ -5813,7 +5813,7 @@ Item {
             }
             if (!fileUrl || root.pendingGifRoomId !== root.roomId) {
                 messageComposer.attachmentBusy = false
-                messageComposer.statusText = qsTr("GIF download cancelled because the room changed")
+                messageComposer.statusText = qsTranslate("RoomView", "GIF download cancelled because the room changed")
                 return
             }
             // GIF inference is local and asynchronous. When adult content is
@@ -5822,7 +5822,7 @@ Item {
             if (!root.pendingGifAllowNsfw) {
                 root.pendingGifClassificationKey = requestKey
                 root.pendingGifLocalUrl = fileUrl
-                messageComposer.statusText = qsTr("Checking animated media safety…")
+                messageComposer.statusText = qsTranslate("RoomView", "Checking animated media safety…")
                 root.backend.classifyGifFile(requestKey, fileUrl)
                 return
             }
@@ -5838,13 +5838,13 @@ Item {
             if (status !== "safe") {
                 messageComposer.attachmentBusy = false
                 messageComposer.statusText = status === "unsafe"
-                    ? qsTr("This animated media was blocked by the adult-content filter.")
+                    ? qsTranslate("RoomView", "This animated media was blocked by the adult-content filter.")
                     : "Could not verify this GIF's safety; it was not sent. " + error
                 return
             }
             if (!classifiedUrl || root.pendingGifRoomId !== root.roomId) {
                 messageComposer.attachmentBusy = false
-                messageComposer.statusText = qsTr("Animated media upload cancelled because the room changed")
+                messageComposer.statusText = qsTranslate("RoomView", "Animated media upload cancelled because the room changed")
                 return
             }
             root.uploadPendingGif(classifiedUrl)
@@ -5872,7 +5872,7 @@ Item {
 
             if (!accepted) {
                 if (error !== "")
-                    messageComposer.statusText = qsTr("Could not open file chooser: ") + error
+                    messageComposer.statusText = qsTranslate("RoomView", "Could not open file chooser: ") + error
                 return
             }
 
@@ -5939,7 +5939,7 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: qsTr("Leave chat?")
+                    text: qsTranslate("RoomView", "Leave chat?")
                     color: root.themeManager
                            ? root.themeManager.values["text.primary"]
                            : "white"
@@ -5950,9 +5950,9 @@ Item {
 
                 Text {
                     width: parent.width
-                    text: qsTr("Are you sure you want to leave ")
-                          + (root.roomName !== "" ? root.roomName : qsTr("this chat"))
-                          + qsTr("? You will no longer receive messages from this room.")
+                    text: qsTranslate("RoomView", "Are you sure you want to leave ")
+                          + (root.roomName !== "" ? root.roomName : qsTranslate("RoomView", "this chat"))
+                          + qsTranslate("RoomView", "? You will no longer receive messages from this room.")
                     color: root.themeManager
                            ? root.themeManager.values["text.secondary"]
                            : "#A8B7C5"
@@ -5992,7 +5992,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: qsTr("Cancel")
+                            text: qsTranslate("RoomView", "Cancel")
                             color: root.themeManager
                                    ? root.themeManager.values["text.primary"]
                                    : "white"
@@ -6025,7 +6025,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: root.leavingRoom ? "Leaving…" : qsTr("Leave chat")
+                            text: root.leavingRoom ? "Leaving…" : qsTranslate("RoomView", "Leave chat")
                             color: root.themeManager
                                    ? root.themeManager.values["text.primary"]
                                    : "white"
@@ -6087,7 +6087,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: qsTr("Delete message?")
+                    text: qsTranslate("RoomView", "Delete message?")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.bold: true
                     font.pixelSize: units.gu(2.2 * root.themeTextScale)
@@ -6111,7 +6111,7 @@ Item {
 
                     font.family: root.themeFontFamily
                     width: parent.width
-                    text: qsTr("This will remove the message for room participants.")
+                    text: qsTranslate("RoomView", "This will remove the message for room participants.")
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.Wrap
@@ -6138,7 +6138,7 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
-                                text: qsTr("Cancel")
+                                text: qsTranslate("RoomView", "Cancel")
                                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.6 * root.themeTextScale)
                             }
