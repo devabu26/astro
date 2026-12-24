@@ -67,7 +67,8 @@ Rust does not maintain a separate translation catalogue. It returns errors throu
 - Rust FFI code should use `set_error_with_code(error_out, code, detail)` for migrated operations. The existing `set_error()` wrapper emits `rust.legacy` and preserves the old message while operations are migrated.
 - Matrix FFI boundaries use `set_matrix_error()` to promote the established `No active Matrix session` and `Matrix room not found: ...` diagnostics to `matrix.session_missing` and `matrix.room_not_found`. Other diagnostics remain on the legacy path until they receive an explicit classification.
 - Storage open errors use `set_storage_error()`; known missing-input cases have dedicated `storage.*` codes, while SDK open failures use `storage.open_failed` and retain their diagnostic as detail. Do not label an SDK failure as an incorrect passphrase unless the underlying API can distinguish that condition reliably.
-- Login validation uses `auth.login_fields_required`. Session restore classifies missing credentials, missing Matrix stores, and asynchronous restore failures separately.
+- Login validation uses `auth.login_fields_required`; authentication failures use `auth.login_failed` with the diagnostic retained as detail.
+- Session restore distinguishes missing credentials, a missing Matrix store, an incorrect passphrase or damaged session file, and session decryption/restore failures. Do not collapse these into a generic storage-open error.
 - Room-key transfer validation and failures use `keys.export_*` and `keys.import_*` codes. A missing Matrix session retains the shared `matrix.session_missing` classification.
 - C++ StorageWorker code should pass FFI errors through `rustErrorToQString()`. Add the user-facing wording for each stable code to the mapping in `RustError.cpp` using `QCoreApplication::translate("RustErrors", "...")`.
 - Keep Matrix event types, identifiers, protocol values, debug logs, and raw SDK diagnostics out of the translation catalogue.
