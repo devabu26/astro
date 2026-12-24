@@ -27,7 +27,7 @@ pub unsafe extern "C" fn astro_matrix_accept_verification_request(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -67,7 +67,7 @@ pub unsafe extern "C" fn astro_matrix_cancel_verification_request(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn astro_matrix_confirm_verification(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -145,7 +145,7 @@ pub unsafe extern "C" fn astro_matrix_request_device_verification(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -185,7 +185,7 @@ pub unsafe extern "C" fn astro_matrix_mismatch_verification(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
