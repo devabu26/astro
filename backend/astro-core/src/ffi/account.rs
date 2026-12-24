@@ -29,7 +29,7 @@ pub unsafe extern "C" fn astro_matrix_get_account_profile_json(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -63,7 +63,7 @@ pub unsafe extern "C" fn astro_matrix_set_account_display_name(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -99,7 +99,7 @@ pub unsafe extern "C" fn astro_matrix_upload_account_avatar(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -131,7 +131,7 @@ pub unsafe extern "C" fn astro_matrix_remove_account_avatar(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
