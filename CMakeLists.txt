@@ -299,7 +299,12 @@ if(ASTRO_LUPDATE_EXECUTABLE)
             -locations relative
             -ts ${ASTRO_QML_TS_FILES}
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
-        COMMENT "Refreshing English Qt translation catalogue")
+        COMMENT "Refreshing Qt translation catalogues")
+    # The progress metadata must be generated after lupdate has populated any
+    # newly added catalogue (notably the source-English qml_en.ts seed).
+    if(TARGET astro_translation_progress)
+        add_dependencies(astro_translation_progress update-qml-translations)
+    endif()
     add_custom_target(update-translations DEPENDS update-qml-translations)
     add_dependencies(update-qml-translations check-qml-translation-contexts)
 endif()
