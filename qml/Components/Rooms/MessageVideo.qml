@@ -84,7 +84,7 @@ Item {
     function requestVideo() {
         if (root.videoUrl !== "") {
             if (!root.sharedPlayer) {
-                root.errorMessage = "Video playback is unavailable"
+                root.errorMessage = qsTr("Video playback is unavailable")
                 return
             }
 
@@ -112,7 +112,7 @@ Item {
         if (!root.backend ||
             !root.requestKey ||
             !root.mediaSourceJson) {
-            root.errorMessage = "Video is unavailable"
+            root.errorMessage = qsTr("Video is unavailable")
             return
         }
 
@@ -207,7 +207,7 @@ function togglePlayback() {
         root.downloading = false
 
         if (!fileUrl) {
-            root.errorMessage = "The downloaded video is empty"
+            root.errorMessage = qsTr("The downloaded video is empty")
             return
         }
 
@@ -240,7 +240,7 @@ function togglePlayback() {
 
         root.exporting = true
         root.pendingExportUrl = root.videoUrl
-        root.exportStatus = "Choose where to save the video"
+        root.exportStatus = qsTr("Choose where to save the video")
         root.destinationPickerOpen = true
     }
 
