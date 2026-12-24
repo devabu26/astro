@@ -85,34 +85,46 @@ Item {
                                             )
                                         }
 
-                                        function savedLanguageIndex() {
+                                        function languageOptionsForSelector() {
                                             var options = root.translationManager
                                                 ? root.translationManager.languageOptions : []
                                             var savedCode = root.generalPreferences
                                                 ? root.generalPreferences.language : ""
+                                            var ordered = []
+                                            var selectedIndex = -1
 
-                                            if (savedCode === "")
-                                                return 0
-
+                                            // Keep the active choice first whenever the menu
+                                            // opens, while preserving the order of all others.
                                             for (var i = 0; i < options.length; ++i) {
-                                                if (options[i].code === savedCode)
-                                                    return i
+                                                if (options[i].code === savedCode) {
+                                                    selectedIndex = i
+                                                    break
+                                                }
                                             }
-                                            return 0
+
+                                            if (selectedIndex < 0 && options.length > 0)
+                                                selectedIndex = 0
+
+                                            if (selectedIndex >= 0)
+                                                ordered.push(options[selectedIndex])
+
+                                            for (var j = 0; j < options.length; ++j) {
+                                                if (j !== selectedIndex)
+                                                    ordered.push(options[j])
+                                            }
+
+                                            return ordered
                                         }
 
                                         function refreshLanguageSelection() {
-                                            // OptionSelector manages selectedIndex internally
-                                            // after a delegate click. Reapply the preference
-                                            // explicitly whenever the page or model is rebuilt.
-                                            languageSelector.selectedIndex = savedLanguageIndex()
+                                            // The active language is always the first menu item.
+                                            languageSelector.selectedIndex = 0
                                         }
 
                                         OptionSelector {
                                             id: languageSelector
                                             width: parent.width
-                                            model: root.translationManager
-                                                ? root.translationManager.languageOptions : []
+                                            model: languageColumn.languageOptionsForSelector()
                                             delegate: Component {
                                                 OptionSelectorDelegate {
                                                     text: modelData ? modelData.label : ""
@@ -129,8 +141,7 @@ Item {
                                                 if (!root.generalPreferences || index < 0)
                                                     return
 
-                                                var options = root.translationManager
-                                                    ? root.translationManager.languageOptions : []
+                                                var options = languageColumn.languageOptionsForSelector()
                                                 if (index < options.length) {
                                                     if (root.saveLanguagePreference)
                                                         root.saveLanguagePreference(options[index].code)
