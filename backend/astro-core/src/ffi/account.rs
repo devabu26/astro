@@ -11,7 +11,7 @@ pub unsafe extern "C" fn astro_matrix_get_account_profile_json(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_account_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -24,16 +24,16 @@ pub unsafe extern "C" fn astro_matrix_get_account_profile_json(
         Ok(Ok(json)) => match CString::new(json) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_error(error_out, "Account profile contained an invalid null character");
+                set_account_error(error_out, "Account profile contained an invalid null character");
                 ptr::null_mut()
             }
         },
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_account_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while retrieving Matrix account profile");
+            set_account_error(error_out, "Unexpected Rust panic while retrieving Matrix account profile");
             ptr::null_mut()
         }
     }
@@ -50,7 +50,7 @@ pub unsafe extern "C" fn astro_matrix_set_account_display_name(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_account_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -63,11 +63,11 @@ pub unsafe extern "C" fn astro_matrix_set_account_display_name(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_account_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while updating Matrix display name");
+            set_account_error(error_out, "Unexpected Rust panic while updating Matrix display name");
             -1
         }
     }
@@ -85,7 +85,7 @@ pub unsafe extern "C" fn astro_matrix_upload_account_avatar(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_account_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -99,11 +99,11 @@ pub unsafe extern "C" fn astro_matrix_upload_account_avatar(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_account_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while uploading Matrix profile picture");
+            set_account_error(error_out, "Unexpected Rust panic while uploading Matrix profile picture");
             -1
         }
     }
@@ -119,7 +119,7 @@ pub unsafe extern "C" fn astro_matrix_remove_account_avatar(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_account_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -131,11 +131,11 @@ pub unsafe extern "C" fn astro_matrix_remove_account_avatar(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_account_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic while removing Matrix profile picture");
+            set_account_error(error_out, "Unexpected Rust panic while removing Matrix profile picture");
             -1
         }
     }
