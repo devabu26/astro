@@ -37,6 +37,7 @@ Item {
     property var chatPreferences
     property var backend
     property var generalPreferences
+    property var saveLanguagePreference
     property var loginAnimationPreferences
     property var mediaPreferences
     property var notificationPreferences
@@ -528,6 +529,7 @@ Item {
                                 if (!item)
                                     return
                                 item.generalPreferences = root.generalPreferences
+                                item.saveLanguagePreference = root.saveLanguagePreference
                                 item.themeManager = root.themeManager
                                 item.translationManager = root.translationManager
                                 item.searchManager = settingsSearchManager
