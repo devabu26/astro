@@ -1092,6 +1092,7 @@ MainView {
             // loadRooms() stops the animation only after
             // the final network synchronisation response.
             chatPage.loadRooms(json, finished)
+            chatPage.directRoomIndexReady = finished
             root.matrixRoomsReady = true
             root.openPendingNotificationIfReady()
             root.showPendingLiveIncomingCalls()
@@ -1414,7 +1415,14 @@ MainView {
             avatarUrl: root.profileAvatarUrl
             backend: astroBackend
             roomCandidates: chatPage.sharedRoomCandidates()
+            directRoomCandidates: chatPage.directRoomCandidates()
+            directRoomsReady: chatPage.directRoomIndexReady
             themeManager: astroThemeManager
+            onConversationRoomRequested: {
+                chatPage.openNotification(roomId, "")
+                root.showingProfileInformation = false
+                root.showingRoomInformation = false
+            }
             onBackRequested: {
                 root.showingProfileInformation = false
                 root.showingRoomInformation = root.profileReturnToRoomInformation

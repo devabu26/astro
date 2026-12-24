@@ -26,6 +26,7 @@ Item {
     property bool roomsLoading: false
     property bool sortMenuVisible: false
     property bool initialRoomPopulationComplete: false
+    property bool directRoomIndexReady: false
     property bool pendingRoomResponseFinished: false
     property bool roomOptionsMenuOpen: false
     readonly property bool christmasThemeActive: themeManager && themeManager.themeId === "christmas"
@@ -350,6 +351,20 @@ function roomChildrenForId(id) {
     return children
 }
 
+function directRoomCandidates() {
+    var candidates = []
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (room.kind !== "dm")
+            continue
+        candidates.push({
+            roomId: room.roomId,
+            directUserIds: room.directUserIds || []
+        })
+    }
+    return candidates
+}
+
 function sharedRoomCandidates() {
     var candidates = []
     for (var i = 0; i < roomModel.count; ++i) {
@@ -540,6 +555,7 @@ function roomDataForModel(room) {
         kind: kind,
         memberCount: memberCount,
         isEncrypted: room.is_encrypted === true,
+        directUserIds: room.direct_user_ids || [],
         unreadCount: Number(room.unread_count || 0),
         mentionCount: Number(room.mention_count || 0),
         parentSpaceIds: JSON.stringify(room.parent_space_ids || []),

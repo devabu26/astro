@@ -9,8 +9,13 @@ Item {
     property string avatarUrl: ""
     property var backend
     property var roomCandidates: []
+    property var directRoomCandidates: []
+    property bool directRoomsReady: false
+    property bool conversationRequestActive: false
+    property string conversationError: ""
     property var themeManager
     signal backRequested()
+    signal conversationRoomRequested(string roomId)
 
     readonly property string fontFamily: themeManager
         ? themeManager.values["text.font_family"] : "Ubuntu"
@@ -26,6 +31,58 @@ Item {
         ? themeManager.values["background.page"] : "#101820"
     readonly property color cardBorder: themeManager
         ? themeManager.values["components.border"] : "#30414E"
+    readonly property color accentColour: themeManager
+        ? themeManager.values["components.accent"] : "#65B9D6"
+
+    function startConversation() {
+        if (root.conversationRequestActive)
+            return
+        if (!root.directRoomsReady) {
+            root.conversationError = qsTranslate(
+                "ProfileInformationPage",
+                "Please wait for your conversations to finish syncing."
+            )
+            return
+        }
+
+        var candidates = root.directRoomCandidates || []
+        for (var i = 0; i < candidates.length; ++i) {
+            var candidate = candidates[i]
+            var userIds = candidate.directUserIds || []
+            if (userIds.indexOf(root.userId) !== -1) {
+                root.conversationError = ""
+                root.conversationRoomRequested(candidate.roomId)
+                return
+            }
+        }
+
+        if (!root.backend) {
+            root.conversationError = qsTranslate(
+                "ProfileInformationPage", "Matrix backend is unavailable"
+            )
+            return
+        }
+
+        root.conversationError = ""
+        root.conversationRequestActive = true
+        root.backend.createDirectChat(root.userId, true)
+    }
+
+    Connections {
+        target: root.backend
+
+        onMatrixDirectChatCreated: {
+            if (!root.conversationRequestActive)
+                return
+            root.conversationRequestActive = false
+            if (error && error.length > 0) {
+                root.conversationError = error
+                return
+            }
+            root.conversationError = ""
+            root.conversationRoomRequested(roomId)
+        }
+    }
 
     Rectangle { anchors.fill: parent; color: root.pageColor }
 
@@ -136,6 +193,51 @@ Item {
                         : root.fontFamily
                     font.pixelSize: units.gu(2.5 * root.textScale)
                     font.bold: true
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(5.5)
+                    radius: units.gu(1.2)
+                    color: root.accentColour
+                    opacity: root.conversationRequestActive ? 0.65 : 1.0
+
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: units.gu(1)
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: "💬"
+                            font.pixelSize: units.gu(2)
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.conversationRequestActive
+                                ? qsTranslate("ProfileInformationPage", "Starting conversation…")
+                                : qsTranslate("ProfileInformationPage", "Start conversation")
+                            color: root.primaryText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(1.8 * root.textScale)
+                            font.bold: true
+                        }
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !root.conversationRequestActive
+                        onClicked: root.startConversation()
+                    }
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.conversationError
+                    visible: text.length > 0
+                    color: "#E57373"
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.35 * root.textScale)
+                    wrapMode: Text.Wrap
+                    horizontalAlignment: Text.AlignHCenter
                 }
 
                 Column {

@@ -714,7 +714,7 @@ impl MatrixClientManager {
                             "room"
                         };
 
-                        let (name, avatar_url, human_member_count) = if is_dm {
+                        let (name, avatar_url, human_member_count, direct_user_ids) = if is_dm {
                             let members = room
                                 .members_no_sync(RoomMemberships::JOIN)
                                 .await
@@ -747,6 +747,14 @@ impl MatrixClientManager {
                                 .iter()
                                 .filter(|member| !member.is_service_member())
                                 .count();
+                            let direct_user_ids: Vec<String> = members
+                                .iter()
+                                .filter(|member| {
+                                    Some(member.user_id()) != current_user_id.as_deref()
+                                        && !member.is_service_member()
+                                })
+                                .map(|member| member.user_id().to_string())
+                                .collect();
 
                             let name = if other_member_names.len() > 1 {
                                 format!(
@@ -765,7 +773,7 @@ impl MatrixClientManager {
                                 .and_then(|member| member.avatar_url().map(ToString::to_string))
                                 .or_else(|| info.avatar_url().map(ToString::to_string));
 
-                            (name, avatar_url, human_member_count)
+                            (name, avatar_url, human_member_count, direct_user_ids)
                         } else {
                             let name = info
                                 .name()
@@ -774,7 +782,7 @@ impl MatrixClientManager {
 
                             let avatar_url = info.avatar_url().map(ToString::to_string);
 
-                            (name, avatar_url, info.joined_members_count() as usize)
+                            (name, avatar_url, info.joined_members_count() as usize, Vec::new())
                         };
 
                         if !is_dm && !is_space {
@@ -802,6 +810,7 @@ impl MatrixClientManager {
                             "avatar_url": avatar_url,
                             "member_count": info.joined_members_count(),
                             "human_member_count": human_member_count,
+                            "direct_user_ids": direct_user_ids,
                             "unread_count": unread.notification_count,
                             "mention_count": unread.highlight_count,
                             "last_activity": last_activity,

@@ -71,6 +71,8 @@ Item {
         target: root.backend
 
         onMatrixDirectChatCreated: {
+            if (!root.visible)
+                return
             root.creating = false
             if (error && error.length > 0) {
                 root.statusIsError = true
