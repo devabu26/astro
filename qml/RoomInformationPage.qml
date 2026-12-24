@@ -18,6 +18,11 @@ Item {
     property var backend
     property var themeManager
     property var membersModel: []
+    property var membersQueue: []
+    property int nextMemberIndex: 0
+    property int membersLoadGeneration: 0
+    property string pendingAvatarRequestKey: ""
+    property var pendingMember: null
 
     signal backRequested()
     signal childRoomInformationRequested(string roomId)
@@ -38,7 +43,12 @@ Item {
 
     function openMembers() {
         showingMembers = true
+        membersLoadGeneration += 1
         membersModel = []
+        membersQueue = []
+        nextMemberIndex = 0
+        pendingAvatarRequestKey = ""
+        pendingMember = null
         membersError = ""
         membersLoading = true
         if (backend)
@@ -49,41 +59,73 @@ Item {
         }
     }
 
+    function appendLoadedMember(member, avatarDataUrl) {
+        if (!showingMembers || !member)
+            return
+        var completedMember = Object.assign({}, member)
+        completedMember.avatar_data_url = avatarDataUrl || ""
+        var updated = membersModel.slice(0)
+        updated.push(completedMember)
+        membersModel = updated
+    }
+
+    function loadNextMember() {
+        if (!showingMembers || !membersLoading || pendingAvatarRequestKey.length > 0)
+            return
+        if (nextMemberIndex >= membersQueue.length) {
+            membersLoading = false
+            pendingMember = null
+            return
+        }
+
+        var member = membersQueue[nextMemberIndex]
+        nextMemberIndex += 1
+        if (member.avatar_url && backend) {
+            pendingMember = member
+            pendingAvatarRequestKey = roomId + "|members|" + membersLoadGeneration + "|" + member.user_id
+            backend.requestSenderAvatar(pendingAvatarRequestKey, member.avatar_url)
+            return
+        }
+
+        appendLoadedMember(member, "")
+        Qt.callLater(root.loadNextMember)
+    }
+
+    function finishPendingMember(avatarDataUrl) {
+        if (!pendingMember || pendingAvatarRequestKey.length === 0)
+            return
+        appendLoadedMember(pendingMember, avatarDataUrl || "")
+        pendingMember = null
+        pendingAvatarRequestKey = ""
+        Qt.callLater(root.loadNextMember)
+    }
+
     Connections {
         target: root.backend
         function onSenderAvatarRetrieved(requestKey, dataUrl) {
-            var prefix = root.roomId + "|"
-            if (requestKey.indexOf(prefix) !== 0)
-                return
-            var userId = requestKey.substring(prefix.length)
-            var updated = root.membersModel.slice(0)
-            for (var i = 0; i < updated.length; ++i) {
-                if (updated[i].user_id === userId) {
-                    updated[i].avatar_data_url = dataUrl
-                    root.membersModel = updated
-                    break
-                }
-            }
+            if (requestKey === root.pendingAvatarRequestKey)
+                root.finishPendingMember(dataUrl)
+        }
+        function onSenderAvatarFailed(requestKey, error) {
+            if (requestKey === root.pendingAvatarRequestKey)
+                root.finishPendingMember("")
         }
         function onMatrixRoomMembersRetrieved(roomId, json, error) {
             if (roomId !== root.roomId || !root.showingMembers)
                 return
-            root.membersLoading = false
             if (error && error.length) {
+                root.membersLoading = false
                 root.membersError = error
                 return
             }
             try {
                 var result = JSON.parse(json)
-                var members = result.members || []
-                for (var i = 0; i < members.length; ++i) {
-                    members[i].avatar_data_url = ""
-                    if (members[i].avatar_url && root.backend)
-                        root.backend.requestSenderAvatar(root.roomId + "|" + members[i].user_id,
-                                                         members[i].avatar_url)
-                }
-                root.membersModel = members
+                root.membersQueue = result.members || []
+                root.nextMemberIndex = 0
+                root.membersModel = []
+                Qt.callLater(root.loadNextMember)
             } catch (e) {
+                root.membersLoading = false
                 root.membersError = qsTranslate("RoomInformationPage", "Could not read the room member list")
             }
         }
