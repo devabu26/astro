@@ -121,58 +121,85 @@ bool TranslationManager::setLanguage(
         directory = translationsDirectory;
     directory = QDir::cleanPath(directory);
 
-    rebuildLanguageOptions(directory);
-
-    if (m_translatorInstalled) {
-        QCoreApplication::removeTranslator(&m_translator);
-        m_translatorInstalled = false;
-    }
-
     const QLocale locale = language.isEmpty()
         ? QLocale::system()
         : QLocale(language);
 
-    bool loaded = false;
+    // Resolve the catalogue before touching the active translator. Comparing
+    // the resolved catalogue, rather than the requested setting, means
+    // "System default" and "English" are equivalent on an English device.
+    QString cataloguePath;
     const QString localeName = locale.name();
     if (locale.language() != QLocale::English) {
-        loaded = m_translator.load(
-            QStringLiteral("qml_") + localeName,
-            directory
+        const QString specificCatalogue = QDir(directory).filePath(
+            QStringLiteral("qml_") + localeName + QStringLiteral(".qm")
         );
 
-        // A language-specific catalogue may not exist. Fall back to the
-        // language-wide catalogue (for example fr_FR -> fr).
-        if (!loaded && localeName.contains(QLatin1Char('_'))) {
+        if (QFileInfo::exists(specificCatalogue)) {
+            cataloguePath = QFileInfo(specificCatalogue).absoluteFilePath();
+        } else if (localeName.contains(QLatin1Char('_'))) {
             const QString languageCode = localeName.section(
                 QLatin1Char('_'), 0, 0
             );
-            loaded = m_translator.load(
-                QStringLiteral("qml_") + languageCode,
-                directory
+            const QString fallbackCatalogue = QDir(directory).filePath(
+                QStringLiteral("qml_") + languageCode + QStringLiteral(".qm")
             );
+            if (QFileInfo::exists(fallbackCatalogue))
+                cataloguePath = QFileInfo(fallbackCatalogue).absoluteFilePath();
         }
     }
 
-    if (loaded && QCoreApplication::instance()) {
-        QCoreApplication::installTranslator(&m_translator);
-        m_translatorInstalled = true;
+    bool loaded = false;
+    bool translationStateChanged = false;
+
+    // Keep the current translator installed when the effective catalogue is
+    // unchanged. In particular, do not retranslate the entire QML engine
+    // when switching between two settings that both resolve to source English.
+    if (cataloguePath == m_activeCatalogue && m_translatorInstalled) {
+        loaded = true;
+    } else if (cataloguePath != m_activeCatalogue) {
+        const bool hadTranslator = m_translatorInstalled;
+        if (hadTranslator) {
+            QCoreApplication::removeTranslator(&m_translator);
+            m_translatorInstalled = false;
+        }
+        m_activeCatalogue.clear();
+
+        if (!cataloguePath.isEmpty() && QCoreApplication::instance()
+            && m_translator.load(cataloguePath)) {
+            QCoreApplication::installTranslator(&m_translator);
+            m_translatorInstalled = true;
+            m_activeCatalogue = cataloguePath;
+            loaded = true;
+        }
+
+        // A failed catalogue load does not count as a translation change
+        // unless it caused an existing translator to be removed.
+        translationStateChanged = hadTranslator || m_translatorInstalled;
     }
 
     const QString requestedLanguage = language.isEmpty()
         ? QStringLiteral("system")
         : language;
-    const bool changed = m_activeLanguage != requestedLanguage;
+    const bool requestedLanguageChanged =
+        m_activeLanguage != requestedLanguage;
     m_activeLanguage = requestedLanguage;
 
-    if (QQmlEngine *engine = qmlEngine(this))
-        engine->retranslate();
+    // Build translated option labels after installing the new translator.
+    rebuildLanguageOptions(directory);
 
-    if (changed)
+    if (translationStateChanged) {
+        if (QQmlEngine *engine = qmlEngine(this))
+            engine->retranslate();
+    }
+
+    if (requestedLanguageChanged)
         emit languageChanged();
 
     qInfo() << "ASTRO_I18N: requested language" << m_activeLanguage
             << "resolved locale" << locale.name()
             << "catalogue loaded" << loaded
+            << "translation state changed" << translationStateChanged
             << "directory" << directory;
 
     return language.isEmpty()
