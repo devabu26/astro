@@ -523,7 +523,7 @@ Item {
                 id: homeserverField
 
                 width: parent.width
-                text: qsTr("https://matrix.org")
+                text: "https://matrix.org"
                 placeholderText: qsTr("https://matrix.org")
 
                 onAccepted: matrixUsername.forceActiveFocus()
