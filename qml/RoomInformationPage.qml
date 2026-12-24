@@ -592,10 +592,10 @@ Item {
                                 }
                                 Image {
                                     anchors.fill: parent
-                                    source: modelData.avatar_data_url || ""
+                                    source: avatar_data_url || ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
-                                    visible: !!modelData.avatar_data_url
+                                    visible: !!avatar_data_url
                                 }
                             }
                             Column {
