@@ -904,7 +904,7 @@ Item {
             return
         }
 
-        roomSearchStatus = qsTr(qsTr("Searching message history…"))
+        roomSearchStatus = qsTr("Searching message history…")
         continueRoomSearch()
     }
 
