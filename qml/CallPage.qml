@@ -2013,7 +2013,6 @@ Item {
                 MouseArea {
                     anchors.fill: parent
                     z: 0
-                    onPressed: mouse.accepted = false
                     onClicked: {
                         if (root.callControlsVisible &&
                                 root.callControlsMayAutoHide()) {
