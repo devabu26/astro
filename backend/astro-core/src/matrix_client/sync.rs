@@ -853,8 +853,24 @@ impl MatrixClientManager {
         Ok(rooms_json)
     }
 
-    /// Return the current joined members of a room, including profile metadata.
+    /// Return the currently cached joined members without waiting for a
+    /// homeserver member-list request. This is the fast first phase shown by
+    /// the room information page.
     pub fn room_members_json(&mut self, room_id: &str) -> Result<String, String> {
+        self.room_members_json_with_sync(room_id, false)
+    }
+
+    /// Synchronize the full member list, then return the updated local snapshot.
+    /// The UI can merge this second phase into the already visible cached list.
+    pub fn sync_room_members_json(&mut self, room_id: &str) -> Result<String, String> {
+        self.room_members_json_with_sync(room_id, true)
+    }
+
+    fn room_members_json_with_sync(
+        &mut self,
+        room_id: &str,
+        synchronize: bool,
+    ) -> Result<String, String> {
         let client = self.client.as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
@@ -864,6 +880,11 @@ impl MatrixClientManager {
             .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         self.runtime.block_on(async move {
+            if synchronize {
+                room.sync_members().await
+                    .map_err(|error| format!("Could not synchronize room members: {error}"))?;
+            }
+
             let members = room.members_no_sync(RoomMemberships::JOIN).await
                 .map_err(|error| format!("Could not retrieve room members: {error}"))?;
             let mut entries = members.into_iter().map(|member| {
@@ -882,7 +903,11 @@ impl MatrixClientManager {
                 a["display_name"].as_str().unwrap_or_default().to_lowercase()
                     .cmp(&b["display_name"].as_str().unwrap_or_default().to_lowercase())
             });
-            Ok(serde_json::json!({"room_id": room_id, "members": entries}).to_string())
+            Ok(serde_json::json!({
+                "room_id": room_id,
+                "members": entries,
+                "is_final": synchronize
+            }).to_string())
         })
     }
 
