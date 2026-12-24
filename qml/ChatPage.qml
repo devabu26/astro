@@ -515,7 +515,7 @@ function roomDataForModel(room) {
     var kind = room.kind || "room"
     var preview = room.topic || (
         kind === "space" ? "Matrix Space" :
-        kind === "dm" ? "Direct message" :
+        kind === "dm" ? qsTr("Direct message") :
         "Matrix room"
     )
 
@@ -526,8 +526,8 @@ function roomDataForModel(room) {
         preview = "Space · " + preview
     else if (kind === "dm")
         preview = memberCount > 2
-                ? "Group direct message · " + memberCount + " people"
-                : "Direct message"
+                ? qsTr("Group direct message · %1 people").arg(memberCount)
+                : qsTr("Direct message")
 
     return {
         name: roomName,
@@ -2433,12 +2433,12 @@ function loadRooms(json, finished) {
                     radius: units.gu(1)
                     color: root.themeManager ? root.themeManager.values["components.accent"] : "#477FA0"
                     opacity: root.inviteUserId.trim().length > 0 && !root.inviteInProgress ? 1 : 0.55
-                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? "Inviting…" : "Invite"; color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
+                    Text { anchors.centerIn: parent; text: root.inviteInProgress ? qsTr("Inviting…") : qsTr("Invite"); color: "white"; font.pixelSize: units.gu(1.7); font.bold: true }
                     MouseArea {
                         anchors.fill: parent
                         enabled: root.inviteUserId.trim().length > 0 && !root.inviteInProgress
                         onClicked: {
-                            if (!root.backend) { root.inviteStatus = "Matrix is not available."; return }
+                            if (!root.backend) { root.inviteStatus = qsTr("Matrix is not available."); return }
                             root.inviteInProgress = true
                             root.inviteStatus = ""
                             root.backend.inviteUserToRoom(root.inviteRoomId, root.inviteUserId.trim())
@@ -2450,15 +2450,15 @@ function loadRooms(json, finished) {
                     height: units.gu(4.5)
                     radius: units.gu(1)
                     color: root.themeManager ? root.themeManager.values["chat.menu_separator"] : "#344B5C"
-                    Text { anchors.centerIn: parent; text: "Copy invite link"; color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
+                    Text { anchors.centerIn: parent; text: qsTr("Copy invite link"); color: root.themeManager ? root.themeManager.values["text.primary"] : "white"; font.pixelSize: units.gu(1.55) }
                     MouseArea {
                         anchors.fill: parent
                         onClicked: {
                             var link = "https://matrix.to/#/" + encodeURIComponent(root.inviteRoomId)
                             if (root.backend && root.backend.copyTextToClipboard(link))
-                                root.inviteStatus = "Room link copied. People may still need an invitation or permission to join."
+                                root.inviteStatus = qsTr("Room link copied. People may still need an invitation or permission to join.")
                             else
-                                root.inviteStatus = "Could not copy the room link."
+                                root.inviteStatus = qsTr("Could not copy the room link.")
                         }
                     }
                 }
@@ -2475,7 +2475,7 @@ function loadRooms(json, finished) {
                     height: units.gu(4)
                     radius: units.gu(1)
                     color: "transparent"
-                    Text { anchors.centerIn: parent; text: "Close"; color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
+                    Text { anchors.centerIn: parent; text: qsTr("Close"); color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B4C4D1"; font.pixelSize: units.gu(1.5) }
                     MouseArea { anchors.fill: parent; onClicked: root.inviteDialogVisible = false }
                 }
             }
@@ -2488,7 +2488,7 @@ function loadRooms(json, finished) {
             if (roomId !== root.inviteRoomId)
                 return
             root.inviteInProgress = false
-            root.inviteStatus = error === "" ? "Invitation sent to " + userId : error
+            root.inviteStatus = error === "" ? qsTr("Invitation sent to %1").arg(userId) : error
             if (error === "" && root.backend)
                 root.backend.refreshMatrixRooms()
         }
