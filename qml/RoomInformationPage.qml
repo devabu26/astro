@@ -34,6 +34,7 @@ Item {
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#AAB7C2"
     readonly property color surface: themeManager ? themeManager.values["background.surface_raised"] : "#223342"
     readonly property color pageColor: themeManager ? themeManager.values["background.page"] : "#101820"
+    readonly property color cardBorder: themeManager ? themeManager.values["components.border"] : "#30414E"
 
     function openMembers() {
         showingMembers = true
@@ -155,8 +156,10 @@ Item {
                 y: units.gu(2)
                 width: Math.min(parent.width - units.gu(4), units.gu(34))
                 height: units.gu(7)
-                radius: units.gu(1)
+                radius: units.gu(1.3)
                 color: root.surface
+                border.color: root.cardBorder
+                border.width: units.gu(0.1)
 
                 Row {
                     anchors.fill: parent
@@ -233,17 +236,21 @@ Item {
 
             // The profile page and member list are mutually exclusive full-page views.
             Column {
-                anchors.centerIn: parent
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: root.parentSpace ? units.gu(10) : units.gu(3)
                 width: Math.min(parent.width - units.gu(6), units.gu(36))
-                spacing: units.gu(2)
+                spacing: units.gu(1.5)
                 visible: !root.showingMembers && !root.showingChildren
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    width: units.gu(18)
+                    width: units.gu(15)
                     height: width
                     radius: width / 2
                     color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#536879"
+                    border.color: root.cardBorder
+                    border.width: units.gu(0.25)
                     clip: true
                     Text {
                         anchors.centerIn: parent
@@ -293,8 +300,10 @@ Item {
                     Rectangle {
                         width: parent.width
                         height: roomIdText.implicitHeight + units.gu(2.5)
-                        radius: units.gu(1)
+                        radius: units.gu(1.1)
                         color: root.surface
+                        border.color: root.cardBorder
+                        border.width: units.gu(0.1)
 
                         TextEdit {
                             id: roomIdText
@@ -337,15 +346,17 @@ Item {
                     visible: root.roomKind === "space"
                     width: parent.width
                     height: units.gu(6)
-                    radius: units.gu(1)
+                    radius: units.gu(1.1)
                     color: root.surface
+                    border.color: root.cardBorder
+                    border.width: units.gu(0.1)
                     Row {
                         anchors.fill: parent
                         anchors.leftMargin: units.gu(2)
                         anchors.rightMargin: units.gu(2)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: qsTranslate("RoomInformationPage", qsTranslate("RoomInformationPage", "Child rooms"))
+                            text: qsTranslate("RoomInformationPage", "Child rooms")
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
@@ -383,7 +394,7 @@ Item {
                         spacing: units.gu(1.5)
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: qsTranslate("RoomInformationPage", qsTranslate("RoomInformationPage", "Members"))
+                            text: qsTranslate("RoomInformationPage", "Members")
                             color: root.primaryText
                             font.family: root.fontFamily
                             font.pixelSize: units.gu(2 * root.textScale)
