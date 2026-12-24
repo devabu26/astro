@@ -114,8 +114,11 @@ Column {
     Rectangle {
         width: parent.width
         height: units.gu(6)
-        radius: units.gu(1)
+        radius: units.gu(1.1)
         color: root.surface
+        border.color: root.themeManager
+            ? root.themeManager.values["components.border"] : "#30414E"
+        border.width: units.gu(0.1)
         Row {
             anchors.fill: parent
             anchors.leftMargin: units.gu(1.5)
@@ -177,8 +180,11 @@ Column {
         delegate: Rectangle {
             width: root.width
             height: units.gu(5.5)
-            radius: units.gu(0.8)
+            radius: units.gu(1)
             color: root.surface
+            border.color: root.themeManager
+                ? root.themeManager.values["components.border"] : "#30414E"
+            border.width: units.gu(0.1)
             Row {
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(1.5)
