@@ -747,11 +747,13 @@ impl MatrixClientManager {
                                 .iter()
                                 .filter(|member| !member.is_service_member())
                                 .count();
+                            // Keep every other joined member in the index. A
+                            // conversation is a one-to-one DM only when this list
+                            // contains exactly the profile user and nobody else.
                             let direct_user_ids: Vec<String> = members
                                 .iter()
                                 .filter(|member| {
                                     Some(member.user_id()) != current_user_id.as_deref()
-                                        && !member.is_service_member()
                                 })
                                 .map(|member| member.user_id().to_string())
                                 .collect();
