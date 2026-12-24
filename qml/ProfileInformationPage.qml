@@ -49,7 +49,7 @@ Item {
         for (var i = 0; i < candidates.length; ++i) {
             var candidate = candidates[i]
             var userIds = candidate.directUserIds || []
-            if (userIds.indexOf(root.userId) !== -1) {
+            if (userIds.length === 1 && userIds[0] === root.userId) {
                 root.conversationError = ""
                 root.conversationRoomRequested(candidate.roomId)
                 return
