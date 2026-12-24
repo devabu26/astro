@@ -753,7 +753,7 @@ Rectangle {
                 font.family: root.themeFontFamily
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(0.5)
-                text: "Also write a message…"
+                text: qsTr("Also write a message…")
                 color: (root.themeManager ? root.themeManager.values["chat.control_muted"] : "#91A4B2")
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 verticalAlignment: Text.AlignVCenter
@@ -814,7 +814,7 @@ Rectangle {
             color: gifButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
             Text {
                 anchors.centerIn: parent
-                text: "GIF"
+                text: qsTr("GIF")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
                 font.bold: true
                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
