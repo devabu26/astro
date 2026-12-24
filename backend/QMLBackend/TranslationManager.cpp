@@ -189,8 +189,12 @@ bool TranslationManager::setLanguage(
         m_activeLanguage != requestedLanguage;
     m_activeLanguage = requestedLanguage;
 
-    // Build translated option labels after installing the new translator.
-    rebuildLanguageOptions(directory);
+    // Rebuild the dropdown model only when its translated labels may have
+    // changed, or when it has not yet been populated. Re-emitting
+    // languageOptionsChanged for a simple preference change (for example
+    // System -> English) can reset OptionSelector while it handles a click.
+    if (translationStateChanged || m_languageOptions.isEmpty())
+        rebuildLanguageOptions(directory);
 
     if (translationStateChanged) {
         if (QQmlEngine *engine = qmlEngine(this))
