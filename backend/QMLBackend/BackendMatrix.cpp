@@ -377,7 +377,7 @@ void Backend::importMatrixRoomKeys(
     emit requestImportMatrixRoomKeys(path, password);
 }
 
-void Backend::requestRoomMembers(const QString &roomId)
+void Backend::requestRoomMembers(const QString &roomId, const QString &userId)
 {
     const QString id = roomId.trimmed();
     if (!m_storageReady || !m_matrixSessionActive) {
@@ -389,7 +389,7 @@ void Backend::requestRoomMembers(const QString &roomId)
         emit matrixRoomMembersRetrieved(id, QString(), tr("Room ID is empty"));
         return;
     }
-    emit requestFetchRoomMembers(id);
+    emit requestFetchRoomMembers(id, userId.trimmed());
 }
 
 void Backend::requestRoomTimeline(const QString &roomId)
