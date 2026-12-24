@@ -76,10 +76,21 @@ Item {
             width: parent.width
             height: parent.height - units.gu(8)
 
-            Column {
-                anchors.centerIn: parent
-                width: Math.min(parent.width - units.gu(6), units.gu(36))
-                spacing: units.gu(2)
+            // Keep the profile header fixed while allowing long profile
+            // sections, including Shared Rooms, to scroll independently.
+            Flickable {
+                anchors.fill: parent
+                clip: true
+                contentWidth: width
+                contentHeight: profileContent.height + units.gu(6)
+                boundsBehavior: Flickable.StopAtBounds
+
+                Column {
+                    id: profileContent
+                    x: (parent.width - width) / 2
+                    y: units.gu(3)
+                    width: Math.min(parent.width - units.gu(6), units.gu(36))
+                    spacing: units.gu(2)
 
                 Rectangle {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -168,12 +179,13 @@ Item {
                     }
                 }
 
-                SharedRoomsDropdown {
-                    width: parent.width
-                    userId: root.userId
-                    backend: root.backend
-                    roomCandidates: root.roomCandidates
-                    themeManager: root.themeManager
+                    SharedRoomsDropdown {
+                        width: parent.width
+                        userId: root.userId
+                        backend: root.backend
+                        roomCandidates: root.roomCandidates
+                        themeManager: root.themeManager
+                    }
                 }
             }
         }
