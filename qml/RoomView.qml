@@ -904,7 +904,7 @@ Item {
             return
         }
 
-        roomSearchStatus = qsTr("Searching message history…")
+        roomSearchStatus = qsTr(qsTr("Searching message history…"))
         continueRoomSearch()
     }
 
@@ -1006,8 +1006,8 @@ Item {
 
         if (hasMoreHistory) {
             roomSearchStatus = roomSearchResultCount +
-                (roomSearchResultCount === 1 ? " match · searching older history…" :
-                                                " matches · searching older history…")
+                (roomSearchResultCount === 1 ? qsTr(" match · searching older history…") :
+                                                qsTr(" matches · searching older history…"))
             if (!isLoadingOlder && backend && roomId !== "") {
                 roomSearchOlderRequestPending = true
                 // Give rendering/input another frame before requesting the next
@@ -1020,7 +1020,7 @@ Item {
         roomSearchScanning = false
         roomSearchScannedEventIds = ({})
         roomSearchStatus = roomSearchResultCount +
-            (roomSearchResultCount === 1 ? " match found" : " matches found")
+            (roomSearchResultCount === 1 ? qsTr(" match found") : qsTr(" matches found"))
         var finalSelectedIndex = roomSearchIndexOfResult(selectedMessageEventId)
         if (finalSelectedIndex >= 0)
             roomSearchCurrentIndex = finalSelectedIndex
@@ -2670,8 +2670,8 @@ Item {
                         root.roomSearchScannedEventIds = ({})
                         root.roomSearchStatus = roomSearchResultCount +
                             (roomSearchResultCount === 1
-                                ? " match · search paused (history page stalled)"
-                                : " matches · search paused (history page stalled)")
+                                ? qsTr(" match · search paused (history page stalled)")
+                                : qsTr(" matches · search paused (history page stalled)"))
                         return
                     }
                     root.continueRoomSearch(searchPageRows)
@@ -3933,7 +3933,7 @@ Item {
                                     leftMargin: units.gu(2)
                                     verticalCenter: parent.verticalCenter
                                 }
-                                text: root.leavingRoom ? "Leaving chat…" : "Leave chat"
+                                text: root.leavingRoom ? qsTr("Leaving chat…") : qsTr("Leave chat")
                                 color: root.themeManager && root.themeManager.values["status_error"]
                                        ? root.themeManager.values["status_error"]
                                        : "#FF8585"
@@ -4067,7 +4067,7 @@ Item {
                             if (root.roomSearchScanning) {
                                 if (counter !== "")
                                     return counter + "  ·  Searching older history…"
-                                return "Searching message history…"
+                                return qsTr("Searching message history…")
                             }
                             return counter !== "" ? counter : root.roomSearchStatus
                         }
@@ -4671,7 +4671,7 @@ Item {
 
                                 text: root.timelineLoadError !== ""
                                       ? "Couldn't load messages. Use the menu to retry."
-                                      : "No messages to display"
+                                      : qsTr("No messages to display")
                                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
 
                                 horizontalAlignment: Text.AlignHCenter
@@ -5740,7 +5740,7 @@ Item {
         id: composerEmojiPicker
         themeManager: root.themeManager
 
-        pickerTitle: "Insert emoji"
+        pickerTitle: qsTr("Insert emoji")
         z: 3101
         visible: root.composerEmojiPickerVisible
 
@@ -5834,7 +5834,7 @@ Item {
             if (status !== "safe") {
                 messageComposer.attachmentBusy = false
                 messageComposer.statusText = status === "unsafe"
-                    ? "This animated media was blocked by the adult-content filter."
+                    ? qsTr("This animated media was blocked by the adult-content filter.")
                     : "Could not verify this GIF's safety; it was not sent. " + error
                 return
             }
@@ -5947,8 +5947,8 @@ Item {
                 Text {
                     width: parent.width
                     text: qsTr("Are you sure you want to leave ")
-                          + (root.roomName !== "" ? root.roomName : "this chat")
-                          + "? You will no longer receive messages from this room."
+                          + (root.roomName !== "" ? root.roomName : qsTr("this chat"))
+                          + qsTr("? You will no longer receive messages from this room.")
                     color: root.themeManager
                            ? root.themeManager.values["text.secondary"]
                            : "#A8B7C5"
@@ -6021,7 +6021,7 @@ Item {
 
                         Text {
                             anchors.centerIn: parent
-                            text: root.leavingRoom ? "Leaving…" : "Leave chat"
+                            text: root.leavingRoom ? "Leaving…" : qsTr("Leave chat")
                             color: root.themeManager
                                    ? root.themeManager.values["text.primary"]
                                    : "white"
