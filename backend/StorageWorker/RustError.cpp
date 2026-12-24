@@ -1,5 +1,6 @@
 #include "RustError.h"
 
+#include <QByteArray>
 #include <QCoreApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -40,9 +41,7 @@ QString rustErrorToQString(const char *error, const QString &fallback)
     if (!error || !*error)
         return fallback;
 
-    const QByteArray bytes = QByteArray::fromRawData(
-        error, static_cast<int>(qstrlen(error))
-    );
+    const QByteArray bytes(error);
     QJsonParseError parseError;
     const QJsonDocument document = QJsonDocument::fromJson(bytes, &parseError);
 
