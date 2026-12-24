@@ -19,7 +19,7 @@ pub unsafe extern "C" fn astro_matrix_get_room_members_json(
             Ok(value) => value.into_raw(),
             Err(_) => { set_error(error_out, "Room member data contained an invalid null character"); ptr::null_mut() }
         },
-        Ok(Err(message)) => { set_error(error_out, &message); ptr::null_mut() }
+        Ok(Err(message)) => { set_matrix_error(error_out, &message); ptr::null_mut() }
         Err(_) => { set_error(error_out, "Unexpected Rust panic while retrieving Matrix room members"); ptr::null_mut() }
     }
 }
@@ -55,7 +55,7 @@ pub unsafe extern "C" fn astro_matrix_get_cached_rooms_json(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn astro_matrix_get_rooms_json(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -144,7 +144,7 @@ pub unsafe extern "C" fn astro_matrix_get_room_timeline_json(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -181,7 +181,7 @@ pub unsafe extern "C" fn astro_matrix_deactivate_room_timeline(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             0
         }
         Err(_) => {
@@ -213,7 +213,7 @@ pub unsafe extern "C" fn astro_matrix_set_room_notifications_muted(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             0
         }
         Err(_) => {
@@ -247,7 +247,7 @@ pub unsafe extern "C" fn astro_matrix_leave_room(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             0
         }
         Err(_) => {
@@ -284,7 +284,7 @@ pub unsafe extern "C" fn astro_matrix_mark_room_as_read(
         Ok(Ok(true)) => 1,
         Ok(Ok(false)) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -331,7 +331,7 @@ pub unsafe extern "C" fn astro_matrix_refresh_room_timeline_json(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -378,7 +378,7 @@ pub unsafe extern "C" fn astro_matrix_paginate_room_timeline_json(
             }
         },
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
@@ -455,7 +455,7 @@ pub unsafe extern "C" fn astro_matrix_resume_sync(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             0
         }
         Err(_) => {
@@ -499,7 +499,7 @@ pub unsafe extern "C" fn astro_matrix_create_space(
             Ok(value) => value.into_raw(),
             Err(_) => { set_error(error_out, "Created Space ID contained an invalid null character"); ptr::null_mut() }
         },
-        Ok(Err(message)) => { set_error(error_out, &message); ptr::null_mut() },
+        Ok(Err(message)) => { set_matrix_error(error_out, &message); ptr::null_mut() },
         Err(_) => { set_error(error_out, "Unexpected Rust panic while creating Matrix Space"); ptr::null_mut() }
     }
 }
@@ -532,7 +532,7 @@ pub unsafe extern "C" fn astro_matrix_create_room(
             Ok(value) => value.into_raw(),
             Err(_) => { set_error(error_out, "Created room ID contained an invalid null character"); ptr::null_mut() }
         },
-        Ok(Err(message)) => { set_error(error_out, &message); ptr::null_mut() },
+        Ok(Err(message)) => { set_matrix_error(error_out, &message); ptr::null_mut() },
         Err(_) => { set_error(error_out, "Unexpected Rust panic while creating Matrix room"); ptr::null_mut() }
     }
 }
