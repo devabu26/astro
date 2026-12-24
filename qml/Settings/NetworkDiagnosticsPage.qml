@@ -30,13 +30,13 @@ Flickable {
 
     function connectionLabel(value) {
         switch (value) {
-        case "wifi": return qsTr("Wi-Fi")
-        case "cellular": return qsTr("Mobile data")
-        case "ethernet": return qsTr("Ethernet")
-        case "bluetooth": return qsTr("Bluetooth")
-        case "wimax": return qsTr("WiMAX")
-        case "unknown": return qsTr("Unknown")
-        default: return value || qsTr("Unknown")
+        case "wifi": return qsTranslate("NetworkDiagnosticsPage", "Wi-Fi")
+        case "cellular": return qsTranslate("NetworkDiagnosticsPage", "Mobile data")
+        case "ethernet": return qsTranslate("NetworkDiagnosticsPage", "Ethernet")
+        case "bluetooth": return qsTranslate("NetworkDiagnosticsPage", "Bluetooth")
+        case "wimax": return qsTranslate("NetworkDiagnosticsPage", "WiMAX")
+        case "unknown": return qsTranslate("NetworkDiagnosticsPage", "Unknown")
+        default: return value || qsTranslate("NetworkDiagnosticsPage", "Unknown")
         }
     }
 
@@ -47,7 +47,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("NETWORK STATUS")
+            text: qsTranslate("NetworkDiagnosticsPage", "NETWORK STATUS")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -80,7 +80,7 @@ Flickable {
                     }
                     Text {
                         width: parent.width - units.gu(3)
-                        text: root.diagnostics ? (root.diagnostics.networkAvailable ? qsTr("Network available") : qsTr("Network unavailable")) : qsTr("Network status unavailable")
+                        text: root.diagnostics ? (root.diagnostics.networkAvailable ? qsTranslate("NetworkDiagnosticsPage", "Network available") : qsTranslate("NetworkDiagnosticsPage", "Network unavailable")) : qsTranslate("NetworkDiagnosticsPage", "Network status unavailable")
                         color: root.primaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(2)
@@ -91,11 +91,11 @@ Flickable {
                 Text {
                     width: parent.width
                     text: root.diagnostics
-                        ? qsTr("Detected connection: ") + root.connectionLabel(root.diagnostics.connectionType)
+                        ? qsTranslate("NetworkDiagnosticsPage", "Detected connection: ") + root.connectionLabel(root.diagnostics.connectionType)
                           + (root.diagnostics.platformStatus !== "not-applicable"
-                             ? qsTr("\nLomiri connectivity: ") + root.diagnostics.platformStatus
+                             ? qsTranslate("NetworkDiagnosticsPage", "\nLomiri connectivity: ") + root.diagnostics.platformStatus
                              : "")
-                        : qsTr("The network diagnostics service is not available.")
+                        : qsTranslate("NetworkDiagnosticsPage", "The network diagnostics service is not available.")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
@@ -106,7 +106,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("WI-FI")
+            text: qsTranslate("NetworkDiagnosticsPage", "WI-FI")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -128,24 +128,24 @@ Flickable {
                 anchors.margins: units.gu(1.5)
                 spacing: units.gu(0.8)
                 Text {
-                    text: qsTr("Wi-Fi radio")
+                    text: qsTranslate("NetworkDiagnosticsPage", "Wi-Fi radio")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
                 }
                 Text {
                     text: !root.diagnostics || !root.diagnostics.wifiEnabledKnown
-                          ? qsTr("Status unavailable")
-                          : (root.diagnostics.wifiEnabled ? qsTr("Enabled") : qsTr("Disabled"))
+                          ? qsTranslate("NetworkDiagnosticsPage", "Status unavailable")
+                          : (root.diagnostics.wifiEnabled ? qsTranslate("NetworkDiagnosticsPage", "Enabled") : qsTranslate("NetworkDiagnosticsPage", "Disabled"))
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
                     font.bold: true
                 }
                 Text {
-                    text: qsTr("Active Wi-Fi bearer: ") +
-                          (!root.diagnostics ? qsTr("Unavailable")
-                           : (root.diagnostics.wifiActive ? qsTr("Detected") : qsTr("Not detected")))
+                    text: qsTranslate("NetworkDiagnosticsPage", "Active Wi-Fi bearer: ") +
+                          (!root.diagnostics ? qsTranslate("NetworkDiagnosticsPage", "Unavailable")
+                           : (root.diagnostics.wifiActive ? qsTranslate("NetworkDiagnosticsPage", "Detected") : qsTranslate("NetworkDiagnosticsPage", "Not detected")))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -155,7 +155,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("MOBILE DATA")
+            text: qsTranslate("NetworkDiagnosticsPage", "MOBILE DATA")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -177,32 +177,32 @@ Flickable {
                 anchors.margins: units.gu(1.5)
                 spacing: units.gu(0.8)
                 Text {
-                    text: qsTr("Cellular modem")
+                    text: qsTranslate("NetworkDiagnosticsPage", "Cellular modem")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
                 }
                 Text {
                     text: !root.diagnostics || !root.diagnostics.modemAvailableKnown
-                          ? qsTr("Availability unavailable")
-                          : (root.diagnostics.modemAvailable ? qsTr("Available") : qsTr("Not available"))
+                          ? qsTranslate("NetworkDiagnosticsPage", "Availability unavailable")
+                          : (root.diagnostics.modemAvailable ? qsTranslate("NetworkDiagnosticsPage", "Available") : qsTranslate("NetworkDiagnosticsPage", "Not available"))
                     color: root.primaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
                     font.bold: true
                 }
                 Text {
-                    text: qsTr("Active mobile-data bearer: ") +
-                          (!root.diagnostics ? qsTr("Unavailable")
-                           : (root.diagnostics.cellularActive ? qsTr("Detected") : qsTr("Not detected")))
+                    text: qsTranslate("NetworkDiagnosticsPage", "Active mobile-data bearer: ") +
+                          (!root.diagnostics ? qsTranslate("NetworkDiagnosticsPage", "Unavailable")
+                           : (root.diagnostics.cellularActive ? qsTranslate("NetworkDiagnosticsPage", "Detected") : qsTranslate("NetworkDiagnosticsPage", "Not detected")))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
                 }
                 Text {
                     visible: root.diagnostics && root.diagnostics.flightModeKnown
-                    text: qsTr("Flight mode: ") +
-                          (root.diagnostics && root.diagnostics.flightMode ? qsTr("On") : qsTr("Off"))
+                    text: qsTranslate("NetworkDiagnosticsPage", "Flight mode: ") +
+                          (root.diagnostics && root.diagnostics.flightMode ? qsTranslate("NetworkDiagnosticsPage", "On") : qsTranslate("NetworkDiagnosticsPage", "Off"))
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.smallSize)
@@ -212,7 +212,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("CONNECTION DETAILS")
+            text: qsTranslate("NetworkDiagnosticsPage", "CONNECTION DETAILS")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -237,14 +237,14 @@ Flickable {
                     width: parent.width
                     spacing: units.gu(0.3)
                     Text {
-                        text: qsTr("Connection type")
+                        text: qsTranslate("NetworkDiagnosticsPage", "Connection type")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.smallSize)
                     }
                     Text {
                         width: parent.width
-                        text: root.diagnostics ? root.connectionLabel(root.diagnostics.connectionType) : qsTr("Unavailable")
+                        text: root.diagnostics ? root.connectionLabel(root.diagnostics.connectionType) : qsTranslate("NetworkDiagnosticsPage", "Unavailable")
                         color: root.primaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.bodySize)
@@ -261,14 +261,14 @@ Flickable {
                     width: parent.width
                     spacing: units.gu(0.3)
                     Text {
-                        text: qsTr("Active network bearers")
+                        text: qsTranslate("NetworkDiagnosticsPage", "Active network bearers")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.smallSize)
                     }
                     Text {
                         width: parent.width
-                        text: root.diagnostics ? root.diagnostics.activeBearers : qsTr("Unavailable")
+                        text: root.diagnostics ? root.diagnostics.activeBearers : qsTranslate("NetworkDiagnosticsPage", "Unavailable")
                         color: root.primaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.bodySize)
@@ -280,7 +280,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("DIAGNOSTIC SUMMARY")
+            text: qsTranslate("NetworkDiagnosticsPage", "DIAGNOSTIC SUMMARY")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -300,7 +300,7 @@ Flickable {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: units.gu(1.5)
-                text: root.diagnostics ? root.diagnostics.summary : qsTr("No diagnostic information is available.")
+                text: root.diagnostics ? root.diagnostics.summary : qsTranslate("NetworkDiagnosticsPage", "No diagnostic information is available.")
                 color: root.secondaryText
                 font.family: "monospace"
                 font.pixelSize: units.gu(root.smallSize)
@@ -309,13 +309,13 @@ Flickable {
         }
 
         Button {
-            text: qsTr("Run network API probes again")
+            text: qsTranslate("NetworkDiagnosticsPage", "Run network API probes again")
             onClicked: if (root.diagnostics) root.diagnostics.refreshDiagnostics()
         }
 
         Text {
             width: parent.width
-            text: qsTr("LOMIRI BEARER HINT (WHATSUT METHOD)")
+            text: qsTranslate("NetworkDiagnosticsPage", "LOMIRI BEARER HINT (WHATSUT METHOD)")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -324,7 +324,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: root.diagnostics ? root.diagnostics.lomiriBearerHint : qsTr("Unavailable")
+            text: root.diagnostics ? root.diagnostics.lomiriBearerHint : qsTranslate("NetworkDiagnosticsPage", "Unavailable")
             color: root.secondaryText
             font.family: "monospace"
             font.pixelSize: units.gu(root.smallSize)
@@ -333,7 +333,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("PLATFORM API PROBES")
+            text: qsTranslate("NetworkDiagnosticsPage", "PLATFORM API PROBES")
             color: root.accentColor
             font.family: root.fontFamily
             font.pixelSize: units.gu(1.35)
@@ -353,7 +353,7 @@ Flickable {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: units.gu(1.5)
-                text: root.diagnostics ? root.diagnostics.platformProbeSummary : qsTr("No probe results.")
+                text: root.diagnostics ? root.diagnostics.platformProbeSummary : qsTranslate("NetworkDiagnosticsPage", "No probe results.")
                 color: root.secondaryText
                 font.family: "monospace"
                 font.pixelSize: units.gu(root.smallSize)
@@ -363,7 +363,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: qsTr("Wi-Fi radio state and cellular modem availability are reported independently. Active link detection uses Qt network-interface enumeration. Wi-Fi and cellular classification depends on operating-system interface metadata and Linux cellular interface naming; unrecognised interfaces remain unknown. The WhatsUT-style bearer hint is only a fallback heuristic: LimitedBandwidth does not prove the physical transport type. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read.")
+            text: qsTranslate("NetworkDiagnosticsPage", "Wi-Fi radio state and cellular modem availability are reported independently. Active link detection uses Qt network-interface enumeration. Wi-Fi and cellular classification depends on operating-system interface metadata and Linux cellular interface naming; unrecognised interfaces remain unknown. The WhatsUT-style bearer hint is only a fallback heuristic: LimitedBandwidth does not prove the physical transport type. The system's mobile-data enabled switch is exposed through Lomiri's private connectivity interface, which is not accessible to confined apps; this page therefore does not guess whether mobile data is enabled when that value cannot be read.")
             color: root.secondaryText
             font.family: root.fontFamily
             font.pixelSize: units.gu(root.smallSize)
