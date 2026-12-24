@@ -2021,13 +2021,6 @@ Item {
                 interactive: contentHeight > height
                 boundsBehavior: Flickable.StopAtBounds
 
-                // Observe taps across the whole participant stage, including
-                // video tiles. TapHandler coexists with Flickable scrolling and
-                // child controls; a drag or a nameplate interaction is not a tap.
-                TapHandler {
-                    onTapped: root.toggleCallControls()
-                }
-
                 Flow {
                     id: participantGrid
                     anchors.margins: root.displayMode === "activeSpeaker" || root.participants.length === 1
@@ -2404,6 +2397,16 @@ Item {
                     }
                     }
                 }
+            }
+
+            // Attach to the stage viewport, not the Flickable's contentItem.
+            // The contentItem can be shorter than the viewport, which would
+            // leave taps outside the current content extent unable to reveal
+            // the controls. A parent-level TapHandler observes taps across
+            // the complete stage while leaving Flickable drags and child
+            // controls available.
+            TapHandler {
+                onTapped: root.toggleCallControls()
             }
         }
 
