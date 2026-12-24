@@ -786,8 +786,8 @@ Item {
                                             spacing: units.gu(0.6)
                                             Repeater {
                                                 model: [
-                                                    { label: "12-hour (AM/PM)", value: "12h" },
-                                                    { label: "24-hour", value: "24h" }
+                                                    { label: qsTr("12-hour (AM/PM)"), value: "12h" },
+                                                    { label: qsTr("24-hour"), value: "24h" }
                                                 ]
                                                 delegate: Rectangle {
                                                     property bool selected: root.generalPreferences &&
@@ -1054,9 +1054,9 @@ Item {
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 text: !root.chatPreferences ||
                                                     root.chatPreferences.messageAvatarDisplayMode === "default"
-                                                    ? "Default"
+                                                    ? qsTr("Default")
                                                     : root.chatPreferences.messageAvatarDisplayMode === "all"
-                                                      ? "All — show every message" : "None"
+                                                      ? qsTr("All — show every message") : qsTr("None")
                                                 color: root.primaryText
                                                 font.family: root.themeFont
                                                 font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
@@ -1083,9 +1083,9 @@ Item {
                                             spacing: units.gu(0.3)
                                             Repeater {
                                                 model: [
-                                                    { value: "default", label: "Default", detail: "Show an avatar at the start of each sender's message group." },
-                                                    { value: "all", label: "All", detail: "Show an avatar beside every message." },
-                                                    { value: "none", label: "None", detail: "Hide message avatars." }
+                                                    { value: "default", label: qsTr("Default"), detail: qsTr("Show an avatar at the start of each sender's message group.") },
+                                                    { value: "all", label: qsTr("All"), detail: qsTr("Show an avatar beside every message.") },
+                                                    { value: "none", label: qsTr("None"), detail: qsTr("Hide message avatars.") }
                                                 ]
                                                 delegate: Rectangle {
                                                     width: avatarModeMenu.width
@@ -1202,7 +1202,7 @@ Item {
                                         OptionSelector {
                                             id: microphoneSourceSelector
                                             width: parent.width
-                                            model: root.backend ? root.backend.rtcMicrophoneDevices() : ["Default (system microphone)"]
+                                            model: root.backend ? root.backend.rtcMicrophoneDevices() : [qsTr("Default (system microphone)")]
                                             selectedIndex: {
                                                 if (!root.backend) return 0
                                                 var selectedDevice = root.backend.rtcMicrophoneDevice()
