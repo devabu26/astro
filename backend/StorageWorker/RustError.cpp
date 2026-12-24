@@ -58,6 +58,12 @@ QString translatedRustError(const QString &code, const QString &detail)
         );
     }
 
+    if (code == QStringLiteral("auth.login_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Matrix sign-in failed: %1"
+        ).arg(detail);
+    }
+
     if (code == QStringLiteral("session.restore_failed")) {
         return QCoreApplication::translate(
             "RustErrors", "Could not restore the Matrix session: %1"
@@ -67,6 +73,18 @@ QString translatedRustError(const QString &code, const QString &detail)
     if (code == QStringLiteral("session.store_missing")) {
         return QCoreApplication::translate(
             "RustErrors", "The Matrix store for this session is missing"
+        );
+    }
+
+    if (code == QStringLiteral("session.invalid_passphrase_or_damaged_file")) {
+        return QCoreApplication::translate(
+            "RustErrors", "The storage passphrase is incorrect or the saved session is damaged"
+        );
+    }
+
+    if (code == QStringLiteral("session.decrypt_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Could not decrypt the saved Matrix session"
         );
     }
 
