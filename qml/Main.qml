@@ -100,6 +100,35 @@ MainView {
         }
     }
 
+    function saveLanguagePreference(languageCode) {
+        var requestedLanguage = String(languageCode || "")
+
+        // Store the preference in the General category, then synchronise once.
+        generalPreferences.language = requestedLanguage
+        generalPreferences.sync()
+
+        // Read the value back from Settings so diagnostics distinguish a
+        // successful write from a stale in-memory dropdown selection.
+        var storedLanguage = String(generalPreferences.language || "")
+        console.info(
+            "ASTRO_LANGUAGE: stored preference",
+            storedLanguage === "" ? "system" : storedLanguage
+        )
+        if (storedLanguage !== requestedLanguage) {
+            console.warn(
+                "ASTRO_LANGUAGE: preference mismatch",
+                "requested:", requestedLanguage,
+                "stored:", storedLanguage
+            )
+        }
+
+        astroTranslationManager.setLanguage(
+            storedLanguage,
+            Qt.resolvedUrl("i18n/")
+        )
+        return storedLanguage === requestedLanguage
+    }
+
     function logThemeDiagnostics(source) {
         if (!astroThemeManager) {
             console.warn("ASTRO_THEME_DIAG:", source, "ThemeManager is NULL")
@@ -730,21 +759,6 @@ MainView {
     }
 
     Connections {
-        target: generalPreferences
-        onLanguageChanged: {
-            // Qt.labs.settings persists this property automatically. Sync
-            // immediately so a language choice survives an abrupt app exit
-            // instead of waiting for the settings backend's normal flush.
-            generalPreferences.sync()
-
-            astroTranslationManager.setLanguage(
-                generalPreferences.language,
-                Qt.resolvedUrl("i18n/")
-            )
-        }
-    }
-
-    Connections {
         target: astroBackend
         onSenderAvatarRetrieved: {
             var expectedKey = "incoming-call:" +
@@ -796,9 +810,15 @@ MainView {
     }
 
     Component.onCompleted: {
-        // Initialise translations before startup routing and UI setup.
+        // Settings loads the saved General preference before startup.
+        // Apply that persisted value before startup routing and UI setup.
+        var storedLanguage = String(generalPreferences.language || "")
+        console.info(
+            "ASTRO_LANGUAGE: startup preference",
+            storedLanguage === "" ? "system" : storedLanguage
+        )
         astroTranslationManager.setLanguage(
-            generalPreferences.language,
+            storedLanguage,
             Qt.resolvedUrl("i18n/")
         )
 
@@ -1280,6 +1300,7 @@ MainView {
             notificationPreferences: notificationPreferences
             loginAnimationPreferences: loginAnimationPreferences
             generalPreferences: generalPreferences
+            saveLanguagePreference: root.saveLanguagePreference
             translationManager: astroTranslationManager
             mediaPreferences: mediaPreferences
             audioPreferences: audioPreferences
