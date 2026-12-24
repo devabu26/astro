@@ -2083,7 +2083,7 @@ This action cannot be undone.</translation>
 <context>
     <name>Main</name>
     <message>
-        <location filename="../qml/Main.qml" line="+1513"/>
+        <location filename="../qml/Main.qml" line="+1519"/>
         <source>Call in progress</source>
         <translation>Call in progress</translation>
     </message>
@@ -2735,7 +2735,7 @@ Lomiri connectivity: </translation>
 <context>
     <name>ProfileInformationPage</name>
     <message>
-        <location filename="../qml/ProfileInformationPage.qml" line="+41"/>
+        <location filename="../qml/ProfileInformationPage.qml" line="+42"/>
         <source>Please wait for your conversations to finish syncing.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2773,12 +2773,12 @@ Lomiri connectivity: </translation>
 <context>
     <name>RoomInformationPage</name>
     <message>
-        <location filename="../qml/RoomInformationPage.qml" line="+48"/>
+        <location filename="../qml/RoomInformationPage.qml" line="+90"/>
         <source>Matrix backend is unavailable</source>
         <translation>Matrix backend is unavailable</translation>
     </message>
     <message>
-        <location line="+39"/>
+        <location line="+77"/>
         <source>Could not read the room member list</source>
         <translation>Could not read the room member list</translation>
     </message>
@@ -2839,7 +2839,7 @@ Lomiri connectivity: </translation>
         <translation>Room</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+84"/>
         <source>Loading members…</source>
         <translation>Loading members…</translation>
     </message>
@@ -2849,17 +2849,17 @@ Lomiri connectivity: </translation>
         <translation>No joined members found</translation>
     </message>
     <message>
-        <location filename="../qml/RoomInformationPage.qml"/>
+        <location line="-67"/>
         <source>Search members</source>
         <translation>Search members</translation>
     </message>
     <message>
-        <location filename="../qml/RoomInformationPage.qml"/>
+        <location line="+19"/>
         <source>Search members…</source>
         <translation>Search members…</translation>
     </message>
     <message>
-        <location filename="../qml/RoomInformationPage.qml"/>
+        <location line="+14"/>
         <source>No members match your search</source>
         <translation>No members match your search</translation>
     </message>
@@ -4211,7 +4211,7 @@ This action cannot be undone.</translation>
 <context>
     <name>SharedRoomsDropdown</name>
     <message>
-        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+130"/>
+        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+146"/>
         <source>SHARED ROOMS</source>
         <translation>SHARED ROOMS</translation>
     </message>
@@ -4307,7 +4307,7 @@ This action cannot be undone.</translation>
         <location line="+44"/>
         <location line="+67"/>
         <location line="+34"/>
-        <location line="+26"/>
+        <location line="+45"/>
         <location line="+83"/>
         <location line="+54"/>
         <location line="+37"/>
@@ -4421,7 +4421,7 @@ This action cannot be undone.</translation>
         <translation>Could not import Matrix room keys</translation>
     </message>
     <message>
-        <location filename="../backend/StorageWorker/StorageWorkerMatrix.cpp" line="-1455"/>
+        <location filename="../backend/StorageWorker/StorageWorkerMatrix.cpp" line="-1474"/>
         <location line="+266"/>
         <source>Matrix session is still restoring</source>
         <translation>Matrix session is still restoring</translation>
@@ -4498,7 +4498,7 @@ This action cannot be undone.</translation>
     </message>
     <message>
         <location line="+15"/>
-        <location line="+37"/>
+        <location line="+56"/>
         <location line="+83"/>
         <location line="+49"/>
         <location line="+69"/>
@@ -4520,7 +4520,12 @@ This action cannot be undone.</translation>
         <translation>Room ID is empty</translation>
     </message>
     <message>
-        <location line="-795"/>
+        <location line="-811"/>
+        <source>Could not check room membership</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <location line="+16"/>
         <source>Could not retrieve room members</source>
         <translation>Could not retrieve room members</translation>
     </message>
