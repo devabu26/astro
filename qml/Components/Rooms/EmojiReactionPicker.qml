@@ -9,20 +9,20 @@ Rectangle {
     property string searchText: ""
     property string selectedCategory: "recent"
     property var categories: [
-        { key: "recent", icon: "🕘", label: "Recent" },
-        { key: "all", icon: "✨", label: "All" },
-        { key: "faces", icon: "😀", label: "Faces" },
-        { key: "people", icon: "🧑", label: "People" },
-        { key: "hands", icon: "👋", label: "Hands" },
-        { key: "hearts", icon: "❤️", label: "Hearts" },
-        { key: "animals", icon: "🐱", label: "Animals" },
-        { key: "nature", icon: "🌿", label: "Nature" },
-        { key: "food", icon: "🍕", label: "Food" },
-        { key: "travel", icon: "🚀", label: "Travel" },
-        { key: "activities", icon: "⚽", label: "Activities" },
-        { key: "objects", icon: "💡", label: "Objects" },
-        { key: "symbols", icon: "🔣", label: "Symbols" },
-        { key: "flags", icon: "🏳️", label: "Flags" }
+        { key: "recent", icon: "🕘", label: qsTr("Recent") },
+        { key: "all", icon: "✨", label: qsTr("All") },
+        { key: "faces", icon: "😀", label: qsTr("Faces") },
+        { key: "people", icon: "🧑", label: qsTr("People") },
+        { key: "hands", icon: "👋", label: qsTr("Hands") },
+        { key: "hearts", icon: "❤️", label: qsTr("Hearts") },
+        { key: "animals", icon: "🐱", label: qsTr("Animals") },
+        { key: "nature", icon: "🌿", label: qsTr("Nature") },
+        { key: "food", icon: "🍕", label: qsTr("Food") },
+        { key: "travel", icon: "🚀", label: qsTr("Travel") },
+        { key: "activities", icon: "⚽", label: qsTr("Activities") },
+        { key: "objects", icon: "💡", label: qsTr("Objects") },
+        { key: "symbols", icon: "🔣", label: qsTr("Symbols") },
+        { key: "flags", icon: "🏳️", label: qsTr("Flags") }
     ]
     property var emojiList: EmojiData.emojiList
     readonly property var recentEmojiList: {
@@ -251,10 +251,10 @@ Rectangle {
                 anchors.centerIn: parent
                 width: parent.width - units.gu(3)
                 text: picker.searchText.length > 0
-                      ? "No matching emoji"
+                      ? qsTr("No matching emoji")
                       : (picker.selectedCategory === "recent"
-                         ? "Your recently used emoji will appear here"
-                         : "No emoji available")
+                         ? qsTr("Your recently used emoji will appear here")
+                         : qsTr("No emoji available"))
                 color: picker.themeManager
                        ? picker.themeManager.values["emoji.muted_text"]
                        : "#91A5B3"
