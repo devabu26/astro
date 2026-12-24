@@ -726,13 +726,6 @@ MainView {
         id: astroTranslationManager
     }
 
-    Component.onCompleted: {
-        astroTranslationManager.setLanguage(
-            generalPreferences.language,
-            Qt.resolvedUrl("i18n/")
-        )
-    }
-
     Connections {
         target: generalPreferences
         onLanguageChanged: {
@@ -795,6 +788,12 @@ MainView {
     }
 
     Component.onCompleted: {
+        // Initialise translations before startup routing and UI setup.
+        astroTranslationManager.setLanguage(
+            generalPreferences.language,
+            Qt.resolvedUrl("i18n/")
+        )
+
         astroBackend.setPushPrivacyLevel(
             notificationPreferences.privacyLevel
         )
