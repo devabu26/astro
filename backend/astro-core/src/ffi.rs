@@ -92,6 +92,20 @@ unsafe fn set_auth_error(error_out: *mut *mut c_char, message: &str) {
     }
 }
 
+unsafe fn set_session_restore_error(error_out: *mut *mut c_char, message: &str) {
+    if message == "Storage path and passphrase must not be empty" {
+        set_error_with_code(error_out, "storage.credentials_required", None);
+    } else if message == "The Matrix store associated with this session is missing" {
+        set_error_with_code(error_out, "session.store_missing", None);
+    } else if let Some(detail) = message.strip_prefix("Could not restore Matrix session: ") {
+        set_error_with_code(error_out, "session.restore_failed", Some(detail));
+    } else if let Some(detail) = message.strip_prefix("Matrix session restore task failed: ") {
+        set_error_with_code(error_out, "session.restore_failed", Some(detail));
+    } else {
+        set_matrix_error(error_out, message);
+    }
+}
+
 unsafe fn set_key_transfer_error(
     error_out: *mut *mut c_char,
     message: &str,
