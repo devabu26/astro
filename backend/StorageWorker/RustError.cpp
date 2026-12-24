@@ -100,6 +100,12 @@ QString translatedRustError(const QString &code, const QString &detail)
         return QCoreApplication::translate("RustErrors", "Could not import Matrix room keys");
     }
 
+    if (code == QStringLiteral("matrix.operation_failed")) {
+        return QCoreApplication::translate(
+            "RustErrors", "Could not complete the Matrix operation"
+        );
+    }
+
     if (code == QStringLiteral("media.operation_failed")) {
         return QCoreApplication::translate(
             "RustErrors", "Could not complete the media operation"
