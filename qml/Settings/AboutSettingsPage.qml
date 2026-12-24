@@ -112,7 +112,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: qsTr("Astro")
+                                        text: qsTranslate("AboutSettingsPage", "Astro")
                                         color: root.primaryText
                                         font.pixelSize: units.gu(2.4)
                                         font.bold: true
@@ -121,7 +121,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: qsTr("Matrix client for Ubuntu Touch")
+                                        text: qsTranslate("AboutSettingsPage", "Matrix client for Ubuntu Touch")
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.4)
                                     }
@@ -129,7 +129,7 @@ Flickable {
                                     Text {
                                         font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                         anchors.horizontalCenter: parent.horizontalCenter
-                                        text: qsTr("Version ") + BuildInfo.version
+                                        text: qsTranslate("AboutSettingsPage", "Version ") + BuildInfo.version
                                         color: root.secondaryText
                                         font.pixelSize: units.gu(1.3)
                                     }
@@ -138,7 +138,7 @@ Flickable {
 
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                text: qsTr("PROJECT INFORMATION")
+                                text: qsTranslate("AboutSettingsPage", "PROJECT INFORMATION")
                                 color: root.accentColor
                                 font.pixelSize: units.gu(1.4)
                                 font.bold: true
@@ -172,7 +172,7 @@ Flickable {
 
                                         Text {
                                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                            text: qsTr("README")
+                                            text: qsTranslate("AboutSettingsPage", "README")
                                             color: root.primaryText
                                             font.pixelSize: units.gu(1.8)
                                             font.bold: true
@@ -180,7 +180,7 @@ Flickable {
 
                                         Text {
                                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                            text: qsTr("Project overview and documentation")
+                                            text: qsTranslate("AboutSettingsPage", "Project overview and documentation")
                                             color: root.secondaryText
                                             font.pixelSize: units.gu(1.35)
                                         }
@@ -230,7 +230,7 @@ Flickable {
 
                                         Text {
                                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                            text: qsTr("License")
+                                            text: qsTranslate("AboutSettingsPage", "License")
                                             color: root.primaryText
                                             font.pixelSize: units.gu(1.8)
                                             font.bold: true
@@ -238,7 +238,7 @@ Flickable {
 
                                         Text {
                                             font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                                            text: qsTr("GNU General Public License v3 or later")
+                                            text: qsTranslate("AboutSettingsPage", "GNU General Public License v3 or later")
                                             color: root.secondaryText
                                             font.pixelSize: units.gu(1.35)
                                         }
@@ -263,13 +263,13 @@ Flickable {
                             Repeater {
                                 model: [
                                     {
-                                        title: qsTr("Third-party notices"),
+                                        title: qsTranslate("AboutSettingsPage", "Third-party notices"),
                                         detail: "Licences, bundled fonts and data attribution",
                                         document: "Third-party notices",
                                         icon: "©"
                                     },
                                     {
-                                        title: qsTr("Support projects"),
+                                        title: qsTranslate("AboutSettingsPage", "Support projects"),
                                         detail: "Support the independent projects Astro relies on",
                                         document: "Support projects",
                                         icon: "♡"
