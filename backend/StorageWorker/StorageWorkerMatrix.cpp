@@ -452,6 +452,8 @@ void StorageWorker::fetchRoomMembers(const QString &roomId, const QString &userI
             QString::fromUtf8(QJsonDocument(resultObject).toJson(QJsonDocument::Compact)), QString());
         return;
     }
+    // Deliver the local snapshot immediately so the UI can start rendering
+    // members while the full list is synchronized in the worker thread.
     char *json = astro_matrix_get_room_members_json(m_matrixClient, roomIdBytes.constData(), &error);
     if (!json) {
         const QString message = error ? rustErrorToQString(error)
@@ -460,10 +462,29 @@ void StorageWorker::fetchRoomMembers(const QString &roomId, const QString &userI
         emit matrixRoomMembersUpdated(roomId, QString(), message);
         return;
     }
-    const QString result = QString::fromUtf8(json);
+    const QString cachedResult = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) {
+        astro_string_free(error);
+        error = nullptr;
+    }
+    emit matrixRoomMembersUpdated(roomId, cachedResult, QString());
+
+    // This may require a homeserver request for rooms using lazy member
+    // loading. Keep it off the UI thread and publish the refreshed snapshot
+    // when the SDK has synchronized its local member store.
+    json = astro_matrix_sync_room_members_json(m_matrixClient, roomIdBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not synchronize room members");
+        if (error) astro_string_free(error);
+        emit matrixRoomMembersUpdated(roomId, QString(), message);
+        return;
+    }
+    const QString synchronizedResult = QString::fromUtf8(json);
     astro_string_free(json);
     if (error) astro_string_free(error);
-    emit matrixRoomMembersUpdated(roomId, result, QString());
+    emit matrixRoomMembersUpdated(roomId, synchronizedResult, QString());
 }
 
 void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
