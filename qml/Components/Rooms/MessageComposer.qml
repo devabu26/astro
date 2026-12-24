@@ -500,7 +500,7 @@ Rectangle {
                 root.voicePreviewRequested = false
                 console.warn("ASTRO_VOICE_PREVIEW: could not load recording",
                              source)
-                root.statusText = qsTr("Could not play this recording")
+                root.statusText = qsTranslate("MessageComposer", "Could not play this recording")
             }
         }
     }
@@ -753,7 +753,7 @@ Rectangle {
                 font.family: root.themeFontFamily
                 anchors.fill: parent
                 anchors.leftMargin: units.gu(0.5)
-                text: qsTr("Also write a message…")
+                text: qsTranslate("MessageComposer", "Also write a message…")
                 color: (root.themeManager ? root.themeManager.values["chat.control_muted"] : "#91A4B2")
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 verticalAlignment: Text.AlignVCenter
@@ -814,7 +814,7 @@ Rectangle {
             color: gifButtonMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B") : "transparent"
             Text {
                 anchors.centerIn: parent
-                text: qsTr("GIF")
+                text: qsTranslate("MessageComposer", "GIF")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
                 font.bold: true
                 font.pixelSize: units.gu(1.35 * root.themeTextScale)
@@ -988,13 +988,13 @@ Rectangle {
 
         height: units.gu(2.2)
         text: root.voiceRecording
-              ? qsTr("Recording voice message · %1").arg(
+              ? qsTranslate("MessageComposer", "Recording voice message · %1").arg(
                 Math.floor(root.voiceRecordingElapsedMs / 60000) + ":" +
                 ("0" + Math.floor((root.voiceRecordingElapsedMs % 60000) / 1000)).slice(-2))
               : root.statusText !== ""
                 ? root.statusText
                 : root.voiceRecordingFileUrl !== ""
-                  ? qsTr("Voice message ready · %1").arg(
+                  ? qsTranslate("MessageComposer", "Voice message ready · %1").arg(
                     Math.floor(root.voiceRecordingDurationMs / 60000) + ":" +
                     ("0" + Math.floor((root.voiceRecordingDurationMs % 60000) / 1000)).slice(-2))
                   : ""
@@ -1048,7 +1048,7 @@ Rectangle {
                : "transparent"
         Text {
             anchors.centerIn: parent
-            text: root.voiceRecording ? qsTr("Cancel") : qsTr("Discard")
+            text: root.voiceRecording ? qsTranslate("MessageComposer", "Cancel") : qsTranslate("MessageComposer", "Discard")
             color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
             font.family: root.themeFontFamily
             font.pixelSize: units.gu(1.25 * root.themeTextScale)
@@ -1141,10 +1141,10 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { label: qsTr("Cut"), action: "cut" },
-                    { label: qsTr("Copy"), action: "copy" },
-                    { label: qsTr("Select All"), action: "selectAll" },
-                    { label: qsTr("Paste"), action: "paste" }
+                    { label: qsTranslate("MessageComposer", "Cut"), action: "cut" },
+                    { label: qsTranslate("MessageComposer", "Copy"), action: "copy" },
+                    { label: qsTranslate("MessageComposer", "Select All"), action: "selectAll" },
+                    { label: qsTranslate("MessageComposer", "Paste"), action: "paste" }
                 ]
 
                 delegate: Rectangle {
