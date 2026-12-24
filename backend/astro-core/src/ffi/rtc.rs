@@ -31,7 +31,7 @@ pub unsafe extern "C" fn astro_matrix_decline_rtc_call(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -64,7 +64,7 @@ pub unsafe extern "C" fn astro_matrix_accept_rtc_call(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -97,7 +97,7 @@ pub unsafe extern "C" fn astro_matrix_join_rtc_room(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -130,7 +130,7 @@ pub unsafe extern "C" fn astro_matrix_leave_rtc_room(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -178,7 +178,7 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -219,7 +219,7 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_processing_options(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -261,7 +261,7 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_remote_audio_reference_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -295,7 +295,7 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_video(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -331,7 +331,7 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_screenshare(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -407,7 +407,7 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -495,7 +495,7 @@ pub unsafe extern "C" fn astro_matrix_create_rtc_screenshare_frame(
             0
         }
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -549,7 +549,7 @@ pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -582,7 +582,7 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_video(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -610,7 +610,7 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_microphone_audio_frame(
     }));
     match result {
         Ok(Ok(())) => 0,
-        Ok(Err(message)) => { set_error(error_out, &message); -1 }
+        Ok(Err(message)) => { set_matrix_error(error_out, &message); -1 }
         Err(_) => { set_error(error_out, "Unexpected Rust panic while submitting microphone audio"); -1 }
     }
 }
@@ -651,7 +651,7 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_screenshare_audio_frame(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -685,7 +685,7 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_screenshare(
         Ok(Ok(true)) => 1,
         Ok(Ok(false)) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -719,7 +719,7 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_screenshare_stop(
         Ok(Ok(None)) => 1,
         Ok(Ok(Some(Ok(())))) => 0,
         Ok(Ok(Some(Err(message)))) | Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -752,7 +752,7 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_audio(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
@@ -786,7 +786,7 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_muted(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_error(error_out, &message);
+            set_matrix_error(error_out, &message);
             -1
         }
         Err(_) => {
