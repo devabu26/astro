@@ -69,26 +69,68 @@ Item {
                                             }
                                         }
 
+                                        function languageProgressColor(percent) {
+                                            if (percent < 20)
+                                                return "#F44336"
+                                            if (percent >= 90)
+                                                return "#4CAF50"
+
+                                            var amount = (percent - 20) / 70
+                                            return Qt.rgba(
+                                                (244 + (76 - 244) * amount) / 255,
+                                                (67 + (175 - 67) * amount) / 255,
+                                                (54 + (80 - 54) * amount) / 255,
+                                                1
+                                            )
+                                        }
+
                                         OptionSelector {
                                             id: languageSelector
                                             width: parent.width
-                                            model: [qsTranslate("SettingsPage", "System default")].concat(
-                                                root.translationManager
-                                                    ? root.translationManager.languageOptions.map(function(option) {
-                                                        return option.label
-                                                    })
-                                                    : []
-                                            )
+                                            model: root.translationManager
+                                                ? root.translationManager.languageOptions : []
+                                            delegate: Component {
+                                                OptionSelectorDelegate {
+                                                    text: ""
+                                                    contentItem: Row {
+                                                        anchors.fill: parent
+                                                        anchors.leftMargin: units.gu(2)
+                                                        anchors.rightMargin: units.gu(2)
+                                                        spacing: units.gu(1)
+
+                                                        Text {
+                                                            text: label
+                                                            color: root.primaryText
+                                                            font.family: root.themeFont
+                                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                                            verticalAlignment: Text.AlignVCenter
+                                                            elide: Text.ElideRight
+                                                            width: parent.width - progressLabel.width - parent.spacing
+                                                        }
+
+                                                        Text {
+                                                            id: progressLabel
+                                                            visible: percent >= 0
+                                                            text: percent >= 0 ? percent + "%" : ""
+                                                            color: languageProgressColor(percent)
+                                                            font.family: root.themeFont
+                                                            font.pixelSize: units.gu(root.bodyTextSize)
+                                                            font.bold: true
+                                                            verticalAlignment: Text.AlignVCenter
+                                                        }
+                                                    }
+                                                }
+                                            }
                                             selectedIndex: {
+                                                var options = root.translationManager
+                                                    ? root.translationManager.languageOptions : []
                                                 if (!root.generalPreferences
                                                         || root.generalPreferences.language === "")
                                                     return 0
 
-                                                var options = root.translationManager
-                                                    ? root.translationManager.languageOptions : []
                                                 for (var i = 0; i < options.length; ++i) {
                                                     if (options[i].code === root.generalPreferences.language)
-                                                        return i + 1
+                                                        return i
                                                 }
                                                 return 0
                                             }
@@ -96,14 +138,10 @@ Item {
                                                 if (!root.generalPreferences || selectedIndex < 0)
                                                     return
 
-                                                if (selectedIndex === 0) {
-                                                    root.generalPreferences.language = ""
-                                                } else {
-                                                    var options = root.translationManager
-                                                        ? root.translationManager.languageOptions : []
-                                                    if (selectedIndex <= options.length)
-                                                        root.generalPreferences.language = options[selectedIndex - 1].code
-                                                }
+                                                var options = root.translationManager
+                                                    ? root.translationManager.languageOptions : []
+                                                if (selectedIndex < options.length)
+                                                    root.generalPreferences.language = options[selectedIndex].code
                                             }
                                         }
 
