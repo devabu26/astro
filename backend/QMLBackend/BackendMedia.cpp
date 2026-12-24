@@ -141,7 +141,7 @@ void Backend::startVoiceRecording()
 {
     if (!m_storageReady) {
         emit voiceRecordingFailed(
-            QStringLiteral("Open your encrypted storage before recording")
+            tr("Open your encrypted storage before recording")
         );
         return;
     }
@@ -149,7 +149,7 @@ void Backend::startVoiceRecording()
     if (m_voiceAudioInput &&
         m_voiceAudioInput->state() == QAudio::ActiveState) {
         emit voiceRecordingFailed(
-            QStringLiteral("A voice recording is already in progress")
+            tr("A voice recording is already in progress")
         );
         return;
     }
@@ -157,7 +157,7 @@ void Backend::startVoiceRecording()
     const QAudioDeviceInfo device = QAudioDeviceInfo::defaultInputDevice();
     if (device.isNull()) {
         emit voiceRecordingFailed(
-            QStringLiteral("No microphone is available on this device")
+            tr("No microphone is available on this device")
         );
         return;
     }
@@ -180,7 +180,7 @@ void Backend::startVoiceRecording()
         format.sampleRate() <= 0 ||
         format.channelCount() <= 0) {
         emit voiceRecordingFailed(
-            QStringLiteral("The microphone does not provide a compatible PCM audio format")
+            tr("The microphone does not provide a compatible PCM audio format")
         );
         return;
     }
@@ -192,7 +192,7 @@ void Backend::startVoiceRecording()
 
     if (cacheRoot.isEmpty() || !QDir().mkpath(recordingDirectory)) {
         emit voiceRecordingFailed(
-            QStringLiteral("Could not create the temporary recording directory")
+            tr("Could not create the temporary recording directory")
         );
         return;
     }
@@ -215,7 +215,7 @@ void Backend::startVoiceRecording()
         delete m_voiceRecordingFile;
         m_voiceRecordingFile = nullptr;
         emit voiceRecordingFailed(
-            QStringLiteral("Could not prepare the temporary recording file")
+            tr("Could not prepare the temporary recording file")
         );
         return;
     }
@@ -232,7 +232,7 @@ void Backend::startVoiceRecording()
             if (m_voiceAudioInput &&
                 m_voiceAudioInput->error() != QAudio::NoError &&
                 !m_voiceRecordingFinalizing) {
-                const QString error = QStringLiteral("Microphone capture stopped: %1")
+                const QString error = tr("Microphone capture stopped: %1")
                     .arg(static_cast<int>(m_voiceAudioInput->error()));
                 cancelVoiceRecording();
                 emit voiceRecordingFailed(error);
@@ -244,8 +244,8 @@ void Backend::startVoiceRecording()
     m_voiceAudioInput->start(m_voiceRecordingFile);
     if (m_voiceAudioInput->error() != QAudio::NoError) {
         const QString error = m_voiceAudioInput->error() == QAudio::OpenError
-            ? QStringLiteral("The microphone could not be opened")
-            : QStringLiteral("The microphone could not start recording");
+            ? tr("The microphone could not be opened")
+            : tr("The microphone could not start recording");
         cancelVoiceRecording();
         emit voiceRecordingFailed(error);
         return;
@@ -261,7 +261,7 @@ void Backend::stopVoiceRecording()
         m_voiceAudioInput->state() != QAudio::ActiveState ||
         !m_voiceRecordingFile) {
         emit voiceRecordingFailed(
-            QStringLiteral("There is no active voice recording")
+            tr("There is no active voice recording")
         );
         return;
     }
@@ -285,7 +285,7 @@ void Backend::stopVoiceRecording()
                             static_cast<quint32>(dataBytes))) {
         cancelVoiceRecording();
         emit voiceRecordingFailed(
-            QStringLiteral("The recording did not contain usable PCM audio")
+            tr("The recording did not contain usable PCM audio")
         );
         return;
     }
@@ -344,7 +344,7 @@ void Backend::startWavPlaybackOutput(bool resumeAfterStart)
     if (device.isNull() || !device.isFormatSupported(format)) {
         stopWavPlayback();
         emit wavPlaybackFailed(
-            QStringLiteral("This device cannot play the recording's PCM format")
+            tr("This device cannot play the recording's PCM format")
         );
         return;
     }
@@ -395,7 +395,7 @@ void Backend::startWavPlaybackOutput(bool resumeAfterStart)
         output->deleteLater();
         m_wavPlaybackOutput = nullptr;
         stopWavPlayback();
-        emit wavPlaybackFailed(QStringLiteral("Could not seek within the WAV recording"));
+        emit wavPlaybackFailed(tr("Could not seek within the WAV recording"));
         return;
     }
 
@@ -419,14 +419,14 @@ bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
         url = QUrl::fromLocalFile(QFileInfo(fileUrl).absoluteFilePath());
     if (!url.isLocalFile()) {
         qWarning() << "ASTRO_AUDIO_PLAYBACK: rejected non-local source" << fileUrl;
-        emit wavPlaybackFailed(QStringLiteral("The audio file path is invalid"));
+        emit wavPlaybackFailed(tr("The audio file path is invalid"));
         return false;
     }
 
     const QString cacheRoot = QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
     const QString directory = QDir(cacheRoot).filePath(QStringLiteral("audio-playback"));
     if (cacheRoot.isEmpty() || !QDir().mkpath(directory)) {
-        emit wavPlaybackFailed(QStringLiteral("Could not create temporary audio playback storage"));
+        emit wavPlaybackFailed(tr("Could not create temporary audio playback storage"));
         return false;
     }
 
@@ -436,7 +436,7 @@ bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
     if (!decoded->open() || decoded->write(QByteArray(44, '\0')) != 44) {
         const QString error = decoded->errorString();
         delete decoded;
-        emit wavPlaybackFailed(QStringLiteral("Could not prepare decoded audio: ") + error);
+        emit wavPlaybackFailed(tr("Could not prepare decoded audio: ") + error);
         return false;
     }
 
@@ -471,19 +471,19 @@ bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
             format.sampleType() != outputFormat.sampleType() ||
             format.byteOrder() != outputFormat.byteOrder()) {
             stopWavPlayback();
-            emit wavPlaybackFailed(QStringLiteral("The decoder could not convert this audio to seekable PCM"));
+            emit wavPlaybackFailed(tr("The decoder could not convert this audio to seekable PCM"));
             return;
         }
         if (m_decodedAudioFile->size() + buffer.byteCount() > maximumDecodedBytes) {
             stopWavPlayback();
-            emit wavPlaybackFailed(QStringLiteral("Decoded audio exceeds the 128 MiB playback limit"));
+            emit wavPlaybackFailed(tr("Decoded audio exceeds the 128 MiB playback limit"));
             return;
         }
         if (m_decodedAudioFile->write(static_cast<const char *>(buffer.constData()),
                                       buffer.byteCount()) != buffer.byteCount()) {
             const QString error = m_decodedAudioFile->errorString();
             stopWavPlayback();
-            emit wavPlaybackFailed(QStringLiteral("Could not write decoded audio: ") + error);
+            emit wavPlaybackFailed(tr("Could not write decoded audio: ") + error);
         }
     });
 
@@ -498,7 +498,7 @@ bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
             !writePcmWaveHeader(m_decodedAudioFile, outputFormat,
                                 static_cast<quint32>(dataBytes))) {
             stopWavPlayback();
-            emit wavPlaybackFailed(QStringLiteral("The audio file produced no usable decoded samples"));
+            emit wavPlaybackFailed(tr("The audio file produced no usable decoded samples"));
             return;
         }
         m_decodedAudioFile->close();
@@ -519,7 +519,7 @@ bool Backend::startDecodedAudioPlayback(const QString &fileUrl)
         if (decoder != m_audioPlaybackDecoder || error == QAudioDecoder::NoError)
             return;
         const QString message = decoder->errorString().isEmpty()
-            ? QStringLiteral("This audio format could not be decoded")
+            ? tr("This audio format could not be decoded")
             : decoder->errorString();
         stopWavPlayback();
         emit wavPlaybackFailed(message);
@@ -548,14 +548,14 @@ bool Backend::startWavPlayback(const QString &fileUrl)
 
     if (!url.isLocalFile()) {
         qWarning() << "ASTRO_AUDIO_PLAYBACK: rejected WAV source" << fileUrl;
-        emit wavPlaybackFailed(QStringLiteral("The WAV recording path is invalid"));
+        emit wavPlaybackFailed(tr("The WAV recording path is invalid"));
         return false;
     }
 
     QFile *file = new QFile(url.toLocalFile(), this);
     if (!file->open(QIODevice::ReadOnly)) {
         delete file;
-        emit wavPlaybackFailed(QStringLiteral("Could not open the WAV recording"));
+        emit wavPlaybackFailed(tr("Could not open the WAV recording"));
         return false;
     }
 
@@ -567,7 +567,7 @@ bool Backend::startWavPlayback(const QString &fileUrl)
         header.mid(36, 4) != "data") {
         file->close();
         delete file;
-        emit wavPlaybackFailed(QStringLiteral("The WAV recording has an unsupported header"));
+        emit wavPlaybackFailed(tr("The WAV recording has an unsupported header"));
         return false;
     }
 
@@ -589,7 +589,7 @@ bool Backend::startWavPlayback(const QString &fileUrl)
         file->close();
         delete file;
         emit wavPlaybackFailed(
-            QStringLiteral("Only standard 16-bit PCM WAV recordings are supported")
+            tr("Only standard 16-bit PCM WAV recordings are supported")
         );
         return false;
     }
@@ -697,7 +697,7 @@ void Backend::requestRoomAvatar(
     if (!m_storageReady) {
         emit roomAvatarFailed(
             roomId,
-            QStringLiteral("Encrypted storage is not open")
+            tr("Encrypted storage is not open")
         );
 
         return;
@@ -706,7 +706,7 @@ void Backend::requestRoomAvatar(
     if (roomId.isEmpty() || mxcUri.isEmpty()) {
         emit roomAvatarFailed(
             roomId,
-            QStringLiteral("Room ID or avatar URI is empty")
+            tr("Room ID or avatar URI is empty")
         );
 
         return;
@@ -733,7 +733,7 @@ void Backend::requestSenderAvatar(
     if (!m_storageReady) {
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Encrypted storage is not open")
+            tr("Encrypted storage is not open")
         );
 
         return;
@@ -742,7 +742,7 @@ void Backend::requestSenderAvatar(
     if (requestKey.isEmpty() || mxcUri.isEmpty()) {
         emit senderAvatarFailed(
             requestKey,
-            QStringLiteral("Request key or avatar URI is empty")
+            tr("Request key or avatar URI is empty")
         );
 
         return;
@@ -769,7 +769,7 @@ void Backend::requestMessageImage(
     if (!m_storageReady) {
         emit messageImageFailed(
             requestKey,
-            QStringLiteral("Encrypted storage is not open")
+            tr("Encrypted storage is not open")
         );
         return;
     }
@@ -777,7 +777,7 @@ void Backend::requestMessageImage(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageImageFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -798,7 +798,7 @@ void Backend::exportMessageImage(
     if (!m_storageReady) {
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Encrypted storage is not open")
+            tr("Encrypted storage is not open")
         );
         return;
     }
@@ -806,7 +806,7 @@ void Backend::exportMessageImage(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageImageExportFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -830,7 +830,7 @@ void Backend::requestMessageThumbnail(
     if (!m_storageReady) {
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("Encrypted storage is not open")
+            tr("Encrypted storage is not open")
         );
         return;
     }
@@ -838,7 +838,7 @@ void Backend::requestMessageThumbnail(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -846,7 +846,7 @@ void Backend::requestMessageThumbnail(
     if (width == 0 || height == 0 || width > 2048 || height > 2048) {
         emit messageThumbnailFailed(
             requestKey,
-            QStringLiteral("Thumbnail dimensions are invalid")
+            tr("Thumbnail dimensions are invalid")
         );
         return;
     }
@@ -869,7 +869,7 @@ void Backend::requestMessageVideo(
     if (!m_storageReady) {
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Encrypted storage is not open")
+            tr("Encrypted storage is not open")
         );
         return;
     }
@@ -877,7 +877,7 @@ void Backend::requestMessageVideo(
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
         emit messageVideoFailed(
             requestKey,
-            QStringLiteral("Request key or media source is empty")
+            tr("Request key or media source is empty")
         );
         return;
     }
@@ -916,7 +916,7 @@ void Backend::requestAudioWaveform(
         sampleCount < 8 || sampleCount > 128) {
         emit audioWaveformFailed(
             requestKey,
-            QStringLiteral("The audio waveform request is invalid")
+            tr("The audio waveform request is invalid")
         );
         return;
     }
@@ -967,7 +967,7 @@ void Backend::requestAudioWaveform(
             decoder->deleteLater();
             emit audioWaveformFailed(
                 key,
-                QStringLiteral("The audio decoder returned an unsupported sample format")
+                tr("The audio decoder returned an unsupported sample format")
             );
             return;
         }
@@ -1114,7 +1114,7 @@ void Backend::requestAudioWaveform(
         if (levels.isEmpty()) {
             emit audioWaveformFailed(
                 key,
-                QStringLiteral("No usable audio samples were decoded")
+                tr("No usable audio samples were decoded")
             );
         } else {
             emit audioWaveformReady(key, levels);
@@ -1131,7 +1131,7 @@ void Backend::requestAudioWaveform(
 
         const QString key = m_audioWaveformRequestKey;
         const QString message = decoder->errorString().isEmpty()
-            ? QStringLiteral("The audio format could not be decoded for its waveform")
+            ? tr("The audio format could not be decoded for its waveform")
             : decoder->errorString();
         m_audioWaveformRequestKey.clear();
         m_audioWaveformEnvelope.clear();
@@ -1155,11 +1155,11 @@ void Backend::requestMessagePdf(
 )
 {
     if (!m_storageReady) {
-        emit messagePdfFailed(requestKey, QStringLiteral("Encrypted storage is not open"));
+        emit messagePdfFailed(requestKey, tr("Encrypted storage is not open"));
         return;
     }
     if (requestKey.isEmpty() || mediaSourceJson.isEmpty()) {
-        emit messagePdfFailed(requestKey, QStringLiteral("Request key or media source is empty"));
+        emit messagePdfFailed(requestKey, tr("Request key or media source is empty"));
         return;
     }
     emit requestFetchMessagePdf(requestKey, mediaSourceJson);
@@ -1313,14 +1313,14 @@ void Backend::downloadGif(
     };
 
     if (requestKey.isEmpty() || rawUrl.isEmpty()) {
-        fail(QStringLiteral("GIF download request is incomplete"));
+        fail(tr("GIF download request is incomplete"));
         return;
     }
 
     const QUrl url(rawUrl);
     if (!url.isValid() || url.scheme() != QStringLiteral("https") ||
         url.host().isEmpty() || !url.userInfo().isEmpty()) {
-        fail(QStringLiteral("Refusing an invalid or insecure GIF URL"));
+        fail(tr("Refusing an invalid or insecure GIF URL"));
         return;
     }
 
@@ -1370,12 +1370,12 @@ void Backend::downloadGif(
             };
 
             if (downloaded->size() > maximumBytes) {
-                finish(QString(), QStringLiteral("GIF exceeds the 10 MiB download limit"));
+                finish(QString(), tr("GIF exceeds the 10 MiB download limit"));
                 return;
             }
 
             if (reply->error() != QNetworkReply::NoError) {
-                finish(QString(), QStringLiteral("GIF download failed: ") + reply->errorString());
+                finish(QString(), tr("GIF download failed: ") + reply->errorString());
                 return;
             }
 
@@ -1387,7 +1387,7 @@ void Backend::downloadGif(
             ).toString().section(QLatin1Char(';'), 0, 0).trimmed().toLower();
 
             if (status < 200 || status >= 300) {
-                finish(QString(), QStringLiteral("The selected source could not provide the archived GIF"));
+                finish(QString(), tr("The selected source could not provide the archived GIF"));
                 return;
             }
 
@@ -1408,7 +1408,7 @@ void Backend::downloadGif(
                         ? QStringLiteral("unknown") : mimeType)
                     << "finalUrl=" << reply->url().toString()
                     << "bytes=" << downloaded->size();
-                finish(QString(), QStringLiteral("The source did not return GIF or MP4 media (content type: ") +
+                finish(QString(), tr("The source did not return GIF or MP4 media (content type: ") +
                        (mimeType.isEmpty() ? QStringLiteral("unknown") : mimeType) +
                        QStringLiteral(")"));
                 return;
@@ -1418,7 +1418,7 @@ void Backend::downloadGif(
                 QStandardPaths::CacheLocation
             );
             if (cacheRoot.isEmpty()) {
-                finish(QString(), QStringLiteral("Could not locate Astro's cache directory"));
+                finish(QString(), tr("Could not locate Astro's cache directory"));
                 return;
             }
 
@@ -1426,7 +1426,7 @@ void Backend::downloadGif(
                 QStringLiteral("gif-downloads")
             );
             if (!QDir().mkpath(directory)) {
-                finish(QString(), QStringLiteral("Could not create the GIF cache directory"));
+                finish(QString(), tr("Could not create the GIF cache directory"));
                 return;
             }
 
@@ -1448,14 +1448,14 @@ void Backend::downloadGif(
 
             QFile output(path);
             if (!output.open(QIODevice::WriteOnly)) {
-                finish(QString(), QStringLiteral("Could not save the downloaded GIF: ") + output.errorString());
+                finish(QString(), tr("Could not save the downloaded GIF: ") + output.errorString());
                 return;
             }
 
             if (output.write(*downloaded) != downloaded->size()) {
                 output.close();
                 QFile::remove(path);
-                finish(QString(), QStringLiteral("Could not write the complete GIF file"));
+                finish(QString(), tr("Could not write the complete GIF file"));
                 return;
             }
             output.close();
@@ -1483,14 +1483,14 @@ void Backend::classifyGifFile(
 
     if (requestKey.isEmpty() || fileUrl.isEmpty()) {
         finish(QStringLiteral("unknown"), 0.0f,
-               QStringLiteral("GIF classification request is incomplete"));
+               tr("GIF classification request is incomplete"));
         return;
     }
 
     const QUrl url(fileUrl);
     if (!url.isValid() || !url.isLocalFile()) {
         finish(QStringLiteral("unknown"), 0.0f,
-               QStringLiteral("GIF classification requires a local file"));
+               tr("GIF classification requires a local file"));
         return;
     }
 
@@ -1498,7 +1498,7 @@ void Backend::classifyGifFile(
     // jobs may be queued/running so rapid picker actions cannot grow memory.
     if (m_pendingGifClassifications >= 2) {
         finish(QStringLiteral("unknown"), 0.0f,
-               QStringLiteral("GIF classifier is busy; try again shortly"));
+               tr("GIF classifier is busy; try again shortly"));
         return;
     }
     if (!m_gifClassifierPool) {
