@@ -497,7 +497,7 @@ Item {
                         Text {
 
                             font.family: root.themeFont
-                            text: root.selectedCategory
+                            text: root.categoryTitle(root.selectedCategory)
                             color: root.primaryText
                             font.pixelSize: units.gu(root.headingTextSize)
                             font.bold: true
