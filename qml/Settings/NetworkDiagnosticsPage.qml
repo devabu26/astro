@@ -30,13 +30,13 @@ Flickable {
 
     function connectionLabel(value) {
         switch (value) {
-        case "wifi": return "Wi-Fi"
-        case "cellular": return "Mobile data"
-        case "ethernet": return "Ethernet"
-        case "bluetooth": return "Bluetooth"
-        case "wimax": return "WiMAX"
-        case "unknown": return "Unknown"
-        default: return value || "Unknown"
+        case "wifi": return qsTr("Wi-Fi")
+        case "cellular": return qsTr("Mobile data")
+        case "ethernet": return qsTr("Ethernet")
+        case "bluetooth": return qsTr("Bluetooth")
+        case "wimax": return qsTr("WiMAX")
+        case "unknown": return qsTr("Unknown")
+        default: return value || qsTr("Unknown")
         }
     }
 
@@ -80,7 +80,7 @@ Flickable {
                     }
                     Text {
                         width: parent.width - units.gu(3)
-                        text: root.diagnostics ? (root.diagnostics.networkAvailable ? "Network available" : "Network unavailable") : "Network status unavailable"
+                        text: root.diagnostics ? (root.diagnostics.networkAvailable ? qsTr("Network available") : qsTr("Network unavailable")) : qsTr("Network status unavailable")
                         color: root.primaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(2)
@@ -91,11 +91,11 @@ Flickable {
                 Text {
                     width: parent.width
                     text: root.diagnostics
-                        ? "Detected connection: " + root.connectionLabel(root.diagnostics.connectionType)
+                        ? qsTr("Detected connection: ") + root.connectionLabel(root.diagnostics.connectionType)
                           + (root.diagnostics.platformStatus !== "not-applicable"
-                             ? "\nLomiri connectivity: " + root.diagnostics.platformStatus
+                             ? qsTr("\nLomiri connectivity: ") + root.diagnostics.platformStatus
                              : "")
-                        : "The network diagnostics service is not available."
+                        : qsTr("The network diagnostics service is not available.")
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(root.bodySize)
@@ -135,7 +135,7 @@ Flickable {
                 }
                 Text {
                     text: !root.diagnostics || !root.diagnostics.wifiEnabledKnown
-                          ? "Status unavailable"
+                          ? qsTr("Status unavailable")
                           : (root.diagnostics.wifiEnabled ? "Enabled" : "Disabled")
                     color: root.primaryText
                     font.family: root.fontFamily
@@ -184,7 +184,7 @@ Flickable {
                 }
                 Text {
                     text: !root.diagnostics || !root.diagnostics.modemAvailableKnown
-                          ? "Availability unavailable"
+                          ? qsTr("Availability unavailable")
                           : (root.diagnostics.modemAvailable ? "Available" : "Not available")
                     color: root.primaryText
                     font.family: root.fontFamily
@@ -244,7 +244,7 @@ Flickable {
                     }
                     Text {
                         width: parent.width
-                        text: root.diagnostics ? root.connectionLabel(root.diagnostics.connectionType) : "Unavailable"
+                        text: root.diagnostics ? root.connectionLabel(root.diagnostics.connectionType) : qsTr("Unavailable")
                         color: root.primaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.bodySize)
@@ -268,7 +268,7 @@ Flickable {
                     }
                     Text {
                         width: parent.width
-                        text: root.diagnostics ? root.diagnostics.activeBearers : "Unavailable"
+                        text: root.diagnostics ? root.diagnostics.activeBearers : qsTr("Unavailable")
                         color: root.primaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(root.bodySize)
@@ -300,7 +300,7 @@ Flickable {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: units.gu(1.5)
-                text: root.diagnostics ? root.diagnostics.summary : "No diagnostic information is available."
+                text: root.diagnostics ? root.diagnostics.summary : qsTr("No diagnostic information is available.")
                 color: root.secondaryText
                 font.family: "monospace"
                 font.pixelSize: units.gu(root.smallSize)
@@ -324,7 +324,7 @@ Flickable {
 
         Text {
             width: parent.width
-            text: root.diagnostics ? root.diagnostics.lomiriBearerHint : "Unavailable"
+            text: root.diagnostics ? root.diagnostics.lomiriBearerHint : qsTr("Unavailable")
             color: root.secondaryText
             font.family: "monospace"
             font.pixelSize: units.gu(root.smallSize)
@@ -353,7 +353,7 @@ Flickable {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.margins: units.gu(1.5)
-                text: root.diagnostics ? root.diagnostics.platformProbeSummary : "No probe results."
+                text: root.diagnostics ? root.diagnostics.platformProbeSummary : qsTr("No probe results.")
                 color: root.secondaryText
                 font.family: "monospace"
                 font.pixelSize: units.gu(root.smallSize)
