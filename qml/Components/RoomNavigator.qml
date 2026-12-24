@@ -1463,7 +1463,7 @@ Item {
                 color: inviteMouse.pressed ? (root.themeManager ? root.themeManager.values["chat.menu_hover"] : "#40566A") : "transparent"
                 Text {
                     anchors.centerIn: parent
-                    text: qsTr("Invite…")
+                    text: qsTranslate("RoomNavigator", "Invite…")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.family: root.themeFontFamily
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)
