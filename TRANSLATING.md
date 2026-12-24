@@ -64,7 +64,7 @@ Rust does not maintain a separate translation catalogue. It returns errors throu
 
 - `code` is a stable, language-independent identifier. Use lowercase, namespaced identifiers such as `matrix.room_not_found` or `storage.invalid_passphrase`; never use translated text as an identifier.
 - `detail` is optional technical context. Do not rely on it as the user-facing message.
-- Rust FFI code should use `set_error_with_code(error_out, code, detail)` or a domain-specific classifier. The legacy `set_error()` wrapper remains only for compatibility with any not-yet-migrated boundary.
+- Rust FFI code should use `set_error_with_code(error_out, code, detail)` or a domain-specific classifier. All Rust FFI error-producing call sites now use stable codes; no Rust FFI call site emits `rust.legacy`.
 - Matrix FFI boundaries preserve the established `No active Matrix session` and `Matrix room not found: ...` classifications. Other operation failures are assigned stable domain codes for media, rooms, messaging, MatrixRTC, devices, verification, account, push notifications, room cache, and session operations.
 - Domain-level C++ messages are translated without displaying raw SDK diagnostics. Technical detail remains in the FFI envelope for diagnostics and must not become a user-facing translation string.
 - Storage open errors use `set_storage_error()`; known missing-input cases have dedicated `storage.*` codes, while SDK open failures use `storage.open_failed` and retain their diagnostic as detail. Do not label an SDK failure as an incorrect passphrase unless the underlying API can distinguish that condition reliably.
@@ -75,4 +75,4 @@ Rust does not maintain a separate translation catalogue. It returns errors throu
 - `update-translations` extracts `RustErrors` strings from `backend/StorageWorker/RustError.cpp` into the same `translations/qml_en.ts` catalogue used by QML.
 - Keep Matrix event types, identifiers, protocol values, debug logs, and raw SDK diagnostics out of the translation catalogue.
 
-The C++ helper accepts both structured envelopes and legacy plain-text errors, allowing Rust operations to migrate incrementally without breaking existing callers. Unknown codes preserve their diagnostic detail as a safe fallback. Runtime language changes are handled by the same Qt Linguist catalogue as QML and the rest of C++.
+The C++ helper accepts structured envelopes and legacy plain-text errors for compatibility with older producers. Current Rust FFI call sites emit structured envelopes. Unknown codes preserve their diagnostic detail as a safe fallback. Runtime language changes are handled by the same Qt Linguist catalogue as QML and the rest of C++.
