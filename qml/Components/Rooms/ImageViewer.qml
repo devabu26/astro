@@ -473,7 +473,7 @@ Item {
                 spacing: units.gu(1)
 
                 Text {
-                    text: qsTr("File information")
+                    text: qsTranslate("ImageViewer", "File information")
                     color: root.themeManager ? root.themeManager.values["overlay.control_text"] : "#FFFFFF"
                     font.family: root.themeManager ? root.themeManager.values["text.heading_font_family"] : "Ubuntu"
                     font.pixelSize: units.gu(1.8)
@@ -481,7 +481,7 @@ Item {
                 }
 
                 Text {
-                    text: qsTr("File type")
+                    text: qsTranslate("ImageViewer", "File type")
                     color: root.themeManager ? root.themeManager.values["overlay.control_icon"] : "#D0FFFFFF"
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     font.pixelSize: units.gu(1.5)
@@ -497,7 +497,7 @@ Item {
                 }
 
                 Text {
-                    text: qsTr("Filename")
+                    text: qsTranslate("ImageViewer", "Filename")
                     color: root.themeManager ? root.themeManager.values["overlay.control_icon"] : "#D0FFFFFF"
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     font.pixelSize: units.gu(1.5)
@@ -569,7 +569,7 @@ Item {
             }
 
             z: 3
-            text: qsTr("Double-tap or pinch to zoom · Drag to move · Tap outside to close")
+            text: qsTranslate("ImageViewer", "Double-tap or pinch to zoom · Drag to move · Tap outside to close")
             color: root.themeManager ? root.themeManager.values["overlay.control_icon"] : "#D0FFFFFF"
             font.pixelSize: units.gu(1.6)
         }
