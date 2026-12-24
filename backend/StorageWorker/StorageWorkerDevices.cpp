@@ -1,5 +1,6 @@
 
 #include "StorageWorker.h"
+#include "RustError.h"
 
 #include <QByteArray>
 
@@ -48,7 +49,7 @@ void StorageWorker::runVerificationAction(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Matrix verification action failed");
     }
 
@@ -143,7 +144,7 @@ void StorageWorker::requestDeviceVerification(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not start device verification");
     }
 
@@ -190,7 +191,7 @@ void StorageWorker::renameMatrixDevice(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not rename Matrix device");
     }
 
@@ -239,7 +240,7 @@ void StorageWorker::revokeMatrixDevice(
 
     if (result != 1) {
         errorMessage = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not sign out Matrix device");
     }
 
@@ -284,7 +285,7 @@ void StorageWorker::checkMatrixDeviceManagementUrl(
         urlString = QString::fromUtf8(url);
     } else {
         errorMessage = error
-            ? QString::fromUtf8(error)
+            ? rustErrorToQString(error)
             : tr("Could not retrieve device management URL");
     }
 
