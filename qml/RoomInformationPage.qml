@@ -171,14 +171,59 @@ Item {
         function onMatrixRoomMembersRetrieved(roomId, json, error) {
             if (roomId !== root.roomId || !root.showingMembers)
                 return
+
             if (error && error.length) {
+                // Keep the cached rows visible if the background synchronization
+                // fails; only show a blocking error when no snapshot was loaded.
+                if (membersListModel.count === 0)
+                    root.membersError = error
                 root.membersLoading = false
-                root.membersError = error
                 return
             }
+
             try {
                 var result = JSON.parse(json)
-                root.membersQueue = result.members || []
+                var incoming = result.members || []
+
+                if (result.is_final === true) {
+                    // Keep already-rendered rows and their avatar state. Update
+                    // their profile metadata, then queue only members not yet
+                    // displayed. This avoids a second full-list flash/rebuild.
+                    var displayed = ({})
+                    for (var i = 0; i < membersListModel.count; ++i) {
+                        var current = membersListModel.get(i)
+                        displayed[current.user_id] = true
+                        for (var j = 0; j < incoming.length; ++j) {
+                            if (incoming[j].user_id === current.user_id) {
+                                membersListModel.setProperty(i, "display_name",
+                                    incoming[j].display_name || incoming[j].user_id)
+                                membersListModel.setProperty(i, "avatar_url",
+                                    incoming[j].avatar_url || "")
+                                membersListModel.setProperty(i, "is_service_member",
+                                    incoming[j].is_service_member === true)
+                                break
+                            }
+                        }
+                    }
+
+                    root.membersQueue = []
+                    for (var k = 0; k < incoming.length; ++k) {
+                        if (!displayed[incoming[k].user_id])
+                            root.membersQueue.push(incoming[k])
+                    }
+                    root.nextMemberIndex = 0
+                    root.membersLoading = root.membersQueue.length > 0
+                        || root.pendingAvatarCount > 0
+                    root.rebuildFilteredMembers()
+                    if (root.membersQueue.length > 0)
+                        membersAppendTimer.start()
+                    else if (root.pendingAvatarCount === 0)
+                        root.membersLoading = false
+                    return
+                }
+
+                // First phase: display the locally cached snapshot immediately.
+                root.membersQueue = incoming
                 root.nextMemberIndex = 0
                 root.pendingAvatarCount = 0
                 root.membersAvatarRequestUsers = ({})
@@ -192,7 +237,8 @@ Item {
                 }
             } catch (e) {
                 root.membersLoading = false
-                root.membersError = qsTranslate("RoomInformationPage", "Could not read the room member list")
+                if (membersListModel.count === 0)
+                    root.membersError = qsTranslate("RoomInformationPage", "Could not read the room member list")
             }
         }
     }
