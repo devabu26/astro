@@ -84,56 +84,78 @@ Item {
                                             )
                                         }
 
-                                        OptionSelector {
-                                            id: languageSelector
+                                        // Match the date and clock controls: each option's
+                                        // selected state is derived directly from the persisted
+                                        // Settings property, rather than an OptionSelector index.
+                                        Flow {
                                             width: parent.width
-                                            model: root.translationManager
-                                                ? root.translationManager.languageOptions : []
-                                            delegate: Component {
-                                                // OptionSelectorDelegate in Lomiri.Components 1.3
-                                                // does not expose the Qt Quick Controls 2
-                                                // contentItem property. Keep to its supported
-                                                // text API so the page can be instantiated.
-                                                OptionSelectorDelegate {
-                                                    // Keep the language name as the primary label and use
-                                                    // the supported subtitle slot for the coloured progress.
-                                                    text: modelData ? modelData.label : ""
-                                                    // Keep a subtitle line for every option so
-                                                    // selecting a complete language does not
-                                                    // change the selector's height.
-                                                    subText: modelData && modelData.percent >= 0
-                                                        && modelData.percent < 100
-                                                        ? "<font color='" +
-                                                            languageColumn.languageProgressColor(modelData.percent) +
-                                                            "'>" + modelData.percent + "%</font>"
-                                                        : " "
-                                                }
-                                            }
-                                            selectedIndex: {
-                                                var options = root.translationManager
-                                                    ? root.translationManager.languageOptions : []
-                                                if (!root.generalPreferences
-                                                        || root.generalPreferences.language === "")
-                                                    return 0
+                                            spacing: units.gu(0.6)
 
-                                                for (var i = 0; i < options.length; ++i) {
-                                                    if (options[i].code === root.generalPreferences.language)
-                                                        return i
-                                                }
-                                                return 0
-                                            }
-                                            onDelegateClicked: {
-                                                // Use the implicit signal parameter for compatibility
-                                                // with the Qt 5 QML runtime on Ubuntu Touch.
-                                                if (!root.generalPreferences || index < 0)
-                                                    return
-
-                                                var options = root.translationManager
+                                            Repeater {
+                                                model: root.translationManager
                                                     ? root.translationManager.languageOptions : []
-                                                if (index < options.length) {
-                                                    root.generalPreferences.language = options[index].code
-                                                    root.generalPreferences.sync()
-                                                    console.log("ASTRO_LANGUAGE: saved preference", options[index].code)
+
+                                                delegate: Rectangle {
+                                                    property bool selected: root.generalPreferences
+                                                        && root.generalPreferences.language === modelData.code
+
+                                                    width: Math.max(
+                                                        languageOptionLabel.implicitWidth,
+                                                        languageOptionProgress.visible
+                                                            ? languageOptionProgress.implicitWidth : 0
+                                                    ) + units.gu(2)
+                                                    height: units.gu(5.2)
+                                                    radius: units.gu(0.8)
+                                                    color: selected ? root.accentColor :
+                                                        (root.themeManager
+                                                            ? root.themeManager.values["background.surface_raised"]
+                                                            : "#263B4D")
+                                                    border.color: selected ? root.accentColor :
+                                                        (root.themeManager
+                                                            ? root.themeManager.values["components.border"]
+                                                            : "#30414E")
+
+                                                    Column {
+                                                        anchors.centerIn: parent
+                                                        spacing: units.gu(0.1)
+
+                                                        Text {
+                                                            id: languageOptionLabel
+                                                            anchors.horizontalCenter: parent.horizontalCenter
+                                                            text: modelData.label
+                                                            color: selected ? "#FFFFFF" : root.primaryText
+                                                            font.family: root.themeFont
+                                                            font.pixelSize: units.gu(root.smallTextSize)
+                                                        }
+
+                                                        Text {
+                                                            id: languageOptionProgress
+                                                            anchors.horizontalCenter: parent.horizontalCenter
+                                                            visible: modelData.percent >= 0
+                                                                && modelData.percent < 100
+                                                            text: visible ? modelData.percent + "%" : ""
+                                                            color: languageColumn.languageProgressColor(
+                                                                modelData.percent
+                                                            )
+                                                            font.family: root.themeFont
+                                                            font.pixelSize: units.gu(root.smallTextSize * 0.85)
+                                                        }
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        onClicked: {
+                                                            if (!root.generalPreferences)
+                                                                return
+
+                                                            root.generalPreferences.language = modelData.code
+                                                            root.generalPreferences.sync()
+                                                            console.log(
+                                                                "ASTRO_LANGUAGE: saved preference",
+                                                                modelData.code
+                                                            )
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
