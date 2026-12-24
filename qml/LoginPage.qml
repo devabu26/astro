@@ -359,7 +359,7 @@ Item {
                     Text {
 
                         font.family: root.themeFontFamily
-                        text: "STORAGE PASSPHRASE"
+                        text: qsTr("STORAGE PASSPHRASE")
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -370,7 +370,7 @@ Item {
                         id: unlockPassphrase
 
                         width: parent.width
-                        placeholderText: "Enter passphrase"
+                        placeholderText: qsTr("Enter passphrase")
                         echoMode: TextInput.Password
 
                         onAccepted: {
@@ -387,7 +387,7 @@ Item {
                         font.family: root.themeFontFamily
                         visible: !root.existingStorage
 
-                        text: "CONFIRM PASSPHRASE"
+                        text: qsTr("CONFIRM PASSPHRASE")
                         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                         font.bold: true
                         font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -399,7 +399,7 @@ Item {
 
                         width: parent.width
                         visible: !root.existingStorage
-                        placeholderText: "Confirm passphrase"
+                        placeholderText: qsTr("Confirm passphrase")
                         echoMode: TextInput.Password
 
                         onAccepted: root.openAstroStorage()
@@ -446,7 +446,7 @@ Item {
                             font.family: root.themeFontFamily
                             anchors.centerIn: parent
 
-                            text: "Clear local data"
+                            text: qsTr("Clear local data")
                             color: (root.themeManager ? root.themeManager.values["login.error_muted"] : "#E57373")
                             font.pixelSize: units.gu(1.7 * root.themeTextScale)
                         }
@@ -492,7 +492,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 width: parent.width
-                text: "Connect to Matrix"
+                text: qsTr("Connect to Matrix")
                 color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                 font.pixelSize: units.gu(3 * root.themeTextScale)
                 font.bold: true
@@ -503,7 +503,7 @@ Item {
 
                 font.family: root.themeFontFamily
                 width: parent.width
-                text: "Sign in with your Matrix account."
+                text: qsTr("Sign in with your Matrix account.")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : "#9aabba"
                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                 horizontalAlignment: Text.AlignHCenter
@@ -512,7 +512,7 @@ Item {
             Text {
 
                 font.family: root.themeFontFamily
-                text: "HOMESERVER"
+                text: qsTr("HOMESERVER")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -523,8 +523,8 @@ Item {
                 id: homeserverField
 
                 width: parent.width
-                text: "https://matrix.org"
-                placeholderText: "https://matrix.org"
+                text: qsTr("https://matrix.org")
+                placeholderText: qsTr("https://matrix.org")
 
                 onAccepted: matrixUsername.forceActiveFocus()
             }
@@ -532,7 +532,7 @@ Item {
             Text {
 
                 font.family: root.themeFontFamily
-                text: "USERNAME"
+                text: qsTr("USERNAME")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -543,7 +543,7 @@ Item {
                 id: matrixUsername
 
                 width: parent.width
-                placeholderText: "Matrix username"
+                placeholderText: qsTr("Matrix username")
 
                 onAccepted: matrixPassword.forceActiveFocus()
             }
@@ -551,7 +551,7 @@ Item {
             Text {
 
                 font.family: root.themeFontFamily
-                text: "PASSWORD"
+                text: qsTr("PASSWORD")
                 color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.muted"] : "#91A4B5")
                 font.bold: true
                 font.pixelSize: units.gu(1.5 * root.themeTextScale)
@@ -562,7 +562,7 @@ Item {
                 id: matrixPassword
 
                 width: parent.width
-                placeholderText: "Matrix password"
+                placeholderText: qsTr("Matrix password")
                 echoMode: TextInput.Password
 
                 onAccepted: root.signInToMatrix()
@@ -570,7 +570,7 @@ Item {
 
             Button {
                 width: parent.width
-                text: "Sign in"
+                text: qsTr("Sign in")
 
                 enabled: !root.deletingData &&
                          homeserverField.text.trim().length > 0 &&
@@ -605,7 +605,7 @@ Item {
                     font.family: root.themeFontFamily
                     anchors.centerIn: parent
 
-                    text: "Clear local data"
+                    text: qsTr("Clear local data")
                     color: (root.themeManager ? root.themeManager.values["login.error_muted"] : "#E57373")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
                 }
@@ -662,7 +662,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
 
-                    text: "Delete all Astro data?"
+                    text: qsTr("Delete all Astro data?")
                     color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.pixelSize: units.gu(2.5 * root.themeTextScale)
                     font.bold: true
@@ -676,7 +676,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
 
-                    text: "This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone."
+                    text: qsTr("This will permanently delete your encrypted Astro storage, Matrix session, local messages, cached media, downloaded files and other application data.\n\nYou will need to create new encrypted storage and sign in again.\n\nThis action cannot be undone.")
 
                     color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["login.info"] : "#C4CED6")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
@@ -692,7 +692,7 @@ Item {
 
                 Button {
                     width: parent.width
-                    text: "Cancel"
+                    text: qsTr("Cancel")
 
                     enabled: !root.deletingData
 
