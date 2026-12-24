@@ -6,6 +6,8 @@ Item {
     property string userId: ""
     property string userName: ""
     property string avatarUrl: ""
+    property var backend
+    property var roomCandidates: []
     property var themeManager
     signal backRequested()
 
@@ -163,6 +165,14 @@ Item {
                         font.pixelSize: units.gu(1.35 * root.textScale)
                         wrapMode: Text.Wrap
                     }
+                }
+
+                SharedRoomsDropdown {
+                    width: parent.width
+                    userId: root.userId
+                    backend: root.backend
+                    roomCandidates: root.roomCandidates
+                    themeManager: root.themeManager
                 }
             }
         }
