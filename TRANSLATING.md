@@ -32,6 +32,8 @@ linguist translations/qml_es.ts
 
 ## Runtime selection
 
-Qt loads the matching QML catalogue for the system locale before the first screen is created. On Ubuntu Touch this uses qmlscene's standard `qml/i18n/qml_<locale>.qm` lookup; the desktop launcher installs a `QTranslator` before loading `Main.qml`. If no matching catalogue exists, Qt displays the original English source text.
+Astro starts in the system locale by default. The General settings page offers **System default** and English, plus every locale for which a `qml_<locale>.qm` catalogue is packaged. The selected override is persisted in the existing General preferences; selecting System default clears the override and follows the device locale again.
 
-The in-app language preference is not yet wired to the translator. Until the language manager and restart/retranslation flow are implemented, the system locale is the active language. Do not present the existing stored language setting as a working language selector.
+The runtime `TranslationManager` loads the selected catalogue and asks the QML engine to retranslate existing bindings, so changing language does not require an application restart. If no catalogue exists for the selected locale, Astro safely falls back to the original English source strings.
+
+Only strings marked with `qsTr()` or `qsTranslate()` are extracted. The language selector and catalogue pipeline are in place, but the wider QML interface still needs its user-visible strings migrated before translations can cover the whole application.
