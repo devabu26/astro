@@ -282,16 +282,16 @@ if(ASTRO_LUPDATE_EXECUTABLE)
         "${CMAKE_CURRENT_SOURCE_DIR}/backend/QMLBackend/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/backend/StorageWorker/*.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/backend/notifications/*.cpp")
-    # Refresh the English source catalogue on every build before compiling
-    # the QM files. lupdate only touches qml_en.ts; contributor translations
-    # such as qml_es.ts remain untouched.
+    # Refresh every Qt Linguist catalogue on each build before compiling
+    # the QM files. lupdate adds new source entries to each locale while
+    # preserving existing translations that still match their context/source.
     add_custom_target(update-qml-translations ALL
         COMMAND "${ASTRO_LUPDATE_EXECUTABLE}"
             ${ASTRO_QML_TRANSLATION_SOURCES}
             ${ASTRO_CPP_TRANSLATION_SOURCES}
             -recursive
             -locations relative
-            -ts "${CMAKE_CURRENT_SOURCE_DIR}/translations/qml_en.ts"
+            -ts ${ASTRO_QML_TS_FILES}
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "Refreshing English Qt translation catalogue")
     add_custom_target(update-translations DEPENDS update-qml-translations)
