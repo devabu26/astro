@@ -16,17 +16,17 @@ Item {
 
     FileDialog {
         id: saveDialog
-        title: "Save media"
+        title: qsTr("Save media")
         selectExisting: false
         selectMultiple: false
-        nameFilters: ["Media files (*)", "All files (*)"]
+        nameFilters: [qsTr("Media files (*)"), qsTr("All files (*)")]
         onAccepted: {
             var success = root.backend &&
                           root.backend.copyFileTo(root.sourceUrl, fileUrl.toString())
             root.completed(success,
-                            success ? "File saved" : "Could not save the file")
+                            success ? qsTr("File saved") : qsTr("Could not save the file"))
         }
-        onRejected: root.completed(false, "Export cancelled")
+        onRejected: root.completed(false, qsTr("Export cancelled"))
     }
 
     Component.onCompleted: {
