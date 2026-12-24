@@ -102,10 +102,10 @@ mod ffi_error_tests {
 
     #[test]
     fn error_envelope_escapes_embedded_null_characters() {
-        let encoded = encode_error_payload("storage.failure", Some("bad\\0detail"));
+        let encoded = encode_error_payload("storage.failure", Some("bad\0detail"));
         let value: serde_json::Value = serde_json::from_str(&encoded).unwrap();
 
-        assert_eq!(value["detail"], "bad\\0detail");
+        assert_eq!(value["detail"], "bad\0detail");
         assert!(!encoded.as_bytes().contains(&0));
     }
 
