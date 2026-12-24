@@ -46,17 +46,7 @@ unsafe fn set_error_with_code(
     *error_out = error.into_raw();
 }
 
-/// Backwards-compatible bridge for existing String-based Rust errors.
-///
-/// New and migrated call sites should use set_error_with_code() with a
-/// stable, namespaced code. Legacy messages remain available as detail so
-/// existing UI behaviour is preserved until their individual migration.
-unsafe fn set_error(error_out: *mut *mut c_char, message: &str) {
-    set_error_with_code(error_out, "rust.legacy", Some(message));
-}
-
-/// Classify common Matrix domain errors at the FFI boundary. Unrecognised
-/// diagnostics remain legacy payloads until their owning operation is migrated.
+/// Classify common Matrix domain errors at the FFI boundary.
 unsafe fn set_operation_error(
     error_out: *mut *mut c_char,
     code: &str,
@@ -108,7 +98,7 @@ unsafe fn set_matrix_error(error_out: *mut *mut c_char, message: &str) {
     } else if let Some(room_id) = message.strip_prefix("Matrix room not found: ") {
         set_error_with_code(error_out, "matrix.room_not_found", Some(room_id));
     } else {
-        set_error(error_out, message);
+        set_error_with_code(error_out, "matrix.operation_failed", Some(message));
     }
 }
 
