@@ -43,7 +43,7 @@ Item {
     property real screenShareAudioGain: backend ? backend.rtcScreenShareAudioGain() : 1.0
     readonly property real themeTextScale: themeManager ? themeManager.values["text.body_size"] / 1.8 : 1.0
     property string actionError: ""
-    property string displayMode: qsTr("grid")
+    property string displayMode: "grid"
     property string nativeCameraDeviceId: ""
     property string nativeCameraRoomId: ""
     property string peerAvatarUrl: ""
@@ -55,8 +55,8 @@ Item {
     property string roomId: ""
     property string roomName: ""
     property string screenShareRoomId: ""
-    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : qsTr("Ubuntu")
-    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : qsTr("Ubuntu")
+    readonly property string themeFontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
+    readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
     property var audioPreferences: null
     property var audioState: ({})
     property var backend
@@ -98,7 +98,7 @@ Item {
     function participantDisplayList() {
         var remoteParticipants = participants || []
         var localTile = videoStarted
-                ? { identity: "", name: qsTr("You"), isLocal: true,
+                ? { identity: "", name: "You", isLocal: true,
                     speaking: false, microphoneAvailable: true,
                     microphoneMuted: muted }
                 : null
@@ -152,13 +152,13 @@ Item {
         var minutes = Math.floor((total % 3600) / 60)
         var seconds = total % 60
         function twoDigits(value) { return value < 10 ? "0" + value : String(value) }
-        return hours > 0 ? twoDigits(hours) + ":qsTr(" + twoDigits(minutes) + "):qsTr(" + twoDigits(seconds)
-                         : twoDigits(minutes) + "):qsTr(" + twoDigits(seconds)
+        return hours > 0 ? twoDigits(hours) + ":" + twoDigits(minutes) + ":" + twoDigits(seconds)
+                         : twoDigits(minutes) + ":" + twoDigits(seconds)
     }
 
     function participantKey(participant) {
         return participant && participant.isLocal === true
-                ? qsTr(")__local_camera__") : String(participant && participant.identity || "")
+                ? "__local_camera__" : String(participant && participant.identity || "")
     }
 
     function isParticipantPoppedOut(participant) {
@@ -193,7 +193,7 @@ Item {
         poppedOutParticipantIdentity = String(participant.identity || "")
         poppedOutParticipantIsLocal = participant.isLocal === true
         poppedOutParticipantName = participant.isLocal === true
-                ? qsTr("You") : participantDisplayName(participant.identity, participant.name)
+                ? "You" : participantDisplayName(participant.identity, participant.name)
         poppedOutParticipantX = Math.max(units.gu(2), width - units.gu(22))
         poppedOutParticipantY = units.gu(10)
     }
@@ -254,7 +254,7 @@ Item {
             // identity "<matrix_user_id>:<device_id>". Membership
             // profiles are keyed by the Matrix user ID alone.
             if (identity === sender ||
-                    identity.indexOf(sender + ":qsTr(") === 0)
+                    identity.indexOf(sender + ":") === 0)
                 return membership
         }
 
@@ -264,7 +264,7 @@ Item {
     function participantAvatarMxc(identity) {
         var profile = participantProfile(identity)
         return profile && profile.avatar_url
-                ? String(profile.avatar_url) : ")"
+                ? String(profile.avatar_url) : ""
     }
 
     function participantDisplayName(identity, fallbackName) {
@@ -275,10 +275,10 @@ Item {
     }
 
     function participantAvatarRequestKey(identity, mxcUri) {
-        return qsTr("call-avatar:qsTr(") +
-                encodeURIComponent(roomId) + "):qsTr(" +
-                encodeURIComponent(String(identity || ")")) + ":qsTr(" +
-                encodeURIComponent(String(mxcUri || ")"))
+        return "call-avatar:" +
+                encodeURIComponent(roomId) + ":" +
+                encodeURIComponent(String(identity || "")) + ":" +
+                encodeURIComponent(String(mxcUri || ""))
     }
 
     function requestParticipantAvatar(identity, mxcUri) {
@@ -300,8 +300,8 @@ Item {
 
         console.info(
             "ASTRO_CALL_AVATAR: requesting",
-            "identity:qsTr(", identity,
-            ")hasMxc:qsTr(", true
+            "identity:", identity,
+            "hasMxc:", true
         )
         backend.requestSenderAvatar(
             participantAvatarRequestKey(identity, mxcUri), mxcUri
@@ -310,15 +310,15 @@ Item {
 
     function requestVisibleParticipantAvatars() {
         for (var i = 0; i < participants.length; ++i) {
-            var identity = String(participants[i].identity || ")")
+            var identity = String(participants[i].identity || "")
             var mxcUri = participantAvatarMxc(identity)
             if (identity && mxcUri)
                 requestParticipantAvatar(identity, mxcUri)
             else if (identity)
                 console.info(
                     "ASTRO_CALL_AVATAR: no MatrixRTC profile yet",
-                    "identity:qsTr(", identity,
-                    ")membershipCount:qsTr(", memberships.length
+                    "identity:", identity,
+                    "membershipCount:", memberships.length
                 )
         }
     }
@@ -330,7 +330,7 @@ Item {
         participantAvatarRequests = requests
 
         // Ignore stale responses after a room change or avatar update.
-        if (roomId === ")" || participantAvatarMxc(identity) !== mxcUri)
+        if (roomId === "" || participantAvatarMxc(identity) !== mxcUri)
             return
 
         if (!dataUrl)
@@ -345,7 +345,7 @@ Item {
 
         console.info(
             "ASTRO_CALL_AVATAR: loaded",
-            "identity:qsTr(", identity
+            "identity:", identity
         )
     }
 
@@ -355,7 +355,7 @@ Item {
         if (poppedOutParticipantKey.length > 0 && !poppedOutParticipantIsLocal) {
             var stillPresent = false
             for (var i = 0; i < participants.length; ++i) {
-                if (String(participants[i].identity || ")") === poppedOutParticipantIdentity) {
+                if (String(participants[i].identity || "") === poppedOutParticipantIdentity) {
                     stillPresent = true
                     break
                 }
@@ -426,7 +426,7 @@ Item {
         ignoreUnknownSignals: true
 
         onSenderAvatarRetrieved: {
-            var parts = requestKey.substring("call-avatar:qsTr(".length).split("):qsTr(")
+            var parts = requestKey.substring("call-avatar:".length).split(":")
             if (parts.length !== 3)
                 return
 
@@ -440,7 +440,7 @@ Item {
         }
 
         onSenderAvatarFailed: {
-            var parts = requestKey.substring(")call-avatar:qsTr(".length).split("):qsTr(")
+            var parts = requestKey.substring("call-avatar:".length).split(":")
             if (parts.length !== 3)
                 return
 
@@ -456,9 +456,9 @@ Item {
                 root.participantAvatarRequests = requests
             }
             console.warn(
-                ")ASTRO_CALL_AVATAR: download failed",
-                "identity:qsTr(", identity,
-                ")error:qsTr(", error
+                "ASTRO_CALL_AVATAR: download failed",
+                "identity:", identity,
+                "error:", error
             )
         }
     }
@@ -467,7 +467,7 @@ Item {
         if (!backend || !roomId || pendingOperation.length > 0)
             return
 
-        actionError = ")"
+        actionError = ""
 
         if (audioState.active === true) {
             audioStarted = true
@@ -631,8 +631,8 @@ Item {
         cameraResolutionMenuVisible = !cameraResolutionMenuVisible
         if (cameraResolutionMenuVisible && backend) {
             cameraResolutions = backend.rtcCameraResolutions() || []
-            console.info("ASTRO_RTC_CAMERA: available resolutions for current camera:qsTr(",
-                         cameraResolutions.join("), "))
+            console.info("ASTRO_RTC_CAMERA: available resolutions for current camera:",
+                         cameraResolutions.join(", "))
         }
     }
 
@@ -751,81 +751,81 @@ Item {
 
     function statusText() {
         if (pendingOperation === "join")
-            return qsTr("Joining call...")
+            return "Joining call..."
 
         if (pendingOperation === "start")
-            return qsTr("Connecting audio...")
+            return "Connecting audio..."
 
         if (pendingOperation === "mute")
             return pendingMuted
-                    ? qsTr("Muting microphone...")
-                    : qsTr("Unmuting microphone...")
+                    ? "Muting microphone..."
+                    : "Unmuting microphone..."
 
         if (pendingOperation === "startVideo")
-            return qsTr("Starting camera...")
+            return "Starting camera..."
 
         if (pendingOperation === "startScreenShare")
-            return qsTr("Starting screen share...")
+            return "Starting screen share..."
 
         if (pendingOperation === "stopScreenShare")
-            return qsTr("Stopping screen share...")
+            return "Stopping screen share..."
 
         if (pendingOperation === "stopScreenShareForHangup")
-            return qsTr("Stopping screen share before leaving...")
+            return "Stopping screen share before leaving..."
 
         if (pendingOperation === "stopVideo")
-            return qsTr("Stopping camera...")
+            return "Stopping camera..."
 
         if (pendingOperation === "switchCamera")
-            return qsTr("Switching camera...")
+            return "Switching camera..."
 
         if (pendingOperation === "stopVideoForHangup")
-            return qsTr("Stopping camera before leaving...")
+            return "Stopping camera before leaving..."
 
         if (pendingOperation === "stop")
-            return qsTr("Disconnecting audio...")
+            return "Disconnecting audio..."
 
         if (pendingOperation === "leave")
-            return qsTr("Leaving call...")
+            return "Leaving call..."
 
         if (audioState.reconnecting === true)
-            return qsTr("Reconnecting...")
+            return "Reconnecting..."
 
         if (audioState.active === true)
-            return qsTr("Connected")
+            return "Connected"
 
         if (audioStarted)
-            return qsTr("Connecting...")
+            return "Connecting..."
 
         if (membershipJoined)
-            return qsTr("Call presence joined")
+            return "Call presence joined"
 
-        return qsTr("Not connected")
+        return "Not connected"
     }
 
     function participantInitial(name) {
         name = String(name || "P").trim()
         return name.length > 0
                 ? name.charAt(0).toUpperCase()
-                : qsTr("P")
+                : "P"
     }
 
     function stopRingback() {
         console.info("ASTRO_RTC_JOIN_DIAG: stopRingback begin",
-                     "playing:qsTr(", ringbackAudio.playing, ")status:qsTr(", ringbackAudio.status)
+                     "playing:", ringbackAudio.playing, "status:", ringbackAudio.status)
         ringbackRequested = false
         ringbackAudio.stop()
-        console.info(")ASTRO_RTC_JOIN_DIAG: stopRingback complete",
-                     "playing:qsTr(", ringbackAudio.playing)
+        console.info("ASTRO_RTC_JOIN_DIAG: stopRingback complete",
+                     "playing:", ringbackAudio.playing)
     }
 
     function playConnectionTone() {
-        console.info(")ASTRO_RTC_JOIN_DIAG: playConnectionTone begin",
-                     "alreadyPlayed:qsTr(", connectionTonePlayed,
-                     ")ringbackPlaying:qsTr(", ringbackAudio.playing,
-                     ")connectionStatus:qsTr(", connectionDing.status)
+        console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone begin",
+                     "alreadyPlayed:", connectionTonePlayed,
+                     "ringbackPlaying:", ringbackAudio.playing,
+                     "connectionStatus:", connectionDing.status)
         if (connectionTonePlayed) {
-            console.info(")ASTRO_RTC_JOIN_DIAG: playConnectionTone skipped; already played")
+            console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone skipped; already played")
             return
         }
 
@@ -841,8 +841,8 @@ Item {
         }
 
         console.info("ASTRO_RTC_JOIN_DIAG: playConnectionTone complete",
-                     "playing:qsTr(", connectionDing.playing,
-                     ")status:qsTr(", connectionDing.status)
+                     "playing:", connectionDing.playing,
+                     "status:", connectionDing.status)
     }
 
     function startRingback(restartPlayback) {
@@ -853,7 +853,7 @@ Item {
             ringbackSource = backend.rtcRingbackToneUrl()
 
         if (ringbackSource.length === 0) {
-            console.warn(")ASTRO_CALL_RINGBACK: no ringback audio source is available")
+            console.warn("ASTRO_CALL_RINGBACK: no ringback audio source is available")
             return
         }
 
@@ -866,10 +866,10 @@ Item {
 
         console.info(
             "ASTRO_CALL_RINGBACK: requested",
-            "source:qsTr(", ringbackSource,
-            ")soundEffectStatus:qsTr(", ringbackAudio.status,
-            ")playing:qsTr(", ringbackAudio.playing,
-            ")restart:qsTr(", restartPlayback === true
+            "source:", ringbackSource,
+            "soundEffectStatus:", ringbackAudio.status,
+            "playing:", ringbackAudio.playing,
+            "restart:", restartPlayback === true
         )
 
         if (ringbackAudio.status === SoundEffect.Ready &&
@@ -884,7 +884,7 @@ Item {
     // A single playback of the same cached WAV marks a successful connection.
     SoundEffect {
         id: connectionDing
-        source: root.backend ? root.backend.rtcConnectionToneUrl() : ")"
+        source: root.backend ? root.backend.rtcConnectionToneUrl() : ""
         loops: 1
         // Keep the connection confirmation gentle; the previous full-volume
         // high-pitched chime was uncomfortable on device speakers.
@@ -917,27 +917,27 @@ Item {
             console.info(
                 "ASTRO_CALL_RINGBACK: sound effect status",
                 status,
-                "source:qsTr(", source,
-                ")playing:qsTr(", playing,
-                ")requested:qsTr(", root.ringbackRequested
+                "source:", source,
+                "playing:", playing,
+                "requested:", root.ringbackRequested
             )
 
             if (root.ringbackRequested &&
                     status === SoundEffect.Ready &&
                     !playing) {
-                console.info(")ASTRO_CALL_RINGBACK: WAV ready; starting SoundEffect")
+                console.info("ASTRO_CALL_RINGBACK: WAV ready; starting SoundEffect")
                 play()
             } else if (status === SoundEffect.Error) {
                 console.warn(
                     "ASTRO_CALL_RINGBACK: SoundEffect could not load WAV",
-                    "source:qsTr(", source
+                    "source:", source
                 )
             }
         }
 
         onPlayingChanged: {
             console.info(
-                ")ASTRO_CALL_RINGBACK: SoundEffect playing:qsTr(",
+                "ASTRO_CALL_RINGBACK: SoundEffect playing:",
                 playing
             )
         }
@@ -970,12 +970,12 @@ Item {
             }
 
             console.info(
-                ")ASTRO_CALL_RINGBACK: no answer timeout; ending one-to-one call",
-                "audioStarted:qsTr(", root.audioStarted,
-                ")audioActive:qsTr(", root.audioState.active === true
+                "ASTRO_CALL_RINGBACK: no answer timeout; ending one-to-one call",
+                "audioStarted:", root.audioStarted,
+                "audioActive:", root.audioState.active === true
             )
             root.stopRingback()
-            root.actionError = ")No answer"
+            root.actionError = "No answer"
             root.hangUp()
         }
     }
@@ -995,10 +995,10 @@ Item {
         running: root.visible
         onTriggered: console.info(
             "ASTRO_SCREEN_SHARE_DIAG: QML heartbeat",
-            "operation:qsTr(", root.pendingOperation,
-            ")active:qsTr(", root.screenShareStarted,
-            ")visible:qsTr(", root.visible,
-            ")appState:qsTr(", Qt.application.state
+            "operation:", root.pendingOperation,
+            "active:", root.screenShareStarted,
+            "visible:", root.visible,
+            "appState:", Qt.application.state
         )
     }
 
@@ -1006,12 +1006,12 @@ Item {
         restoreCameraResolution()
         revealCallControls()
         console.info(
-            ")ASTRO_CALL_RINGBACK: audio capabilities",
-            "source:qsTr(", ringbackSource
+            "ASTRO_CALL_RINGBACK: audio capabilities",
+            "source:", ringbackSource
         )
         if (backend && directCall) {
             ringbackSource = backend.rtcRingbackToneUrl()
-            console.info(")ASTRO_CALL_RINGBACK: resolved source", ringbackSource)
+            console.info("ASTRO_CALL_RINGBACK: resolved source", ringbackSource)
         }
     }
 
@@ -1104,7 +1104,7 @@ Item {
                 root.nativeCameraRunning = false
                 root.nativeCameraDeviceId = ""
                 root.actionError = error
-                console.warn("ASTRO_RTC_CAMERA: native camera start failed:qsTr(", error)
+                console.warn("ASTRO_RTC_CAMERA: native camera start failed:", error)
             }
         }
     }
@@ -1117,7 +1117,7 @@ Item {
             if (roomId !== root.roomId)
                 return
 
-            if (root.pendingOperation === ")join") {
+            if (root.pendingOperation === "join") {
                 root.pendingOperation = ""
 
                 if (error && error.length > 0) {
@@ -1276,12 +1276,12 @@ Item {
         onMatrixRtcScreenShareActionFinished: {
             console.info(
                 "ASTRO_SCREEN_SHARE_DIAG: QML completion handler entered",
-                "roomMatches:qsTr(", roomId === root.roomId,
-                ")operation:qsTr(", root.pendingOperation,
-                ")error:qsTr(", error
+                "roomMatches:", roomId === root.roomId,
+                "operation:", root.pendingOperation,
+                "error:", error
             )
             if (roomId !== root.roomId) {
-                console.info(")ASTRO_SCREEN_SHARE_DIAG: ignored completion for another room")
+                console.info("ASTRO_SCREEN_SHARE_DIAG: ignored completion for another room")
                 return
             }
 
@@ -1291,13 +1291,13 @@ Item {
                     operation !== "stopScreenShareForHangup") {
                 console.info(
                     "ASTRO_SCREEN_SHARE_DIAG: ignored stale completion",
-                    "operation:qsTr(", operation,
-                    ")error:qsTr(", error
+                    "operation:", operation,
+                    "error:", error
                 )
                 return
             }
 
-            root.pendingOperation = ")"
+            root.pendingOperation = ""
             if (error && error.length > 0) {
                 root.actionError = error
                 if (operation === "startScreenShare") {
@@ -1319,14 +1319,14 @@ Item {
                 }
                 console.info(
                     "ASTRO_SCREEN_SHARE_DIAG: QML completion handler finished with error",
-                    "operation:qsTr(", operation,
-                    ")pendingOperation:qsTr(", root.pendingOperation,
-                    ")screenShareStarted:qsTr(", root.screenShareStarted
+                    "operation:", operation,
+                    "pendingOperation:", root.pendingOperation,
+                    "screenShareStarted:", root.screenShareStarted
                 )
                 return
             }
 
-            root.actionError = ")"
+            root.actionError = ""
 
             if (operation === "startScreenShare") {
                 root.screenShareStarted = true
@@ -1348,10 +1348,10 @@ Item {
 
             console.info(
                 "ASTRO_SCREEN_SHARE_DIAG: QML completion handler finished",
-                "operation:qsTr(", operation,
-                ")pendingOperation:qsTr(", root.pendingOperation,
-                ")screenShareStarted:qsTr(", root.screenShareStarted,
-                ")screenShareRoomId:qsTr(", root.screenShareRoomId
+                "operation:", operation,
+                "pendingOperation:", root.pendingOperation,
+                "screenShareStarted:", root.screenShareStarted,
+                "screenShareRoomId:", root.screenShareRoomId
             )
         }
 
@@ -1364,7 +1364,7 @@ Item {
                     if (event.room_id !== root.roomId)
                         continue
 
-                    if (event.type === ")local_audio_level") {
+                    if (event.type === "local_audio_level") {
                         var level = Number(event.audio_level || 0)
                         root.localAudioLevel = root.muted || !root.callActive ||
                                 !isFinite(level)
@@ -1377,10 +1377,10 @@ Item {
                     if (event.type === "participant_connected" ||
                             event.type === "participant_active") {
                         console.info("ASTRO_RTC_JOIN_DIAG: CallPage participant event begin",
-                                     "type:qsTr(", event.type, ")identity:qsTr(", event.identity,
-                                     ")room:qsTr(", event.room_id, ")participantTiles:qsTr(", root.participants.length)
+                                     "type:", event.type, "identity:", event.identity,
+                                     "room:", event.room_id, "participantTiles:", root.participants.length)
                         root.remoteAnswered = true
-                        console.info(")ASTRO_RTC_JOIN_DIAG: remoteAnswered set")
+                        console.info("ASTRO_RTC_JOIN_DIAG: remoteAnswered set")
                         noAnswerTimer.stop()
                         console.info("ASTRO_RTC_JOIN_DIAG: noAnswerTimer stopped")
                         if (event.type === "participant_connected")
@@ -1388,11 +1388,11 @@ Item {
                         else
                             root.stopRingback()
                         console.info("ASTRO_RTC_JOIN_DIAG: CallPage participant event complete",
-                                     "identity:qsTr(", event.identity,
-                                     ")participantTiles:qsTr(", root.participants.length)
+                                     "identity:", event.identity,
+                                     "participantTiles:", root.participants.length)
                     }
 
-                    if (event.type === ")camera_muted") {
+                    if (event.type === "camera_muted") {
                         // LiveKit may keep a muted camera track subscribed. Clear
                         // its last decoded frame just as we do on unsubscribe, so
                         // the avatar fallback is shown instead of a frozen image.
@@ -1416,7 +1416,7 @@ Item {
                                 root.pendingOperation.length === 0) {
                             console.info(
                                 "ASTRO_CALL: remote participant hung up; ending local call",
-                                "identity:qsTr(", event.identity
+                                "identity:", event.identity
                             )
                             root.stopRingback()
                             noAnswerTimer.stop()
@@ -1426,7 +1426,7 @@ Item {
                     }
                 }
             } catch (error) {
-                console.warn(")Could not process LiveKit video cleanup:qsTr(", error)
+                console.warn("Could not process LiveKit video cleanup:", error)
             }
         }
     }
@@ -1445,7 +1445,7 @@ Item {
                  (root.poppedOutParticipantIsLocal
                   ? root.videoStarted
                   : root.participants.some(function(p) {
-                        return String(p.identity || ")") === root.poppedOutParticipantIdentity
+                        return String(p.identity || "") === root.poppedOutParticipantIdentity
                     }))
 
         Rectangle {
@@ -1460,7 +1460,7 @@ Item {
             backend: root.backend
             roomId: root.roomId
             identity: root.poppedOutParticipantIdentity
-            source: qsTr("camera")
+            source: "camera"
             visible: true
         }
 
@@ -1475,7 +1475,7 @@ Item {
                      poppedOutVideoRenderer.hasFrame !== true
 
             property string participantName: root.poppedOutParticipantIsLocal
-                ? qsTr("You")
+                ? "You"
                 : root.participantDisplayName(
                       root.poppedOutParticipantIdentity,
                       root.poppedOutParticipantName)
@@ -1615,14 +1615,14 @@ Item {
                 id: poppedOutVideoFlick
                 NumberAnimation {
                     target: poppedOutVideo
-                    property: qsTr("x")
+                    property: "x"
                     to: poppedOutVideoDrag.flickTargetX
                     duration: 420
                     easing.type: Easing.OutCubic
                 }
                 NumberAnimation {
                     target: poppedOutVideo
-                    property: qsTr("y")
+                    property: "y"
                     to: poppedOutVideoDrag.flickTargetY
                     duration: 420
                     easing.type: Easing.OutCubic
@@ -1636,7 +1636,7 @@ Item {
             anchors.right: parent.right
             anchors.top: parent.top
             height: units.gu(4)
-            color: qsTr("#B8172530")
+            color: "#B8172530"
             radius: units.gu(0.7)
             Text {
                 anchors.left: parent.left
@@ -1645,7 +1645,7 @@ Item {
                 anchors.rightMargin: units.gu(1)
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.poppedOutParticipantName
-                color: qsTr("white")
+                color: "white"
                 font.family: root.themeFontFamily
                 font.pixelSize: units.gu(1.3 * root.themeTextScale)
                 elide: Text.ElideRight
@@ -1659,7 +1659,7 @@ Item {
                 height: units.gu(3)
                 radius: units.gu(0.5)
                 color: root.themeColor("call.control_idle", "#40596D")
-                Text { anchors.centerIn: parent; text: "×"; color: qsTr("white"); font.pixelSize: units.gu(2.2) }
+                Text { anchors.centerIn: parent; text: "×"; color: "white"; font.pixelSize: units.gu(2.2) }
                 MouseArea {
                     anchors.fill: parent
                     onClicked: root.restorePoppedOutParticipant()
@@ -1672,7 +1672,7 @@ Item {
         Rectangle {
             anchors.fill: parent
             z: 20
-            color: qsTr("transparent")
+            color: "transparent"
             radius: units.gu(0.8)
             border.width: units.gu(0.25)
             border.color: root.themeColor("call.border", "#8DA5B5")
@@ -1707,14 +1707,14 @@ Item {
                     width: units.gu(5)
                     height: units.gu(5)
                     radius: units.gu(1)
-                    color: (root.themeManager ? root.themeManager.values["call.surface_alt"] : qsTr("#263B4A"))
+                    color: (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
 
                     Text {
 
                         font.family: root.themeFontFamily
                         anchors.centerIn: parent
                         text: "‹"
-                        color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(4 * root.themeTextScale)
                     }
 
@@ -1738,7 +1738,7 @@ Item {
                         font.family: root.themeHeadingFontFamily
                         width: parent.width
                         text: root.roomName || "Voice call"
-                        color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(2 * root.themeTextScale)
                         font.bold: true
                         elide: Text.ElideRight
@@ -1749,7 +1749,7 @@ Item {
                         Text {
                             font.family: root.themeFontFamily
                             text: qsTr("MatrixRTC")
-                            color: root.themeManager ? root.themeManager.values["text.secondary"] : qsTr("#91a4b5")
+                            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
                             font.pixelSize: units.gu(1.3 * root.themeTextScale)
                         }
                         Text {
@@ -1788,7 +1788,7 @@ Item {
                             anchors.centerIn: parent
                             spacing: 0
                             Text { anchors.horizontalCenter: parent.horizontalCenter; text: "▦"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.8 * root.themeTextScale) }
-                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("Display"); color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
+                            Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Display"; color: root.themeColor("text.primary", "white"); font.pixelSize: units.gu(1.0 * root.themeTextScale) }
                         }
                         MouseArea {
                             anchors.fill: parent
@@ -1804,7 +1804,7 @@ Item {
                         width: units.gu(2)
                         height: units.gu(2)
                         radius: width / 2
-                        color: root.callActive ? (root.themeManager ? root.themeManager.values["call.success"] : qsTr("#52C78A")) : (root.themeManager ? root.themeManager.values["call.muted"] : qsTr("#71808C"))
+                        color: root.callActive ? (root.themeManager ? root.themeManager.values["call.success"] : "#52C78A") : (root.themeManager ? root.themeManager.values["call.muted"] : "#71808C")
                     }
                 }
             }
@@ -1849,7 +1849,7 @@ Item {
                         width: parent.width
                         height: parent.height
                         radius: width / 2
-                        color: qsTr("transparent")
+                        color: "transparent"
                         border.width: units.dp(2)
                         border.color: root.themeColor("call.accent", "#299BFF")
                         opacity: 0
@@ -1865,7 +1865,7 @@ Item {
                             ParallelAnimation {
                                 NumberAnimation {
                                     target: outgoingCallPulse
-                                    property: qsTr("scale")
+                                    property: "scale"
                                     from: 1.0
                                     to: 1.42
                                     duration: 3000
@@ -1873,15 +1873,15 @@ Item {
                                 }
                                 NumberAnimation {
                                     target: outgoingCallPulse
-                                    property: qsTr("opacity")
+                                    property: "opacity"
                                     from: 0.9
                                     to: 0.0
                                     duration: 3000
                                     easing.type: Easing.OutCubic
                                 }
                             }
-                            PropertyAction { target: outgoingCallPulse; property: qsTr("scale"); value: 1.0 }
-                            PropertyAction { target: outgoingCallPulse; property: qsTr("opacity"); value: 0.0 }
+                            PropertyAction { target: outgoingCallPulse; property: "scale"; value: 1.0 }
+                            PropertyAction { target: outgoingCallPulse; property: "opacity"; value: 0.0 }
                         }
                     }
 
@@ -1891,7 +1891,7 @@ Item {
                         radius: width / 2
                         color: root.remoteAnswered
                                ? root.themeColor("call.video_surface_alt", "#263F52")
-                               : qsTr("#59636B")
+                               : "#59636B"
                         clip: true
 
                         Text {
@@ -1899,7 +1899,7 @@ Item {
                             text: root.participantInitial(root.roomName || "A")
                             color: root.remoteAnswered
                                    ? root.themeColor("call.video_text", "#D8E7F1")
-                                   : qsTr("#D0D3D5")
+                                   : "#D0D3D5"
                             font.family: root.themeFontFamily
                             font.pixelSize: units.gu(6 * root.themeTextScale)
                             font.bold: true
@@ -1926,7 +1926,7 @@ Item {
                                 width: callPeerAvatarClip.width
                                 height: callPeerAvatarClip.height
                                 radius: width / 2
-                                color: qsTr("white")
+                                color: "white"
                             }
                             visible: callPeerAvatarSource.status === Image.Ready
                         }
@@ -1936,7 +1936,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: width / 2
-                            color: qsTr("black")
+                            color: "black"
                             opacity: root.remoteAnswered ? 0.0 : 0.45
                             visible: callPeerAvatarSource.status === Image.Ready
                         }
@@ -1951,9 +1951,9 @@ Item {
                           ? (root.roomName || "Your call")
                           : root.participants.length +
                             (root.participants.length === 1
-                             ? qsTr(" participant")
-                             : qsTr(" participants"))
-                    color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                             ? " participant"
+                             : " participants")
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.pixelSize: units.gu(2.4 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
@@ -1965,7 +1965,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: root.statusText()
-                    color: root.callActive ? (root.themeManager ? root.themeManager.values["call.success_bright"] : qsTr("#8DE0AD")) : (root.themeManager ? root.themeManager.values["call.muted_text"] : qsTr("#A9BAC6"))
+                    color: root.callActive ? (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8DE0AD") : (root.themeManager ? root.themeManager.values["call.muted_text"] : "#A9BAC6")
                     font.pixelSize: units.gu(1.7 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.WordWrap
@@ -1977,7 +1977,7 @@ Item {
                     width: parent.width
                     visible: root.videoStarted
                     text: qsTr("Camera is publishing")
-                    color: (root.themeManager ? root.themeManager.values["call.success_bright"] : qsTr("#8DE0AD"))
+                    color: (root.themeManager ? root.themeManager.values["call.success_bright"] : "#8DE0AD")
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -1988,7 +1988,7 @@ Item {
                     width: parent.width
                     visible: root.actionError.length > 0
                     text: root.actionError
-                    color: (root.themeManager ? root.themeManager.values["call.danger"] : qsTr("#FFAAA5"))
+                    color: (root.themeManager ? root.themeManager.values["call.danger"] : "#FFAAA5")
                     font.pixelSize: units.gu(1.4 * root.themeTextScale)
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
@@ -2089,7 +2089,7 @@ Item {
                                     backend: root.backend
                                     roomId: root.roomId
                                     identity: modelData.identity || ""
-                                    source: qsTr("camera")
+                                    source: "camera"
                                     visible: true
                                 }
                             }
@@ -2212,7 +2212,7 @@ Item {
                                 }
 
                                 Text {
-                                    text: participantTile.participantSpeaking ? qsTr("Speaking") : qsTr("Connected")
+                                    text: participantTile.participantSpeaking ? "Speaking" : "Connected"
                                     color: participantTile.participantSpeaking
                                         ? root.themeColor("call.success_bright", "#8DE0AD")
                                         : root.themeColor("call.muted_text", "#A9BAC6")
@@ -2231,11 +2231,11 @@ Item {
                             width: units.gu(3.6)
                             height: width
                             radius: units.gu(0.7)
-                            color: qsTr("#B8172530")
+                            color: "#B8172530"
                             Text {
                                 anchors.centerIn: parent
                                 text: "↗"
-                                color: qsTr("white")
+                                color: "white"
                                 font.pixelSize: units.gu(1.9)
                             }
                             MouseArea {
@@ -2377,14 +2377,14 @@ Item {
                                     id: nameplateFlick
                                     NumberAnimation {
                                         target: participantNameplate
-                                        property: qsTr("x")
+                                        property: "x"
                                         to: nameplateDrag.flickTargetX
                                         duration: 380
                                         easing.type: Easing.OutCubic
                                     }
                                     NumberAnimation {
                                         target: participantNameplate
-                                        property: qsTr("y")
+                                        property: "y"
                                         to: nameplateDrag.flickTargetY
                                         duration: 380
                                         easing.type: Easing.OutCubic
@@ -2442,7 +2442,7 @@ Item {
                         width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: root.muted ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : qsTr("#8A5555")) : (root.themeManager ? root.themeManager.values["call.action_joined"] : qsTr("#294C43"))
+                        color: root.muted ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#8A5555") : (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43")
                         opacity: root.callActive ? 1 : 0.4
 
                         // Keep the halo and microphone glyph in one fixed-size
@@ -2469,11 +2469,11 @@ Item {
                                     height: width
                                     anchors.centerIn: parent
                                     radius: width / 2
-                                    color: qsTr("transparent")
+                                    color: "transparent"
                                     border.width: units.gu(0.24)
                                     border.color: root.themeManager
                                         ? root.themeManager.values["call.success_bright"]
-                                        : qsTr("#8DE0AD")
+                                        : "#8DE0AD"
                                     opacity: root.muted || !root.callActive
                                         ? 0
                                         : root.localSpeaking ? 1.0 : 0.32
@@ -2497,7 +2497,7 @@ Item {
                                     text: "🎙"
                                     color: root.themeManager
                                         ? root.themeManager.values["text.primary"]
-                                        : qsTr("white")
+                                        : "white"
                                     font.pixelSize: units.gu(2.5 * root.themeTextScale)
                                 }
 
@@ -2507,7 +2507,7 @@ Item {
                                     text: "╱"
                                     color: root.themeManager
                                         ? root.themeManager.values["call.danger_bright"]
-                                        : qsTr("#FF8585")
+                                        : "#FF8585"
                                     font.pixelSize: units.gu(3.2 * root.themeTextScale)
                                     font.bold: true
                                 }
@@ -2517,15 +2517,15 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.muted
-                                    ? qsTr("Muted")
-                                    : root.localSpeaking ? qsTr("Speaking") : qsTr("Mic")
+                                    ? "Muted"
+                                    : root.localSpeaking ? "Speaking" : "Mic"
                                 color: root.localSpeaking && !root.muted
                                     ? (root.themeManager
                                        ? root.themeManager.values["call.success_bright"]
-                                       : qsTr("#8DE0AD"))
+                                       : "#8DE0AD")
                                     : (root.themeManager
                                        ? root.themeManager.values["text.primary"]
-                                       : qsTr("white"))
+                                       : "white")
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -2544,7 +2544,7 @@ Item {
                         width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: root.videoStarted ? (root.themeManager ? root.themeManager.values["call.action_joined"] : qsTr("#294C43")) : (root.themeManager ? root.themeManager.values["call.surface_alt"] : qsTr("#263B4A"))
+                        color: root.videoStarted ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43") : (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
                         opacity: root.callActive ? 1 : 0.4
 
                         Column {
@@ -2556,7 +2556,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "📷"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -2565,10 +2565,10 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: !root.videoStarted
-                                      ? qsTr("Camera")
+                                      ? "Camera"
                                       : (root.nativeCameraRunning
-                                         ? qsTr("Camera on") : qsTr("Starting…"))
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                         ? "Camera on" : "Starting…")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -2586,7 +2586,7 @@ Item {
                             anchors.right: parent.right
                             anchors.top: parent.top
                             radius: units.gu(0.5)
-                            color: root.cameraResolutionMenuVisible ? (root.themeManager ? root.themeManager.values["call.control_active"] : qsTr("#52718A")) : (root.themeManager ? root.themeManager.values["call.control_idle"] : qsTr("#40596D"))
+                            color: root.cameraResolutionMenuVisible ? (root.themeManager ? root.themeManager.values["call.control_active"] : "#52718A") : (root.themeManager ? root.themeManager.values["call.control_idle"] : "#40596D")
                             z: 2
 
                             Text {
@@ -2594,7 +2594,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.centerIn: parent
                                 text: "⌃"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.8 * root.themeTextScale)
                             }
 
@@ -2611,7 +2611,7 @@ Item {
                         width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: root.screenShareStarted ? (root.themeManager ? root.themeManager.values["call.action_joined"] : qsTr("#294C43")) : (root.themeManager ? root.themeManager.values["call.surface_alt"] : qsTr("#263B4A"))
+                        color: root.screenShareStarted ? (root.themeManager ? root.themeManager.values["call.action_joined"] : "#294C43") : (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
                         opacity: root.callActive ? 1 : 0.4
 
                         Column {
@@ -2623,7 +2623,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.screenShareStarted ? "●" : "▣"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -2631,8 +2631,8 @@ Item {
 
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: root.screenShareStarted ? qsTr("Sharing") : qsTr("Share")
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                text: root.screenShareStarted ? "Sharing" : "Share"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -2675,7 +2675,7 @@ Item {
                         width: (parent.width - units.gu(4)) / 5
                         height: units.gu(7)
                         radius: units.gu(1)
-                        color: (root.themeManager ? root.themeManager.values["call.surface_alt"] : qsTr("#263B4A"))
+                        color: (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
                         opacity: root.nativeCameraRunning ? 1 : 0.35
 
                         Column {
@@ -2687,7 +2687,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: "⟳"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -2696,7 +2696,7 @@ Item {
                                 font.family: root.themeFontFamily
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: qsTr("Flip")
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -2715,8 +2715,8 @@ Item {
                         height: units.gu(7)
                         radius: units.gu(1)
                         color: (root.callActive || root.membershipJoined)
-                               ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : qsTr("#853F43"))
-                               : (root.themeManager ? root.themeManager.values["call.action_success"] : qsTr("#315D48"))
+                               ? (root.themeManager ? root.themeManager.values["call.danger_muted"] : "#853F43")
+                               : (root.themeManager ? root.themeManager.values["call.action_success"] : "#315D48")
                         opacity: root.pendingOperation.length > 0 ? 0.65 : 1
 
                         Column {
@@ -2731,7 +2731,7 @@ Item {
                                       ? "…"
                                       : (root.callActive || root.membershipJoined)
                                         ? "×" : "📞"
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(2.5 * root.themeTextScale)
                             }
 
@@ -2740,16 +2740,16 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 text: root.pendingOperation === "join" ||
                                       root.pendingOperation === "start"
-                                      ? qsTr("Joining…")
+                                      ? "Joining…"
                                       : (root.pendingOperation === "stop" ||
                                          root.pendingOperation === "leave" ||
                                          root.pendingOperation === "stopAfterExternalLeave" ||
                                          root.pendingOperation === "stopVideoForHangup" ||
                                          root.pendingOperation === "stopScreenShareForHangup")
-                                        ? qsTr("Leaving…")
+                                        ? "Leaving…"
                                         : (root.callActive || root.membershipJoined)
-                                          ? qsTr("Leave Call") : qsTr("Join Call")
-                                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                                          ? "Leave Call" : "Join Call"
+                                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                                 font.pixelSize: units.gu(1.2 * root.themeTextScale)
                             }
                         }
@@ -2772,17 +2772,17 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: root.muted
-                          ? qsTr("Your microphone is muted")
+                          ? "Your microphone is muted"
                           : root.screenShareStarted
                             ? (root.screenShareAudioRequested
-                               ? qsTr("Screen sharing with device audio connected")
-                               : qsTr("Screen sharing connected"))
+                               ? "Screen sharing with device audio connected"
+                               : "Screen sharing connected")
                             : root.videoStarted
-                              ? qsTr("Audio and camera connected")
+                              ? "Audio and camera connected"
                               : root.callActive
-                                ? qsTr("Audio connected")
-                                : qsTr("Not in a call")
-                    color: root.themeManager ? root.themeManager.values["text.secondary"] : qsTr("#91a4b5")
+                                ? "Audio connected"
+                                : "Not in a call"
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#91a4b5"
                     font.pixelSize: units.gu(1.3 * root.themeTextScale)
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -2853,12 +2853,12 @@ Item {
             anchors.fill: parent
             anchors.margins: units.gu(1)
             spacing: units.gu(0.7)
-            Text { width: parent.width; text: qsTr("Display mode"); color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
+            Text { width: parent.width; text: "Display mode"; color: root.themeColor("text.primary", "white"); font.family: root.themeFontFamily; font.bold: true; font.pixelSize: units.gu(1.7 * root.themeTextScale) }
             Repeater {
                 model: [
-                    { value: qsTr("grid"), label: qsTr("Grid view"), detail: qsTr("Show all participants") },
-                    { value: qsTr("activeSpeaker"), label: qsTr("Speaker view"), detail: qsTr("Prioritise the active speaker") },
-                    { value: qsTr("focus"), label: qsTr("Focus view"), detail: qsTr("Show one participant prominently") }
+                    { value: "grid", label: "Grid view", detail: "Show all participants" },
+                    { value: "activeSpeaker", label: "Speaker view", detail: "Prioritise the active speaker" },
+                    { value: "focus", label: "Focus view", detail: "Show one participant prominently" }
                 ]
                 delegate: Rectangle {
                     width: displayModeColumn.width
@@ -2917,7 +2917,7 @@ Item {
         height: Math.min(root.height * 0.7, units.gu(40))
         radius: units.gu(1)
         color: root.themeManager ? root.themeManager.values["call.surface_raised"] : "#172530"
-        border.color: (root.themeManager ? root.themeManager.values["call.border"] : qsTr("#60798C"))
+        border.color: (root.themeManager ? root.themeManager.values["call.border"] : "#60798C")
         border.width: 1
         // Centre the picker over the camera control rather than aligning
         // its left edge with the button. Keep it immediately above the button.
@@ -2938,7 +2938,7 @@ Item {
                 id: cameraResolutionHeading
                 width: parent.width
                 text: qsTr("Available camera resolutions")
-                color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                 font.bold: true
                 font.pixelSize: units.gu(1.7 * root.themeTextScale)
             }
@@ -2949,7 +2949,7 @@ Item {
                 width: parent.width
                 visible: root.cameraResolutions.length === 0
                 text: qsTr("No preview sizes reported by this camera.")
-                color: root.themeManager ? root.themeManager.values["call.video_text"] : qsTr("#D8E7F1")
+                color: root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1"
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.3 * root.themeTextScale)
             }
@@ -2975,7 +2975,7 @@ Item {
                     radius: units.gu(0.6)
                     color: root.cameraResolutionWidth === resolutionWidth &&
                            root.cameraResolutionHeight === resolutionHeight
-                           ? (root.themeManager ? root.themeManager.values["call.action_success"] : qsTr("#315D48")) : (root.themeManager ? root.themeManager.values["call.surface_alt"] : qsTr("#263B4A"))
+                           ? (root.themeManager ? root.themeManager.values["call.action_success"] : "#315D48") : (root.themeManager ? root.themeManager.values["call.surface_alt"] : "#263B4A")
 
                     Text {
 
@@ -2986,8 +2986,8 @@ Item {
                         text: modelData + "  ·  " +
                               (root.cameraResolutionWidth === resolutionWidth &&
                                root.cameraResolutionHeight === resolutionHeight
-                               ? qsTr("Selected ✓") : qsTr("Select"))
-                        color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                               ? "Selected ✓" : "Select")
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                         font.pixelSize: units.gu(1.35 * root.themeTextScale)
                     }
 
@@ -3005,9 +3005,9 @@ Item {
                 id: cameraResolutionFooter
                 width: parent.width
                 text: root.videoStarted
-                      ? qsTr("Selecting a size restarts outgoing video.")
-                      : qsTr("Sizes are specific to this camera.")
-                color: root.themeManager ? root.themeManager.values["text.secondary"] : qsTr("#b8c8d4")
+                      ? "Selecting a size restarts outgoing video."
+                      : "Sizes are specific to this camera."
+                color: root.themeManager ? root.themeManager.values["text.secondary"] : "#b8c8d4"
                 wrapMode: Text.WordWrap
                 font.pixelSize: units.gu(1.15 * root.themeTextScale)
             }
@@ -3127,7 +3127,7 @@ Item {
             width: Math.min(parent.width - units.gu(4), units.gu(42))
             height: choiceColumn.height + units.gu(4)
             radius: units.gu(1)
-            color: root.themeManager ? root.themeManager.values["header.background"] : qsTr("#1B2935")
+            color: root.themeManager ? root.themeManager.values["header.background"] : "#1B2935"
 
             Column {
                 id: choiceColumn
@@ -3144,7 +3144,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: qsTr("Share your screen")
-                    color: root.themeManager ? root.themeManager.values["text.primary"] : qsTr("white")
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
                     font.pixelSize: units.gu(2.3 * root.themeTextScale)
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
@@ -3155,7 +3155,7 @@ Item {
                     font.family: root.themeFontFamily
                     width: parent.width
                     text: qsTr("Would you also like to share audio playing on this device? Your microphone setting is unchanged.")
-                    color: root.themeManager ? root.themeManager.values["call.video_text"] : qsTr("#D8E7F1")
+                    color: root.themeManager ? root.themeManager.values["call.video_text"] : "#D8E7F1"
                     font.pixelSize: units.gu(1.5 * root.themeTextScale)
                     wrapMode: Text.Wrap
                     horizontalAlignment: Text.AlignHCenter
@@ -3170,7 +3170,7 @@ Item {
                 Button {
                     width: parent.width
                     text: qsTr("Share screen + device audio")
-                    color: (root.themeManager ? root.themeManager.values["call.action_success"] : qsTr("#287A55"))
+                    color: (root.themeManager ? root.themeManager.values["call.action_success"] : "#287A55")
                     onClicked: root.beginScreenShare(true)
                 }
 
