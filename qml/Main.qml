@@ -1473,7 +1473,7 @@ MainView {
                     spacing: units.gu(0.1)
                     Text {
                         width: parent.width
-                        text: "Call in progress"
+                        text: qsTr("Call in progress")
                         color: astroThemeManager.values["text.primary"] || "white"
                         font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
                         font.pixelSize: units.gu(1.35)
@@ -1500,7 +1500,7 @@ MainView {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "Return  ›"
+                    text: qsTr("Return  ›")
                     color: astroThemeManager.values["text.primary"] || "white"
                     font.family: astroThemeManager.values["text.font_family"] || "Ubuntu"
                     font.pixelSize: units.gu(1.25)
