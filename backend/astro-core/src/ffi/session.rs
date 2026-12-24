@@ -66,7 +66,7 @@ pub unsafe extern "C" fn astro_matrix_restore(
     }
 
     if client_out.is_null() {
-        set_error(error_out, "Client output pointer must not be null");
+        set_session_error(error_out, "Client output pointer must not be null");
         return -1;
     }
 
@@ -115,7 +115,7 @@ pub unsafe extern "C" fn astro_matrix_restore_poll(
         *error_out = ptr::null_mut();
     }
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_session_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -149,7 +149,7 @@ pub unsafe extern "C" fn astro_matrix_logout(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_session_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -165,7 +165,7 @@ pub unsafe extern "C" fn astro_matrix_logout(
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic during Matrix logout");
+            set_session_error(error_out, "Unexpected Rust panic during Matrix logout");
             -1
         }
     }
