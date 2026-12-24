@@ -1,5 +1,6 @@
 
 import QtQuick 2.7
+import QtQuick.Window 2.2
 import Qt.labs.settings 1.0
 import Lomiri.Components 1.3
 import QtMultimedia 5.0
@@ -12,8 +13,10 @@ MainView {
     objectName: "mainView"
     applicationName: "astro.madabu"
 
-    width: units.gu(45)
-    height: units.gu(75)
+    // Follow the actual display geometry instead of imposing a fixed
+    // 45x75gu window, which can leave unused screen space on devices.
+    width: Screen.width
+    height: Screen.height
 
     // =========================================================
     // Application properties
