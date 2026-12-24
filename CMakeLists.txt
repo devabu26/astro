@@ -264,6 +264,14 @@ if(ASTRO_QML_TS_FILES)
         DESTINATION "${ASTRO_QML_TRANSLATION_INSTALL_DIR}")
 endif()
 
+# Keep implicit QML translation contexts out of the codebase. This check
+# runs on every build, even when Qt Linguist's lupdate executable is absent.
+add_custom_target(check-qml-translation-contexts ALL
+    COMMAND "${CMAKE_COMMAND}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_qml_translation_contexts.cmake"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    COMMENT "Checking for implicit QML translation contexts")
+
 # Run this target after adding qsTr()/qsTranslate() in QML or tr() in C++.
 find_program(ASTRO_LUPDATE_EXECUTABLE NAMES lupdate lupdate-qt5)
 if(ASTRO_LUPDATE_EXECUTABLE)
@@ -287,6 +295,7 @@ if(ASTRO_LUPDATE_EXECUTABLE)
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
         COMMENT "Refreshing English Qt translation catalogue")
     add_custom_target(update-translations DEPENDS update-qml-translations)
+    add_dependencies(update-qml-translations check-qml-translation-contexts)
 endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
