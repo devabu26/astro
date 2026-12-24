@@ -526,9 +526,7 @@ void StorageWorker::fetchMessageImage(
     if (!image.loadFromData(encoded)) {
         emit messageImageFailed(
             requestKey,
-            QStringLiteral(
-                "Downloaded message image has an unsupported format"
-            )
+            tr("Downloaded message image has an unsupported format")
         );
         return;
     }
