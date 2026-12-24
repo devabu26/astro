@@ -375,6 +375,43 @@ impl MatrixClientManager {
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
         self.runtime.block_on(async {
+            // The room's m.direct account-data flag is not a reliable index of
+            // every existing one-to-one conversation. Before creating anything,
+            // inspect only joined rooms whose joined-member count is exactly
+            // two, then verify their actual membership. This also finds older
+            // or unmarked 1:1 rooms without downloading member lists for large
+            // group rooms.
+            let current_user_id = client.user_id().map(|user_id| user_id.to_owned());
+            for room in client.joined_rooms() {
+                let info = room.clone_info();
+                if info.room_type() == Some(&RoomType::Space)
+                    || info.joined_members_count() != 2
+                {
+                    continue;
+                }
+
+                let members = match room.members_no_sync(RoomMemberships::JOIN).await {
+                    Ok(members) => members,
+                    Err(_) => continue,
+                };
+                if members.len() != 2 {
+                    continue;
+                }
+
+                let other_members: Vec<_> = members
+                    .iter()
+                    .filter(|member| {
+                        Some(member.user_id()) != current_user_id.as_deref()
+                    })
+                    .collect();
+
+                if other_members.len() == 1
+                    && other_members[0].user_id() == parsed_user_id.as_ref()
+                {
+                    return Ok(room.room_id().to_string());
+                }
+            }
+
             let mut request = CreateRoomRequest::new();
             request.invite = vec![parsed_user_id];
             request.is_direct = true;
