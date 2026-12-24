@@ -13,7 +13,7 @@ pub unsafe extern "C" fn astro_matrix_rename_device(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_device_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -27,12 +27,11 @@ pub unsafe extern "C" fn astro_matrix_rename_device(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_device_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(
-                error_out,
+            set_device_error(error_out,
                 "Unexpected Rust panic while renaming Matrix device",
             );
             -1
@@ -53,7 +52,7 @@ pub unsafe extern "C" fn astro_matrix_revoke_device(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_device_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -67,12 +66,11 @@ pub unsafe extern "C" fn astro_matrix_revoke_device(
     match result {
         Ok(Ok(())) => 1,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_device_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(
-                error_out,
+            set_device_error(error_out,
                 "Unexpected Rust panic while signing out Matrix device",
             );
             -1
@@ -91,7 +89,7 @@ pub unsafe extern "C" fn astro_matrix_get_devices_json(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_device_error(error_out, "Matrix client handle must not be null");
         return ptr::null_mut();
     }
 
@@ -104,17 +102,16 @@ pub unsafe extern "C" fn astro_matrix_get_devices_json(
         Ok(Ok(json)) => match CString::new(json) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_error(error_out, "Device data contained an invalid null character");
+                set_device_error(error_out, "Device data contained an invalid null character");
                 ptr::null_mut()
             }
         },
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_device_error(error_out, &message);
             ptr::null_mut()
         }
         Err(_) => {
-            set_error(
-                error_out,
+            set_device_error(error_out,
                 "Unexpected Rust panic while retrieving Matrix devices",
             );
             ptr::null_mut()
@@ -139,12 +136,12 @@ pub unsafe extern "C" fn astro_matrix_device_management_url(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_device_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
     if url_out.is_null() {
-        set_error(error_out, "URL output pointer must not be null");
+        set_device_error(error_out, "URL output pointer must not be null");
         return -1;
     }
 
@@ -164,19 +161,18 @@ pub unsafe extern "C" fn astro_matrix_device_management_url(
                     1
                 }
                 Err(_) => {
-                    set_error(error_out, "Account-management URL contains invalid data");
+                    set_device_error(error_out, "Account-management URL contains invalid data");
                     -1
                 }
             }
         }
         Ok(Ok(None)) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_device_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(
-                error_out,
+            set_device_error(error_out,
                 "Unexpected Rust panic while discovering device management support",
             );
             -1
