@@ -14,7 +14,7 @@ pub unsafe extern "C" fn astro_matrix_register_push_token(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_push_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -35,11 +35,11 @@ pub unsafe extern "C" fn astro_matrix_register_push_token(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_push_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic during push registration");
+            set_push_error(error_out, "Unexpected Rust panic during push registration");
             -1
         }
     }
@@ -57,7 +57,7 @@ pub unsafe extern "C" fn astro_matrix_unregister_push_token(
     }
 
     if handle.is_null() {
-        set_error(error_out, "Matrix client handle must not be null");
+        set_push_error(error_out, "Matrix client handle must not be null");
         return -1;
     }
 
@@ -75,11 +75,11 @@ pub unsafe extern "C" fn astro_matrix_unregister_push_token(
     match result {
         Ok(Ok(())) => 0,
         Ok(Err(message)) => {
-            set_matrix_error(error_out, &message);
+            set_push_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_error(error_out, "Unexpected Rust panic during push unregistration");
+            set_push_error(error_out, "Unexpected Rust panic during push unregistration");
             -1
         }
     }
