@@ -61,59 +61,71 @@ Column {
     }
 
     function requestNext() {
-        if (!loading || pendingRoomId.length > 0)
+        if (!loading)
             return
         var candidates = roomCandidates || []
-        if (nextCandidateIndex >= candidates.length) {
+        var roomIds = []
+        for (var i = 0; i < candidates.length; ++i) {
+            if (candidates[i].roomId)
+                roomIds.push(candidates[i].roomId)
+        }
+        if (roomIds.length === 0) {
             loading = false
             loaded = true
             return
         }
-        var candidate = candidates[nextCandidateIndex]
-        pendingRoomId = candidate.roomId
-        backend.requestRoomMembers(candidate.roomId, userId)
+        pendingRoomId = "__batch__"
+        backend.requestSharedRoomMemberships(roomIds, userId)
     }
 
-    function receive(roomId, json, error) {
-        if (!loading || !roomId || roomId !== pendingRoomId)
+    function receiveBatch(json, error) {
+        if (!loading)
             return
         var candidates = roomCandidates || []
-        var candidate = null
-        for (var i = 0; i < candidates.length; ++i) {
-            if (candidates[i].roomId === roomId) {
-                candidate = candidates[i]
-                break
-            }
-        }
-        if (!candidate || seenRooms[roomId] !== undefined)
+        if (error && error.length) {
+            console.warn("ASTRO_PROFILE: Shared room membership check failed", error)
+            completed = candidates.length
+            loading = false
+            loaded = true
+            pendingRoomId = ""
             return
-        var shared = false
-        if (!error || !error.length) {
-            try {
-                var result = JSON.parse(json)
-                if (result.user_id === userId)
-                    shared = result.is_member === true
-            } catch (e) {
-                console.warn("ASTRO_PROFILE: Could not parse room members", roomId)
+        }
+
+        var results = []
+        try {
+            results = JSON.parse(json || "[]")
+        } catch (e) {
+            console.warn("ASTRO_PROFILE: Could not parse shared room results")
+        }
+
+        var rooms = []
+        var seen = ({})
+        for (var i = 0; i < results.length; ++i) {
+            var result = results[i]
+            if (!result || !result.room_id)
+                continue
+            seen[result.room_id] = true
+            if (result.error || result.is_member !== true)
+                continue
+            for (var j = 0; j < candidates.length; ++j) {
+                if (candidates[j].roomId === result.room_id) {
+                    rooms.push({
+                        roomId: result.room_id,
+                        name: candidates[j].name || result.room_id
+                    })
+                    break
+                }
             }
         }
-        var seen = ({})
-        for (var key in seenRooms)
-            seen[key] = seenRooms[key]
-        seen[roomId] = true
+        rooms.sort(function(a, b) {
+            return String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase())
+        })
         seenRooms = seen
-        if (shared) {
-            var rooms = sharedRooms.slice(0)
-            rooms.push({ roomId: roomId, name: candidate.name || roomId })
-            rooms.sort(function(a, b) {
-                return String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase())
-            })
-            sharedRooms = rooms
-        }
-        completed += 1
-        nextCandidateIndex += 1
+        sharedRooms = rooms
+        completed = candidates.length
+        loading = false
+        loaded = true
         pendingRoomId = ""
-        requestNext()
     }
 
     onUserIdChanged: reset()
@@ -123,8 +135,8 @@ Column {
 
     Connections {
         target: root.backend
-        function onMatrixRoomMembersRetrieved(roomId, json, error) {
-            root.receive(roomId, json, error)
+        function onMatrixSharedRoomsRetrieved(json, error) {
+            root.receiveBatch(json, error)
         }
     }
 
