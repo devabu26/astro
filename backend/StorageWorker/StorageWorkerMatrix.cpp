@@ -487,6 +487,62 @@ void StorageWorker::fetchRoomMembers(const QString &roomId, const QString &userI
     emit matrixRoomMembersUpdated(roomId, synchronizedResult, QString());
 }
 
+
+void StorageWorker::fetchSharedRoomMemberships(
+    const QStringList &roomIds,
+    const QString &userId
+)
+{
+    if (!m_matrixClient) {
+        emit sharedRoomMembershipsUpdated(QString(),
+            tr("No active Matrix session"));
+        return;
+    }
+    if (roomIds.isEmpty() || userId.trimmed().isEmpty()) {
+        emit sharedRoomMembershipsUpdated(QString(),
+            tr("Shared room candidates or user ID are empty"));
+        return;
+    }
+
+    QJsonArray roomArray;
+    for (const QString &roomId : roomIds) {
+        const QString id = roomId.trimmed();
+        if (!id.isEmpty())
+            roomArray.append(id);
+    }
+    if (roomArray.isEmpty()) {
+        emit sharedRoomMembershipsUpdated(QString(),
+            tr("No valid shared room candidates"));
+        return;
+    }
+
+    const QByteArray roomIdsJson =
+        QJsonDocument(roomArray).toJson(QJsonDocument::Compact);
+    const QByteArray userIdBytes = userId.trimmed().toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_shared_room_memberships_json(
+        m_matrixClient,
+        roomIdsJson.constData(),
+        userIdBytes.constData(),
+        &error
+    );
+    if (!json) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not retrieve shared room memberships");
+        if (error)
+            astro_string_free(error);
+        emit sharedRoomMembershipsUpdated(QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error)
+        astro_string_free(error);
+    emit sharedRoomMembershipsUpdated(result, QString());
+}
+
 void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
 {
     if (!m_matrixClient) {
