@@ -4,7 +4,7 @@
 //! per-participant frame cryptor key provider.
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,10 +33,18 @@ const RTC_KEY_ACTIVATION_DELAY: Duration = Duration::from_secs(5);
 // Compatibility mode is app-wide and can be changed while a call is active.
 // The secure owner-cross-signing policy remains the default.
 static ALLOW_UNVERIFIED_RTC_DEVICES: AtomicBool = AtomicBool::new(false);
+static RTC_TRUST_POLICY_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn set_allow_unverified_devices(enabled: bool) {
-    ALLOW_UNVERIFIED_RTC_DEVICES.store(enabled, Ordering::Relaxed);
+    let previous = ALLOW_UNVERIFIED_RTC_DEVICES.swap(enabled, Ordering::AcqRel);
+    if previous != enabled {
+        RTC_TRUST_POLICY_GENERATION.fetch_add(1, Ordering::AcqRel);
+    }
     eprintln!("ASTRO RTC E2EE trust policy: allow_unverified_devices={}", enabled);
+}
+
+fn rtc_trust_policy_generation() -> u64 {
+    RTC_TRUST_POLICY_GENERATION.load(Ordering::Acquire)
 }
 const RTC_PENDING_KEY_LIMIT: usize = 128;
 
@@ -121,6 +129,7 @@ impl RtcE2eeSession {
             let mut legacy_poll = tokio::time::interval(Duration::from_secs(5));
             legacy_poll.tick().await;
             let mut pending = VecDeque::<PendingMediaKey>::new();
+            let mut trust_policy_generation = rtc_trust_policy_generation();
 
             let mut initial_key_distributed = publish_local_key(
                 &task_client,
@@ -205,12 +214,22 @@ impl RtcE2eeSession {
                         let current_members = members.iter()
                             .map(|member| member.member_id.clone())
                             .collect::<HashSet<_>>();
-                        if !legacy_key_distributed || current_members != previous_legacy_members {
-                            if legacy_key_distributed || current_members != previous_legacy_members {
+                        let membership_changed = current_members != previous_legacy_members;
+                        let current_trust_policy_generation = rtc_trust_policy_generation();
+                        let trust_policy_changed =
+                            current_trust_policy_generation != trust_policy_generation;
+                        if !initial_key_distributed || !legacy_key_distributed
+                            || membership_changed || trust_policy_changed
+                        {
+                            // A trust-policy change must rotate the sender key:
+                            // this both enables newly trusted recipients and
+                            // prevents previously allowed devices receiving future media.
+                            if (initial_key_distributed || legacy_key_distributed)
+                                && (membership_changed || trust_policy_changed)
+                            {
                                 rotate_local_key(&task_local_key);
                             }
-                            // Rotate once for the shared membership set and
-                            // distribute the same key to both protocol paths.
+                            // Distribute the same active key through both protocol paths.
                             initial_key_distributed = publish_local_key(
                                 &task_client,
                                 &task_room,
@@ -225,6 +244,7 @@ impl RtcE2eeSession {
                                 &members,
                             ).await;
                             previous_legacy_members = current_members;
+                            trust_policy_generation = current_trust_policy_generation;
                         }
 
                         let mut still_pending = VecDeque::new();
@@ -397,6 +417,7 @@ impl RtcE2eeSession {
             let mut pending = VecDeque::<PendingMediaKey>::new();
             let mut previous_members = HashSet::<String>::new();
             let mut initial_key_distributed = false;
+            let mut trust_policy_generation = rtc_trust_policy_generation();
 
             // Poll immediately after subscription so the local legacy state
             // membership and other participants are visible before key send.
@@ -450,8 +471,12 @@ impl RtcE2eeSession {
                         let current_members = members.iter()
                             .map(|member| member.member_id.clone())
                             .collect::<HashSet<_>>();
-                        if !initial_key_distributed || current_members != previous_members {
-                            if initial_key_distributed {
+                        let membership_changed = current_members != previous_members;
+                        let current_trust_policy_generation = rtc_trust_policy_generation();
+                        let trust_policy_changed =
+                            current_trust_policy_generation != trust_policy_generation;
+                        if !initial_key_distributed || membership_changed || trust_policy_changed {
+                            if initial_key_distributed && (membership_changed || trust_policy_changed) {
                                 rotate_local_key(&task_local_key);
                             }
                             initial_key_distributed = publish_local_key_legacy(
@@ -462,6 +487,7 @@ impl RtcE2eeSession {
                                 &members,
                             ).await;
                             previous_members = current_members;
+                            trust_policy_generation = current_trust_policy_generation;
                         }
 
                         let mut still_pending = VecDeque::new();
@@ -1007,10 +1033,10 @@ async fn try_store_received_key(
 
         if !device_is_cross_signed(client, &candidate.sender, &candidate.sender_device).await {
             eprintln!(
-                "ASTRO RTC E2EE: rejected incoming MSC4195 key; sender device is not owner-cross-signed; sender={}, device={}, member_id={}",
+                "ASTRO RTC E2EE: deferring incoming MSC4195 key until sender device is owner-cross-signed or call compatibility is enabled; sender={}, device={}, member_id={}",
                 candidate.sender, candidate.sender_device, candidate.member_id
             );
-            return true;
+            return false;
         }
 
         let livekit_identity = match modern_livekit_identity(
@@ -1301,10 +1327,10 @@ async fn try_store_received_key_legacy(
 
     if !device_is_cross_signed(client, &candidate.sender, &candidate.sender_device).await {
         eprintln!(
-            "ASTRO RTC E2EE legacy: rejected incoming key; sender device is not owner-cross-signed; sender={}, device={}, member_id={}",
+            "ASTRO RTC E2EE legacy: deferring incoming key until sender device is owner-cross-signed or call compatibility is enabled; sender={}, device={}, member_id={}",
             candidate.sender, candidate.sender_device, candidate.member_id
         );
-        return true;
+        return false;
     }
 
     let livekit_identity = format!("{}:{}", matching_member.user_id, matching_member.device_id);
