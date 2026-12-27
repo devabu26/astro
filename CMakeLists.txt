@@ -7,8 +7,9 @@ project(astro VERSION 1.5.1 LANGUAGES C CXX)
 # Clickable may expose ARCH_RUST to both device and desktop commands.
 # Only select the Ubuntu Touch build when CMake is actually targeting ARM64;
 # native x86_64 desktop builds must use the host ONNX Runtime archive.
-if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL ""
-   AND (CMAKE_CROSSCOMPILING OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$"))
+if(CMAKE_C_COMPILER MATCHES "aarch64"
+   OR (DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL ""
+       AND (CMAKE_CROSSCOMPILING OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")))
     set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
@@ -509,7 +510,9 @@ if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
 endif()
 # Build the Astro Rust core as a static library. Clickable supplies the
 # cross-compilation target; native desktop builds use the host architecture.
-if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+if(CMAKE_C_COMPILER MATCHES "aarch64")
+    set(RUST_TARGET "aarch64-unknown-linux-gnu")
+elseif(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
     set(RUST_TARGET "$ENV{ARCH_RUST}")
 else()
     set(RUST_TARGET "${CMAKE_SYSTEM_PROCESSOR}-unknown-linux-gnu")
@@ -526,11 +529,26 @@ if(NOT CARGO_EXECUTABLE)
 endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(ASTRO_ARM64_CLANG_WRAPPER
+        "${CMAKE_CURRENT_BINARY_DIR}/astro-clang++-arm64")
+
+    file(WRITE "${ASTRO_ARM64_CLANG_WRAPPER}"
+        "#!/bin/sh\n"
+        "exec /usr/bin/clang++-23 --target=aarch64-linux-gnu --gcc-toolchain=/usr -fuse-ld=lld \"$@\"\n"
+    )
+    execute_process(
+        COMMAND chmod +x "${ASTRO_ARM64_CLANG_WRAPPER}"
+        RESULT_VARIABLE ASTRO_WRAPPER_CHMOD_RESULT
+    )
+    if(NOT ASTRO_WRAPPER_CHMOD_RESULT EQUAL 0)
+        message(FATAL_ERROR "Could not make the ARM64 Clang wrapper executable")
+    endif()
+
     set(RUST_BUILD_ENV
         "HOST_CC=x86_64-linux-gnu-gcc"
         "CXX=/usr/bin/clang++-23"
         "CXX_x86_64_unknown_linux_gnu=/usr/bin/clang++-23"
-        "CXX_aarch64_unknown_linux_gnu=/usr/local/bin/astro-clang++-arm64"
+        "CXX_aarch64_unknown_linux_gnu=${ASTRO_ARM64_CLANG_WRAPPER}"
     )
 else()
     # webrtc-sys bundles Chromium's WebRTC build and requires Clang 21+
