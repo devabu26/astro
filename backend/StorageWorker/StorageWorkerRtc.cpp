@@ -1295,9 +1295,30 @@ if (m_rtcEchoCancellationEnabled && !m_rtcAudioRoomId.isEmpty() && bytesPer10Ms 
                     const QString message = referenceError ? rustErrorToQString(referenceError)
                         : tr("WebRTC rejected speaker-reference audio");
                     if (referenceError) astro_string_free(referenceError);
-                    qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:" << message;
+                    qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:"
+                               << message
+                               << "room:" << m_rtcAudioRoomId
+                               << "sampleRate:" << outputRate
+                               << "channels:" << outputChannels
+                               << "delayMs:" << referenceDelayMs;
                     m_rtcRemoteAudioReferencePending.clear();
                     break;
+                }
+
+                ++m_rtcEchoReferenceFramesSubmitted;
+                if (!m_rtcEchoReferenceDiagnosticsTimer.isValid())
+                    m_rtcEchoReferenceDiagnosticsTimer.start();
+                if (m_rtcEchoReferenceDiagnosticsTimer.elapsed() >= 5000) {
+                    qInfo() << "ASTRO RTC AEC: speaker-reference health"
+                            << "room:" << m_rtcAudioRoomId
+                            << "framesSubmitted:" << m_rtcEchoReferenceFramesSubmitted
+                            << "lastDelayMs:" << referenceDelayMs
+                            << "queuedMs:" << (bytesPerSecond > 0
+                                ? (queuedBytes * 1000 / bytesPerSecond) : 0)
+                            << "outputState:" << m_rtcRemoteAudioOutput->state()
+                            << "outputError:" << m_rtcRemoteAudioOutput->error();
+                    m_rtcEchoReferenceFramesSubmitted = 0;
+                    m_rtcEchoReferenceDiagnosticsTimer.restart();
                 }
                 ++frameIndex;
             }
