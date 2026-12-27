@@ -30,31 +30,21 @@ fn encode_error_payload(code: &str, detail: Option<&str>) -> String {
     .to_string()
 }
 
-unsafe fn set_error_with_code(
-    error_out: *mut *mut c_char,
-    code: &str,
-    detail: Option<&str>,
-) {
+unsafe fn set_error_with_code(error_out: *mut *mut c_char, code: &str, detail: Option<&str>) {
     if error_out.is_null() {
         return;
     }
 
     let encoded = encode_error_payload(code, detail);
-    let error = CString::new(encoded)
-        .expect("JSON error envelopes cannot contain literal NUL bytes");
+    let error =
+        CString::new(encoded).expect("JSON error envelopes cannot contain literal NUL bytes");
 
     *error_out = error.into_raw();
 }
 
 /// Classify common Matrix domain errors at the FFI boundary.
-unsafe fn set_operation_error(
-    error_out: *mut *mut c_char,
-    code: &str,
-    message: &str,
-) {
-    if message == "No active Matrix session"
-        || message.starts_with("Matrix room not found: ")
-    {
+unsafe fn set_operation_error(error_out: *mut *mut c_char, code: &str, message: &str) {
+    if message == "No active Matrix session" || message.starts_with("Matrix room not found: ") {
         set_matrix_error(error_out, message);
     } else {
         set_error_with_code(error_out, code, Some(message));
@@ -133,7 +123,11 @@ unsafe fn set_session_restore_error(error_out: *mut *mut c_char, message: &str) 
     } else if message == "The Matrix store associated with this session is missing" {
         set_error_with_code(error_out, "session.store_missing", None);
     } else if message == "Incorrect passphrase or damaged session file" {
-        set_error_with_code(error_out, "session.invalid_passphrase_or_damaged_file", None);
+        set_error_with_code(
+            error_out,
+            "session.invalid_passphrase_or_damaged_file",
+            None,
+        );
     } else if message == "Could not decrypt Matrix session" {
         set_error_with_code(error_out, "session.decrypt_failed", None);
     } else if let Some(detail) = message.strip_prefix("Could not restore Matrix session: ") {
@@ -145,11 +139,7 @@ unsafe fn set_session_restore_error(error_out: *mut *mut c_char, message: &str) 
     }
 }
 
-unsafe fn set_key_transfer_error(
-    error_out: *mut *mut c_char,
-    message: &str,
-    importing: bool,
-) {
+unsafe fn set_key_transfer_error(error_out: *mut *mut c_char, message: &str, importing: bool) {
     let (validation, code, fallback_code) = if importing {
         (
             "Import file path and password are required",
@@ -174,34 +164,33 @@ unsafe fn set_key_transfer_error(
     }
 }
 
-mod storage;
-mod room_cache;
-mod session;
-mod push;
-mod messaging;
-mod rtc;
-mod verification;
-mod devices;
 mod account;
-mod rooms;
-mod media;
-mod utility;
+mod devices;
 mod key_export;
+mod media;
+mod messaging;
+mod push;
+mod room_cache;
+mod rooms;
+mod rtc;
+mod session;
+mod storage;
+mod utility;
+mod verification;
 
-pub use storage::*;
-pub use room_cache::*;
-pub use session::*;
-pub use push::*;
-pub use messaging::*;
-pub use rtc::*;
-pub use verification::*;
-pub use devices::*;
 pub use account::*;
-pub use rooms::*;
-pub use media::*;
-pub use utility::*;
+pub use devices::*;
 pub use key_export::*;
-
+pub use media::*;
+pub use messaging::*;
+pub use push::*;
+pub use room_cache::*;
+pub use rooms::*;
+pub use rtc::*;
+pub use session::*;
+pub use storage::*;
+pub use utility::*;
+pub use verification::*;
 
 #[cfg(test)]
 mod ffi_error_tests {

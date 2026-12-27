@@ -80,7 +80,6 @@ impl MatrixClientManager {
         })
     }
 
-
     /// Discover whether the homeserver advertises OAuth account management
     /// with support for deleting a specific device.
     ///
@@ -89,18 +88,14 @@ impl MatrixClientManager {
     /// - Ok(None): use the legacy Matrix UIAA deletion flow.
     /// - Err(message): discovery failed; do not guess a fallback route.
 
-    pub fn device_management_url(
-        &self,
-        device_id: &str,
-    ) -> Result<Option<String>, String> {
+    pub fn device_management_url(&self, device_id: &str) -> Result<Option<String>, String> {
         use matrix_sdk::ruma::api::client::discovery::get_authorization_server_metadata::v1::{
-            AccountManagementAction,
-            AccountManagementActionData,
-            DeviceDeleteData,
-            Request,
+            AccountManagementAction, AccountManagementActionData, DeviceDeleteData, Request,
         };
 
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
         if device_id.trim().is_empty() {
@@ -118,7 +113,8 @@ impl MatrixClientManager {
                 Ok(response) => response,
                 Err(error) => {
                     // An unsupported endpoint means this is a legacy server.
-                    if error.as_client_api_error()
+                    if error
+                        .as_client_api_error()
                         .is_some_and(|api_error| api_error.is_endpoint_not_implemented())
                     {
                         return Ok(None);
@@ -130,24 +126,23 @@ impl MatrixClientManager {
                 }
             };
 
-            let metadata = response.metadata.deserialize()
-                .map_err(|error| format!(
-                    "Could not read homeserver authorization metadata: {error}"
-                ))?;
+            let metadata = response.metadata.deserialize().map_err(|error| {
+                format!("Could not read homeserver authorization metadata: {error}")
+            })?;
 
             // Only use the web-management route when device deletion is
             // explicitly advertised (stable or its recognised unstable alias).
-            if !metadata.is_account_management_action_supported(
-                &AccountManagementAction::DeviceDelete
-            ) {
+            if !metadata
+                .is_account_management_action_supported(&AccountManagementAction::DeviceDelete)
+            {
                 return Ok(None);
             }
 
-            let action = AccountManagementActionData::DeviceDelete(
-                DeviceDeleteData::new(&device_id)
-            );
+            let action =
+                AccountManagementActionData::DeviceDelete(DeviceDeleteData::new(&device_id));
 
-            let url = metadata.account_management_url_with_action(action)
+            let url = metadata
+                .account_management_url_with_action(action)
                 .ok_or_else(|| {
                     "Homeserver advertises device deletion but has no account-management URL."
                         .to_string()
@@ -156,7 +151,6 @@ impl MatrixClientManager {
             Ok(Some(url.to_string()))
         })
     }
-
 
     /// Sign out another registered Matrix device using UIAA password authentication.
 
@@ -240,5 +234,4 @@ impl MatrixClientManager {
             }
         })
     }
-
 }

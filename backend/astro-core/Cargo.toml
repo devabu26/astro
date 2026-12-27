@@ -8,20 +8,20 @@ name = "astro_core"
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
-matrix-sdk = { git = "https://github.com/matrix-org/matrix-rust-sdk", rev = "56bc59112822e7eb25943a95e02502855cdeef2d", features = ["unstable-msc4354", "experimental-send-custom-to-device"] }
-matrix-sdk-base = { git = "https://github.com/matrix-org/matrix-rust-sdk", rev = "56bc59112822e7eb25943a95e02502855cdeef2d", default-features = false, features = ["e2e-encryption"] }
+matrix-sdk = { git = "https://github.com/matrix-org/matrix-rust-sdk", tag = "matrix-sdk-0.21.0", features = ["unstable-msc4354", "experimental-send-custom-to-device"] }
+matrix-sdk-base = { git = "https://github.com/matrix-org/matrix-rust-sdk", tag = "matrix-sdk-0.21.0", default-features = false, features = ["e2e-encryption"] }
 sha2 = "=0.10.9"
 mime = "=0.3.18"
 eyeball = "=0.8.8"
-matrix-sdk-ui = { git = "https://github.com/matrix-org/matrix-rust-sdk", rev = "56bc59112822e7eb25943a95e02502855cdeef2d" }
-matrix-sdk-sqlite = { git = "https://github.com/matrix-org/matrix-rust-sdk", rev = "56bc59112822e7eb25943a95e02502855cdeef2d", features = ["bundled"] }
-matrix-sdk-store-encryption = { git = "https://github.com/matrix-org/matrix-rust-sdk", rev = "56bc59112822e7eb25943a95e02502855cdeef2d" }
+matrix-sdk-ui = { git = "https://github.com/matrix-org/matrix-rust-sdk", tag = "matrix-sdk-0.21.0" }
+matrix-sdk-sqlite = { git = "https://github.com/matrix-org/matrix-rust-sdk", tag = "matrix-sdk-0.21.0", features = ["bundled"] }
+matrix-sdk-store-encryption = { git = "https://github.com/matrix-org/matrix-rust-sdk", tag = "matrix-sdk-0.21.0" }
 livekit = { version = "=0.9.7", features = ["rustls-tls-native-roots"] }
 # Keep the signaling API compatible with livekit 0.9.7.
 livekit-signaling = "=0.1.7"
 rustls = { version = "=0.23.46", default-features = false, features = ["std", "aws_lc_rs"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync", "macros", "time"] }
-serde_json = "1"
+serde_json = "=1.0.157"
 url = "=2.5.9"
 futures-util = "0.3"
 getrandom = "=0.2.17"

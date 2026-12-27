@@ -1,6 +1,5 @@
 use super::*;
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_login(
     path: *const c_char,
@@ -34,7 +33,14 @@ pub unsafe extern "C" fn astro_matrix_login(
             return Err("Login fields must not be empty".to_string());
         }
 
-        MatrixClientManager::login(Path::new(path), passphrase, homeserver, username, password, only_send_to_verified_users)
+        MatrixClientManager::login(
+            Path::new(path),
+            passphrase,
+            homeserver,
+            username,
+            password,
+            only_send_to_verified_users,
+        )
     }));
 
     match result {
@@ -44,12 +50,15 @@ pub unsafe extern "C" fn astro_matrix_login(
             ptr::null_mut()
         }
         Err(_) => {
-            set_error_with_code(error_out, "auth.login_failed", Some("Unexpected Rust panic during Matrix login"));
+            set_error_with_code(
+                error_out,
+                "auth.login_failed",
+                Some("Unexpected Rust panic during Matrix login"),
+            );
             ptr::null_mut()
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_restore(
@@ -105,7 +114,6 @@ pub unsafe extern "C" fn astro_matrix_restore(
     }
 }
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_restore_poll(
     handle: *mut MatrixClientManager,
@@ -132,12 +140,15 @@ pub unsafe extern "C" fn astro_matrix_restore_poll(
             -1
         }
         Err(_) => {
-            set_error_with_code(error_out, "session.restore_failed", Some("Unexpected Rust panic while polling Matrix session restore"));
+            set_error_with_code(
+                error_out,
+                "session.restore_failed",
+                Some("Unexpected Rust panic while polling Matrix session restore"),
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_logout(
@@ -170,7 +181,6 @@ pub unsafe extern "C" fn astro_matrix_logout(
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_close(handle: *mut MatrixClientManager) {

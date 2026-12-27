@@ -1,6 +1,5 @@
 use super::*;
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_get_account_profile_json(
     handle: *mut MatrixClientManager,
@@ -24,7 +23,10 @@ pub unsafe extern "C" fn astro_matrix_get_account_profile_json(
         Ok(Ok(json)) => match CString::new(json) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_account_error(error_out, "Account profile contained an invalid null character");
+                set_account_error(
+                    error_out,
+                    "Account profile contained an invalid null character",
+                );
                 ptr::null_mut()
             }
         },
@@ -33,12 +35,14 @@ pub unsafe extern "C" fn astro_matrix_get_account_profile_json(
             ptr::null_mut()
         }
         Err(_) => {
-            set_account_error(error_out, "Unexpected Rust panic while retrieving Matrix account profile");
+            set_account_error(
+                error_out,
+                "Unexpected Rust panic while retrieving Matrix account profile",
+            );
             ptr::null_mut()
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_set_account_display_name(
@@ -67,12 +71,14 @@ pub unsafe extern "C" fn astro_matrix_set_account_display_name(
             -1
         }
         Err(_) => {
-            set_account_error(error_out, "Unexpected Rust panic while updating Matrix display name");
+            set_account_error(
+                error_out,
+                "Unexpected Rust panic while updating Matrix display name",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_upload_account_avatar(
@@ -103,12 +109,14 @@ pub unsafe extern "C" fn astro_matrix_upload_account_avatar(
             -1
         }
         Err(_) => {
-            set_account_error(error_out, "Unexpected Rust panic while uploading Matrix profile picture");
+            set_account_error(
+                error_out,
+                "Unexpected Rust panic while uploading Matrix profile picture",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_remove_account_avatar(
@@ -135,7 +143,10 @@ pub unsafe extern "C" fn astro_matrix_remove_account_avatar(
             -1
         }
         Err(_) => {
-            set_account_error(error_out, "Unexpected Rust panic while removing Matrix profile picture");
+            set_account_error(
+                error_out,
+                "Unexpected Rust panic while removing Matrix profile picture",
+            );
             -1
         }
     }

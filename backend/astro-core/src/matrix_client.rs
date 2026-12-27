@@ -1,31 +1,51 @@
 use eyeball::SharedObservable;
 use eyeball_im::VectorDiff;
 use futures_util::{FutureExt, Stream, StreamExt};
+use livekit::e2ee::{
+    key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions},
+    E2eeOptions, EncryptionType,
+};
+use livekit::options::TrackPublishOptions;
+use livekit::prelude::ParticipantIdentity;
+use livekit::prelude::{
+    LocalAudioTrack, LocalTrack, LocalVideoTrack, PlatformAudio, RemoteTrack, Room as LiveKitRoom,
+    RoomEvent, RoomOptions, TrackSource,
+};
+use livekit::webrtc::audio_frame::AudioFrame;
+use livekit::webrtc::audio_source::native::NativeAudioSource;
+use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
+use livekit::webrtc::audio_stream::native::NativeAudioStream;
+use livekit::webrtc::native::apm::AudioProcessingModule;
+use livekit::webrtc::video_frame::native::VideoFrameBufferExt;
+use livekit::webrtc::video_frame::{I420Buffer, VideoFrame, VideoRotation};
+use livekit::webrtc::video_frame::{VideoBuffer, VideoBufferType};
+use livekit::webrtc::video_source::native::NativeVideoSource;
+use livekit::webrtc::video_source::{RtcVideoSource, VideoResolution};
+use livekit::webrtc::video_stream::native::NativeVideoStream;
 use matrix_sdk::encryption::verification::{
     SasState, SasVerification, Verification, VerificationRequest, VerificationRequestState,
 };
+use matrix_sdk::room::edit::EditedContent;
 use matrix_sdk::ruma::api::client::device::delete_device;
+use matrix_sdk::ruma::api::client::filter::{FilterDefinition, LazyLoadOptions};
 use matrix_sdk::ruma::api::client::push::{PusherIds, PusherInit, PusherKind};
 use matrix_sdk::ruma::api::client::receipt::create_receipt::v3::ReceiptType;
-use matrix_sdk::ruma::api::client::uiaa;
-use matrix_sdk::ruma::api::client::filter::{FilterDefinition, LazyLoadOptions};
 use matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter as SyncFilter;
+use matrix_sdk::ruma::api::client::uiaa;
 use matrix_sdk::ruma::events::key::verification::VerificationMethod;
 use matrix_sdk::ruma::events::room::message::{
-    RoomMessageEventContent, RoomMessageEventContentWithoutRelation,
-    TextMessageEventContent,
+    RoomMessageEventContent, RoomMessageEventContentWithoutRelation, TextMessageEventContent,
 };
-use matrix_sdk::room::edit::EditedContent;
-use matrix_sdk::sliding_sync::Version;
 use matrix_sdk::ruma::events::{
-    Mentions,
     key::verification::request::ToDeviceKeyVerificationRequestEvent,
     room::message::{MessageType, OriginalSyncRoomMessageEvent},
+    Mentions,
 };
 use matrix_sdk::ruma::push::{
     Action as PushAction, EventMatchConditionData, EventPropertyContainsConditionData,
     EventPropertyIsConditionData, HttpPusherData, PushCondition, RuleKind, Tweak,
 };
+use matrix_sdk::sliding_sync::Version;
 use matrix_sdk::{
     config::SyncSettings,
     encryption::{BackupDownloadStrategy, EncryptionSettings},
@@ -34,32 +54,11 @@ use matrix_sdk::{
     Client, LoopCtrl, Room, RoomMemberships, SqliteStoreConfig, TransmissionProgress,
 };
 use matrix_sdk_base::crypto::{CollectStrategy, DecryptionSettings, TrustRequirement};
-use livekit::prelude::{LocalAudioTrack, LocalVideoTrack, LocalTrack, PlatformAudio, RemoteTrack, Room as LiveKitRoom, RoomEvent, RoomOptions, TrackSource};
-use livekit::options::TrackPublishOptions;
-use livekit::e2ee::{
-    key_provider::{KeyDerivationAlgorithm, KeyProvider, KeyProviderOptions},
-    E2eeOptions, EncryptionType,
-};
-use livekit::prelude::ParticipantIdentity;
-use livekit::webrtc::audio_frame::AudioFrame;
-use livekit::webrtc::native::apm::AudioProcessingModule;
-use livekit::webrtc::audio_stream::native::NativeAudioStream;
-use livekit::webrtc::audio_source::native::NativeAudioSource;
-use livekit::webrtc::audio_source::{AudioSourceOptions, RtcAudioSource};
-use livekit::webrtc::video_stream::native::NativeVideoStream;
-use livekit::webrtc::video_frame::native::VideoFrameBufferExt;
-use livekit::webrtc::video_frame::{VideoBuffer, VideoBufferType};
-use livekit::webrtc::video_source::native::NativeVideoSource;
-use livekit::webrtc::video_source::{RtcVideoSource, VideoResolution};
-use livekit::webrtc::video_frame::{
-    I420Buffer, VideoFrame, VideoRotation,
-};
-
 
 use matrix_sdk_ui::spaces::SpaceService;
 use matrix_sdk_ui::timeline::{
-    MembershipChange, Timeline, TimelineBuilder, TimelineEventItemId,
-    TimelineItem, TimelineItemContent, TimelineReadReceiptTracking,
+    MembershipChange, Timeline, TimelineBuilder, TimelineEventItemId, TimelineItem,
+    TimelineItemContent, TimelineReadReceiptTracking,
 };
 use matrix_sdk_ui::unable_to_decrypt_hook::{
     UnableToDecryptHook, UnableToDecryptInfo, UtdHookManager,
@@ -77,8 +76,10 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 use tokio::runtime::{Builder, Runtime};
 
 use crate::media::MediaManager;
+use crate::notifications::{
+    register_incoming_call_handler, register_notification_handler, NotificationQueue,
+};
 use crate::rtc_e2ee::{has_active_legacy_membership, has_active_modern_membership, RtcE2eeSession};
-use crate::notifications::{register_incoming_call_handler, register_notification_handler, NotificationQueue};
 use crate::session_storage::{delete_session, load_session, save_session};
 
 static STORE_COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -176,7 +177,10 @@ fn pack_remote_i420_frame(buffer: &I420Buffer) -> Option<Vec<u8>> {
     let width = buffer.width() as usize;
     let height = buffer.height() as usize;
 
-    if width < 2 || height < 2 || width % 2 != 0 || height % 2 != 0
+    if width < 2
+        || height < 2
+        || width % 2 != 0
+        || height % 2 != 0
         || width > RTC_VIDEO_MAX_WIDTH as usize
         || height > RTC_VIDEO_MAX_HEIGHT as usize
     {
@@ -188,7 +192,8 @@ fn pack_remote_i420_frame(buffer: &I420Buffer) -> Option<Vec<u8>> {
     let (stride_y, stride_u, stride_v) = buffer.strides();
     let (plane_y, plane_u, plane_v) = buffer.data();
 
-    let capacity = width.checked_mul(height)?
+    let capacity = width
+        .checked_mul(height)?
         .checked_add(chroma_width.checked_mul(chroma_height)?.checked_mul(2)?)?;
     let mut packed = Vec::with_capacity(capacity);
 
@@ -211,8 +216,20 @@ fn pack_remote_i420_frame(buffer: &I420Buffer) -> Option<Vec<u8>> {
     }
 
     append_plane(&mut packed, plane_y, stride_y as usize, width, height)?;
-    append_plane(&mut packed, plane_u, stride_u as usize, chroma_width, chroma_height)?;
-    append_plane(&mut packed, plane_v, stride_v as usize, chroma_width, chroma_height)?;
+    append_plane(
+        &mut packed,
+        plane_u,
+        stride_u as usize,
+        chroma_width,
+        chroma_height,
+    )?;
+    append_plane(
+        &mut packed,
+        plane_v,
+        stride_v as usize,
+        chroma_width,
+        chroma_height,
+    )?;
 
     (packed.len() == capacity).then_some(packed)
 }
@@ -331,30 +348,18 @@ fn timeline_item_to_json(
                     Some(MembershipChange::Kicked) => Some("was kicked"),
                     Some(MembershipChange::Banned) => Some("was banned"),
                     Some(MembershipChange::Unbanned) => Some("was unbanned"),
-                    Some(MembershipChange::KickedAndBanned) => {
-                        Some("was kicked and banned")
-                    }
-                    Some(MembershipChange::InvitationAccepted) => {
-                        Some("accepted an invitation")
-                    }
-                    Some(MembershipChange::InvitationRejected) => {
-                        Some("rejected an invitation")
-                    }
+                    Some(MembershipChange::KickedAndBanned) => Some("was kicked and banned"),
+                    Some(MembershipChange::InvitationAccepted) => Some("accepted an invitation"),
+                    Some(MembershipChange::InvitationRejected) => Some("rejected an invitation"),
                     Some(MembershipChange::InvitationRevoked) => {
                         Some("had their invitation revoked")
                     }
-                    Some(MembershipChange::Knocked) => {
-                        Some("requested to join the room")
-                    }
+                    Some(MembershipChange::Knocked) => Some("requested to join the room"),
                     Some(MembershipChange::KnockAccepted) => {
                         Some("had their join request accepted")
                     }
-                    Some(MembershipChange::KnockRetracted) => {
-                        Some("retracted their join request")
-                    }
-                    Some(MembershipChange::KnockDenied) => {
-                        Some("had their join request denied")
-                    }
+                    Some(MembershipChange::KnockRetracted) => Some("retracted their join request"),
+                    Some(MembershipChange::KnockDenied) => Some("had their join request denied"),
                     _ => None,
                 };
 
@@ -363,8 +368,7 @@ fn timeline_item_to_json(
             // Call signalling is represented by the dedicated incoming-call
             // pipeline. Do not turn its protocol events into chat timeline
             // entries that look like user-authored messages.
-            TimelineItemContent::CallInvite
-            | TimelineItemContent::RtcNotification { .. } => None,
+            TimelineItemContent::CallInvite | TimelineItemContent::RtcNotification { .. } => None,
             _ => None,
         }
     };
@@ -384,11 +388,7 @@ fn timeline_item_to_json(
     // Ignore unsupported non-message events instead of displaying them
     // as encrypted messages. Keep the placeholder for genuinely encrypted
     // events that could not be decrypted.
-    if !is_encrypted
-        && room_event_body.is_none()
-        && message.is_none()
-        && sticker.is_none()
-    {
+    if !is_encrypted && room_event_body.is_none() && message.is_none() && sticker.is_none() {
         return None;
     }
 
@@ -411,11 +411,12 @@ fn timeline_item_to_json(
 
     // Preserve Matrix's formatted HTML body so the QML timeline can render
     // matrix.to mention links with Astro's theme accent colour.
-    let formatted_body = message.and_then(|message| {
-        match message.msgtype() {
-            MessageType::Text(text) => text.formatted.as_ref().map(|formatted| formatted.body.clone()),
-            _ => None,
-        }
+    let formatted_body = message.and_then(|message| match message.msgtype() {
+        MessageType::Text(text) => text
+            .formatted
+            .as_ref()
+            .map(|formatted| formatted.body.clone()),
+        _ => None,
     });
 
     let mut msgtype = if room_event_body.is_some() {
@@ -438,7 +439,12 @@ fn timeline_item_to_json(
                 media_source = serde_json::to_value(&audio.source).ok();
                 media_mimetype = audio.info.as_ref().and_then(|info| info.mimetype.clone());
                 media_file_name = Some(audio.filename().to_owned());
-                media_file_size = audio.info.as_ref().and_then(|info| info.size.as_ref()).and_then(|size| serde_json::to_value(size).ok()).and_then(|value| value.as_u64());
+                media_file_size = audio
+                    .info
+                    .as_ref()
+                    .and_then(|info| info.size.as_ref())
+                    .and_then(|size| serde_json::to_value(size).ok())
+                    .and_then(|value| value.as_u64());
             }
 
             MessageType::Image(image) => {
@@ -502,12 +508,12 @@ fn timeline_item_to_json(
         media_mimetype = sticker_content.info.mimetype.clone();
     }
 
-
     // Read receipts are tracked by the SDK Timeline and attached to the
     // event item. Only expose other users who have read our own messages.
     // This avoids rendering meaningless receipt indicators on incoming events.
     let read_receipts = if event.is_own() {
-        event.read_receipts()
+        event
+            .read_receipts()
             .keys()
             .filter(|user_id| {
                 own_user_id
@@ -640,7 +646,8 @@ struct RtcParticipantProfile {
 }
 
 fn rtc_membership_state_key(room: &Room, user_id: &str, device_id: &str) -> String {
-    let room_version = room.clone_info()
+    let room_version = room
+        .clone_info()
         .room_version()
         .map(ToString::to_string)
         .unwrap_or_default();
@@ -657,7 +664,6 @@ fn rtc_membership_state_key(room: &Room, user_id: &str, device_id: &str) -> Stri
     format!("{prefix}{user_id}_{device_id}_m.call")
 }
 
-
 #[derive(Clone, Debug)]
 struct RtcLiveKitTransport {
     // MSC4195 m.livekit transport: WebSocket URL; the homeserver issues the JWT.
@@ -673,8 +679,9 @@ struct RtcLiveKitTransport {
 /// the url field. Do not use only the typed legacy LiveKit variant here:
 /// that would silently discard the modern SFU URL.
 async fn discover_livekit_transport(client: &Client) -> Result<RtcLiveKitTransport, String> {
-    let access_token = client.access_token()
-        .ok_or_else(|| "Matrix access token is unavailable for RTC transport discovery".to_string())?;
+    let access_token = client.access_token().ok_or_else(|| {
+        "Matrix access token is unavailable for RTC transport discovery".to_string()
+    })?;
     let homeserver = client.homeserver();
 
     // The pinned Matrix SDK's typed discovery predates the stable response
@@ -684,27 +691,36 @@ async fn discover_livekit_transport(client: &Client) -> Result<RtcLiveKitTranspo
         "_matrix/client/v1/rtc/transports",
         "_matrix/client/unstable/org.matrix.msc4143/rtc/transports",
     ] {
-        let endpoint = homeserver.join(path)
-            .map_err(|error| format!("Could not construct MatrixRTC transport endpoint: {error}"))?;
-        let response = client.http_client()
+        let endpoint = homeserver.join(path).map_err(|error| {
+            format!("Could not construct MatrixRTC transport endpoint: {error}")
+        })?;
+        let response = client
+            .http_client()
+            .raw()
             .get(endpoint)
             .bearer_auth(&access_token)
-            .send().await
+            .send()
+            .await
             .map_err(|error| format!("MatrixRTC transport discovery failed: {error}"))?;
         let status = response.status();
-        let bytes = response.bytes().await
+        let bytes = response
+            .bytes()
+            .await
             .map_err(|error| format!("Could not read MatrixRTC transport response: {error}"))?;
 
         if status.as_u16() == 404 {
             continue;
         }
         if !status.is_success() {
-            return Err(format!("MatrixRTC transport discovery returned HTTP {status}"));
+            return Err(format!(
+                "MatrixRTC transport discovery returned HTTP {status}"
+            ));
         }
 
         let value: serde_json::Value = serde_json::from_slice(&bytes)
             .map_err(|error| format!("Invalid MatrixRTC transport response: {error}"))?;
-        let entries = value.get("transports")
+        let entries = value
+            .get("transports")
             .or_else(|| value.get("rtc_transports"))
             .and_then(serde_json::Value::as_array)
             .ok_or_else(|| "MatrixRTC transport response has no transports array".to_string())?;
@@ -715,12 +731,17 @@ async fn discover_livekit_transport(client: &Client) -> Result<RtcLiveKitTranspo
         let mut modern_sfu_url = None;
         let mut legacy_service_url = None;
         for entry in entries {
-            let transport_type = entry.get("type").and_then(serde_json::Value::as_str).unwrap_or("");
-            let sfu_url = entry.get("url")
+            let transport_type = entry
+                .get("type")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or("");
+            let sfu_url = entry
+                .get("url")
                 .and_then(serde_json::Value::as_str)
                 .filter(|url| !url.is_empty())
                 .map(str::to_owned);
-            let service_url = entry.get("livekit_service_url")
+            let service_url = entry
+                .get("livekit_service_url")
                 .and_then(serde_json::Value::as_str)
                 .filter(|url| !url.is_empty())
                 .map(str::to_owned);
@@ -762,7 +783,8 @@ async fn discover_livekit_transport(client: &Client) -> Result<RtcLiveKitTranspo
     for transport in transports {
         let transport_type = transport.transport_type();
         let data = transport.data();
-        let url = data.get("url")
+        let url = data
+            .get("url")
             .and_then(serde_json::Value::as_str)
             .filter(|url| !url.is_empty())
             .map(str::to_owned);
@@ -770,7 +792,8 @@ async fn discover_livekit_transport(client: &Client) -> Result<RtcLiveKitTranspo
             modern_sfu_url = url.or(modern_sfu_url);
         } else if transport_type == "livekit" {
             if legacy_service_url.is_none() {
-                legacy_service_url = data.get("livekit_service_url")
+                legacy_service_url = data
+                    .get("livekit_service_url")
                     .and_then(serde_json::Value::as_str)
                     .filter(|url| !url.is_empty())
                     .map(str::to_owned);
@@ -797,8 +820,9 @@ async fn fetch_modern_rtc_livekit_token(
     sfu_url: &str,
     member_id: &str,
 ) -> Result<String, String> {
-    let access_token = client.access_token()
-        .ok_or_else(|| "Matrix access token is unavailable for MSC4195 LiveKit authorization".to_string())?;
+    let access_token = client.access_token().ok_or_else(|| {
+        "Matrix access token is unavailable for MSC4195 LiveKit authorization".to_string()
+    })?;
     let body = serde_json::json!({
         "url": sfu_url,
         "room_id": room.room_id().as_str(),
@@ -814,24 +838,32 @@ async fn fetch_modern_rtc_livekit_token(
     ];
     let mut last_status = None;
     for path in endpoint_paths {
-        let endpoint = homeserver.join(path)
+        let endpoint = homeserver
+            .join(path)
             .map_err(|error| format!("Could not construct MSC4195 token endpoint: {error}"))?;
         let request_body = serde_json::to_vec(&body)
             .map_err(|error| format!("Could not encode MSC4195 LiveKit token request: {error}"))?;
-        let response = client.http_client()
+        let response = client
+            .http_client()
+            .raw()
             .post(endpoint)
             .bearer_auth(&access_token)
             .header("content-type", "application/json")
             .body(request_body)
-            .send().await
+            .send()
+            .await
             .map_err(|error| format!("MSC4195 LiveKit token request failed: {error}"))?;
         let status = response.status();
-        let bytes = response.bytes().await
+        let bytes = response
+            .bytes()
+            .await
             .map_err(|error| format!("Could not read MSC4195 LiveKit token response: {error}"))?;
         if status.is_success() {
             let value: serde_json::Value = serde_json::from_slice(&bytes)
                 .map_err(|error| format!("Invalid MSC4195 LiveKit token response: {error}"))?;
-            return value.get("jwt").and_then(serde_json::Value::as_str)
+            return value
+                .get("jwt")
+                .and_then(serde_json::Value::as_str)
                 .filter(|jwt| !jwt.is_empty())
                 .map(str::to_owned)
                 .ok_or_else(|| "MSC4195 LiveKit token response has no JWT".to_string());
@@ -842,10 +874,18 @@ async fn fetch_modern_rtc_livekit_token(
             continue;
         }
 
-        let detail = serde_json::from_slice::<serde_json::Value>(&bytes).ok()
-            .and_then(|value| value.get("error").and_then(serde_json::Value::as_str).map(str::to_owned));
+        let detail = serde_json::from_slice::<serde_json::Value>(&bytes)
+            .ok()
+            .and_then(|value| {
+                value
+                    .get("error")
+                    .and_then(serde_json::Value::as_str)
+                    .map(str::to_owned)
+            });
         return Err(match detail {
-            Some(detail) => format!("Homeserver MSC4195 token endpoint returned HTTP {status}: {detail}"),
+            Some(detail) => {
+                format!("Homeserver MSC4195 token endpoint returned HTTP {status}: {detail}")
+            }
             None => format!("Homeserver MSC4195 token endpoint returned HTTP {status}"),
         });
     }
@@ -867,14 +907,23 @@ async fn fetch_rtc_livekit_credentials(
         return Ok((sfu_url.to_owned(), jwt));
     }
 
-    let service_url = transport.legacy_service_url.as_deref()
-        .ok_or_else(|| "The selected LiveKit transport requires an MSC4195 member ID and SFU URL".to_string())?;
-    let device_id = client.device_id().ok_or_else(|| "Matrix device ID is unavailable".to_string())?.to_string();
-    let openid_token = client.account().request_openid_token().await
+    let service_url = transport.legacy_service_url.as_deref().ok_or_else(|| {
+        "The selected LiveKit transport requires an MSC4195 member ID and SFU URL".to_string()
+    })?;
+    let device_id = client
+        .device_id()
+        .ok_or_else(|| "Matrix device ID is unavailable".to_string())?
+        .to_string();
+    let openid_token = client
+        .account()
+        .request_openid_token()
+        .await
         .map_err(|error| format!("Could not obtain Matrix OpenID token: {error}"))?;
     let token_type = serde_json::to_value(&openid_token.token_type)
         .map_err(|error| format!("Could not encode OpenID token type: {error}"))?;
-    let token_type = token_type.as_str().ok_or_else(|| "Matrix returned an invalid OpenID token type".to_string())?;
+    let token_type = token_type
+        .as_str()
+        .ok_or_else(|| "Matrix returned an invalid OpenID token type".to_string())?;
     let request_body = serde_json::json!({
         "room": room.room_id().as_str(), "device_id": device_id,
         "openid_token": {
@@ -883,26 +932,49 @@ async fn fetch_rtc_livekit_credentials(
             "expires_in": openid_token.expires_in.as_secs()
         }
     });
-    let request_bytes = serde_json::to_vec(&request_body).map_err(|error| format!("Could not encode LiveKit token request: {error}"))?;
+    let request_bytes = serde_json::to_vec(&request_body)
+        .map_err(|error| format!("Could not encode LiveKit token request: {error}"))?;
     let endpoint = format!("{}/sfu/get", service_url.trim_end_matches('/'));
-    let response = client.http_client().post(&endpoint).header("content-type", "application/json")
-        .body(request_bytes).send().await
+    let response = client
+        .http_client()
+        .raw()
+        .post(&endpoint)
+        .header("content-type", "application/json")
+        .body(request_bytes)
+        .send()
+        .await
         .map_err(|error| format!("LiveKit authorization request failed: {error}"))?;
     let status = response.status();
-    let response_bytes = response.bytes().await.map_err(|error| format!("Could not read LiveKit authorization response: {error}"))?;
-    if !status.is_success() { return Err(format!("LiveKit authorization service returned HTTP {status}")); }
+    let response_bytes = response
+        .bytes()
+        .await
+        .map_err(|error| format!("Could not read LiveKit authorization response: {error}"))?;
+    if !status.is_success() {
+        return Err(format!(
+            "LiveKit authorization service returned HTTP {status}"
+        ));
+    }
     let value: serde_json::Value = serde_json::from_slice(&response_bytes)
         .map_err(|error| format!("Invalid LiveKit authorization response: {error}"))?;
-    let url = value.get("url").and_then(serde_json::Value::as_str).filter(|v| !v.is_empty())
-        .ok_or_else(|| "LiveKit authorization response has no URL".to_string())?.to_owned();
-    let jwt = value.get("jwt").and_then(serde_json::Value::as_str).filter(|v| !v.is_empty())
-        .ok_or_else(|| "LiveKit authorization response has no JWT".to_string())?.to_owned();
+    let url = value
+        .get("url")
+        .and_then(serde_json::Value::as_str)
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| "LiveKit authorization response has no URL".to_string())?
+        .to_owned();
+    let jwt = value
+        .get("jwt")
+        .and_then(serde_json::Value::as_str)
+        .filter(|v| !v.is_empty())
+        .ok_or_else(|| "LiveKit authorization response has no JWT".to_string())?
+        .to_owned();
     Ok((url, jwt))
 }
 
 fn rtc_random_member_id() -> Result<String, String> {
     let mut bytes = [0u8; 16];
-    getrandom::getrandom(&mut bytes).map_err(|error| format!("Could not generate a secure MatrixRTC member ID: {error}"))?;
+    getrandom::getrandom(&mut bytes)
+        .map_err(|error| format!("Could not generate a secure MatrixRTC member ID: {error}"))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
@@ -1019,16 +1091,14 @@ fn create_new_store(database_path: &Path) -> Result<(String, PathBuf), String> {
     Err("Could not generate a unique Matrix store directory".into())
 }
 
-mod session;
-mod sync;
-mod rtc;
 mod account;
 mod devices;
-mod verification;
-mod messaging;
 mod key_export;
-
-
+mod messaging;
+mod rtc;
+mod session;
+mod sync;
+mod verification;
 
 impl Drop for MatrixClientManager {
     fn drop(&mut self) {

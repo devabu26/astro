@@ -1,6 +1,5 @@
 use super::*;
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_rename_device(
     handle: *mut MatrixClientManager,
@@ -31,14 +30,14 @@ pub unsafe extern "C" fn astro_matrix_rename_device(
             -1
         }
         Err(_) => {
-            set_device_error(error_out,
+            set_device_error(
+                error_out,
                 "Unexpected Rust panic while renaming Matrix device",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_revoke_device(
@@ -70,14 +69,14 @@ pub unsafe extern "C" fn astro_matrix_revoke_device(
             -1
         }
         Err(_) => {
-            set_device_error(error_out,
+            set_device_error(
+                error_out,
                 "Unexpected Rust panic while signing out Matrix device",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_get_devices_json(
@@ -111,14 +110,14 @@ pub unsafe extern "C" fn astro_matrix_get_devices_json(
             ptr::null_mut()
         }
         Err(_) => {
-            set_device_error(error_out,
+            set_device_error(
+                error_out,
                 "Unexpected Rust panic while retrieving Matrix devices",
             );
             ptr::null_mut()
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_device_management_url(
@@ -152,27 +151,26 @@ pub unsafe extern "C" fn astro_matrix_device_management_url(
     }));
 
     match result {
-        Ok(Ok(Some(url))) => {
-            match std::ffi::CString::new(url) {
-                Ok(url) => {
-                    unsafe {
-                        *url_out = url.into_raw();
-                    }
-                    1
+        Ok(Ok(Some(url))) => match std::ffi::CString::new(url) {
+            Ok(url) => {
+                unsafe {
+                    *url_out = url.into_raw();
                 }
-                Err(_) => {
-                    set_device_error(error_out, "Account-management URL contains invalid data");
-                    -1
-                }
+                1
             }
-        }
+            Err(_) => {
+                set_device_error(error_out, "Account-management URL contains invalid data");
+                -1
+            }
+        },
         Ok(Ok(None)) => 0,
         Ok(Err(message)) => {
             set_device_error(error_out, &message);
             -1
         }
         Err(_) => {
-            set_device_error(error_out,
+            set_device_error(
+                error_out,
                 "Unexpected Rust panic while discovering device management support",
             );
             -1

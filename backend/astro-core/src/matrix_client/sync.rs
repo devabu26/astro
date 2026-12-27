@@ -5,13 +5,17 @@ async fn sync_room_avatar_to_push_gateway(
     room_id: &str,
     avatar_url: Option<&str>,
 ) {
-    let Some(access_token) = client.access_token() else { return; };
+    let Some(access_token) = client.access_token() else {
+        return;
+    };
     let body = serde_json::json!({
         "homeserver": client.homeserver().to_string(),
         "room_id": room_id,
         "avatar_url": avatar_url
     });
-    let result = client.http_client()
+    let result = client
+        .http_client()
+        .raw()
         .put("https://astro-push-gateway.devabu.workers.dev/v1/room/avatar")
         .bearer_auth(access_token)
         .header("Content-Type", "application/json")
@@ -21,7 +25,10 @@ async fn sync_room_avatar_to_push_gateway(
         .await;
     match result {
         Ok(response) if response.status().is_success() => {}
-        Ok(response) => eprintln!("ASTRO PUSH: room avatar sync returned HTTP {}", response.status()),
+        Ok(response) => eprintln!(
+            "ASTRO PUSH: room avatar sync returned HTTP {}",
+            response.status()
+        ),
         Err(_) => eprintln!("ASTRO PUSH: room avatar sync request failed"),
     }
 }
@@ -57,8 +64,7 @@ impl MatrixClientManager {
 
             let runtime = std::sync::Arc::clone(&self.runtime);
             let active_timeline_room = Arc::clone(&self.active_timeline_room);
-            let pending_timeline_recovery =
-                Arc::clone(&self.pending_timeline_recovery);
+            let pending_timeline_recovery = Arc::clone(&self.pending_timeline_recovery);
             let initial_sync_complete = Arc::clone(&self.initial_sync_complete);
             let (cancel_tx, mut cancel_rx) = tokio::sync::oneshot::channel::<()>();
 
@@ -213,7 +219,9 @@ impl MatrixClientManager {
             task.stop();
         }
 
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
 
@@ -237,9 +245,8 @@ impl MatrixClientManager {
                         let available_versions =
                             client.available_sliding_sync_versions().await;
 
-                        let native_available = available_versions
-                            .iter()
-                            .any(|version| matches!(version, Version::Native));
+                        let sliding_sync_version = available_versions.first().cloned();
+                        let native_available = sliding_sync_version.is_some();
 
                         if !native_available {
                             eprintln!(
@@ -345,7 +352,7 @@ impl MatrixClientManager {
                         let builder = if sticky_enabled {
                             builder.with_sticky_events_extension({
                                 let mut sticky_events =
-                                    matrix_sdk::ruma::api::client::sync::sync_events::v5::request::StickyEvents::default();
+                                    matrix_sdk::ruma::api::client::sync::sync_events::msc4186::request::StickyEvents::default();
                                 sticky_events.enabled = Some(true);
                                 sticky_events
                             })
@@ -354,7 +361,7 @@ impl MatrixClientManager {
                         };
 
                         let sliding_sync = match builder
-                            .version(Version::Native)
+                            .version(sliding_sync_version.unwrap_or(Version::None))
                             .build()
                             .await
                         {
@@ -382,7 +389,7 @@ impl MatrixClientManager {
                             &joined_room_ids,
                             Some({
                                 let mut settings =
-                                    matrix_sdk::ruma::api::client::sync::sync_events::v5::request::RoomSubscription::default();
+                                    matrix_sdk::ruma::api::client::sync::sync_events::msc4186::request::RoomSubscription::default();
                                 settings.required_state = vec![
                                     (matrix_sdk::ruma::events::StateEventType::from("org.matrix.msc3401.call.member"), "*".to_owned()),
                                     (matrix_sdk::ruma::events::StateEventType::from("m.rtc.slot"), "m.call#room".to_owned()),
@@ -509,7 +516,7 @@ impl MatrixClientManager {
                                                     &[&update.room_id],
                                                     Some({
                                                         let mut settings =
-                                                            matrix_sdk::ruma::api::client::sync::sync_events::v5::request::RoomSubscription::default();
+                                                            matrix_sdk::ruma::api::client::sync::sync_events::msc4186::request::RoomSubscription::default();
                                                         settings.required_state = vec![
                                                             (matrix_sdk::ruma::events::StateEventType::from("org.matrix.msc3401.call.member"), "*".to_owned()),
                                                             (matrix_sdk::ruma::events::StateEventType::from("m.rtc.slot"), "m.call#room".to_owned()),
@@ -536,7 +543,7 @@ impl MatrixClientManager {
                                                 &joined_room_ids,
                                                 Some({
                                                     let mut settings =
-                                                        matrix_sdk::ruma::api::client::sync::sync_events::v5::request::RoomSubscription::default();
+                                                        matrix_sdk::ruma::api::client::sync::sync_events::msc4186::request::RoomSubscription::default();
                                                     settings.required_state = vec![
                                                         (matrix_sdk::ruma::events::StateEventType::from("org.matrix.msc3401.call.member"), "*".to_owned()),
                                                         (matrix_sdk::ruma::events::StateEventType::from("m.rtc.slot"), "m.call#room".to_owned()),
@@ -627,25 +634,26 @@ impl MatrixClientManager {
 
             // Resolve Space ancestry concurrently. These lookups only read the
             // local Space graph, so a slow room no longer delays every room after it.
-            let activity_updates = futures_util::stream::iter(joined_rooms.iter().map(|joined_room| async {
-                let timestamp: u64 = joined_room
-                    .latest_event_timestamp()
-                    .map(|value| value.get().into())
-                    .unwrap_or(0);
+            let activity_updates =
+                futures_util::stream::iter(joined_rooms.iter().map(|joined_room| async {
+                    let timestamp: u64 = joined_room
+                        .latest_event_timestamp()
+                        .map(|value| value.get().into())
+                        .unwrap_or(0);
 
-                if timestamp == 0 {
-                    return None;
-                }
+                    if timestamp == 0 {
+                        return None;
+                    }
 
-                let ancestors = space_service
-                    .top_level_ancestors_of(joined_room.room_id())
-                    .await;
+                    let ancestors = space_service
+                        .top_level_ancestors_of(joined_room.room_id())
+                        .await;
 
-                Some((timestamp, ancestors))
-            }))
-            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
-            .collect::<Vec<_>>()
-            .await;
+                    Some((timestamp, ancestors))
+                }))
+                .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
+                .collect::<Vec<_>>()
+                .await;
 
             let mut top_level_space_activity: HashMap<String, u64> = HashMap::new();
             for update in activity_updates.into_iter().flatten() {
@@ -662,23 +670,22 @@ impl MatrixClientManager {
             // keeps SpaceService out of the room-building closure and avoids
             // moving the service into every async task.
             let space_service_ref = &space_service;
-            let parent_updates = futures_util::stream::iter(
-                joined_rooms.iter().enumerate().map(|(index, room)| {
+            let parent_updates =
+                futures_util::stream::iter(joined_rooms.iter().enumerate().map(|(index, room)| {
                     let space_service = space_service_ref;
                     async move {
-                    let parents = space_service
-                        .joined_parent_ids_of_child(room.room_id())
-                        .await
-                        .into_iter()
-                        .map(|parent_id| parent_id.to_string())
-                        .collect::<Vec<_>>();
-                    (index, parents)
+                        let parents = space_service
+                            .joined_parent_ids_of_child(room.room_id())
+                            .await
+                            .into_iter()
+                            .map(|parent_id| parent_id.to_string())
+                            .collect::<Vec<_>>();
+                        (index, parents)
                     }
-                })
-            )
-            .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
-            .collect::<Vec<_>>()
-            .await;
+                }))
+                .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
+                .collect::<Vec<_>>()
+                .await;
 
             let mut parents_by_index = vec![Vec::new(); joined_rooms.len()];
             for (index, parents) in parent_updates {
@@ -708,7 +715,9 @@ impl MatrixClientManager {
 
                         // Resolve encryption state as before, but do it within
                         // the bounded concurrent room task rather than serially.
-                        let is_encrypted = room.latest_encryption_state().await
+                        let is_encrypted = room
+                            .latest_encryption_state()
+                            .await
                             .map(|state| state.is_encrypted())
                             .unwrap_or(false);
 
@@ -726,13 +735,15 @@ impl MatrixClientManager {
                                 .await
                                 .unwrap_or_default();
 
-                            let other_member = members
-                                .iter()
-                                .find(|member| Some(member.user_id()) != current_user_id.as_deref());
+                            let other_member = members.iter().find(|member| {
+                                Some(member.user_id()) != current_user_id.as_deref()
+                            });
 
                             let mut other_member_names: Vec<String> = members
                                 .iter()
-                                .filter(|member| Some(member.user_id()) != current_user_id.as_deref())
+                                .filter(|member| {
+                                    Some(member.user_id()) != current_user_id.as_deref()
+                                })
                                 .map(|member| {
                                     let display_name = member
                                         .display_name()
@@ -767,7 +778,12 @@ impl MatrixClientManager {
                             let name = if other_member_names.len() > 1 {
                                 format!(
                                     "{} ({})",
-                                    other_member_names.iter().take(2).cloned().collect::<Vec<_>>().join("+"),
+                                    other_member_names
+                                        .iter()
+                                        .take(2)
+                                        .cloned()
+                                        .collect::<Vec<_>>()
+                                        .join("+"),
                                     human_member_count
                                 )
                             } else {
@@ -790,7 +806,12 @@ impl MatrixClientManager {
 
                             let avatar_url = info.avatar_url().map(ToString::to_string);
 
-                            (name, avatar_url, info.joined_members_count() as usize, Vec::new())
+                            (
+                                name,
+                                avatar_url,
+                                info.joined_members_count() as usize,
+                                Vec::new(),
+                            )
                         };
 
                         if !is_dm && !is_space {
@@ -802,12 +823,15 @@ impl MatrixClientManager {
                                     &avatar_client,
                                     &avatar_room_id,
                                     room_avatar.as_deref(),
-                                ).await;
+                                )
+                                .await;
                             });
                         }
 
                         let unread = room.unread_notification_counts();
-                        let last_activity = room.latest_event_timestamp().map(|timestamp| timestamp.get());
+                        let last_activity = room
+                            .latest_event_timestamp()
+                            .map(|timestamp| timestamp.get());
 
                         let entry = serde_json::json!({
                             "room_id": room_id,
@@ -831,7 +855,7 @@ impl MatrixClientManager {
 
                         (index, entry)
                     }
-                })
+                }),
             )
             .buffer_unordered(ROOM_SNAPSHOT_CONCURRENCY)
             .collect::<Vec<_>>()
@@ -877,7 +901,9 @@ impl MatrixClientManager {
         room_id: &str,
         synchronize: bool,
     ) -> Result<String, String> {
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
@@ -887,39 +913,59 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         self.runtime.block_on(async move {
             if synchronize {
-                room.sync_members().await
+                room.sync_members()
+                    .await
                     .map_err(|error| format!("Could not synchronize room members: {error}"))?;
             }
 
-            let members = room.members_no_sync(RoomMemberships::JOIN).await
+            let members = room
+                .members_no_sync(RoomMemberships::JOIN)
+                .await
                 .map_err(|error| format!("Could not retrieve room members: {error}"))?;
-            let mut entries = members.into_iter().map(|member| {
-                let user_id = member.user_id().to_string();
-                let display_name = member.display_name()
-                    .map(str::trim).filter(|name| !name.is_empty())
-                    .map(str::to_owned).unwrap_or_else(|| user_id.clone());
-                serde_json::json!({
-                    "user_id": user_id,
-                    "display_name": display_name,
-                    "avatar_url": member.avatar_url().map(ToString::to_string),
-                    "is_service_member": member.is_service_member()
+            let mut entries = members
+                .into_iter()
+                .map(|member| {
+                    let user_id = member.user_id().to_string();
+                    let display_name = member
+                        .display_name()
+                        .map(str::trim)
+                        .filter(|name| !name.is_empty())
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| user_id.clone());
+                    serde_json::json!({
+                        "user_id": user_id,
+                        "display_name": display_name,
+                        "avatar_url": member.avatar_url().map(ToString::to_string),
+                        "is_service_member": member.is_service_member()
+                    })
                 })
-            }).collect::<Vec<_>>();
+                .collect::<Vec<_>>();
             entries.sort_by(|a, b| {
-                a["display_name"].as_str().unwrap_or_default().to_lowercase()
-                    .cmp(&b["display_name"].as_str().unwrap_or_default().to_lowercase())
+                a["display_name"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_lowercase()
+                    .cmp(
+                        &b["display_name"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_lowercase(),
+                    )
             });
             Ok(serde_json::json!({
                 "room_id": room_id,
                 "members": entries,
                 "is_final": synchronize
-            }).to_string())
+            })
+            .to_string())
         })
     }
 
     /// Check one user's membership without materialising the room's full member list.
     pub fn room_has_joined_member(&mut self, room_id: &str, user_id: &str) -> Result<bool, String> {
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
@@ -978,9 +1024,7 @@ impl MatrixClientManager {
 
         // Restart optional MatrixRTC sticky-event syncing independently.
         if let Err(error) = self.start_rtc_sticky_task() {
-            eprintln!(
-                "ASTRO DEBUG: Could not restart MatrixRTC sticky-event syncing: {error}"
-            );
+            eprintln!("ASTRO DEBUG: Could not restart MatrixRTC sticky-event syncing: {error}");
         }
 
         start_result?;
@@ -1032,7 +1076,8 @@ impl MatrixClientManager {
         // can register duplicate room-cache state.
         if let Some(timeline) = self.timelines.get(room_id) {
             let runtime = std::sync::Arc::clone(&self.runtime);
-            let reached_start = self.timeline_reached_start
+            let reached_start = self
+                .timeline_reached_start
                 .lock()
                 .ok()
                 .and_then(|state| state.get(room_id).copied())
@@ -1059,7 +1104,7 @@ impl MatrixClientManager {
                     })
                     .collect();
 
-let members: Vec<serde_json::Value> = receipt_profiles
+                let members: Vec<serde_json::Value> = receipt_profiles
                     .iter()
                     .map(|(user_id, (display_name, _))| {
                         serde_json::json!({
@@ -1080,9 +1125,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 })
                 .to_string();
 
-                Ok::<_, String>(
-                    (json, Box::pin(updates) as TimelineUpdateStream)
-                )
+                Ok::<_, String>((json, Box::pin(updates) as TimelineUpdateStream))
             })?;
 
             // Replace Astro's previous subscription with the fresh one.
@@ -1093,18 +1136,13 @@ let members: Vec<serde_json::Value> = receipt_profiles
             if let Ok(mut active_room) = self.active_timeline_room.lock() {
                 *active_room = Some(room_id.to_owned());
             } else {
-                eprintln!(
-                    "ASTRO DEBUG: Could not update active timeline room state"
-                );
+                eprintln!("ASTRO DEBUG: Could not update active timeline room state");
             }
 
-            eprintln!(
-                "ASTRO DEBUG: Reused existing room timeline: {room_id}"
-            );
+            eprintln!("ASTRO DEBUG: Reused existing room timeline: {room_id}");
 
             return Ok(json);
         }
-
 
         let (timeline, json, update_stream, reached_start) = self.runtime.block_on(async {
             let timeline = TimelineBuilder::new(&room)
@@ -1313,7 +1351,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
         // Keep the existing SDK Timeline alive. It owns the room event-cache
         // handle and observer that must survive forget_room().
         let receipt_profiles = self.runtime.block_on(async {
-            let room = client.get_room(&parsed_room_id)
+            let room = client
+                .get_room(&parsed_room_id)
                 .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
             Ok::<_, String>(room_receipt_member_profiles(&room).await)
         })?;
@@ -1477,7 +1516,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
             .and_then(|client| client.user_id())
             .map(ToString::to_string);
 
-        let receipt_profiles = self.timeline_member_profiles
+        let receipt_profiles = self
+            .timeline_member_profiles
             .get(room_id)
             .cloned()
             .unwrap_or_default();
@@ -1487,7 +1527,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
             .get(room_id)
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
-        let already_reached_start = self.timeline_reached_start
+        let already_reached_start = self
+            .timeline_reached_start
             .lock()
             .map_err(|_| "Could not read room pagination state".to_string())?
             .get(room_id)
@@ -1501,7 +1542,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 "reached_start": true,
                 "is_delta": true,
                 "pagination_stalled": false
-            }).to_string());
+            })
+            .to_string());
         }
 
         let (json, reached_start) = self.runtime.block_on(async {
@@ -1602,15 +1644,25 @@ let members: Vec<serde_json::Value> = receipt_profiles
 
     /// Send a read receipt for the latest event in a room timeline.
 
-    pub fn mark_room_as_read(&self, room_id: &str, send_public_receipt: bool) -> Result<bool, String> {
+    pub fn mark_room_as_read(
+        &self,
+        room_id: &str,
+        send_public_receipt: bool,
+    ) -> Result<bool, String> {
         let timeline = self
             .timelines
             .get(room_id)
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
-        let receipt_type = if send_public_receipt { ReceiptType::Read } else { ReceiptType::ReadPrivate };
+        let receipt_type = if send_public_receipt {
+            ReceiptType::Read
+        } else {
+            ReceiptType::ReadPrivate
+        };
         self.runtime.block_on(async {
-            timeline.mark_as_read(receipt_type).await
+            timeline
+                .mark_as_read(receipt_type)
+                .await
                 .map_err(|error| format!("Could not send read receipt: {error}"))
         })
     }
@@ -1736,7 +1788,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     continue;
                 }
 
-                let Some(client) = client.as_ref() else { continue; };
+                let Some(client) = client.as_ref() else {
+                    continue;
+                };
                 let parsed_room_id = match matrix_sdk::ruma::RoomId::parse(&room_id) {
                     Ok(id) => id,
                     Err(_) => continue,
@@ -1746,7 +1800,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
                         return false;
                     };
                     let is_direct = room.is_direct().await.unwrap_or(false);
-                    let has_two_members = room.human_member_ids(RoomMemberships::JOIN).await
+                    let has_two_members = room
+                        .human_member_ids(RoomMemberships::JOIN)
+                        .await
                         .map(|members| members.len() == 2)
                         .unwrap_or(false);
                     is_direct && has_two_members
@@ -1766,7 +1822,9 @@ let members: Vec<serde_json::Value> = receipt_profiles
                     eprintln!("ASTRO RTC CALL: could not close LiveKit after decline: {error}");
                 }
                 if let Err(error) = self.leave_rtc_room(&room_id) {
-                    eprintln!("ASTRO RTC CALL: could not withdraw membership after decline: {error}");
+                    eprintln!(
+                        "ASTRO RTC CALL: could not withdraw membership after decline: {error}"
+                    );
                 }
                 self.rtc_outgoing_call_notifications.remove(&room_id);
             }
@@ -1798,7 +1856,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 continue;
             };
 
-            let receipt_profiles = self.timeline_member_profiles
+            let receipt_profiles = self
+                .timeline_member_profiles
                 .get(&room_id)
                 .cloned()
                 .unwrap_or_default();
@@ -1807,8 +1866,10 @@ let members: Vec<serde_json::Value> = receipt_profiles
 
             // Replace the old subscription with the fresh one. The
             // snapshot and stream now belong to the same subscription.
-            self.timeline_update_streams
-                .insert(room_id.clone(), Box::pin(update_stream) as TimelineUpdateStream);
+            self.timeline_update_streams.insert(
+                room_id.clone(),
+                Box::pin(update_stream) as TimelineUpdateStream,
+            );
 
             let mut recovered_updates = 0usize;
 
@@ -1836,7 +1897,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
         const MAX_BATCHES_PER_ROOM: usize = 32;
 
         for (room_id, stream) in self.timeline_update_streams.iter_mut() {
-            let receipt_profiles = self.timeline_member_profiles
+            let receipt_profiles = self
+                .timeline_member_profiles
                 .get(room_id)
                 .cloned()
                 .unwrap_or_default();
@@ -1864,8 +1926,7 @@ let members: Vec<serde_json::Value> = receipt_profiles
                             }
                         }
 
-                        VectorDiff::Append { values }
-                        | VectorDiff::Reset { values } => {
+                        VectorDiff::Append { values } | VectorDiff::Reset { values } => {
                             // Reset contains the current vector snapshot.
                             // Apply its event updates and explicit redaction
                             // tombstones without treating absent rows as deleted:
@@ -1998,7 +2059,8 @@ let members: Vec<serde_json::Value> = receipt_profiles
                 // Only a completed self-verification can make this device
                 // eligible to receive the account's recovery key.
                 if state_name == "done"
-                    && self.active_verification_requests
+                    && self
+                        .active_verification_requests
                         .get(&key)
                         .is_some_and(|pending| pending.request.is_self_verification())
                 {
@@ -2063,6 +2125,4 @@ let members: Vec<serde_json::Value> = receipt_profiles
         })
         .to_string()
     }
-
-
 }

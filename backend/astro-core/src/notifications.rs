@@ -1,10 +1,11 @@
+use crate::media::MediaManager;
 use matrix_sdk::{
     notification_settings::RoomNotificationMode,
     ruma::{
         events::{
             room::message::{MessageType, OriginalSyncRoomMessageEvent},
-            AnySyncMessageLikeEvent, AnySyncStateEvent, StateEventType, SyncMessageLikeEvent,
             rtc::notification::{CallIntent, NotificationType},
+            AnySyncMessageLikeEvent, AnySyncStateEvent, StateEventType, SyncMessageLikeEvent,
         },
         serde::Raw,
         UserId,
@@ -13,10 +14,9 @@ use matrix_sdk::{
 };
 use serde_json::Value;
 use sha2::{Digest, Sha256};
-use std::{fs, io::Write, path::PathBuf};
-use crate::media::MediaManager;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
+use std::{fs, io::Write, path::PathBuf};
 
 /// A message received from Matrix that may produce a user notification.
 #[derive(Debug)]
@@ -64,7 +64,10 @@ impl NotificationQueue {
 
     fn push_incoming_call(&self, event: IncomingCallEvent) {
         if let Ok(mut events) = self.incoming_calls.lock() {
-            if events.iter().any(|queued| queued.event_id == event.event_id) {
+            if events
+                .iter()
+                .any(|queued| queued.event_id == event.event_id)
+            {
                 return;
             }
             events.push(event);
@@ -155,10 +158,12 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
     let user_key = format!("{:x}", Sha256::digest(user_id.as_str().as_bytes()));
     let avatar_key = format!("{:x}", Sha256::digest(avatar_url.as_bytes()));
     let prefix = format!("{user_key}-{avatar_key}");
-    if fs::read_dir(&directory).ok().is_some_and(|entries| entries.flatten().any(|entry| {
-        entry.file_name().to_string_lossy().starts_with(&prefix)
-            && entry.file_type().ok().is_some_and(|kind| kind.is_file())
-    })) {
+    if fs::read_dir(&directory).ok().is_some_and(|entries| {
+        entries.flatten().any(|entry| {
+            entry.file_name().to_string_lossy().starts_with(&prefix)
+                && entry.file_type().ok().is_some_and(|kind| kind.is_file())
+        })
+    }) {
         eprintln!("ASTRO AVATAR CACHE: already cached");
         return;
     }
@@ -174,13 +179,16 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
         eprintln!("ASTRO AVATAR CACHE: rejected; thumbnail size outside 1..=32768 bytes");
         return;
     }
-    let extension = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") { "png" }
-        else if bytes.starts_with(b"\xff\xd8\xff") { "jpg" }
-        else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" { "webp" }
-        else {
-            eprintln!("ASTRO AVATAR CACHE: rejected; thumbnail is not PNG, JPEG or WebP");
-            return;
-        };
+    let extension = if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        "png"
+    } else if bytes.starts_with(b"\xff\xd8\xff") {
+        "jpg"
+    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        "webp"
+    } else {
+        eprintln!("ASTRO AVATAR CACHE: rejected; thumbnail is not PNG, JPEG or WebP");
+        return;
+    };
     if let Err(error) = fs::create_dir_all(&directory) {
         eprintln!("ASTRO AVATAR CACHE: failed to create cache directory: {error}");
         return;
@@ -189,7 +197,10 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
     let destination = directory.join(&filename);
     let temporary = directory.join(format!(".{filename}.{}.tmp", std::process::id()));
     let write_result = (|| -> std::io::Result<()> {
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temporary)?;
         file.write_all(&bytes)?;
         file.sync_all()?;
         fs::rename(&temporary, &destination)?;
@@ -200,7 +211,10 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
         eprintln!("ASTRO AVATAR CACHE: failed to write thumbnail: {error}");
         return;
     }
-    eprintln!("ASTRO AVATAR CACHE: saved authenticated thumbnail ({})", bytes.len());
+    eprintln!(
+        "ASTRO AVATAR CACHE: saved authenticated thumbnail ({})",
+        bytes.len()
+    );
     if let Ok(entries) = fs::read_dir(&directory) {
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
@@ -214,15 +228,31 @@ async fn cache_notification_avatar(client: &Client, user_id: &UserId, avatar_url
 /// Call lifecycle notices are often ordinary m.room.message events such as
 /// "[call started]". They are protocol status, not user-authored chat.
 fn is_call_lifecycle_message(body: &str) -> bool {
-    let normalized = body.trim().trim_start_matches('[').trim_end_matches(']')
-        .trim().to_ascii_lowercase();
+    let normalized = body
+        .trim()
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .trim()
+        .to_ascii_lowercase();
     let lifecycle = [
-        "call started", "call ended", "call joined", "call left",
-        "call ringing", "call missed", "call has started", "call has ended",
-        "voice call started", "voice call ended",
-        "video call started", "video call ended",
-        "started a call", "ended a call", "joined the call", "left the call",
-        "call was started", "call was ended",
+        "call started",
+        "call ended",
+        "call joined",
+        "call left",
+        "call ringing",
+        "call missed",
+        "call has started",
+        "call has ended",
+        "voice call started",
+        "voice call ended",
+        "video call started",
+        "video call ended",
+        "started a call",
+        "ended a call",
+        "joined the call",
+        "left the call",
+        "call was started",
+        "call was ended",
     ];
     if lifecycle.contains(&normalized.as_str()) {
         return true;
@@ -232,7 +262,8 @@ fn is_call_lifecycle_message(body: &str) -> bool {
     // name, e.g. "[Alice Smith started a call]". Match only the known
     // lifecycle suffixes; ordinary user-authored messages remain untouched.
     lifecycle.iter().any(|phrase| {
-        normalized.strip_suffix(phrase)
+        normalized
+            .strip_suffix(phrase)
             .is_some_and(|prefix| prefix.trim().ends_with(|ch: char| ch.is_alphanumeric()))
             && normalized.ends_with(&format!(" {phrase}"))
     })
@@ -243,7 +274,9 @@ fn is_call_lifecycle_message(body: &str) -> bool {
 async fn room_notifications_muted(client: &Client, room: &Room) -> bool {
     let settings = client.notification_settings().await;
     matches!(
-        settings.get_user_defined_room_notification_mode(room.room_id()).await,
+        settings
+            .get_user_defined_room_notification_mode(room.room_id())
+            .await,
         Some(RoomNotificationMode::Mute)
     )
 }
@@ -273,7 +306,8 @@ pub fn register_notification_handler(client: &Client, queue: NotificationQueue) 
                 // Verification requests and generated call-state notices are
                 // handled by their own subsystems, not as chat notifications.
                 if matches!(&event.content.msgtype, MessageType::VerificationRequest(_))
-                    || is_call_lifecycle_message(event.content.body()) {
+                    || is_call_lifecycle_message(event.content.body())
+                {
                     return;
                 }
 
@@ -283,10 +317,17 @@ pub fn register_notification_handler(client: &Client, queue: NotificationQueue) 
                         let cache_client = client.clone();
                         let cache_user = event.sender.clone();
                         tokio::spawn(async move {
-                            cache_notification_avatar(&cache_client, &cache_user, avatar.as_deref()).await;
+                            cache_notification_avatar(
+                                &cache_client,
+                                &cache_user,
+                                avatar.as_deref(),
+                            )
+                            .await;
                         });
                     }
-                    Ok(None) => eprintln!("ASTRO AVATAR CACHE: sender membership unavailable in room sync state"),
+                    Ok(None) => eprintln!(
+                        "ASTRO AVATAR CACHE: sender membership unavailable in room sync state"
+                    ),
                     Err(_) => eprintln!("ASTRO AVATAR CACHE: sender membership lookup failed"),
                 }
 
@@ -429,40 +470,62 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     return;
                 };
                 if value.get("type").and_then(Value::as_str)
-                    != Some("org.matrix.msc3401.call.member") {
+                    != Some("org.matrix.msc3401.call.member")
+                {
                     return;
                 }
 
-                let Some(own_user_id) = client.user_id() else { return; };
-                let Some(sender_str) = value.get("sender").and_then(Value::as_str) else { return; };
-                let Ok(sender) = UserId::parse(sender_str) else { return; };
+                let Some(own_user_id) = client.user_id() else {
+                    return;
+                };
+                let Some(sender_str) = value.get("sender").and_then(Value::as_str) else {
+                    return;
+                };
+                let Ok(sender) = UserId::parse(sender_str) else {
+                    return;
+                };
                 if sender == own_user_id {
                     return;
                 }
 
-                let Some(state_key) = value.get("state_key").and_then(Value::as_str) else { return; };
-                let Some(content) = value.get("content").filter(|content| content.is_object()) else {
+                let Some(state_key) = value.get("state_key").and_then(Value::as_str) else {
                     return;
                 };
-                let Some(device_id) = content.get("device_id").and_then(Value::as_str)
-                    .filter(|device_id| !device_id.is_empty()) else { return; };
+                let Some(content) = value.get("content").filter(|content| content.is_object())
+                else {
+                    return;
+                };
+                let Some(device_id) = content
+                    .get("device_id")
+                    .and_then(Value::as_str)
+                    .filter(|device_id| !device_id.is_empty())
+                else {
+                    return;
+                };
                 let expected_state_key = format!("_{sender}_{device_id}_m.call");
                 let alternate_state_key = format!("{sender}_{device_id}_m.call");
                 if state_key != expected_state_key && state_key != alternate_state_key {
                     return;
                 }
                 if content.get("application").and_then(Value::as_str) != Some("m.call")
-                    || content.get("scope").and_then(Value::as_str) != Some("m.room") {
+                    || content.get("scope").and_then(Value::as_str) != Some("m.room")
+                {
                     return;
                 }
 
                 // Empty content or an absent expiry is a cleared/inactive
                 // membership, not an incoming call.
-                let Some(expires) = content.get("expires").and_then(Value::as_u64)
+                let Some(expires) = content
+                    .get("expires")
+                    .and_then(Value::as_u64)
                     .filter(|expires| *expires > 0 && *expires <= 24 * 60 * 60 * 1000)
-                    else { return; };
+                else {
+                    return;
+                };
                 let Some(origin_server_ts) = value.get("origin_server_ts").and_then(Value::as_u64)
-                    else { return; };
+                else {
+                    return;
+                };
                 let expires_at_ms = origin_server_ts.saturating_add(expires);
                 let now_ms = SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -474,24 +537,38 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
 
                 // Only surface the event while it remains the current state
                 // for this exact sender/device membership key.
-                let event_id = value.get("event_id").and_then(Value::as_str)
-                    .unwrap_or_default().to_owned();
+                let event_id = value
+                    .get("event_id")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned();
                 if event_id.is_empty() {
                     return;
                 }
-                let Ok(state_events) = room.get_state_events(
-                    StateEventType::from("org.matrix.msc3401.call.member")
-                ).await else { return; };
+                let Ok(state_events) = room
+                    .get_state_events(StateEventType::from("org.matrix.msc3401.call.member"))
+                    .await
+                else {
+                    return;
+                };
                 let mut is_current = false;
                 let mut own_active_membership = false;
                 for state_event in state_events {
                     let raw = match state_event {
-                        matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Sync(raw) => raw,
-                        matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Stripped(_) => continue,
+                        matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Sync(
+                            raw,
+                        ) => raw,
+                        matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Stripped(
+                            _,
+                        ) => continue,
                     };
-                    let Ok(current) = serde_json::from_str::<Value>(raw.json().get()) else { continue; };
+                    let Ok(current) = serde_json::from_str::<Value>(raw.json().get()) else {
+                        continue;
+                    };
                     if current.get("state_key").and_then(Value::as_str) == Some(state_key)
-                        && current.get("event_id").and_then(Value::as_str) == Some(event_id.as_str()) {
+                        && current.get("event_id").and_then(Value::as_str)
+                            == Some(event_id.as_str())
+                    {
                         is_current = true;
                     }
 
@@ -507,7 +584,8 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                             && own_expiry.is_some_and(|expiry| expiry > 0)
                             && own_timestamp.is_some_and(|timestamp| {
                                 timestamp.saturating_add(own_expiry.unwrap_or_default()) > now_ms
-                            }) {
+                            })
+                        {
                             own_active_membership = true;
                         }
                     }
@@ -518,11 +596,18 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
 
                 // Do not identify a participant in a group call as a direct
                 // caller. Require exactly two joined human members.
-                let Ok(joined_ids) = room.human_member_ids(matrix_sdk::RoomMemberships::JOIN).await
-                    else { return; };
+                let Ok(joined_ids) = room
+                    .human_member_ids(matrix_sdk::RoomMemberships::JOIN)
+                    .await
+                else {
+                    return;
+                };
                 if joined_ids.len() != 2
-                    || !joined_ids.iter().any(|id| id.as_str() == own_user_id.as_str())
-                    || !joined_ids.iter().any(|id| id.as_str() == sender.as_str()) {
+                    || !joined_ids
+                        .iter()
+                        .any(|id| id.as_str() == own_user_id.as_str())
+                    || !joined_ids.iter().any(|id| id.as_str() == sender.as_str())
+                {
                     return;
                 }
 
@@ -530,7 +615,8 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                     return;
                 };
                 let sender_id = sender.to_string();
-                let display_name = sender_member.display_name()
+                let display_name = sender_member
+                    .display_name()
                     .map(str::trim)
                     .filter(|name| !name.is_empty())
                     .map(str::to_owned)
@@ -540,7 +626,12 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
                 let cache_user = sender.clone();
                 let cache_avatar_url = avatar_url.clone();
                 tokio::spawn(async move {
-                    cache_notification_avatar(&cache_client, &cache_user, cache_avatar_url.as_deref()).await;
+                    cache_notification_avatar(
+                        &cache_client,
+                        &cache_user,
+                        cache_avatar_url.as_deref(),
+                    )
+                    .await;
                 });
                 let call_intent = match content.get("m.call.intent").and_then(Value::as_str) {
                     Some("audio") => "audio",
@@ -564,23 +655,20 @@ pub fn register_incoming_call_handler(client: &Client, queue: NotificationQueue)
     // MSC4310 declines are relations to the exact MSC4075 notification event.
     // The caller uses this to stop ringing, and for one-to-one calls to end
     // its LiveKit session and withdraw its MatrixRTC membership.
-    client.add_event_handler(
-        move |event: AnySyncMessageLikeEvent, room: Room| {
-            let queue = decline_queue.clone();
+    client.add_event_handler(move |event: AnySyncMessageLikeEvent, room: Room| {
+        let queue = decline_queue.clone();
 
-            async move {
-                let AnySyncMessageLikeEvent::RtcDecline(
-                    SyncMessageLikeEvent::Original(event)
-                ) = event else {
-                    return;
-                };
+        async move {
+            let AnySyncMessageLikeEvent::RtcDecline(SyncMessageLikeEvent::Original(event)) = event
+            else {
+                return;
+            };
 
-                queue.push_incoming_call_decline(IncomingCallDecline {
-                    room_id: room.room_id().to_string(),
-                    notification_event_id: event.content.relates_to.event_id.to_string(),
-                    sender: event.sender.to_string(),
-                });
-            }
-        },
-    );
+            queue.push_incoming_call_decline(IncomingCallDecline {
+                room_id: room.room_id().to_string(),
+                notification_event_id: event.content.relates_to.event_id.to_string(),
+                sender: event.sender.to_string(),
+            });
+        }
+    });
 }

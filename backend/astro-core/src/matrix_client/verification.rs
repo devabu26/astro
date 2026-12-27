@@ -236,6 +236,4 @@ impl MatrixClientManager {
                 .map_err(|error| format!("Could not reject verification: {error}"))
         })
     }
-
 }
-

@@ -6,7 +6,6 @@ pub extern "C" fn astro_matrix_set_rtc_allow_unverified_devices(enabled: i32) {
     crate::rtc_e2ee::set_allow_unverified_devices(enabled != 0);
 }
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_decline_rtc_call(
     handle: *mut MatrixClientManager,
@@ -35,12 +34,14 @@ pub unsafe extern "C" fn astro_matrix_decline_rtc_call(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while declining MatrixRTC call");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while declining MatrixRTC call",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_accept_rtc_call(
@@ -68,12 +69,14 @@ pub unsafe extern "C" fn astro_matrix_accept_rtc_call(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while accepting MatrixRTC call");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while accepting MatrixRTC call",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_join_rtc_room(
@@ -101,12 +104,14 @@ pub unsafe extern "C" fn astro_matrix_join_rtc_room(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while joining MatrixRTC presence");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while joining MatrixRTC presence",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_leave_rtc_room(
@@ -134,13 +139,14 @@ pub unsafe extern "C" fn astro_matrix_leave_rtc_room(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while leaving MatrixRTC presence");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while leaving MatrixRTC presence",
+            );
             -1
         }
     }
 }
-
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
@@ -182,12 +188,14 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while starting LiveKit audio");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while starting LiveKit audio",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_set_rtc_audio_processing_options(
@@ -223,7 +231,10 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_processing_options(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while updating call audio processing");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while updating call audio processing",
+            );
             -1
         }
     }
@@ -255,7 +266,11 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_remote_audio_reference_frame(
         let room_id = read_input(room_id, "Room ID")?;
         let samples = std::slice::from_raw_parts(pcm_data, pcm_samples as usize);
         (&mut *handle).push_rtc_remote_audio_reference_frame(
-            room_id, samples, sample_rate, channels, delay_ms
+            room_id,
+            samples,
+            sample_rate,
+            channels,
+            delay_ms,
         )
     }));
     match result {
@@ -265,7 +280,10 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_remote_audio_reference_frame(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while processing speaker-reference audio");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while processing speaker-reference audio",
+            );
             -1
         }
     }
@@ -299,12 +317,14 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_video(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while starting LiveKit video");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while starting LiveKit video",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_start_rtc_screenshare(
@@ -335,12 +355,14 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_screenshare(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while starting LiveKit screen share");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while starting LiveKit screen share",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
@@ -369,9 +391,12 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
 
-        if width < 2 || height < 2
-            || width > 1920 || height > 1080
-            || width % 2 != 0 || height % 2 != 0
+        if width < 2
+            || height < 2
+            || width > 1920
+            || height > 1080
+            || width % 2 != 0
+            || height % 2 != 0
         {
             return Err("Invalid video frame dimensions".to_string());
         }
@@ -383,8 +408,8 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
             .checked_add(y_size / 2)
             .ok_or_else(|| "Video frame size overflow".to_string())?;
 
-        let supplied_size = usize::try_from(frame_data_len)
-            .map_err(|_| "Video frame is too large".to_string())?;
+        let supplied_size =
+            usize::try_from(frame_data_len).map_err(|_| "Video frame is too large".to_string())?;
 
         if supplied_size != expected_size {
             return Err(format!(
@@ -396,12 +421,7 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
         // push_rtc_video_frame copies the data into a LiveKit-owned buffer.
         let bytes = std::slice::from_raw_parts(frame_data, supplied_size);
 
-        (&mut *handle).push_rtc_video_frame(
-            room_id,
-            width,
-            height,
-            bytes,
-        )
+        (&mut *handle).push_rtc_video_frame(room_id, width, height, bytes)
     }));
 
     match result {
@@ -411,12 +431,14 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while submitting LiveKit video frame");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while submitting LiveKit video frame",
+            );
             -1
         }
     }
 }
-
 
 // Opaque Rust-owned I420 allocation used by the Mir screen capture path.
 // C++ writes into the returned planes, then transfers this object to submit.
@@ -424,7 +446,6 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_video_frame(
 pub struct AstroRtcI420Frame {
     buffer: Option<I420Buffer>,
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_create_rtc_screenshare_frame(
@@ -439,55 +460,91 @@ pub unsafe extern "C" fn astro_matrix_create_rtc_screenshare_frame(
     stride_v_out: *mut u32,
     error_out: *mut *mut c_char,
 ) -> i32 {
-    if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if !frame_out.is_null() { *frame_out = ptr::null_mut(); }
-    if !plane_y_out.is_null() { *plane_y_out = ptr::null_mut(); }
-    if !plane_u_out.is_null() { *plane_u_out = ptr::null_mut(); }
-    if !plane_v_out.is_null() { *plane_v_out = ptr::null_mut(); }
-    if !stride_y_out.is_null() { *stride_y_out = 0; }
-    if !stride_u_out.is_null() { *stride_u_out = 0; }
-    if !stride_v_out.is_null() { *stride_v_out = 0; }
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if !frame_out.is_null() {
+        *frame_out = ptr::null_mut();
+    }
+    if !plane_y_out.is_null() {
+        *plane_y_out = ptr::null_mut();
+    }
+    if !plane_u_out.is_null() {
+        *plane_u_out = ptr::null_mut();
+    }
+    if !plane_v_out.is_null() {
+        *plane_v_out = ptr::null_mut();
+    }
+    if !stride_y_out.is_null() {
+        *stride_y_out = 0;
+    }
+    if !stride_u_out.is_null() {
+        *stride_u_out = 0;
+    }
+    if !stride_v_out.is_null() {
+        *stride_v_out = 0;
+    }
 
-    if frame_out.is_null() || plane_y_out.is_null() || stride_y_out.is_null()
-        || plane_u_out.is_null() || stride_u_out.is_null()
-        || plane_v_out.is_null() || stride_v_out.is_null()
+    if frame_out.is_null()
+        || plane_y_out.is_null()
+        || stride_y_out.is_null()
+        || plane_u_out.is_null()
+        || stride_u_out.is_null()
+        || plane_v_out.is_null()
+        || stride_v_out.is_null()
     {
-        set_rtc_error(error_out, "Screen-share frame output pointers must not be null");
+        set_rtc_error(
+            error_out,
+            "Screen-share frame output pointers must not be null",
+        );
         return -1;
     }
 
-    let result = catch_unwind(AssertUnwindSafe(|| -> Result<*mut AstroRtcI420Frame, String> {
-        let pixels = (width as u64).checked_mul(height as u64)
-            .ok_or_else(|| "Screen-share frame dimensions overflow".to_string())?;
-        if width < 2 || height < 2 || width > 1920 || height > 1920
-            || width % 2 != 0 || height % 2 != 0 || pixels > 2_073_600
-        {
-            return Err("Screen-share frame dimensions must be even, no larger than 1920 pixels per side, and within a 1080p pixel budget".into());
-        }
+    let result = catch_unwind(AssertUnwindSafe(
+        || -> Result<*mut AstroRtcI420Frame, String> {
+            let pixels = (width as u64)
+                .checked_mul(height as u64)
+                .ok_or_else(|| "Screen-share frame dimensions overflow".to_string())?;
+            if width < 2
+                || height < 2
+                || width > 1920
+                || height > 1920
+                || width % 2 != 0
+                || height % 2 != 0
+                || pixels > 2_073_600
+            {
+                return Err("Screen-share frame dimensions must be even, no larger than 1920 pixels per side, and within a 1080p pixel budget".into());
+            }
 
-        let mut buffer = I420Buffer::new(width, height);
-        let (stride_y, stride_u, stride_v) = buffer.strides();
-        let (plane_y, plane_u, plane_v) = buffer.data_mut();
-        let min_y = (stride_y as usize).checked_mul(height as usize)
-            .ok_or_else(|| "I420 luma plane size overflow".to_string())?;
-        let chroma_height = (height / 2) as usize;
-        let min_u = (stride_u as usize).checked_mul(chroma_height)
-            .ok_or_else(|| "I420 U plane size overflow".to_string())?;
-        let min_v = (stride_v as usize).checked_mul(chroma_height)
-            .ok_or_else(|| "I420 V plane size overflow".to_string())?;
-        if plane_y.len() < min_y || plane_u.len() < min_u || plane_v.len() < min_v {
-            return Err("LiveKit allocated an unexpectedly small I420 frame".into());
-        }
+            let mut buffer = I420Buffer::new(width, height);
+            let (stride_y, stride_u, stride_v) = buffer.strides();
+            let (plane_y, plane_u, plane_v) = buffer.data_mut();
+            let min_y = (stride_y as usize)
+                .checked_mul(height as usize)
+                .ok_or_else(|| "I420 luma plane size overflow".to_string())?;
+            let chroma_height = (height / 2) as usize;
+            let min_u = (stride_u as usize)
+                .checked_mul(chroma_height)
+                .ok_or_else(|| "I420 U plane size overflow".to_string())?;
+            let min_v = (stride_v as usize)
+                .checked_mul(chroma_height)
+                .ok_or_else(|| "I420 V plane size overflow".to_string())?;
+            if plane_y.len() < min_y || plane_u.len() < min_u || plane_v.len() < min_v {
+                return Err("LiveKit allocated an unexpectedly small I420 frame".into());
+            }
 
-        *plane_y_out = plane_y.as_mut_ptr();
-        *stride_y_out = stride_y;
-        *plane_u_out = plane_u.as_mut_ptr();
-        *stride_u_out = stride_u;
-        *plane_v_out = plane_v.as_mut_ptr();
-        *stride_v_out = stride_v;
+            *plane_y_out = plane_y.as_mut_ptr();
+            *stride_y_out = stride_y;
+            *plane_u_out = plane_u.as_mut_ptr();
+            *stride_u_out = stride_u;
+            *plane_v_out = plane_v.as_mut_ptr();
+            *stride_v_out = stride_v;
 
-        Ok(Box::into_raw(Box::new(AstroRtcI420Frame { buffer: Some(buffer) })))
-    }));
+            Ok(Box::into_raw(Box::new(AstroRtcI420Frame {
+                buffer: Some(buffer),
+            })))
+        },
+    ));
 
     match result {
         Ok(Ok(frame)) => {
@@ -499,22 +556,21 @@ pub unsafe extern "C" fn astro_matrix_create_rtc_screenshare_frame(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while allocating LiveKit screen-share frame");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while allocating LiveKit screen-share frame",
+            );
             -1
         }
     }
 }
 
-
 #[no_mangle]
-pub unsafe extern "C" fn astro_matrix_free_rtc_screenshare_frame(
-    frame: *mut AstroRtcI420Frame,
-) {
+pub unsafe extern "C" fn astro_matrix_free_rtc_screenshare_frame(frame: *mut AstroRtcI420Frame) {
     if !frame.is_null() {
         let _ = catch_unwind(AssertUnwindSafe(|| drop(Box::from_raw(frame))));
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
@@ -523,7 +579,9 @@ pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
     frame: *mut AstroRtcI420Frame,
     error_out: *mut *mut c_char,
 ) -> i32 {
-    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
     if frame.is_null() {
         set_rtc_error(error_out, "Screen-share I420 frame must not be null");
         return -1;
@@ -539,7 +597,8 @@ pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
-        let buffer = frame.buffer
+        let buffer = frame
+            .buffer
             .ok_or_else(|| "Screen-share I420 frame was already consumed".to_string())?;
         (&mut *handle).push_rtc_screenshare_i420_buffer(room_id, buffer)
     }));
@@ -553,12 +612,14 @@ pub unsafe extern "C" fn astro_matrix_submit_rtc_screenshare_frame(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while submitting LiveKit screen-share frame");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while submitting LiveKit screen-share frame",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_stop_rtc_video(
@@ -586,35 +647,53 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_video(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while stopping LiveKit video");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while stopping LiveKit video",
+            );
             -1
         }
     }
 }
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_push_rtc_microphone_audio_frame(
-    handle: *mut MatrixClientManager, room_id: *const c_char,
-    pcm_data: *const i16, pcm_samples: u64, capture_delay_ms: i32,
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    pcm_data: *const i16,
+    pcm_samples: u64,
+    capture_delay_ms: i32,
     error_out: *mut *mut c_char,
 ) -> i32 {
-    if !error_out.is_null() { *error_out = ptr::null_mut(); }
-    if handle.is_null() { set_rtc_error(error_out, "Matrix client handle must not be null"); return -1; }
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_rtc_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
     if pcm_data.is_null() || pcm_samples == 0 || pcm_samples > 1920 {
-        set_rtc_error(error_out, "Microphone PCM frame is invalid"); return -1;
+        set_rtc_error(error_out, "Microphone PCM frame is invalid");
+        return -1;
     }
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         let samples = std::slice::from_raw_parts(pcm_data, pcm_samples as usize);
-        (&mut *handle).push_rtc_microphone_audio_frame(
-            room_id, samples, capture_delay_ms
-        )
+        (&mut *handle).push_rtc_microphone_audio_frame(room_id, samples, capture_delay_ms)
     }));
     match result {
         Ok(Ok(())) => 0,
-        Ok(Err(message)) => { set_rtc_error(error_out, &message); -1 }
-        Err(_) => { set_rtc_error(error_out, "Unexpected Rust panic while submitting microphone audio"); -1 }
+        Ok(Err(message)) => {
+            set_rtc_error(error_out, &message);
+            -1
+        }
+        Err(_) => {
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while submitting microphone audio",
+            );
+            -1
+        }
     }
 }
 
@@ -658,12 +737,14 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_screenshare_audio_frame(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while submitting screen-share audio");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while submitting screen-share audio",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_stop_rtc_screenshare(
@@ -692,12 +773,14 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_screenshare(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while starting asynchronous screen-share teardown");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while starting asynchronous screen-share teardown",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_poll_rtc_screenshare_stop(
@@ -726,12 +809,14 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_screenshare_stop(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while polling screen-share teardown");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while polling screen-share teardown",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_stop_rtc_audio(
@@ -759,12 +844,14 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_audio(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while stopping LiveKit audio");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while stopping LiveKit audio",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_set_rtc_audio_muted(
@@ -793,12 +880,14 @@ pub unsafe extern "C" fn astro_matrix_set_rtc_audio_muted(
             -1
         }
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while changing LiveKit microphone mute state");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while changing LiveKit microphone mute state",
+            );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_poll_rtc_memberships_json(
@@ -823,22 +912,22 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_memberships_json(
         Ok(json) => match CString::new(json) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_rtc_error(error_out,
+                set_rtc_error(
+                    error_out,
                     "MatrixRTC membership data contained an invalid null character",
                 );
                 ptr::null_mut()
             }
         },
         Err(_) => {
-            set_rtc_error(error_out,
+            set_rtc_error(
+                error_out,
                 "Unexpected Rust panic while polling MatrixRTC memberships",
             );
             ptr::null_mut()
         }
     }
 }
-
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_poll_rtc_audio_events_json(
@@ -863,21 +952,22 @@ pub unsafe extern "C" fn astro_matrix_poll_rtc_audio_events_json(
         Ok(json) => match CString::new(json) {
             Ok(value) => value.into_raw(),
             Err(_) => {
-                set_rtc_error(error_out,
+                set_rtc_error(
+                    error_out,
                     "LiveKit audio event data contained an invalid null character",
                 );
                 ptr::null_mut()
             }
         },
         Err(_) => {
-            set_rtc_error(error_out,
+            set_rtc_error(
+                error_out,
                 "Unexpected Rust panic while polling LiveKit audio events",
             );
             ptr::null_mut()
         }
     }
 }
-
 
 #[repr(C)]
 pub struct AstroRtcAudioFrame {
@@ -888,7 +978,6 @@ pub struct AstroRtcAudioFrame {
     pub data: *mut u8,
     pub len: usize,
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
@@ -920,7 +1009,9 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
             let identity = match CString::new(identity) {
                 Ok(value) => value.into_raw(),
                 Err(_) => {
-                    unsafe { drop(CString::from_raw(room_id)); }
+                    unsafe {
+                        drop(CString::from_raw(room_id));
+                    }
                     set_rtc_error(error_out, "Audio frame identity contained a null byte");
                     return ptr::null_mut();
                 }
@@ -939,33 +1030,38 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_audio_frame(
         }
         Ok(None) => ptr::null_mut(),
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while retrieving a LiveKit audio frame");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while retrieving a LiveKit audio frame",
+            );
             ptr::null_mut()
         }
     }
 }
 
-
 #[no_mangle]
-pub unsafe extern "C" fn astro_matrix_rtc_audio_frame_free(
-    frame: *mut AstroRtcAudioFrame,
-) {
+pub unsafe extern "C" fn astro_matrix_rtc_audio_frame_free(frame: *mut AstroRtcAudioFrame) {
     if frame.is_null() {
         return;
     }
     let frame = unsafe { Box::from_raw(frame) };
     if !frame.room_id.is_null() {
-        unsafe { drop(CString::from_raw(frame.room_id)); }
+        unsafe {
+            drop(CString::from_raw(frame.room_id));
+        }
     }
     if !frame.identity.is_null() {
-        unsafe { drop(CString::from_raw(frame.identity)); }
+        unsafe {
+            drop(CString::from_raw(frame.identity));
+        }
     }
     if !frame.data.is_null() {
         let slice = ptr::slice_from_raw_parts_mut(frame.data, frame.len);
-        unsafe { drop(Box::from_raw(slice)); }
+        unsafe {
+            drop(Box::from_raw(slice));
+        }
     }
 }
-
 
 #[repr(C)]
 pub struct AstroRtcVideoFrame {
@@ -977,7 +1073,6 @@ pub struct AstroRtcVideoFrame {
     pub data: *mut u8,
     pub len: usize,
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
@@ -1009,7 +1104,9 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
             let identity = match CString::new(identity) {
                 Ok(value) => value.into_raw(),
                 Err(_) => {
-                    unsafe { drop(CString::from_raw(room_id)); }
+                    unsafe {
+                        drop(CString::from_raw(room_id));
+                    }
                     set_rtc_error(error_out, "Video frame identity contained a null byte");
                     return ptr::null_mut();
                 }
@@ -1040,32 +1137,40 @@ pub unsafe extern "C" fn astro_matrix_take_rtc_video_frame(
         }
         Ok(None) => ptr::null_mut(),
         Err(_) => {
-            set_rtc_error(error_out, "Unexpected Rust panic while retrieving a LiveKit video frame");
+            set_rtc_error(
+                error_out,
+                "Unexpected Rust panic while retrieving a LiveKit video frame",
+            );
             ptr::null_mut()
         }
     }
 }
 
-
 #[no_mangle]
-pub unsafe extern "C" fn astro_matrix_rtc_video_frame_free(
-    frame: *mut AstroRtcVideoFrame,
-) {
+pub unsafe extern "C" fn astro_matrix_rtc_video_frame_free(frame: *mut AstroRtcVideoFrame) {
     if frame.is_null() {
         return;
     }
     let frame = unsafe { Box::from_raw(frame) };
     if !frame.room_id.is_null() {
-        unsafe { drop(CString::from_raw(frame.room_id)); }
+        unsafe {
+            drop(CString::from_raw(frame.room_id));
+        }
     }
     if !frame.identity.is_null() {
-        unsafe { drop(CString::from_raw(frame.identity)); }
+        unsafe {
+            drop(CString::from_raw(frame.identity));
+        }
     }
     if !frame.source.is_null() {
-        unsafe { drop(CString::from_raw(frame.source)); }
+        unsafe {
+            drop(CString::from_raw(frame.source));
+        }
     }
     if !frame.data.is_null() {
         let slice = ptr::slice_from_raw_parts_mut(frame.data, frame.len);
-        unsafe { drop(Box::from_raw(slice)); }
+        unsafe {
+            drop(Box::from_raw(slice));
+        }
     }
 }

@@ -9,9 +9,14 @@ fn resample_audio_frames(
     output_rate: u32,
     channels: u32,
 ) -> Result<Vec<i16>, String> {
-    if channels == 0 || channels > 2
-        || input_rate < 8000 || input_rate > 96000 || input_rate % 100 != 0
-        || output_rate < 8000 || output_rate > 96000 || output_rate % 100 != 0
+    if channels == 0
+        || channels > 2
+        || input_rate < 8000
+        || input_rate > 96000
+        || input_rate % 100 != 0
+        || output_rate < 8000
+        || output_rate > 96000
+        || output_rate % 100 != 0
     {
         return Err("Unsupported audio-processing PCM format".into());
     }
@@ -78,13 +83,19 @@ mod aec_delay_tests {
 }
 
 impl MatrixClientManager {
-    pub fn decline_rtc_call(&self, room_id: &str, notification_event_id: &str) -> Result<(), String> {
+    pub fn decline_rtc_call(
+        &self,
+        room_id: &str,
+        notification_event_id: &str,
+    ) -> Result<(), String> {
         let room_id = room_id.trim();
         let notification_event_id = notification_event_id.trim();
         if room_id.is_empty() || notification_event_id.is_empty() {
             return Err("Room ID and call notification event ID are required".into());
         }
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
@@ -92,7 +103,8 @@ impl MatrixClientManager {
         let parsed_event_id = matrix_sdk::ruma::EventId::parse(notification_event_id)
             .map_err(|error| format!("Invalid call notification event ID: {error}"))?;
         self.runtime.block_on(async move {
-            let room = client.get_room(&parsed_room_id)
+            let room = client
+                .get_room(&parsed_room_id)
                 .ok_or_else(|| "The call's Matrix room is no longer available".to_string())?;
             let content = serde_json::json!({
                 "m.relates_to": {
@@ -100,7 +112,8 @@ impl MatrixClientManager {
                     "event_id": parsed_event_id.as_str()
                 }
             });
-            room.send_raw("org.matrix.msc4310.rtc.decline", content).await
+            room.send_raw("org.matrix.msc4310.rtc.decline", content)
+                .await
                 .map_err(|error| format!("Could not decline the MatrixRTC call: {error}"))?;
             Ok(())
         })
@@ -143,7 +156,9 @@ impl MatrixClientManager {
                 return Ok(());
             }
 
-            let client = self.client.as_ref()
+            let client = self
+                .client
+                .as_ref()
                 .ok_or_else(|| "No active Matrix session".to_string())?
                 .clone();
             let lookup_client = client.clone();
@@ -151,9 +166,12 @@ impl MatrixClientManager {
                 .map_err(|error| format!("Invalid room ID: {error}"))?;
             let existing_transport = self.rtc_livekit_services.get(room_id).cloned();
             let (room, encrypted, transport) = self.runtime.block_on(async move {
-                let room = lookup_client.get_room(&parsed_room_id)
-                    .ok_or_else(|| "The existing MatrixRTC membership refers to an unavailable room".to_string())?;
-                let encrypted = room.latest_encryption_state().await
+                let room = lookup_client.get_room(&parsed_room_id).ok_or_else(|| {
+                    "The existing MatrixRTC membership refers to an unavailable room".to_string()
+                })?;
+                let encrypted = room
+                    .latest_encryption_state()
+                    .await
                     .map_err(|error| format!("Could not determine room encryption state: {error}"))?
                     .is_encrypted();
                 let transport = match existing_transport {
@@ -162,18 +180,25 @@ impl MatrixClientManager {
                 };
                 Ok::<_, String>((room, encrypted, transport))
             })?;
-            self.rtc_livekit_services.insert(room_id.to_owned(), transport);
+            self.rtc_livekit_services
+                .insert(room_id.to_owned(), transport);
 
             if encrypted && !self.rtc_e2ee_sessions.contains_key(room_id) {
-                let session = if let Some((member_id, _)) = self.rtc_modern_memberships.get(room_id) {
+                let session = if let Some((member_id, _)) = self.rtc_modern_memberships.get(room_id)
+                {
                     RtcE2eeSession::start(
-                        self.runtime.as_ref(), client.clone(), room, member_id.clone()
+                        self.runtime.as_ref(),
+                        client.clone(),
+                        room,
+                        member_id.clone(),
                     )?
                 } else {
-                    let user_id = client.user_id()
-                        .ok_or_else(|| "Matrix user ID is unavailable for legacy RTC E2EE".to_string())?;
-                    let device_id = client.device_id()
-                        .ok_or_else(|| "Matrix device ID is unavailable for legacy RTC E2EE".to_string())?;
+                    let user_id = client.user_id().ok_or_else(|| {
+                        "Matrix user ID is unavailable for legacy RTC E2EE".to_string()
+                    })?;
+                    let device_id = client.device_id().ok_or_else(|| {
+                        "Matrix device ID is unavailable for legacy RTC E2EE".to_string()
+                    })?;
                     RtcE2eeSession::start_legacy(
                         self.runtime.as_ref(),
                         client.clone(),
@@ -198,7 +223,9 @@ impl MatrixClientManager {
             return Ok(());
         }
 
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
 
@@ -234,8 +261,8 @@ impl MatrixClientManager {
             // transport. Selecting MSC4354 solely from local capabilities can
             // connect to the SFU with an incompatible member/key identity.
             let sticky_events_supported = client.supports_sticky_events().await.unwrap_or(false);
-            let native_sliding_sync_available = client.available_sliding_sync_versions().await.iter()
-                .any(|version| matches!(version, Version::Native));
+            let native_sliding_sync_available =
+                !client.available_sliding_sync_versions().await.is_empty();
             let sticky_supported = sticky_events_supported && native_sliding_sync_available;
             let active_legacy_membership = has_active_legacy_membership(&room).await;
             let active_modern_membership = has_active_modern_membership(&room);
@@ -439,7 +466,7 @@ impl MatrixClientManager {
                                     "event_id": response.response.event_id.as_str(),
                                     "membership_event_id": notification_event_id.as_str()
                                 }).to_string();
-                                let relay_result = client.http_client()
+                                let relay_result = client.http_client().raw()
                                     .post("https://astro-push-gateway.devabu.workers.dev/v1/call/notify")
                                     .bearer_auth(access_token)
                                     .header("Content-Type", "application/json")
@@ -516,55 +543,60 @@ impl MatrixClientManager {
             Ok::<(String, Option<String>, Option<serde_json::Value>, bool, Option<(String, Vec<String>)>, RtcLiveKitTransport), String>((state_key, member_id, modern_membership, encrypted, outgoing_notification, livekit_transport))
         });
 
-        let (state_key, member_id, modern_membership, encrypted, outgoing_notification, livekit_transport) = result?;
-        self.rtc_local_memberships.insert(room_id.to_owned(), state_key.clone());
+        let (
+            state_key,
+            member_id,
+            modern_membership,
+            encrypted,
+            outgoing_notification,
+            livekit_transport,
+        ) = result?;
+        self.rtc_local_memberships
+            .insert(room_id.to_owned(), state_key.clone());
         if let Some(notification) = outgoing_notification {
-            self.rtc_outgoing_call_notifications.insert(room_id.to_owned(), notification);
+            self.rtc_outgoing_call_notifications
+                .insert(room_id.to_owned(), notification);
         }
         if let (Some(member_id), Some(modern_membership)) = (member_id, modern_membership) {
-            self.rtc_modern_memberships.insert(room_id.to_owned(), (member_id.clone(), modern_membership.clone()));
+            self.rtc_modern_memberships.insert(
+                room_id.to_owned(),
+                (member_id.clone(), modern_membership.clone()),
+            );
             if let Ok(mut renewals) = self.rtc_modern_renewals.lock() {
                 renewals.insert(room_id.to_owned(), modern_membership);
             }
         }
-        self.rtc_livekit_services.insert(
-            room_id.to_owned(),
-            livekit_transport,
-        );
+        self.rtc_livekit_services
+            .insert(room_id.to_owned(), livekit_transport);
 
         if encrypted {
-            let client = self.client.as_ref()
+            let client = self
+                .client
+                .as_ref()
                 .ok_or_else(|| "No active Matrix session".to_string())?
                 .clone();
             let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
                 .map_err(|error| format!("Invalid room ID for MatrixRTC E2EE: {error}"))?;
             let room = self.runtime.block_on(async {
-                client.get_room(&parsed_room_id)
-                    .ok_or_else(|| "Matrix room disappeared before E2EE key exchange could start".to_string())
+                client.get_room(&parsed_room_id).ok_or_else(|| {
+                    "Matrix room disappeared before E2EE key exchange could start".to_string()
+                })
             })?;
 
             let session = if let Some((member_id, _)) = self.rtc_modern_memberships.get(room_id) {
-                RtcE2eeSession::start(
-                    self.runtime.as_ref(),
-                    client,
-                    room,
-                    member_id.clone(),
-                )?
+                RtcE2eeSession::start(self.runtime.as_ref(), client, room, member_id.clone())?
             } else {
                 // Legacy MatrixRTC identifies the LiveKit participant as
                 // `$user_id:$device_id` unless a custom membershipID is set.
                 // Astro does not set a custom membershipID in its state event.
-                let user_id = client.user_id()
-                    .ok_or_else(|| "Matrix user ID is unavailable for legacy RTC E2EE".to_string())?;
-                let device_id = client.device_id()
-                    .ok_or_else(|| "Matrix device ID is unavailable for legacy RTC E2EE".to_string())?;
+                let user_id = client.user_id().ok_or_else(|| {
+                    "Matrix user ID is unavailable for legacy RTC E2EE".to_string()
+                })?;
+                let device_id = client.device_id().ok_or_else(|| {
+                    "Matrix device ID is unavailable for legacy RTC E2EE".to_string()
+                })?;
                 let legacy_member_id = format!("{user_id}:{device_id}");
-                RtcE2eeSession::start_legacy(
-                    self.runtime.as_ref(),
-                    client,
-                    room,
-                    legacy_member_id,
-                )?
+                RtcE2eeSession::start_legacy(self.runtime.as_ref(), client, room, legacy_member_id)?
             };
             let key_identity = session.local_livekit_identity().to_owned();
             self.rtc_e2ee_sessions.insert(room_id.to_owned(), session);
@@ -588,10 +620,7 @@ impl MatrixClientManager {
     /// Uses the MSC4195 homeserver endpoint for modern transports and the
     /// standalone /sfu/get service for legacy transports.
 
-    pub(super) fn rtc_livekit_credentials_json(
-        &mut self,
-        room_id: &str,
-    ) -> Result<String, String> {
+    pub(super) fn rtc_livekit_credentials_json(&mut self, room_id: &str) -> Result<String, String> {
         let room_id = room_id.trim();
         if room_id.is_empty() {
             return Err("Room ID is empty".into());
@@ -601,15 +630,19 @@ impl MatrixClientManager {
             return Err("Astro has no active MatrixRTC membership in this room".into());
         }
 
-        let transport = self.rtc_livekit_services
+        let transport = self
+            .rtc_livekit_services
             .get(room_id)
             .cloned()
             .ok_or_else(|| "No LiveKit transport was selected for this room".to_string())?;
-        let member_id = self.rtc_modern_memberships
+        let member_id = self
+            .rtc_modern_memberships
             .get(room_id)
             .map(|(member_id, _)| member_id.clone());
 
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
 
@@ -617,12 +650,14 @@ impl MatrixClientManager {
             .map_err(|error| format!("Invalid room ID: {error}"))?;
 
         self.runtime.block_on(async move {
-            let room = client.joined_rooms().into_iter()
+            let room = client
+                .joined_rooms()
+                .into_iter()
                 .find(|room| room.room_id() == &parsed_room_id)
                 .ok_or_else(|| "You are no longer joined to this room".to_string())?;
-            let (livekit_url, jwt) = fetch_rtc_livekit_credentials(
-                &client, &room, &transport, member_id.as_deref()
-            ).await?;
+            let (livekit_url, jwt) =
+                fetch_rtc_livekit_credentials(&client, &room, &transport, member_id.as_deref())
+                    .await?;
             Ok(serde_json::json!({ "url": livekit_url, "jwt": jwt }).to_string())
         })
     }
@@ -644,7 +679,10 @@ impl MatrixClientManager {
         let room_id = room_id.trim().to_owned();
 
         if sample_rate < 8000 || sample_rate > 96000 || sample_rate % 100 != 0 {
-            return Err("Microphone sample rate must be between 8 kHz and 96 kHz in 10 ms increments".into());
+            return Err(
+                "Microphone sample rate must be between 8 kHz and 96 kHz in 10 ms increments"
+                    .into(),
+            );
         }
         if channels == 0 || channels > 2 {
             return Err("Microphone input must be mono or stereo".into());
@@ -667,15 +705,19 @@ impl MatrixClientManager {
             self.rtc_e2ee_sessions.contains_key(&room_id)
         );
         if !self.rtc_e2ee_sessions.contains_key(&room_id) {
-            let client = self.client.as_ref()
+            let client = self
+                .client
+                .as_ref()
                 .ok_or_else(|| "No active Matrix session".to_string())?
                 .clone();
             let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id.as_str())
                 .map_err(|error| format!("Invalid room ID: {error}"))?;
             let encrypted = self.runtime.block_on(async {
-                let room = client.get_room(&parsed_room_id)
-                    .ok_or_else(|| "Matrix room is unavailable while checking call encryption".to_string())?;
-                room.latest_encryption_state().await
+                let room = client.get_room(&parsed_room_id).ok_or_else(|| {
+                    "Matrix room is unavailable while checking call encryption".to_string()
+                })?;
+                room.latest_encryption_state()
+                    .await
                     .map(|state| state.is_encrypted())
                     .map_err(|error| format!("Could not determine room encryption state: {error}"))
             })?;
@@ -723,7 +765,10 @@ impl MatrixClientManager {
             eprintln!(
                 "ASTRO RTC E2EE NEGOTIATION: active key snapshot; local_identity={}, keys={}",
                 local_identity,
-                keys.iter().map(|(identity, index, _)| format!("{identity}#{index}")).collect::<Vec<_>>().join(",")
+                keys.iter()
+                    .map(|(identity, index, _)| format!("{identity}#{index}"))
+                    .collect::<Vec<_>>()
+                    .join(",")
             );
             Some((local_identity, keys))
         } else {
@@ -761,7 +806,10 @@ impl MatrixClientManager {
                 e2ee_installed_keys.insert((identity, index), key);
             }
 
-            if !e2ee_installed_keys.keys().any(|(identity, _)| identity == &local_identity) {
+            if !e2ee_installed_keys
+                .keys()
+                .any(|(identity, _)| identity == &local_identity)
+            {
                 return Err("No active local MatrixRTC key is installed in LiveKit".into());
             }
             eprintln!(
@@ -774,9 +822,8 @@ impl MatrixClientManager {
         // Retrieve credentials internally. The JWT never reaches QML.
         let credentials_json = self.rtc_livekit_credentials_json(&room_id)?;
 
-        let credentials: serde_json::Value =
-            serde_json::from_str(&credentials_json)
-                .map_err(|error| format!("Invalid LiveKit credentials: {error}"))?;
+        let credentials: serde_json::Value = serde_json::from_str(&credentials_json)
+            .map_err(|error| format!("Invalid LiveKit credentials: {error}"))?;
 
         let livekit_url = credentials
             .get("url")
@@ -811,14 +858,17 @@ impl MatrixClientManager {
         let runtime = Arc::clone(&self.runtime);
         let (microphone_source, microphone) = {
             let _runtime_guard = runtime.enter();
-            let source = NativeAudioSource::new(AudioSourceOptions::default(), sample_rate, channels, 100);
+            let source =
+                NativeAudioSource::new(AudioSourceOptions::default(), sample_rate, channels, 100);
             let track = LocalAudioTrack::create_audio_track(
-                "microphone", RtcAudioSource::Native(source.clone()),
+                "microphone",
+                RtcAudioSource::Native(source.clone()),
             );
             (source, track)
         };
         let microphone_samples_per_channel = sample_rate / 100;
-        let (microphone_sender, mut microphone_receiver) = tokio::sync::mpsc::channel::<Vec<i16>>(10);
+        let (microphone_sender, mut microphone_receiver) =
+            tokio::sync::mpsc::channel::<Vec<i16>>(10);
         let microphone_source_for_task = microphone_source.clone();
         runtime.spawn(async move {
             while let Some(samples) = microphone_receiver.recv().await {
@@ -913,7 +963,8 @@ impl MatrixClientManager {
             })
         })?;
 
-        self.rtc_livekit_audio_sessions.insert(room_id, audio_session);
+        self.rtc_livekit_audio_sessions
+            .insert(room_id, audio_session);
 
         Ok(())
     }
@@ -930,7 +981,9 @@ impl MatrixClientManager {
         automatic_microphone_gain_enabled: bool,
     ) -> Result<(), String> {
         let room_id = room_id.trim();
-        let session = self.rtc_livekit_audio_sessions.get_mut(room_id)
+        let session = self
+            .rtc_livekit_audio_sessions
+            .get_mut(room_id)
             .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
         session.audio_processing = AudioProcessingModule::new(
             echo_cancellation_enabled,
@@ -986,10 +1039,7 @@ impl MatrixClientManager {
         let (source, track) = {
             let _runtime_guard = runtime.enter();
 
-            let source = NativeVideoSource::new(
-                VideoResolution { width, height },
-                false,
-            );
+            let source = NativeVideoSource::new(VideoResolution { width, height }, false);
 
             let track = LocalVideoTrack::create_video_track(
                 "camera",
@@ -1010,9 +1060,7 @@ impl MatrixClientManager {
                 .local_participant()
                 .publish_track(LocalTrack::Video(track.clone()), options)
                 .await
-                .map_err(|error| {
-                    format!("Could not publish LiveKit camera track: {error}")
-                })
+                .map_err(|error| format!("Could not publish LiveKit camera track: {error}"))
         })?;
 
         session.video_source = Some(source);
@@ -1051,10 +1099,7 @@ impl MatrixClientManager {
         let (source, track) = {
             let _runtime_guard = runtime.enter();
 
-            let source = NativeVideoSource::new(
-                VideoResolution { width, height },
-                true,
-            );
+            let source = NativeVideoSource::new(VideoResolution { width, height }, true);
 
             let track = LocalVideoTrack::create_video_track(
                 "screen_share",
@@ -1075,9 +1120,7 @@ impl MatrixClientManager {
                 .local_participant()
                 .publish_track(LocalTrack::Video(track.clone()), options)
                 .await
-                .map_err(|error| {
-                    format!("Could not publish LiveKit screen-share track: {error}")
-                })
+                .map_err(|error| format!("Could not publish LiveKit screen-share track: {error}"))
         })?;
 
         session.screen_share_source = Some(source);
@@ -1086,12 +1129,7 @@ impl MatrixClientManager {
         if include_device_audio {
             let (audio_source, audio_track) = {
                 let _runtime_guard = runtime.enter();
-                let source = NativeAudioSource::new(
-                    AudioSourceOptions::default(),
-                    48_000,
-                    2,
-                    100,
-                );
+                let source = NativeAudioSource::new(AudioSourceOptions::default(), 48_000, 2, 100);
                 let track = LocalAudioTrack::create_audio_track(
                     "screen_share_audio",
                     RtcAudioSource::Native(source.clone()),
@@ -1116,7 +1154,11 @@ impl MatrixClientManager {
             }) {
                 let video_sid = LocalTrack::Video(track.clone()).sid();
                 let _ = runtime.block_on(async {
-                    session.room.local_participant().unpublish_track(&video_sid).await
+                    session
+                        .room
+                        .local_participant()
+                        .unpublish_track(&video_sid)
+                        .await
                 });
                 session.screen_share_source = None;
                 session.screen_share_track = None;
@@ -1126,8 +1168,7 @@ impl MatrixClientManager {
             // Keep LiveKit's async audio submission off the Qt capture thread.
             // A small bounded queue limits latency and drops stale samples rather
             // than allowing audio backpressure to stall screen capture.
-            let (audio_sender, mut audio_receiver) =
-                tokio::sync::mpsc::channel::<Vec<i16>>(20);
+            let (audio_sender, mut audio_receiver) = tokio::sync::mpsc::channel::<Vec<i16>>(20);
             let audio_source_for_task = audio_source.clone();
             runtime.spawn(async move {
                 while let Some(samples) = audio_receiver.recv().await {
@@ -1151,7 +1192,6 @@ impl MatrixClientManager {
         Ok(())
     }
 
-
     // ASTRO_RTC_VIDEO_STAGE2
     /// Submit one tightly packed I420 frame to the active camera source.
     ///
@@ -1174,10 +1214,13 @@ impl MatrixClientManager {
         let runtime = Arc::clone(&self.runtime);
 
         let frame_pixel_count = u64::from(width) * u64::from(height);
-        if width < 2 || height < 2
-            || width > 1920 || height > 1920
+        if width < 2
+            || height < 2
+            || width > 1920
+            || height > 1920
             || frame_pixel_count > 1920_u64 * 1920_u64
-            || width % 2 != 0 || height % 2 != 0
+            || width % 2 != 0
+            || height % 2 != 0
         {
             return Err("Video frame dimensions must be even, no larger than 1920 pixels per side, and within a 1920x1920 pixel budget".into());
         }
@@ -1187,8 +1230,11 @@ impl MatrixClientManager {
             .ok_or_else(|| "Video frame dimensions overflow".to_string())?;
         let chroma_size = y_size / 4;
         let expected_size = y_size
-            .checked_add(chroma_size.checked_mul(2)
-                .ok_or_else(|| "Video frame size overflow".to_string())?)
+            .checked_add(
+                chroma_size
+                    .checked_mul(2)
+                    .ok_or_else(|| "Video frame size overflow".to_string())?,
+            )
             .ok_or_else(|| "Video frame size overflow".to_string())?;
 
         if bytes.len() != expected_size {
@@ -1211,20 +1257,13 @@ impl MatrixClientManager {
         let mut buffer = I420Buffer::new(width, height);
         let (plane_y, plane_u, plane_v) = buffer.data_mut();
 
-        if plane_y.len() < y_size
-            || plane_u.len() < chroma_size
-            || plane_v.len() < chroma_size
-        {
+        if plane_y.len() < y_size || plane_u.len() < chroma_size || plane_v.len() < chroma_size {
             return Err("LiveKit allocated an unexpectedly small I420 buffer".into());
         }
 
         plane_y[..y_size].copy_from_slice(&bytes[..y_size]);
-        plane_u[..chroma_size].copy_from_slice(
-            &bytes[y_size..y_size + chroma_size]
-        );
-        plane_v[..chroma_size].copy_from_slice(
-            &bytes[y_size + chroma_size..expected_size]
-        );
+        plane_u[..chroma_size].copy_from_slice(&bytes[y_size..y_size + chroma_size]);
+        plane_v[..chroma_size].copy_from_slice(&bytes[y_size + chroma_size..expected_size]);
 
         let frame = VideoFrame::new(VideoRotation::VideoRotation0, buffer);
 
@@ -1265,10 +1304,14 @@ impl MatrixClientManager {
         let runtime = Arc::clone(&self.runtime);
         let width = buffer.width();
         let height = buffer.height();
-        if width < 2 || height < 2
-            || width > 1920 || height > 1920
-            || width % 2 != 0 || height % 2 != 0
-            || (width as u64).checked_mul(height as u64)
+        if width < 2
+            || height < 2
+            || width > 1920
+            || height > 1920
+            || width % 2 != 0
+            || height % 2 != 0
+            || (width as u64)
+                .checked_mul(height as u64)
                 .is_none_or(|pixels| pixels > 2_073_600)
         {
             return Err("Screen-share frame dimensions must be even, no larger than 1920 pixels per side, and within a 1080p pixel budget".into());
@@ -1323,7 +1366,6 @@ impl MatrixClientManager {
         Ok(())
     }
 
-
     /// Unpublish the camera track without stopping the microphone.
 
     pub fn stop_rtc_video(&mut self, room_id: &str) -> Result<(), String> {
@@ -1351,9 +1393,7 @@ impl MatrixClientManager {
                 .local_participant()
                 .unpublish_track(&track_sid)
                 .await
-                .map_err(|error| {
-                    format!("Could not unpublish LiveKit camera track: {error}")
-                })
+                .map_err(|error| format!("Could not unpublish LiveKit camera track: {error}"))
         })?;
 
         session.video_track = None;
@@ -1363,16 +1403,29 @@ impl MatrixClientManager {
     }
 
     pub fn push_rtc_microphone_audio_frame(
-        &mut self, room_id: &str, pcm: &[i16], capture_delay_ms: i32,
+        &mut self,
+        room_id: &str,
+        pcm: &[i16],
+        capture_delay_ms: i32,
     ) -> Result<(), String> {
         let room_id = room_id.trim();
-        if room_id.is_empty() { return Err("Room ID is empty".into()); }
-        let session = self.rtc_livekit_audio_sessions.get_mut(room_id)
+        if room_id.is_empty() {
+            return Err("Room ID is empty".into());
+        }
+        let session = self
+            .rtc_livekit_audio_sessions
+            .get_mut(room_id)
             .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
-        if session.muted { return Ok(()); }
-        let expected = session.microphone_samples_per_channel as usize * session.microphone_channels as usize;
+        if session.muted {
+            return Ok(());
+        }
+        let expected =
+            session.microphone_samples_per_channel as usize * session.microphone_channels as usize;
         if pcm.len() != expected {
-            return Err(format!("Invalid microphone frame: expected {expected} samples, received {}", pcm.len()));
+            return Err(format!(
+                "Invalid microphone frame: expected {expected} samples, received {}",
+                pcm.len()
+            ));
         }
 
         let processing_started = std::time::Instant::now();
@@ -1388,40 +1441,39 @@ impl MatrixClientManager {
             // render/capture delay immediately before ProcessStream. WebRTC
             // requires this on the forward path, not when reverse audio is
             // submitted.
-            let capture_processing_ms = processing_started
-                .elapsed()
-                .as_millis()
-                .min(500) as i32;
+            let capture_processing_ms = processing_started.elapsed().as_millis().min(500) as i32;
             let effective_capture_delay_ms = capture_delay_ms
                 .clamp(0, 500)
                 .saturating_add(capture_processing_ms)
                 .clamp(0, 500);
             let render_delay_ms = session.render_delay_ms;
-            let total_delay_ms = combined_aec_delay_ms(
-                render_delay_ms,
-                effective_capture_delay_ms,
-            );
+            let total_delay_ms = combined_aec_delay_ms(render_delay_ms, effective_capture_delay_ms);
             session.audio_processing
                 .set_stream_delay_ms(total_delay_ms)
                 .map_err(|error| format!(
                     "Could not set WebRTC echo-cancellation delay (render={} ms, capture={} ms, total={} ms): {error}",
                     render_delay_ms, effective_capture_delay_ms, total_delay_ms
                 ))?;
-            aec_delay_diagnostics = Some((
-                render_delay_ms,
-                effective_capture_delay_ms,
-                total_delay_ms,
-            ));
+            aec_delay_diagnostics =
+                Some((render_delay_ms, effective_capture_delay_ms, total_delay_ms));
         }
-        session.audio_processing
-            .process_stream(&mut processing_frame, 48_000, session.microphone_channels as i32)
+        session
+            .audio_processing
+            .process_stream(
+                &mut processing_frame,
+                48_000,
+                session.microphone_channels as i32,
+            )
             .map_err(|error| format!("WebRTC microphone processing failed: {error}"))?;
 
-        if let Some((render_delay_ms, capture_delay_ms, total_delay_ms)) =
-            aec_delay_diagnostics
-        {
+        if let Some((render_delay_ms, capture_delay_ms, total_delay_ms)) = aec_delay_diagnostics {
             session.aec_forward_frames_processed += 1;
-            if session.aec_delay_diagnostics_last_report.elapsed().as_secs() >= 5 {
+            if session
+                .aec_delay_diagnostics_last_report
+                .elapsed()
+                .as_secs()
+                >= 5
+            {
                 eprintln!(
                     "ASTRO RTC AEC: APM delay applied; room={}, forward_frames={}, render_ms={}, capture_ms={}, total_ms={}",
                     room_id,
@@ -1448,18 +1500,24 @@ impl MatrixClientManager {
                 // sustained back-pressure that can make the outgoing audio
                 // appear intermittent even when APM itself is healthy.
                 session.microphone_frames_dropped += 1;
-                if session.microphone_queue_diagnostics_last_report.elapsed().as_secs() >= 5 {
+                if session
+                    .microphone_queue_diagnostics_last_report
+                    .elapsed()
+                    .as_secs()
+                    >= 5
+                {
                     eprintln!(
                         "ASTRO_MICROPHONE: LiveKit sender queue full; dropped_frames={} room={}",
-                        session.microphone_frames_dropped,
-                        room_id
+                        session.microphone_frames_dropped, room_id
                     );
                     session.microphone_frames_dropped = 0;
                     session.microphone_queue_diagnostics_last_report = Instant::now();
                 }
                 Ok(())
             }
-            Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => Err("LiveKit microphone sender has stopped".into()),
+            Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => {
+                Err("LiveKit microphone sender has stopped".into())
+            }
         }
     }
 
@@ -1477,16 +1535,17 @@ impl MatrixClientManager {
         if room_id.is_empty() {
             return Err("Room ID is empty".into());
         }
-        let session = self.rtc_livekit_audio_sessions.get_mut(room_id)
+        let session = self
+            .rtc_livekit_audio_sessions
+            .get_mut(room_id)
             .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
         if !session.echo_cancellation_enabled {
             return Ok(());
         }
-        let mut reference_frame = resample_audio_frames(
-            pcm, sample_rate, 48_000, channels
-        )?;
+        let mut reference_frame = resample_audio_frames(pcm, sample_rate, 48_000, channels)?;
         session.render_delay_ms = render_delay_ms.clamp(-500, 500);
-        session.audio_processing
+        session
+            .audio_processing
             .process_reverse_stream(&mut reference_frame, 48_000, channels as i32)
             .map_err(|error| format!("WebRTC speaker-reference processing failed: {error}"))?;
         Ok(())
@@ -1527,7 +1586,6 @@ impl MatrixClientManager {
             }
         }
     }
-
 
     /// Begin unpublishing screen-share tracks without blocking the Qt worker.
     /// Returns true while LiveKit teardown is running on the existing Tokio runtime.
@@ -1601,13 +1659,10 @@ impl MatrixClientManager {
                 }
             };
 
-            let result = match tokio::time::timeout(
-                Duration::from_secs(12),
-                unpublish,
-            ).await {
+            let result = match tokio::time::timeout(Duration::from_secs(12), unpublish).await {
                 Ok(result) => result,
                 Err(_) => Err(
-                    "Timed out after 12 seconds while unpublishing the LiveKit screen share".into()
+                    "Timed out after 12 seconds while unpublishing the LiveKit screen share".into(),
                 ),
             };
 
@@ -1640,7 +1695,6 @@ impl MatrixClientManager {
         Ok(result)
     }
 
-
     /// Disconnect the LiveKit audio session for a room.
 
     pub fn stop_rtc_audio(&mut self, room_id: &str) -> Result<(), String> {
@@ -1658,7 +1712,9 @@ impl MatrixClientManager {
             };
 
             runtime.block_on(async {
-                session.room.close()
+                session
+                    .room
+                    .close()
                     .await
                     .map_err(|error| format!("Could not close LiveKit room: {error}"))
             })?;
@@ -1667,7 +1723,8 @@ impl MatrixClientManager {
         self.rtc_livekit_audio_sessions.remove(room_id);
 
         let room_prefix = format!("{room_id}\u{1f}");
-        let task_keys: Vec<String> = self.rtc_remote_video_tasks
+        let task_keys: Vec<String> = self
+            .rtc_remote_video_tasks
             .keys()
             .chain(self.rtc_remote_audio_tasks.keys())
             .filter(|key| key.starts_with(&room_prefix))
@@ -1695,11 +1752,7 @@ impl MatrixClientManager {
 
     /// Set the microphone mute state for a room's LiveKit session.
 
-    pub fn set_rtc_audio_muted(
-        &mut self,
-        room_id: &str,
-        muted: bool,
-    ) -> Result<(), String> {
+    pub fn set_rtc_audio_muted(&mut self, room_id: &str, muted: bool) -> Result<(), String> {
         let room_id = room_id.trim();
 
         if room_id.is_empty() {
@@ -1751,10 +1804,11 @@ impl MatrixClientManager {
 
         // Feed MatrixRTC rotations and newly received participant keys into
         // the already-connected LiveKit frame-cryptor key providers.
-        let e2ee_snapshots: HashMap<String, Vec<(String, u8, Vec<u8>)>> =
-            self.rtc_e2ee_sessions.iter()
-                .map(|(room_id, e2ee)| (room_id.clone(), e2ee.livekit_key_snapshot()))
-                .collect();
+        let e2ee_snapshots: HashMap<String, Vec<(String, u8, Vec<u8>)>> = self
+            .rtc_e2ee_sessions
+            .iter()
+            .map(|(room_id, e2ee)| (room_id.clone(), e2ee.livekit_key_snapshot()))
+            .collect();
 
         for (room_id, session) in self.rtc_livekit_audio_sessions.iter_mut() {
             // Report the local microphone's LiveKit audio level alongside the
@@ -1768,9 +1822,10 @@ impl MatrixClientManager {
                 "muted": session.muted
             }));
 
-            if let (Some(provider), Some(keys)) =
-                (session.e2ee_key_provider.as_ref(), e2ee_snapshots.get(room_id))
-            {
+            if let (Some(provider), Some(keys)) = (
+                session.e2ee_key_provider.as_ref(),
+                e2ee_snapshots.get(room_id),
+            ) {
                 let local_identity = session.room.local_participant().identity().to_string();
                 let mut local_key = None;
                 let mut remote_key_attempted = false;
@@ -1808,11 +1863,15 @@ impl MatrixClientManager {
                 let mut active_local_key_index = None;
                 if let Some((index, key)) = local_key {
                     let cache_key = (local_identity.clone(), index);
-                    let local_key_changed = session.e2ee_installed_keys.get(&cache_key) != Some(&key);
+                    let local_key_changed =
+                        session.e2ee_installed_keys.get(&cache_key) != Some(&key);
                     if remote_key_attempted || local_key_changed {
-                        let participant_identity = ParticipantIdentity::from(local_identity.clone());
+                        let participant_identity =
+                            ParticipantIdentity::from(local_identity.clone());
                         if provider.set_key(&participant_identity, i32::from(index), key.clone()) {
-                            session.e2ee_installed_keys.insert(cache_key.clone(), key.clone());
+                            session
+                                .e2ee_installed_keys
+                                .insert(cache_key.clone(), key.clone());
                         } else {
                             eprintln!(
                                 "ASTRO RTC E2EE: LiveKit rejected local sender key index {}",
@@ -1864,7 +1923,9 @@ impl MatrixClientManager {
                     RoomEvent::ParticipantConnected(participant) => {
                         let participant_identity = participant.identity().to_string();
                         eprintln!("ASTRO_RTC_JOIN_DIAG: Rust ParticipantConnected begin; room={}, identity={}, sid={}", room_id, participant_identity, participant.sid());
-                        let matching_installed_keys = session.e2ee_installed_keys.keys()
+                        let matching_installed_keys = session
+                            .e2ee_installed_keys
+                            .keys()
                             .filter(|(identity, _)| identity == &participant_identity)
                             .map(|(_, index)| index.to_string())
                             .collect::<Vec<_>>();
@@ -1926,7 +1987,9 @@ impl MatrixClientManager {
                             "name": participant.name()
                         }))
                     }
-                    RoomEvent::Connected { participants_with_tracks } => {
+                    RoomEvent::Connected {
+                        participants_with_tracks,
+                    } => {
                         let participant_count = participants_with_tracks.len();
                         let track_count: usize = participants_with_tracks
                             .iter()
@@ -1983,9 +2046,9 @@ impl MatrixClientManager {
                     RoomEvent::ActiveSpeakersChanged { speakers } => {
                         let local_identity =
                             session.room.local_participant().identity().to_string();
-                        let local_speaker = speakers.iter().find(|speaker| {
-                            speaker.identity().to_string() == local_identity
-                        });
+                        let local_speaker = speakers
+                            .iter()
+                            .find(|speaker| speaker.identity().to_string() == local_identity);
                         let audio_level = local_speaker
                             .map(|speaker| speaker.audio_level().clamp(0.0, 1.0))
                             .unwrap_or(0.0);
@@ -2020,7 +2083,10 @@ impl MatrixClientManager {
                             "encryption_state": state_name
                         }))
                     }
-                    RoomEvent::TrackPublished { participant, publication } => {
+                    RoomEvent::TrackPublished {
+                        participant,
+                        publication,
+                    } => {
                         tracing::info!(
                             room_id = %room_id,
                             participant = %participant.identity(),
@@ -2044,7 +2110,10 @@ impl MatrixClientManager {
                             None
                         }
                     }
-                    RoomEvent::TrackUnpublished { participant, publication } => {
+                    RoomEvent::TrackUnpublished {
+                        participant,
+                        publication,
+                    } => {
                         if publication.source() == TrackSource::Microphone {
                             Some(serde_json::json!({
                                 "room_id": room_id,
@@ -2057,7 +2126,10 @@ impl MatrixClientManager {
                             None
                         }
                     }
-                    RoomEvent::TrackMuted { participant, publication } => {
+                    RoomEvent::TrackMuted {
+                        participant,
+                        publication,
+                    } => {
                         if publication.source() == TrackSource::Microphone {
                             Some(serde_json::json!({
                                 "room_id": room_id,
@@ -2079,7 +2151,10 @@ impl MatrixClientManager {
                             None
                         }
                     }
-                    RoomEvent::TrackUnmuted { participant, publication } => {
+                    RoomEvent::TrackUnmuted {
+                        participant,
+                        publication,
+                    } => {
                         if publication.source() == TrackSource::Microphone {
                             Some(serde_json::json!({
                                 "room_id": room_id,
@@ -2092,7 +2167,11 @@ impl MatrixClientManager {
                             None
                         }
                     }
-                    RoomEvent::TrackSubscriptionFailed { participant, track_sid, error } => {
+                    RoomEvent::TrackSubscriptionFailed {
+                        participant,
+                        track_sid,
+                        error,
+                    } => {
                         tracing::error!(
                             room_id = %room_id,
                             participant = %participant.identity(),
@@ -2109,7 +2188,9 @@ impl MatrixClientManager {
                             "error": format!("{error:?}")
                         }))
                     }
-                    RoomEvent::TrackSubscribed { participant, track, .. } => {
+                    RoomEvent::TrackSubscribed {
+                        participant, track, ..
+                    } => {
                         tracing::info!(
                             room_id = %room_id,
                             participant = %participant.identity(),
@@ -2136,7 +2217,8 @@ impl MatrixClientManager {
                             let task_room_id = room_id.clone();
                             let task_identity = identity.clone();
                             eprintln!("ASTRO_RTC_JOIN_DIAG: before NativeAudioStream::new; room={}, identity={}, track={}", room_id, identity, track_sid);
-                            let mut stream = NativeAudioStream::new(audio_track.rtc_track(), 48_000, 2);
+                            let mut stream =
+                                NativeAudioStream::new(audio_track.rtc_track(), 48_000, 2);
                             eprintln!("ASTRO_RTC_JOIN_DIAG: after NativeAudioStream::new; room={}, identity={}, track={}", room_id, identity, track_sid);
                             let task_audio_queue = Arc::clone(&audio_frame_queue);
                             let task = runtime.spawn(async move {
@@ -2281,7 +2363,9 @@ impl MatrixClientManager {
                             "name": participant.name()
                         }))
                     }
-                    RoomEvent::TrackUnsubscribed { participant, track, .. } => {
+                    RoomEvent::TrackUnsubscribed {
+                        participant, track, ..
+                    } => {
                         let is_audio = matches!(&track, RemoteTrack::Audio(_));
                         let track_source = match &track {
                             RemoteTrack::Video(video_track) => match video_track.source() {
@@ -2296,14 +2380,18 @@ impl MatrixClientManager {
                         let key = match &track {
                             RemoteTrack::Audio(audio_track) => Some(format!(
                                 "{room_id}\u{1f}{}\u{1f}{}",
-                                participant.identity(), audio_track.sid()
+                                participant.identity(),
+                                audio_track.sid()
                             )),
                             RemoteTrack::Video(video_track) => Some(format!(
                                 "{room_id}\u{1f}{}\u{1f}{}",
-                                participant.identity(), video_track.sid()
+                                participant.identity(),
+                                video_track.sid()
                             )),
                         };
-                        if let Some(key) = key { cancelled_keys.insert(key); }
+                        if let Some(key) = key {
+                            cancelled_keys.insert(key);
+                        }
                         Some(serde_json::json!({
                             "room_id": room_id,
                             "type": "track_unsubscribed",
@@ -2314,25 +2402,19 @@ impl MatrixClientManager {
                             "name": participant.name()
                         }))
                     }
-                    RoomEvent::ConnectionStateChanged(state) => {
-                        Some(serde_json::json!({
-                            "room_id": room_id,
-                            "type": "connection_state_changed",
-                            "state": format!("{state:?}")
-                        }))
-                    }
-                    RoomEvent::Reconnecting => {
-                        Some(serde_json::json!({
-                            "room_id": room_id,
-                            "type": "reconnecting"
-                        }))
-                    }
-                    RoomEvent::Reconnected => {
-                        Some(serde_json::json!({
-                            "room_id": room_id,
-                            "type": "reconnected"
-                        }))
-                    }
+                    RoomEvent::ConnectionStateChanged(state) => Some(serde_json::json!({
+                        "room_id": room_id,
+                        "type": "connection_state_changed",
+                        "state": format!("{state:?}")
+                    })),
+                    RoomEvent::Reconnecting => Some(serde_json::json!({
+                        "room_id": room_id,
+                        "type": "reconnecting"
+                    })),
+                    RoomEvent::Reconnected => Some(serde_json::json!({
+                        "room_id": room_id,
+                        "type": "reconnected"
+                    })),
                     RoomEvent::Disconnected { reason } => {
                         cancelled_prefixes.insert(format!("{room_id}\u{1f}"));
                         Some(serde_json::json!({
@@ -2366,11 +2448,15 @@ impl MatrixClientManager {
         }
 
         if !cancelled_keys.is_empty() || !cancelled_prefixes.is_empty() {
-            let task_keys: Vec<String> = self.rtc_remote_video_tasks.keys()
+            let task_keys: Vec<String> = self
+                .rtc_remote_video_tasks
+                .keys()
                 .chain(self.rtc_remote_audio_tasks.keys())
                 .filter(|key| {
                     cancelled_keys.contains(*key)
-                        || cancelled_prefixes.iter().any(|prefix| key.starts_with(prefix))
+                        || cancelled_prefixes
+                            .iter()
+                            .any(|prefix| key.starts_with(prefix))
                 })
                 .cloned()
                 .collect::<HashSet<_>>()
@@ -2389,19 +2475,24 @@ impl MatrixClientManager {
             if let Ok(mut frames) = self.rtc_remote_audio_frames.lock() {
                 frames.retain(|frame| {
                     !cancelled_keys.contains(&frame.key)
-                        && !cancelled_prefixes.iter().any(|prefix| frame.key.starts_with(prefix))
+                        && !cancelled_prefixes
+                            .iter()
+                            .any(|prefix| frame.key.starts_with(prefix))
                 });
             }
 
             if let Ok(mut frames) = self.rtc_remote_video_frames.lock() {
                 frames.retain(|frame| {
                     !cancelled_keys.contains(&frame.key)
-                        && !cancelled_prefixes.iter().any(|prefix| frame.key.starts_with(prefix))
+                        && !cancelled_prefixes
+                            .iter()
+                            .any(|prefix| frame.key.starts_with(prefix))
                 });
             }
         }
 
-        let diagnostic_events: Vec<String> = updates.iter()
+        let diagnostic_events: Vec<String> = updates
+            .iter()
             .filter_map(|event| event.get("type").and_then(|value| value.as_str()))
             .filter(|event_type| *event_type != "local_audio_level")
             .map(str::to_owned)
@@ -2412,18 +2503,27 @@ impl MatrixClientManager {
         serde_json::json!({ "events": updates }).to_string()
     }
 
-    pub fn take_rtc_audio_frame(
-        &mut self,
-    ) -> Option<(String, String, u32, u32, Vec<u8>)> {
+    pub fn take_rtc_audio_frame(&mut self) -> Option<(String, String, u32, u32, Vec<u8>)> {
         let frame = self.rtc_remote_audio_frames.lock().ok()?.pop_front()?;
-        Some((frame.room_id, frame.identity, frame.sample_rate, frame.channels, frame.data))
+        Some((
+            frame.room_id,
+            frame.identity,
+            frame.sample_rate,
+            frame.channels,
+            frame.data,
+        ))
     }
 
-    pub fn take_rtc_video_frame(
-        &mut self,
-    ) -> Option<(String, String, String, u32, u32, Vec<u8>)> {
+    pub fn take_rtc_video_frame(&mut self) -> Option<(String, String, String, u32, u32, Vec<u8>)> {
         let frame = self.rtc_remote_video_frames.lock().ok()?.pop_front()?;
-        Some((frame.room_id, frame.identity, frame.source, frame.width, frame.height, frame.data))
+        Some((
+            frame.room_id,
+            frame.identity,
+            frame.source,
+            frame.width,
+            frame.height,
+            frame.data,
+        ))
     }
 
     /// Withdraw Astro's own compatibility-mode MatrixRTC membership.
@@ -2434,7 +2534,9 @@ impl MatrixClientManager {
             return Err("Room ID is empty".into());
         }
 
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?
             .clone();
 
@@ -2445,17 +2547,21 @@ impl MatrixClientManager {
         let remembered_modern = self.rtc_modern_memberships.get(room_id).cloned();
 
         let state_key = self.runtime.block_on(async move {
-            let room = client.joined_rooms().into_iter()
+            let room = client
+                .joined_rooms()
+                .into_iter()
                 .find(|room| room.room_id() == &parsed_room_id)
                 .ok_or_else(|| "You are no longer joined to this room".to_string())?;
 
             let key = match remembered_key {
                 Some(key) => key,
                 None => {
-                    let user_id = client.user_id()
+                    let user_id = client
+                        .user_id()
                         .ok_or_else(|| "Matrix user ID is unavailable".to_string())?
                         .to_string();
-                    let device_id = client.device_id()
+                    let device_id = client
+                        .device_id()
                         .ok_or_else(|| "Matrix device ID is unavailable".to_string())?
                         .to_string();
                     rtc_membership_state_key(&room, &user_id, &device_id)
@@ -2463,13 +2569,20 @@ impl MatrixClientManager {
             };
 
             room.send_state_event_raw(
-                "org.matrix.msc3401.call.member", &key, serde_json::json!({})
-            ).await.map_err(|error| format!("Could not withdraw MatrixRTC call presence: {error}"))?;
+                "org.matrix.msc3401.call.member",
+                &key,
+                serde_json::json!({}),
+            )
+            .await
+            .map_err(|error| format!("Could not withdraw MatrixRTC call presence: {error}"))?;
             if let Some((_member_id, mut modern_content)) = remembered_modern {
                 modern_content["member"]["membership"] = serde_json::json!("leave");
                 room.send_raw("m.rtc.member", modern_content)
-                    .with_sticky_duration(Duration::from_secs(60 * 60)).await
-                    .map_err(|error| format!("Could not publish MatrixRTC leave membership: {error}"))?;
+                    .with_sticky_duration(Duration::from_secs(60 * 60))
+                    .await
+                    .map_err(|error| {
+                        format!("Could not publish MatrixRTC leave membership: {error}")
+                    })?;
             }
             Ok::<String, String>(key)
         })?;
@@ -2478,7 +2591,9 @@ impl MatrixClientManager {
         self.rtc_outgoing_call_notifications.remove(room_id);
         self.rtc_modern_memberships.remove(room_id);
         self.rtc_e2ee_sessions.remove(room_id);
-        if let Ok(mut renewals) = self.rtc_modern_renewals.lock() { renewals.remove(room_id); }
+        if let Ok(mut renewals) = self.rtc_modern_renewals.lock() {
+            renewals.remove(room_id);
+        }
         self.rtc_livekit_services.remove(room_id);
         if let Ok(mut renewals) = self.rtc_renewals.lock() {
             renewals.remove(room_id);
@@ -2506,13 +2621,14 @@ impl MatrixClientManager {
 
             let mut memberships = Vec::new();
 
-            let state_events = self.runtime.block_on(
-                room.get_state_events(
-                    matrix_sdk::ruma::events::StateEventType::from(
-                        "org.matrix.msc3401.call.member"
-                    )
+            let state_events = self
+                .runtime
+                .block_on(
+                    room.get_state_events(matrix_sdk::ruma::events::StateEventType::from(
+                        "org.matrix.msc3401.call.member",
+                    )),
                 )
-            ).unwrap_or_default();
+                .unwrap_or_default();
 
             let now_ms = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
@@ -2524,14 +2640,12 @@ impl MatrixClientManager {
                     matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Sync(raw) => {
                         raw.json().get().to_owned()
                     }
-                    matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Stripped(raw) => {
-                        raw.json().get().to_owned()
-                    }
+                    matrix_sdk::deserialized_responses::RawAnySyncOrStrippedState::Stripped(
+                        raw,
+                    ) => raw.json().get().to_owned(),
                 };
 
-                let Ok(raw_event) =
-                    serde_json::from_str::<serde_json::Value>(&event_json)
-                else {
+                let Ok(raw_event) = serde_json::from_str::<serde_json::Value>(&event_json) else {
                     continue;
                 };
 
@@ -2577,16 +2691,15 @@ impl MatrixClientManager {
 
                     // Legacy memberships use an expiry duration. Session
                     // memberships normally have no timestamp-based expiry.
-                    let absolute_expiry = member["expires_ts"].as_u64()
-                        .or_else(|| {
-                            let duration = member["expires"].as_u64()?;
-                            let event_ts = raw_event["origin_server_ts"].as_u64();
-                            let created_ts = member["created_ts"].as_u64();
+                    let absolute_expiry = member["expires_ts"].as_u64().or_else(|| {
+                        let duration = member["expires"].as_u64()?;
+                        let event_ts = raw_event["origin_server_ts"].as_u64();
+                        let created_ts = member["created_ts"].as_u64();
 
-                            let base = created_ts.or(event_ts)?;
+                        let base = created_ts.or(event_ts)?;
 
-                            base.checked_add(duration)
-                        });
+                        base.checked_add(duration)
+                    });
 
                     if absolute_expiry.is_some_and(|expiry| now_ms > expiry) {
                         continue;
@@ -2595,24 +2708,18 @@ impl MatrixClientManager {
                     let cache_key = (room_id.clone(), sender.to_owned());
 
                     if !self.rtc_participant_profiles.contains_key(&cache_key) {
-                        if let Ok(user_id) =
-                            matrix_sdk::ruma::UserId::parse(sender)
-                        {
+                        if let Ok(user_id) = matrix_sdk::ruma::UserId::parse(sender) {
                             // MatrixRTC can advertise a participant before this
                             // client's lazy-loaded room-member cache contains their
                             // m.room.member event. get_member() ensures that member
                             // state is fetched when needed; get_member_no_sync()
                             // silently returns None in that situation.
-                            let profile_result = self.runtime.block_on(
-                                room.get_member(&user_id)
-                            );
+                            let profile_result = self.runtime.block_on(room.get_member(&user_id));
 
                             match profile_result {
                                 Ok(Some(profile)) => {
-                                    let display_name =
-                                        profile.display_name().map(str::to_owned);
-                                    let avatar_url =
-                                        profile.avatar_url().map(ToString::to_string);
+                                    let display_name = profile.display_name().map(str::to_owned);
+                                    let avatar_url = profile.avatar_url().map(ToString::to_string);
 
                                     eprintln!(
                                         "ASTRO RTC PROFILE: room={} user={} member_found=true display_name={} avatar={}",
@@ -2633,16 +2740,13 @@ impl MatrixClientManager {
                                 Ok(None) => {
                                     eprintln!(
                                         "ASTRO RTC PROFILE: room={} user={} member_found=false",
-                                        room_id,
-                                        sender
+                                        room_id, sender
                                     );
                                 }
                                 Err(error) => {
                                     eprintln!(
                                         "ASTRO RTC PROFILE: room={} user={} lookup_failed={}",
-                                        room_id,
-                                        sender,
-                                        error
+                                        room_id, sender, error
                                     );
                                 }
                             }
@@ -2659,7 +2763,7 @@ impl MatrixClientManager {
                         "avatar_url": profile.and_then(|p| p.avatar_url.clone())
                     }));
                 }
-            }   //Congrats you found Devabu's secret comment :); 24.11.26
+            } //Congrats you found Devabu's secret comment :); 24.11.26
 
             // MSC4354 modern MatrixRTC memberships are message-like sticky
             // events, not m.room state events. The SDK maintains their live
@@ -2734,22 +2838,24 @@ impl MatrixClientManager {
             // legacy memberships. This avoids showing every Astro participant
             // twice while still supporting rooms with mixed client versions.
             memberships.retain(|item| {
-                !item["sender"].as_str()
+                !item["sender"]
+                    .as_str()
                     .is_some_and(|sender| modern_senders.contains(sender))
             });
             memberships.extend(modern_memberships);
 
             memberships.sort_by(|a, b| {
-                a["sender"].as_str().cmp(&b["sender"].as_str())
-                    .then_with(|| {
-                        a["member_id"].as_str().cmp(&b["member_id"].as_str())
-                    })
+                a["sender"]
+                    .as_str()
+                    .cmp(&b["sender"].as_str())
+                    .then_with(|| a["member_id"].as_str().cmp(&b["member_id"].as_str()))
             });
 
             let slot_available = true;
 
             let local_member_id = self.rtc_local_memberships.get(&room_id);
-            let modern_member_id = self.rtc_modern_memberships
+            let modern_member_id = self
+                .rtc_modern_memberships
                 .get(&room_id)
                 .map(|(member_id, _)| member_id);
 
@@ -2769,7 +2875,8 @@ impl MatrixClientManager {
             });
 
             if self.rtc_last_snapshots.get(&room_id) != Some(&snapshot) {
-                self.rtc_last_snapshots.insert(room_id.clone(), snapshot.clone());
+                self.rtc_last_snapshots
+                    .insert(room_id.clone(), snapshot.clone());
 
                 changed_updates.push(serde_json::json!({
                     "room_id": room_id,
@@ -2781,7 +2888,8 @@ impl MatrixClientManager {
         }
 
         // Clear QML state for rooms which are no longer joined.
-        let departed_rooms: Vec<String> = self.rtc_last_snapshots
+        let departed_rooms: Vec<String> = self
+            .rtc_last_snapshots
             .keys()
             .filter(|room_id| !current_rooms.contains(*room_id))
             .cloned()
@@ -2805,5 +2913,4 @@ impl MatrixClientManager {
 
         serde_json::json!({ "updates": changed_updates }).to_string()
     }
-
 }
