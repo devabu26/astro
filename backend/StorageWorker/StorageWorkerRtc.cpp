@@ -1198,10 +1198,8 @@ void StorageWorker::pollRtcRemoteAudioFrames()
         astro_matrix_rtc_audio_frame_free(frame);
     }
 
-    if (!m_rtcRemoteAudioOutput || !m_rtcRemoteAudioDevice ||
-        m_rtcRemoteAudioPending.isEmpty()) {
+    if (!m_rtcRemoteAudioOutput || !m_rtcRemoteAudioDevice)
         return;
-    }
 
     if (m_rtcRemoteAudioOutput->state() == QAudio::StoppedState &&
         m_rtcRemoteAudioOutput->error() != QAudio::NoError) {
@@ -1213,125 +1211,124 @@ void StorageWorker::pollRtcRemoteAudioFrames()
             return;
     }
 
+    const QAudioFormat outputFormat = m_rtcRemoteAudioOutput->format();
+    const int outputRate = outputFormat.sampleRate();
+    const int outputChannels = outputFormat.channelCount();
     const int frameBytes =
-        m_rtcRemoteAudioOutput->format().channelCount() *
-        static_cast<int>(sizeof(qint16));
-    const int available = qMax(0, m_rtcRemoteAudioOutput->bytesFree());
-    const int writable = qMin(
-        available,
-        m_rtcRemoteAudioPending.size()
-    ) / frameBytes * frameBytes;
-    if (writable <= 0)
+        outputChannels * static_cast<int>(sizeof(qint16));
+
+    const QAudio::State outputStateBeforeWrite =
+        m_rtcRemoteAudioOutput->state();
+    const bool outputCanAcceptData =
+        outputStateBeforeWrite == QAudio::ActiveState ||
+        outputStateBeforeWrite == QAudio::IdleState;
+    if (outputCanAcceptData && !m_rtcRemoteAudioPending.isEmpty()) {
+        const int available = qMax(0, m_rtcRemoteAudioOutput->bytesFree());
+        const int writable = qMin(
+            available,
+            m_rtcRemoteAudioPending.size()
+        ) / frameBytes * frameBytes;
+
+        if (writable > 0) {
+            const qint64 written = m_rtcRemoteAudioDevice->write(
+                m_rtcRemoteAudioPending.constData(), writable
+            );
+            if (written > 0) {
+                // Keep the AEC reference byte-for-byte identical to the PCM
+                // accepted by Qt. It is analysed on subsequent 10 ms ticks.
+                if (m_rtcEchoCancellationEnabled &&
+                    !m_rtcAudioRoomId.isEmpty()) {
+                    m_rtcRemoteAudioReferencePending.append(
+                        m_rtcRemoteAudioPending.constData(),
+                        static_cast<int>(written)
+                    );
+                }
+                m_rtcRemoteAudioPending.remove(0, static_cast<int>(written));
+            } else if (written < 0) {
+                qWarning() << "ASTRO RTC AUDIO: PCM write failed:"
+                           << m_rtcRemoteAudioDevice->errorString();
+            }
+        }
+    }
+
+    if (!m_rtcEchoCancellationEnabled || m_rtcAudioRoomId.isEmpty()) {
+        m_rtcRemoteAudioReferencePending.clear();
+        return;
+    }
+
+    const int bytesPer10Ms =
+        outputRate >= 8000 && outputRate <= 96000 && outputRate % 100 == 0
+            ? (outputRate / 100) * outputChannels *
+                static_cast<int>(sizeof(qint16))
+            : 0;
+    if (bytesPer10Ms <= 0 ||
+        m_rtcRemoteAudioReferencePending.size() < bytesPer10Ms) {
+        return;
+    }
+
+    // Feed exactly one reverse frame per 10 ms audio-poll tick. Draining all
+    // queued reference frames in one callback made APM analyse a burst of
+    // future speaker audio, even though those frames would be rendered over
+    // hundreds of milliseconds. Keeping the reverse stream on the same
+    // cadence as playback lets the delay estimate describe the next frame
+    // approaching the output device.
+    const QAudio::State outputState = m_rtcRemoteAudioOutput->state();
+    const bool outputQueueIsReadable =
+        outputState == QAudio::ActiveState ||
+        outputState == QAudio::IdleState;
+    if (!outputQueueIsReadable)
         return;
 
-    const qint64 written = m_rtcRemoteAudioDevice->write(
-        m_rtcRemoteAudioPending.constData(), writable
+    const qint64 bytesPerSecond = static_cast<qint64>(outputRate) *
+        outputChannels * static_cast<int>(sizeof(qint16));
+    const qint64 queuedBytes = qMax<qint64>(
+        0, static_cast<qint64>(m_rtcRemoteAudioOutput->bufferSize()) -
+            m_rtcRemoteAudioOutput->bytesFree()
     );
-    if (written > 0) {
-        const QAudioFormat outputFormat = m_rtcRemoteAudioOutput->format();
-        const int outputRate = outputFormat.sampleRate();
-        const int outputChannels = outputFormat.channelCount();
-        const int bytesPer10Ms = outputRate >= 8000 && outputRate <= 96000 &&
-            outputRate % 100 == 0
-                ? (outputRate / 100) * outputChannels * static_cast<int>(sizeof(qint16))
-                : 0;
+    const qint64 queuedBytesBeforeReference =
+        queuedBytes - m_rtcRemoteAudioReferencePending.size();
+    const int renderDelayMs = bytesPerSecond > 0
+        ? qBound(-500, static_cast<int>(std::llround(
+            static_cast<double>(queuedBytesBeforeReference) * 1000.0 /
+            static_cast<double>(bytesPerSecond)
+        )), 500)
+        : 0;
+    m_rtcLastRenderDelayMs = renderDelayMs;
 
-        // AEC must receive the same PCM that Qt accepted for speaker playback.
-        // Preserve partial writes until a complete 10 ms reverse-stream frame exists.
-if (m_rtcEchoCancellationEnabled && !m_rtcAudioRoomId.isEmpty() && bytesPer10Ms > 0) {
-                m_rtcRemoteAudioReferencePending.append(
-                m_rtcRemoteAudioPending.constData(), static_cast<int>(written)
-            );
-            const qint64 bytesPerSecond = static_cast<qint64>(outputRate) *
-                outputChannels * static_cast<int>(sizeof(qint16));
-            const qint64 queuedBytes = qMax<qint64>(
-                0, static_cast<qint64>(m_rtcRemoteAudioOutput->bufferSize()) -
-                    m_rtcRemoteAudioOutput->bytesFree()
-            );
-
-            // The reverse-stream buffer contains PCM that Qt has already
-            // accepted, in exactly the same order as the device queue. Its
-            // first complete frame is therefore near the *tail* of that
-            // queue, not at the queue's current head. Calculate the delay at
-            // the centre of each frame's position in the queued playback.
-            //
-            // Previously we used the entire post-write queue depth for frame
-            // zero and then added 10 ms per subsequent frame. That counted
-            // the current batch twice: frame zero was assigned the delay of
-            // the batch's final sample, and later frames were assigned delays
-            // beyond the actual queue tail. APM consequently received a
-            // systematically inflated render/capture delay.
-            const qint64 referenceBytes =
-                m_rtcRemoteAudioReferencePending.size();
-            const qint64 queuedBytesBeforeReference =
-                qMax<qint64>(0, queuedBytes - referenceBytes);
-            int frameIndex = 0;
-            while (m_rtcRemoteAudioReferencePending.size() >= bytesPer10Ms) {
-                const QByteArray referenceFrame =
-                    m_rtcRemoteAudioReferencePending.left(bytesPer10Ms);
-                m_rtcRemoteAudioReferencePending.remove(0, bytesPer10Ms);
-
-                const qint64 frameCentreBytes =
-                    queuedBytesBeforeReference +
-                    static_cast<qint64>(frameIndex) * bytesPer10Ms +
-                    bytesPer10Ms / 2;
-                const int referenceDelayMs = bytesPerSecond > 0
-                    ? qBound(0, static_cast<int>(
-                        (frameCentreBytes * 1000 + bytesPerSecond / 2) /
-                        bytesPerSecond
-                    ), 500)
-                    : 0;
-
-                const QByteArray referenceRoomBytes = m_rtcAudioRoomId.toUtf8();
-                char *referenceError = nullptr;
-                const int32_t referenceResult = astro_matrix_push_rtc_remote_audio_reference_frame(
-                    m_matrixClient, referenceRoomBytes.constData(),
-                    reinterpret_cast<const int16_t *>(referenceFrame.constData()),
-                    static_cast<uint64_t>(referenceFrame.size() / sizeof(qint16)),
-                    static_cast<uint32_t>(outputRate), static_cast<uint32_t>(outputChannels),
-                    referenceDelayMs, &referenceError
-                );
-                if (referenceError || referenceResult < 0) {
-                    const QString message = referenceError ? rustErrorToQString(referenceError)
-                        : tr("WebRTC rejected speaker-reference audio");
-                    if (referenceError) astro_string_free(referenceError);
-                    qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:"
-                               << message
-                               << "room:" << m_rtcAudioRoomId
-                               << "sampleRate:" << outputRate
-                               << "channels:" << outputChannels
-                               << "delayMs:" << referenceDelayMs;
-                    m_rtcRemoteAudioReferencePending.clear();
-                    break;
-                }
-
-                ++m_rtcEchoReferenceFramesSubmitted;
-                if (!m_rtcEchoReferenceDiagnosticsTimer.isValid())
-                    m_rtcEchoReferenceDiagnosticsTimer.start();
-                if (m_rtcEchoReferenceDiagnosticsTimer.elapsed() >= 5000) {
-                    qInfo() << "ASTRO RTC AEC: speaker-reference health"
-                            << "room:" << m_rtcAudioRoomId
-                            << "framesSubmitted:" << m_rtcEchoReferenceFramesSubmitted
-                            << "lastDelayMs:" << referenceDelayMs
-                            << "queuedMs:" << (bytesPerSecond > 0
-                                ? (queuedBytes * 1000 / bytesPerSecond) : 0)
-                            << "outputState:" << m_rtcRemoteAudioOutput->state()
-                            << "outputError:" << m_rtcRemoteAudioOutput->error();
-                    m_rtcEchoReferenceFramesSubmitted = 0;
-                    m_rtcEchoReferenceDiagnosticsTimer.restart();
-                }
-                ++frameIndex;
-            }
-        } else if (!m_rtcEchoCancellationEnabled || m_rtcAudioRoomId.isEmpty()) {
-            m_rtcRemoteAudioReferencePending.clear();
-        }
-        m_rtcRemoteAudioPending.remove(0, static_cast<int>(written));
-    } else if (written < 0) {
-        qWarning() << "ASTRO RTC AUDIO: PCM write failed:"
-                   << m_rtcRemoteAudioDevice->errorString();
+    const QByteArray referenceFrame =
+        m_rtcRemoteAudioReferencePending.left(bytesPer10Ms);
+    m_rtcRemoteAudioReferencePending.remove(0, bytesPer10Ms);
+    const QByteArray referenceRoomBytes = m_rtcAudioRoomId.toUtf8();
+    char *referenceError = nullptr;
+    const int32_t referenceResult =
+        astro_matrix_push_rtc_remote_audio_reference_frame(
+            m_matrixClient, referenceRoomBytes.constData(),
+            reinterpret_cast<const int16_t *>(referenceFrame.constData()),
+            static_cast<uint64_t>(referenceFrame.size() / sizeof(qint16)),
+            static_cast<uint32_t>(outputRate),
+            static_cast<uint32_t>(outputChannels),
+            renderDelayMs, &referenceError
+        );
+    if (referenceError || referenceResult < 0) {
+        const QString message = referenceError
+            ? rustErrorToQString(referenceError)
+            : tr("WebRTC rejected speaker-reference audio");
+        if (referenceError)
+            astro_string_free(referenceError);
+        qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:"
+                   << message
+                   << "room:" << m_rtcAudioRoomId
+                   << "sampleRate:" << outputRate
+                   << "channels:" << outputChannels
+                   << "renderDelayMs:" << renderDelayMs;
+        m_rtcRemoteAudioReferencePending.clear();
+        return;
     }
-}
 
+    ++m_rtcEchoReferenceFramesSubmitted;
+    if (renderDelayMs < 0)
+        ++m_rtcLateEchoReferenceFrames;
+}
 
 void StorageWorker::pollRtcRemoteVideoFrames()
 {
@@ -1612,7 +1609,12 @@ void StorageWorker::startRtcAudio(
 
     if (result >= 0 && errorMessage.isEmpty()) {
         m_rtcMicrophoneInput = new QAudioInput(inputDevice, format, this);
-        m_rtcMicrophoneInput->setBufferSize(3840);
+        // Request a consistent 20 ms capture buffer regardless of mono/stereo
+        // format. A fixed byte count made mono capture retain twice as much
+        // audio as stereo capture at the same sample rate.
+        const int targetCaptureBufferBytes = format.bytesForDuration(20000);
+        if (targetCaptureBufferBytes > 0)
+            m_rtcMicrophoneInput->setBufferSize(targetCaptureBufferBytes);
         m_rtcMicrophoneRoomId = roomId;
         m_rtcMicrophoneSampleRate = format.sampleRate();
         m_rtcMicrophoneChannels = format.channelCount();
@@ -1638,7 +1640,17 @@ void StorageWorker::startRtcAudio(
             m_rtcEchoCancellationEnabled = echoCancellationEnabled;
             m_rtcAutomaticMicrophoneGainEnabled = automaticMicrophoneGainEnabled;
             m_rtcRemoteAudioReferencePending.clear();
+            m_rtcEchoReferenceFramesSubmitted = 0;
+            m_rtcLateEchoReferenceFrames = 0;
+            m_rtcMicrophoneFramesProcessed = 0;
+            m_rtcLastRenderDelayMs = 0;
+            m_rtcLastCaptureDelayMs = 0;
+            m_rtcEchoReferenceDiagnosticsTimer.invalidate();
             qInfo() << "ASTRO_MICROPHONE: capture started" << inputDevice.deviceName()
+                    << "rate:" << format.sampleRate()
+                    << "channels:" << format.channelCount()
+                    << "bufferBytes:" << m_rtcMicrophoneInput->bufferSize()
+                    << "periodBytes:" << m_rtcMicrophoneInput->periodSize()
                     << "AEC:" << echoCancellationEnabled
                     << "NS:" << noiseSuppressionEnabled
                     << "high-pass:" << highPassFilterEnabled
@@ -1704,6 +1716,12 @@ void StorageWorker::setRtcAudioProcessingOptions(
     m_rtcEchoCancellationEnabled = echoCancellationEnabled;
     m_rtcAutomaticMicrophoneGainEnabled = automaticMicrophoneGainEnabled;
     m_rtcRemoteAudioReferencePending.clear();
+    m_rtcEchoReferenceFramesSubmitted = 0;
+    m_rtcLateEchoReferenceFrames = 0;
+    m_rtcMicrophoneFramesProcessed = 0;
+    m_rtcLastRenderDelayMs = 0;
+    m_rtcLastCaptureDelayMs = 0;
+    m_rtcEchoReferenceDiagnosticsTimer.invalidate();
     qInfo() << "ASTRO RTC AUDIO PROCESSING: active call options updated"
             << "AEC:" << echoCancellationEnabled
             << "NS:" << noiseSuppressionEnabled
@@ -3858,7 +3876,7 @@ void StorageWorker::captureRtcScreenShareAudio()
         const int32_t result = astro_matrix_push_rtc_screenshare_audio_frame(
             m_matrixClient, roomBytes.constData(),
             reinterpret_cast<const int16_t *>(samples.constData()),
-            static_cast<uint64_t>(samples.size()), &error
+            static_cast<uint64_t>(samples.size()), captureDelayMs, &error
         );
         if (error || result < 0) {
             const QString message = error ? rustErrorToQString(error)
@@ -4064,6 +4082,7 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
     m_rtcMicrophoneDevice = nullptr;
     m_rtcMicrophoneBuffer.clear();
     m_rtcMicrophoneRoomId.clear();
+    m_rtcLastCaptureDelayMs = 0;
 
     if ((m_rtcScreenShareTimer &&
          m_rtcScreenShareRoomId == roomId) ||
@@ -4118,6 +4137,10 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         m_rtcRemoteAudioPending.clear();
         m_rtcRemoteAudioReferencePending.clear();
         m_rtcEchoReferenceFramesSubmitted = 0;
+        m_rtcLateEchoReferenceFrames = 0;
+        m_rtcMicrophoneFramesProcessed = 0;
+        m_rtcLastRenderDelayMs = 0;
+        m_rtcLastCaptureDelayMs = 0;
         m_rtcEchoReferenceDiagnosticsTimer.invalidate();
         m_rtcEchoCancellationEnabled = true;
         m_rtcAutomaticMicrophoneGainEnabled = false;
@@ -4174,10 +4197,16 @@ void StorageWorker::captureRtcMicrophoneAudio()
     const int samplesPerChannel = m_rtcMicrophoneSampleRate / 100;
     const int sampleCount = samplesPerChannel * m_rtcMicrophoneChannels;
     const int frameBytes = sampleCount * static_cast<int>(sizeof(qint16));
+    const qint64 microphoneBytesPerSecond =
+        static_cast<qint64>(m_rtcMicrophoneSampleRate) *
+        m_rtcMicrophoneChannels * static_cast<int>(sizeof(qint16));
     while (m_rtcMicrophoneBuffer.size() >= frameBytes) {
+        QElapsedTimer frameProcessingTimer;
+        frameProcessingTimer.start();
         QVector<qint16> samples(sampleCount);
         std::memcpy(samples.data(), m_rtcMicrophoneBuffer.constData(), static_cast<size_t>(frameBytes));
         m_rtcMicrophoneBuffer.remove(0, frameBytes);
+
         const qreal gain = m_rtcAutomaticMicrophoneGainEnabled ? 1.0 : m_rtcMicrophoneGain;
         if (gain <= 0.0) samples.fill(0);
         else if (!qFuzzyCompare(gain, 1.0)) {
@@ -4186,17 +4215,42 @@ void StorageWorker::captureRtcMicrophoneAudio()
                 sample = static_cast<qint16>(qBound<qreal>(-32768.0, amplified, 32767.0));
             }
         }
+        // Estimate the age of the first sample of this 10 ms frame at the
+        // point it enters the Rust/APM path. Include later frames still queued in our
+        // accumulator and bytes waiting in Qt's input device. The Rust side
+        // adds its own resampling/dispatch time before calling ProcessStream.
+        const qint64 deviceQueuedBytes = m_rtcMicrophoneDevice
+            ? qMax<qint64>(0, m_rtcMicrophoneDevice->bytesAvailable())
+            : 0;
+        const qint64 captureAgeBytes =
+            static_cast<qint64>(m_rtcMicrophoneBuffer.size()) +
+            deviceQueuedBytes + frameBytes;
+        const int captureQueueDelayMs = microphoneBytesPerSecond > 0
+            ? static_cast<int>(std::llround(
+                static_cast<double>(captureAgeBytes) * 1000.0 /
+                static_cast<double>(microphoneBytesPerSecond)
+            ))
+            : 0;
+        const int captureDelayMs = qBound(
+            0, captureQueueDelayMs +
+                static_cast<int>(frameProcessingTimer.elapsed()), 500
+        );
+        m_rtcLastCaptureDelayMs = captureDelayMs;
+
         const QByteArray roomBytes = m_rtcMicrophoneRoomId.toUtf8();
         char *error = nullptr;
         const int32_t result = astro_matrix_push_rtc_microphone_audio_frame(
             m_matrixClient, roomBytes.constData(),
             reinterpret_cast<const int16_t *>(samples.constData()),
-            static_cast<uint64_t>(samples.size()), &error
+            static_cast<uint64_t>(samples.size()), captureDelayMs, &error
         );
         if (error || result < 0) {
             const QString message = error ? rustErrorToQString(error) : tr("LiveKit rejected microphone audio");
             if (error) astro_string_free(error);
-            qWarning() << "ASTRO_MICROPHONE: capture stopped:" << message;
+            qWarning() << "ASTRO_MICROPHONE: capture stopped:" << message
+                       << "captureDelayMs:" << captureDelayMs
+                       << "pendingBytes:" << m_rtcMicrophoneBuffer.size()
+                       << "deviceQueuedBytes:" << deviceQueuedBytes;
             if (m_rtcMicrophoneInput) {
                 m_rtcMicrophoneInput->stop();
                 m_rtcMicrophoneInput->deleteLater();
@@ -4206,6 +4260,49 @@ void StorageWorker::captureRtcMicrophoneAudio()
             m_rtcMicrophoneBuffer.clear();
             m_rtcMicrophoneRoomId.clear();
             return;
+        }
+
+        ++m_rtcMicrophoneFramesProcessed;
+        if (!m_rtcEchoReferenceDiagnosticsTimer.isValid())
+            m_rtcEchoReferenceDiagnosticsTimer.start();
+        if (m_rtcEchoReferenceDiagnosticsTimer.elapsed() >= 5000) {
+            const int estimatedTotalDelayMs = qBound(
+                0, m_rtcLastRenderDelayMs + m_rtcLastCaptureDelayMs, 500);
+            qInfo() << "ASTRO RTC AEC: stream timing"
+                    << "room:" << m_rtcAudioRoomId
+                    << "reverseFrames:" << m_rtcEchoReferenceFramesSubmitted
+                    << "lateReverseFrames:" << m_rtcLateEchoReferenceFrames
+                    << "forwardFrames:" << m_rtcMicrophoneFramesProcessed
+                    << "renderDelayMs:" << m_rtcLastRenderDelayMs
+                    << "captureDelayMs:" << m_rtcLastCaptureDelayMs
+                    << "estimatedTotalDelayMs:" << estimatedTotalDelayMs
+                    << "inputBufferBytes:" << (m_rtcMicrophoneInput
+                        ? m_rtcMicrophoneInput->bufferSize() : 0)
+                    << "inputPeriodBytes:" << (m_rtcMicrophoneInput
+                        ? m_rtcMicrophoneInput->periodSize() : 0)
+                    << "inputState:" << (m_rtcMicrophoneInput
+                        ? m_rtcMicrophoneInput->state() : QAudio::StoppedState)
+                    << "inputProcessedUs:" << (m_rtcMicrophoneInput
+                        ? m_rtcMicrophoneInput->processedUSecs() : 0)
+                    << "inputElapsedUs:" << (m_rtcMicrophoneInput
+                        ? m_rtcMicrophoneInput->elapsedUSecs() : 0)
+                    << "outputProcessedUs:" << (m_rtcRemoteAudioOutput
+                        ? m_rtcRemoteAudioOutput->processedUSecs() : 0)
+                    << "outputElapsedUs:" << (m_rtcRemoteAudioOutput
+                        ? m_rtcRemoteAudioOutput->elapsedUSecs() : 0)
+                    << "outputQueuedMs:" << (m_rtcRemoteAudioOutput &&
+                        m_rtcRemoteAudioOutput->format().sampleRate() > 0
+                        ? (qMax<qint64>(0,
+                            static_cast<qint64>(m_rtcRemoteAudioOutput->bufferSize()) -
+                            m_rtcRemoteAudioOutput->bytesFree()) * 1000 /
+                            (static_cast<qint64>(m_rtcRemoteAudioOutput->format().sampleRate()) *
+                             m_rtcRemoteAudioOutput->format().channelCount() * 2))
+                        : 0)
+                    << "note: estimates exclude unreported hardware latency";
+            m_rtcEchoReferenceFramesSubmitted = 0;
+            m_rtcLateEchoReferenceFrames = 0;
+            m_rtcMicrophoneFramesProcessed = 0;
+            m_rtcEchoReferenceDiagnosticsTimer.restart();
         }
     }
 }

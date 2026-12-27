@@ -953,6 +953,14 @@ struct LiveKitAudioSession {
     events: tokio::sync::mpsc::UnboundedReceiver<RoomEvent>,
     _platform_audio: PlatformAudio,
     audio_processing: AudioProcessingModule,
+    // Updated for each microphone frame from render-queue and capture-queue
+    // timing estimates supplied by the native Qt audio path.
+    echo_cancellation_enabled: bool,
+    render_delay_ms: i32,
+    aec_delay_diagnostics_last_report: Instant,
+    aec_forward_frames_processed: u64,
+    microphone_frames_dropped: u64,
+    microphone_queue_diagnostics_last_report: Instant,
     microphone: LocalAudioTrack,
     microphone_sender: tokio::sync::mpsc::Sender<Vec<i16>>,
     microphone_samples_per_channel: u32,

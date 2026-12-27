@@ -684,6 +684,10 @@ private:
     bool m_loggedFirstRemoteRtcAudioFrame = false;
     QElapsedTimer m_rtcEchoReferenceDiagnosticsTimer;
     quint64 m_rtcEchoReferenceFramesSubmitted = 0;
+    quint64 m_rtcLateEchoReferenceFrames = 0;
+    quint64 m_rtcMicrophoneFramesProcessed = 0;
+    int m_rtcLastRenderDelayMs = 0;
+    int m_rtcLastCaptureDelayMs = 0;
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     std::unique_ptr<PulseAudioScreenShareCapture> m_rtcScreenShareAudioCapture;

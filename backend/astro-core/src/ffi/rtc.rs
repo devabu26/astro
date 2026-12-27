@@ -596,7 +596,8 @@ pub unsafe extern "C" fn astro_matrix_stop_rtc_video(
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_push_rtc_microphone_audio_frame(
     handle: *mut MatrixClientManager, room_id: *const c_char,
-    pcm_data: *const i16, pcm_samples: u64, error_out: *mut *mut c_char,
+    pcm_data: *const i16, pcm_samples: u64, capture_delay_ms: i32,
+    error_out: *mut *mut c_char,
 ) -> i32 {
     if !error_out.is_null() { *error_out = ptr::null_mut(); }
     if handle.is_null() { set_rtc_error(error_out, "Matrix client handle must not be null"); return -1; }
@@ -606,7 +607,9 @@ pub unsafe extern "C" fn astro_matrix_push_rtc_microphone_audio_frame(
     let result = catch_unwind(AssertUnwindSafe(|| {
         let room_id = read_input(room_id, "Room ID")?;
         let samples = std::slice::from_raw_parts(pcm_data, pcm_samples as usize);
-        (&mut *handle).push_rtc_microphone_audio_frame(room_id, samples)
+        (&mut *handle).push_rtc_microphone_audio_frame(
+            room_id, samples, capture_delay_ms
+        )
     }));
     match result {
         Ok(Ok(())) => 0,

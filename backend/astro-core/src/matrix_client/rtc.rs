@@ -50,6 +50,33 @@ fn resample_audio_frames(
     Ok(output)
 }
 
+fn combined_aec_delay_ms(render_delay_ms: i32, capture_delay_ms: i32) -> i32 {
+    render_delay_ms
+        .saturating_add(capture_delay_ms.clamp(0, 500))
+        .clamp(0, 500)
+}
+
+#[cfg(test)]
+mod aec_delay_tests {
+    use super::combined_aec_delay_ms;
+
+    #[test]
+    fn combines_render_and_capture_delay() {
+        assert_eq!(combined_aec_delay_ms(35, 15), 50);
+    }
+
+    #[test]
+    fn preserves_negative_render_term_until_combined() {
+        assert_eq!(combined_aec_delay_ms(-8, 24), 16);
+    }
+
+    #[test]
+    fn clamps_only_the_final_total() {
+        assert_eq!(combined_aec_delay_ms(480, 80), 500);
+        assert_eq!(combined_aec_delay_ms(-600, 20), 0);
+    }
+}
+
 impl MatrixClientManager {
     pub fn decline_rtc_call(&self, room_id: &str, notification_event_id: &str) -> Result<(), String> {
         let room_id = room_id.trim();
@@ -856,6 +883,12 @@ impl MatrixClientManager {
                 events,
                 _platform_audio: platform_audio,
                 audio_processing,
+                echo_cancellation_enabled,
+                render_delay_ms: 0,
+                aec_delay_diagnostics_last_report: Instant::now(),
+                aec_forward_frames_processed: 0,
+                microphone_frames_dropped: 0,
+                microphone_queue_diagnostics_last_report: Instant::now(),
                 microphone,
                 microphone_sender,
                 microphone_samples_per_channel,
@@ -905,6 +938,10 @@ impl MatrixClientManager {
             high_pass_filter_enabled,
             noise_suppression_enabled,
         );
+        session.echo_cancellation_enabled = echo_cancellation_enabled;
+        session.render_delay_ms = 0;
+        session.aec_delay_diagnostics_last_report = Instant::now();
+        session.aec_forward_frames_processed = 0;
         eprintln!(
             "ASTRO RTC AUDIO PROCESSING: updated active call; room={}, AEC={}, NS={}, high-pass={}, AGC={}",
             room_id,
@@ -1326,7 +1363,7 @@ impl MatrixClientManager {
     }
 
     pub fn push_rtc_microphone_audio_frame(
-        &mut self, room_id: &str, pcm: &[i16],
+        &mut self, room_id: &str, pcm: &[i16], capture_delay_ms: i32,
     ) -> Result<(), String> {
         let room_id = room_id.trim();
         if room_id.is_empty() { return Err("Room ID is empty".into()); }
@@ -1338,15 +1375,65 @@ impl MatrixClientManager {
             return Err(format!("Invalid microphone frame: expected {expected} samples, received {}", pcm.len()));
         }
 
+        let processing_started = std::time::Instant::now();
         let mut processing_frame = resample_audio_frames(
             pcm,
             session.microphone_sample_rate,
             48_000,
             session.microphone_channels,
         )?;
+        let mut aec_delay_diagnostics = None;
+        if session.echo_cancellation_enabled {
+            // Include time spent normalising the frame, then set the combined
+            // render/capture delay immediately before ProcessStream. WebRTC
+            // requires this on the forward path, not when reverse audio is
+            // submitted.
+            let capture_processing_ms = processing_started
+                .elapsed()
+                .as_millis()
+                .min(500) as i32;
+            let effective_capture_delay_ms = capture_delay_ms
+                .clamp(0, 500)
+                .saturating_add(capture_processing_ms)
+                .clamp(0, 500);
+            let render_delay_ms = session.render_delay_ms;
+            let total_delay_ms = combined_aec_delay_ms(
+                render_delay_ms,
+                effective_capture_delay_ms,
+            );
+            session.audio_processing
+                .set_stream_delay_ms(total_delay_ms)
+                .map_err(|error| format!(
+                    "Could not set WebRTC echo-cancellation delay (render={} ms, capture={} ms, total={} ms): {error}",
+                    render_delay_ms, effective_capture_delay_ms, total_delay_ms
+                ))?;
+            aec_delay_diagnostics = Some((
+                render_delay_ms,
+                effective_capture_delay_ms,
+                total_delay_ms,
+            ));
+        }
         session.audio_processing
             .process_stream(&mut processing_frame, 48_000, session.microphone_channels as i32)
             .map_err(|error| format!("WebRTC microphone processing failed: {error}"))?;
+
+        if let Some((render_delay_ms, capture_delay_ms, total_delay_ms)) =
+            aec_delay_diagnostics
+        {
+            session.aec_forward_frames_processed += 1;
+            if session.aec_delay_diagnostics_last_report.elapsed().as_secs() >= 5 {
+                eprintln!(
+                    "ASTRO RTC AEC: APM delay applied; room={}, forward_frames={}, render_ms={}, capture_ms={}, total_ms={}",
+                    room_id,
+                    session.aec_forward_frames_processed,
+                    render_delay_ms,
+                    capture_delay_ms,
+                    total_delay_ms
+                );
+                session.aec_forward_frames_processed = 0;
+                session.aec_delay_diagnostics_last_report = Instant::now();
+            }
+        }
         let processed_pcm = resample_audio_frames(
             &processing_frame,
             48_000,
@@ -1356,7 +1443,22 @@ impl MatrixClientManager {
 
         match session.microphone_sender.try_send(processed_pcm) {
             Ok(()) => Ok(()),
-            Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => Ok(()),
+            Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
+                // Keep the capture callback non-blocking, but do not hide
+                // sustained back-pressure that can make the outgoing audio
+                // appear intermittent even when APM itself is healthy.
+                session.microphone_frames_dropped += 1;
+                if session.microphone_queue_diagnostics_last_report.elapsed().as_secs() >= 5 {
+                    eprintln!(
+                        "ASTRO_MICROPHONE: LiveKit sender queue full; dropped_frames={} room={}",
+                        session.microphone_frames_dropped,
+                        room_id
+                    );
+                    session.microphone_frames_dropped = 0;
+                    session.microphone_queue_diagnostics_last_report = Instant::now();
+                }
+                Ok(())
+            }
             Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => Err("LiveKit microphone sender has stopped".into()),
         }
     }
@@ -1369,7 +1471,7 @@ impl MatrixClientManager {
         pcm: &[i16],
         sample_rate: u32,
         channels: u32,
-        delay_ms: i32,
+        render_delay_ms: i32,
     ) -> Result<(), String> {
         let room_id = room_id.trim();
         if room_id.is_empty() {
@@ -1377,12 +1479,13 @@ impl MatrixClientManager {
         }
         let session = self.rtc_livekit_audio_sessions.get_mut(room_id)
             .ok_or_else(|| "No active LiveKit call in this room".to_string())?;
+        if !session.echo_cancellation_enabled {
+            return Ok(());
+        }
         let mut reference_frame = resample_audio_frames(
             pcm, sample_rate, 48_000, channels
         )?;
-        session.audio_processing
-            .set_stream_delay_ms(delay_ms.clamp(0, 500))
-            .map_err(|error| format!("Could not set WebRTC echo-cancellation delay: {error}"))?;
+        session.render_delay_ms = render_delay_ms.clamp(-500, 500);
         session.audio_processing
             .process_reverse_stream(&mut reference_frame, 48_000, channels as i32)
             .map_err(|error| format!("WebRTC speaker-reference processing failed: {error}"))?;
