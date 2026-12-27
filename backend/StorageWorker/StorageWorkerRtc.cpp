@@ -3871,6 +3871,22 @@ void StorageWorker::captureRtcScreenShareAudio()
         m_rtcScreenShareAudioDiagnosticSquares += frameSquares;
         m_rtcScreenShareAudioDiagnosticSamples += outputSampleCount;
 
+        // Estimate the age of this 10 ms frame from PCM still queued in
+        // our accumulator. PulseAudio supplies 48 kHz stereo S16LE, or
+        // 192,000 bytes per second. Include this frame as it is the oldest
+        // audio currently being submitted; later buffered frames follow it.
+        constexpr qint64 screenShareAudioBytesPerSecond = 48000LL * 2 * sizeof(qint16);
+        const qint64 queuedAudioBytes =
+            static_cast<qint64>(m_rtcScreenShareAudioBuffer.size()) + frameBytes;
+        const int captureDelayMs = qBound(
+            0,
+            static_cast<int>(std::llround(
+                static_cast<double>(queuedAudioBytes) * 1000.0 /
+                static_cast<double>(screenShareAudioBytesPerSecond)
+            )),
+            500
+        );
+
         const QByteArray roomBytes = m_rtcScreenShareAudioRoomId.toUtf8();
         char *error = nullptr;
         const int32_t result = astro_matrix_push_rtc_screenshare_audio_frame(
