@@ -392,6 +392,21 @@ void Backend::requestRoomMembers(const QString &roomId, const QString &userId)
     emit requestFetchRoomMembers(id, userId.trimmed());
 }
 
+void Backend::requestSharedRoomMemberships(const QStringList &roomIds, const QString &userId)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixSharedRoomsRetrieved(QString(),
+            tr("Unlock storage and sign in to Matrix first"));
+        return;
+    }
+    if (roomIds.isEmpty() || userId.trimmed().isEmpty()) {
+        emit matrixSharedRoomsRetrieved(QString(),
+            tr("Shared room candidates or user ID are empty"));
+        return;
+    }
+    emit requestFetchSharedRoomMemberships(roomIds, userId.trimmed());
+}
+
 void Backend::requestRoomTimeline(const QString &roomId)
 {
     quint64 requestId = ++m_nextTimelineRequestId;
