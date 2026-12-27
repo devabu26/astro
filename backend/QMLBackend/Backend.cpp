@@ -30,6 +30,7 @@
 #include <functional>
 #include <QStringList>
 #include <QAudioDeviceInfo>
+#include <QSysInfo>
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
@@ -447,6 +448,17 @@ QString Backend::status() const
     }
 
     return QString::fromUtf8(rustStatus);
+}
+
+QVariantMap Backend::developerInformation() const
+{
+    QVariantMap information;
+    information.insert(QStringLiteral("Qt runtime"), QString::fromLatin1(qVersion()));
+    information.insert(QStringLiteral("Operating system"), QSysInfo::prettyProductName());
+    information.insert(QStringLiteral("Kernel"), QSysInfo::kernelVersion());
+    information.insert(QStringLiteral("Runtime architecture"), QSysInfo::currentCpuArchitecture());
+    information.insert(QStringLiteral("C++ compiler"), QStringLiteral(__VERSION__));
+    return information;
 }
 
 // =============================================================

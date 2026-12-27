@@ -1052,6 +1052,7 @@ Item {
 
         AboutSettingsPage {
             themeManager: root.themeManager
+            backend: root.backend
             width: parent.width
             wideLayout: root.wideLayout
         }
