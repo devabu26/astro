@@ -39,8 +39,7 @@ Column {
         pendingRoomId = ""
         loading = false
         loaded = false
-        if (expanded)
-            load()
+        load()
     }
 
     function load() {
@@ -119,6 +118,8 @@ Column {
 
     onUserIdChanged: reset()
     onRoomCandidatesChanged: reset()
+
+    Component.onCompleted: load()
 
     Connections {
         target: root.backend
