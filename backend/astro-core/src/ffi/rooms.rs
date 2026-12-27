@@ -121,6 +121,48 @@ pub unsafe extern "C" fn astro_matrix_room_has_joined_member(
     }
 }
 
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_shared_room_memberships_json(
+    handle: *mut MatrixClientManager,
+    room_ids_json: *const c_char,
+    user_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_room_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_ids_json = unsafe { read_input(room_ids_json, "Room IDs")? };
+        let user_id = unsafe { read_input(user_id, "User ID")? };
+        let room_ids: Vec<String> = serde_json::from_str(&room_ids_json)
+            .map_err(|error| format!("Invalid shared room candidate list: {error}"))?;
+        let manager = unsafe { &mut *handle };
+        manager.shared_room_memberships(room_ids, user_id)
+    }));
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_room_error(error_out, "Shared room results contained an invalid null character");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_room_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_room_error(error_out, "Unexpected Rust panic while checking shared room membership");
+            ptr::null_mut()
+        }
+    }
+}
+
 use super::*;
 
 #[no_mangle]
