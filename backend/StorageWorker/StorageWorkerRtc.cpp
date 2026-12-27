@@ -4117,6 +4117,8 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         // leak into the next call's playback.
         m_rtcRemoteAudioPending.clear();
         m_rtcRemoteAudioReferencePending.clear();
+        m_rtcEchoReferenceFramesSubmitted = 0;
+        m_rtcEchoReferenceDiagnosticsTimer.invalidate();
         m_rtcEchoCancellationEnabled = true;
         m_rtcAutomaticMicrophoneGainEnabled = false;
         if (m_rtcRemoteAudioOutput)
