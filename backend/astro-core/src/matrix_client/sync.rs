@@ -1,4 +1,5 @@
 use super::*;
+use futures_util::stream::{self, StreamExt};
 
 async fn sync_room_avatar_to_push_gateway(
     client: &Client,
@@ -996,6 +997,77 @@ impl MatrixClientManager {
                 content.membership,
                 matrix_sdk::ruma::events::room::member::MembershipState::Join
             ))
+        })
+    }
+
+
+    /// Check membership across multiple rooms concurrently without fetching
+    /// complete member lists. A small concurrency limit avoids overwhelming
+    /// the homeserver while preventing slow rooms from serialising the scan.
+    pub fn shared_room_memberships(
+        &mut self,
+        room_ids: Vec<String>,
+        user_id: String,
+    ) -> Result<String, String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?
+            .clone();
+
+        self.runtime.block_on(async move {
+            let results = stream::iter(room_ids.into_iter().map(|room_id| {
+                let client = client.clone();
+                let user_id = user_id.clone();
+                async move {
+                    let result = async {
+                        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id.as_str())
+                            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+                        let parsed_user_id = matrix_sdk::ruma::UserId::parse(user_id.as_str())
+                            .map_err(|error| format!("Invalid Matrix user ID: {error}"))?;
+                        let request = matrix_sdk::ruma::api::client::state::get_state_event_for_key::v3::Request::new(
+                            parsed_room_id,
+                            matrix_sdk::ruma::events::StateEventType::RoomMember,
+                            parsed_user_id.to_string(),
+                        );
+                        let response = match client.send(request).await {
+                            Ok(response) => response,
+                            Err(error) if error.client_api_error_kind()
+                                == Some(&matrix_sdk::ruma::api::error::ErrorKind::NotFound) => {
+                                return Ok(false);
+                            }
+                            Err(error) => return Err(format!("Could not retrieve room member: {error}")),
+                        };
+                        let content = response.into_content()
+                            .deserialize_as_unchecked::<matrix_sdk::ruma::events::room::member::RoomMemberEventContent>()
+                            .map_err(|error| format!("Could not parse room member state: {error}"))?;
+                        Ok(matches!(
+                            content.membership,
+                            matrix_sdk::ruma::events::room::member::MembershipState::Join
+                        ))
+                    }.await;
+                    (room_id, result)
+                }
+            }))
+            .buffer_unordered(8)
+            .collect::<Vec<_>>()
+            .await;
+
+            let entries: Vec<serde_json::Value> = results
+                .into_iter()
+                .map(|(room_id, result)| match result {
+                    Ok(is_member) => serde_json::json!({
+                        "room_id": room_id,
+                        "is_member": is_member
+                    }),
+                    Err(error) => serde_json::json!({
+                        "room_id": room_id,
+                        "error": error
+                    }),
+                })
+                .collect();
+
+            Ok(serde_json::Value::Array(entries).to_string())
         })
     }
 
