@@ -1248,13 +1248,40 @@ if (m_rtcEchoCancellationEnabled && !m_rtcAudioRoomId.isEmpty() && bytesPer10Ms 
                 0, static_cast<qint64>(m_rtcRemoteAudioOutput->bufferSize()) -
                     m_rtcRemoteAudioOutput->bytesFree()
             );
-            const int queuedDelayMs = bytesPerSecond > 0
-                ? qBound(0, static_cast<int>((queuedBytes * 1000 + bytesPerSecond - 1) / bytesPerSecond), 500)
-                : 0;
+
+            // The reverse-stream buffer contains PCM that Qt has already
+            // accepted, in exactly the same order as the device queue. Its
+            // first complete frame is therefore near the *tail* of that
+            // queue, not at the queue's current head. Calculate the delay at
+            // the centre of each frame's position in the queued playback.
+            //
+            // Previously we used the entire post-write queue depth for frame
+            // zero and then added 10 ms per subsequent frame. That counted
+            // the current batch twice: frame zero was assigned the delay of
+            // the batch's final sample, and later frames were assigned delays
+            // beyond the actual queue tail. APM consequently received a
+            // systematically inflated render/capture delay.
+            const qint64 referenceBytes =
+                m_rtcRemoteAudioReferencePending.size();
+            const qint64 queuedBytesBeforeReference =
+                qMax<qint64>(0, queuedBytes - referenceBytes);
             int frameIndex = 0;
             while (m_rtcRemoteAudioReferencePending.size() >= bytesPer10Ms) {
-                const QByteArray referenceFrame = m_rtcRemoteAudioReferencePending.left(bytesPer10Ms);
+                const QByteArray referenceFrame =
+                    m_rtcRemoteAudioReferencePending.left(bytesPer10Ms);
                 m_rtcRemoteAudioReferencePending.remove(0, bytesPer10Ms);
+
+                const qint64 frameCentreBytes =
+                    queuedBytesBeforeReference +
+                    static_cast<qint64>(frameIndex) * bytesPer10Ms +
+                    bytesPer10Ms / 2;
+                const int referenceDelayMs = bytesPerSecond > 0
+                    ? qBound(0, static_cast<int>(
+                        (frameCentreBytes * 1000 + bytesPerSecond / 2) /
+                        bytesPerSecond
+                    ), 500)
+                    : 0;
+
                 const QByteArray referenceRoomBytes = m_rtcAudioRoomId.toUtf8();
                 char *referenceError = nullptr;
                 const int32_t referenceResult = astro_matrix_push_rtc_remote_audio_reference_frame(
@@ -1262,15 +1289,36 @@ if (m_rtcEchoCancellationEnabled && !m_rtcAudioRoomId.isEmpty() && bytesPer10Ms 
                     reinterpret_cast<const int16_t *>(referenceFrame.constData()),
                     static_cast<uint64_t>(referenceFrame.size() / sizeof(qint16)),
                     static_cast<uint32_t>(outputRate), static_cast<uint32_t>(outputChannels),
-                    qBound(0, queuedDelayMs + frameIndex * 10, 500), &referenceError
+                    referenceDelayMs, &referenceError
                 );
                 if (referenceError || referenceResult < 0) {
                     const QString message = referenceError ? rustErrorToQString(referenceError)
                         : tr("WebRTC rejected speaker-reference audio");
                     if (referenceError) astro_string_free(referenceError);
-                    qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:" << message;
+                    qWarning() << "ASTRO RTC AUDIO PROCESSING: speaker reference failed:"
+                               << message
+                               << "room:" << m_rtcAudioRoomId
+                               << "sampleRate:" << outputRate
+                               << "channels:" << outputChannels
+                               << "delayMs:" << referenceDelayMs;
                     m_rtcRemoteAudioReferencePending.clear();
                     break;
+                }
+
+                ++m_rtcEchoReferenceFramesSubmitted;
+                if (!m_rtcEchoReferenceDiagnosticsTimer.isValid())
+                    m_rtcEchoReferenceDiagnosticsTimer.start();
+                if (m_rtcEchoReferenceDiagnosticsTimer.elapsed() >= 5000) {
+                    qInfo() << "ASTRO RTC AEC: speaker-reference health"
+                            << "room:" << m_rtcAudioRoomId
+                            << "framesSubmitted:" << m_rtcEchoReferenceFramesSubmitted
+                            << "lastDelayMs:" << referenceDelayMs
+                            << "queuedMs:" << (bytesPerSecond > 0
+                                ? (queuedBytes * 1000 / bytesPerSecond) : 0)
+                            << "outputState:" << m_rtcRemoteAudioOutput->state()
+                            << "outputError:" << m_rtcRemoteAudioOutput->error();
+                    m_rtcEchoReferenceFramesSubmitted = 0;
+                    m_rtcEchoReferenceDiagnosticsTimer.restart();
                 }
                 ++frameIndex;
             }
@@ -4069,6 +4117,8 @@ void StorageWorker::stopRtcAudio(const QString &roomId)
         // leak into the next call's playback.
         m_rtcRemoteAudioPending.clear();
         m_rtcRemoteAudioReferencePending.clear();
+        m_rtcEchoReferenceFramesSubmitted = 0;
+        m_rtcEchoReferenceDiagnosticsTimer.invalidate();
         m_rtcEchoCancellationEnabled = true;
         m_rtcAutomaticMicrophoneGainEnabled = false;
         if (m_rtcRemoteAudioOutput)
