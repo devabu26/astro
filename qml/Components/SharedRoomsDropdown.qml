@@ -152,7 +152,7 @@ Column {
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.loading ? "…" : root.loaded ? String(root.sharedRooms.length) : "Show"
+                text: root.loading || root.loaded ? String(root.sharedRooms.length) : "0"
                 color: root.accent
                 font.family: root.fontFamily
                 font.pixelSize: units.gu(1.5 * root.textScale)
