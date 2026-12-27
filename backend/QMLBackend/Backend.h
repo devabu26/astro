@@ -192,6 +192,7 @@ public:
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRoomMembers(const QString &roomId, const QString &userId = QString());
+    Q_INVOKABLE void requestSharedRoomMemberships(const QStringList &roomIds, const QString &userId);
     Q_INVOKABLE void releaseRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
     Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
@@ -356,6 +357,7 @@ signals:
     void matrixRoomsRetrieved(const QString &json, bool finished);
 
     void matrixRoomMembersRetrieved(const QString &roomId, const QString &json, const QString &error);
+    void matrixSharedRoomsRetrieved(const QString &json, const QString &error);
 
     void matrixTimelineRetrieved(
         const QString &roomId,
@@ -609,6 +611,7 @@ signals:
     void requestResumeMatrixSync();
     void requestFetchRoomTimeline(const QString &roomId, quint64 requestId);
     void requestFetchRoomMembers(const QString &roomId, const QString &userId);
+    void requestFetchSharedRoomMemberships(const QStringList &roomIds, const QString &userId);
     void requestReleaseRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
