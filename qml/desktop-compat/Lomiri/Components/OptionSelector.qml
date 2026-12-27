@@ -19,6 +19,7 @@ Item {
     Controls.ComboBox {
         id: comboBox
         anchors.fill: parent
+        textRole: model && model.length > 0 && typeof model[0] === "object" ? "label" : ""
 
         onActivated: control.delegateClicked(index)
     }
