@@ -1,4 +1,13 @@
 .pragma library
 
 var version = "@PROJECT_VERSION@"
+var rustBackendVersion = "@ASTRO_RUST_BACKEND_VERSION@"
+var matrixSdkVersion = "@ASTRO_MATRIX_SDK_VERSION@"
+var livekitVersion = "@ASTRO_LIVEKIT_VERSION@"
+var livekitSignalingVersion = "@ASTRO_LIVEKIT_SIGNALING_VERSION@"
+var rustCompiler = "@ASTRO_RUSTC_VERSION@"
+var cxxCompiler = "@ASTRO_CXX_COMPILER@"
+var buildType = "@ASTRO_BUILD_TYPE@"
+var gitCommit = "@ASTRO_GIT_COMMIT@"
+var buildArchitecture = "@CMAKE_SYSTEM_PROCESSOR@"
 var isDesktop = @ASTRO_DESKTOP_BUILD@
