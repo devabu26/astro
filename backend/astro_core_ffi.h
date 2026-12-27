@@ -403,6 +403,7 @@ int32_t astro_matrix_push_rtc_microphone_audio_frame(
     const char *room_id,
     const int16_t *pcm_data,
     uint64_t pcm_samples,
+    int32_t capture_delay_ms,
     char **error_out
 );
 int32_t astro_matrix_start_rtc_video(
