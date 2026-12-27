@@ -142,7 +142,7 @@ pub unsafe extern "C" fn astro_matrix_shared_room_memberships_json(
         let room_ids: Vec<String> = serde_json::from_str(&room_ids_json)
             .map_err(|error| format!("Invalid shared room candidate list: {error}"))?;
         let manager = unsafe { &mut *handle };
-        manager.shared_room_memberships(room_ids, user_id)
+        manager.shared_room_memberships(room_ids, user_id.to_owned())
     }));
     match result {
         Ok(Ok(json)) => match CString::new(json) {
