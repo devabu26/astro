@@ -1381,6 +1381,89 @@ void StorageWorker::sendRoomMessage(
 
 
 
+void StorageWorker::createRoomPoll(
+    const QString &roomId,
+    const QString &question,
+    const QStringList &answers,
+    int maxSelections,
+    bool disclosed
+)
+{
+    if (!m_matrixClient) {
+        emit matrixPollActionFinished(roomId, QString(), tr("No active Matrix session"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray questionBytes = question.toUtf8();
+    const QByteArray answersJson =
+        QJsonDocument(QJsonArray::fromStringList(answers)).toJson(QJsonDocument::Compact);
+    char *error = nullptr;
+    char *eventId = astro_matrix_create_room_poll(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        questionBytes.constData(),
+        answersJson.constData(),
+        static_cast<uint32_t>(maxSelections),
+        disclosed ? 1 : 0,
+        &error
+    );
+
+    if (!eventId) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not create Matrix poll");
+        if (error) astro_string_free(error);
+        emit matrixPollActionFinished(roomId, QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(eventId);
+    astro_string_free(eventId);
+    if (error) astro_string_free(error);
+    emit matrixPollActionFinished(roomId, result, QString());
+}
+
+void StorageWorker::voteRoomPoll(
+    const QString &roomId,
+    const QString &pollEventId,
+    const QStringList &answerIds
+)
+{
+    if (!m_matrixClient) {
+        emit matrixPollActionFinished(roomId, QString(), tr("No active Matrix session"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray eventIdBytes = pollEventId.toUtf8();
+    const QByteArray answersJson =
+        QJsonDocument(QJsonArray::fromStringList(answerIds)).toJson(QJsonDocument::Compact);
+    char *error = nullptr;
+    char *voteEventId = astro_matrix_vote_room_poll(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        eventIdBytes.constData(),
+        answersJson.constData(),
+        &error
+    );
+
+    if (!voteEventId) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not vote in Matrix poll");
+        if (error) astro_string_free(error);
+        emit matrixPollActionFinished(roomId, QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(voteEventId);
+    astro_string_free(voteEventId);
+    if (error) astro_string_free(error);
+    emit matrixPollActionFinished(roomId, result, QString());
+}
+
+
 
 
 
