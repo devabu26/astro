@@ -110,6 +110,19 @@ void Backend::requestMatrixUserProfile(const QString &userId)
     emit requestFetchMatrixUserProfile(id);
 }
 
+void Backend::setMatrixAccountDescription(const QString &description)
+{
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("description"), tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (description.trimmed().size() > 2000) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("description"), tr("Description must be 2000 characters or fewer"));
+        return;
+    }
+    emit requestSetMatrixAccountDescription(description.trimmed());
+}
+
 void Backend::setMatrixAccountPronouns(const QString &pronouns)
 {
     if (!m_storageReady) {
