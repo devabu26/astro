@@ -645,6 +645,7 @@ impl MatrixClientManager {
         }
 
         let mut normalized_answers = Vec::with_capacity(answer_texts.len());
+        let mut unique_answers = HashSet::new();
         for answer in answer_texts {
             let answer = answer.trim();
             if answer.is_empty() {
@@ -653,7 +654,7 @@ impl MatrixClientManager {
             if answer.chars().count() > 255 {
                 return Err("Poll answers must be 255 characters or fewer".into());
             }
-            if normalized_answers.iter().any(|existing: &String| existing.eq_ignore_ascii_case(answer)) {
+            if !unique_answers.insert(answer.to_lowercase()) {
                 return Err("Poll answers must be unique".into());
             }
             normalized_answers.push(answer.to_owned());
