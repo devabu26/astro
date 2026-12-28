@@ -31,7 +31,7 @@ Rectangle {
         return false
     }
     readonly property bool showResults: pollData.ended === true || pollData.kind === "disclosed"
-    readonly property color surfaceColor: themeManager ? themeManager.values["chat.message_background"] : "#263746"
+    readonly property color surfaceColor: themeManager ? themeManager.values["chat.composer_background"] : "#263746"
     readonly property color textColor: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryColor: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
     readonly property color accentColor: themeManager ? themeManager.values["components.accent"] : "#6AA9D6"
@@ -189,7 +189,7 @@ Rectangle {
                 height: units.gu(4)
                 radius: units.gu(0.8)
                 color: root.submitting || root.selectedAnswerIds.length === 0 || root.pollData.ended
-                       ? (root.themeManager ? root.themeManager.values["components.disabled"] : "#53616B")
+                       ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#53616B")
                        : root.accentColor
                 Text {
                     anchors.centerIn: parent
