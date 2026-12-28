@@ -899,86 +899,8 @@ Rectangle {
 
     }
 
-    Rectangle {
-        id: attachmentMenuPanel
-        z: 220
-        anchors {
-            left: inputFrame.left
-            bottom: inputFrame.top
-            bottomMargin: units.gu(1)
-        }
-        width: units.gu(25)
-        height: units.gu(14)
-        radius: units.gu(1.2)
-        color: root.themeManager
-            ? root.themeManager.values["chat.control_background"] : "#354B5B"
-        border.color: root.themeManager
-            ? root.themeManager.values["chat.control_border"] : "#587184"
-        visible: root.attachmentMenuVisible && !root.sending &&
-                 !root.attachmentBusy && !root.voiceRecording &&
-                 root.voiceRecordingFileUrl === ""
-
-        Column {
-            anchors.fill: parent
-            anchors.margins: units.gu(0.6)
-            spacing: units.gu(0.25)
-
-            Repeater {
-                model: [
-                    { label: qsTranslate("MessageComposer", "Create poll"), action: "poll", glyph: "▤" },
-                    { label: qsTranslate("MessageComposer", "Attach file"), action: "file", glyph: "📎" },
-                    { label: qsTranslate("MessageComposer", "GIF"), action: "gif", glyph: "GIF" }
-                ]
-                delegate: Rectangle {
-                    width: parent.width
-                    height: units.gu(4)
-                    radius: units.gu(0.7)
-                    color: menuItemMouse.pressed
-                        ? (root.themeManager
-                            ? root.themeManager.values["chat.control_pressed"] : "#526E82")
-                        : "transparent"
-
-                    Row {
-                        anchors.fill: parent
-                        anchors.leftMargin: units.gu(1)
-                        spacing: units.gu(1)
-                        Text {
-                            width: units.gu(3)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.glyph
-                            color: root.themeManager
-                                ? root.themeManager.values["text.secondary"] : "#B8CBD8"
-                            font.pixelSize: units.gu(1.7)
-                            horizontalAlignment: Text.AlignHCenter
-                        }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData.label
-                            color: root.themeManager
-                                ? root.themeManager.values["text.primary"] : "white"
-                            font.family: root.themeFontFamily
-                            font.pixelSize: units.gu(1.5 * root.themeTextScale)
-                        }
-                    }
-
-                    MouseArea {
-                        id: menuItemMouse
-                        anchors.fill: parent
-                        onClicked: {
-                            root.attachmentMenuVisible = false
-                            root.pasteVisible = false
-                            if (modelData.action === "poll")
-                                root.pollRequested()
-                            else if (modelData.action === "file")
-                                root.attachRequested("")
-                            else if (modelData.action === "gif")
-                                root.gifRequested()
-                        }
-                    }
-                }
-            }
-        }
-    }
+    // The attachment submenu is rendered by RoomView outside this
+    // clipped composer. Keep a single menu implementation there.
 
     Rectangle {
         id: formattingToolbar
