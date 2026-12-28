@@ -113,6 +113,7 @@ public:
     Q_INVOKABLE void refreshMatrixAccountProfile();
     Q_INVOKABLE void requestMatrixUserProfile(const QString &userId);
     Q_INVOKABLE void setMatrixAccountPronouns(const QString &pronouns);
+    Q_INVOKABLE void setMatrixAccountDescription(const QString &description);
     Q_INVOKABLE void setMatrixAccountDisplayName(const QString &displayName);
     Q_INVOKABLE void uploadMatrixAccountAvatar(const QString &fileUrl);
     Q_INVOKABLE void removeMatrixAccountAvatar();
@@ -610,6 +611,7 @@ signals:
     void requestFetchMatrixAccountProfile();
     void requestFetchMatrixUserProfile(const QString &userId);
     void requestSetMatrixAccountPronouns(const QString &pronouns);
+    void requestSetMatrixAccountDescription(const QString &description);
     void requestSetMatrixAccountDisplayName(const QString &displayName);
     void requestUploadMatrixAccountAvatar(const QString &fileUrl);
     void requestRemoveMatrixAccountAvatar();
