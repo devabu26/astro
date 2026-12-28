@@ -243,6 +243,11 @@ int32_t astro_matrix_set_account_pronouns(
     const char *pronouns,
     char **error_out
 );
+int32_t astro_matrix_set_account_description(
+    AstroMatrixClient *handle,
+    const char *description,
+    char **error_out
+);
 
 /* Matrix account profile editing: 1 success, -1 error. */
 int32_t astro_matrix_set_account_display_name(
