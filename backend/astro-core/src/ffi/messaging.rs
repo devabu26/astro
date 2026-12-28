@@ -226,6 +226,46 @@ pub unsafe extern "C" fn astro_matrix_vote_room_poll(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_end_room_poll(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    poll_event_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_messaging_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = read_input(room_id, "Room ID")?;
+        let poll_event_id = read_input(poll_event_id, "Poll event ID")?;
+        (&*handle).end_room_poll(room_id, poll_event_id)
+    }));
+
+    match result {
+        Ok(Ok(event_id)) => match CString::new(event_id) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_messaging_error(error_out, "Invalid poll end event ID returned by Matrix");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_messaging_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_messaging_error(error_out, "Unexpected Rust panic while ending Matrix poll");
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_subscribe_room_typing(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
