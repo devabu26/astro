@@ -25,7 +25,8 @@ async fn fetch_profile_pronouns(client: &Client, user_id: &str) -> Result<Option
 
     let profile: serde_json::Value = response.json().await
         .map_err(|error| format!("Could not parse Matrix user profile: {error}"))?;
-    Ok(profile.get("m.pronouns")
+    Ok(profile.get("madabu.astro.pronouns")
+        .or_else(|| profile.get("m.pronouns"))
         .and_then(serde_json::Value::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty())
@@ -373,7 +374,7 @@ impl MatrixClientManager {
                 let mut segments = url.path_segments_mut()
                     .map_err(|_| "Matrix homeserver URL cannot be used for profile updates".to_string())?;
                 segments.pop_if_empty();
-                segments.extend(["_matrix", "client", "v3", "profile", user_id.as_str(), "m.pronouns"]);
+                segments.extend(["_matrix", "client", "v3", "profile", user_id.as_str(), "madabu.astro.pronouns"]);
             }
 
             let request = if pronouns.is_empty() {
@@ -381,7 +382,7 @@ impl MatrixClientManager {
             } else {
                 client.http_client().raw().put(url)
                     .bearer_auth(token)
-                    .json(&serde_json::json!({ "m.pronouns": pronouns }))
+                    .json(&serde_json::json!({ "madabu.astro.pronouns": pronouns }))
             };
             let response = request.send().await
                 .map_err(|error| format!("Could not update Matrix pronouns: {error}"))?;
