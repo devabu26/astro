@@ -9,6 +9,7 @@ Item {
     property string userName: ""
     property string avatarUrl: ""
     property string userPronouns: ""
+    property string userDescription: ""
     property bool avatarViewerOpen: false
     property var backend
     property var roomCandidates: []
@@ -58,6 +59,7 @@ Item {
 
     onUserIdChanged: {
         root.userPronouns = ""
+        root.userDescription = ""
         if (root.backend && root.userId)
             root.backend.requestMatrixUserProfile(root.userId)
     }
@@ -71,8 +73,10 @@ Item {
             try {
                 var profile = JSON.parse(json || "{}")
                 root.userPronouns = (profile.pronouns || "").trim()
+                root.userDescription = (profile.description || "").trim()
             } catch (e) {
                 root.userPronouns = ""
+                root.userDescription = ""
             }
         }
 
@@ -213,6 +217,16 @@ Item {
                     color: root.secondaryText
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(1.65 * root.textScale)
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width
+                    text: root.userDescription
+                    visible: root.userDescription.length > 0
+                    horizontalAlignment: Text.AlignHCenter
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.7 * root.textScale)
                     wrapMode: Text.Wrap
                 }
 
