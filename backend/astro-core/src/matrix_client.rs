@@ -594,7 +594,10 @@ fn timeline_item_to_json(
         "media_file_name": media_file_name,
         "media_file_size": media_file_size,
         "poll": poll_result.map(|poll| {
-            let total_votes = poll.votes.values().map(Vec::len).sum::<usize>();
+            let total_votes = poll.votes.values()
+                .flat_map(|voters| voters.iter())
+                .collect::<HashSet<_>>()
+                .len();
             serde_json::json!({
                 "question": poll.question,
                 "kind": if matches!(poll.kind, PollKind::Disclosed) { "disclosed" } else { "undisclosed" },
