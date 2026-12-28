@@ -14,6 +14,8 @@ Item {
     property string cachedMembersError: ""
 
     property string avatarUrl: ""
+    property bool avatarViewerOpen: false
+    property string viewedAvatarUrl: ""
     property string roomName: ""
     property string roomId: ""
     property string roomKind: "room"
@@ -463,6 +465,14 @@ Item {
                         cache: true
                         visible: status === Image.Ready
                     }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: roomAvatarImage.status === Image.Ready
+                        onClicked: {
+                            root.viewedAvatarUrl = root.avatarUrl
+                            root.avatarViewerOpen = true
+                        }
+                    }
                 }
 
                 Text {
@@ -654,11 +664,20 @@ Item {
                                     font.bold: true
                                 }
                                 Image {
+                                    id: childRoomAvatarImage
                                     anchors.fill: parent
                                     source: modelData.avatarUrl || ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     visible: status === Image.Ready
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: childRoomAvatarImage.status === Image.Ready
+                                    onClicked: {
+                                        root.viewedAvatarUrl = modelData.avatarUrl || ""
+                                        root.avatarViewerOpen = true
+                                    }
                                 }
                             }
                             Column {
@@ -786,11 +805,20 @@ Item {
                                     visible: !avatar_data_url
                                 }
                                 Image {
+                                    id: memberAvatarImage
                                     anchors.fill: parent
                                     source: avatar_data_url || ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     visible: !!avatar_data_url
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: memberAvatarImage.status === Image.Ready
+                                    onClicked: {
+                                        root.viewedAvatarUrl = avatar_data_url || ""
+                                        root.avatarViewerOpen = true
+                                    }
                                 }
                             }
                             Column {
@@ -826,6 +854,21 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    ImageViewer {
+        anchors.fill: parent
+        z: 10000
+        imageUrl: root.viewedAvatarUrl
+        opened: root.avatarViewerOpen
+        backend: root.backend
+        themeManager: root.themeManager
+        mediaMimeType: "image/jpeg"
+        mediaFileName: "avatar.jpg"
+        onCloseRequested: {
+            root.avatarViewerOpen = false
+            root.viewedAvatarUrl = ""
         }
     }
 }
