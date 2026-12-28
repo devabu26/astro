@@ -130,6 +130,102 @@ pub unsafe extern "C" fn astro_matrix_send_room_message(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_create_room_poll(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    question: *const c_char,
+    answers_json: *const c_char,
+    max_selections: u32,
+    disclosed: i32,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_messaging_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = read_input(room_id, "Room ID")?;
+        let question = read_input(question, "Poll question")?;
+        let answers_json = read_input(answers_json, "Poll answers")?;
+        let answers: Vec<String> = serde_json::from_str(answers_json)
+            .map_err(|error| format!("Invalid poll answers: {error}"))?;
+        (&*handle).create_room_poll(
+            room_id,
+            question,
+            &answers,
+            max_selections,
+            disclosed != 0,
+        )
+    }));
+
+    match result {
+        Ok(Ok(event_id)) => match CString::new(event_id) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_messaging_error(error_out, "Invalid poll event ID returned by Matrix");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_messaging_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_messaging_error(error_out, "Unexpected Rust panic while creating Matrix poll");
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_vote_room_poll(
+    handle: *mut MatrixClientManager,
+    room_id: *const c_char,
+    poll_event_id: *const c_char,
+    answers_json: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_messaging_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let room_id = read_input(room_id, "Room ID")?;
+        let poll_event_id = read_input(poll_event_id, "Poll event ID")?;
+        let answers_json = read_input(answers_json, "Poll answers")?;
+        let answers: Vec<String> = serde_json::from_str(answers_json)
+            .map_err(|error| format!("Invalid poll answers: {error}"))?;
+        (&*handle).vote_room_poll(room_id, poll_event_id, &answers)
+    }));
+
+    match result {
+        Ok(Ok(event_id)) => match CString::new(event_id) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_messaging_error(error_out, "Invalid vote event ID returned by Matrix");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => {
+            set_messaging_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_messaging_error(error_out, "Unexpected Rust panic while voting in Matrix poll");
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_subscribe_room_typing(
     handle: *mut MatrixClientManager,
     room_id: *const c_char,
