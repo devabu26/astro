@@ -80,7 +80,7 @@ Item {
         if (!root.backend || root.profileActionBusy)
             return
         root.profileError = ""
-        root.profileStatus = "Saving pronouns…"
+        root.profileStatus = qsTranslate("AccountSettingsPage", "Saving pronouns…")
         root.profileActionBusy = true
         root.backend.setMatrixAccountPronouns(root.pronounsDraft.trim())
     }
@@ -149,7 +149,7 @@ Item {
             if (action === "display-name")
                 root.profileStatus = "Display name updated."
             else if (action === "pronouns")
-                root.profileStatus = "Pronouns updated."
+                root.profileStatus = qsTranslate("AccountSettingsPage", "Pronouns updated.")
             else if (action === "avatar")
                 root.profileStatus = "Profile picture updated."
             else
@@ -479,7 +479,7 @@ Item {
 
         Button {
             width: parent.width
-            text: root.profileActionBusy ? "Please wait…" : "Save pronouns"
+            text: root.profileActionBusy ? qsTranslate("AccountSettingsPage", "Please wait…") : qsTranslate("AccountSettingsPage", "Save pronouns")
             color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
             enabled: !root.profileActionBusy &&
                      !root.profileLoading &&
