@@ -294,35 +294,27 @@ Rectangle {
                 MouseArea {
                     id: emojiMouse
                     anchors.fill: parent
-                    pressAndHoldInterval: 3000
-
                     onPressed: {
                         picker.suppressNextClick = false
+                        picker.longPressActive = false
                         picker.heldEmoji = emoji
                         var point = mapToItem(picker, mouse.x, mouse.y)
                         picker.holdPreviewX = point.x
                         picker.holdPreviewY = point.y
+                        if (picker.continuousInsertEnabled)
+                            holdThresholdTimer.start()
                     }
 
                     onPositionChanged: {
-                        if (picker.holdPreviewVisible) {
+                        if (picker.continuousInsertEnabled && mouse.pressed) {
                             var point = mapToItem(picker, mouse.x, mouse.y)
                             picker.holdPreviewX = point.x
                             picker.holdPreviewY = point.y
                         }
                     }
 
-                    onPressAndHold: {
-                        if (!picker.continuousInsertEnabled)
-                            return
-                        picker.longPressActive = true
-                        picker.suppressNextClick = true
-                        picker.holdPreviewVisible = true
-                        picker.emojiRepeatRequested(emoji)
-                        repeatEmojiTimer.start()
-                    }
-
                     onReleased: {
+                        holdThresholdTimer.stop()
                         repeatEmojiTimer.stop()
                         picker.holdPreviewVisible = false
                         picker.heldEmoji = ""
@@ -332,6 +324,7 @@ Rectangle {
                     }
 
                     onCanceled: {
+                        holdThresholdTimer.stop()
                         repeatEmojiTimer.stop()
                         picker.holdPreviewVisible = false
                         picker.heldEmoji = ""
@@ -353,6 +346,23 @@ Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    // QtQuick 2.7 does not expose MouseArea.pressAndHoldInterval.
+    // Use a single-shot timer for the composer-only three-second threshold.
+    Timer {
+        id: holdThresholdTimer
+        interval: 3000
+        repeat: false
+        onTriggered: {
+            if (!picker.continuousInsertEnabled || picker.heldEmoji === "")
+                return
+            picker.longPressActive = true
+            picker.suppressNextClick = true
+            picker.holdPreviewVisible = true
+            picker.emojiRepeatRequested(picker.heldEmoji)
+            repeatEmojiTimer.start()
         }
     }
 
