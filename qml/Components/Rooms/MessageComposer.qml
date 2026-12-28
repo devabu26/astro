@@ -864,6 +864,39 @@ Rectangle {
                 }
             }
         }
+    Rectangle {
+        id: pollButton
+        anchors {
+            right: gifButton.left
+            rightMargin: units.gu(0.25)
+            verticalCenter: inputFrame.verticalCenter
+        }
+        width: units.gu(4)
+        height: units.gu(4)
+        radius: units.gu(1)
+        visible: root.inlineActionsAvailable
+        color: pollButtonMouse.pressed
+               ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B")
+               : "transparent"
+        Text {
+            anchors.centerIn: parent
+            text: "▤"
+            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
+            font.pixelSize: units.gu(2.1 * root.themeTextScale)
+        }
+        MouseArea {
+            id: pollButtonMouse
+            anchors.fill: parent
+            enabled: !root.sending && !root.attachmentBusy &&
+                     !root.voiceRecording && root.voiceRecordingFileUrl === ""
+            onClicked: {
+                root.pasteVisible = false
+                root.attachmentMenuVisible = false
+                root.pollRequested()
+            }
+        }
+    }
+
     }
 
     Rectangle {
@@ -943,39 +976,6 @@ Rectangle {
                         }
                     }
                 }
-            }
-        }
-    }
-
-    Rectangle {
-        id: pollButton
-        anchors {
-            right: gifButton.left
-            rightMargin: units.gu(0.25)
-            verticalCenter: inputFrame.verticalCenter
-        }
-        width: units.gu(4)
-        height: units.gu(4)
-        radius: units.gu(1)
-        visible: root.inlineActionsAvailable
-        color: pollButtonMouse.pressed
-               ? (root.themeManager ? root.themeManager.values["chat.control_hover"] : "#40596B")
-               : "transparent"
-        Text {
-            anchors.centerIn: parent
-            text: "▤"
-            color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
-            font.pixelSize: units.gu(2.1 * root.themeTextScale)
-        }
-        MouseArea {
-            id: pollButtonMouse
-            anchors.fill: parent
-            enabled: !root.sending && !root.attachmentBusy &&
-                     !root.voiceRecording && root.voiceRecordingFileUrl === ""
-            onClicked: {
-                root.pasteVisible = false
-                root.attachmentMenuVisible = false
-                root.pollRequested()
             }
         }
     }
