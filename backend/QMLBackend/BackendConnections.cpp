@@ -570,6 +570,22 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestFetchMatrixUserProfile,
+        m_storageWorker,
+        &StorageWorker::fetchMatrixUserProfile,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestSetMatrixAccountPronouns,
+        m_storageWorker,
+        &StorageWorker::setMatrixAccountPronouns,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
         &Backend::requestSetMatrixAccountDisplayName,
         m_storageWorker,
         &StorageWorker::setMatrixAccountDisplayName,
@@ -1670,6 +1686,16 @@ Backend::Backend(QObject *parent)
        this,
        [this](const QString &json, const QString &error) {
            emit matrixAccountProfileRetrieved(json, error);
+       },
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixUserProfileUpdated,
+       this,
+       [this](const QString &userId, const QString &json, const QString &error) {
+           emit matrixUserProfileRetrieved(userId, json, error);
        },
        Qt::QueuedConnection
    );
