@@ -5810,6 +5810,7 @@ Item {
         themeManager: root.themeManager
 
         pickerTitle: qsTranslate("RoomView", "Insert emoji")
+        continuousInsertEnabled: true
         z: 3101
         visible: root.composerEmojiPickerVisible
 
@@ -5836,6 +5837,8 @@ Item {
             root.composerEmojiPickerVisible = false
             messageComposer.insertEmoji(reactionKey)
         }
+
+        onEmojiRepeatRequested: messageComposer.insertEmoji(emoji)
 
         onDismissed: root.composerEmojiPickerVisible = false
     }
