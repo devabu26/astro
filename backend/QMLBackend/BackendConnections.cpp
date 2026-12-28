@@ -917,6 +917,13 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
     connect(
+        this,
+        &Backend::requestEndRoomPoll,
+        m_storageWorker,
+        &StorageWorker::endRoomPoll,
+        Qt::QueuedConnection
+    );
+    connect(
         m_storageWorker,
         &StorageWorker::matrixPollActionFinished,
         this,
