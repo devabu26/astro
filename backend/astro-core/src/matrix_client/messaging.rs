@@ -723,6 +723,28 @@ impl MatrixClientManager {
         })
     }
 
+    /// End a native Matrix poll.
+    pub fn end_room_poll(
+        &self,
+        room_id: &str,
+        poll_event_id: &str,
+    ) -> Result<String, String> {
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(poll_event_id)
+            .map_err(|error| format!("Invalid poll event ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let content = UnstablePollEndEventContent::new("Poll ended", parsed_event_id);
+            let response = room.send(content).await
+                .map_err(|error| format!("Could not end Matrix poll: {error}"))?;
+            Ok(response.response.event_id.to_string())
+        })
+    }
+
     pub fn subscribe_room_typing(&mut self, room_id: &str) -> Result<(), String> {
         if self.typing_tasks.contains_key(room_id) {
             return Ok(());
