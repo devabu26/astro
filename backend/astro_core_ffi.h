@@ -274,6 +274,31 @@ char *astro_matrix_create_room(
     char **error_out
 );
 
+char *astro_matrix_create_room_poll(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *question,
+    const char *answers_json,
+    uint32_t max_selections,
+    int32_t disclosed,
+    char **error_out
+);
+
+char *astro_matrix_vote_room_poll(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *poll_event_id,
+    const char *answers_json,
+    char **error_out
+);
+
+char *astro_matrix_end_room_poll(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *poll_event_id,
+    char **error_out
+);
+
 char *astro_matrix_get_rooms_json(
     AstroMatrixClient *handle,
     char **error_out
