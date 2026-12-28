@@ -34,11 +34,20 @@ Rectangle {
         }
     }
     property var themeManager
-
+    // Repeated insertion is enabled only by the composer picker, not the
+    // room-reaction picker. A deliberate three-second hold avoids accidental repeats.
+    property bool continuousInsertEnabled: false
+    property string heldEmoji: ""
+    property bool longPressActive: false
+    property bool suppressNextClick: false
+    property bool holdPreviewVisible: false
+    property real holdPreviewX: 0
+    property real holdPreviewY: 0
 
     // String state
     // Object references
     signal reactionSelected(string reactionKey)
+    signal emojiRepeatRequested(string emoji)
     signal dismissed()
 
     // Shared across the reaction and composer pickers, and persisted between
@@ -285,8 +294,52 @@ Rectangle {
                 MouseArea {
                     id: emojiMouse
                     anchors.fill: parent
+                    pressAndHoldInterval: 3000
+
+                    onPressed: {
+                        picker.suppressNextClick = false
+                        picker.heldEmoji = emoji
+                        var point = mapToItem(picker, mouse.x, mouse.y)
+                        picker.holdPreviewX = point.x
+                        picker.holdPreviewY = point.y
+                    }
+
+                    onPositionChanged: {
+                        if (picker.holdPreviewVisible) {
+                            var point = mapToItem(picker, mouse.x, mouse.y)
+                            picker.holdPreviewX = point.x
+                            picker.holdPreviewY = point.y
+                        }
+                    }
+
+                    onPressAndHold: {
+                        if (!picker.continuousInsertEnabled)
+                            return
+                        picker.longPressActive = true
+                        picker.suppressNextClick = true
+                        picker.holdPreviewVisible = true
+                        picker.emojiRepeatRequested(emoji)
+                        picker.recordRecentEmoji(emoji)
+                        repeatEmojiTimer.start()
+                    }
+
+                    onReleased: {
+                        repeatEmojiTimer.stop()
+                        picker.holdPreviewVisible = false
+                        picker.heldEmoji = ""
+                    }
+
+                    onCanceled: {
+                        repeatEmojiTimer.stop()
+                        picker.holdPreviewVisible = false
+                        picker.heldEmoji = ""
+                    }
 
                     onClicked: {
+                        if (picker.suppressNextClick) {
+                            picker.suppressNextClick = false
+                            return
+                        }
                         // Deliver the selection before refreshing the ListModel.
                         // If the picker is showing Recent, recordRecentEmoji()
                         // rebuilds that model and can destroy this delegate while
@@ -297,6 +350,45 @@ Rectangle {
                     }
                 }
             }
+        }
+    }
+
+    // Once the three-second hold threshold is crossed, keep inserting at a
+    // steady cadence until the finger is released or the press is cancelled.
+    Timer {
+        id: repeatEmojiTimer
+        interval: 130
+        repeat: true
+        onTriggered: {
+            if (picker.continuousInsertEnabled && picker.longPressActive &&
+                    picker.heldEmoji !== "")
+                picker.emojiRepeatRequested(picker.heldEmoji)
+        }
+    }
+
+    // Floating preview follows the held touch point and stays above it.
+    Rectangle {
+        z: 20
+        width: units.gu(7)
+        height: units.gu(7)
+        radius: units.gu(1.5)
+        x: Math.max(0, Math.min(picker.width - width,
+                                picker.holdPreviewX - width / 2))
+        y: Math.max(0, picker.holdPreviewY - height - units.gu(1))
+        visible: picker.continuousInsertEnabled && picker.holdPreviewVisible
+        color: picker.themeManager
+               ? picker.themeManager.values["emoji.selected_background"] : "#315F78"
+        border.width: 1
+        border.color: picker.themeManager
+                      ? picker.themeManager.values["emoji.panel_border"] : "#587184"
+
+        Text {
+            anchors.centerIn: parent
+            text: picker.heldEmoji
+            font.family: picker.themeManager
+                         ? picker.themeManager.values["emoji.font_family"]
+                         : "Noto Color Emoji [GOOG]"
+            font.pixelSize: units.gu(5)
         }
     }
 }
