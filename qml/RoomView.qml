@@ -5041,6 +5041,8 @@ Item {
                         }
                     }
 
+                    onPollRequested: pollComposerDialog.open()
+
                     onAttachRequested: {
                         root.openAttachmentPicker(caption)
                     }
@@ -6214,6 +6216,17 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+
+    PollComposer {
+        id: pollComposerDialog
+        themeManager: root.themeManager
+        backend: root.backend
+        roomId: root.roomId
+        onPollCreated: {
+            messageComposer.statusText = qsTranslate("RoomView", "Poll created")
         }
     }
 
