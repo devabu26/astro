@@ -2571,6 +2571,7 @@ Item {
                         mediaMimetype: message.media_mimetype || "",
                         mediaFileName: message.media_file_name || message.mediaFileName || "",
                         mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+                        pollJson: message.poll ? JSON.stringify(message.poll) : "",
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
@@ -2810,6 +2811,7 @@ Item {
                             mediaMimetype: message.media_mimetype || "",
                             mediaFileName: message.media_file_name || message.mediaFileName || "",
                             mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+                            pollJson: message.poll ? JSON.stringify(message.poll) : "",
                             mediaThumbnailSourceJson: message.media_thumbnail_source
                                 ? JSON.stringify(message.media_thumbnail_source) : "",
                             mediaThumbnailWidth: Number(message.media_thumbnail_width) || 480,
@@ -3087,6 +3089,7 @@ Item {
                         mediaMimetype: message.media_mimetype || "",
                         mediaFileName: message.media_file_name || message.mediaFileName || "",
                         mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+                        pollJson: message.poll ? JSON.stringify(message.poll) : "",
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
