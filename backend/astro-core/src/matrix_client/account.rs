@@ -17,7 +17,7 @@ async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<
     let response = client.http_client().raw().get(url).send().await
         .map_err(|error| format!("Could not retrieve Matrix user profile: {error}"))?;
     if response.status().as_u16() == 403 || response.status().as_u16() == 404 {
-        return Ok(None);
+        return Ok((None, None));
     }
     if !response.status().is_success() {
         return Err(format!("Matrix profile request failed with HTTP {}", response.status()));
