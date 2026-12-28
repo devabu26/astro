@@ -110,6 +110,8 @@ public slots:
     // ---------------------------------------------------------
 
     void fetchMatrixAccountProfile();
+    void fetchMatrixUserProfile(const QString &userId);
+    void setMatrixAccountPronouns(const QString &pronouns);
     void setMatrixAccountDisplayName(const QString &displayName);
     void uploadMatrixAccountAvatar(const QString &fileUrl);
     void removeMatrixAccountAvatar();
@@ -348,6 +350,7 @@ signals:
     // ---------------------------------------------------------
 
     void matrixAccountProfileUpdated(const QString &json, const QString &error);
+    void matrixUserProfileUpdated(const QString &userId, const QString &json, const QString &error);
     void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesUpdated(const QString &json, const QString &error);
 
