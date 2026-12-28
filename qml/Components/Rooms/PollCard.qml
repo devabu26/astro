@@ -246,6 +246,7 @@ Rectangle {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: root.showResults
                 text: root.pollData.ended
                       ? qsTranslate("PollCard", "Poll ended")
                       : qsTranslate("PollCard", "%1 votes").arg(root.pollData.total_votes || 0)
@@ -257,7 +258,7 @@ Rectangle {
         Text {
             width: parent.width
             visible: root.statusText !== "" ||
-                     (!root.showResults && root.hasVoted && !root.pollData.ended)
+                     (!root.showResults && !root.pollData.ended)
             text: root.statusText !== ""
                   ? root.statusText
                   : qsTranslate("PollCard", "Results will be shown when the poll ends")
