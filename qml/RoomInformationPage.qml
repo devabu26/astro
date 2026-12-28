@@ -411,6 +411,7 @@ Item {
                     }
                     MouseArea {
                         anchors.fill: parent
+                        z: 2
                         enabled: parentSpaceAvatar.status === Image.Ready
                         onClicked: {
                             root.viewedAvatarUrl = root.parentSpace.avatarUrl || ""
@@ -682,6 +683,7 @@ Item {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
+                                    z: 2
                                     enabled: childRoomAvatarImage.status === Image.Ready
                                     onClicked: {
                                         root.viewedAvatarUrl = modelData.avatarUrl || ""
@@ -823,6 +825,7 @@ Item {
                                 }
                                 MouseArea {
                                     anchors.fill: parent
+                                    z: 2
                                     enabled: memberAvatarImage.status === Image.Ready
                                     onClicked: {
                                         root.viewedAvatarUrl = avatar_data_url || ""
