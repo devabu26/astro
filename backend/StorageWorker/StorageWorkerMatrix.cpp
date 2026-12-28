@@ -178,6 +178,19 @@ void StorageWorker::fetchMatrixUserProfile(const QString &userId)
     emit matrixUserProfileUpdated(userId, result, QString());
 }
 
+void StorageWorker::setMatrixAccountDescription(const QString &description)
+{
+    auto finish = [&](const QString &error) { emit matrixAccountProfileChangeFinished(QStringLiteral("description"), error); };
+    if (!m_matrixClient) { finish(tr("No active Matrix session")); return; }
+    const QByteArray bytes = description.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_description(m_matrixClient, bytes.constData(), &error);
+    QString message;
+    if (result < 0) message = error ? rustErrorToQString(error) : tr("Could not update Matrix description");
+    if (error) astro_string_free(error);
+    finish(message);
+}
+
 void StorageWorker::setMatrixAccountPronouns(const QString &pronouns)
 {
     auto finish = [&](const QString &error) {
