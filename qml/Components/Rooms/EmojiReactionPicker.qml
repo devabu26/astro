@@ -319,7 +319,6 @@ Rectangle {
                         picker.suppressNextClick = true
                         picker.holdPreviewVisible = true
                         picker.emojiRepeatRequested(emoji)
-                        picker.recordRecentEmoji(emoji)
                         repeatEmojiTimer.start()
                     }
 
@@ -327,12 +326,16 @@ Rectangle {
                         repeatEmojiTimer.stop()
                         picker.holdPreviewVisible = false
                         picker.heldEmoji = ""
+                        if (picker.longPressActive)
+                            picker.recordRecentEmoji(emoji)
+                        picker.longPressActive = false
                     }
 
                     onCanceled: {
                         repeatEmojiTimer.stop()
                         picker.holdPreviewVisible = false
                         picker.heldEmoji = ""
+                        picker.longPressActive = false
                     }
 
                     onClicked: {
