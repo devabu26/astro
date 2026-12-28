@@ -156,6 +156,51 @@ void StorageWorker::fetchMatrixAccountProfile()
     emit matrixAccountProfileUpdated(result, QString());
 }
 
+void StorageWorker::fetchMatrixUserProfile(const QString &userId)
+{
+    if (!m_matrixClient) {
+        emit matrixUserProfileUpdated(userId, QString(), tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray userIdBytes = userId.toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_get_user_profile_json(m_matrixClient, userIdBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not retrieve Matrix user profile");
+        if (error) astro_string_free(error);
+        emit matrixUserProfileUpdated(userId, QString(), message);
+        return;
+    }
+    const QString result = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixUserProfileUpdated(userId, result, QString());
+}
+
+void StorageWorker::setMatrixAccountPronouns(const QString &pronouns)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("pronouns"), error);
+    };
+    if (!m_matrixClient) {
+        finish(tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray pronounsBytes = pronouns.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_pronouns(
+        m_matrixClient, pronounsBytes.constData(), &error
+    );
+    QString message;
+    if (result < 0) {
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not update Matrix pronouns");
+    }
+    if (error) astro_string_free(error);
+    finish(message);
+}
+
 void StorageWorker::setMatrixAccountDisplayName(const QString &displayName)
 {
     auto finish = [&](const QString &error) {
