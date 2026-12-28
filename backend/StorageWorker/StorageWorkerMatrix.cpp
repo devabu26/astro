@@ -1463,6 +1463,39 @@ void StorageWorker::voteRoomPoll(
     emit matrixPollActionFinished(roomId, result, QString());
 }
 
+void StorageWorker::endRoomPoll(const QString &roomId, const QString &pollEventId)
+{
+    if (!m_matrixClient) {
+        emit matrixPollActionFinished(roomId, QString(), tr("No active Matrix session"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray eventIdBytes = pollEventId.toUtf8();
+    char *error = nullptr;
+    char *endEventId = astro_matrix_end_room_poll(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        eventIdBytes.constData(),
+        &error
+    );
+
+    if (!endEventId) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not end Matrix poll");
+        if (error) astro_string_free(error);
+        emit matrixPollActionFinished(roomId, QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(endEventId);
+    astro_string_free(endEventId);
+    if (error) astro_string_free(error);
+    emit matrixPollActionFinished(roomId, result, QString());
+}
+
+
 
 
 
