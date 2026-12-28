@@ -416,15 +416,15 @@ fn timeline_item_to_json(
         .unwrap_or("Encrypted message");
 
     let body = if let Some(event_body) = room_event_body.as_deref() {
-        event_body
+        event_body.to_owned()
     } else if let Some(message) = message {
         match message.msgtype() {
-            MessageType::Audio(audio) => audio.caption().unwrap_or(""),
-            MessageType::File(file) => file.caption().unwrap_or(""),
-            _ => fallback_body,
+            MessageType::Audio(audio) => audio.caption().unwrap_or("").to_owned(),
+            MessageType::File(file) => file.caption().unwrap_or("").to_owned(),
+            _ => fallback_body.to_owned(),
         }
     } else {
-        fallback_body
+        fallback_body.to_owned()
     };
 
     // Preserve Matrix's formatted HTML body so the QML timeline can render
