@@ -141,6 +141,8 @@ public slots:
     void paginateRoomTimeline(const QString &roomId, quint64 requestId);
     void markRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
+    void createRoomPoll(const QString &roomId, const QString &question, const QStringList &answers, int maxSelections, bool disclosed);
+    void voteRoomPoll(const QString &roomId, const QString &pollEventId, const QStringList &answerIds);
     void watchRoomTyping(const QString &roomId);
     void setRoomTyping(const QString &roomId, bool typing);
     void pollRoomTyping();
@@ -380,6 +382,11 @@ signals:
     void matrixTypingUsersChanged(const QString &roomId, const QStringList &userIds);
 
     void matrixMessageSent(
+        const QString &roomId,
+        const QString &eventId,
+        const QString &error
+    );
+    void matrixPollActionFinished(
         const QString &roomId,
         const QString &eventId,
         const QString &error
