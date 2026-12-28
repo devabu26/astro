@@ -232,6 +232,18 @@ char *astro_matrix_get_account_profile_json(
     char **error_out
 );
 
+/* Matrix extended profile fields. */
+char *astro_matrix_get_user_profile_json(
+    AstroMatrixClient *handle,
+    const char *user_id,
+    char **error_out
+);
+int32_t astro_matrix_set_account_pronouns(
+    AstroMatrixClient *handle,
+    const char *pronouns,
+    char **error_out
+);
+
 /* Matrix account profile editing: 1 success, -1 error. */
 int32_t astro_matrix_set_account_display_name(
     AstroMatrixClient *handle,
