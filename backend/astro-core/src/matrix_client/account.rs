@@ -5,7 +5,7 @@ use matrix_sdk::ruma::api::client::room::{
     Visibility,
 };
 
-async fn fetch_profile_pronouns(client: &Client, user_id: &str) -> Result<Option<String>, String> {
+async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<String>, Option<String>), String> {
     let mut url = client.homeserver();
     {
         let mut segments = url.path_segments_mut()
@@ -27,12 +27,15 @@ async fn fetch_profile_pronouns(client: &Client, user_id: &str) -> Result<Option
         .map_err(|error| format!("Could not read Matrix user profile: {error}"))?;
     let profile: serde_json::Value = serde_json::from_slice(&body)
         .map_err(|error| format!("Could not parse Matrix user profile: {error}"))?;
-    Ok(profile.get("madabu.astro.pronouns")
-        .or_else(|| profile.get("m.pronouns"))
+    let field = |key: &str| profile.get(key)
         .and_then(serde_json::Value::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(str::to_owned))
+        .map(str::to_owned);
+    Ok((
+        field("madabu.astro.pronouns").or_else(|| field("m.pronouns")),
+        field("madabu.astro.description")
+    ))
 }
 
 impl MatrixClientManager {
@@ -326,13 +329,14 @@ impl MatrixClientManager {
                 .get_avatar_url()
                 .await
                 .map_err(|error| format!("Could not retrieve Matrix avatar: {error}"))?;
-            let pronouns = fetch_profile_pronouns(client, &user_id).await?;
+            let (pronouns, description) = fetch_profile_fields(client, &user_id).await?;
 
             Ok(serde_json::json!({
                 "user_id": user_id,
                 "display_name": display_name,
                 "avatar_url": avatar_url.map(|url| url.to_string()),
-                "pronouns": pronouns.unwrap_or_default()
+                "pronouns": pronouns.unwrap_or_default(),
+                "description": description.unwrap_or_default()
             })
             .to_string())
         })
@@ -347,11 +351,49 @@ impl MatrixClientManager {
         let user_id_string = user_id.to_string();
 
         self.runtime.block_on(async {
-            let pronouns = fetch_profile_pronouns(client, &user_id_string).await?;
+            let (pronouns, description) = fetch_profile_fields(client, &user_id_string).await?;
             Ok(serde_json::json!({
                 "user_id": user_id_string,
-                "pronouns": pronouns.unwrap_or_default()
+                "pronouns": pronouns.unwrap_or_default(),
+                "description": description.unwrap_or_default()
             }).to_string())
+        })
+    }
+
+    /// Set or clear the current account's Matrix extended profile description field.
+    pub fn set_account_description(&self, description: &str) -> Result<(), String> {
+        let description = description.trim();
+        if description.len() > 2000 {
+            return Err("Description must be 2000 characters or fewer".into());
+        }
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let user_id = client.user_id().ok_or_else(|| "Matrix user ID is unavailable".to_string())?.to_string();
+        let token = client.access_token().ok_or_else(|| "Matrix access token is unavailable".to_string())?;
+        self.runtime.block_on(async {
+            let mut url = client.homeserver();
+            {
+                let mut segments = url.path_segments_mut()
+                    .map_err(|_| "Matrix homeserver URL cannot be used for profile updates".to_string())?;
+                segments.pop_if_empty();
+                segments.extend(["_matrix", "client", "v3", "profile", user_id.as_str(), "madabu.astro.description"]);
+            }
+            let request = if description.is_empty() {
+                client.http_client().raw().delete(url).bearer_auth(token)
+            } else {
+                let body = serde_json::to_vec(&serde_json::json!({ "madabu.astro.description": description }))
+                    .map_err(|error| format!("Could not encode Matrix description: {error}"))?;
+                client.http_client().raw().put(url).bearer_auth(token)
+                    .header("content-type", "application/json").body(body)
+            };
+            let response = request.send().await
+                .map_err(|error| format!("Could not update Matrix description: {error}"))?;
+            if response.status().is_success() || (description.is_empty() && response.status().as_u16() == 404) {
+                Ok(())
+            } else {
+                let status = response.status();
+                let body = response.text().await.unwrap_or_default();
+                Err(format!("Matrix homeserver rejected the description update (HTTP {status}): {body}"))
+            }
         })
     }
 
