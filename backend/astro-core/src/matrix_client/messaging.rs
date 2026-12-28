@@ -683,7 +683,10 @@ impl MatrixClientManager {
                     .map(|(index, answer)| format!("{}. {}", index + 1, answer.trim()))
                     .collect::<Vec<_>>().join("\n")
             );
-            let response = room.send(NewUnstablePollStartEventContent::plain_text(fallback, poll))
+            let content = NewUnstablePollStartEventContent::plain_text(fallback, poll);
+            let event_content =
+                AnyMessageLikeEventContent::UnstablePollStart(content.into());
+            let response = room.send(event_content)
                 .await
                 .map_err(|error| format!("Could not create Matrix poll: {error}"))?;
             Ok(response.response.event_id.to_string())
@@ -718,7 +721,8 @@ impl MatrixClientManager {
 
         self.runtime.block_on(async {
             let content = UnstablePollResponseEventContent::new(answer_ids.to_vec(), parsed_event_id);
-            let response = room.send(content).await
+            let event_content = AnyMessageLikeEventContent::UnstablePollResponse(content);
+            let response = room.send(event_content).await
                 .map_err(|error| format!("Could not vote in Matrix poll: {error}"))?;
             Ok(response.response.event_id.to_string())
         })
@@ -740,7 +744,8 @@ impl MatrixClientManager {
 
         self.runtime.block_on(async {
             let content = UnstablePollEndEventContent::new("Poll ended", parsed_event_id);
-            let response = room.send(content).await
+            let event_content = AnyMessageLikeEventContent::UnstablePollEnd(content);
+            let response = room.send(event_content).await
                 .map_err(|error| format!("Could not end Matrix poll: {error}"))?;
             Ok(response.response.event_id.to_string())
         })
