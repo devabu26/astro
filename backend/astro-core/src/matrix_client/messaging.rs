@@ -621,6 +621,108 @@ impl MatrixClientManager {
         })
     }
 
+    /// Create a native MSC3381 poll in a Matrix room.
+    pub fn create_room_poll(
+        &self,
+        room_id: &str,
+        question: &str,
+        answer_texts: &[String],
+        max_selections: u32,
+        disclosed: bool,
+    ) -> Result<String, String> {
+        let question = question.trim();
+        if question.is_empty() {
+            return Err("Poll question must not be empty".into());
+        }
+        if answer_texts.len() < 2 || answer_texts.len() > 20 {
+            return Err("A poll must have between 2 and 20 answers".into());
+        }
+        if max_selections == 0 || max_selections as usize > answer_texts.len() {
+            return Err("Poll selection limit is invalid".into());
+        }
+        if question.chars().count() > 255 {
+            return Err("Poll question must be 255 characters or fewer".into());
+        }
+
+        let mut normalized_answers = Vec::with_capacity(answer_texts.len());
+        for answer in answer_texts {
+            let answer = answer.trim();
+            if answer.is_empty() {
+                return Err("Poll answers must not be empty".into());
+            }
+            if answer.chars().count() > 255 {
+                return Err("Poll answers must be 255 characters or fewer".into());
+            }
+            if normalized_answers.iter().any(|existing: &String| existing.eq_ignore_ascii_case(answer)) {
+                return Err("Poll answers must be unique".into());
+            }
+            normalized_answers.push(answer.to_owned());
+        }
+
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let answers = normalized_answers.into_iter().enumerate()
+                .map(|(index, text)| UnstablePollAnswer::new(format!("answer_{index}"), text))
+                .collect::<Vec<_>>();
+            let answers = UnstablePollAnswers::try_from(answers)
+                .map_err(|error| format!("Invalid poll answers: {error}"))?;
+            let mut poll = UnstablePollStartContentBlock::new(question, answers);
+            poll.max_selections = max_selections.into();
+            poll.kind = if disclosed { PollKind::Disclosed } else { PollKind::Undisclosed };
+
+            let fallback = format!(
+                "{}\n{}",
+                question,
+                answer_texts.iter().enumerate()
+                    .map(|(index, answer)| format!("{}. {}", index + 1, answer.trim()))
+                    .collect::<Vec<_>>().join("\n")
+            );
+            let response = room.send(NewUnstablePollStartEventContent::plain_text(fallback, poll))
+                .await
+                .map_err(|error| format!("Could not create Matrix poll: {error}"))?;
+            Ok(response.response.event_id.to_string())
+        })
+    }
+
+    /// Submit a native Matrix poll response.
+    pub fn vote_room_poll(
+        &self,
+        room_id: &str,
+        poll_event_id: &str,
+        answer_ids: &[String],
+    ) -> Result<String, String> {
+        if answer_ids.is_empty() {
+            return Err("Select at least one poll answer".into());
+        }
+        if answer_ids.len() > 20 {
+            return Err("Too many poll answers selected".into());
+        }
+        let mut unique = HashSet::new();
+        if answer_ids.iter().any(|answer| answer.trim().is_empty() || !unique.insert(answer)) {
+            return Err("Poll answer selection is invalid".into());
+        }
+
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(poll_event_id)
+            .map_err(|error| format!("Invalid poll event ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let content = UnstablePollResponseEventContent::new(answer_ids.to_vec(), parsed_event_id);
+            let response = room.send(content).await
+                .map_err(|error| format!("Could not vote in Matrix poll: {error}"))?;
+            Ok(response.response.event_id.to_string())
+        })
+    }
+
     pub fn subscribe_room_typing(&mut self, room_id: &str) -> Result<(), String> {
         if self.typing_tasks.contains_key(room_id) {
             return Ok(());
