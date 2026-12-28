@@ -143,6 +143,7 @@ public slots:
     void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     void createRoomPoll(const QString &roomId, const QString &question, const QStringList &answers, int maxSelections, bool disclosed);
     void voteRoomPoll(const QString &roomId, const QString &pollEventId, const QStringList &answerIds);
+    void endRoomPoll(const QString &roomId, const QString &pollEventId);
     void watchRoomTyping(const QString &roomId);
     void setRoomTyping(const QString &roomId, bool typing);
     void pollRoomTyping();
