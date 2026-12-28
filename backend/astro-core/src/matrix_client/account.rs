@@ -5,6 +5,33 @@ use matrix_sdk::ruma::api::client::room::{
     Visibility,
 };
 
+async fn fetch_profile_pronouns(client: &Client, user_id: &str) -> Result<Option<String>, String> {
+    let mut url = client.homeserver();
+    {
+        let mut segments = url.path_segments_mut()
+            .map_err(|_| "Matrix homeserver URL cannot be used for profile requests".to_string())?;
+        segments.pop_if_empty();
+        segments.extend(["_matrix", "client", "v3", "profile", user_id]);
+    }
+
+    let response = client.http_client().raw().get(url).send().await
+        .map_err(|error| format!("Could not retrieve Matrix user profile: {error}"))?;
+    if response.status().as_u16() == 403 || response.status().as_u16() == 404 {
+        return Ok(None);
+    }
+    if !response.status().is_success() {
+        return Err(format!("Matrix profile request failed with HTTP {}", response.status()));
+    }
+
+    let profile: serde_json::Value = response.json().await
+        .map_err(|error| format!("Could not parse Matrix user profile: {error}"))?;
+    Ok(profile.get("m.pronouns")
+        .and_then(serde_json::Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_owned))
+}
+
 impl MatrixClientManager {
     /// Create an empty Matrix Space, optionally nesting it under an existing Space
     /// and uploading a local avatar image.
@@ -296,13 +323,75 @@ impl MatrixClientManager {
                 .get_avatar_url()
                 .await
                 .map_err(|error| format!("Could not retrieve Matrix avatar: {error}"))?;
+            let pronouns = fetch_profile_pronouns(client, &user_id).await?;
 
             Ok(serde_json::json!({
                 "user_id": user_id,
                 "display_name": display_name,
-                "avatar_url": avatar_url.map(|url| url.to_string())
+                "avatar_url": avatar_url.map(|url| url.to_string()),
+                "pronouns": pronouns.unwrap_or_default()
             })
             .to_string())
+        })
+    }
+
+    /// Retrieve the public pronouns field for any Matrix user.
+    pub fn user_profile_json(&self, user_id: &str) -> Result<String, String> {
+        let user_id = matrix_sdk::ruma::OwnedUserId::try_from(user_id.trim())
+            .map_err(|error| format!("Invalid Matrix user ID: {error}"))?;
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let user_id_string = user_id.to_string();
+
+        self.runtime.block_on(async {
+            let pronouns = fetch_profile_pronouns(client, &user_id_string).await?;
+            Ok(serde_json::json!({
+                "user_id": user_id_string,
+                "pronouns": pronouns.unwrap_or_default()
+            }).to_string())
+        })
+    }
+
+    /// Set or clear the current account's Matrix extended profile pronouns field.
+    pub fn set_account_pronouns(&self, pronouns: &str) -> Result<(), String> {
+        let pronouns = pronouns.trim();
+        if pronouns.len() > 255 {
+            return Err("Pronouns must be 255 characters or fewer".into());
+        }
+
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let user_id = client.user_id()
+            .ok_or_else(|| "Matrix user ID is unavailable".to_string())?
+            .to_string();
+        let token = client.access_token()
+            .ok_or_else(|| "Matrix access token is unavailable".to_string())?;
+
+        self.runtime.block_on(async {
+            let mut url = client.homeserver();
+            {
+                let mut segments = url.path_segments_mut()
+                    .map_err(|_| "Matrix homeserver URL cannot be used for profile updates".to_string())?;
+                segments.pop_if_empty();
+                segments.extend(["_matrix", "client", "v3", "profile", user_id.as_str(), "m.pronouns"]);
+            }
+
+            let request = if pronouns.is_empty() {
+                client.http_client().raw().delete(url).bearer_auth(token)
+            } else {
+                client.http_client().raw().put(url)
+                    .bearer_auth(token)
+                    .json(&serde_json::json!({ "m.pronouns": pronouns }))
+            };
+            let response = request.send().await
+                .map_err(|error| format!("Could not update Matrix pronouns: {error}"))?;
+            if response.status().is_success() || (pronouns.is_empty() && response.status().as_u16() == 404) {
+                Ok(())
+            } else {
+                let status = response.status();
+                let body = response.text().await.unwrap_or_default();
+                Err(format!("Matrix homeserver rejected the pronouns update (HTTP {status}): {body}"))
+            }
         })
     }
 
