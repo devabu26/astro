@@ -5297,9 +5297,10 @@ Item {
                         font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
-                        text: "▧"
-                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
+                        text: "GIF"
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
+                        font.bold: true
+                        font.pixelSize: units.gu(1.35 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
