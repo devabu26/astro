@@ -45,6 +45,64 @@ pub unsafe extern "C" fn astro_matrix_get_account_profile_json(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_get_user_profile_json(
+    handle: *mut MatrixClientManager,
+    user_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_account_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let user_id = read_input(user_id, "Matrix user ID")?;
+        let manager = unsafe { &*handle };
+        manager.user_profile_json(user_id)
+    }));
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => {
+                set_account_error(error_out, "User profile contained an invalid null character");
+                ptr::null_mut()
+            }
+        },
+        Ok(Err(message)) => { set_account_error(error_out, &message); ptr::null_mut() }
+        Err(_) => {
+            set_account_error(error_out, "Unexpected Rust panic while retrieving Matrix user profile");
+            ptr::null_mut()
+        }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_set_account_pronouns(
+    handle: *mut MatrixClientManager,
+    pronouns: *const c_char,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_account_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let pronouns = read_input(pronouns, "Pronouns")?;
+        let manager = unsafe { &*handle };
+        manager.set_account_pronouns(pronouns)
+    }));
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => { set_account_error(error_out, &message); -1 }
+        Err(_) => {
+            set_account_error(error_out, "Unexpected Rust panic while updating Matrix pronouns");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_set_account_display_name(
     handle: *mut MatrixClientManager,
     display_name: *const c_char,
