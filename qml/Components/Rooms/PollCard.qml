@@ -10,6 +10,7 @@ Rectangle {
     property string eventId: ""
     property string sender: ""
     property string timestamp: ""
+    property bool isOwn: false
     property string pollJson: ""
     property var selectedAnswerIds: []
     property bool submitting: false
@@ -188,6 +189,7 @@ Rectangle {
                 width: units.gu(10)
                 height: units.gu(4)
                 radius: units.gu(0.8)
+                visible: !root.pollData.ended
                 color: root.submitting || root.selectedAnswerIds.length === 0 || root.pollData.ended
                        ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#53616B")
                        : root.accentColor
@@ -209,6 +211,35 @@ Rectangle {
                         root.submitting = true
                         root.statusText = ""
                         root.backend.voteRoomPoll(root.roomId, root.eventId, root.selectedAnswerIds)
+                    }
+                }
+            }
+
+            Rectangle {
+                width: units.gu(9)
+                height: units.gu(4)
+                radius: units.gu(0.8)
+                visible: root.isOwn && !root.pollData.ended
+                color: root.submitting
+                       ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#53616B")
+                       : "transparent"
+                border.width: units.dp(1)
+                border.color: root.accentColor
+                Text {
+                    anchors.centerIn: parent
+                    text: qsTranslate("PollCard", "End poll")
+                    color: root.accentColor
+                    font.pixelSize: units.gu(1.35)
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !root.submitting && !root.pollData.ended
+                    onClicked: {
+                        if (!root.backend)
+                            return
+                        root.submitting = true
+                        root.statusText = ""
+                        root.backend.endRoomPoll(root.roomId, root.eventId)
                     }
                 }
             }
