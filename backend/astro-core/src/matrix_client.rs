@@ -48,7 +48,7 @@ use matrix_sdk::ruma::events::room::message::{
 use matrix_sdk::ruma::events::{
     key::verification::request::ToDeviceKeyVerificationRequestEvent,
     room::message::{MessageType, OriginalSyncRoomMessageEvent},
-    Mentions,
+    AnyMessageLikeEventContent, Mentions,
 };
 use matrix_sdk::ruma::push::{
     Action as PushAction, EventMatchConditionData, EventPropertyContainsConditionData,
