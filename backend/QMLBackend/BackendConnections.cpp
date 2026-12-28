@@ -583,6 +583,13 @@ Backend::Backend(QObject *parent)
         &StorageWorker::setMatrixAccountPronouns,
         Qt::QueuedConnection
     );
+    connect(
+        this,
+        &Backend::requestSetMatrixAccountDescription,
+        m_storageWorker,
+        &StorageWorker::setMatrixAccountDescription,
+        Qt::QueuedConnection
+    );
 
     connect(
         this,
