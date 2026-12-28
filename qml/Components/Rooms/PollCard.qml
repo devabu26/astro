@@ -240,7 +240,7 @@ Rectangle {
         target: root.backend
         ignoreUnknownSignals: true
         onMatrixPollActionFinished: {
-            if (actionRoomId !== root.roomId)
+            if (roomId !== root.roomId)
                 return
             root.submitting = false
             root.statusText = error || ""
