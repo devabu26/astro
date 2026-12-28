@@ -832,6 +832,7 @@ Item {
             mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
             mediaFileName: message.media_file_name || message.mediaFileName || "",
             mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+            pollJson: message.poll ? JSON.stringify(message.poll) : (message.pollJson || ""),
             mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || (message.media_source ? JSON.stringify(message.media_source) : "")),
             mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
             mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
@@ -4344,12 +4345,25 @@ Item {
                                             timestamp: model.timestamp
                                         }
 
+                                        PollCard {
+                                            width: messageList.width
+                                            visible: model.msgtype === "m.poll"
+                                            themeManager: root.themeManager
+                                            backend: root.backend
+                                            roomId: root.roomId
+                                            eventId: model.eventId
+                                            sender: model.senderDisplayName || model.sender
+                                            timestamp: model.timestamp
+                                            pollJson: model.pollJson || ""
+                                        }
+
                                         MessageBubble {
                                             id: messageBubbleItem
                                             themeManager: root.themeManager
                                             mediaPreferences: root.mediaPreferences
 
-                                            collapsed: model.msgtype === "m.room.event"
+                                            visible: model.msgtype !== "m.room.event" && model.msgtype !== "m.poll"
+                                            collapsed: model.msgtype === "m.room.event" || model.msgtype === "m.poll"
 
                                             width: messageList.width
                                             imageInViewport: messageDelegate.y + messageDelegate.height > messageList.contentY &&
