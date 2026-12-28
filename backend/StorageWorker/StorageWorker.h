@@ -112,6 +112,7 @@ public slots:
     void fetchMatrixAccountProfile();
     void fetchMatrixUserProfile(const QString &userId);
     void setMatrixAccountPronouns(const QString &pronouns);
+    void setMatrixAccountDescription(const QString &description);
     void setMatrixAccountDisplayName(const QString &displayName);
     void uploadMatrixAccountAvatar(const QString &fileUrl);
     void removeMatrixAccountAvatar();
