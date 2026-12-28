@@ -1,6 +1,7 @@
 import QtQuick 2.15
 import Lomiri.Components 1.3
 import "Components"
+import "Components/Rooms"
 
 Item {
     id: root
@@ -407,6 +408,14 @@ Item {
                         asynchronous: true
                         cache: true
                         visible: status === Image.Ready
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: parentSpaceAvatar.status === Image.Ready
+                        onClicked: {
+                            root.viewedAvatarUrl = root.parentSpace.avatarUrl || ""
+                            root.avatarViewerOpen = true
+                        }
                     }
                 }
 
