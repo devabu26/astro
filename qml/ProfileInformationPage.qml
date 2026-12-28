@@ -8,6 +8,7 @@ Item {
     property string userId: ""
     property string userName: ""
     property string avatarUrl: ""
+    property string userPronouns: ""
     property bool avatarViewerOpen: false
     property var backend
     property var roomCandidates: []
@@ -50,8 +51,30 @@ Item {
         root.backend.createDirectChat(root.userId, true)
     }
 
+    Component.onCompleted: {
+        if (root.backend && root.userId)
+            root.backend.requestMatrixUserProfile(root.userId)
+    }
+
+    onUserIdChanged: {
+        root.userPronouns = ""
+        if (root.backend && root.userId)
+            root.backend.requestMatrixUserProfile(root.userId)
+    }
+
     Connections {
         target: root.backend
+
+        onMatrixUserProfileRetrieved: {
+            if (userId !== root.userId)
+                return
+            try {
+                var profile = JSON.parse(json || "{}")
+                root.userPronouns = (profile.pronouns || "").trim()
+            } catch (e) {
+                root.userPronouns = ""
+            }
+        }
 
         onMatrixDirectChatCreated: {
             if (!root.conversationRequestActive)
@@ -180,6 +203,17 @@ Item {
                         : root.fontFamily
                     font.pixelSize: units.gu(2.5 * root.textScale)
                     font.bold: true
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.userPronouns
+                    visible: root.userPronouns.length > 0
+                    horizontalAlignment: Text.AlignHCenter
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.65 * root.textScale)
+                    wrapMode: Text.Wrap
                 }
 
                 Rectangle {
