@@ -35,6 +35,7 @@ use matrix_sdk::ruma::api::client::uiaa;
 use matrix_sdk::ruma::events::key::verification::VerificationMethod;
 use matrix_sdk::ruma::events::poll::{
     start::PollKind,
+    unstable_end::UnstablePollEndEventContent,
     unstable_response::UnstablePollResponseEventContent,
     unstable_start::{
         NewUnstablePollStartEventContent, UnstablePollAnswer, UnstablePollAnswers,
