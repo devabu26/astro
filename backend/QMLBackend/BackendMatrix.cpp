@@ -102,6 +102,29 @@ void Backend::refreshMatrixAccountProfile()
 }
 
 
+void Backend::requestMatrixUserProfile(const QString &userId)
+{
+    const QString id = userId.trimmed();
+    if (id.isEmpty() || !m_storageReady)
+        return;
+    emit requestFetchMatrixUserProfile(id);
+}
+
+void Backend::setMatrixAccountPronouns(const QString &pronouns)
+{
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("pronouns"),
+            tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (pronouns.trimmed().size() > 255) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("pronouns"),
+            tr("Pronouns must be 255 characters or fewer"));
+        return;
+    }
+    emit requestSetMatrixAccountPronouns(pronouns.trimmed());
+}
+
 void Backend::setMatrixAccountDisplayName(const QString &displayName)
 {
     
