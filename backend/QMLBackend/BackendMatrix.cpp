@@ -696,6 +696,20 @@ void Backend::voteRoomPoll(
     emit requestVoteRoomPoll(roomId, pollEventId, answerIds);
 }
 
+void Backend::endRoomPoll(const QString &roomId, const QString &pollEventId)
+{
+    if (!m_storageReady) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Encrypted storage is not open"));
+        return;
+    }
+    if (roomId.isEmpty() || pollEventId.isEmpty()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Poll information is missing"));
+        return;
+    }
+    emit requestEndRoomPoll(roomId, pollEventId);
+}
+
+
 
 void Backend::sendRoomAttachment(
     const QString &requestKey,
