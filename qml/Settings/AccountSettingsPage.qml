@@ -13,6 +13,8 @@ Item {
 
     // String state
     property string displayNameDraft: ""
+    property string pronounsDraft: ""
+    property string matrixPronouns: ""
     property string matrixAvatarData: ""
     property string matrixAvatarUri: ""
     property string matrixDisplayName: ""
@@ -74,6 +76,15 @@ Item {
         root.backend.setMatrixAccountDisplayName(cleaned)
     }
 
+    function savePronouns() {
+        if (!root.backend || root.profileActionBusy)
+            return
+        root.profileError = ""
+        root.profileStatus = "Saving pronouns…"
+        root.profileActionBusy = true
+        root.backend.setMatrixAccountPronouns(root.pronounsDraft.trim())
+    }
+
     function removeProfilePicture() {
         if (!root.backend || root.profileActionBusy || root.matrixAvatarUri === "")
             return
@@ -109,6 +120,8 @@ Item {
                 root.matrixDisplayName =
                     profile.display_name || root.matrixUserId
                 root.displayNameDraft = root.matrixDisplayName
+                root.matrixPronouns = profile.pronouns || ""
+                root.pronounsDraft = root.matrixPronouns
                 root.matrixAvatarUri = profile.avatar_url || ""
                 root.matrixAvatarData = ""
 
@@ -135,6 +148,8 @@ Item {
 
             if (action === "display-name")
                 root.profileStatus = "Display name updated."
+            else if (action === "pronouns")
+                root.profileStatus = "Pronouns updated."
             else if (action === "avatar")
                 root.profileStatus = "Profile picture updated."
             else
@@ -157,6 +172,8 @@ Item {
             root.matrixUserId = ""
             root.matrixDisplayName = ""
             root.displayNameDraft = ""
+            root.pronounsDraft = ""
+            root.matrixPronouns = ""
             root.matrixAvatarUri = ""
             root.matrixAvatarData = ""
             root.profileError = ""
@@ -414,6 +431,68 @@ Item {
                      root.displayNameDraft.trim() !== "" &&
                      root.displayNameDraft.trim() !== root.matrixDisplayName
             onClicked: root.saveDisplayName()
+        }
+
+        Label {
+            text: qsTranslate("AccountSettingsPage", "Pronouns")
+            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
+        }
+
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.pronouns"
+            Rectangle {
+                width: parent.width
+                height: units.gu(5)
+                radius: units.gu(1)
+                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+                border.width: 1
+                border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+
+                TextInput {
+                    id: pronounsField
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1)
+                    anchors.rightMargin: units.gu(1)
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                    selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    text: root.pronounsDraft
+                    enabled: !root.profileActionBusy && root.matrixUserId !== ""
+                    onTextChanged: root.pronounsDraft = text
+                    Text {
+                        anchors.fill: parent
+                        text: qsTranslate("AccountSettingsPage", "e.g. they/them")
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                        verticalAlignment: Text.AlignVCenter
+                        visible: pronounsField.text.length === 0
+                        enabled: false
+                    }
+                }
+            }
+        }
+
+        Button {
+            width: parent.width
+            text: root.profileActionBusy ? "Please wait…" : "Save pronouns"
+            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+            enabled: !root.profileActionBusy &&
+                     !root.profileLoading &&
+                     root.matrixUserId !== "" &&
+                     root.pronounsDraft.trim() !== root.matrixPronouns
+            onClicked: root.savePronouns()
+        }
+
+        Label {
+            width: parent.width
+            text: qsTranslate("AccountSettingsPage", "Leave pronouns empty and save to remove them from your Matrix profile.")
+            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+            wrapMode: Text.WordWrap
         }
 
         Label {
