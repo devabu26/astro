@@ -5114,7 +5114,7 @@ Item {
         )
 
         width: units.gu(27)
-        height: units.gu(23.5)
+        height: units.gu(29.5)
         radius: units.gu(1.5)
         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
         border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
@@ -5139,6 +5139,50 @@ Item {
             anchors.fill: parent
             anchors.margins: units.gu(0.5)
             spacing: 0
+
+            Rectangle {
+                width: parent.width
+                height: units.gu(5.5)
+                radius: units.gu(1)
+                color: pollOptionMouse.pressed
+                    ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                    : "transparent"
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.5)
+                    spacing: units.gu(1.5)
+
+                    Text {
+                        width: units.gu(3)
+                        height: parent.height
+                        text: "▤"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(2.1 * root.themeTextScale)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Text {
+                        height: parent.height
+                        text: qsTranslate("RoomView", "Create poll")
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                MouseArea {
+                    id: pollOptionMouse
+                    anchors.fill: parent
+                    enabled: !messageComposer.sending && !messageComposer.attachmentBusy
+                    onClicked: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        pollComposerDialog.open()
+                    }
+                }
+            }
 
             Rectangle {
                 width: parent.width
