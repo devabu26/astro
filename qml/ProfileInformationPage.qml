@@ -1,12 +1,14 @@
 import QtQuick 2.15
 import Lomiri.Components 1.3
 import "Components"
+import "Components/Rooms"
 
 Item {
     id: root
     property string userId: ""
     property string userName: ""
     property string avatarUrl: ""
+    property bool avatarViewerOpen: false
     property var backend
     property var roomCandidates: []
     property bool conversationRequestActive: false
@@ -160,6 +162,11 @@ Item {
                         cache: true
                         visible: status === Image.Ready
                     }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: profileAvatar.status === Image.Ready
+                        onClicked: root.avatarViewerOpen = true
+                    }
                 }
 
                 Text {
@@ -278,5 +285,17 @@ Item {
                 }
             }
         }
+    }
+
+    ImageViewer {
+        anchors.fill: parent
+        z: 10000
+        imageUrl: root.avatarUrl
+        opened: root.avatarViewerOpen
+        backend: root.backend
+        themeManager: root.themeManager
+        mediaMimeType: "image/jpeg"
+        mediaFileName: "avatar.jpg"
+        onCloseRequested: root.avatarViewerOpen = false
     }
 }
