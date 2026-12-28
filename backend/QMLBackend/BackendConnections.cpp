@@ -904,6 +904,27 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestCreateRoomPoll,
+        m_storageWorker,
+        &StorageWorker::createRoomPoll,
+        Qt::QueuedConnection
+    );
+    connect(
+        this,
+        &Backend::requestVoteRoomPoll,
+        m_storageWorker,
+        &StorageWorker::voteRoomPoll,
+        Qt::QueuedConnection
+    );
+    connect(
+        m_storageWorker,
+        &StorageWorker::matrixPollActionFinished,
+        this,
+        &Backend::matrixPollActionFinished
+    );
+
+    connect(
+        this,
         &Backend::requestCreateDirectChat,
         m_storageWorker,
         &StorageWorker::createDirectChat,
