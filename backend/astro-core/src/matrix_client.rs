@@ -33,6 +33,14 @@ use matrix_sdk::ruma::api::client::receipt::create_receipt::v3::ReceiptType;
 use matrix_sdk::ruma::api::client::sync::sync_events::v3::Filter as SyncFilter;
 use matrix_sdk::ruma::api::client::uiaa;
 use matrix_sdk::ruma::events::key::verification::VerificationMethod;
+use matrix_sdk::ruma::events::poll::{
+    start::PollKind,
+    unstable_response::UnstablePollResponseEventContent,
+    unstable_start::{
+        NewUnstablePollStartEventContent, UnstablePollAnswer, UnstablePollAnswers,
+        UnstablePollStartContentBlock,
+    },
+};
 use matrix_sdk::ruma::events::room::message::{
     RoomMessageEventContent, RoomMessageEventContentWithoutRelation, TextMessageEventContent,
 };
@@ -388,13 +396,22 @@ fn timeline_item_to_json(
     // Ignore unsupported non-message events instead of displaying them
     // as encrypted messages. Keep the placeholder for genuinely encrypted
     // events that could not be decrypted.
-    if !is_encrypted && room_event_body.is_none() && message.is_none() && sticker.is_none() {
+    let poll = if is_encrypted { None } else { content.as_poll() };
+
+    if !is_encrypted
+        && room_event_body.is_none()
+        && message.is_none()
+        && sticker.is_none()
+        && poll.is_none()
+    {
         return None;
     }
 
+    let poll_result = poll.map(|poll| poll.results());
     let fallback_body = message
         .map(|message| message.body())
         .or_else(|| sticker.map(|sticker| sticker.content().body.as_str()))
+        .or_else(|| poll_result.as_ref().map(|poll| poll.question.as_str()))
         .unwrap_or("Encrypted message");
 
     let body = if let Some(event_body) = room_event_body.as_deref() {
@@ -421,6 +438,8 @@ fn timeline_item_to_json(
 
     let mut msgtype = if room_event_body.is_some() {
         "m.room.event"
+    } else if poll_result.is_some() {
+        "m.poll"
     } else {
         "m.text"
     };
@@ -573,6 +592,29 @@ fn timeline_item_to_json(
         "media_thumbnail_height": media_thumbnail_height,
         "media_file_name": media_file_name,
         "media_file_size": media_file_size,
+        "poll": poll_result.map(|poll| {
+            let total_votes = poll.votes.values().map(Vec::len).sum::<usize>();
+            serde_json::json!({
+                "question": poll.question,
+                "kind": if matches!(poll.kind, PollKind::Disclosed) { "disclosed" } else { "undisclosed" },
+                "max_selections": poll.max_selections,
+                "answers": poll.answers.into_iter().map(|answer| {
+                    let voters = poll.votes.get(&answer.id).cloned().unwrap_or_default();
+                    serde_json::json!({
+                        "id": answer.id,
+                        "text": answer.text,
+                        "count": voters.len(),
+                        "voted_by_me": own_user_id
+                            .map(|user_id| voters.iter().any(|voter| voter.as_str() == user_id))
+                            .unwrap_or(false)
+                    })
+                }).collect::<Vec<_>>(),
+                "total_votes": total_votes,
+                "ended": poll.end_time.is_some(),
+                "end_time": poll.end_time.map(|time| u64::from(time.get())),
+                "edited": poll.has_been_edited
+            })
+        }),
         "timestamp": u64::from(event.timestamp().get()),
         "is_own": event.is_own(),
         "is_encrypted": is_encrypted,
