@@ -655,6 +655,48 @@ void Backend::sendRoomMessage(
 
 
 
+void Backend::createRoomPoll(
+    const QString &roomId,
+    const QString &question,
+    const QStringList &answers,
+    int maxSelections,
+    bool disclosed
+)
+{
+    if (!m_storageReady) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Encrypted storage is not open"));
+        return;
+    }
+    if (roomId.isEmpty()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Room ID is empty"));
+        return;
+    }
+    if (question.trimmed().isEmpty() || answers.size() < 2 || answers.size() > 20 ||
+        maxSelections < 1 || maxSelections > answers.size()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Check the poll question, answers and selection limit"));
+        return;
+    }
+    emit requestCreateRoomPoll(roomId, question, answers, maxSelections, disclosed);
+}
+
+void Backend::voteRoomPoll(
+    const QString &roomId,
+    const QString &pollEventId,
+    const QStringList &answerIds
+)
+{
+    if (!m_storageReady) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Encrypted storage is not open"));
+        return;
+    }
+    if (roomId.isEmpty() || pollEventId.isEmpty() || answerIds.isEmpty()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Select at least one poll answer"));
+        return;
+    }
+    emit requestVoteRoomPoll(roomId, pollEventId, answerIds);
+}
+
+
 void Backend::sendRoomAttachment(
     const QString &requestKey,
     const QString &roomId,
