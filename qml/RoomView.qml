@@ -4357,6 +4357,7 @@ Item {
                                             eventId: model.eventId
                                             sender: model.senderDisplayName || model.sender
                                             timestamp: model.timestamp
+                                            isOwn: model.isOwn === true
                                             pollJson: model.pollJson || ""
                                         }
 
