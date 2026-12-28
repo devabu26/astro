@@ -207,6 +207,7 @@ public:
     Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     Q_INVOKABLE void createRoomPoll(const QString &roomId, const QString &question, const QStringList &answers, int maxSelections, bool disclosed);
     Q_INVOKABLE void voteRoomPoll(const QString &roomId, const QString &pollEventId, const QStringList &answerIds);
+    Q_INVOKABLE void endRoomPoll(const QString &roomId, const QString &pollEventId);
     Q_INVOKABLE void watchRoomTyping(const QString &roomId);
     Q_INVOKABLE void setRoomTyping(const QString &roomId, bool typing);
     Q_INVOKABLE void createDirectChat(const QString &userId, bool encrypted);
@@ -629,6 +630,7 @@ signals:
     void requestSendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
     void requestCreateRoomPoll(const QString &roomId, const QString &question, const QStringList &answers, int maxSelections, bool disclosed);
     void requestVoteRoomPoll(const QString &roomId, const QString &pollEventId, const QStringList &answerIds);
+    void requestEndRoomPoll(const QString &roomId, const QString &pollEventId);
     void requestWatchRoomTyping(const QString &roomId);
     void requestSetRoomTyping(const QString &roomId, bool typing);
     void requestCreateDirectChat(const QString &userId, bool encrypted);
