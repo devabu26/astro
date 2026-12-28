@@ -23,7 +23,9 @@ async fn fetch_profile_pronouns(client: &Client, user_id: &str) -> Result<Option
         return Err(format!("Matrix profile request failed with HTTP {}", response.status()));
     }
 
-    let profile: serde_json::Value = response.json().await
+    let body = response.bytes().await
+        .map_err(|error| format!("Could not read Matrix user profile: {error}"))?;
+    let profile: serde_json::Value = serde_json::from_slice(&body)
         .map_err(|error| format!("Could not parse Matrix user profile: {error}"))?;
     Ok(profile.get("madabu.astro.pronouns")
         .or_else(|| profile.get("m.pronouns"))
@@ -380,9 +382,13 @@ impl MatrixClientManager {
             let request = if pronouns.is_empty() {
                 client.http_client().raw().delete(url).bearer_auth(token)
             } else {
+                let body = serde_json::to_vec(
+                    &serde_json::json!({ "madabu.astro.pronouns": pronouns })
+                ).map_err(|error| format!("Could not encode Matrix pronouns: {error}"))?;
                 client.http_client().raw().put(url)
                     .bearer_auth(token)
-                    .json(&serde_json::json!({ "madabu.astro.pronouns": pronouns }))
+                    .header("content-type", "application/json")
+                    .body(body)
             };
             let response = request.send().await
                 .map_err(|error| format!("Could not update Matrix pronouns: {error}"))?;
