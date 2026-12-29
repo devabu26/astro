@@ -232,6 +232,23 @@ char *astro_matrix_get_account_profile_json(
     char **error_out
 );
 
+/* Matrix extended profile fields. */
+char *astro_matrix_get_user_profile_json(
+    AstroMatrixClient *handle,
+    const char *user_id,
+    char **error_out
+);
+int32_t astro_matrix_set_account_pronouns(
+    AstroMatrixClient *handle,
+    const char *pronouns,
+    char **error_out
+);
+int32_t astro_matrix_set_account_description(
+    AstroMatrixClient *handle,
+    const char *description,
+    char **error_out
+);
+
 /* Matrix account profile editing: 1 success, -1 error. */
 int32_t astro_matrix_set_account_display_name(
     AstroMatrixClient *handle,
@@ -274,6 +291,31 @@ char *astro_matrix_create_room(
     char **error_out
 );
 
+char *astro_matrix_create_room_poll(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *question,
+    const char *answers_json,
+    uint32_t max_selections,
+    int32_t disclosed,
+    char **error_out
+);
+
+char *astro_matrix_vote_room_poll(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *poll_event_id,
+    const char *answers_json,
+    char **error_out
+);
+
+char *astro_matrix_end_room_poll(
+    AstroMatrixClient *handle,
+    const char *room_id,
+    const char *poll_event_id,
+    char **error_out
+);
+
 char *astro_matrix_get_rooms_json(
     AstroMatrixClient *handle,
     char **error_out
@@ -305,6 +347,13 @@ char *astro_matrix_sync_room_members_json(
 int32_t astro_matrix_room_has_joined_member(
     AstroMatrixClient *handle,
     const char *room_id,
+    const char *user_id,
+    char **error_out
+);
+
+char *astro_matrix_shared_room_memberships_json(
+    AstroMatrixClient *handle,
+    const char *room_ids_json,
     const char *user_id,
     char **error_out
 );
@@ -403,6 +452,7 @@ int32_t astro_matrix_push_rtc_microphone_audio_frame(
     const char *room_id,
     const int16_t *pcm_data,
     uint64_t pcm_samples,
+    int32_t capture_delay_ms,
     char **error_out
 );
 int32_t astro_matrix_start_rtc_video(

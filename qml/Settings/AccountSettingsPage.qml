@@ -13,6 +13,10 @@ Item {
 
     // String state
     property string displayNameDraft: ""
+    property string pronounsDraft: ""
+    property string matrixPronouns: ""
+    property string descriptionDraft: ""
+    property string matrixDescription: ""
     property string matrixAvatarData: ""
     property string matrixAvatarUri: ""
     property string matrixDisplayName: ""
@@ -74,6 +78,23 @@ Item {
         root.backend.setMatrixAccountDisplayName(cleaned)
     }
 
+    function savePronouns() {
+        if (!root.backend || root.profileActionBusy)
+            return
+        root.profileError = ""
+        root.profileStatus = qsTranslate("AccountSettingsPage", "Saving pronouns…")
+        root.profileActionBusy = true
+        root.backend.setMatrixAccountPronouns(root.pronounsDraft.trim())
+    }
+
+    function saveDescription() {
+        if (!root.backend || root.profileActionBusy) return
+        root.profileError = ""
+        root.profileStatus = qsTranslate("AccountSettingsPage", "Saving description…")
+        root.profileActionBusy = true
+        root.backend.setMatrixAccountDescription(root.descriptionDraft.trim())
+    }
+
     function removeProfilePicture() {
         if (!root.backend || root.profileActionBusy || root.matrixAvatarUri === "")
             return
@@ -109,6 +130,10 @@ Item {
                 root.matrixDisplayName =
                     profile.display_name || root.matrixUserId
                 root.displayNameDraft = root.matrixDisplayName
+                root.matrixPronouns = profile.pronouns || ""
+                root.pronounsDraft = root.matrixPronouns
+                root.matrixDescription = profile.description || ""
+                root.descriptionDraft = root.matrixDescription
                 root.matrixAvatarUri = profile.avatar_url || ""
                 root.matrixAvatarData = ""
 
@@ -135,6 +160,10 @@ Item {
 
             if (action === "display-name")
                 root.profileStatus = "Display name updated."
+            else if (action === "pronouns")
+                root.profileStatus = qsTranslate("AccountSettingsPage", "Pronouns updated.")
+            else if (action === "description")
+                root.profileStatus = qsTranslate("AccountSettingsPage", "Description updated.")
             else if (action === "avatar")
                 root.profileStatus = "Profile picture updated."
             else
@@ -157,6 +186,10 @@ Item {
             root.matrixUserId = ""
             root.matrixDisplayName = ""
             root.displayNameDraft = ""
+            root.pronounsDraft = ""
+            root.matrixPronouns = ""
+            root.descriptionDraft = ""
+            root.matrixDescription = ""
             root.matrixAvatarUri = ""
             root.matrixAvatarData = ""
             root.profileError = ""
@@ -417,13 +450,130 @@ Item {
         }
 
         Label {
+            text: qsTranslate("AccountSettingsPage", "Pronouns")
+            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
+        }
+
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.pronouns"
+            Rectangle {
+                width: parent.width
+                height: units.gu(5)
+                radius: units.gu(1)
+                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+                border.width: 1
+                border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+
+                TextInput {
+                    id: pronounsField
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1)
+                    anchors.rightMargin: units.gu(1)
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                    selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    text: root.pronounsDraft
+                    enabled: !root.profileActionBusy && root.matrixUserId !== ""
+                    onTextChanged: root.pronounsDraft = text
+                    Text {
+                        anchors.fill: parent
+                        text: qsTranslate("AccountSettingsPage", "e.g. they/them")
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                        verticalAlignment: Text.AlignVCenter
+                        visible: pronounsField.text.length === 0
+                        enabled: false
+                    }
+                }
+            }
+        }
+
+        Button {
+            width: parent.width
+            text: root.profileActionBusy ? qsTranslate("AccountSettingsPage", "Please wait…") : qsTranslate("AccountSettingsPage", "Save pronouns")
+            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+            enabled: !root.profileActionBusy &&
+                     !root.profileLoading &&
+                     root.matrixUserId !== "" &&
+                     root.pronounsDraft.trim() !== root.matrixPronouns
+            onClicked: root.savePronouns()
+        }
+
+        Label {
+            width: parent.width
+            text: qsTranslate("AccountSettingsPage", "Leave pronouns empty and save to remove them from your Matrix profile.")
+            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+            wrapMode: Text.WordWrap
+        }
+
+        Label {
+            text: qsTranslate("AccountSettingsPage", "About me")
+            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
+        }
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.description"
+            Rectangle {
+                width: parent.width
+                height: units.gu(14)
+                radius: units.gu(1)
+                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+                border.width: 1
+                border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+                TextEdit {
+                    id: descriptionField
+                    anchors.fill: parent
+                    anchors.margins: units.gu(1)
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                    selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    wrapMode: TextEdit.Wrap
+                    text: root.descriptionDraft
+                    enabled: !root.profileActionBusy && root.matrixUserId !== ""
+                    onTextChanged: root.descriptionDraft = text
+                    Text {
+                        anchors.fill: parent
+                        text: qsTranslate("AccountSettingsPage", "Write a little about yourself…")
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                        wrapMode: Text.Wrap
+                        visible: descriptionField.text.length === 0
+                        enabled: false
+                    }
+                }
+            }
+        }
+        Label {
+            width: parent.width
+            text: qsTranslate("AccountSettingsPage", "Up to 2000 characters. Leave empty and save to remove your description.")
+            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+            wrapMode: Text.WordWrap
+        }
+        Button {
+            width: parent.width
+            text: root.profileActionBusy ? qsTranslate("AccountSettingsPage", "Please wait…") : qsTranslate("AccountSettingsPage", "Save description")
+            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+            enabled: !root.profileActionBusy && !root.profileLoading && root.matrixUserId !== "" &&
+                     root.descriptionDraft.trim() !== root.matrixDescription
+            onClicked: root.saveDescription()
+        }
+
+        Label {
             text: qsTranslate("AccountSettingsPage", "Profile picture")
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
 
         Label {
             width: parent.width
-            text: qsTranslate("AccountSettingsPage", "Your display name and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Images up to 10 MiB are supported.")
+            text: qsTranslate("AccountSettingsPage", "Your display name, pronouns and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Pronouns require support for Matrix extended profile fields (v1.16). Images up to 10 MiB are supported.")
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
         }

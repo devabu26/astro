@@ -4209,7 +4209,7 @@ This action cannot be undone.</translation>
 <context>
     <name>SharedRoomsDropdown</name>
     <message>
-        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+146"/>
+        <location filename="../qml/Components/SharedRoomsDropdown.qml" line="+147"/>
         <source>SHARED ROOMS</source>
         <translation type="unfinished">SHARED ROOMS</translation>
     </message>
@@ -4328,20 +4328,20 @@ This action cannot be undone.</translation>
         <location line="+308"/>
         <location line="+119"/>
         <location line="+79"/>
-        <location filename="../backend/StorageWorker/StorageWorkerRtc.cpp" line="+1357"/>
+        <location filename="../backend/StorageWorker/StorageWorkerRtc.cpp" line="+1402"/>
         <location line="+33"/>
         <location line="+31"/>
         <location line="+33"/>
         <location line="+41"/>
-        <location line="+284"/>
+        <location line="+305"/>
         <location line="+83"/>
         <location line="+859"/>
         <location line="+75"/>
         <location line="+235"/>
         <location line="+482"/>
         <location line="+102"/>
-        <location line="+421"/>
-        <location line="+134"/>
+        <location line="+422"/>
+        <location line="+214"/>
         <source>No active Matrix session</source>
         <translation type="unfinished">No active Matrix session</translation>
     </message>
@@ -4502,18 +4502,18 @@ This action cannot be undone.</translation>
         <location line="+69"/>
         <location line="+42"/>
         <location line="+524"/>
-        <location filename="../backend/StorageWorker/StorageWorkerRtc.cpp" line="-2779"/>
+        <location filename="../backend/StorageWorker/StorageWorkerRtc.cpp" line="-2881"/>
         <location line="+31"/>
         <location line="+33"/>
         <location line="+41"/>
-        <location line="+284"/>
+        <location line="+305"/>
         <location line="+83"/>
         <location line="+859"/>
         <location line="+310"/>
         <location line="+482"/>
         <location line="+75"/>
-        <location line="+448"/>
-        <location line="+134"/>
+        <location line="+449"/>
+        <location line="+214"/>
         <source>Room ID is empty</source>
         <translation type="unfinished">Room ID is empty</translation>
     </message>
@@ -4991,12 +4991,12 @@ This action cannot be undone.</translation>
         <translation type="unfinished">Cached PDF failed verification</translation>
     </message>
     <message>
-        <location filename="../backend/StorageWorker/StorageWorkerRtc.cpp" line="-2902"/>
+        <location filename="../backend/StorageWorker/StorageWorkerRtc.cpp" line="-3003"/>
         <source>WebRTC rejected speaker-reference audio</source>
         <translation type="unfinished">WebRTC rejected speaker-reference audio</translation>
     </message>
     <message>
-        <location line="+89"/>
+        <location line="+88"/>
         <source>Room ID or call event ID is empty</source>
         <translation type="unfinished">Room ID or call event ID is empty</translation>
     </message>
@@ -5041,12 +5041,12 @@ This action cannot be undone.</translation>
         <translation type="unfinished">Could not start LiveKit audio</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+17"/>
         <source>Could not open microphone input: %1</source>
         <translation type="unfinished">Could not open microphone input: %1</translation>
     </message>
     <message>
-        <location line="+213"/>
+        <location line="+229"/>
         <source>Invalid camera dimensions</source>
         <translation type="unfinished">Invalid camera dimensions</translation>
     </message>
@@ -5224,17 +5224,17 @@ This action cannot be undone.</translation>
         <translation type="unfinished">LiveKit rejected a screen-share audio frame</translation>
     </message>
     <message>
-        <location line="+237"/>
+        <location line="+238"/>
         <source>Could not stop LiveKit audio</source>
         <translation type="unfinished">Could not stop LiveKit audio</translation>
     </message>
     <message>
-        <location line="+93"/>
+        <location line="+127"/>
         <source>LiveKit rejected microphone audio</source>
         <translation type="unfinished">LiveKit rejected microphone audio</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+87"/>
         <source>Could not change LiveKit microphone mute state</source>
         <translation type="unfinished">Could not change LiveKit microphone mute state</translation>
     </message>

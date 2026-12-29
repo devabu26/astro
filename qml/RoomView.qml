@@ -832,6 +832,7 @@ Item {
             mediaMimetype: message.media_mimetype || message.mediaMimetype || "",
             mediaFileName: message.media_file_name || message.mediaFileName || "",
             mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+            pollJson: message.poll ? JSON.stringify(message.poll) : (message.pollJson || ""),
             mediaThumbnailSourceJson: message.media_thumbnail_source ? JSON.stringify(message.media_thumbnail_source) : (message.mediaThumbnailSourceJson || (message.media_source ? JSON.stringify(message.media_source) : "")),
             mediaThumbnailWidth: Number(message.media_thumbnail_width || message.mediaThumbnailWidth) || 480,
             mediaThumbnailHeight: Number(message.media_thumbnail_height || message.mediaThumbnailHeight) || 270,
@@ -2570,6 +2571,7 @@ Item {
                         mediaMimetype: message.media_mimetype || "",
                         mediaFileName: message.media_file_name || message.mediaFileName || "",
                         mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+                        pollJson: message.poll ? JSON.stringify(message.poll) : "",
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
@@ -2809,6 +2811,7 @@ Item {
                             mediaMimetype: message.media_mimetype || "",
                             mediaFileName: message.media_file_name || message.mediaFileName || "",
                             mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+                            pollJson: message.poll ? JSON.stringify(message.poll) : "",
                             mediaThumbnailSourceJson: message.media_thumbnail_source
                                 ? JSON.stringify(message.media_thumbnail_source) : "",
                             mediaThumbnailWidth: Number(message.media_thumbnail_width) || 480,
@@ -3086,6 +3089,7 @@ Item {
                         mediaMimetype: message.media_mimetype || "",
                         mediaFileName: message.media_file_name || message.mediaFileName || "",
                         mediaFileSize: Number(message.media_file_size || message.mediaFileSize) || 0,
+                        pollJson: message.poll ? JSON.stringify(message.poll) : "",
                         mediaThumbnailSourceJson: message.media_thumbnail_source
                             ? JSON.stringify(message.media_thumbnail_source)
                             : "",
@@ -4344,12 +4348,26 @@ Item {
                                             timestamp: model.timestamp
                                         }
 
+                                        PollCard {
+                                            width: messageList.width
+                                            visible: model.msgtype === "m.poll"
+                                            themeManager: root.themeManager
+                                            backend: root.backend
+                                            roomId: root.roomId
+                                            eventId: model.eventId
+                                            sender: model.senderDisplayName || model.sender
+                                            timestamp: model.timestamp
+                                            isOwn: model.isOwn === true
+                                            pollJson: model.pollJson || ""
+                                        }
+
                                         MessageBubble {
                                             id: messageBubbleItem
                                             themeManager: root.themeManager
                                             mediaPreferences: root.mediaPreferences
 
-                                            collapsed: model.msgtype === "m.room.event"
+                                            visible: model.msgtype !== "m.room.event" && model.msgtype !== "m.poll"
+                                            collapsed: model.msgtype === "m.room.event" || model.msgtype === "m.poll"
 
                                             width: messageList.width
                                             imageInViewport: messageDelegate.y + messageDelegate.height > messageList.contentY &&
@@ -5027,6 +5045,8 @@ Item {
                         }
                     }
 
+                    onPollRequested: pollComposerDialog.open()
+
                     onAttachRequested: {
                         root.openAttachmentPicker(caption)
                     }
@@ -5094,7 +5114,7 @@ Item {
         )
 
         width: units.gu(27)
-        height: units.gu(23.5)
+        height: units.gu(29.5)
         radius: units.gu(1.5)
         color: (root.themeManager ? root.themeManager.values["chat.control_background"] : "#354B5B")
         border.color: (root.themeManager ? root.themeManager.values["chat.control_border"] : "#587184")
@@ -5119,6 +5139,50 @@ Item {
             anchors.fill: parent
             anchors.margins: units.gu(0.5)
             spacing: 0
+
+            Rectangle {
+                width: parent.width
+                height: units.gu(5.5)
+                radius: units.gu(1)
+                color: pollOptionMouse.pressed
+                    ? (root.themeManager ? root.themeManager.values["chat.control_pressed"] : "#526E82")
+                    : "transparent"
+
+                Row {
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.5)
+                    spacing: units.gu(1.5)
+
+                    Text {
+                        width: units.gu(3)
+                        height: parent.height
+                        text: "▤"
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.pixelSize: units.gu(2.1 * root.themeTextScale)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+
+                    Text {
+                        height: parent.height
+                        text: qsTranslate("RoomView", "Create poll")
+                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
+                        font.family: root.themeFontFamily
+                        font.pixelSize: units.gu(1.8 * root.themeTextScale)
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+
+                MouseArea {
+                    id: pollOptionMouse
+                    anchors.fill: parent
+                    enabled: !messageComposer.sending && !messageComposer.attachmentBusy
+                    onClicked: {
+                        messageComposer.attachmentMenuVisible = false
+                        messageComposer.pasteVisible = false
+                        pollComposerDialog.open()
+                    }
+                }
+            }
 
             Rectangle {
                 width: parent.width
@@ -5233,9 +5297,10 @@ Item {
                         font.family: root.themeFontFamily
                         width: units.gu(3)
                         height: parent.height
-                        text: "▧"
-                        color: root.themeManager ? root.themeManager.values["text.primary"] : "white"
-                        font.pixelSize: units.gu(2.2 * root.themeTextScale)
+                        text: "GIF"
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8"
+                        font.bold: true
+                        font.pixelSize: units.gu(1.35 * root.themeTextScale)
                         verticalAlignment: Text.AlignVCenter
                     }
 
@@ -5745,6 +5810,7 @@ Item {
         themeManager: root.themeManager
 
         pickerTitle: qsTranslate("RoomView", "Insert emoji")
+        continuousInsertEnabled: true
         z: 3101
         visible: root.composerEmojiPickerVisible
 
@@ -5771,6 +5837,8 @@ Item {
             root.composerEmojiPickerVisible = false
             messageComposer.insertEmoji(reactionKey)
         }
+
+        onEmojiRepeatRequested: messageComposer.insertEmoji(emoji)
 
         onDismissed: root.composerEmojiPickerVisible = false
     }
@@ -6200,6 +6268,17 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+
+    PollComposer {
+        id: pollComposerDialog
+        themeManager: root.themeManager
+        backend: root.backend
+        roomId: root.roomId
+        onPollCreated: {
+            messageComposer.statusText = qsTranslate("RoomView", "Poll created")
         }
     }
 

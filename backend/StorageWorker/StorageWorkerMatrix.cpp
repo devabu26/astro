@@ -156,6 +156,64 @@ void StorageWorker::fetchMatrixAccountProfile()
     emit matrixAccountProfileUpdated(result, QString());
 }
 
+void StorageWorker::fetchMatrixUserProfile(const QString &userId)
+{
+    if (!m_matrixClient) {
+        emit matrixUserProfileUpdated(userId, QString(), tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray userIdBytes = userId.toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_get_user_profile_json(m_matrixClient, userIdBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not retrieve Matrix user profile");
+        if (error) astro_string_free(error);
+        emit matrixUserProfileUpdated(userId, QString(), message);
+        return;
+    }
+    const QString result = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixUserProfileUpdated(userId, result, QString());
+}
+
+void StorageWorker::setMatrixAccountDescription(const QString &description)
+{
+    auto finish = [&](const QString &error) { emit matrixAccountProfileChangeFinished(QStringLiteral("description"), error); };
+    if (!m_matrixClient) { finish(tr("No active Matrix session")); return; }
+    const QByteArray bytes = description.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_description(m_matrixClient, bytes.constData(), &error);
+    QString message;
+    if (result < 0) message = error ? rustErrorToQString(error) : tr("Could not update Matrix description");
+    if (error) astro_string_free(error);
+    finish(message);
+}
+
+void StorageWorker::setMatrixAccountPronouns(const QString &pronouns)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("pronouns"), error);
+    };
+    if (!m_matrixClient) {
+        finish(tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray pronounsBytes = pronouns.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_pronouns(
+        m_matrixClient, pronounsBytes.constData(), &error
+    );
+    QString message;
+    if (result < 0) {
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not update Matrix pronouns");
+    }
+    if (error) astro_string_free(error);
+    finish(message);
+}
+
 void StorageWorker::setMatrixAccountDisplayName(const QString &displayName)
 {
     auto finish = [&](const QString &error) {
@@ -485,6 +543,62 @@ void StorageWorker::fetchRoomMembers(const QString &roomId, const QString &userI
     astro_string_free(json);
     if (error) astro_string_free(error);
     emit matrixRoomMembersUpdated(roomId, synchronizedResult, QString());
+}
+
+
+void StorageWorker::fetchSharedRoomMemberships(
+    const QStringList &roomIds,
+    const QString &userId
+)
+{
+    if (!m_matrixClient) {
+        emit sharedRoomMembershipsUpdated(QString(),
+            tr("No active Matrix session"));
+        return;
+    }
+    if (roomIds.isEmpty() || userId.trimmed().isEmpty()) {
+        emit sharedRoomMembershipsUpdated(QString(),
+            tr("Shared room candidates or user ID are empty"));
+        return;
+    }
+
+    QJsonArray roomArray;
+    for (const QString &roomId : roomIds) {
+        const QString id = roomId.trimmed();
+        if (!id.isEmpty())
+            roomArray.append(id);
+    }
+    if (roomArray.isEmpty()) {
+        emit sharedRoomMembershipsUpdated(QString(),
+            tr("No valid shared room candidates"));
+        return;
+    }
+
+    const QByteArray roomIdsJson =
+        QJsonDocument(roomArray).toJson(QJsonDocument::Compact);
+    const QByteArray userIdBytes = userId.trimmed().toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_shared_room_memberships_json(
+        m_matrixClient,
+        roomIdsJson.constData(),
+        userIdBytes.constData(),
+        &error
+    );
+    if (!json) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not retrieve shared room memberships");
+        if (error)
+            astro_string_free(error);
+        emit sharedRoomMembershipsUpdated(QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error)
+        astro_string_free(error);
+    emit sharedRoomMembershipsUpdated(result, QString());
 }
 
 void StorageWorker::fetchRoomTimeline(const QString &roomId, quint64 requestId)
@@ -1321,6 +1435,122 @@ void StorageWorker::sendRoomMessage(
     }
 
     emit matrixMessageSent(roomId, result, QString());
+}
+
+
+
+void StorageWorker::createRoomPoll(
+    const QString &roomId,
+    const QString &question,
+    const QStringList &answers,
+    int maxSelections,
+    bool disclosed
+)
+{
+    if (!m_matrixClient) {
+        emit matrixPollActionFinished(roomId, QString(), tr("No active Matrix session"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray questionBytes = question.toUtf8();
+    const QByteArray answersJson =
+        QJsonDocument(QJsonArray::fromStringList(answers)).toJson(QJsonDocument::Compact);
+    char *error = nullptr;
+    char *eventId = astro_matrix_create_room_poll(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        questionBytes.constData(),
+        answersJson.constData(),
+        static_cast<uint32_t>(maxSelections),
+        disclosed ? 1 : 0,
+        &error
+    );
+
+    if (!eventId) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not create Matrix poll");
+        if (error) astro_string_free(error);
+        emit matrixPollActionFinished(roomId, QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(eventId);
+    astro_string_free(eventId);
+    if (error) astro_string_free(error);
+    emit matrixPollActionFinished(roomId, result, QString());
+}
+
+void StorageWorker::voteRoomPoll(
+    const QString &roomId,
+    const QString &pollEventId,
+    const QStringList &answerIds
+)
+{
+    if (!m_matrixClient) {
+        emit matrixPollActionFinished(roomId, QString(), tr("No active Matrix session"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray eventIdBytes = pollEventId.toUtf8();
+    const QByteArray answersJson =
+        QJsonDocument(QJsonArray::fromStringList(answerIds)).toJson(QJsonDocument::Compact);
+    char *error = nullptr;
+    char *voteEventId = astro_matrix_vote_room_poll(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        eventIdBytes.constData(),
+        answersJson.constData(),
+        &error
+    );
+
+    if (!voteEventId) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not vote in Matrix poll");
+        if (error) astro_string_free(error);
+        emit matrixPollActionFinished(roomId, QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(voteEventId);
+    astro_string_free(voteEventId);
+    if (error) astro_string_free(error);
+    emit matrixPollActionFinished(roomId, result, QString());
+}
+
+void StorageWorker::endRoomPoll(const QString &roomId, const QString &pollEventId)
+{
+    if (!m_matrixClient) {
+        emit matrixPollActionFinished(roomId, QString(), tr("No active Matrix session"));
+        return;
+    }
+
+    const QByteArray roomIdBytes = roomId.toUtf8();
+    const QByteArray eventIdBytes = pollEventId.toUtf8();
+    char *error = nullptr;
+    char *endEventId = astro_matrix_end_room_poll(
+        m_matrixClient,
+        roomIdBytes.constData(),
+        eventIdBytes.constData(),
+        &error
+    );
+
+    if (!endEventId) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not end Matrix poll");
+        if (error) astro_string_free(error);
+        emit matrixPollActionFinished(roomId, QString(), message);
+        return;
+    }
+
+    const QString result = QString::fromUtf8(endEventId);
+    astro_string_free(endEventId);
+    if (error) astro_string_free(error);
+    emit matrixPollActionFinished(roomId, result, QString());
 }
 
 

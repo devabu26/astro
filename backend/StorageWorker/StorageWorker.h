@@ -110,6 +110,9 @@ public slots:
     // ---------------------------------------------------------
 
     void fetchMatrixAccountProfile();
+    void fetchMatrixUserProfile(const QString &userId);
+    void setMatrixAccountPronouns(const QString &pronouns);
+    void setMatrixAccountDescription(const QString &description);
     void setMatrixAccountDisplayName(const QString &displayName);
     void uploadMatrixAccountAvatar(const QString &fileUrl);
     void removeMatrixAccountAvatar();
@@ -132,6 +135,7 @@ public slots:
     void resumeMatrixSync();
     void fetchRoomTimeline(const QString &roomId, quint64 requestId);
     void fetchRoomMembers(const QString &roomId, const QString &userId);
+    void fetchSharedRoomMemberships(const QStringList &roomIds, const QString &userId);
     void deactivateRoomTimeline(const QString &roomId);
     void refreshRoomTimeline(const QString &roomId);
     void leaveMatrixRoom(const QString &roomId);
@@ -140,6 +144,9 @@ public slots:
     void paginateRoomTimeline(const QString &roomId, quint64 requestId);
     void markRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
+    void createRoomPoll(const QString &roomId, const QString &question, const QStringList &answers, int maxSelections, bool disclosed);
+    void voteRoomPoll(const QString &roomId, const QString &pollEventId, const QStringList &answerIds);
+    void endRoomPoll(const QString &roomId, const QString &pollEventId);
     void watchRoomTyping(const QString &roomId);
     void setRoomTyping(const QString &roomId, bool typing);
     void pollRoomTyping();
@@ -344,6 +351,7 @@ signals:
     // ---------------------------------------------------------
 
     void matrixAccountProfileUpdated(const QString &json, const QString &error);
+    void matrixUserProfileUpdated(const QString &userId, const QString &json, const QString &error);
     void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesUpdated(const QString &json, const QString &error);
 
@@ -360,6 +368,7 @@ signals:
     void matrixRoomNotificationsMuteFinished(const QString &roomId, bool muted, const QString &error);
 
     void matrixRoomMembersUpdated(const QString &roomId, const QString &json, const QString &error);
+    void sharedRoomMembershipsUpdated(const QString &json, const QString &error);
 
     void matrixTimelineUpdated(
         const QString &roomId,
@@ -378,6 +387,11 @@ signals:
     void matrixTypingUsersChanged(const QString &roomId, const QStringList &userIds);
 
     void matrixMessageSent(
+        const QString &roomId,
+        const QString &eventId,
+        const QString &error
+    );
+    void matrixPollActionFinished(
         const QString &roomId,
         const QString &eventId,
         const QString &error
@@ -682,6 +696,12 @@ private:
     QByteArray m_rtcRemoteAudioPending;
     QByteArray m_rtcRemoteAudioReferencePending;
     bool m_loggedFirstRemoteRtcAudioFrame = false;
+    QElapsedTimer m_rtcEchoReferenceDiagnosticsTimer;
+    quint64 m_rtcEchoReferenceFramesSubmitted = 0;
+    quint64 m_rtcLateEchoReferenceFrames = 0;
+    quint64 m_rtcMicrophoneFramesProcessed = 0;
+    int m_rtcLastRenderDelayMs = 0;
+    int m_rtcLastCaptureDelayMs = 0;
 
 #ifdef ASTRO_PLATFORM_UBUNTU_TOUCH
     std::unique_ptr<PulseAudioScreenShareCapture> m_rtcScreenShareAudioCapture;

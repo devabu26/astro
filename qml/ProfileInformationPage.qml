@@ -1,12 +1,16 @@
 import QtQuick 2.15
 import Lomiri.Components 1.3
 import "Components"
+import "Components/Rooms"
 
 Item {
     id: root
     property string userId: ""
     property string userName: ""
     property string avatarUrl: ""
+    property string userPronouns: ""
+    property string userDescription: ""
+    property bool avatarViewerOpen: false
     property var backend
     property var roomCandidates: []
     property bool conversationRequestActive: false
@@ -48,8 +52,33 @@ Item {
         root.backend.createDirectChat(root.userId, true)
     }
 
+    Component.onCompleted: {
+        if (root.backend && root.userId)
+            root.backend.requestMatrixUserProfile(root.userId)
+    }
+
+    onUserIdChanged: {
+        root.userPronouns = ""
+        root.userDescription = ""
+        if (root.backend && root.userId)
+            root.backend.requestMatrixUserProfile(root.userId)
+    }
+
     Connections {
         target: root.backend
+
+        onMatrixUserProfileRetrieved: {
+            if (userId !== root.userId)
+                return
+            try {
+                var profile = JSON.parse(json || "{}")
+                root.userPronouns = (profile.pronouns || "").trim()
+                root.userDescription = (profile.description || "").trim()
+            } catch (e) {
+                root.userPronouns = ""
+                root.userDescription = ""
+            }
+        }
 
         onMatrixDirectChatCreated: {
             if (!root.conversationRequestActive)
@@ -160,6 +189,11 @@ Item {
                         cache: true
                         visible: status === Image.Ready
                     }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: profileAvatar.status === Image.Ready
+                        onClicked: root.avatarViewerOpen = true
+                    }
                 }
 
                 Text {
@@ -173,6 +207,27 @@ Item {
                         : root.fontFamily
                     font.pixelSize: units.gu(2.5 * root.textScale)
                     font.bold: true
+                }
+
+                Text {
+                    width: parent.width
+                    text: root.userPronouns
+                    visible: root.userPronouns.length > 0
+                    horizontalAlignment: Text.AlignHCenter
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.65 * root.textScale)
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width
+                    text: root.userDescription
+                    visible: root.userDescription.length > 0
+                    horizontalAlignment: Text.AlignHCenter
+                    color: root.secondaryText
+                    font.family: root.fontFamily
+                    font.pixelSize: units.gu(1.7 * root.textScale)
+                    wrapMode: Text.Wrap
                 }
 
                 Rectangle {
@@ -278,5 +333,17 @@ Item {
                 }
             }
         }
+    }
+
+    ImageViewer {
+        anchors.fill: parent
+        z: 10000
+        imageUrl: root.avatarUrl
+        opened: root.avatarViewerOpen
+        backend: root.backend
+        themeManager: root.themeManager
+        mediaMimeType: "image/jpeg"
+        mediaFileName: "avatar.jpg"
+        onCloseRequested: root.avatarViewerOpen = false
     }
 }

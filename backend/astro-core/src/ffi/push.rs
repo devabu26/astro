@@ -1,6 +1,5 @@
 use super::*;
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_register_push_token(
     handle: *mut MatrixClientManager,
@@ -20,9 +19,7 @@ pub unsafe extern "C" fn astro_matrix_register_push_token(
 
     let result = catch_unwind(AssertUnwindSafe(|| {
         let push_token = unsafe { read_input(push_token, "Ubuntu push token")? };
-        let privacy_level = unsafe {
-            read_input(privacy_level, "notification privacy level")?
-        };
+        let privacy_level = unsafe { read_input(privacy_level, "notification privacy level")? };
 
         if push_token.is_empty() {
             return Err("Ubuntu push token must not be empty".to_string());
@@ -44,7 +41,6 @@ pub unsafe extern "C" fn astro_matrix_register_push_token(
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_unregister_push_token(
@@ -79,7 +75,10 @@ pub unsafe extern "C" fn astro_matrix_unregister_push_token(
             -1
         }
         Err(_) => {
-            set_push_error(error_out, "Unexpected Rust panic during push unregistration");
+            set_push_error(
+                error_out,
+                "Unexpected Rust panic during push unregistration",
+            );
             -1
         }
     }

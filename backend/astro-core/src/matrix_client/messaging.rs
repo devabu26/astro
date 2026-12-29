@@ -1,15 +1,20 @@
 use super::*;
 
-use matrix_sdk::ruma::api::client::room::create_room::v3::{Request as CreateRoomRequest, RoomPreset};
-use matrix_sdk::ruma::events::{room::{encryption::RoomEncryptionEventContent, join_rules::JoinRule}, InitialStateEvent};
-use matrix_sdk::ruma::UserId;
 use matrix_sdk::notification_settings::{IsEncrypted, IsOneToOne, RoomNotificationMode};
-
+use matrix_sdk::ruma::api::client::room::create_room::v3::{
+    Request as CreateRoomRequest, RoomPreset,
+};
+use matrix_sdk::ruma::events::{
+    room::{encryption::RoomEncryptionEventContent, join_rules::JoinRule},
+    InitialStateEvent,
+};
+use matrix_sdk::ruma::UserId;
 
 // Build an HTML fallback containing Matrix-compatible links for selected mentions.
 // The plain-text body remains unchanged for clients that do not render HTML.
 fn escape_matrix_html(value: &str) -> String {
-    value.replace('&', "&amp;")
+    value
+        .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")
         .replace('"', "&quot;")
@@ -55,10 +60,7 @@ fn utf16_range_to_byte_range(message: &str, start: usize, length: usize) -> Opti
     Some((byte_start?, byte_end?))
 }
 
-fn render_formatted_inline(
-    message: &str,
-    mention_links: &[(usize, usize, String)],
-) -> String {
+fn render_formatted_inline(message: &str, mention_links: &[(usize, usize, String)]) -> String {
     let mut output = String::new();
     let mut cursor = 0usize;
     let mut links = mention_links.to_vec();
@@ -66,7 +68,9 @@ fn render_formatted_inline(
 
     while cursor < message.len() {
         if let Some((start, end, user_id)) = links.iter().find(|(start, end, _)| {
-            *start == cursor && *end > *start && *end <= message.len()
+            *start == cursor
+                && *end > *start
+                && *end <= message.len()
                 && message.is_char_boundary(*end)
         }) {
             let label = &message[*start..*end];
@@ -96,7 +100,8 @@ fn render_formatted_inline(
                 if let Some(relative_end) = message[inner_start..].find(marker) {
                     let inner_end = inner_start + relative_end;
                     if inner_end > inner_start && message.is_char_boundary(inner_end) {
-                        let inner_links: Vec<(usize, usize, String)> = links.iter()
+                        let inner_links: Vec<(usize, usize, String)> = links
+                            .iter()
                             .filter_map(|(link_start, link_end, user_id)| {
                                 if *link_start >= inner_start && *link_end <= inner_end {
                                     Some((
@@ -126,7 +131,10 @@ fn render_formatted_inline(
             continue;
         }
 
-        let ch = message[cursor..].chars().next().expect("cursor is within message");
+        let ch = message[cursor..]
+            .chars()
+            .next()
+            .expect("cursor is within message");
         if ch == '\n' {
             output.push_str("<br />");
         } else {
@@ -142,9 +150,9 @@ fn formatted_mention_body(message: &str, mention_links: &[(usize, usize, String)
 }
 
 fn contains_supported_formatting(message: &str) -> bool {
-    ["**", "~~", "`", "*", "_"].iter().any(|marker| {
-        message.match_indices(marker).count() >= 2
-    })
+    ["**", "~~", "`", "*", "_"]
+        .iter()
+        .any(|marker| message.match_indices(marker).count() >= 2)
 }
 
 fn plain_text_from_formatting(message: &str) -> String {
@@ -172,7 +180,10 @@ fn plain_text_from_formatting(message: &str) -> String {
         if matched {
             continue;
         }
-        let ch = message[cursor..].chars().next().expect("cursor is within message");
+        let ch = message[cursor..]
+            .chars()
+            .next()
+            .expect("cursor is within message");
         output.push(ch);
         cursor += ch.len_utf8();
     }
@@ -190,10 +201,8 @@ mod mention_format_tests {
     fn exact_ranges_link_only_the_selected_occurrence() {
         let message = "literal @Alice then @Alice";
         let (start, end) = utf16_range_to_byte_range(message, 20, 6).unwrap();
-        let html = formatted_mention_body(
-            message,
-            &[(start, end, "@alice:example.org".to_owned())],
-        );
+        let html =
+            formatted_mention_body(message, &[(start, end, "@alice:example.org".to_owned())]);
         assert!(html.starts_with("literal @Alice then "));
         assert!(html.contains("<a href=\"https://matrix.to/#/@alice:example.org\">@Alice</a>"));
     }
@@ -213,10 +222,7 @@ mod mention_format_tests {
 
     #[test]
     fn renders_supported_inline_formatting_as_matrix_html() {
-        let html = formatted_mention_body(
-            "**bold** and *italic* and ~~removed~~ and `code`",
-            &[],
-        );
+        let html = formatted_mention_body("**bold** and *italic* and ~~removed~~ and `code`", &[]);
         assert_eq!(
             html,
             "<strong>bold</strong> and <em>italic</em> and <del>removed</del> and <code>code</code>"
@@ -235,10 +241,8 @@ mod mention_format_tests {
     fn formatting_does_not_disable_mention_links() {
         let message = "**hello @Alice**";
         let (start, end) = utf16_range_to_byte_range(message, 8, 6).unwrap();
-        let html = formatted_mention_body(
-            message,
-            &[(start, end, "@alice:example.org".to_owned())],
-        );
+        let html =
+            formatted_mention_body(message, &[(start, end, "@alice:example.org".to_owned())]);
         assert!(html.starts_with("<strong>hello "));
         assert!(html.contains("<a href=\"https://matrix.to/#/@alice:example.org\">@Alice</a>"));
         assert!(html.ends_with("</strong>"));
@@ -246,27 +250,21 @@ mod mention_format_tests {
 
     #[test]
     fn escapes_untrusted_message_text() {
-        let html = formatted_mention_body(
-            "<script>alert(1)</script>",
-            &[],
-        );
+        let html = formatted_mention_body("<script>alert(1)</script>", &[]);
         assert_eq!(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
     }
 }
 
-
 fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
-    if bins == 0 || data.len() < 44 || &data[0..4] != b"RIFF" ||
-        &data[8..12] != b"WAVE" {
+    if bins == 0 || data.len() < 44 || &data[0..4] != b"RIFF" || &data[8..12] != b"WAVE" {
         return None;
     }
 
     let mut offset = 12usize;
     let mut pcm_16bit_mono = false;
     while offset.checked_add(8)? <= data.len() {
-        let chunk_size = u32::from_le_bytes(
-            data.get(offset + 4..offset + 8)?.try_into().ok()?
-        ) as usize;
+        let chunk_size =
+            u32::from_le_bytes(data.get(offset + 4..offset + 8)?.try_into().ok()?) as usize;
         let chunk_start = offset.checked_add(8)?;
         let chunk_end = chunk_start.checked_add(chunk_size)?;
         if chunk_end > data.len() {
@@ -278,8 +276,10 @@ fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
                 return None;
             }
             let format = u16::from_le_bytes(data[chunk_start..chunk_start + 2].try_into().ok()?);
-            let channels = u16::from_le_bytes(data[chunk_start + 2..chunk_start + 4].try_into().ok()?);
-            let bits_per_sample = u16::from_le_bytes(data[chunk_start + 14..chunk_start + 16].try_into().ok()?);
+            let channels =
+                u16::from_le_bytes(data[chunk_start + 2..chunk_start + 4].try_into().ok()?);
+            let bits_per_sample =
+                u16::from_le_bytes(data[chunk_start + 14..chunk_start + 16].try_into().ok()?);
             pcm_16bit_mono = format == 1 && channels == 1 && bits_per_sample == 16;
         } else if &data[offset..offset + 4] == b"data" {
             if !pcm_16bit_mono || chunk_end <= chunk_start {
@@ -302,8 +302,7 @@ fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
                 let peak = data[byte_start..byte_end]
                     .chunks_exact(2)
                     .map(|sample| {
-                        i16::from_le_bytes([sample[0], sample[1]]).unsigned_abs() as f32
-                            / 32768.0
+                        i16::from_le_bytes([sample[0], sample[1]]).unsigned_abs() as f32 / 32768.0
                     })
                     .fold(0.0f32, f32::max);
                 waveform.push(peak.clamp(0.0, 1.0));
@@ -311,13 +310,13 @@ fn wav_voice_waveform(data: &[u8], bins: usize) -> Option<Vec<f32>> {
             return Some(waveform);
         }
 
-        offset = chunk_start.checked_add(chunk_size)?
+        offset = chunk_start
+            .checked_add(chunk_size)?
             .checked_add(chunk_size & 1)?;
     }
 
     None
 }
-
 
 #[cfg(test)]
 mod voice_waveform_tests {
@@ -359,15 +358,11 @@ mod voice_waveform_tests {
     }
 }
 
-
 impl MatrixClientManager {
-    pub fn create_direct_chat(
-        &self,
-        user_id: &str,
-        encrypted: bool,
-    ) -> Result<String, String> {
-        let parsed_user_id = UserId::parse(user_id.trim())
-            .map_err(|error| format!("Invalid Matrix username. Use a full ID such as @alice:example.org: {error}"))?;
+    pub fn create_direct_chat(&self, user_id: &str, encrypted: bool) -> Result<String, String> {
+        let parsed_user_id = UserId::parse(user_id.trim()).map_err(|error| {
+            format!("Invalid Matrix username. Use a full ID such as @alice:example.org: {error}")
+        })?;
 
         let client = self
             .client
@@ -463,12 +458,16 @@ impl MatrixClientManager {
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
         let parsed_user_id = UserId::parse(user_id.trim())
             .map_err(|error| format!("Invalid Matrix user ID. Use @user:server.org: {error}"))?;
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
-        let room = client.get_room(&parsed_room_id)
+        let room = client
+            .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         self.runtime.block_on(async {
-            room.invite_user_by_id(&parsed_user_id).await
+            room.invite_user_by_id(&parsed_user_id)
+                .await
                 .map_err(|error| format!("Could not invite {user_id}: {error}"))
         })
     }
@@ -477,9 +476,12 @@ impl MatrixClientManager {
     pub fn set_room_notifications_muted(&self, room_id: &str, muted: bool) -> Result<(), String> {
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id.trim())
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
-        let room = client.get_room(&parsed_room_id)
+        let room = client
+            .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         let settings = self.runtime.block_on(client.notification_settings());
 
@@ -490,11 +492,14 @@ impl MatrixClientManager {
                     .await
                     .map_err(|error| format!("Could not mute room notifications: {error}"))
             } else {
-                let is_encrypted = room.latest_encryption_state().await
+                let is_encrypted = room
+                    .latest_encryption_state()
+                    .await
                     .map_err(|error| format!("Could not determine room encryption: {error}"))?
                     .is_encrypted();
-                let is_one_to_one = room.compute_is_dm().await
-                    .map_err(|error| format!("Could not determine whether room is a direct chat: {error}"))?;
+                let is_one_to_one = room.compute_is_dm().await.map_err(|error| {
+                    format!("Could not determine whether room is a direct chat: {error}")
+                })?;
                 settings
                     .unmute_room(
                         &parsed_room_id,
@@ -512,20 +517,29 @@ impl MatrixClientManager {
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
 
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
-        let room = client.get_room(&parsed_room_id)
+        let room = client
+            .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
         self.runtime.block_on(async {
-            room.leave().await
+            room.leave()
+                .await
                 .map_err(|error| format!("Could not leave Matrix room: {error}"))
         })?;
 
         Ok(())
     }
 
-    pub fn send_room_message(&self, room_id: &str, message: &str, mention_user_ids: &[String]) -> Result<String, String> {
+    pub fn send_room_message(
+        &self,
+        room_id: &str,
+        message: &str,
+        mention_user_ids: &[String],
+    ) -> Result<String, String> {
         if message.trim().is_empty() {
             return Err("Message must not be empty".into());
         }
@@ -550,14 +564,16 @@ impl MatrixClientManager {
                 .into_iter()
                 .map(|member| {
                     let user_id = member.user_id().to_string();
-                    let display_name = member.display_name()
+                    let display_name = member
+                        .display_name()
                         .filter(|name| !name.trim().is_empty())
                         .unwrap_or(&user_id)
                         .to_owned();
                     (user_id, display_name)
                 })
                 .collect();
-            let parsed_mentions: Vec<_> = mention_user_ids.iter()
+            let parsed_mentions: Vec<_> = mention_user_ids
+                .iter()
                 .filter_map(|token| {
                     let (start, length, user_id) = parse_mention_token(token)?;
                     let parsed = UserId::parse(user_id).ok()?;
@@ -575,15 +591,16 @@ impl MatrixClientManager {
                     mentioned_users.push(user_id.clone());
                 }
             }
-            let mention_links: Vec<(usize, usize, String)> = parsed_mentions.iter()
+            let mention_links: Vec<(usize, usize, String)> = parsed_mentions
+                .iter()
                 .filter_map(|(start, length, user_id)| {
                     let (byte_start, byte_end) =
                         utf16_range_to_byte_range(message, *start, *length)?;
                     Some((byte_start, byte_end, user_id.to_string()))
                 })
                 .collect();
-            let mut content = if mention_links.is_empty()
-                && !contains_supported_formatting(message) {
+            let mut content = if mention_links.is_empty() && !contains_supported_formatting(message)
+            {
                 RoomMessageEventContent::text_plain(message.to_owned())
             } else {
                 RoomMessageEventContent::text_html(
@@ -604,13 +621,148 @@ impl MatrixClientManager {
         })
     }
 
+    /// Create a native MSC3381 poll in a Matrix room.
+    pub fn create_room_poll(
+        &self,
+        room_id: &str,
+        question: &str,
+        answer_texts: &[String],
+        max_selections: u32,
+        disclosed: bool,
+    ) -> Result<String, String> {
+        let question = question.trim();
+        if question.is_empty() {
+            return Err("Poll question must not be empty".into());
+        }
+        if answer_texts.len() < 2 || answer_texts.len() > 20 {
+            return Err("A poll must have between 2 and 20 answers".into());
+        }
+        if max_selections == 0 || max_selections as usize > answer_texts.len() {
+            return Err("Poll selection limit is invalid".into());
+        }
+        if question.chars().count() > 255 {
+            return Err("Poll question must be 255 characters or fewer".into());
+        }
 
-    pub fn subscribe_room_typing(&mut self, room_id: &str) -> Result<(), String> {
-        if self.typing_tasks.contains_key(room_id) { return Ok(()); }
+        let mut normalized_answers = Vec::with_capacity(answer_texts.len());
+        let mut unique_answers = HashSet::new();
+        for answer in answer_texts {
+            let answer = answer.trim();
+            if answer.is_empty() {
+                return Err("Poll answers must not be empty".into());
+            }
+            if answer.chars().count() > 255 {
+                return Err("Poll answers must be 255 characters or fewer".into());
+            }
+            if !unique_answers.insert(answer.to_lowercase()) {
+                return Err("Poll answers must be unique".into());
+            }
+            normalized_answers.push(answer.to_owned());
+        }
+
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
-        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
         let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let answers = normalized_answers.into_iter().enumerate()
+                .map(|(index, text)| UnstablePollAnswer::new(format!("answer_{index}"), text))
+                .collect::<Vec<_>>();
+            let answers = UnstablePollAnswers::try_from(answers)
+                .map_err(|error| format!("Invalid poll answers: {error}"))?;
+            let mut poll = UnstablePollStartContentBlock::new(question, answers);
+            poll.max_selections = max_selections.into();
+            poll.kind = if disclosed { PollKind::Disclosed } else { PollKind::Undisclosed };
+
+            let fallback = format!(
+                "{}\n{}",
+                question,
+                answer_texts.iter().enumerate()
+                    .map(|(index, answer)| format!("{}. {}", index + 1, answer.trim()))
+                    .collect::<Vec<_>>().join("\n")
+            );
+            let content = NewUnstablePollStartEventContent::plain_text(fallback, poll);
+            let event_content =
+                AnyMessageLikeEventContent::UnstablePollStart(content.into());
+            let response = room.send(event_content)
+                .await
+                .map_err(|error| format!("Could not create Matrix poll: {error}"))?;
+            Ok(response.response.event_id.to_string())
+        })
+    }
+
+    /// Submit a native Matrix poll response.
+    pub fn vote_room_poll(
+        &self,
+        room_id: &str,
+        poll_event_id: &str,
+        answer_ids: &[String],
+    ) -> Result<String, String> {
+        if answer_ids.is_empty() {
+            return Err("Select at least one poll answer".into());
+        }
+        if answer_ids.len() > 20 {
+            return Err("Too many poll answers selected".into());
+        }
+        let mut unique = HashSet::new();
+        if answer_ids.iter().any(|answer| answer.trim().is_empty() || !unique.insert(answer)) {
+            return Err("Poll answer selection is invalid".into());
+        }
+
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(poll_event_id)
+            .map_err(|error| format!("Invalid poll event ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let content = UnstablePollResponseEventContent::new(answer_ids.to_vec(), parsed_event_id);
+            let event_content = AnyMessageLikeEventContent::UnstablePollResponse(content);
+            let response = room.send(event_content).await
+                .map_err(|error| format!("Could not vote in Matrix poll: {error}"))?;
+            Ok(response.response.event_id.to_string())
+        })
+    }
+
+    /// End a native Matrix poll.
+    pub fn end_room_poll(
+        &self,
+        room_id: &str,
+        poll_event_id: &str,
+    ) -> Result<String, String> {
+        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let parsed_event_id = matrix_sdk::ruma::EventId::parse(poll_event_id)
+            .map_err(|error| format!("Invalid poll event ID: {error}"))?;
+        let room = client.get_room(&parsed_room_id)
+            .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
+
+        self.runtime.block_on(async {
+            let content = UnstablePollEndEventContent::new("Poll ended", parsed_event_id);
+            let event_content = AnyMessageLikeEventContent::UnstablePollEnd(content);
+            let response = room.send(event_content).await
+                .map_err(|error| format!("Could not end Matrix poll: {error}"))?;
+            Ok(response.response.event_id.to_string())
+        })
+    }
+
+    pub fn subscribe_room_typing(&mut self, room_id: &str) -> Result<(), String> {
+        if self.typing_tasks.contains_key(room_id) {
+            return Ok(());
+        }
+        let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
+            .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client
+            .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         let (guard, mut receiver) = room.subscribe_to_typing_notifications();
         let shared_users = Arc::clone(&self.typing_users);
@@ -620,41 +772,62 @@ impl MatrixClientManager {
             loop {
                 match receiver.recv().await {
                     Ok(users) => {
-                        let ids = users.into_iter().map(|user_id| user_id.to_string()).collect();
-                        if let Ok(mut all_users) = shared_users.lock() { all_users.insert(room_key.clone(), ids); }
+                        let ids = users
+                            .into_iter()
+                            .map(|user_id| user_id.to_string())
+                            .collect();
+                        if let Ok(mut all_users) = shared_users.lock() {
+                            all_users.insert(room_key.clone(), ids);
+                        }
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
             }
         });
-        if let Ok(mut all_users) = self.typing_users.lock() { all_users.insert(room_id.to_owned(), Vec::new()); }
+        if let Ok(mut all_users) = self.typing_users.lock() {
+            all_users.insert(room_id.to_owned(), Vec::new());
+        }
         self.typing_tasks.insert(room_id.to_owned(), task);
         Ok(())
     }
 
     pub fn unsubscribe_room_typing(&mut self, room_id: &str) {
-        if let Some(task) = self.typing_tasks.remove(room_id) { task.abort(); }
-        if let Ok(mut all_users) = self.typing_users.lock() { all_users.remove(room_id); }
+        if let Some(task) = self.typing_tasks.remove(room_id) {
+            task.abort();
+        }
+        if let Ok(mut all_users) = self.typing_users.lock() {
+            all_users.remove(room_id);
+        }
     }
 
     pub fn set_room_typing_notice(&self, room_id: &str, typing: bool) -> Result<(), String> {
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
-        let client = self.client.as_ref().ok_or_else(|| "No active Matrix session".to_string())?;
-        let room = client.get_room(&parsed_room_id)
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let room = client
+            .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
         self.runtime.block_on(async {
-            room.typing_notice(typing).await
+            room.typing_notice(typing)
+                .await
                 .map_err(|error| format!("Could not update Matrix typing notice: {error}"))
         })
     }
 
     pub fn poll_room_typing(&self, room_id: &str) -> Result<String, String> {
-        let users = self.typing_users.lock()
+        let users = self
+            .typing_users
+            .lock()
             .map_err(|_| "Could not access Matrix typing state".to_string())?
-            .get(room_id).cloned().unwrap_or_default();
-        serde_json::to_string(&users).map_err(|error| format!("Could not encode Matrix typing state: {error}"))
+            .get(room_id)
+            .cloned()
+            .unwrap_or_default();
+        serde_json::to_string(&users)
+            .map_err(|error| format!("Could not encode Matrix typing state: {error}"))
     }
 
     /// Send a plain-text reply to an existing room timeline event.
@@ -679,7 +852,9 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
         self.runtime.block_on(async {
-            let own_user_id = self.client.as_ref()
+            let own_user_id = self
+                .client
+                .as_ref()
                 .and_then(|client| client.user_id().map(ToString::to_string));
             let joined_members: std::collections::HashMap<String, String> = timeline
                 .room()
@@ -689,14 +864,16 @@ impl MatrixClientManager {
                 .into_iter()
                 .map(|member| {
                     let user_id = member.user_id().to_string();
-                    let display_name = member.display_name()
+                    let display_name = member
+                        .display_name()
                         .filter(|name| !name.trim().is_empty())
                         .unwrap_or(&user_id)
                         .to_owned();
                     (user_id, display_name)
                 })
                 .collect();
-            let parsed_mentions: Vec<_> = mention_user_ids.iter()
+            let parsed_mentions: Vec<_> = mention_user_ids
+                .iter()
                 .filter_map(|token| {
                     let (start, length, user_id) = parse_mention_token(token)?;
                     let parsed = UserId::parse(user_id).ok()?;
@@ -714,7 +891,8 @@ impl MatrixClientManager {
                     mentioned_users.push(user_id.clone());
                 }
             }
-            let mention_links: Vec<(usize, usize, String)> = parsed_mentions.iter()
+            let mention_links: Vec<(usize, usize, String)> = parsed_mentions
+                .iter()
                 .filter_map(|(start, length, user_id)| {
                     let (byte_start, byte_end) =
                         utf16_range_to_byte_range(message, *start, *length)?;
@@ -762,8 +940,7 @@ impl MatrixClientManager {
             .ok_or_else(|| format!("No active timeline for room: {room_id}"))?;
 
         let item_id = TimelineEventItemId::EventId(parsed_event_id);
-        let content =
-            RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
+        let content = RoomMessageEventContentWithoutRelation::text_plain(message.to_owned());
 
         self.runtime.block_on(async {
             timeline
@@ -775,11 +952,7 @@ impl MatrixClientManager {
 
     /// Redact an existing room timeline event.
 
-    pub fn redact_room_event(
-        &self,
-        room_id: &str,
-        event_id: &str,
-    ) -> Result<(), String> {
+    pub fn redact_room_event(&self, room_id: &str, event_id: &str) -> Result<(), String> {
         let parsed_event_id = matrix_sdk::ruma::EventId::parse(event_id)
             .map_err(|error| format!("Invalid Matrix event ID: {error}"))?;
 
@@ -831,8 +1004,8 @@ impl MatrixClientManager {
             .ok_or_else(|| "Could not determine attachment filename".to_string())?
             .to_owned();
 
-        let metadata = fs::metadata(path)
-            .map_err(|error| format!("Could not inspect attachment: {error}"))?;
+        let metadata =
+            fs::metadata(path).map_err(|error| format!("Could not inspect attachment: {error}"))?;
 
         if !metadata.is_file() {
             return Err("Attachment path is not a regular file".into());
@@ -850,8 +1023,7 @@ impl MatrixClientManager {
             .parse()
             .map_err(|error| format!("Invalid attachment MIME type: {error}"))?;
 
-        let data = fs::read(path)
-            .map_err(|error| format!("Could not read attachment: {error}"))?;
+        let data = fs::read(path).map_err(|error| format!("Could not read attachment: {error}"))?;
 
         if data.is_empty() {
             return Err("Attachment file is empty".into());
@@ -875,25 +1047,17 @@ impl MatrixClientManager {
             Some(TextMessageEventContent::plain(caption.to_owned()))
         };
 
-        let config = matrix_sdk::attachment::AttachmentConfig::new()
-            .caption(caption);
+        let config = matrix_sdk::attachment::AttachmentConfig::new().caption(caption);
 
-        let progress = SharedObservable::new(
-            TransmissionProgress::default()
-        );
+        let progress = SharedObservable::new(TransmissionProgress::default());
 
         let mut subscriber = progress.subscribe();
         let send_progress = progress.clone();
 
         let send_future = async move {
-            room.send_attachment(
-                file_name,
-                &content_type,
-                data,
-                config,
-            )
-            .with_send_progress_observable(send_progress)
-            .await
+            room.send_attachment(file_name, &content_type, data, config)
+                .with_send_progress_observable(send_progress)
+                .await
         };
 
         let result = self.runtime.block_on(async {
@@ -922,11 +1086,8 @@ impl MatrixClientManager {
 
         result
             .map(|response| response.event_id.to_string())
-            .map_err(|error| {
-                format!("Could not upload and send attachment: {error}")
-            })
+            .map_err(|error| format!("Could not upload and send attachment: {error}"))
     }
-
 
     /// Upload and send a recorded Matrix voice message.
     ///
@@ -958,45 +1119,40 @@ impl MatrixClientManager {
             return Err("Voice recording is empty, invalid, or exceeds the 64 MiB limit".into());
         }
 
-        let data = fs::read(path)
-            .map_err(|error| format!("Could not read voice recording: {error}"))?;
+        let data =
+            fs::read(path).map_err(|error| format!("Could not read voice recording: {error}"))?;
         let waveform = wav_voice_waveform(&data, 48)
             .ok_or_else(|| "Voice recording is not a supported PCM WAV file".to_string())?;
 
-        let client = self.client.as_ref()
+        let client = self
+            .client
+            .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
         let parsed_room_id = matrix_sdk::ruma::RoomId::parse(room_id)
             .map_err(|error| format!("Invalid Matrix room ID: {error}"))?;
-        let room = client.get_room(&parsed_room_id)
+        let room = client
+            .get_room(&parsed_room_id)
             .ok_or_else(|| format!("Matrix room not found: {room_id}"))?;
 
         let file_size = matrix_sdk::ruma::UInt::try_from(data.len() as u64)
             .map_err(|_| "Voice recording size is outside the Matrix metadata range".to_string())?;
-        let config = matrix_sdk::attachment::AttachmentConfig::new()
-            .info(matrix_sdk::attachment::AttachmentInfo::Voice(
-                matrix_sdk::attachment::BaseAudioInfo {
-                    duration: Some(Duration::from_millis(duration_ms)),
-                    size: Some(file_size),
-                    waveform: Some(waveform),
-                },
-            ));
+        let config = matrix_sdk::attachment::AttachmentConfig::new().info(
+            matrix_sdk::attachment::AttachmentInfo::Voice(matrix_sdk::attachment::BaseAudioInfo {
+                duration: Some(Duration::from_millis(duration_ms)),
+                size: Some(file_size),
+                waveform: Some(waveform),
+            }),
+        );
 
         let progress = SharedObservable::new(TransmissionProgress::default());
         let mut subscriber = progress.subscribe();
         let send_progress = progress.clone();
 
-        let content_type: mime::Mime = "audio/wav"
-            .parse()
-            .expect("static WAV MIME type is valid");
+        let content_type: mime::Mime = "audio/wav".parse().expect("static WAV MIME type is valid");
         let send_future = async move {
-            room.send_attachment(
-                "voice-message.wav".to_owned(),
-                &content_type,
-                data,
-                config,
-            )
-            .with_send_progress_observable(send_progress)
-            .await
+            room.send_attachment("voice-message.wav".to_owned(), &content_type, data, config)
+                .with_send_progress_observable(send_progress)
+                .await
         };
 
         let result = self.runtime.block_on(async {
@@ -1125,7 +1281,8 @@ impl MatrixClientManager {
             app_display_name: "Astro".to_owned(),
             kind: {
                 let mut http_data = HttpPusherData::new(
-                    "https://astro-push-gateway.devabu.workers.dev/_matrix/push/v1/notify".to_owned(),
+                    "https://astro-push-gateway.devabu.workers.dev/_matrix/push/v1/notify"
+                        .to_owned(),
                 );
 
                 http_data.data.insert(
@@ -1143,12 +1300,12 @@ impl MatrixClientManager {
         self.runtime.block_on(async {
             // Remove the previous Astro pusher ID used before the Ubuntu
             // PushClient app ID was aligned with the package hook ID.
-            let legacy_ids = PusherIds::new(
-                push_token.to_owned(),
-                "astro.madabu".to_owned(),
-            );
+            let legacy_ids = PusherIds::new(push_token.to_owned(), "astro.madabu".to_owned());
             if let Err(error) = client.pusher().delete(legacy_ids).await {
-                eprintln!("ASTRO PUSH: legacy pusher cleanup was not needed or failed: {}", error);
+                eprintln!(
+                    "ASTRO PUSH: legacy pusher cleanup was not needed or failed: {}",
+                    error
+                );
             }
 
             client
@@ -1166,8 +1323,11 @@ impl MatrixClientManager {
                     "push_token": push_token,
                     "privacy_level": privacy_level,
                     "show_caller_name": show_caller_name
-                }).to_string();
-                let relay_result = client.http_client()
+                })
+                .to_string();
+                let relay_result = client
+                    .http_client()
+                    .raw()
                     .post("https://astro-push-gateway.devabu.workers.dev/v1/call/register")
                     .bearer_auth(access_token)
                     .header("Content-Type", "application/json")
@@ -1180,7 +1340,10 @@ impl MatrixClientManager {
                         eprintln!("ASTRO PUSH: authenticated call relay device registered");
                     }
                     Ok(response) => {
-                        eprintln!("ASTRO PUSH: call relay registration unavailable (HTTP {})", response.status());
+                        eprintln!(
+                            "ASTRO PUSH: call relay registration unavailable (HTTP {})",
+                            response.status()
+                        );
                     }
                     Err(_) => {
                         eprintln!("ASTRO PUSH: call relay registration request failed");
@@ -1199,21 +1362,49 @@ impl MatrixClientManager {
             let notification_settings = client.notification_settings().await;
 
             for (rule_id, event_type, legacy_format, room_mention) in [
-                ("astro_rtc_ring_msc4075_v3", "org.matrix.msc4075.rtc.notification", false, false),
-                ("astro_rtc_ring_stable_v3", "m.rtc.notification", false, false),
+                (
+                    "astro_rtc_ring_msc4075_v3",
+                    "org.matrix.msc4075.rtc.notification",
+                    false,
+                    false,
+                ),
+                (
+                    "astro_rtc_ring_stable_v3",
+                    "m.rtc.notification",
+                    false,
+                    false,
+                ),
                 ("astro_rtc_ring_legacy_v3", "m.call.notify", true, false),
-                ("astro_rtc_ring_legacy_unstable_v3", "org.matrix.msc4075.call.notify", true, false),
-                ("astro_rtc_ring_msc4075_room_v3", "org.matrix.msc4075.rtc.notification", false, true),
-                ("astro_rtc_ring_stable_room_v3", "m.rtc.notification", false, true),
+                (
+                    "astro_rtc_ring_legacy_unstable_v3",
+                    "org.matrix.msc4075.call.notify",
+                    true,
+                    false,
+                ),
+                (
+                    "astro_rtc_ring_msc4075_room_v3",
+                    "org.matrix.msc4075.rtc.notification",
+                    false,
+                    true,
+                ),
+                (
+                    "astro_rtc_ring_stable_room_v3",
+                    "m.rtc.notification",
+                    false,
+                    true,
+                ),
                 ("astro_rtc_ring_legacy_room_v3", "m.call.notify", true, true),
-                ("astro_rtc_ring_legacy_unstable_room_v3", "org.matrix.msc4075.call.notify", true, true),
+                (
+                    "astro_rtc_ring_legacy_unstable_room_v3",
+                    "org.matrix.msc4075.call.notify",
+                    true,
+                    true,
+                ),
             ] {
-                let mut conditions = vec![
-                    PushCondition::EventMatch(EventMatchConditionData::new(
-                        "type".to_owned(),
-                        event_type.to_owned(),
-                    )),
-                ];
+                let mut conditions = vec![PushCondition::EventMatch(EventMatchConditionData::new(
+                    "type".to_owned(),
+                    event_type.to_owned(),
+                ))];
 
                 if room_mention {
                     conditions.push(PushCondition::EventPropertyIs(
@@ -1312,10 +1503,7 @@ impl MatrixClientManager {
             .as_ref()
             .ok_or_else(|| "No active Matrix session".to_string())?;
 
-        let pusher_ids = PusherIds::new(
-            push_token.to_owned(),
-            "astro.madabu_astro".to_owned(),
-        );
+        let pusher_ids = PusherIds::new(push_token.to_owned(), "astro.madabu_astro".to_owned());
 
         self.runtime.block_on(async {
             // Revoke the device-scoped call relay registration before removing
@@ -1324,8 +1512,11 @@ impl MatrixClientManager {
             if let Some(access_token) = client.access_token() {
                 let relay_body = serde_json::json!({
                     "homeserver": client.homeserver().to_string()
-                }).to_string();
-                let _ = client.http_client()
+                })
+                .to_string();
+                let _ = client
+                    .http_client()
+                    .raw()
                     .delete("https://astro-push-gateway.devabu.workers.dev/v1/call/register")
                     .bearer_auth(access_token)
                     .header("Content-Type", "application/json")
@@ -1341,10 +1532,7 @@ impl MatrixClientManager {
                 .await
                 .map_err(|error| format!("Could not unregister Matrix push pusher: {error}"))?;
 
-            let legacy_ids = PusherIds::new(
-                push_token.to_owned(),
-                "astro.madabu".to_owned(),
-            );
+            let legacy_ids = PusherIds::new(push_token.to_owned(), "astro.madabu".to_owned());
             if let Err(error) = client.pusher().delete(legacy_ids).await {
                 eprintln!("ASTRO PUSH: legacy pusher cleanup failed: {}", error);
             }

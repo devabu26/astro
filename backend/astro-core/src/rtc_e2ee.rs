@@ -4,7 +4,7 @@
 //! per-participant frame cryptor key provider.
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -33,10 +33,18 @@ const RTC_KEY_ACTIVATION_DELAY: Duration = Duration::from_secs(5);
 // Compatibility mode is app-wide and can be changed while a call is active.
 // The secure owner-cross-signing policy remains the default.
 static ALLOW_UNVERIFIED_RTC_DEVICES: AtomicBool = AtomicBool::new(false);
+static RTC_TRUST_POLICY_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) fn set_allow_unverified_devices(enabled: bool) {
-    ALLOW_UNVERIFIED_RTC_DEVICES.store(enabled, Ordering::Relaxed);
+    let previous = ALLOW_UNVERIFIED_RTC_DEVICES.swap(enabled, Ordering::AcqRel);
+    if previous != enabled {
+        RTC_TRUST_POLICY_GENERATION.fetch_add(1, Ordering::AcqRel);
+    }
     eprintln!("ASTRO RTC E2EE trust policy: allow_unverified_devices={}", enabled);
+}
+
+fn rtc_trust_policy_generation() -> u64 {
+    RTC_TRUST_POLICY_GENERATION.load(Ordering::Acquire)
 }
 const RTC_PENDING_KEY_LIMIT: usize = 128;
 
@@ -88,8 +96,9 @@ impl RtcE2eeSession {
             activate_at: Instant::now() + RTC_KEY_ACTIVATION_DELAY,
         }));
         let received_keys = Arc::new(Mutex::new(BTreeMap::new()));
-        let own_user_id = client.user_id()
-            .ok_or_else(|| "Matrix user ID is unavailable for MSC4195 LiveKit identity".to_string())?;
+        let own_user_id = client.user_id().ok_or_else(|| {
+            "Matrix user ID is unavailable for MSC4195 LiveKit identity".to_string()
+        })?;
         let local_livekit_identity =
             modern_livekit_identity(own_user_id.as_str(), &local_member_id)?;
         // The compatibility state membership and /sfu/get token still use
@@ -121,6 +130,7 @@ impl RtcE2eeSession {
             let mut legacy_poll = tokio::time::interval(Duration::from_secs(5));
             legacy_poll.tick().await;
             let mut pending = VecDeque::<PendingMediaKey>::new();
+            let mut trust_policy_generation = rtc_trust_policy_generation();
 
             let mut initial_key_distributed = publish_local_key(
                 &task_client,
@@ -205,12 +215,22 @@ impl RtcE2eeSession {
                         let current_members = members.iter()
                             .map(|member| member.member_id.clone())
                             .collect::<HashSet<_>>();
-                        if !legacy_key_distributed || current_members != previous_legacy_members {
-                            if legacy_key_distributed || current_members != previous_legacy_members {
+                        let membership_changed = current_members != previous_legacy_members;
+                        let current_trust_policy_generation = rtc_trust_policy_generation();
+                        let trust_policy_changed =
+                            current_trust_policy_generation != trust_policy_generation;
+                        if !initial_key_distributed || !legacy_key_distributed
+                            || membership_changed || trust_policy_changed
+                        {
+                            // A trust-policy change must rotate the sender key:
+                            // this both enables newly trusted recipients and
+                            // prevents previously allowed devices receiving future media.
+                            if (initial_key_distributed || legacy_key_distributed)
+                                && (membership_changed || trust_policy_changed)
+                            {
                                 rotate_local_key(&task_local_key);
                             }
-                            // Rotate once for the shared membership set and
-                            // distribute the same key to both protocol paths.
+                            // Distribute the same active key through both protocol paths.
                             initial_key_distributed = publish_local_key(
                                 &task_client,
                                 &task_room,
@@ -225,6 +245,7 @@ impl RtcE2eeSession {
                                 &members,
                             ).await;
                             previous_legacy_members = current_members;
+                            trust_policy_generation = current_trust_policy_generation;
                         }
 
                         let mut still_pending = VecDeque::new();
@@ -287,7 +308,7 @@ impl RtcE2eeSession {
                                             .as_deref() == Some(RTC_SLOT_ID)
                                     });
                                 let removed = update.removed.iter()
-                                    .any(|(key, _)| key.event_type.to_string() == RTC_MEMBER_EVENT);
+                                    .any(|removal| removal.key.event_type.to_string() == RTC_MEMBER_EVENT);
                                 added_or_updated || removed
                             }
                             Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => true,
@@ -347,7 +368,6 @@ impl RtcE2eeSession {
         })
     }
 
-
     /// Start the legacy MSC3401 room-state key exchange used when MSC4354
     /// sticky memberships are unavailable. Legacy member IDs are the
     /// Element Call convention: `sender_user_id:device_id`, unless the
@@ -386,9 +406,8 @@ impl RtcE2eeSession {
             ];
             // Matrix SDK returns a stream that is not Unpin; pin it so
             // StreamExt::next can be used inside tokio::select!.
-            let mut incoming = Box::pin(
-                task_client.subscribe_to_custom_to_device_messages(event_types),
-            );
+            let mut incoming =
+                Box::pin(task_client.subscribe_to_custom_to_device_messages(event_types));
             let mut poll = tokio::time::interval(Duration::from_secs(5));
             let mut rotation = tokio::time::interval(Duration::from_secs(15 * 60));
             poll.tick().await;
@@ -397,11 +416,13 @@ impl RtcE2eeSession {
             let mut pending = VecDeque::<PendingMediaKey>::new();
             let mut previous_members = HashSet::<String>::new();
             let mut initial_key_distributed = false;
+            let mut trust_policy_generation = rtc_trust_policy_generation();
 
             // Poll immediately after subscription so the local legacy state
             // membership and other participants are visible before key send.
             if let Some(members) = legacy_memberships(&task_room).await {
-                previous_members = members.iter()
+                previous_members = members
+                    .iter()
                     .map(|member| member.member_id.clone())
                     .collect();
                 initial_key_distributed = publish_local_key_legacy(
@@ -410,7 +431,8 @@ impl RtcE2eeSession {
                     &local_member_id,
                     &task_local_key,
                     &members,
-                ).await;
+                )
+                .await;
             }
 
             loop {
@@ -450,8 +472,12 @@ impl RtcE2eeSession {
                         let current_members = members.iter()
                             .map(|member| member.member_id.clone())
                             .collect::<HashSet<_>>();
-                        if !initial_key_distributed || current_members != previous_members {
-                            if initial_key_distributed {
+                        let membership_changed = current_members != previous_members;
+                        let current_trust_policy_generation = rtc_trust_policy_generation();
+                        let trust_policy_changed =
+                            current_trust_policy_generation != trust_policy_generation;
+                        if !initial_key_distributed || membership_changed || trust_policy_changed {
+                            if initial_key_distributed && (membership_changed || trust_policy_changed) {
                                 rotate_local_key(&task_local_key);
                             }
                             initial_key_distributed = publish_local_key_legacy(
@@ -462,6 +488,7 @@ impl RtcE2eeSession {
                                 &members,
                             ).await;
                             previous_members = current_members;
+                            trust_policy_generation = current_trust_policy_generation;
                         }
 
                         let mut still_pending = VecDeque::new();
@@ -515,15 +542,18 @@ impl RtcE2eeSession {
     #[allow(dead_code)]
     pub(crate) fn current_local_key(&self) -> Option<(u8, Vec<u8>)> {
         let key = self.local_key.lock().ok()?;
-        (Instant::now() >= key.activate_at)
-            .then(|| (key.index, key.bytes.clone()))
+        (Instant::now() >= key.activate_at).then(|| (key.index, key.bytes.clone()))
     }
 
     /// Look up a received sender key by MatrixRTC member ID and key index.
     #[allow(dead_code)]
     pub(crate) fn received_key(&self, member_id: &str, index: u8) -> Option<Vec<u8>> {
-        let key = self.received_keys.lock().ok()?
-            .get(&(member_id.to_owned(), index)).cloned()?;
+        let key = self
+            .received_keys
+            .lock()
+            .ok()?
+            .get(&(member_id.to_owned(), index))
+            .cloned()?;
         (Instant::now() >= key.activate_at).then_some(key.bytes)
     }
 
@@ -570,9 +600,11 @@ fn modern_livekit_identity(sender: &str, member_id: &str) -> Result<String, Stri
 }
 
 fn legacy_livekit_identity(client: &Client) -> Result<String, String> {
-    let user_id = client.user_id()
+    let user_id = client
+        .user_id()
         .ok_or_else(|| "Matrix user ID is unavailable for LiveKit E2EE identity".to_string())?;
-    let device_id = client.device_id()
+    let device_id = client
+        .device_id()
         .ok_or_else(|| "Matrix device ID is unavailable for LiveKit E2EE identity".to_string())?;
     // Astro currently obtains credentials through the legacy /sfu/get flow,
     // whose LiveKit identity is the legacy user-id:device-id form.
@@ -622,9 +654,7 @@ async fn device_is_cross_signed(
             let owner_cross_signed = device.is_cross_signed_by_owner();
             eprintln!(
                 "ASTRO RTC E2EE trust diagnostic: user={}, device={}, owner_cross_signed={}",
-                user_id,
-                device_id,
-                owner_cross_signed
+                user_id, device_id, owner_cross_signed
             );
             owner_cross_signed
         }
@@ -676,9 +706,15 @@ async fn publish_local_key(
             Ok(value) => value,
             Err(_) => continue,
         };
-        let Some(content) = value.get("content") else { continue };
-        let Some(member) = content.get("member") else { continue };
-        let Some(event_member_id) = member.get("id").and_then(Value::as_str) else { continue };
+        let Some(content) = value.get("content") else {
+            continue;
+        };
+        let Some(member) = content.get("member") else {
+            continue;
+        };
+        let Some(event_member_id) = member.get("id").and_then(Value::as_str) else {
+            continue;
+        };
 
         if content.get("slot_id").and_then(Value::as_str) != Some(RTC_SLOT_ID)
             || member.get("membership").and_then(Value::as_str) != Some("join")
@@ -720,7 +756,10 @@ async fn publish_local_key(
         let Ok(device) = DeviceIdOrAllDevices::try_from(device_id.as_str()) else {
             continue;
         };
-        recipients.entry(info.sender.clone()).or_default().push(device);
+        recipients
+            .entry(info.sender.clone())
+            .or_default()
+            .push(device);
     }
 
     if recipients.is_empty() {
@@ -752,11 +791,7 @@ async fn publish_local_key(
     };
 
     let delivery = client
-        .send_encrypted_to_device(
-            &ToDeviceEventType::from(RTC_KEY_EVENT),
-            recipients,
-            raw,
-        )
+        .send_encrypted_to_device(&ToDeviceEventType::from(RTC_KEY_EVENT), recipients, raw)
         .await;
     if delivery.is_ok() {
         restart_local_key_activation_delay(local_key);
@@ -764,11 +799,17 @@ async fn publish_local_key(
 
     match delivery {
         Ok(failures) if failures.is_empty() => {
-            eprintln!("ASTRO RTC E2EE: distributed media key index {} to active verified participants", key.index);
+            eprintln!(
+                "ASTRO RTC E2EE: distributed media key index {} to active verified participants",
+                key.index
+            );
             true
         }
         Ok(failures) => {
-            eprintln!("ASTRO RTC E2EE: media-key delivery had {} recipient failure group(s)", failures.len());
+            eprintln!(
+                "ASTRO RTC E2EE: media-key delivery had {} recipient failure group(s)",
+                failures.len()
+            );
             false
         }
         Err(error) => {
@@ -799,7 +840,10 @@ fn parse_incoming_key(message: matrix_sdk::ToDeviceMessage) -> Option<PendingMed
             return None;
         }
     };
-    let event_type = value.get("type").and_then(Value::as_str).unwrap_or("<missing>");
+    let event_type = value
+        .get("type")
+        .and_then(Value::as_str)
+        .unwrap_or("<missing>");
     let info = message.encryption_info.as_ref();
     eprintln!(
         "ASTRO RTC E2EE: observed subscribed to-device message; event_type={}, sender={}, device={}, encrypted={}",
@@ -857,8 +901,11 @@ fn parse_incoming_key(message: matrix_sdk::ToDeviceMessage) -> Option<PendingMed
             eprintln!("ASTRO RTC E2EE: rejected legacy key event; reason=missing_member_object");
             return None;
         };
-        let Some(claimed_device_id) = member.get("claimed_device_id").and_then(Value::as_str) else {
-            eprintln!("ASTRO RTC E2EE: rejected legacy key event; reason=missing_claimed_device_id");
+        let Some(claimed_device_id) = member.get("claimed_device_id").and_then(Value::as_str)
+        else {
+            eprintln!(
+                "ASTRO RTC E2EE: rejected legacy key event; reason=missing_claimed_device_id"
+            );
             return None;
         };
         if claimed_device_id != sender_device.as_str() {
@@ -868,7 +915,9 @@ fn parse_incoming_key(message: matrix_sdk::ToDeviceMessage) -> Option<PendingMed
             );
             return None;
         }
-        let member_id = content.get("member_id").and_then(Value::as_str)
+        let member_id = content
+            .get("member_id")
+            .and_then(Value::as_str)
             .or_else(|| member.get("id").and_then(Value::as_str))
             .map(str::to_owned)
             .unwrap_or_else(|| format!("{}:{claimed_device_id}", info.sender));
@@ -899,7 +948,11 @@ fn parse_incoming_key(message: matrix_sdk::ToDeviceMessage) -> Option<PendingMed
 
     let mut parsed_key = None;
     for (field, media_key) in key_candidates {
-        let Some(index) = media_key.get("index").and_then(Value::as_u64).and_then(|v| u8::try_from(v).ok()) else {
+        let Some(index) = media_key
+            .get("index")
+            .and_then(Value::as_u64)
+            .and_then(|v| u8::try_from(v).ok())
+        else {
             eprintln!(
                 "ASTRO RTC E2EE: media-key candidate rejected; event_type={}, field={}, reason=missing_or_invalid_key_index",
                 event_type, field
@@ -987,17 +1040,24 @@ async fn try_store_received_key(
             Ok(value) => value,
             Err(_) => continue,
         };
-        let Some(content) = value.get("content") else { continue };
-        let Some(member) = content.get("member") else { continue };
+        let Some(content) = value.get("content") else {
+            continue;
+        };
+        let Some(member) = content.get("member") else {
+            continue;
+        };
         if content.get("slot_id").and_then(Value::as_str) != Some(RTC_SLOT_ID)
-            || content.get("sticky_key").and_then(Value::as_str) != Some(candidate.member_id.as_str())
+            || content.get("sticky_key").and_then(Value::as_str)
+                != Some(candidate.member_id.as_str())
             || member.get("id").and_then(Value::as_str) != Some(candidate.member_id.as_str())
             || member.get("membership").and_then(Value::as_str) != Some("join")
         {
             continue;
         }
 
-        let Some(info) = event.encryption_info() else { continue };
+        let Some(info) = event.encryption_info() else {
+            continue;
+        };
         if info.sender != candidate.sender
             || info.sender_device.as_ref() != Some(&candidate.sender_device)
             || value.get("sender").and_then(Value::as_str) != Some(candidate.sender.as_str())
@@ -1007,21 +1067,22 @@ async fn try_store_received_key(
 
         if !device_is_cross_signed(client, &candidate.sender, &candidate.sender_device).await {
             eprintln!(
-                "ASTRO RTC E2EE: rejected incoming MSC4195 key; sender device is not owner-cross-signed; sender={}, device={}, member_id={}",
+                "ASTRO RTC E2EE: deferring incoming MSC4195 key until sender device is owner-cross-signed or call compatibility is enabled; sender={}, device={}, member_id={}",
                 candidate.sender, candidate.sender_device, candidate.member_id
             );
-            return true;
+            return false;
         }
 
-        let livekit_identity = match modern_livekit_identity(
-            candidate.sender.as_str(), &candidate.member_id
-        ) {
-            Ok(identity) => identity,
-            Err(error) => {
-                eprintln!("ASTRO RTC E2EE: could not derive MSC4195 participant identity: {error}");
-                return true;
-            }
-        };
+        let livekit_identity =
+            match modern_livekit_identity(candidate.sender.as_str(), &candidate.member_id) {
+                Ok(identity) => identity,
+                Err(error) => {
+                    eprintln!(
+                        "ASTRO RTC E2EE: could not derive MSC4195 participant identity: {error}"
+                    );
+                    return true;
+                }
+            };
         if let Ok(mut keys) = received_keys.lock() {
             keys.insert(
                 (candidate.member_id.clone(), candidate.index),
@@ -1042,7 +1103,6 @@ async fn try_store_received_key(
     false
 }
 
-
 #[derive(Clone)]
 struct LegacyRtcMember {
     member_id: String,
@@ -1052,7 +1112,9 @@ struct LegacyRtcMember {
 
 /// Whether the room currently contains an active legacy MSC3401 call member.
 pub(crate) async fn has_active_legacy_membership(room: &Room) -> bool {
-    legacy_memberships(room).await.is_some_and(|members| !members.is_empty())
+    legacy_memberships(room)
+        .await
+        .is_some_and(|members| !members.is_empty())
 }
 
 /// Whether the room currently contains an active MSC4354 sticky MatrixRTC member.
@@ -1064,8 +1126,12 @@ pub(crate) fn has_active_modern_membership(room: &Room) -> bool {
         let Ok(value) = serde_json::from_str::<Value>(event.raw().json().get()) else {
             return false;
         };
-        let Some(content) = value.get("content") else { return false };
-        let Some(member) = content.get("member") else { return false };
+        let Some(content) = value.get("content") else {
+            return false;
+        };
+        let Some(member) = content.get("member") else {
+            return false;
+        };
         let Some(member_id) = member.get("id").and_then(Value::as_str) else {
             return false;
         };
@@ -1076,11 +1142,12 @@ pub(crate) fn has_active_modern_membership(room: &Room) -> bool {
 }
 
 async fn legacy_memberships(room: &Room) -> Option<Vec<LegacyRtcMember>> {
-    let events = room.get_state_events(
-        matrix_sdk::ruma::events::StateEventType::from(
-            "org.matrix.msc3401.call.member"
-        )
-    ).await.ok()?;
+    let events = room
+        .get_state_events(matrix_sdk::ruma::events::StateEventType::from(
+            "org.matrix.msc3401.call.member",
+        ))
+        .await
+        .ok()?;
 
     let now_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1098,35 +1165,51 @@ async fn legacy_memberships(room: &Room) -> Option<Vec<LegacyRtcMember>> {
             Ok(value) => value,
             Err(_) => continue,
         };
-        let Some(sender) = value.get("sender").and_then(Value::as_str) else { continue };
-        let Ok(user_id) = matrix_sdk::ruma::UserId::parse(sender) else { continue };
+        let Some(sender) = value.get("sender").and_then(Value::as_str) else {
+            continue;
+        };
+        let Ok(user_id) = matrix_sdk::ruma::UserId::parse(sender) else {
+            continue;
+        };
         let content = match value.get("content") {
             Some(content) if content.is_object() => content,
             _ => continue,
         };
-        let entries: Vec<&Value> = content.get("memberships")
+        let entries: Vec<&Value> = content
+            .get("memberships")
             .and_then(Value::as_array)
             .map(|items| items.iter().collect())
             .unwrap_or_else(|| vec![content]);
 
         for entry in entries {
-            let application = entry.get("application").and_then(Value::as_str)
+            let application = entry
+                .get("application")
+                .and_then(Value::as_str)
                 .or_else(|| content.get("application").and_then(Value::as_str))
                 .unwrap_or("");
             let call_id = entry.get("call_id").and_then(Value::as_str).unwrap_or("");
             let scope = entry.get("scope").and_then(Value::as_str).unwrap_or("");
-            if application != "m.call" || !call_id.is_empty()
-                || (!scope.is_empty() && scope != "m.room") {
+            if application != "m.call"
+                || !call_id.is_empty()
+                || (!scope.is_empty() && scope != "m.room")
+            {
                 continue;
             }
 
-            let Some(device_id_str) = entry.get("device_id").and_then(Value::as_str)
-                .filter(|value| !value.is_empty()) else { continue };
+            let Some(device_id_str) = entry
+                .get("device_id")
+                .and_then(Value::as_str)
+                .filter(|value| !value.is_empty())
+            else {
+                continue;
+            };
             let device_id: OwnedDeviceId = device_id_str.into();
 
             let expiry = entry.get("expires_ts").and_then(Value::as_u64).or_else(|| {
                 let duration = entry.get("expires").and_then(Value::as_u64)?;
-                let base = entry.get("created_ts").and_then(Value::as_u64)
+                let base = entry
+                    .get("created_ts")
+                    .and_then(Value::as_u64)
                     .or_else(|| value.get("origin_server_ts").and_then(Value::as_u64))?;
                 base.checked_add(duration)
             });
@@ -1134,7 +1217,9 @@ async fn legacy_memberships(room: &Room) -> Option<Vec<LegacyRtcMember>> {
                 continue;
             }
 
-            let member_id = entry.get("membershipID").and_then(Value::as_str)
+            let member_id = entry
+                .get("membershipID")
+                .and_then(Value::as_str)
                 .filter(|value| !value.is_empty())
                 .map(str::to_owned)
                 .unwrap_or_else(|| format!("{sender}:{device_id_str}"));
@@ -1173,7 +1258,8 @@ async fn publish_local_key_legacy(
 
     for member in members {
         if own_user.as_deref() == Some(member.user_id.as_str())
-            && own_device.as_deref() == Some(member.device_id.as_str()) {
+            && own_device.as_deref() == Some(member.device_id.as_str())
+        {
             continue;
         }
         let pair = (member.user_id.to_string(), member.device_id.to_string());
@@ -1195,7 +1281,10 @@ async fn publish_local_key_legacy(
         let Ok(device) = DeviceIdOrAllDevices::try_from(member.device_id.as_str()) else {
             continue;
         };
-        recipients.entry(member.user_id.clone()).or_default().push(device);
+        recipients
+            .entry(member.user_id.clone())
+            .or_default()
+            .push(device);
     }
 
     if recipients.is_empty() {
@@ -1236,22 +1325,30 @@ async fn publish_local_key_legacy(
             return false;
         }
     };
-    let delivery = client.send_encrypted_to_device(
-        &ToDeviceEventType::from(LEGACY_RTC_KEY_EVENT),
-        recipients,
-        raw,
-    ).await;
+    let delivery = client
+        .send_encrypted_to_device(
+            &ToDeviceEventType::from(LEGACY_RTC_KEY_EVENT),
+            recipients,
+            raw,
+        )
+        .await;
     if delivery.is_ok() {
         restart_local_key_activation_delay(local_key);
     }
 
     match delivery {
         Ok(failures) if failures.is_empty() => {
-            eprintln!("ASTRO RTC E2EE legacy: distributed key index {} to verified legacy members", key.index);
+            eprintln!(
+                "ASTRO RTC E2EE legacy: distributed key index {} to verified legacy members",
+                key.index
+            );
             true
         }
         Ok(failures) => {
-            eprintln!("ASTRO RTC E2EE legacy: key delivery had {} recipient failure group(s)", failures.len());
+            eprintln!(
+                "ASTRO RTC E2EE legacy: key delivery had {} recipient failure group(s)",
+                failures.len()
+            );
             false
         }
         Err(error) => {
@@ -1284,12 +1381,17 @@ async fn try_store_received_key_legacy(
     // room-state membership, then map the key to that membership's LiveKit
     // identity. Do not require the transport-specific membership IDs to match.
     let matching_member = members.iter().find(|member| {
-        member.user_id == candidate.sender
-            && member.device_id == candidate.sender_device
+        member.user_id == candidate.sender && member.device_id == candidate.sender_device
     });
     let Some(matching_member) = matching_member else {
-        let observed_members = members.iter()
-            .map(|member| format!("{}|{}|{}", member.user_id, member.device_id, member.member_id))
+        let observed_members = members
+            .iter()
+            .map(|member| {
+                format!(
+                    "{}|{}|{}",
+                    member.user_id, member.device_id, member.member_id
+                )
+            })
             .collect::<Vec<_>>()
             .join(",");
         eprintln!(
@@ -1301,10 +1403,10 @@ async fn try_store_received_key_legacy(
 
     if !device_is_cross_signed(client, &candidate.sender, &candidate.sender_device).await {
         eprintln!(
-            "ASTRO RTC E2EE legacy: rejected incoming key; sender device is not owner-cross-signed; sender={}, device={}, member_id={}",
+            "ASTRO RTC E2EE legacy: deferring incoming key until sender device is owner-cross-signed or call compatibility is enabled; sender={}, device={}, member_id={}",
             candidate.sender, candidate.sender_device, candidate.member_id
         );
-        return true;
+        return false;
     }
 
     let livekit_identity = format!("{}:{}", matching_member.user_id, matching_member.device_id);
@@ -1327,8 +1429,7 @@ async fn try_store_received_key_legacy(
 }
 
 fn encode_base64_no_pad(bytes: &[u8]) -> String {
-    const TABLE: &[u8; 64] =
-        b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut output = String::with_capacity((bytes.len() * 4 + 2) / 3);
 
     for chunk in bytes.chunks(3) {
@@ -1367,7 +1468,10 @@ fn decode_matrix_base64(input: &str) -> Option<Vec<u8>> {
     }
 
     let bytes = input.as_bytes();
-    let data_len = bytes.iter().position(|byte| *byte == b'=').unwrap_or(bytes.len());
+    let data_len = bytes
+        .iter()
+        .position(|byte| *byte == b'=')
+        .unwrap_or(bytes.len());
     let padding_len = bytes.len() - data_len;
     if padding_len > 2 || bytes[data_len..].iter().any(|byte| *byte != b'=') {
         return None;
@@ -1391,8 +1495,12 @@ fn decode_matrix_base64(input: &str) -> Option<Vec<u8>> {
 
     // Matrix permits both standard and URL-safe Base64, but reject strings
     // which mix the two alphabets.
-    let has_standard_special = bytes[..data_len].iter().any(|byte| matches!(*byte, b'+' | b'/'));
-    let has_url_safe_special = bytes[..data_len].iter().any(|byte| matches!(*byte, b'-' | b'_'));
+    let has_standard_special = bytes[..data_len]
+        .iter()
+        .any(|byte| matches!(*byte, b'+' | b'/'));
+    let has_url_safe_special = bytes[..data_len]
+        .iter()
+        .any(|byte| matches!(*byte, b'-' | b'_'));
     if has_standard_special && has_url_safe_special {
         return None;
     }
@@ -1419,10 +1527,12 @@ fn decode_matrix_base64(input: &str) -> Option<Vec<u8>> {
     Some(output)
 }
 
-
 #[cfg(test)]
 mod tests {
-    use super::{decode_matrix_base64, encode_base64_no_pad, modern_livekit_identity, valid_incoming_media_key_length, LEGACY_RTC_KEY_EVENT, RTC_KEY_EVENT};
+    use super::{
+        decode_matrix_base64, encode_base64_no_pad, modern_livekit_identity,
+        valid_incoming_media_key_length, LEGACY_RTC_KEY_EVENT, RTC_KEY_EVENT,
+    };
 
     #[test]
     fn legacy_matrixrtc_accepts_old_and_current_key_lengths() {
@@ -1441,7 +1551,10 @@ mod tests {
     fn matrix_base64_accepts_unpadded_standard_encoding() {
         let key = [0xfb; 32];
         let encoded = encode_base64_no_pad(&key);
-        assert_eq!(decode_matrix_base64(&encoded).as_deref(), Some(key.as_slice()));
+        assert_eq!(
+            decode_matrix_base64(&encoded).as_deref(),
+            Some(key.as_slice())
+        );
     }
 
     #[test]
@@ -1451,7 +1564,10 @@ mod tests {
         while encoded.len() % 4 != 0 {
             encoded.push('=');
         }
-        assert_eq!(decode_matrix_base64(&encoded).as_deref(), Some(key.as_slice()));
+        assert_eq!(
+            decode_matrix_base64(&encoded).as_deref(),
+            Some(key.as_slice())
+        );
     }
 
     #[test]
@@ -1460,7 +1576,10 @@ mod tests {
         let encoded = encode_base64_no_pad(&key)
             .replace('+', "-")
             .replace('/', "_");
-        assert_eq!(decode_matrix_base64(&encoded).as_deref(), Some(key.as_slice()));
+        assert_eq!(
+            decode_matrix_base64(&encoded).as_deref(),
+            Some(key.as_slice())
+        );
     }
 
     #[test]

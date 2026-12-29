@@ -1,6 +1,5 @@
 use super::*;
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_thumbnail(
     handle: *mut MatrixClientManager,
@@ -80,14 +79,14 @@ pub unsafe extern "C" fn astro_matrix_thumbnail(
         }
 
         Err(_) => {
-            set_media_error(error_out,
+            set_media_error(
+                error_out,
                 "Unexpected Rust panic while downloading thumbnail",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_media_thumbnail(
@@ -164,14 +163,14 @@ pub unsafe extern "C" fn astro_matrix_media_thumbnail(
         }
 
         Err(_) => {
-            set_media_error(error_out,
+            set_media_error(
+                error_out,
                 "Unexpected Rust panic while downloading media thumbnail",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_image(
@@ -247,7 +246,6 @@ pub unsafe extern "C" fn astro_matrix_image(
     }
 }
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_video(
     handle: *mut MatrixClientManager,
@@ -321,7 +319,6 @@ pub unsafe extern "C" fn astro_matrix_video(
         }
     }
 }
-
 
 /// Transfer a Rust byte vector to the C ABI as an owned pointer/length pair.
 ///

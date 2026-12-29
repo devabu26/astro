@@ -4,12 +4,10 @@ use super::*;
 /// visible to a user's other sessions, so never include hostnames, usernames,
 /// serial numbers, or other per-installation identifiers.
 fn matrix_device_display_name() -> String {
-    let device_tree_model = std::fs::read_to_string(
-        "/sys/firmware/devicetree/base/model",
-    )
-    .ok()
-    .map(|value| value.trim_matches(char::from(0)).trim().to_owned())
-    .filter(|value| !value.is_empty());
+    let device_tree_model = std::fs::read_to_string("/sys/firmware/devicetree/base/model")
+        .ok()
+        .map(|value| value.trim_matches(char::from(0)).trim().to_owned())
+        .filter(|value| !value.is_empty());
 
     let os_name = std::fs::read_to_string("/etc/os-release")
         .ok()
@@ -91,11 +89,9 @@ impl MatrixClientManager {
         eprintln!("ASTRO DEBUG: Matrix client build completed");
 
         let utd_hook = runtime.block_on(async {
-            let mut hook = UtdHookManager::new(
-                Arc::new(AstroUnableToDecryptLogger),
-                client.clone(),
-            )
-            .with_max_delay(Duration::from_secs(15));
+            let mut hook =
+                UtdHookManager::new(Arc::new(AstroUnableToDecryptLogger), client.clone())
+                    .with_max_delay(Duration::from_secs(15));
 
             if let Err(error) = hook.reload_from_store().await {
                 eprintln!("ASTRO E2EE UTD: could not restore diagnostic history: {error}");
@@ -437,8 +433,12 @@ impl MatrixClientManager {
 
     pub fn logout(&mut self) -> Result<(), String> {
         eprintln!("ASTRO DEBUG: Starting Matrix logout");
-        for (_, task) in self.typing_tasks.drain() { task.abort(); }
-        if let Ok(mut users) = self.typing_users.lock() { users.clear(); }
+        for (_, task) in self.typing_tasks.drain() {
+            task.abort();
+        }
+        if let Ok(mut users) = self.typing_users.lock() {
+            users.clear();
+        }
 
         // Stop MatrixRTC sticky-event syncing before logging out.
         if let Some(task) = self.rtc_sticky_task.take() {
@@ -455,7 +455,9 @@ impl MatrixClientManager {
             self.rtc_livekit_audio_sessions.keys().cloned().collect();
         for room_id in active_rtc_rooms {
             if let Err(error) = self.stop_rtc_audio(&room_id) {
-                eprintln!("ASTRO DEBUG: Could not close LiveKit room {room_id} during logout: {error}");
+                eprintln!(
+                    "ASTRO DEBUG: Could not close LiveKit room {room_id} during logout: {error}"
+                );
             }
         }
 

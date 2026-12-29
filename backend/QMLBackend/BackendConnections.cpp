@@ -570,6 +570,29 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestFetchMatrixUserProfile,
+        m_storageWorker,
+        &StorageWorker::fetchMatrixUserProfile,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestSetMatrixAccountPronouns,
+        m_storageWorker,
+        &StorageWorker::setMatrixAccountPronouns,
+        Qt::QueuedConnection
+    );
+    connect(
+        this,
+        &Backend::requestSetMatrixAccountDescription,
+        m_storageWorker,
+        &StorageWorker::setMatrixAccountDescription,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
         &Backend::requestSetMatrixAccountDisplayName,
         m_storageWorker,
         &StorageWorker::setMatrixAccountDisplayName,
@@ -773,6 +796,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestFetchSharedRoomMemberships,
+       m_storageWorker,
+       &StorageWorker::fetchSharedRoomMemberships,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestFetchRoomTimeline,
        m_storageWorker,
        &StorageWorker::fetchRoomTimeline,
@@ -892,6 +923,34 @@ Backend::Backend(QObject *parent)
         m_storageWorker,
         &StorageWorker::sendRoomMessage,
         Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestCreateRoomPoll,
+        m_storageWorker,
+        &StorageWorker::createRoomPoll,
+        Qt::QueuedConnection
+    );
+    connect(
+        this,
+        &Backend::requestVoteRoomPoll,
+        m_storageWorker,
+        &StorageWorker::voteRoomPoll,
+        Qt::QueuedConnection
+    );
+    connect(
+        this,
+        &Backend::requestEndRoomPoll,
+        m_storageWorker,
+        &StorageWorker::endRoomPoll,
+        Qt::QueuedConnection
+    );
+    connect(
+        m_storageWorker,
+        &StorageWorker::matrixPollActionFinished,
+        this,
+        &Backend::matrixPollActionFinished
     );
 
     connect(
@@ -1195,6 +1254,13 @@ Backend::Backend(QObject *parent)
        &StorageWorker::matrixRoomMembersUpdated,
        this,
        &Backend::matrixRoomMembersRetrieved
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::sharedRoomMembershipsUpdated,
+       this,
+       &Backend::matrixSharedRoomsRetrieved
    );
 
    // Forward room timeline results to QML.
@@ -1627,6 +1693,16 @@ Backend::Backend(QObject *parent)
        this,
        [this](const QString &json, const QString &error) {
            emit matrixAccountProfileRetrieved(json, error);
+       },
+       Qt::QueuedConnection
+   );
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixUserProfileUpdated,
+       this,
+       [this](const QString &userId, const QString &json, const QString &error) {
+           emit matrixUserProfileRetrieved(userId, json, error);
        },
        Qt::QueuedConnection
    );

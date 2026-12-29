@@ -1,6 +1,5 @@
 use super::*;
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_accept_verification_request(
     handle: *mut MatrixClientManager,
@@ -31,14 +30,14 @@ pub unsafe extern "C" fn astro_matrix_accept_verification_request(
             -1
         }
         Err(_) => {
-            set_verification_error(error_out,
+            set_verification_error(
+                error_out,
                 "Unexpected Rust panic while accepting verification",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_cancel_verification_request(
@@ -70,14 +69,14 @@ pub unsafe extern "C" fn astro_matrix_cancel_verification_request(
             -1
         }
         Err(_) => {
-            set_verification_error(error_out,
+            set_verification_error(
+                error_out,
                 "Unexpected Rust panic while cancelling verification",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_confirm_verification(
@@ -109,14 +108,14 @@ pub unsafe extern "C" fn astro_matrix_confirm_verification(
             -1
         }
         Err(_) => {
-            set_verification_error(error_out,
+            set_verification_error(
+                error_out,
                 "Unexpected Rust panic while confirming verification",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_request_device_verification(
@@ -146,14 +145,14 @@ pub unsafe extern "C" fn astro_matrix_request_device_verification(
             -1
         }
         Err(_) => {
-            set_verification_error(error_out,
+            set_verification_error(
+                error_out,
                 "Unexpected Rust panic while starting device verification",
             );
             -1
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_matrix_mismatch_verification(
@@ -185,7 +184,8 @@ pub unsafe extern "C" fn astro_matrix_mismatch_verification(
             -1
         }
         Err(_) => {
-            set_verification_error(error_out,
+            set_verification_error(
+                error_out,
                 "Unexpected Rust panic while rejecting verification",
             );
             -1

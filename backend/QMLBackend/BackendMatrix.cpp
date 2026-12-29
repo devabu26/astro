@@ -102,6 +102,42 @@ void Backend::refreshMatrixAccountProfile()
 }
 
 
+void Backend::requestMatrixUserProfile(const QString &userId)
+{
+    const QString id = userId.trimmed();
+    if (id.isEmpty() || !m_storageReady)
+        return;
+    emit requestFetchMatrixUserProfile(id);
+}
+
+void Backend::setMatrixAccountDescription(const QString &description)
+{
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("description"), tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (description.trimmed().size() > 2000) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("description"), tr("Description must be 2000 characters or fewer"));
+        return;
+    }
+    emit requestSetMatrixAccountDescription(description.trimmed());
+}
+
+void Backend::setMatrixAccountPronouns(const QString &pronouns)
+{
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("pronouns"),
+            tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (pronouns.trimmed().size() > 255) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("pronouns"),
+            tr("Pronouns must be 255 characters or fewer"));
+        return;
+    }
+    emit requestSetMatrixAccountPronouns(pronouns.trimmed());
+}
+
 void Backend::setMatrixAccountDisplayName(const QString &displayName)
 {
     
@@ -392,6 +428,21 @@ void Backend::requestRoomMembers(const QString &roomId, const QString &userId)
     emit requestFetchRoomMembers(id, userId.trimmed());
 }
 
+void Backend::requestSharedRoomMemberships(const QStringList &roomIds, const QString &userId)
+{
+    if (!m_storageReady || !m_matrixSessionActive) {
+        emit matrixSharedRoomsRetrieved(QString(),
+            tr("Unlock storage and sign in to Matrix first"));
+        return;
+    }
+    if (roomIds.isEmpty() || userId.trimmed().isEmpty()) {
+        emit matrixSharedRoomsRetrieved(QString(),
+            tr("Shared room candidates or user ID are empty"));
+        return;
+    }
+    emit requestFetchSharedRoomMemberships(roomIds, userId.trimmed());
+}
+
 void Backend::requestRoomTimeline(const QString &roomId)
 {
     quint64 requestId = ++m_nextTimelineRequestId;
@@ -637,6 +688,62 @@ void Backend::sendRoomMessage(
     emit requestSendRoomMessage(roomId, message, mentionUserIds);
 }
 
+
+
+
+void Backend::createRoomPoll(
+    const QString &roomId,
+    const QString &question,
+    const QStringList &answers,
+    int maxSelections,
+    bool disclosed
+)
+{
+    if (!m_storageReady) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Encrypted storage is not open"));
+        return;
+    }
+    if (roomId.isEmpty()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Room ID is empty"));
+        return;
+    }
+    if (question.trimmed().isEmpty() || answers.size() < 2 || answers.size() > 20 ||
+        maxSelections < 1 || maxSelections > answers.size()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Check the poll question, answers and selection limit"));
+        return;
+    }
+    emit requestCreateRoomPoll(roomId, question, answers, maxSelections, disclosed);
+}
+
+void Backend::voteRoomPoll(
+    const QString &roomId,
+    const QString &pollEventId,
+    const QStringList &answerIds
+)
+{
+    if (!m_storageReady) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Encrypted storage is not open"));
+        return;
+    }
+    if (roomId.isEmpty() || pollEventId.isEmpty() || answerIds.isEmpty()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Select at least one poll answer"));
+        return;
+    }
+    emit requestVoteRoomPoll(roomId, pollEventId, answerIds);
+}
+
+void Backend::endRoomPoll(const QString &roomId, const QString &pollEventId)
+{
+    if (!m_storageReady) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Encrypted storage is not open"));
+        return;
+    }
+    if (roomId.isEmpty() || pollEventId.isEmpty()) {
+        emit matrixPollActionFinished(roomId, QString(), tr("Poll information is missing"));
+        return;
+    }
+    emit requestEndRoomPoll(roomId, pollEventId);
+}
 
 
 

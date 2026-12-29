@@ -1,14 +1,22 @@
 import QtQuick 2.15
 import Lomiri.Components 1.3
 import "Components"
+import "Components/Rooms"
 
 Item {
     id: root
     property bool showingMembers: false
     property bool showingChildren: false
     property bool membersLoading: false
+    property bool componentReady: false
+    property bool membersPrefetchStarted: false
+    property bool membersPrefetchInFlight: false
+    property string cachedMembersResponse: ""
+    property string cachedMembersError: ""
 
     property string avatarUrl: ""
+    property bool avatarViewerOpen: false
+    property string viewedAvatarUrl: ""
     property string roomName: ""
     property string roomId: ""
     property string roomKind: "room"
@@ -42,6 +50,25 @@ Item {
     onRoomIdChanged: {
         showingMembers = false
         showingChildren = false
+        membersPrefetchStarted = false
+        membersPrefetchInFlight = false
+        cachedMembersResponse = ""
+        cachedMembersError = ""
+        membersListModel.clear()
+        filteredMembersModel.clear()
+        membersAppendTimer.stop()
+        membersQueue = []
+        nextMemberIndex = 0
+        pendingAvatarCount = 0
+        membersAvatarRequestUsers = ({})
+        membersAvatarData = ({})
+        if (componentReady)
+            requestRoomMembersInBackground()
+    }
+
+    Component.onCompleted: {
+        componentReady = true
+        requestRoomMembersInBackground()
     }
 
     readonly property string fontFamily: themeManager ? themeManager.values["text.font_family"] : "Ubuntu"
@@ -71,6 +98,90 @@ Item {
         }
     }
 
+    // Start the member request as soon as Room Information is entered.
+    // The response is retained until the Members view is opened.
+    function requestRoomMembersInBackground() {
+        if (membersPrefetchStarted || !roomId)
+            return
+
+        membersPrefetchStarted = true
+        if (backend) {
+            membersPrefetchInFlight = true
+            backend.requestRoomMembers(roomId)
+        } else {
+            membersPrefetchInFlight = false
+            cachedMembersError = qsTranslate("RoomInformationPage", "Matrix backend is unavailable")
+        }
+    }
+
+    function handleRoomMembersResponse(json, error) {
+        if (error && error.length) {
+            if (membersListModel.count === 0)
+                membersError = error
+            membersLoading = false
+            return
+        }
+
+        try {
+            var result = JSON.parse(json)
+            var incoming = result.members || []
+
+            if (result.is_final === true) {
+                // Keep already-rendered rows and their avatar state. Update
+                // their profile metadata, then queue only members not yet
+                // displayed. This avoids a second full-list flash/rebuild.
+                var displayed = ({})
+                for (var i = 0; i < membersListModel.count; ++i) {
+                    var current = membersListModel.get(i)
+                    displayed[current.user_id] = true
+                    for (var j = 0; j < incoming.length; ++j) {
+                        if (incoming[j].user_id === current.user_id) {
+                            membersListModel.setProperty(i, "display_name",
+                                incoming[j].display_name || incoming[j].user_id)
+                            membersListModel.setProperty(i, "avatar_url",
+                                incoming[j].avatar_url || "")
+                            membersListModel.setProperty(i, "is_service_member",
+                                incoming[j].is_service_member === true)
+                            break
+                        }
+                    }
+                }
+
+                membersQueue = []
+                for (var k = 0; k < incoming.length; ++k) {
+                    if (!displayed[incoming[k].user_id])
+                        membersQueue.push(incoming[k])
+                }
+                nextMemberIndex = 0
+                membersLoading = membersQueue.length > 0 || pendingAvatarCount > 0
+                rebuildFilteredMembers()
+                if (membersQueue.length > 0)
+                    membersAppendTimer.start()
+                else if (pendingAvatarCount === 0)
+                    membersLoading = false
+                return
+            }
+
+            // First phase: display the locally cached snapshot immediately.
+            membersQueue = incoming
+            nextMemberIndex = 0
+            pendingAvatarCount = 0
+            membersAvatarRequestUsers = ({})
+            membersAvatarData = ({})
+            membersListModel.clear()
+            filteredMembersModel.clear()
+            if (membersQueue.length === 0) {
+                membersLoading = false
+            } else {
+                membersAppendTimer.start()
+            }
+        } catch (e) {
+            membersLoading = false
+            if (membersListModel.count === 0)
+                membersError = qsTranslate("RoomInformationPage", "Could not read the room member list")
+        }
+    }
+
     function openMembers() {
         showingMembers = true
         membersSearchVisible = true
@@ -84,13 +195,15 @@ Item {
         pendingAvatarCount = 0
         membersAvatarRequestUsers = ({})
         membersAvatarData = ({})
-        membersError = ""
-        membersLoading = true
-        if (backend)
-            backend.requestRoomMembers(roomId)
-        else {
-            membersLoading = false
-            membersError = qsTranslate("RoomInformationPage", "Matrix backend is unavailable")
+        membersError = cachedMembersError
+        membersLoading = membersPrefetchInFlight || cachedMembersResponse.length > 0
+
+        if (cachedMembersResponse.length > 0 || cachedMembersError.length > 0) {
+            handleRoomMembersResponse(cachedMembersResponse, cachedMembersError)
+        } else if (!membersPrefetchInFlight) {
+            membersPrefetchStarted = false
+            requestRoomMembersInBackground()
+            membersLoading = membersPrefetchInFlight
         }
     }
 
@@ -169,77 +282,22 @@ Item {
             root.updateMemberAvatar(requestKey, "")
         }
         function onMatrixRoomMembersRetrieved(roomId, json, error) {
-            if (roomId !== root.roomId || !root.showingMembers)
+            if (roomId !== root.roomId)
                 return
 
-            if (error && error.length) {
-                // Keep the cached rows visible if the background synchronization
-                // fails; only show a blocking error when no snapshot was loaded.
-                if (membersListModel.count === 0)
-                    root.membersError = error
-                root.membersLoading = false
-                return
-            }
-
-            try {
-                var result = JSON.parse(json)
-                var incoming = result.members || []
-
-                if (result.is_final === true) {
-                    // Keep already-rendered rows and their avatar state. Update
-                    // their profile metadata, then queue only members not yet
-                    // displayed. This avoids a second full-list flash/rebuild.
-                    var displayed = ({})
-                    for (var i = 0; i < membersListModel.count; ++i) {
-                        var current = membersListModel.get(i)
-                        displayed[current.user_id] = true
-                        for (var j = 0; j < incoming.length; ++j) {
-                            if (incoming[j].user_id === current.user_id) {
-                                membersListModel.setProperty(i, "display_name",
-                                    incoming[j].display_name || incoming[j].user_id)
-                                membersListModel.setProperty(i, "avatar_url",
-                                    incoming[j].avatar_url || "")
-                                membersListModel.setProperty(i, "is_service_member",
-                                    incoming[j].is_service_member === true)
-                                break
-                            }
-                        }
-                    }
-
-                    root.membersQueue = []
-                    for (var k = 0; k < incoming.length; ++k) {
-                        if (!displayed[incoming[k].user_id])
-                            root.membersQueue.push(incoming[k])
-                    }
-                    root.nextMemberIndex = 0
-                    root.membersLoading = root.membersQueue.length > 0
-                        || root.pendingAvatarCount > 0
-                    root.rebuildFilteredMembers()
-                    if (root.membersQueue.length > 0)
-                        membersAppendTimer.start()
-                    else if (root.pendingAvatarCount === 0)
-                        root.membersLoading = false
-                    return
+            root.cachedMembersResponse = json || ""
+            root.cachedMembersError = error || ""
+            root.membersPrefetchInFlight = !(error && error.length)
+            if (json && json.length) {
+                try {
+                    if (JSON.parse(json).is_final === true)
+                        root.membersPrefetchInFlight = false
+                } catch (e) {
+                    root.membersPrefetchInFlight = false
                 }
-
-                // First phase: display the locally cached snapshot immediately.
-                root.membersQueue = incoming
-                root.nextMemberIndex = 0
-                root.pendingAvatarCount = 0
-                root.membersAvatarRequestUsers = ({})
-                root.membersAvatarData = ({})
-                membersListModel.clear()
-                filteredMembersModel.clear()
-                if (root.membersQueue.length === 0) {
-                    root.membersLoading = false
-                } else {
-                    membersAppendTimer.start()
-                }
-            } catch (e) {
-                root.membersLoading = false
-                if (membersListModel.count === 0)
-                    root.membersError = qsTranslate("RoomInformationPage", "Could not read the room member list")
             }
+            if (root.showingMembers)
+                root.handleRoomMembersResponse(json, error)
         }
     }
 
@@ -351,6 +409,15 @@ Item {
                         cache: true
                         visible: status === Image.Ready
                     }
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 2
+                        enabled: parentSpaceAvatar.status === Image.Ready
+                        onClicked: {
+                            root.viewedAvatarUrl = root.parentSpace.avatarUrl || ""
+                            root.avatarViewerOpen = true
+                        }
+                    }
                 }
 
                 Text {
@@ -407,6 +474,14 @@ Item {
                         asynchronous: true
                         cache: true
                         visible: status === Image.Ready
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: roomAvatarImage.status === Image.Ready
+                        onClicked: {
+                            root.viewedAvatarUrl = root.avatarUrl
+                            root.avatarViewerOpen = true
+                        }
                     }
                 }
 
@@ -599,11 +674,21 @@ Item {
                                     font.bold: true
                                 }
                                 Image {
+                                    id: childRoomAvatarImage
                                     anchors.fill: parent
                                     source: modelData.avatarUrl || ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     visible: status === Image.Ready
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    z: 2
+                                    enabled: childRoomAvatarImage.status === Image.Ready
+                                    onClicked: {
+                                        root.viewedAvatarUrl = modelData.avatarUrl || ""
+                                        root.avatarViewerOpen = true
+                                    }
                                 }
                             }
                             Column {
@@ -731,11 +816,21 @@ Item {
                                     visible: !avatar_data_url
                                 }
                                 Image {
+                                    id: memberAvatarImage
                                     anchors.fill: parent
                                     source: avatar_data_url || ""
                                     fillMode: Image.PreserveAspectCrop
                                     asynchronous: true
                                     visible: !!avatar_data_url
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    z: 2
+                                    enabled: memberAvatarImage.status === Image.Ready
+                                    onClicked: {
+                                        root.viewedAvatarUrl = avatar_data_url || ""
+                                        root.avatarViewerOpen = true
+                                    }
                                 }
                             }
                             Column {
@@ -771,6 +866,21 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    ImageViewer {
+        anchors.fill: parent
+        z: 10000
+        imageUrl: root.viewedAvatarUrl
+        opened: root.avatarViewerOpen
+        backend: root.backend
+        themeManager: root.themeManager
+        mediaMimeType: "image/jpeg"
+        mediaFileName: "avatar.jpg"
+        onCloseRequested: {
+            root.avatarViewerOpen = false
+            root.viewedAvatarUrl = ""
         }
     }
 }

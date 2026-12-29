@@ -1,10 +1,15 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.5.0 LANGUAGES C CXX)
+project(astro VERSION 1.5.2 LANGUAGES C CXX)
 
 # Automatically create moc files
 # Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
 # builds deliberately avoid the Mir client development dependency.
-if(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
+# Clickable may expose ARCH_RUST to both device and desktop commands.
+# Only select the Ubuntu Touch build when CMake is actually targeting ARM64;
+# native x86_64 desktop builds must use the host ONNX Runtime archive.
+if(CMAKE_C_COMPILER MATCHES "aarch64"
+   OR (DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL ""
+       AND (CMAKE_CROSSCOMPILING OR CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")))
     set(ASTRO_PLATFORM_UBUNTU_TOUCH ON)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MIR1CLIENT REQUIRED mir1client)
@@ -46,6 +51,37 @@ else()
     set(QT_IMPORTS_DIR "${CMAKE_INSTALL_LIBDIR}/qt5/qml")
     set(DATA_DIR "${CMAKE_INSTALL_DATADIR}/astro/")
 endif()
+
+# Dependency and toolchain metadata shown in About > Developer Information.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/backend/astro-core/Cargo.toml" ASTRO_CARGO_PACKAGE_LINE REGEX "^version = ")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/backend/astro-core/Cargo.toml" ASTRO_MATRIX_SDK_LINE REGEX "^matrix-sdk = ")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/backend/astro-core/Cargo.toml" ASTRO_LIVEKIT_LINE REGEX "^livekit = ")
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/backend/astro-core/Cargo.toml" ASTRO_LIVEKIT_SIGNALING_LINE REGEX "^livekit-signaling = ")
+string(REGEX MATCH "\"([^\"]+)\"" _ "${ASTRO_CARGO_PACKAGE_LINE}")
+set(ASTRO_RUST_BACKEND_VERSION "${CMAKE_MATCH_1}")
+string(REGEX MATCH "matrix-sdk-([0-9]+[.][0-9]+[.][0-9]+)" _ "${ASTRO_MATRIX_SDK_LINE}")
+set(ASTRO_MATRIX_SDK_VERSION "${CMAKE_MATCH_1}")
+string(REGEX MATCH "([0-9]+[.][0-9]+[.][0-9]+)" _ "${ASTRO_LIVEKIT_LINE}")
+set(ASTRO_LIVEKIT_VERSION "${CMAKE_MATCH_1}")
+string(REGEX MATCH "([0-9]+[.][0-9]+[.][0-9]+)" _ "${ASTRO_LIVEKIT_SIGNALING_LINE}")
+set(ASTRO_LIVEKIT_SIGNALING_VERSION "${CMAKE_MATCH_1}")
+if(NOT ASTRO_MATRIX_SDK_VERSION OR NOT ASTRO_LIVEKIT_VERSION OR NOT ASTRO_LIVEKIT_SIGNALING_VERSION)
+    message(FATAL_ERROR "Could not derive dependency versions for Developer Information")
+endif()
+execute_process(COMMAND git rev-parse --short=12 HEAD WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}" OUTPUT_VARIABLE ASTRO_GIT_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT ASTRO_GIT_COMMIT)
+    set(ASTRO_GIT_COMMIT "unavailable")
+endif()
+execute_process(COMMAND rustc --version OUTPUT_VARIABLE ASTRO_RUSTC_VERSION OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT ASTRO_RUSTC_VERSION)
+    set(ASTRO_RUSTC_VERSION "unavailable")
+endif()
+if(NOT CMAKE_BUILD_TYPE)
+    set(ASTRO_BUILD_TYPE "Unspecified")
+else()
+    set(ASTRO_BUILD_TYPE "${CMAKE_BUILD_TYPE}")
+endif()
+set(ASTRO_CXX_COMPILER "${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
 
 # Generate QML-readable application version information.
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated-qml")
@@ -505,7 +541,9 @@ if(NOT ASTRO_PLATFORM_UBUNTU_TOUCH)
 endif()
 # Build the Astro Rust core as a static library. Clickable supplies the
 # cross-compilation target; native desktop builds use the host architecture.
-if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+if(CMAKE_C_COMPILER MATCHES "aarch64")
+    set(RUST_TARGET "aarch64-unknown-linux-gnu")
+elseif(DEFINED ENV{ARCH_RUST} AND NOT "$ENV{ARCH_RUST}" STREQUAL "")
     set(RUST_TARGET "$ENV{ARCH_RUST}")
 else()
     set(RUST_TARGET "${CMAKE_SYSTEM_PROCESSOR}-unknown-linux-gnu")
@@ -522,16 +560,57 @@ if(NOT CARGO_EXECUTABLE)
 endif()
 
 if(ASTRO_PLATFORM_UBUNTU_TOUCH)
+    set(ASTRO_ARM64_CLANG_WRAPPER
+        "${CMAKE_CURRENT_BINARY_DIR}/astro-clang++-arm64")
+
+    file(WRITE "${ASTRO_ARM64_CLANG_WRAPPER}"
+        "#!/bin/sh\n"
+        "exec /usr/bin/clang++-23 --target=aarch64-linux-gnu --gcc-toolchain=/usr -fuse-ld=lld \"$@\"\n"
+    )
+    execute_process(
+        COMMAND chmod +x "${ASTRO_ARM64_CLANG_WRAPPER}"
+        RESULT_VARIABLE ASTRO_WRAPPER_CHMOD_RESULT
+    )
+    if(NOT ASTRO_WRAPPER_CHMOD_RESULT EQUAL 0)
+        message(FATAL_ERROR "Could not make the ARM64 Clang wrapper executable")
+    endif()
+
     set(RUST_BUILD_ENV
         "HOST_CC=x86_64-linux-gnu-gcc"
         "CXX=/usr/bin/clang++-23"
         "CXX_x86_64_unknown_linux_gnu=/usr/bin/clang++-23"
-        "CXX_aarch64_unknown_linux_gnu=/usr/local/bin/astro-clang++-arm64"
+        "CXX_aarch64_unknown_linux_gnu=${ASTRO_ARM64_CLANG_WRAPPER}"
     )
 else()
+    # webrtc-sys bundles Chromium's WebRTC build and requires Clang 21+
+    # because its hermetic libc++ ABI is not compatible with GCC.
+    find_program(ASTRO_HOST_CLANGXX
+        NAMES clang++-23 clang++-22 clang++-21 clang++)
+    if(NOT ASTRO_HOST_CLANGXX)
+        message(FATAL_ERROR
+            "Native desktop builds require Clang 21 or later for webrtc-sys. "
+            "Install clang++-21 (or newer) and reconfigure.")
+    endif()
+    execute_process(
+        COMMAND "${ASTRO_HOST_CLANGXX}" --version
+        OUTPUT_VARIABLE ASTRO_HOST_CLANGXX_VERSION_OUTPUT
+        ERROR_VARIABLE ASTRO_HOST_CLANGXX_VERSION_ERROR
+        RESULT_VARIABLE ASTRO_HOST_CLANGXX_VERSION_RESULT)
+    if(NOT ASTRO_HOST_CLANGXX_VERSION_RESULT EQUAL 0 OR
+       NOT ASTRO_HOST_CLANGXX_VERSION_OUTPUT MATCHES "clang version ([0-9]+)")
+        message(FATAL_ERROR
+            "Could not determine the version of ${ASTRO_HOST_CLANGXX}: "
+            "${ASTRO_HOST_CLANGXX_VERSION_ERROR}")
+    endif()
+    set(ASTRO_HOST_CLANGXX_VERSION "${CMAKE_MATCH_1}")
+    if(ASTRO_HOST_CLANGXX_VERSION LESS 21)
+        message(FATAL_ERROR
+            "Native desktop builds require Clang 21 or later for webrtc-sys; "
+            "found Clang ${ASTRO_HOST_CLANGXX_VERSION} at ${ASTRO_HOST_CLANGXX}.")
+    endif()
     set(RUST_BUILD_ENV
         "CC=${CMAKE_C_COMPILER}"
-        "CXX=${CMAKE_CXX_COMPILER}"
+        "CXX=${ASTRO_HOST_CLANGXX}"
     )
 endif()
 

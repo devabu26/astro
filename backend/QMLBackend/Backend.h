@@ -55,6 +55,7 @@ public:
     // ---------------------------------------------------------
 
     Q_INVOKABLE QString status() const;
+    Q_INVOKABLE QVariantMap developerInformation() const;
     Q_INVOKABLE QString rtcRingbackToneUrl() const;
     Q_INVOKABLE QString rtcConnectionToneUrl() const;
     Q_INVOKABLE QString rtcHangupToneUrl() const;
@@ -110,6 +111,9 @@ public:
 
     Q_INVOKABLE void logoutMatrix();
     Q_INVOKABLE void refreshMatrixAccountProfile();
+    Q_INVOKABLE void requestMatrixUserProfile(const QString &userId);
+    Q_INVOKABLE void setMatrixAccountPronouns(const QString &pronouns);
+    Q_INVOKABLE void setMatrixAccountDescription(const QString &description);
     Q_INVOKABLE void setMatrixAccountDisplayName(const QString &displayName);
     Q_INVOKABLE void uploadMatrixAccountAvatar(const QString &fileUrl);
     Q_INVOKABLE void removeMatrixAccountAvatar();
@@ -191,6 +195,7 @@ public:
 
     Q_INVOKABLE void requestRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRoomMembers(const QString &roomId, const QString &userId = QString());
+    Q_INVOKABLE void requestSharedRoomMemberships(const QStringList &roomIds, const QString &userId);
     Q_INVOKABLE void releaseRoomTimeline(const QString &roomId);
     Q_INVOKABLE void requestRefreshRoomTimeline(const QString &roomId);
     Q_INVOKABLE void leaveMatrixRoom(const QString &roomId);
@@ -203,6 +208,9 @@ public:
     Q_INVOKABLE bool roomSendsReadReceipts(const QString &roomId) const;
     Q_INVOKABLE bool setRoomSendReadReceipts(const QString &roomId, bool enabled);
     Q_INVOKABLE void sendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
+    Q_INVOKABLE void createRoomPoll(const QString &roomId, const QString &question, const QStringList &answers, int maxSelections, bool disclosed);
+    Q_INVOKABLE void voteRoomPoll(const QString &roomId, const QString &pollEventId, const QStringList &answerIds);
+    Q_INVOKABLE void endRoomPoll(const QString &roomId, const QString &pollEventId);
     Q_INVOKABLE void watchRoomTyping(const QString &roomId);
     Q_INVOKABLE void setRoomTyping(const QString &roomId, bool typing);
     Q_INVOKABLE void createDirectChat(const QString &userId, bool encrypted);
@@ -350,11 +358,13 @@ signals:
     // ---------------------------------------------------------
 
     void matrixAccountProfileRetrieved(const QString &json, const QString &error);
+    void matrixUserProfileRetrieved(const QString &userId, const QString &json, const QString &error);
     void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
     void matrixDevicesRetrieved(const QString &json, const QString &error);
     void matrixRoomsRetrieved(const QString &json, bool finished);
 
     void matrixRoomMembersRetrieved(const QString &roomId, const QString &json, const QString &error);
+    void matrixSharedRoomsRetrieved(const QString &json, const QString &error);
 
     void matrixTimelineRetrieved(
         const QString &roomId,
@@ -372,6 +382,11 @@ signals:
 
     void matrixTypingUsersChanged(const QString &roomId, const QStringList &userIds);
     void matrixMessageSent(
+        const QString &roomId,
+        const QString &eventId,
+        const QString &error
+    );
+    void matrixPollActionFinished(
         const QString &roomId,
         const QString &eventId,
         const QString &error
@@ -594,6 +609,9 @@ signals:
 
     // Matrix room requests.
     void requestFetchMatrixAccountProfile();
+    void requestFetchMatrixUserProfile(const QString &userId);
+    void requestSetMatrixAccountPronouns(const QString &pronouns);
+    void requestSetMatrixAccountDescription(const QString &description);
     void requestSetMatrixAccountDisplayName(const QString &displayName);
     void requestUploadMatrixAccountAvatar(const QString &fileUrl);
     void requestRemoveMatrixAccountAvatar();
@@ -608,6 +626,7 @@ signals:
     void requestResumeMatrixSync();
     void requestFetchRoomTimeline(const QString &roomId, quint64 requestId);
     void requestFetchRoomMembers(const QString &roomId, const QString &userId);
+    void requestFetchSharedRoomMemberships(const QStringList &roomIds, const QString &userId);
     void requestReleaseRoomTimeline(const QString &roomId);
     void requestRefreshRoomTimelineWorker(const QString &roomId);
     void requestLeaveMatrixRoom(const QString &roomId);
@@ -616,6 +635,9 @@ signals:
     void requestPaginateRoomTimeline(const QString &roomId, quint64 requestId);
     void requestMarkRoomAsRead(const QString &roomId, bool sendPublicReceipt);
     void requestSendRoomMessage(const QString &roomId, const QString &message, const QStringList &mentionUserIds);
+    void requestCreateRoomPoll(const QString &roomId, const QString &question, const QStringList &answers, int maxSelections, bool disclosed);
+    void requestVoteRoomPoll(const QString &roomId, const QString &pollEventId, const QStringList &answerIds);
+    void requestEndRoomPoll(const QString &roomId, const QString &pollEventId);
     void requestWatchRoomTyping(const QString &roomId);
     void requestSetRoomTyping(const QString &roomId, bool typing);
     void requestCreateDirectChat(const QString &userId, bool encrypted);

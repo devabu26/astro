@@ -1,6 +1,5 @@
 use super::*;
 
-
 #[no_mangle]
 pub unsafe extern "C" fn astro_storage_open(
     path: *const c_char,
@@ -33,12 +32,15 @@ pub unsafe extern "C" fn astro_storage_open(
             ptr::null_mut()
         }
         Err(_) => {
-            set_error_with_code(error_out, "storage.open_failed", Some("Unexpected Rust panic while opening storage"));
+            set_error_with_code(
+                error_out,
+                "storage.open_failed",
+                Some("Unexpected Rust panic while opening storage"),
+            );
             ptr::null_mut()
         }
     }
 }
-
 
 #[no_mangle]
 pub unsafe extern "C" fn astro_storage_close(handle: *mut StorageManager) {
