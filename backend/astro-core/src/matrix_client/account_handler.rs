@@ -243,7 +243,7 @@ impl AccountHandler {
 
     /// Remove an account from the registry and persist that change.
     ///
-    /// This does not delete its on-disk session or encrypted Matrix store.
+    /// The caller must complete remote Matrix logout before calling this method.\n    /// This does not delete its on-disk session or encrypted Matrix store.
     pub fn remove_persisted(
         &mut self,
         account_id: &str,
