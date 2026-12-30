@@ -283,27 +283,36 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         return;
     }
 
-    const QByteArray pathBytes = dataPath.toUtf8();
     QByteArray passphraseBytes = passphrase.toUtf8();
     if (passphraseBytes.isEmpty()) {
         emit storageFailed(tr("The storage passphrase must not be empty"));
         return;
     }
 
-    // MatrixClientManager opens the persistent SDK stores during session
-    // restoration or login. Read Astro's separate encrypted display snapshot
-    // below without opening a second set of SQLite databases here.
-
-    // Load Astro's encrypted display-only room snapshot before Matrix SDK
-    // restoration. The snapshot is independent of the SDK's SQLite store.
+    // Each account owns its encrypted Astro room snapshot alongside its
+    // Matrix SDK store. The old application-root snapshot is read only as a
+    // one-time migration source for the legacy primary account.
+    m_accountsRoot = QDir(dataPath).filePath(QStringLiteral("accounts"));
+    const QString primaryAccountPath = QDir(m_accountsRoot).filePath(QStringLiteral("primary"));
+    const QByteArray primaryCachePathBytes = primaryAccountPath.toUtf8();
+    const QByteArray legacyCachePathBytes = dataPath.toUtf8();
     char *cachedJson = nullptr;
     char *error = nullptr;
-    const int cacheResult = astro_room_cache_load(
-        pathBytes.constData(),
+    int cacheResult = astro_room_cache_load(
+        primaryCachePathBytes.constData(),
         passphraseBytes.constData(),
         &cachedJson,
         &error
     );
+    const bool loadedLegacyCache = cacheResult == 0;
+    if (cacheResult == 0) {
+        cacheResult = astro_room_cache_load(
+            legacyCachePathBytes.constData(),
+            passphraseBytes.constData(),
+            &cachedJson,
+            &error
+        );
+    }
     if (cacheResult < 0) {
         qWarning() << "ASTRO_STARTUP_CACHE: could not load room snapshot:"
                    << (error ? rustErrorToQString(error) : QStringLiteral("unknown error"));
@@ -318,7 +327,8 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     }
 
     m_storagePassphrase = passphraseBytes;
-    m_storagePath = dataPath;
+    m_storagePath = primaryAccountPath;
+    m_activeAccountId = QStringLiteral("primary");
     m_onlySendToVerifiedUsers = onlySendToVerifiedUsers;
     passphraseBytes.fill('\0');
 
@@ -331,7 +341,26 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (cacheResult == 1 && cachedJson) {
         const QString snapshot = QString::fromUtf8(cachedJson);
         astro_string_free(cachedJson);
-        qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot";
+        qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot for primary account";
+        if (loadedLegacyCache) {
+            char *migrationError = nullptr;
+            const int saved = astro_room_cache_save(
+                primaryCachePathBytes.constData(),
+                m_storagePassphrase.constData(),
+                cachedJson ? cachedJson : "",
+                &migrationError
+            );
+            if (saved == 1) {
+                char *deleteError = nullptr;
+                astro_room_cache_delete(legacyCachePathBytes.constData(), &deleteError);
+                if (deleteError) astro_string_free(deleteError);
+                qInfo() << "ASTRO_STARTUP_CACHE: migrated legacy room snapshot into primary account";
+            } else {
+                qWarning() << "ASTRO_STARTUP_CACHE: could not migrate legacy room snapshot:"
+                           << (migrationError ? rustErrorToQString(migrationError) : QStringLiteral("unknown error"));
+            }
+            if (migrationError) astro_string_free(migrationError);
+        }
         emit roomCacheLoaded(snapshot);
         emit storageOpened();
         m_storageOpenedNotified = true;
@@ -341,10 +370,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         qInfo() << "ASTRO_STARTUP_CACHE: no saved room snapshot is available";
     }
 
-    // Open the account registry under a dedicated root. Matrix SDK state is
-    // now isolated in accounts/<id>; Astro's encrypted room snapshot remains
-    // at the application data root for backwards compatibility in this stage.
-    m_accountsRoot = QDir(dataPath).filePath(QStringLiteral("accounts"));
+    // Open the account registry under the same per-account root as room caches.
     if (!QDir().mkpath(m_accountsRoot)) {
         m_storagePassphrase.fill('\0');
         m_storagePassphrase.clear();
@@ -569,6 +595,7 @@ void StorageWorker::pollMatrixSessionRestore()
     }
     if (selectError) astro_string_free(selectError);
     m_matrixSessionActive = true;
+    m_storagePath = QDir(m_accountsRoot).filePath(m_activeAccountId);
 
     // Only retire the legacy session file after the copied account has
     // completed asynchronous restoration successfully. Keep legacy store
