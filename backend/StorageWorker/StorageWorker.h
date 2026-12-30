@@ -607,6 +607,7 @@ private:
     // Register the retained push token when the Matrix client
     // and authenticated session are ready.
     void registerPushTokenIfReady();
+    void completeMatrixAccountRemoval(const QString &accountId);
 
 
     // ---------------------------------------------------------
@@ -753,6 +754,7 @@ private:
     bool m_storageOpenedNotified = false;
     QTimer *m_matrixRestorePollTimer = nullptr;
     bool m_matrixRestoreInProgress = false;
+    QString m_pendingAccountRemovalId;
 
     // Storage may be unlocked without an authenticated Matrix session.
     bool m_matrixSessionActive = false;
