@@ -243,6 +243,8 @@ Item {
                     height: units.gu(8)
                     radius: units.gu(1)
                     color: root.surfaceColor
+                    border.width: accountId === root.activeAccountId ? units.dp(2) : 0
+                    border.color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
                     property string accountId: modelData
 
                     MouseArea {
@@ -287,7 +289,7 @@ Item {
                         }
 
                         Column {
-                            width: parent.width - units.gu(10)
+                            width: parent.width - units.gu(17)
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: units.gu(0.2)
                             Label {
@@ -306,7 +308,14 @@ Item {
                             }
                         }
 
-                        Item { width: units.gu(4); height: 1 }
+                        Label {
+                            text: qsTranslate("AccountSettingsPage", "ACTIVE")
+                            visible: accountId === root.activeAccountId
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            fontSize: "x-small"
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
 
                         Label {
                             text: "🗑️"
@@ -384,7 +393,7 @@ Item {
                         }
 
                         Column {
-                            width: parent.width - units.gu(16)
+                            width: parent.width - units.gu(23)
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: units.gu(0.2)
                             Label {
@@ -401,6 +410,15 @@ Item {
                                 fontSize: "x-small"
                                 elide: Text.ElideMiddle
                             }
+                        }
+
+                        Label {
+                            text: qsTranslate("AccountSettingsPage", "ACTIVE")
+                            visible: accountId === root.activeAccountId
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            fontSize: "x-small"
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
                         }
 
                         Label {
