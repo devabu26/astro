@@ -160,7 +160,7 @@ Item {
                                 anchors.fill: parent
                                 onClicked: {
                                     root.pendingRemovalAccountId = accountId
-                                    removeAccountDialog.show()
+
                                 }
                             }
                         }
@@ -243,7 +243,7 @@ Item {
                                 anchors.fill: parent
                                 onClicked: {
                                     root.pendingRemovalAccountId = accountId
-                                    removeAccountDialog.show()
+
                                 }
                             }
                         }
