@@ -349,6 +349,8 @@ Item {
                     height: units.gu(8)
                     radius: units.gu(1)
                     color: root.surfaceColor
+                    border.width: accountId === root.activeAccountId ? units.dp(2) : 0
+                    border.color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
                     property string accountId: modelData
 
                     MouseArea {
