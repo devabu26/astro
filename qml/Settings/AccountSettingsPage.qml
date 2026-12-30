@@ -8,6 +8,7 @@ Item {
     property var accounts: []
     property string activeAccountId: ""
     property string accountError: ""
+    property string pendingRemovalAccountId: ""
 
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
@@ -128,7 +129,7 @@ Item {
                             text: qsTranslate("AccountSettingsPage", "Remove")
                             color: UbuntuColors.red
                             anchors.verticalCenter: parent.verticalCenter
-                            onClicked: root.backend.removeMatrixAccount(accountId)
+                            onClicked: {\n                                root.pendingRemovalAccountId = accountId\n                                removeAccountDialog.show()\n                            }
                         }
                     }
                 }
