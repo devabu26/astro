@@ -45,8 +45,9 @@ bool copyDirectoryTree(const QString &sourcePath, const QString &destinationPath
 
 // Copy the legacy single-account session into a staging directory. The old
 // files are deliberately retained until the new account has restored.
-bool migrateLegacyMatrixSession(const QString &dataPath, const QString &accountsRoot, QString *error)
+bool migrateLegacyMatrixSession(const QString &dataPath, const QString &accountsRoot, QString *error, bool *migrated)
 {
+    if (migrated) *migrated = false;
     const QString legacySession = QDir(dataPath).filePath(QStringLiteral("astro-session.bin"));
     if (!QFileInfo::exists(legacySession))
         return true;
@@ -73,10 +74,29 @@ bool migrateLegacyMatrixSession(const QString &dataPath, const QString &accounts
         return false;
     }
 
+    // Version-2 sessions used SQLite files directly in the old application
+    // data directory. Preserve those root-level files as well; exclude Astro's
+    // room snapshot because it remains shared at the application data root.
+    const QFileInfoList legacyEntries = QDir(dataPath).entryInfoList(
+        QDir::Files | QDir::Hidden | QDir::System
+    );
+    for (const QFileInfo &entry : legacyEntries) {
+        if (entry.fileName() == QStringLiteral("astro-session.bin") ||
+            entry.fileName() == QStringLiteral("astro-room-cache.bin"))
+            continue;
+        const QString destination = QDir(stagingPath).filePath(entry.fileName());
+        if (entry.isSymLink() || !QFile::copy(entry.absoluteFilePath(), destination)) {
+            QDir(stagingPath).removeRecursively();
+            *error = QStringLiteral("Could not copy the legacy Matrix store files into the primary account");
+            return false;
+        }
+    }
+
     if (!QDir().rename(stagingPath, primaryPath)) {
         *error = QStringLiteral("Could not finalise the primary account session migration");
         return false;
     }
+    if (migrated) *migrated = true;
     qInfo() << "ASTRO_ACCOUNTS: copied legacy Matrix session to primary account; original data retained";
     return true;
 }
@@ -364,7 +384,8 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (result == 0) {
         if (error) { astro_string_free(error); error = nullptr; }
         QString migrationError;
-        if (!migrateLegacyMatrixSession(dataPath, m_accountsRoot, &migrationError)) {
+        if (!migrateLegacyMatrixSession(dataPath, m_accountsRoot, &migrationError,
+                                        &m_legacySessionMigrationPending)) {
             m_matrixRestoreInProgress = false;
             emit storageFailed(migrationError);
             return;
@@ -526,6 +547,17 @@ void StorageWorker::pollMatrixSessionRestore()
     }
     if (selectError) astro_string_free(selectError);
     m_matrixSessionActive = true;
+
+    // Only retire the legacy session file after the copied account has
+    // completed asynchronous restoration successfully. Keep legacy store
+    // files as a recovery backup; the new account has its own copy.
+    if (m_legacySessionMigrationPending && !m_storagePath.isEmpty()) {
+        const QString legacySession = QDir(m_storagePath).filePath(QStringLiteral("astro-session.bin"));
+        if (!QFile::remove(legacySession)) {
+            qWarning() << "ASTRO_ACCOUNTS: restored primary account but could not remove legacy session file";
+        }
+        m_legacySessionMigrationPending = false;
+    }
 
     // If no encrypted room snapshot existed, successful SDK restoration is
     // the first proof that the storage passphrase was correct.
