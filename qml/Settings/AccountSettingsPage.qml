@@ -111,6 +111,8 @@ Item {
                     width: units.gu(5)
                     height: units.gu(5)
                     text: "+"
+                    color: root.themeManager
+                        ? root.themeManager.values["settings.button_primary"] : "#8069C4"
                     onClicked: {
                         root.addAccountExpanded = !root.addAccountExpanded
                         root.accountError = ""
