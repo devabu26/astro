@@ -258,14 +258,24 @@ Item {
                             }
                         }
 
-                        Label {
+                        Column {
                             width: parent.width - units.gu(10)
                             anchors.verticalCenter: parent.verticalCenter
-                            text: root.profileFor(accountId).display_name
-                                || root.profileFor(accountId).user_id
-                                || accountId
-                            color: root.primaryText
-                            elide: Text.ElideMiddle
+                            spacing: units.gu(0.2)
+                            Label {
+                                width: parent.width
+                                text: root.profileFor(accountId).display_name || root.profileFor(accountId).user_id || accountId
+                                color: root.primaryText
+                                elide: Text.ElideMiddle
+                            }
+                            Label {
+                                width: parent.width
+                                visible: !!root.profileFor(accountId).user_id && root.profileFor(accountId).user_id !== root.profileFor(accountId).display_name
+                                text: root.profileFor(accountId).user_id || ""
+                                color: root.secondaryText
+                                fontSize: "x-small"
+                                elide: Text.ElideMiddle
+                            }
                         }
 
                         Item { width: units.gu(4); height: 1 }
@@ -345,12 +355,24 @@ Item {
                             }
                         }
 
-                        Label {
+                        Column {
                             width: parent.width - units.gu(16)
                             anchors.verticalCenter: parent.verticalCenter
-                            text: accountId
-                            color: root.primaryText
-                            elide: Text.ElideMiddle
+                            spacing: units.gu(0.2)
+                            Label {
+                                width: parent.width
+                                text: root.profileFor(accountId).display_name || root.profileFor(accountId).user_id || accountId
+                                color: root.primaryText
+                                elide: Text.ElideMiddle
+                            }
+                            Label {
+                                width: parent.width
+                                visible: !!root.profileFor(accountId).user_id && root.profileFor(accountId).user_id !== root.profileFor(accountId).display_name
+                                text: root.profileFor(accountId).user_id || ""
+                                color: root.secondaryText
+                                fontSize: "x-small"
+                                elide: Text.ElideMiddle
+                            }
                         }
 
                         Label {
