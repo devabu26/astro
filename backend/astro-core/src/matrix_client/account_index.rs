@@ -161,11 +161,11 @@ impl AccountIndex {
 }
 
 fn temporary_path(path: &Path) -> PathBuf {
-    let name = format!(
-        ".account-index.{}.{}.tmp",
-        std::process::id(),
-        std::thread::current().name().unwrap_or("writer")
-    );
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let name = format!(".account-index.{}.{}.tmp", std::process::id(), nonce);
     path.with_file_name(name)
 }
 
