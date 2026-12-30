@@ -191,7 +191,7 @@ Item {
 
     Flickable {
         anchors.fill: parent
-        contentHeight: contentColumn.height
+        contentHeight: contentColumn.implicitHeight
         clip: true
 
         Column {
