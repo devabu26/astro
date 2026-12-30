@@ -1139,6 +1139,7 @@ fn create_new_store(database_path: &Path) -> Result<(String, PathBuf), String> {
 
 mod account;
 mod account_handler;
+pub use account_handler::AccountHandler;
 mod account_index;
 pub use account_index::AccountIndex;
 mod devices;
