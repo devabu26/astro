@@ -248,21 +248,24 @@ impl AccountHandler {
         &mut self,
         account_id: &str,
     ) -> Result<Option<MatrixClientManager>, String> {
-        let Some(manager) = self.accounts.remove(account_id) else {
+        let manager = self.accounts.remove(account_id);
+        if manager.is_none() && !self.index.account_ids().iter().any(|id| id == account_id) {
             return Ok(None);
-        };
+        }
         let previous_index = self.index.clone();
         self.index.remove(account_id);
         if self.active_account_id.as_deref() == Some(account_id) {
             self.active_account_id = self.index.active_account_id().map(str::to_owned);
         }
         if let Err(error) = self.save_index() {
-            self.accounts.insert(account_id.to_owned(), manager);
+            if let Some(manager) = manager {
+                self.accounts.insert(account_id.to_owned(), manager);
+            }
             self.index = previous_index;
             self.active_account_id = self.index.active_account_id().map(str::to_owned);
             return Err(error);
         }
-        Ok(Some(manager))
+        Ok(manager)
     }
 
     /// Return the stable IDs of all registered accounts.
