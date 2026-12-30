@@ -1876,17 +1876,31 @@ void StorageWorker::switchMatrixAccount(const QString &accountId)
     }
     const QByteArray id = accountId.toUtf8();
     char *error = nullptr;
-    if (astro_account_handler_set_active(m_accountHandler, id.constData(), &error) != 0) {
-        const QString message = error ? rustErrorToQString(error) : tr("Could not switch Matrix account");
+    AstroMatrixClient *client = astro_account_handler_get_client(m_accountHandler, id.constData(), &error);
+    if (error) { astro_string_free(error); error = nullptr; }
+    if (!client) {
+        const QByteArray root = m_accountsRoot.toUtf8();
+        const int restoreResult = astro_account_handler_restore(m_accountHandler, root.constData(),
+            id.constData(), m_storagePassphrase.constData(), m_onlySendToVerifiedUsers ? 1 : 0, &error);
+        if (restoreResult != 1) {
+            const QString message = error ? rustErrorToQString(error) : tr("Could not restore the selected Matrix account");
+            if (error) astro_string_free(error);
+            emit matrixActiveAccountChanged(accountId, message);
+            return;
+        }
         if (error) astro_string_free(error);
-        emit matrixActiveAccountChanged(accountId, message);
+        if (m_matrixRestoreInProgress) {
+            emit matrixActiveAccountChanged(accountId, tr("Another account is still restoring"));
+            return;
+        }
+        m_activeAccountId = accountId;
+        m_matrixRestoreInProgress = true;
+        if (m_matrixRestorePollTimer) m_matrixRestorePollTimer->start();
+        emit matrixActiveAccountChanged(accountId, QString());
         return;
     }
-    if (error) astro_string_free(error);
-    error = nullptr;
-    AstroMatrixClient *client = astro_account_handler_get_active_client(m_accountHandler, &error);
-    if (!client) {
-        const QString message = error ? rustErrorToQString(error) : tr("Selected Matrix account is not loaded");
+    if (astro_account_handler_set_active(m_accountHandler, id.constData(), &error) != 0) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not switch Matrix account");
         if (error) astro_string_free(error);
         emit matrixActiveAccountChanged(accountId, message);
         return;
