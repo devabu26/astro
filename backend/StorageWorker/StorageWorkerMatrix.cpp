@@ -1937,6 +1937,13 @@ void StorageWorker::removeMatrixAccount(const QString &accountId)
     if (result < 0) {
         const QString message = error ? rustErrorToQString(error) : tr("Could not remove Matrix account");
         if (error) astro_string_free(error);
+        if (removingActive) {
+            char *restoreError = nullptr;
+            m_matrixClient = astro_account_handler_get_client(m_accountHandler, id.constData(), &restoreError);
+            m_matrixSessionActive = m_matrixClient != nullptr;
+            if (restoreError) astro_string_free(restoreError);
+            if (m_timelinePollTimer && m_matrixClient) m_timelinePollTimer->start();
+        }
         emit matrixActiveAccountChanged(accountId, message);
         return;
     }
