@@ -129,7 +129,10 @@ Item {
                             text: qsTranslate("AccountSettingsPage", "Remove")
                             color: UbuntuColors.red
                             anchors.verticalCenter: parent.verticalCenter
-                            onClicked: {\n                                root.pendingRemovalAccountId = accountId\n                                removeAccountDialog.show()\n                            }
+                            onClicked: {
+                                root.pendingRemovalAccountId = accountId
+                                removeAccountDialog.show()
+                            }
                         }
                     }
                 }
