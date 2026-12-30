@@ -1838,21 +1838,6 @@ void StorageWorker::loginMatrix(
         return;
     }
 
-    const QString dataPath =
-        QStandardPaths::writableLocation(
-            QStandardPaths::AppDataLocation
-        );
-
-    if (dataPath.isEmpty()) {
-        emit storageFailed(
-            QStringLiteral(
-                "Could not determine the application data directory"
-            )
-        );
-        return;
-    }
-
-    const QByteArray pathBytes = dataPath.toUtf8();
     const QByteArray homeserverBytes = homeserver.toUtf8();
     const QByteArray usernameBytes = username.toUtf8();
 
