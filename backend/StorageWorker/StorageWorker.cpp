@@ -506,7 +506,6 @@ void StorageWorker::pollMatrixSessionRestore()
         if (error)
             astro_string_free(error);
 
-        const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
         char *removeError = nullptr;
         astro_account_handler_remove(m_accountHandler, accountIdBytes.constData(), &removeError);
         if (removeError) astro_string_free(removeError);
@@ -535,7 +534,6 @@ void StorageWorker::pollMatrixSessionRestore()
         astro_string_free(error);
 
     char *selectError = nullptr;
-    const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
     if (astro_account_handler_set_active(m_accountHandler, accountIdBytes.constData(), &selectError) != 0) {
         const QString message = selectError ? rustErrorToQString(selectError)
                                             : tr("Could not select the restored Matrix account");
