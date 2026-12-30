@@ -65,9 +65,12 @@ Flickable {
     }
 
     function refreshDevices() {
-        if (!backend)
+        if (!backend) {
+            console.warn("ASTRO_MATRIX_DEVICE: SecuritySettingsPage refresh skipped: backend is null")
             return
+        }
 
+        console.info("ASTRO_MATRIX_DEVICE: SecuritySettingsPage requesting device refresh")
         matrixDevicesLoading = true
         matrixDevicesError = ""
         deviceActionMessage = ""
