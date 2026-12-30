@@ -343,11 +343,12 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         astro_string_free(cachedJson);
         qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot for primary account";
         if (loadedLegacyCache) {
+            const QByteArray snapshotBytes = snapshot.toUtf8();
             char *migrationError = nullptr;
             const int saved = astro_room_cache_save(
                 primaryCachePathBytes.constData(),
                 m_storagePassphrase.constData(),
-                cachedJson ? cachedJson : "",
+                snapshotBytes.constData(),
                 &migrationError
             );
             if (saved == 1) {
