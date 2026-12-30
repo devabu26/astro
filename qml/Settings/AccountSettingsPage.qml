@@ -205,23 +205,67 @@ Item {
         }
     }
     
-    Dialog {
-        id: removeAccountDialog
-        title: qsTranslate("AccountSettingsPage", "Sign out and remove account?")
-        text: qsTranslate("AccountSettingsPage", "Astro will sign this device out of the Matrix account and delete its locally stored session data. Other devices will remain signed in.")
+    Rectangle {
+        anchors.fill: parent
+        visible: root.pendingRemovalAccountId.length > 0
+        color: "#99000000"
+        z: 100
 
-        Button {
-            text: qsTranslate("AccountSettingsPage", "Cancel")
-            onClicked: removeAccountDialog.hide()
+        MouseArea {
+            anchors.fill: parent
         }
-        Button {
-            text: qsTranslate("AccountSettingsPage", "Sign out and remove")
-            color: UbuntuColors.red
-            onClicked: {
-                removeAccountDialog.hide()
-                if (root.backend && root.pendingRemovalAccountId.length > 0)
-                    root.backend.removeMatrixAccount(root.pendingRemovalAccountId)
-                root.pendingRemovalAccountId = ""
+
+        Rectangle {
+            width: Math.min(parent.width - units.gu(6), units.gu(44))
+            height: units.gu(30)
+            anchors.centerIn: parent
+            radius: units.gu(2)
+            color: root.surfaceColor
+            border.color: root.secondaryText
+            border.width: 1
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: units.gu(3)
+                spacing: units.gu(2)
+
+                Label {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Sign out and remove account?")
+                    color: root.primaryText
+                    fontSize: "large"
+                    wrapMode: Text.WordWrap
+                }
+
+                Label {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Astro will sign this device out of the Matrix account and delete its locally stored session data. Other devices will remain signed in.")
+                    color: root.secondaryText
+                    wrapMode: Text.WordWrap
+                }
+
+                Item {
+                    width: parent.width
+                    height: units.gu(1)
+                }
+
+                Button {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Cancel")
+                    onClicked: root.pendingRemovalAccountId = ""
+                }
+
+                Button {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Sign out and remove")
+                    color: UbuntuColors.red
+                    onClicked: {
+                        var accountId = root.pendingRemovalAccountId
+                        root.pendingRemovalAccountId = ""
+                        if (root.backend && accountId.length > 0)
+                            root.backend.removeMatrixAccount(accountId)
+                    }
+                }
             }
         }
     }
