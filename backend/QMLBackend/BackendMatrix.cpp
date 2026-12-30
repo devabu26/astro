@@ -87,6 +87,38 @@ void Backend::loginMatrix(
 // =============================================================
 
 
+void Backend::refreshMatrixAccounts()
+{
+    if (!m_storageReady) {
+        emit matrixAccountsRetrieved(QString(), tr("Unlock encrypted storage first"));
+        return;
+    }
+    emit requestListMatrixAccounts();
+}
+
+void Backend::addMatrixAccount(const QString &homeserver, const QString &username, const QString &password)
+{
+    if (!m_storageReady) { emit storageStatusChanged(tr("Unlock encrypted storage first")); return; }
+    if (m_storageOperationInProgress) { emit storageStatusChanged(tr("Another operation is already in progress")); return; }
+    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces).remove('-');
+    m_storageOperationInProgress = true;
+    emit requestAddMatrixAccount(id, homeserver.trimmed(), username.trimmed(), password, m_onlySendToVerifiedUsers);
+}
+
+void Backend::switchMatrixAccount(const QString &accountId)
+{
+    if (!m_storageReady || m_storageOperationInProgress) return;
+    m_storageOperationInProgress = true;
+    emit requestSwitchMatrixAccount(accountId);
+}
+
+void Backend::removeMatrixAccount(const QString &accountId)
+{
+    if (!m_storageReady || m_storageOperationInProgress) return;
+    m_storageOperationInProgress = true;
+    emit requestRemoveMatrixAccount(accountId);
+}
+
 void Backend::refreshMatrixAccountProfile()
 {
     
