@@ -331,8 +331,8 @@ impl MatrixClientManager {
         // a session that authenticates successfully but is absent from /devices.
         eprintln!(
             "ASTRO_MATRIX_DEVICE: login session user_id={} device_id={}",
-            session.user_id,
-            session.device_id
+            session.meta.user_id,
+            session.meta.device_id
         );
 
         eprintln!("ASTRO DEBUG: Matrix session obtained");
