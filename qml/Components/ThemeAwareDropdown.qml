@@ -175,7 +175,6 @@ Item {
                             id: optionMouse
                             anchors.fill: parent
                             onClicked: {
-                                root.selectedIndex = index
                                 root.expanded = false
                                 root.activated(index)
                             }
