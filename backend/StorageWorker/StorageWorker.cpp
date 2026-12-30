@@ -12,6 +12,76 @@
 #include <QDebug>
 #include <QStringList>
 #include <QSettings>
+#include <QFile>
+#include <QDirIterator>
+
+namespace {
+
+bool copyDirectoryTree(const QString &sourcePath, const QString &destinationPath)
+{
+    QDir source(sourcePath);
+    if (!source.exists())
+        return true;
+    if (!QDir().mkpath(destinationPath))
+        return false;
+
+    const QFileInfoList entries = source.entryInfoList(
+        QDir::NoDotAndDotDot | QDir::AllEntries | QDir::Hidden | QDir::System
+    );
+    for (const QFileInfo &entry : entries) {
+        if (entry.isSymLink())
+            return false;
+        const QString destination = QDir(destinationPath).filePath(entry.fileName());
+        if (entry.isDir()) {
+            if (!copyDirectoryTree(entry.absoluteFilePath(), destination))
+                return false;
+        } else if (entry.isFile()) {
+            if (QFileInfo::exists(destination) || !QFile::copy(entry.absoluteFilePath(), destination))
+                return false;
+        }
+    }
+    return true;
+}
+
+// Copy the legacy single-account session into a staging directory. The old
+// files are deliberately retained until the new account has restored.
+bool migrateLegacyMatrixSession(const QString &dataPath, const QString &accountsRoot, QString *error)
+{
+    const QString legacySession = QDir(dataPath).filePath(QStringLiteral("astro-session.bin"));
+    if (!QFileInfo::exists(legacySession))
+        return true;
+
+    const QString primaryPath = QDir(accountsRoot).filePath(QStringLiteral("primary"));
+    if (QFileInfo::exists(primaryPath)) {
+        if (QFileInfo::exists(QDir(primaryPath).filePath(QStringLiteral("astro-session.bin"))))
+            return true;
+        *error = QStringLiteral("The primary account migration directory already exists but has no session file");
+        return false;
+    }
+
+    const QString stagingPath = QDir(accountsRoot).filePath(QStringLiteral(".primary-migration"));
+    if (QFileInfo::exists(stagingPath)) {
+        *error = QStringLiteral("An earlier account migration staging directory exists; refusing to overwrite it");
+        return false;
+    }
+    if (!QDir().mkpath(stagingPath) ||
+        !QFile::copy(legacySession, QDir(stagingPath).filePath(QStringLiteral("astro-session.bin"))) ||
+        !copyDirectoryTree(QDir(dataPath).filePath(QStringLiteral("matrix-stores")),
+                           QDir(stagingPath).filePath(QStringLiteral("matrix-stores")))) {
+        QDir(stagingPath).removeRecursively();
+        *error = QStringLiteral("Could not safely copy the existing Matrix session into the primary account");
+        return false;
+    }
+
+    if (!QDir().rename(stagingPath, primaryPath)) {
+        *error = QStringLiteral("Could not finalise the primary account session migration");
+        return false;
+    }
+    qInfo() << "ASTRO_ACCOUNTS: copied legacy Matrix session to primary account; original data retained";
+    return true;
+}
+
+} // namespace
 
 // =============================================================
 // Construction and destruction
@@ -163,9 +233,10 @@ StorageWorker::~StorageWorker()
     m_storagePassphrase.fill('\0');
     m_pushToken.fill('\0');
 
-    if (m_matrixClient) {
-        astro_matrix_close(m_matrixClient);
-        m_matrixClient = nullptr;
+    m_matrixClient = nullptr; // borrowed from m_accountHandler
+    if (m_accountHandler) {
+        astro_account_handler_close(m_accountHandler);
+        m_accountHandler = nullptr;
     }
 }
 
@@ -175,7 +246,7 @@ StorageWorker::~StorageWorker()
 
 void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifiedUsers)
 {
-    if (m_matrixClient || m_matrixRestoreInProgress || !m_storagePassphrase.isEmpty()) {
+    if (m_accountHandler || m_matrixClient || m_matrixRestoreInProgress || !m_storagePassphrase.isEmpty()) {
         emit storageFailed(tr("Encrypted storage is already open"));
         return;
     }
@@ -250,23 +321,65 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         qInfo() << "ASTRO_STARTUP_CACHE: no saved room snapshot is available";
     }
 
-    // MatrixClientManager remains owned and used by this worker thread.
-    // Its restore_session future runs on its own Tokio runtime and is polled
-    // below, avoiding an unsafe cross-thread transfer of the Rust manager.
+    // Open the account registry under a dedicated root. Matrix SDK state is
+    // now isolated in accounts/<id>; Astro's encrypted room snapshot remains
+    // at the application data root for backwards compatibility in this stage.
+    m_accountsRoot = QDir(dataPath).filePath(QStringLiteral("accounts"));
+    if (!QDir().mkpath(m_accountsRoot)) {
+        m_storagePassphrase.fill('\\0');
+        m_storagePassphrase.clear();
+        m_storagePath.clear();
+        emit storageFailed(tr("Could not create the Matrix accounts directory"));
+        return;
+    }
+    const QByteArray accountsRootBytes = m_accountsRoot.toUtf8();
+    error = nullptr;
+    m_accountHandler = astro_account_handler_open(accountsRootBytes.constData(), &error);
+    if (!m_accountHandler) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not open the Matrix account registry");
+        if (error) astro_string_free(error);
+        m_storagePassphrase.fill('\\0');
+        m_storagePassphrase.clear();
+        m_storagePath.clear();
+        m_accountsRoot.clear();
+        emit storageFailed(message);
+        return;
+    }
+    if (error) astro_string_free(error);
+
+    // Restore the migrated/default account first. If no account-index entry
+    // exists yet, the registry can still discover a copied legacy session.
     m_matrixRestoreInProgress = true;
     emit sessionRestoreStarted();
-
-    AstroMatrixClient *client = nullptr;
     error = nullptr;
-    const int result = astro_matrix_restore(
-        pathBytes.constData(),
+    int result = astro_account_handler_restore(
+        m_accountHandler,
+        accountsRootBytes.constData(),
+        "primary",
         m_storagePassphrase.constData(),
         onlySendToVerifiedUsers ? 1 : 0,
-        &client,
         &error
     );
+    if (result == 0) {
+        if (error) { astro_string_free(error); error = nullptr; }
+        QString migrationError;
+        if (!migrateLegacyMatrixSession(dataPath, m_accountsRoot, &migrationError)) {
+            m_matrixRestoreInProgress = false;
+            emit storageFailed(migrationError);
+            return;
+        }
+        result = astro_account_handler_restore(
+            m_accountHandler,
+            accountsRootBytes.constData(),
+            "primary",
+            m_storagePassphrase.constData(),
+            onlySendToVerifiedUsers ? 1 : 0,
+            &error
+        );
+    }
 
-    if (result < 0 || (result == 1 && !client)) {
+    if (result < 0) {
         QString message = error
             ? rustErrorToQString(error)
             : tr("Could not initialise Matrix session restoration");
@@ -321,7 +434,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         return;
     }
 
-    m_matrixClient = client;
+    m_matrixClient = nullptr; // borrowed pointer is acquired after restore completes
     m_matrixSessionActive = false;
     if (m_matrixRestorePollTimer)
         m_matrixRestorePollTimer->start();
@@ -330,11 +443,12 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
 
 void StorageWorker::pollMatrixSessionRestore()
 {
-    if (!m_matrixRestoreInProgress || !m_matrixClient)
+    if (!m_matrixRestoreInProgress || !m_accountHandler)
         return;
 
+    const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
     char *error = nullptr;
-    const int result = astro_matrix_restore_poll(m_matrixClient, &error);
+    const int result = astro_account_handler_restore_poll(m_accountHandler, accountIdBytes.constData(), &error);
     if (result == 0) {
         if (error)
             astro_string_free(error);
@@ -352,7 +466,10 @@ void StorageWorker::pollMatrixSessionRestore()
         if (error)
             astro_string_free(error);
 
-        astro_matrix_close(m_matrixClient);
+        const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
+        char *removeError = nullptr;
+        astro_account_handler_remove(m_accountHandler, accountIdBytes.constData(), &removeError);
+        if (removeError) astro_string_free(removeError);
         m_matrixClient = nullptr;
         m_matrixSessionActive = false;
         if (m_storagePassphraseVerified) {
@@ -372,6 +489,27 @@ void StorageWorker::pollMatrixSessionRestore()
     if (error)
         astro_string_free(error);
 
+    char *selectError = nullptr;
+    const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
+    if (astro_account_handler_set_active(m_accountHandler, accountIdBytes.constData(), &selectError) != 0) {
+        const QString message = selectError ? rustErrorToQString(selectError)
+                                            : tr("Could not select the restored Matrix account");
+        if (selectError) astro_string_free(selectError);
+        emit storageFailed(message);
+        emit sessionRestored(false);
+        return;
+    }
+    if (selectError) astro_string_free(selectError);
+    m_matrixClient = astro_account_handler_get_active_client(m_accountHandler, &selectError);
+    if (!m_matrixClient) {
+        const QString message = selectError ? rustErrorToQString(selectError)
+                                            : tr("Could not access the restored Matrix account");
+        if (selectError) astro_string_free(selectError);
+        emit storageFailed(message);
+        emit sessionRestored(false);
+        return;
+    }
+    if (selectError) astro_string_free(selectError);
     m_matrixSessionActive = true;
 
     // If no encrypted room snapshot existed, successful SDK restoration is
@@ -434,10 +572,13 @@ void StorageWorker::closeStorage()
     m_storageOpenedNotified = false;
     m_matrixSessionActive = false;
 
-    if (m_matrixClient) {
-        astro_matrix_close(m_matrixClient);
-        m_matrixClient = nullptr;
+    m_matrixClient = nullptr; // account handler owns all loaded clients
+    if (m_accountHandler) {
+        astro_account_handler_close(m_accountHandler);
+        m_accountHandler = nullptr;
     }
+    m_accountsRoot.clear();
+    m_activeAccountId = QStringLiteral("primary");
 
     emit storageClosed();
 }
