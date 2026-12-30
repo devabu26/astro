@@ -323,6 +323,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     }
     const QString startupAccountPath = QDir(m_accountsRoot).filePath(startupAccountId);
     const QByteArray startupCachePathBytes = startupAccountPath.toUtf8();
+    const QByteArray startupAccountIdBytes = startupAccountId.toUtf8();
     const QByteArray legacyCachePathBytes = dataPath.toUtf8();
     char *cachedJson = nullptr;
     char *error = nullptr;
@@ -424,15 +425,15 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     }
     if (error) astro_string_free(error);
 
-    // Restore the migrated/default account first. If no account-index entry
-    // exists yet, the registry can still discover a copied legacy session.
+    // Restore the account selected in the persistent registry. Legacy
+    // single-account installations continue to fall back to "primary".
     m_matrixRestoreInProgress = true;
     emit sessionRestoreStarted();
     error = nullptr;
     int result = astro_account_handler_restore(
         m_accountHandler,
         accountsRootBytes.constData(),
-        "primary",
+        startupAccountIdBytes.constData(),
         m_storagePassphrase.constData(),
         onlySendToVerifiedUsers ? 1 : 0,
         &error
@@ -459,7 +460,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         result = astro_account_handler_restore(
             m_accountHandler,
             accountsRootBytes.constData(),
-            startupAccountId.toUtf8().constData(),
+            startupAccountIdBytes.constData(),
             m_storagePassphrase.constData(),
             onlySendToVerifiedUsers ? 1 : 0,
             &error
