@@ -1848,7 +1848,7 @@ void StorageWorker::addMatrixAccount(
     const QByteArray user = username.toUtf8();
     QByteArray secret = password.toUtf8();
     if (id.isEmpty() || server.isEmpty() || user.isEmpty() || secret.isEmpty()) {
-        secret.fill('\\0');
+        secret.fill('\0');
         emit storageFailed(tr("Enter an account ID, homeserver, username and password"));
         return;
     }
@@ -1857,7 +1857,7 @@ void StorageWorker::addMatrixAccount(
     const int result = astro_account_handler_login(m_accountHandler, root.constData(), id.constData(),
         m_storagePassphrase.constData(), server.constData(), user.constData(), secret.constData(),
         onlySendToVerifiedUsers ? 1 : 0, &error);
-    secret.fill('\\0');
+    secret.fill('\0');
     if (result != 0) {
         const QString message = error ? rustErrorToQString(error) : tr("Could not add Matrix account");
         if (error) astro_string_free(error);
