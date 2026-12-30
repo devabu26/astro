@@ -15,6 +15,7 @@ Item {
     property bool addAccountExpanded: false
     property bool addingAccount: false
     property var accountProfiles: ({})
+    property var pendingProfileAccountIds: []
 
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
@@ -54,16 +55,20 @@ Item {
     }
 
     function requestActiveAccountProfile() {
-        if (root.backend && root.activeAccountId)
+        if (root.backend && root.activeAccountId) {
+            var pending = root.pendingProfileAccountIds.slice(0)
+            pending.push(root.activeAccountId)
+            root.pendingProfileAccountIds = pending
             root.backend.refreshMatrixAccountProfile()
+        }
     }
 
-    function updateActiveAccountProfile(json, error) {
-        if (error || !json || !root.activeAccountId)
+    function updateActiveAccountProfile(accountId, json, error) {
+        if (!accountId || error || !json)
             return
         try {
             var profile = JSON.parse(json)
-            var previous = root.profileFor(root.activeAccountId)
+            var previous = root.profileFor(accountId)
             var next = {
                 user_id: profile.user_id || previous.user_id || "",
                 display_name: profile.display_name || "",
@@ -71,9 +76,9 @@ Item {
                 avatar_data: previous.avatar_url === (profile.avatar_url || "")
                     ? (previous.avatar_data || "") : ""
             }
-            root.saveProfile(root.activeAccountId, next)
+            root.saveProfile(accountId, next)
             if (next.avatar_url && !next.avatar_data && root.backend)
-                root.backend.requestSenderAvatar("account-list-avatar:" + root.activeAccountId, next.avatar_url)
+                root.backend.requestSenderAvatar("account-list-avatar:" + accountId, next.avatar_url)
         } catch (e) {
             console.warn("ASTRO_ACCOUNTS: could not parse account profile", e)
         }
@@ -117,9 +122,9 @@ Item {
                     root.primaryAccountId = root.activeAccountId || (root.accounts.length ? root.accounts[0] : "")
                     accountSettings.primaryAccountId = root.primaryAccountId
                 }
-                root.loadAccountProfiles()
                 root.accountError = ""
-                root.requestActiveAccountProfile()
+                if (root.pendingProfileAccountIds.length === 0)
+                    root.requestActiveAccountProfile()
             } catch (e) {
                 root.accountError = qsTranslate("AccountSettingsPage", "Could not read account list.")
             }
@@ -153,7 +158,10 @@ Item {
             root.refreshAccounts()
         }
         function onMatrixAccountProfileRetrieved(json, error) {
-            root.updateActiveAccountProfile(json, error)
+            var pending = root.pendingProfileAccountIds.slice(0)
+            var accountId = pending.length ? pending.shift() : root.activeAccountId
+            root.pendingProfileAccountIds = pending
+            root.updateActiveAccountProfile(accountId, json, error)
         }
         function onSenderAvatarRetrieved(requestKey, dataUrl) {
             root.updateAccountAvatar(requestKey, dataUrl)
@@ -164,7 +172,10 @@ Item {
     // SettingsPage injects the backend after the Loader creates this page.
     // Refresh again when that happens, otherwise the initial request is skipped.
     onBackendChanged: refreshAccounts()
-    Component.onCompleted: refreshAccounts()
+    Component.onCompleted: {
+        loadAccountProfiles()
+        refreshAccounts()
+    }
 
     Flickable {
         anchors.fill: parent
