@@ -1936,8 +1936,13 @@ void StorageWorker::removeMatrixAccount(const QString &accountId)
     if (error) {
         const QString message = rustErrorToQString(error);
         astro_string_free(error);
-        emit matrixActiveAccountChanged(accountId, message);
-        return;
+        // A missing in-memory manager is expected for saved accounts. Only
+        // abort for other registry/FFI errors; unloaded accounts are restored
+        // below before attempting the remote logout.
+        if (!message.startsWith(QStringLiteral("Account not loaded:"))) {
+            emit matrixActiveAccountChanged(accountId, message);
+            return;
+        }
     }
 
     // Saved accounts may not have a live SDK manager yet. Restore them first
