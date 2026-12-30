@@ -196,7 +196,10 @@ mod tests {
         index.save(&root).unwrap();
 
         let loaded = AccountIndex::load(&root).unwrap();
-        assert_eq!(loaded.account_ids(), &["personal", "work_2"]);
+        assert_eq!(
+            loaded.account_ids(),
+            &vec!["personal".to_owned(), "work_2".to_owned()]
+        );
         assert_eq!(loaded.active_account_id(), Some("work_2"));
         let _ = std::fs::remove_dir_all(root);
     }
