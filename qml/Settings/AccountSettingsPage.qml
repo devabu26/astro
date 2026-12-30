@@ -9,6 +9,7 @@ Item {
     property var accounts: []
     property string activeAccountId: ""
     property string primaryAccountId: ""
+    property string pendingPrimaryAccountId: ""
     property string accountError: ""
     property string pendingRemovalAccountId: ""
     property bool addAccountExpanded: false
@@ -55,7 +56,13 @@ Item {
             if (error) {
                 root.accountError = error
                 root.addingAccount = false
+                root.pendingPrimaryAccountId = ""
                 return
+            }
+            if (root.pendingPrimaryAccountId === accountId) {
+                accountSettings.primaryAccountId = accountId
+                root.primaryAccountId = accountId
+                root.pendingPrimaryAccountId = ""
             }
             root.activeAccountId = accountId
             if (root.addingAccount) {
@@ -243,8 +250,7 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: {
-                                    accountSettings.primaryAccountId = accountId
-                                    root.primaryAccountId = accountId
+                                    root.pendingPrimaryAccountId = accountId
                                     if (root.backend)
                                         root.backend.switchMatrixAccount(accountId)
                                 }
