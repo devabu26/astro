@@ -275,7 +275,7 @@ Item {
                                     return name.length ? name.charAt(0).toUpperCase() : "?"
                                 }
                                 color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
-                                fontSize: "large"
+                                font.pixelSize: units.gu(2.5)
                                 font.bold: true
                                 visible: !root.profileFor(accountId).avatar_data
                             }
@@ -487,7 +487,7 @@ Item {
                 width: parent.width
                 visible: root.accountError.length > 0
                 text: root.accountError
-                color: UbuntuColors.red
+                color: "#D9534F"
                 wrapMode: Text.WordWrap
             }
 
