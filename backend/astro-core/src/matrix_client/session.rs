@@ -327,6 +327,14 @@ impl MatrixClientManager {
             .session()
             .ok_or_else(|| "Matrix login returned no session".to_string())?;
 
+        // Device IDs are not credentials, and are essential when diagnosing
+        // a session that authenticates successfully but is absent from /devices.
+        eprintln!(
+            "ASTRO_MATRIX_DEVICE: login session user_id={} device_id={}",
+            session.user_id,
+            session.device_id
+        );
+
         eprintln!("ASTRO DEBUG: Matrix session obtained");
 
         manager.runtime.block_on(async {
