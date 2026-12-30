@@ -241,8 +241,12 @@ void Backend::removeMatrixAccountAvatar()
 
 void Backend::refreshMatrixDevices()
 {
-    
+    qInfo() << "ASTRO_MATRIX_DEVICE: Backend::refreshMatrixDevices"
+            << "storageReady=" << m_storageReady
+            << "sessionActive=" << m_matrixSessionActive;
+
     if (!m_storageReady) {
+        qWarning() << "ASTRO_MATRIX_DEVICE: device refresh blocked: storage is not ready";
         emit matrixDevicesRetrieved(
             QString(),
             tr("Encrypted storage is not open")
