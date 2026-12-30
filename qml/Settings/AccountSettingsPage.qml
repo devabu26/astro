@@ -60,6 +60,9 @@ Item {
         }
     }
 
+    // SettingsPage injects the backend after the Loader creates this page.
+    // Refresh again when that happens, otherwise the initial request is skipped.
+    onBackendChanged: refreshAccounts()
     Component.onCompleted: refreshAccounts()
 
     Flickable {
