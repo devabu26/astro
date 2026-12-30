@@ -52,12 +52,13 @@ bool migrateLegacyMatrixSession(const QString &dataPath, const QString &accounts
         return true;
 
     const QString primaryPath = QDir(accountsRoot).filePath(QStringLiteral("primary"));
-    if (QFileInfo::exists(primaryPath)) {
-        if (QFileInfo::exists(QDir(primaryPath).filePath(QStringLiteral("astro-session.bin"))))
-            return true;
-        *error = QStringLiteral("The primary account migration directory already exists but has no session file");
-        return false;
-    }
+    if (QFileInfo::exists(primaryPath) &&
+        QFileInfo::exists(QDir(primaryPath).filePath(QStringLiteral("astro-session.bin"))))
+        return true;
+
+    // The per-account room-cache migration may have created primaryPath
+    // before the legacy Matrix session is copied. Preserve that cache while
+    // merging the staged session/store files into the existing directory.
 
     const QString stagingPath = QDir(accountsRoot).filePath(QStringLiteral(".primary-migration"));
     if (QFileInfo::exists(stagingPath)) {
@@ -91,7 +92,14 @@ bool migrateLegacyMatrixSession(const QString &dataPath, const QString &accounts
         }
     }
 
-    if (!QDir().rename(stagingPath, primaryPath)) {
+    if (QFileInfo::exists(primaryPath)) {
+        if (!copyDirectoryTree(stagingPath, primaryPath)) {
+            QDir(stagingPath).removeRecursively();
+            *error = QStringLiteral("Could not merge the legacy Matrix session into the primary account directory");
+            return false;
+        }
+        QDir(stagingPath).removeRecursively();
+    } else if (!QDir().rename(stagingPath, primaryPath)) {
         *error = QStringLiteral("Could not finalise the primary account session migration");
         return false;
     }
