@@ -1,5 +1,6 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
+import Qt.labs.settings 1.0
 
 Item {
     id: root
@@ -7,6 +8,7 @@ Item {
     property var themeManager
     property var accounts: []
     property string activeAccountId: ""
+    property string primaryAccountId: ""
     property string accountError: ""
     property string pendingRemovalAccountId: ""
     property bool addAccountExpanded: false
@@ -15,6 +17,12 @@ Item {
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
     readonly property color surfaceColor: themeManager ? themeManager.values["background.surface"] : "#1b2935"
+
+    Settings {
+        id: accountSettings
+        category: "AstroMatrixAccounts"
+        property string primaryAccountId: ""
+    }
 
     function refreshAccounts() {
         if (backend)
@@ -32,6 +40,12 @@ Item {
                 var result = JSON.parse(json)
                 root.accounts = result.account_ids || []
                 root.activeAccountId = result.active_account_id || ""
+                if (root.accounts.indexOf(accountSettings.primaryAccountId) >= 0) {
+                    root.primaryAccountId = accountSettings.primaryAccountId
+                } else {
+                    root.primaryAccountId = root.activeAccountId || (root.accounts.length ? root.accounts[0] : "")
+                    accountSettings.primaryAccountId = root.primaryAccountId
+                }
                 root.accountError = ""
             } catch (e) {
                 root.accountError = qsTranslate("AccountSettingsPage", "Could not read account list.")
@@ -106,7 +120,7 @@ Item {
             }
 
             Repeater {
-                model: root.accounts.filter(function(id) { return id === root.activeAccountId })
+                model: root.accounts.filter(function(id) { return id === root.primaryAccountId })
                 delegate: Rectangle {
                     width: contentColumn.width
                     height: units.gu(8)
@@ -174,11 +188,11 @@ Item {
                 color: root.primaryText
                 fontSize: "large"
                 font.bold: true
-                visible: root.accounts.some(function(id) { return id !== root.activeAccountId })
+                visible: root.accounts.some(function(id) { return id !== root.primaryAccountId })
             }
 
             Repeater {
-                model: root.accounts.filter(function(id) { return id !== root.activeAccountId })
+                model: root.accounts.filter(function(id) { return id !== root.primaryAccountId })
                 delegate: Rectangle {
                     width: contentColumn.width
                     height: units.gu(8)
@@ -229,6 +243,8 @@ Item {
                             MouseArea {
                                 anchors.fill: parent
                                 onClicked: {
+                                    accountSettings.primaryAccountId = accountId
+                                    root.primaryAccountId = accountId
                                     if (root.backend)
                                         root.backend.switchMatrixAccount(accountId)
                                 }
