@@ -932,19 +932,21 @@ Item {
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                         }
-                                        OptionSelector {
+                                        ThemeAwareDropdown {
                                             id: microphoneSourceSelector
                                             width: parent.width
+                                            themeManager: root.themeManager
                                             model: root.backend ? root.backend.rtcMicrophoneDevices() : [qsTranslate("SettingsPage", "Default (system microphone)")]
                                             selectedIndex: {
                                                 if (!root.backend) return 0
+                                                var devices = root.backend.rtcMicrophoneDevices()
                                                 var selectedDevice = root.backend.rtcMicrophoneDevice()
-                                                var index = model.indexOf(selectedDevice)
+                                                var index = devices.indexOf(selectedDevice)
                                                 return index > 0 ? index : 0
                                             }
-                                            onSelectedIndexChanged: {
-                                                if (root.backend && selectedIndex >= 0)
-                                                    root.backend.setRtcMicrophoneDevice(selectedIndex === 0 ? "" : model[selectedIndex])
+                                            onActivated: {
+                                                if (root.backend && index >= 0 && index < model.length)
+                                                    root.backend.setRtcMicrophoneDevice(index === 0 ? "" : model[index])
                                             }
                                         }
                                         Text {
