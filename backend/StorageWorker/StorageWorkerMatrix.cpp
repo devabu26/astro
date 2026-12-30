@@ -1829,10 +1829,12 @@ void StorageWorker::loginMatrix(
         return;
     }
 
+    if (!m_accountHandler) {
+        emit storageFailed(tr("Encrypted storage account registry is not open"));
+        return;
+    }
     if (m_matrixClient) {
-        emit storageFailed(
-            tr("A Matrix session is already active")
-        );
+        emit storageFailed(tr("A Matrix session is already active"));
         return;
     }
 
@@ -1870,11 +1872,13 @@ void StorageWorker::loginMatrix(
         return;
     }
 
-    // Authenticate through the Rust Matrix backend.
+    // Authenticate and register the first account through the registry.
     char *error = nullptr;
-
-    AstroMatrixClient *client = astro_matrix_login(
-        pathBytes.constData(),
+    const QByteArray accountsRootBytes = m_accountsRoot.toUtf8();
+    const int loginResult = astro_account_handler_login(
+        m_accountHandler,
+        accountsRootBytes.constData(),
+        "primary",
         m_storagePassphrase.constData(),
         homeserverBytes.constData(),
         usernameBytes.constData(),
@@ -1886,7 +1890,7 @@ void StorageWorker::loginMatrix(
     // The password is no longer needed after the FFI call.
     passwordBytes.fill('\0');
 
-    if (!client) {
+    if (loginResult != 0) {
         QString message =
             tr("Matrix login failed");
 
@@ -1906,7 +1910,22 @@ void StorageWorker::loginMatrix(
         astro_string_free(error);
     }
 
-    m_matrixClient = client;
+    char *selectError = nullptr;
+    if (astro_account_handler_set_active(m_accountHandler, "primary", &selectError) != 0) {
+        const QString message = selectError ? rustErrorToQString(selectError) : tr("Could not select Matrix account");
+        if (selectError) astro_string_free(selectError);
+        emit storageFailed(message);
+        return;
+    }
+    if (selectError) astro_string_free(selectError);
+    m_matrixClient = astro_account_handler_get_active_client(m_accountHandler, &selectError);
+    if (!m_matrixClient) {
+        const QString message = selectError ? rustErrorToQString(selectError) : tr("Could not access Matrix account");
+        if (selectError) astro_string_free(selectError);
+        emit storageFailed(message);
+        return;
+    }
+    if (selectError) astro_string_free(selectError);
     m_matrixSessionActive = true;
 
     registerPushTokenIfReady();
@@ -1981,7 +2000,20 @@ void StorageWorker::logoutMatrix()
         m_timelinePollTimer->stop();
     }
 
-    astro_matrix_close(m_matrixClient);
+    // The registry owns the client. Remove it only after server logout succeeds.
+    char *removeError = nullptr;
+    const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
+    const int removeResult = astro_account_handler_remove(
+        m_accountHandler, accountIdBytes.constData(), &removeError
+    );
+    if (removeResult < 0) {
+        const QString message = removeError ? rustErrorToQString(removeError)
+                                            : tr("Could not remove the logged-out account");
+        if (removeError) astro_string_free(removeError);
+        emit storageFailed(message);
+        return;
+    }
+    if (removeError) astro_string_free(removeError);
     m_matrixClient = nullptr;
     m_matrixSessionActive = false;
 
