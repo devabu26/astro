@@ -100,7 +100,18 @@ void Backend::addMatrixAccount(const QString &homeserver, const QString &usernam
 {
     if (!m_storageReady) { emit storageStatusChanged(tr("Unlock encrypted storage first")); return; }
     if (m_storageOperationInProgress) { emit storageStatusChanged(tr("Another operation is already in progress")); return; }
-    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces).remove('-');
+    QString localId;
+    for (const QChar character : username.trimmed()) {
+        const ushort value = character.unicode();
+        const bool safe = (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
+                          (value >= '0' && value <= '9') || value == '-' || value == '_';
+        if (safe) localId.append(character);
+        else if (!localId.isEmpty() && !localId.endsWith('_')) localId.append('_');
+        if (localId.size() >= 40) break;
+    }
+    while (localId.endsWith('_')) localId.chop(1);
+    if (localId.isEmpty()) localId = QStringLiteral("account");
+    const QString id = localId + QStringLiteral("_") + QUuid::createUuid().toString(QUuid::WithoutBraces).remove('-').left(8);
     m_storageOperationInProgress = true;
     emit requestAddMatrixAccount(id, homeserver.trimmed(), username.trimmed(), password, m_onlySendToVerifiedUsers);
 }
