@@ -20,6 +20,76 @@ impl AccountHandler {
         Self::default()
     }
 
+    /// Log in and register a new account in its own storage directory.
+    pub fn login_account(
+        &mut self,
+        accounts_root: &std::path::Path,
+        account_id: String,
+        passphrase: &str,
+        homeserver: &str,
+        username: &str,
+        password: &str,
+        only_send_to_verified_users: bool,
+    ) -> Result<(), String> {
+        Self::validate_account_id(&account_id)?;
+        if self.accounts.contains_key(&account_id) {
+            return Err(format!("Account already exists: {account_id}"));
+        }
+
+        let account_path = accounts_root.join(&account_id);
+        std::fs::create_dir_all(&account_path)
+            .map_err(|error| format!("Could not create account storage directory: {error}"))?;
+
+        let manager = MatrixClientManager::login(
+            &account_path,
+            passphrase,
+            homeserver,
+            username,
+            password,
+            only_send_to_verified_users,
+        )?;
+        self.insert(account_id, manager)
+    }
+
+    /// Restore and register a saved account from its isolated storage directory.
+    pub fn restore_account(
+        &mut self,
+        accounts_root: &std::path::Path,
+        account_id: String,
+        passphrase: &str,
+        only_send_to_verified_users: bool,
+    ) -> Result<bool, String> {
+        Self::validate_account_id(&account_id)?;
+        if self.accounts.contains_key(&account_id) {
+            return Err(format!("Account already exists: {account_id}"));
+        }
+
+        let account_path = accounts_root.join(&account_id);
+        let Some(manager) = MatrixClientManager::restore(
+            &account_path,
+            passphrase,
+            only_send_to_verified_users,
+        )? else {
+            return Ok(false);
+        };
+
+        self.insert(account_id, manager)?;
+        Ok(true)
+    }
+
+    /// Restrict IDs to safe directory-name characters before using them in paths.
+    fn validate_account_id(account_id: &str) -> Result<(), String> {
+        if account_id.is_empty()
+            || account_id.len() > 128
+            || !account_id
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        {
+            return Err("Account ID must contain only letters, numbers, hyphens or underscores (max 128 characters)".into());
+        }
+        Ok(())
+    }
+
     /// Insert an independently-created account manager.
     ///
     /// Account IDs are stable Astro-local identifiers, not Matrix user IDs.
