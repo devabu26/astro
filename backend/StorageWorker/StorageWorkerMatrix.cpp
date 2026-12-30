@@ -1911,6 +1911,7 @@ void StorageWorker::switchMatrixAccount(const QString &accountId)
     if (!m_typingRoomId.isEmpty()) { m_typingRoomId.clear(); }
     m_matrixClient = client;
     m_activeAccountId = accountId;
+    m_storagePath = QDir(m_accountsRoot).filePath(accountId);
     m_matrixSessionActive = true;
     if (m_timelinePollTimer) m_timelinePollTimer->start();
     emit matrixActiveAccountChanged(accountId, QString());
@@ -2092,6 +2093,7 @@ void StorageWorker::completeMatrixAccountRemoval(const QString &accountId)
         m_matrixClient = fallback;
         m_matrixSessionActive = fallback != nullptr;
         if (fallback) {
+            m_storagePath = QDir(m_accountsRoot).filePath(m_activeAccountId);
             if (m_timelinePollTimer) m_timelinePollTimer->start();
             fetchMatrixRooms();
         } else {
