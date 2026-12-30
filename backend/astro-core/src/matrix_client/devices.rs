@@ -14,15 +14,33 @@ impl MatrixClientManager {
 
             let current_device_id = client.device_id().map(ToString::to_string);
 
+            eprintln!(
+                "ASTRO_MATRIX_DEVICE: querying device list user_id={} current_device_id={}",
+                user_id,
+                current_device_id.as_deref().unwrap_or("<none>")
+            );
+
             let response = client
                 .devices()
                 .await
                 .map_err(|error| format!("Could not retrieve Matrix devices: {error}"))?;
 
+            eprintln!(
+                "ASTRO_MATRIX_DEVICE: homeserver returned {} devices for user_id={}",
+                response.devices.len(),
+                user_id
+            );
+
             let mut devices = Vec::with_capacity(response.devices.len());
 
             for session in response.devices {
                 let device_id = session.device_id.to_string();
+                eprintln!(
+                    "ASTRO_MATRIX_DEVICE: listed device user_id={} device_id={} is_current={}",
+                    user_id,
+                    device_id,
+                    current_device_id.as_deref() == Some(device_id.as_str())
+                );
 
                 let is_verified = client
                     .encryption()
