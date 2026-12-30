@@ -287,3 +287,74 @@ pub unsafe extern "C" fn astro_account_handler_remove(
         }
     }
 }
+
+/// Borrow a loaded Matrix client from the registry. The pointer is owned by
+/// the handler and becomes invalid when that account is removed or the handler
+/// is closed. C++ must never pass this borrowed pointer to astro_matrix_close().
+#[no_mangle]
+pub unsafe extern "C" fn astro_account_handler_get_client(
+    handle: *mut AccountHandler,
+    account_id: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut MatrixClientManager {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_account_error(error_out, "Account handler must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let id = read_input(account_id, "Account ID")?;
+        (&mut *handle)
+            .get_mut(id)
+            .map(|manager| manager as *mut MatrixClientManager)
+            .ok_or_else(|| format!("Account not loaded: {id}"))
+    }));
+    match result {
+        Ok(Ok(manager)) => manager,
+        Ok(Err(message)) => {
+            set_account_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error_with_code(error_out, "account.lookup_failed", Some("Unexpected Rust panic"));
+            ptr::null_mut()
+        }
+    }
+}
+
+/// Borrow the currently active Matrix client. The returned pointer is owned
+/// by the handler and must not be passed to astro_matrix_close().
+#[no_mangle]
+pub unsafe extern "C" fn astro_account_handler_get_active_client(
+    handle: *mut AccountHandler,
+    error_out: *mut *mut c_char,
+) -> *mut MatrixClientManager {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_account_error(error_out, "Account handler must not be null");
+        return ptr::null_mut();
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        (&mut *handle)
+            .active_mut()
+            .map(|manager| manager as *mut MatrixClientManager)
+            .ok_or_else(|| "No active Matrix account is loaded".to_string())
+    }));
+    match result {
+        Ok(Ok(manager)) => manager,
+        Ok(Err(message)) => {
+            set_account_error(error_out, &message);
+            ptr::null_mut()
+        }
+        Err(_) => {
+            set_error_with_code(error_out, "account.lookup_failed", Some("Unexpected Rust panic"));
+            ptr::null_mut()
+        }
+    }
+}
