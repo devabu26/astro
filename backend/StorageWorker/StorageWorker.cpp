@@ -400,6 +400,11 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
             m_storagePassphrase.fill('\0');
             m_storagePassphrase.clear();
             m_storagePath.clear();
+            if (m_accountHandler) {
+                astro_account_handler_close(m_accountHandler);
+                m_accountHandler = nullptr;
+            }
+            m_accountsRoot.clear();
             emit storageFailed(message);
         }
         return;
@@ -419,6 +424,11 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
             m_storagePassphrase.fill('\0');
             m_storagePassphrase.clear();
             m_storagePath.clear();
+            if (m_accountHandler) {
+                astro_account_handler_close(m_accountHandler);
+                m_accountHandler = nullptr;
+            }
+            m_accountsRoot.clear();
             emit storageFailed(
                 QStringLiteral("Could not unlock encrypted Astro storage. "
                                "The storage passphrase may be incorrect.")
@@ -481,6 +491,11 @@ void StorageWorker::pollMatrixSessionRestore()
             m_storagePassphrase.fill('\0');
             m_storagePassphrase.clear();
             m_storagePath.clear();
+            if (m_accountHandler) {
+                astro_account_handler_close(m_accountHandler);
+                m_accountHandler = nullptr;
+            }
+            m_accountsRoot.clear();
             emit storageFailed(tr("Could not restore Matrix session: ") + message);
         }
         return;
