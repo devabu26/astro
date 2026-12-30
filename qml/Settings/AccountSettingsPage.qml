@@ -14,6 +14,7 @@ Item {
     property string pendingRemovalAccountId: ""
     property bool addAccountExpanded: false
     property bool addingAccount: false
+    property var accountProfiles: ({})
 
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
@@ -23,6 +24,43 @@ Item {
         id: accountSettings
         category: "AstroMatrixAccounts"
         property string primaryAccountId: ""
+        property var accountProfiles: ({})
+    }
+
+
+    function profileFor(accountId) {
+        return root.accountProfiles[accountId] || ({})
+    }
+
+    function cacheProfile(accountId, profile) {
+        if (!accountId || !profile)
+            return
+        var updated = {}
+        for (var key in root.accountProfiles)
+            updated[key] = root.accountProfiles[key]
+        updated[accountId] = {
+            user_id: profile.user_id || "",
+            display_name: profile.display_name || "",
+            avatar_url: profile.avatar_url || "",
+            avatar_data: updated[accountId] ? (updated[accountId].avatar_data || "") : ""
+        }
+        root.accountProfiles = updated
+        accountSettings.accountProfiles = updated
+        if (profile.avatar_url && backend)
+            backend.requestSenderAvatar("account-list-avatar:" + accountId, profile.avatar_url)
+    }
+
+    function cacheAvatar(accountId, dataUrl) {
+        if (!accountId || !dataUrl)
+            return
+        var updated = {}
+        for (var key in root.accountProfiles)
+            updated[key] = root.accountProfiles[key]
+        var profile = updated[accountId] || ({})
+        profile.avatar_data = dataUrl
+        updated[accountId] = profile
+        root.accountProfiles = updated
+        accountSettings.accountProfiles = updated
     }
 
     function refreshAccounts() {
@@ -41,6 +79,7 @@ Item {
                 var result = JSON.parse(json)
                 root.accounts = result.account_ids || []
                 root.activeAccountId = result.active_account_id || ""
+                root.accountProfiles = accountSettings.accountProfiles || ({})
                 if (root.accounts.indexOf(accountSettings.primaryAccountId) >= 0) {
                     root.primaryAccountId = accountSettings.primaryAccountId
                 } else {
@@ -48,6 +87,8 @@ Item {
                     accountSettings.primaryAccountId = root.primaryAccountId
                 }
                 root.accountError = ""
+                if (root.activeAccountId && root.backend)
+                    root.backend.refreshMatrixAccountProfile()
             } catch (e) {
                 root.accountError = qsTranslate("AccountSettingsPage", "Could not read account list.")
             }
@@ -65,6 +106,8 @@ Item {
                 root.pendingPrimaryAccountId = ""
             }
             root.activeAccountId = accountId
+            if (root.backend)
+                root.backend.refreshMatrixAccountProfile()
             if (root.addingAccount) {
                 root.addingAccount = false
                 root.addAccountExpanded = false
@@ -78,6 +121,22 @@ Item {
         }
         function onMatrixSessionRestored(restored) {
             root.refreshAccounts()
+        }
+
+        function onMatrixAccountProfileRetrieved(json, error) {
+            if (error || !json || !root.activeAccountId)
+                return
+            try {
+                root.cacheProfile(root.activeAccountId, JSON.parse(json))
+            } catch (e) {
+                console.warn("ASTRO_ACCOUNTS: could not cache account profile", e)
+            }
+        }
+        function onSenderAvatarRetrieved(requestKey, dataUrl) {
+            var prefix = "account-list-avatar:"
+            if (requestKey.indexOf(prefix) !== 0)
+                return
+            root.cacheAvatar(requestKey.substring(prefix.length), dataUrl)
         }
     }
 
@@ -156,19 +215,33 @@ Item {
                             radius: width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: root.profileFor(accountId).avatar_data || ""
+                                fillMode: Image.PreserveAspectCrop
+                                visible: source !== ""
+                            }
                             Text {
                                 anchors.centerIn: parent
-                                text: accountId.length ? accountId.charAt(0).toUpperCase() : "?"
+                                text: {
+                                    var profile = root.profileFor(accountId)
+                                    var name = profile.display_name || profile.user_id || accountId
+                                    return name.length ? name.charAt(0).toUpperCase() : "?"
+                                }
                                 color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                                 fontSize: "large"
                                 font.bold: true
+                                visible: !root.profileFor(accountId).avatar_data
                             }
                         }
 
                         Label {
                             width: parent.width - units.gu(10)
                             anchors.verticalCenter: parent.verticalCenter
-                            text: accountId
+                            text: root.profileFor(accountId).display_name
+                                || root.profileFor(accountId).user_id
+                                || accountId
                             color: root.primaryText
                             elide: Text.ElideMiddle
                         }
@@ -228,12 +301,24 @@ Item {
                             radius: width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: root.profileFor(accountId).avatar_data || ""
+                                fillMode: Image.PreserveAspectCrop
+                                visible: source !== ""
+                            }
                             Text {
                                 anchors.centerIn: parent
-                                text: accountId.length ? accountId.charAt(0).toUpperCase() : "?"
+                                text: {
+                                    var profile = root.profileFor(accountId)
+                                    var name = profile.display_name || profile.user_id || accountId
+                                    return name.length ? name.charAt(0).toUpperCase() : "?"
+                                }
                                 color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                                 fontSize: "large"
                                 font.bold: true
+                                visible: !root.profileFor(accountId).avatar_data
                             }
                         }
 
