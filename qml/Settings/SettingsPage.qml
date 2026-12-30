@@ -558,10 +558,9 @@ Item {
                             source: Qt.resolvedUrl("AccountSettingsPage.qml")
 
                             onLoaded: {
-                                if (item) {
-                                    item.backend = root.backend
-                                    item.searchManager = settingsSearchManager
-                                }
+                                if (!item)
+                                    return
+                                item.backend = root.backend
                                 item.themeManager = root.themeManager
                             }
                         }
