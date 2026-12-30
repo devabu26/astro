@@ -183,7 +183,8 @@ Item {
                     }
                     Button {
                         text: qsTranslate("AccountSettingsPage", "Sign in and add account")
-                        color: UbuntuColors.blue
+                        color: root.themeManager
+                            ? root.themeManager.values["settings.button_primary"] : "#8069C4"
                         enabled: usernameField.text.indexOf(":") > 0 && usernameField.text.lastIndexOf(":") < usernameField.text.length - 1 && passwordField.text.length > 0
                         onClicked: {
                             var login = usernameField.text.trim()
