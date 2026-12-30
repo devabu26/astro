@@ -195,9 +195,30 @@ Item {
 
             Label {
                 width: parent.width
-                text: qsTranslate("AccountSettingsPage", "Removing an account disconnects it from this Astro installation. It does not remotely sign out the Matrix session or erase its encrypted account files.")
+                text: qsTranslate("AccountSettingsPage", "Removing an account signs it out on the homeserver and deletes its locally stored Astro session data. Other devices remain signed in.")
                 color: root.secondaryText
                 wrapMode: Text.WordWrap
+            }
+        }
+    }
+    
+    Dialog {
+        id: removeAccountDialog
+        title: qsTranslate("AccountSettingsPage", "Sign out and remove account?")
+        text: qsTranslate("AccountSettingsPage", "Astro will sign this device out of the Matrix account and delete its locally stored session data. Other devices will remain signed in.")
+
+        Button {
+            text: qsTranslate("AccountSettingsPage", "Cancel")
+            onClicked: removeAccountDialog.hide()
+        }
+        Button {
+            text: qsTranslate("AccountSettingsPage", "Sign out and remove")
+            color: UbuntuColors.red
+            onClicked: {
+                removeAccountDialog.hide()
+                if (root.backend && root.pendingRemovalAccountId.length > 0)
+                    root.backend.removeMatrixAccount(root.pendingRemovalAccountId)
+                root.pendingRemovalAccountId = ""
             }
         }
     }
