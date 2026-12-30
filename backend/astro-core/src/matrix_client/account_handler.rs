@@ -96,15 +96,14 @@ impl AccountHandler {
             only_send_to_verified_users,
         )?;
 
+        let previous_index = self.index.clone();
+        let previous_active = self.active_account_id.clone();
         self.insert(account_id.clone(), manager)?;
-        self.index.register(account_id)?;
+        self.index.register(account_id.clone())?;
         if let Err(error) = self.save_index() {
-            // Keep the in-memory registry consistent with the durable index.
-            if let Some(id) = self.active_account_id.clone() {
-                if !self.index.account_ids().iter().any(|known| known == &id) {
-                    self.active_account_id = None;
-                }
-            }
+            self.accounts.remove(&account_id);
+            self.index = previous_index;
+            self.active_account_id = previous_active;
             return Err(error);
         }
         Ok(())
@@ -133,11 +132,18 @@ impl AccountHandler {
             return Ok(false);
         };
 
+        let previous_index = self.index.clone();
+        let previous_active = self.active_account_id.clone();
         self.insert(account_id.clone(), manager)?;
         if !self.index.account_ids().iter().any(|id| id == &account_id) {
-            self.index.register(account_id)?;
+            self.index.register(account_id.clone())?;
         }
-        self.save_index()?;
+        if let Err(error) = self.save_index() {
+            self.accounts.remove(&account_id);
+            self.index = previous_index;
+            self.active_account_id = previous_active;
+            return Err(error);
+        }
         Ok(true)
     }
 
@@ -180,10 +186,19 @@ impl AccountHandler {
         if !self.accounts.contains_key(account_id) {
             return Err(format!("Account not found: {account_id}"));
         }
-        self.active_account_id = Some(account_id.to_owned());
         if self.index.account_ids().iter().any(|id| id == account_id) {
+            let previous_active = self.active_account_id.clone();
             self.index.set_active(account_id)?;
-            self.save_index()?;
+            self.active_account_id = Some(account_id.to_owned());
+            if let Err(error) = self.save_index() {
+                self.active_account_id = previous_active.clone();
+                if let Some(previous) = previous_active.as_deref() {
+                    let _ = self.index.set_active(previous);
+                }
+                return Err(error);
+            }
+        } else {
+            self.active_account_id = Some(account_id.to_owned());
         }
         Ok(())
     }
