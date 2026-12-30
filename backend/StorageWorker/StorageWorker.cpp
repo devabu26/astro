@@ -345,7 +345,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     // at the application data root for backwards compatibility in this stage.
     m_accountsRoot = QDir(dataPath).filePath(QStringLiteral("accounts"));
     if (!QDir().mkpath(m_accountsRoot)) {
-        m_storagePassphrase.fill('\\0');
+        m_storagePassphrase.fill('\0');
         m_storagePassphrase.clear();
         m_storagePath.clear();
         emit storageFailed(tr("Could not create the Matrix accounts directory"));
@@ -358,7 +358,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         const QString message = error ? rustErrorToQString(error)
                                       : tr("Could not open the Matrix account registry");
         if (error) astro_string_free(error);
-        m_storagePassphrase.fill('\\0');
+        m_storagePassphrase.fill('\0');
         m_storagePassphrase.clear();
         m_storagePath.clear();
         m_accountsRoot.clear();
