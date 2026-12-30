@@ -165,6 +165,7 @@ unsafe fn set_key_transfer_error(error_out: *mut *mut c_char, message: &str, imp
 }
 
 mod account;
+mod account_handler;
 mod devices;
 mod key_export;
 mod media;
@@ -179,6 +180,7 @@ mod utility;
 mod verification;
 
 pub use account::*;
+pub use account_handler::*;
 pub use devices::*;
 pub use key_export::*;
 pub use media::*;
