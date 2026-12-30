@@ -9,6 +9,8 @@ Item {
     property string activeAccountId: ""
     property string accountError: ""
     property string pendingRemovalAccountId: ""
+    property bool addAccountExpanded: false
+    property bool addingAccount: false
 
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
@@ -38,9 +40,16 @@ Item {
         function onMatrixActiveAccountChanged(accountId, error) {
             if (error) {
                 root.accountError = error
+                root.addingAccount = false
                 return
             }
             root.activeAccountId = accountId
+            if (root.addingAccount) {
+                root.addingAccount = false
+                root.addAccountExpanded = false
+                usernameField.text = ""
+                passwordField.text = ""
+            }
             root.refreshAccounts()
         }
         function onMatrixLoginSucceeded() {
@@ -63,33 +72,26 @@ Item {
             width: parent.width
             spacing: units.gu(2)
 
-            Rectangle {
+            Row {
                 width: parent.width
-                height: units.gu(11)
-                radius: units.gu(2)
-                color: root.surfaceColor
-                Column {
-                    anchors.fill: parent
-                    anchors.margins: units.gu(2)
-                    spacing: units.gu(1)
-                    Label {
-                        text: qsTranslate("AccountSettingsPage", "Matrix accounts")
-                        color: root.primaryText
-                        fontSize: "large"
-                    }
-                    Label {
-                        width: parent.width
-                        text: qsTranslate("AccountSettingsPage", "Add multiple Matrix accounts and switch between their separate sessions. Profile details remain in Profile settings.")
-                        color: root.secondaryText
-                        wrapMode: Text.WordWrap
+                height: units.gu(6)
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTranslate("AccountSettingsPage", "Signed-in accounts")
+                    color: root.primaryText
+                    fontSize: "large"
+                }
+                Item { width: units.gu(1); height: 1 }
+                Button {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: units.gu(5)
+                    height: units.gu(5)
+                    text: "+"
+                    onClicked: {
+                        root.addAccountExpanded = !root.addAccountExpanded
+                        root.accountError = ""
                     }
                 }
-            }
-
-            Label {
-                text: qsTranslate("AccountSettingsPage", "Signed-in accounts")
-                color: root.primaryText
-                fontSize: "large"
             }
 
             Repeater {
@@ -152,7 +154,8 @@ Item {
 
             Rectangle {
                 width: parent.width
-                height: units.gu(31)
+                visible: root.addAccountExpanded
+                height: visible ? units.gu(27) : 0
                 radius: units.gu(2)
                 color: root.surfaceColor
                 Column {
@@ -165,14 +168,9 @@ Item {
                         fontSize: "large"
                     }
                     TextField {
-                        id: homeserverField
-                        width: parent.width
-                        placeholderText: qsTranslate("AccountSettingsPage", "Homeserver (e.g. https://matrix.org)")
-                    }
-                    TextField {
                         id: usernameField
                         width: parent.width
-                        placeholderText: qsTranslate("AccountSettingsPage", "Username or Matrix ID")
+                        placeholderText: qsTranslate("AccountSettingsPage", "username:homeserver.org")
                     }
                     TextField {
                         id: passwordField
@@ -183,9 +181,17 @@ Item {
                     Button {
                         text: qsTranslate("AccountSettingsPage", "Sign in and add account")
                         color: UbuntuColors.blue
-                        enabled: homeserverField.text.length > 0 && usernameField.text.length > 0 && passwordField.text.length > 0
+                        enabled: usernameField.text.indexOf(":") > 0 && usernameField.text.lastIndexOf(":") < usernameField.text.length - 1 && passwordField.text.length > 0
                         onClicked: {
-                            root.backend.addMatrixAccount(homeserverField.text, usernameField.text, passwordField.text)
+                            var login = usernameField.text.trim()
+                            var separator = login.lastIndexOf(":")
+                            var username = login.substring(0, separator)
+                            var homeserver = login.substring(separator + 1)
+                            if (username.charAt(0) === "@")
+                                username = username.substring(1)
+                            root.addingAccount = true
+                            root.accountError = ""
+                            root.backend.addMatrixAccount("https://" + homeserver, username, passwordField.text)
                             passwordField.text = ""
                         }
                     }
