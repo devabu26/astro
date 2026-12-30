@@ -14,6 +14,7 @@ Item {
     property string pendingRemovalAccountId: ""
     property bool addAccountExpanded: false
     property bool addingAccount: false
+    property var accountProfiles: ({})
 
     readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
     readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
@@ -23,8 +24,76 @@ Item {
         id: accountSettings
         category: "AstroMatrixAccounts"
         property string primaryAccountId: ""
+        property string accountProfilesJson: "{}"
     }
 
+
+
+    function loadAccountProfiles() {
+        try {
+            var parsed = JSON.parse(accountSettings.accountProfilesJson || "{}")
+            root.accountProfiles = parsed && typeof parsed === "object" ? parsed : ({})
+        } catch (e) {
+            root.accountProfiles = ({})
+        }
+    }
+
+    function profileFor(accountId) {
+        return root.accountProfiles[accountId] || ({})
+    }
+
+    function saveProfile(accountId, profile) {
+        if (!accountId || !profile)
+            return
+        var updated = {}
+        for (var key in root.accountProfiles)
+            updated[key] = root.accountProfiles[key]
+        updated[accountId] = profile
+        root.accountProfiles = updated
+        accountSettings.accountProfilesJson = JSON.stringify(updated)
+    }
+
+    function requestActiveAccountProfile() {
+        if (root.backend && root.activeAccountId)
+            root.backend.refreshMatrixAccountProfile()
+    }
+
+    function updateActiveAccountProfile(json, error) {
+        if (error || !json || !root.activeAccountId)
+            return
+        try {
+            var profile = JSON.parse(json)
+            var previous = root.profileFor(root.activeAccountId)
+            var next = {
+                user_id: profile.user_id || previous.user_id || "",
+                display_name: profile.display_name || "",
+                avatar_url: profile.avatar_url || "",
+                avatar_data: previous.avatar_url === (profile.avatar_url || "")
+                    ? (previous.avatar_data || "") : ""
+            }
+            root.saveProfile(root.activeAccountId, next)
+            if (next.avatar_url && !next.avatar_data && root.backend)
+                root.backend.requestSenderAvatar("account-list-avatar:" + root.activeAccountId, next.avatar_url)
+        } catch (e) {
+            console.warn("ASTRO_ACCOUNTS: could not parse account profile", e)
+        }
+    }
+
+    function updateAccountAvatar(requestKey, dataUrl) {
+        var prefix = "account-list-avatar:"
+        if (requestKey.indexOf(prefix) !== 0 || !dataUrl)
+            return
+        var accountId = requestKey.substring(prefix.length)
+        var profile = root.profileFor(accountId)
+        if (!profile.avatar_url)
+            return
+        root.saveProfile(accountId, {
+            user_id: profile.user_id || "",
+            display_name: profile.display_name || "",
+            avatar_url: profile.avatar_url,
+            avatar_data: dataUrl
+        })
+    }
 
     function refreshAccounts() {
         if (backend)
@@ -48,7 +117,9 @@ Item {
                     root.primaryAccountId = root.activeAccountId || (root.accounts.length ? root.accounts[0] : "")
                     accountSettings.primaryAccountId = root.primaryAccountId
                 }
+                root.loadAccountProfiles()
                 root.accountError = ""
+                root.requestActiveAccountProfile()
             } catch (e) {
                 root.accountError = qsTranslate("AccountSettingsPage", "Could not read account list.")
             }
@@ -66,6 +137,7 @@ Item {
                 root.pendingPrimaryAccountId = ""
             }
             root.activeAccountId = accountId
+            root.requestActiveAccountProfile()
             if (root.addingAccount) {
                 root.addingAccount = false
                 root.addAccountExpanded = false
@@ -79,6 +151,12 @@ Item {
         }
         function onMatrixSessionRestored(restored) {
             root.refreshAccounts()
+        }
+        function onMatrixAccountProfileRetrieved(json, error) {
+            root.updateActiveAccountProfile(json, error)
+        }
+        function onSenderAvatarRetrieved(requestKey, dataUrl) {
+            root.updateAccountAvatar(requestKey, dataUrl)
         }
 
     }
@@ -158,19 +236,34 @@ Item {
                             radius: width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: root.profileFor(accountId).avatar_data || ""
+                                fillMode: Image.PreserveAspectCrop
+                                visible: source !== ""
+                                asynchronous: true
+                            }
                             Text {
                                 anchors.centerIn: parent
-                                text: accountId.length ? accountId.charAt(0).toUpperCase() : "?"
+                                text: {
+                                    var profile = root.profileFor(accountId)
+                                    var name = profile.display_name || profile.user_id || accountId
+                                    return name.length ? name.charAt(0).toUpperCase() : "?"
+                                }
                                 color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                                 fontSize: "large"
                                 font.bold: true
+                                visible: !root.profileFor(accountId).avatar_data
                             }
                         }
 
                         Label {
                             width: parent.width - units.gu(10)
                             anchors.verticalCenter: parent.verticalCenter
-                            text: accountId
+                            text: root.profileFor(accountId).display_name
+                                || root.profileFor(accountId).user_id
+                                || accountId
                             color: root.primaryText
                             elide: Text.ElideMiddle
                         }
@@ -230,12 +323,25 @@ Item {
                             radius: width / 2
                             anchors.verticalCenter: parent.verticalCenter
                             color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: root.profileFor(accountId).avatar_data || ""
+                                fillMode: Image.PreserveAspectCrop
+                                visible: source !== ""
+                                asynchronous: true
+                            }
                             Text {
                                 anchors.centerIn: parent
-                                text: accountId.length ? accountId.charAt(0).toUpperCase() : "?"
+                                text: {
+                                    var profile = root.profileFor(accountId)
+                                    var name = profile.display_name || profile.user_id || accountId
+                                    return name.length ? name.charAt(0).toUpperCase() : "?"
+                                }
                                 color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
                                 fontSize: "large"
                                 font.bold: true
+                                visible: !root.profileFor(accountId).avatar_data
                             }
                         }
 
