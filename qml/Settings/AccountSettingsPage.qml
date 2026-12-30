@@ -39,6 +39,17 @@ Item {
         }
     }
 
+
+    function pruneAccountProfiles(registeredIds) {
+        var updated = {}
+        for (var key in root.accountProfiles) {
+            if (registeredIds.indexOf(key) >= 0)
+                updated[key] = root.accountProfiles[key]
+        }
+        root.accountProfiles = updated
+        accountSettings.accountProfilesJson = JSON.stringify(updated)
+    }
+
     function profileFor(accountId) {
         return root.accountProfiles[accountId] || ({})
     }
@@ -115,6 +126,7 @@ Item {
             try {
                 var result = JSON.parse(json)
                 root.accounts = result.account_ids || []
+                root.pruneAccountProfiles(root.accounts)
                 root.activeAccountId = result.active_account_id || ""
                 if (root.accounts.indexOf(accountSettings.primaryAccountId) >= 0) {
                     root.primaryAccountId = accountSettings.primaryAccountId
