@@ -338,7 +338,12 @@ void StorageWorker::removeMatrixAccountAvatar()
 
 void StorageWorker::fetchMatrixDevices()
 {
+    qInfo() << "ASTRO_MATRIX_DEVICE: StorageWorker::fetchMatrixDevices"
+            << "hasClient=" << (m_matrixClient != nullptr)
+            << "restoreInProgress=" << m_matrixRestoreInProgress;
+
     if (!m_matrixClient) {
+        qWarning() << "ASTRO_MATRIX_DEVICE: device refresh has no active Matrix client";
         emit matrixDevicesUpdated(
             QString(),
             tr("No active Matrix session")
