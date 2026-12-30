@@ -579,6 +579,7 @@ Item {
         }
 
 
+        }
     }
 
     ContentPeer {
