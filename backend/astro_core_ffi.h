@@ -8,6 +8,7 @@ extern "C" {
 
 typedef struct AstroStorageManager AstroStorageManager;
 typedef struct AstroMatrixClient AstroMatrixClient;
+typedef struct AccountHandler AstroAccountHandler;
 typedef struct AstroRtcI420Frame AstroRtcI420Frame;
 
 typedef void (*AstroAttachmentProgressCallback)(
@@ -41,6 +42,61 @@ int32_t astro_room_cache_save(
 );
 int32_t astro_room_cache_delete(
     const char *path,
+    char **error_out
+);
+
+/*
+ * Multi-account Matrix registry. Account IDs are stable Astro-local IDs.
+ * The list result is JSON and must be released with astro_string_free().
+ */
+AstroAccountHandler *astro_account_handler_open(
+    const char *accounts_root,
+    char **error_out
+);
+void astro_account_handler_close(AstroAccountHandler *handle);
+int32_t astro_account_handler_list(
+    const AstroAccountHandler *handle,
+    char **json_out,
+    char **error_out
+);
+int32_t astro_account_handler_set_active(
+    AstroAccountHandler *handle,
+    const char *account_id,
+    char **error_out
+);
+int32_t astro_account_handler_login(
+    AstroAccountHandler *handle,
+    const char *accounts_root,
+    const char *account_id,
+    const char *passphrase,
+    const char *homeserver,
+    const char *username,
+    const char *password,
+    int32_t only_send_to_verified_users,
+    char **error_out
+);
+/* Returns 1 when restore starts, 0 when no session exists, -1 on error. */
+int32_t astro_account_handler_restore(
+    AstroAccountHandler *handle,
+    const char *accounts_root,
+    const char *account_id,
+    const char *passphrase,
+    int32_t only_send_to_verified_users,
+    char **error_out
+);
+/* Returns 1 when ready, 0 while pending, -1 on error. */
+int32_t astro_account_handler_restore_poll(
+    AstroAccountHandler *handle,
+    const char *account_id,
+    char **error_out
+);
+/* Removes the account from the index and closes its local manager.
+ * It does not delete encrypted account data or log out remotely.
+ * Returns 1 when removed, 0 when not found, -1 on error.
+ */
+int32_t astro_account_handler_remove(
+    AstroAccountHandler *handle,
+    const char *account_id,
     char **error_out
 );
 
