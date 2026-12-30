@@ -98,6 +98,10 @@ public slots:
     );
 
     void logoutMatrix();
+    void listMatrixAccounts();
+    void addMatrixAccount(const QString &accountId, const QString &homeserver, const QString &username, const QString &password, bool onlySendToVerifiedUsers);
+    void switchMatrixAccount(const QString &accountId);
+    void removeMatrixAccount(const QString &accountId);
 
     void setPushToken(const QString &token);
     void setPushPrivacyLevel(const QString &privacyLevel);
@@ -344,6 +348,8 @@ signals:
 
     void matrixLoginSucceeded();
     void matrixLogoutSucceeded();
+    void matrixAccountsUpdated(const QString &json, const QString &error);
+    void matrixActiveAccountChanged(const QString &accountId, const QString &error);
 
 
     // ---------------------------------------------------------
