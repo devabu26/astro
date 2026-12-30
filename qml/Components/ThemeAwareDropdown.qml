@@ -34,6 +34,12 @@ Item {
         ? units.gu(0.5) + visibleRows * rowHeight : 0)
     height: implicitHeight
 
+    function optionLabel(option) {
+        if (option === null || option === undefined)
+            return ""
+        return typeof option === "object" ? (option.label || "") : String(option)
+    }
+
     function progressColor(percent) {
         if (percent < 20)
             return "#F44336"
@@ -68,7 +74,7 @@ Item {
                 verticalAlignment: Text.AlignVCenter
                 text: root.model && root.selectedIndex >= 0
                     && root.selectedIndex < root.model.length
-                    ? root.model[root.selectedIndex].label : ""
+                    ? root.optionLabel(root.model[root.selectedIndex]) : ""
                 color: root.primaryText
                 font.family: root.themeManager
                     ? root.themeManager.values["text.font_family"] : "Ubuntu"
@@ -137,7 +143,7 @@ Item {
                                 width: parent.width - progress.width - units.gu(1)
                                 height: parent.height
                                 verticalAlignment: Text.AlignVCenter
-                                text: modelData ? modelData.label : ""
+                                text: root.optionLabel(modelData)
                                 color: root.primaryText
                                 font.family: root.themeManager
                                     ? root.themeManager.values["text.font_family"] : "Ubuntu"
@@ -149,8 +155,8 @@ Item {
                             Text {
                                 id: progress
                                 anchors.verticalCenter: parent.verticalCenter
-                                visible: modelData && modelData.percent >= 0
-                                    && modelData.percent < 100
+                                visible: modelData && typeof modelData === "object"
+                                    && modelData.percent >= 0 && modelData.percent < 100
                                 text: visible ? modelData.percent + "%" : ""
                                 color: visible
                                     ? root.progressColor(modelData.percent)
