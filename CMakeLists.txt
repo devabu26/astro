@@ -653,6 +653,7 @@ add_custom_command(
         backend/astro-core/src/ffi/verification.rs
         backend/astro-core/src/matrix_client.rs
         backend/astro-core/src/matrix_client/account.rs
+        backend/astro-core/src/matrix_client/account_handler.rs
         backend/astro-core/src/matrix_client/devices.rs
         backend/astro-core/src/matrix_client/messaging.rs
         backend/astro-core/src/matrix_client/rtc.rs
