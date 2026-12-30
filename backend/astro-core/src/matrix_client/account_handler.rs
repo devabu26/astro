@@ -99,9 +99,7 @@ impl AccountHandler {
         account_id: String,
         manager: MatrixClientManager,
     ) -> Result<(), String> {
-        if account_id.trim().is_empty() {
-            return Err("Account ID must not be empty".into());
-        }
+        Self::validate_account_id(&account_id)?;
         if self.accounts.contains_key(&account_id) {
             return Err(format!("Account already exists: {account_id}"));
         }
