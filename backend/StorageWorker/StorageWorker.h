@@ -613,6 +613,7 @@ private:
     AstroMatrixClient *m_matrixClient = nullptr;
     QString m_accountsRoot;
     QString m_activeAccountId = QStringLiteral("primary");
+    bool m_legacySessionMigrationPending = false;
     QOpenGLContext *m_rtcCameraOpenGLContext = nullptr;
     QOffscreenSurface *m_rtcCameraOffscreenSurface = nullptr;
     QMutex m_rtcCameraFrameMutex;
