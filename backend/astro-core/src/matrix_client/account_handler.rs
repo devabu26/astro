@@ -4,20 +4,64 @@
 //! sync task, encryption state, timelines, and MatrixRTC state. This registry
 //! deliberately does not merge account data or implicitly switch sessions.
 
-use super::MatrixClientManager;
+use super::{AccountIndex, MatrixClientManager};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 /// Owns the Matrix client managers loaded by Astro and tracks the selected one.
 #[derive(Default)]
 pub struct AccountHandler {
     accounts: HashMap<String, MatrixClientManager>,
     active_account_id: Option<String>,
+    accounts_root: Option<PathBuf>,
+    index: AccountIndex,
 }
 
 impl AccountHandler {
-    /// Create an empty account registry.
+    /// Create an empty in-memory account registry.
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Open the registry and load its persistent, non-secret account index.
+    pub fn open(accounts_root: impl AsRef<Path>) -> Result<Self, String> {
+        let accounts_root = accounts_root.as_ref().to_path_buf();
+        let index = AccountIndex::load(&accounts_root)?;
+        Ok(Self {
+            accounts: HashMap::new(),
+            active_account_id: index.active_account_id().map(str::to_owned),
+            accounts_root: Some(accounts_root),
+            index,
+        })
+    }
+
+    /// Return IDs discovered from the persistent index. These accounts still
+    /// need to be restored with their respective passphrases.
+    pub fn indexed_account_ids(&self) -> &[String] {
+        self.index.account_ids()
+    }
+
+    /// Load the index on first use and prevent a registry from spanning roots.
+    fn ensure_index_root(&mut self, accounts_root: &Path) -> Result<(), String> {
+        match self.accounts_root.as_deref() {
+            Some(root) if root != accounts_root => {
+                Err("Account registry is already associated with a different storage root".into())
+            }
+            Some(_) => Ok(()),
+            None => {
+                self.index = AccountIndex::load(accounts_root)?;
+                self.active_account_id = self.index.active_account_id().map(str::to_owned);
+                self.accounts_root = Some(accounts_root.to_path_buf());
+                Ok(())
+            }
+        }
+    }
+
+    fn save_index(&self) -> Result<(), String> {
+        if let Some(root) = self.accounts_root.as_deref() {
+            self.index.save(root)?;
+        }
+        Ok(())
     }
 
     /// Log in and register a new account in its own storage directory.
@@ -32,7 +76,10 @@ impl AccountHandler {
         only_send_to_verified_users: bool,
     ) -> Result<(), String> {
         Self::validate_account_id(&account_id)?;
-        if self.accounts.contains_key(&account_id) {
+        self.ensure_index_root(accounts_root)?;
+        if self.accounts.contains_key(&account_id)
+            || self.index.account_ids().iter().any(|id| id == &account_id)
+        {
             return Err(format!("Account already exists: {account_id}"));
         }
 
@@ -48,7 +95,19 @@ impl AccountHandler {
             password,
             only_send_to_verified_users,
         )?;
-        self.insert(account_id, manager)
+
+        self.insert(account_id.clone(), manager)?;
+        self.index.register(account_id)?;
+        if let Err(error) = self.save_index() {
+            // Keep the in-memory registry consistent with the durable index.
+            if let Some(id) = self.active_account_id.clone() {
+                if !self.index.account_ids().iter().any(|known| known == &id) {
+                    self.active_account_id = None;
+                }
+            }
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Restore and register a saved account from its isolated storage directory.
@@ -60,6 +119,7 @@ impl AccountHandler {
         only_send_to_verified_users: bool,
     ) -> Result<bool, String> {
         Self::validate_account_id(&account_id)?;
+        self.ensure_index_root(accounts_root)?;
         if self.accounts.contains_key(&account_id) {
             return Err(format!("Account already exists: {account_id}"));
         }
@@ -73,7 +133,11 @@ impl AccountHandler {
             return Ok(false);
         };
 
-        self.insert(account_id, manager)?;
+        self.insert(account_id.clone(), manager)?;
+        if !self.index.account_ids().iter().any(|id| id == &account_id) {
+            self.index.register(account_id)?;
+        }
+        self.save_index()?;
         Ok(true)
     }
 
@@ -117,6 +181,10 @@ impl AccountHandler {
             return Err(format!("Account not found: {account_id}"));
         }
         self.active_account_id = Some(account_id.to_owned());
+        if self.index.account_ids().iter().any(|id| id == account_id) {
+            self.index.set_active(account_id)?;
+            self.save_index()?;
+        }
         Ok(())
     }
 
@@ -156,6 +224,30 @@ impl AccountHandler {
             self.active_account_id = self.accounts.keys().next().cloned();
         }
         Some(removed)
+    }
+
+    /// Remove an account from the registry and persist that change.
+    ///
+    /// This does not delete its on-disk session or encrypted Matrix store.
+    pub fn remove_persisted(
+        &mut self,
+        account_id: &str,
+    ) -> Result<Option<MatrixClientManager>, String> {
+        let Some(manager) = self.accounts.remove(account_id) else {
+            return Ok(None);
+        };
+        let previous_index = self.index.clone();
+        self.index.remove(account_id);
+        if self.active_account_id.as_deref() == Some(account_id) {
+            self.active_account_id = self.index.active_account_id().map(str::to_owned);
+        }
+        if let Err(error) = self.save_index() {
+            self.accounts.insert(account_id.to_owned(), manager);
+            self.index = previous_index;
+            self.active_account_id = self.index.active_account_id().map(str::to_owned);
+            return Err(error);
+        }
+        Ok(Some(manager))
     }
 
     /// Return the stable IDs of all registered accounts.
