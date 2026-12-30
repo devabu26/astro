@@ -332,8 +332,9 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         &cachedJson,
         &error
     );
-    const bool loadedLegacyCache = cacheResult == 0;
-    if (cacheResult == 0) {
+    const bool loadedLegacyCache = cacheResult == 0
+        && startupAccountId == QStringLiteral("primary");
+    if (loadedLegacyCache) {
         cacheResult = astro_room_cache_load(
             legacyCachePathBytes.constData(),
             passphraseBytes.constData(),
