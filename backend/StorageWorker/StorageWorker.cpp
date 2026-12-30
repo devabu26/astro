@@ -487,7 +487,9 @@ void StorageWorker::pollMatrixSessionRestore()
     if (!m_matrixRestoreInProgress || !m_accountHandler)
         return;
 
-    const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
+    const bool removingAccount = !m_pendingAccountRemovalId.isEmpty();
+    const QString restoreAccountId = removingAccount ? m_pendingAccountRemovalId : m_activeAccountId;
+    const QByteArray accountIdBytes = restoreAccountId.toUtf8();
     char *error = nullptr;
     const int result = astro_account_handler_restore_poll(m_accountHandler, accountIdBytes.constData(), &error);
     if (result == 0) {
@@ -507,6 +509,12 @@ void StorageWorker::pollMatrixSessionRestore()
         if (error)
             astro_string_free(error);
 
+        if (removingAccount) {
+            m_pendingAccountRemovalId.clear();
+            emit matrixActiveAccountChanged(restoreAccountId,
+                tr("Could not restore the saved account to sign out: ") + message);
+            return;
+        }
         char *removeError = nullptr;
         astro_account_handler_remove(m_accountHandler, accountIdBytes.constData(), &removeError);
         if (removeError) astro_string_free(removeError);
@@ -533,6 +541,12 @@ void StorageWorker::pollMatrixSessionRestore()
 
     if (error)
         astro_string_free(error);
+
+    if (removingAccount) {
+        m_pendingAccountRemovalId.clear();
+        completeMatrixAccountRemoval(restoreAccountId);
+        return;
+    }
 
     char *selectError = nullptr;
     if (astro_account_handler_set_active(m_accountHandler, accountIdBytes.constData(), &selectError) != 0) {
