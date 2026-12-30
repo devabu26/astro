@@ -21,7 +21,7 @@ Item {
 
     Connections {
         target: root.backend
-        onMatrixAccountsRetrieved: {
+        function onMatrixAccountsRetrieved(json, error) {
             if (error) {
                 root.accountError = error
                 return
@@ -35,7 +35,7 @@ Item {
                 root.accountError = qsTranslate("AccountSettingsPage", "Could not read account list.")
             }
         }
-        onMatrixActiveAccountChanged: {
+        function onMatrixActiveAccountChanged(accountId, error) {
             if (error) {
                 root.accountError = error
                 return
@@ -43,8 +43,12 @@ Item {
             root.activeAccountId = accountId
             root.refreshAccounts()
         }
-        onMatrixLoginSucceeded: root.refreshAccounts()
-        onMatrixSessionRestored: root.refreshAccounts()
+        function onMatrixLoginSucceeded() {
+            root.refreshAccounts()
+        }
+        function onMatrixSessionRestored(restored) {
+            root.refreshAccounts()
+        }
     }
 
     Component.onCompleted: refreshAccounts()
