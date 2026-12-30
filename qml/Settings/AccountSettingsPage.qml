@@ -43,6 +43,7 @@ Item {
             root.refreshAccounts()
         }
         onMatrixLoginSucceeded: root.refreshAccounts()
+        onMatrixSessionRestored: root.refreshAccounts()
     }
 
     Component.onCompleted: refreshAccounts()
