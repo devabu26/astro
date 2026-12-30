@@ -608,7 +608,11 @@ private:
     // ---------------------------------------------------------
 
     // Rust Matrix client; its lifecycle is managed through the FFI.
+    // The registry owns every Matrix manager; m_matrixClient is a borrowed active-account pointer.
+    AstroAccountHandler *m_accountHandler = nullptr;
     AstroMatrixClient *m_matrixClient = nullptr;
+    QString m_accountsRoot;
+    QString m_activeAccountId = QStringLiteral("primary");
     QOpenGLContext *m_rtcCameraOpenGLContext = nullptr;
     QOffscreenSurface *m_rtcCameraOffscreenSurface = nullptr;
     QMutex m_rtcCameraFrameMutex;
