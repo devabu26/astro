@@ -1812,6 +1812,150 @@ void StorageWorker::redactRoomEvent(
     );
 }
 
+// Matrix account registry operations.
+
+void StorageWorker::listMatrixAccounts()
+{
+    if (!m_accountHandler) {
+        emit matrixAccountsUpdated(QString(), tr("Account registry is not open"));
+        return;
+    }
+    char *json = nullptr;
+    char *error = nullptr;
+    const int result = astro_account_handler_list(m_accountHandler, &json, &error);
+    if (result != 0 || !json) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not list Matrix accounts");
+        if (error) astro_string_free(error);
+        emit matrixAccountsUpdated(QString(), message);
+        return;
+    }
+    const QString value = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixAccountsUpdated(value, QString());
+}
+
+void StorageWorker::addMatrixAccount(
+    const QString &accountId, const QString &homeserver, const QString &username,
+    const QString &password, bool onlySendToVerifiedUsers)
+{
+    if (!m_accountHandler || m_storagePassphrase.isEmpty()) {
+        emit storageFailed(tr("Unlock encrypted storage before adding an account"));
+        return;
+    }
+    const QByteArray id = accountId.toUtf8();
+    const QByteArray server = homeserver.toUtf8();
+    const QByteArray user = username.toUtf8();
+    QByteArray secret = password.toUtf8();
+    if (id.isEmpty() || server.isEmpty() || user.isEmpty() || secret.isEmpty()) {
+        secret.fill('\\0');
+        emit storageFailed(tr("Enter an account ID, homeserver, username and password"));
+        return;
+    }
+    const QByteArray root = m_accountsRoot.toUtf8();
+    char *error = nullptr;
+    const int result = astro_account_handler_login(m_accountHandler, root.constData(), id.constData(),
+        m_storagePassphrase.constData(), server.constData(), user.constData(), secret.constData(),
+        onlySendToVerifiedUsers ? 1 : 0, &error);
+    secret.fill('\\0');
+    if (result != 0) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not add Matrix account");
+        if (error) astro_string_free(error);
+        emit storageFailed(message);
+        return;
+    }
+    if (error) astro_string_free(error);
+    switchMatrixAccount(accountId);
+}
+
+void StorageWorker::switchMatrixAccount(const QString &accountId)
+{
+    if (!m_accountHandler || accountId.trimmed().isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Account registry is not open"));
+        return;
+    }
+    const QByteArray id = accountId.toUtf8();
+    char *error = nullptr;
+    if (astro_account_handler_set_active(m_accountHandler, id.constData(), &error) != 0) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not switch Matrix account");
+        if (error) astro_string_free(error);
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+    if (error) astro_string_free(error);
+    error = nullptr;
+    AstroMatrixClient *client = astro_account_handler_get_active_client(m_accountHandler, &error);
+    if (!client) {
+        const QString message = error ? rustErrorToQString(error) : tr("Selected Matrix account is not loaded");
+        if (error) astro_string_free(error);
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+    if (error) astro_string_free(error);
+    if (m_timelinePollTimer) m_timelinePollTimer->stop();
+    if (m_rtcAudioPollTimer) m_rtcAudioPollTimer->stop();
+    if (m_rtcVideoPollTimer) m_rtcVideoPollTimer->stop();
+    if (!m_typingRoomId.isEmpty()) { m_typingRoomId.clear(); }
+    m_matrixClient = client;
+    m_activeAccountId = accountId;
+    m_matrixSessionActive = true;
+    if (m_timelinePollTimer) m_timelinePollTimer->start();
+    emit matrixActiveAccountChanged(accountId, QString());
+    fetchMatrixRooms();
+}
+
+void StorageWorker::removeMatrixAccount(const QString &accountId)
+{
+    if (!m_accountHandler || accountId.trimmed().isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Account registry is not open"));
+        return;
+    }
+    const bool removingActive = accountId == m_activeAccountId;
+    if (removingActive) {
+        if (m_timelinePollTimer) m_timelinePollTimer->stop();
+        stopRtcScreenShareCapture();
+        stopRtcCamera();
+        m_matrixClient = nullptr;
+        m_matrixSessionActive = false;
+    }
+    const QByteArray id = accountId.toUtf8();
+    char *error = nullptr;
+    const int result = astro_account_handler_remove(m_accountHandler, id.constData(), &error);
+    if (result < 0) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not remove Matrix account");
+        if (error) astro_string_free(error);
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+    if (error) astro_string_free(error);
+    if (removingActive) {
+        char *listJson = nullptr;
+        error = nullptr;
+        AstroMatrixClient *fallback = nullptr;
+        if (astro_account_handler_list(m_accountHandler, &listJson, &error) == 0 && listJson) {
+            const QJsonObject object = QJsonDocument::fromJson(QByteArray(listJson)).object();
+            const QStringList loaded = object.value(QStringLiteral("loaded_account_ids")).toVariant().toStringList();
+            astro_string_free(listJson);
+            if (!loaded.isEmpty()) {
+                const QString next = loaded.first();
+                const QByteArray nextBytes = next.toUtf8();
+                char *selectError = nullptr;
+                if (astro_account_handler_set_active(m_accountHandler, nextBytes.constData(), &selectError) == 0)
+                    fallback = astro_account_handler_get_active_client(m_accountHandler, &selectError);
+                if (selectError) astro_string_free(selectError);
+                if (fallback) m_activeAccountId = next;
+            }
+        }
+        if (error) astro_string_free(error);
+        m_matrixClient = fallback;
+        m_matrixSessionActive = fallback != nullptr;
+        if (fallback) fetchMatrixRooms();
+        else { m_activeAccountId.clear(); emit matrixRoomsUpdated(QStringLiteral("[]"), true); }
+    }
+    emit matrixActiveAccountChanged(m_activeAccountId, QString());
+    listMatrixAccounts();
+}
+
 // Matrix account login and logout.
 
 
