@@ -59,6 +59,19 @@ int32_t astro_account_handler_list(
     char **json_out,
     char **error_out
 );
+/* Borrowed client pointers are owned by the handler. Do not pass them to
+ * astro_matrix_close(); they become invalid when the account is removed or
+ * the handler is closed.
+ */
+AstroMatrixClient *astro_account_handler_get_client(
+    AstroAccountHandler *handle,
+    const char *account_id,
+    char **error_out
+);
+AstroMatrixClient *astro_account_handler_get_active_client(
+    AstroAccountHandler *handle,
+    char **error_out
+);
 int32_t astro_account_handler_set_active(
     AstroAccountHandler *handle,
     const char *account_id,
