@@ -97,50 +97,154 @@ Item {
                 }
             }
 
+            Label {
+                width: parent.width
+                text: qsTranslate("AccountSettingsPage", "PRIMARY")
+                color: root.primaryText
+                fontSize: "large"
+                font.bold: true
+            }
+
             Repeater {
-                model: root.accounts
+                model: root.accounts.filter(function(id) { return id === root.activeAccountId })
                 delegate: Rectangle {
                     width: contentColumn.width
                     height: units.gu(8)
                     radius: units.gu(1)
                     color: root.surfaceColor
                     property string accountId: modelData
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.backend && accountId !== root.activeAccountId)
+                                root.backend.switchMatrixAccount(accountId)
+                        }
+                    }
+
                     Row {
                         anchors.fill: parent
                         anchors.margins: units.gu(1)
                         spacing: units.gu(1)
-                        Column {
-                            width: parent.width - units.gu(18)
+
+                        Rectangle {
+                            width: units.gu(6)
+                            height: width
+                            radius: width / 2
                             anchors.verticalCenter: parent.verticalCenter
-                            Label {
-                                width: parent.width
-                                text: accountId
-                                color: root.primaryText
-                                elide: Text.ElideMiddle
-                            }
-                            Label {
-                                text: accountId === root.activeAccountId
-                                    ? qsTranslate("AccountSettingsPage", "Active account")
-                                    : qsTranslate("AccountSettingsPage", "Saved account")
-                                color: root.secondaryText
-                                fontSize: "small"
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            Text {
+                                anchors.centerIn: parent
+                                text: accountId.length ? accountId.charAt(0).toUpperCase() : "?"
+                                color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
+                                fontSize: "large"
+                                font.bold: true
                             }
                         }
-                        Button {
-                            text: accountId === root.activeAccountId
-                                ? qsTranslate("AccountSettingsPage", "Active")
-                                : qsTranslate("AccountSettingsPage", "Switch")
-                            enabled: accountId !== root.activeAccountId
+
+                        Label {
+                            width: parent.width - units.gu(10)
                             anchors.verticalCenter: parent.verticalCenter
-                            onClicked: root.backend.switchMatrixAccount(accountId)
+                            text: accountId
+                            color: root.primaryText
+                            elide: Text.ElideMiddle
                         }
-                        Button {
-                            text: qsTranslate("AccountSettingsPage", "Remove")
-                            color: UbuntuColors.red
+
+                        Item { width: units.gu(4); height: 1 }
+
+                        Label {
+                            text: "🗑️"
+                            fontSize: "large"
                             anchors.verticalCenter: parent.verticalCenter
-                            onClicked: {
-                                root.pendingRemovalAccountId = accountId
-                                removeAccountDialog.show()
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.pendingRemovalAccountId = accountId
+                                    removeAccountDialog.show()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Label {
+                width: parent.width
+                text: qsTranslate("AccountSettingsPage", "OTHER")
+                color: root.primaryText
+                fontSize: "large"
+                font.bold: true
+                visible: root.accounts.some(function(id) { return id !== root.activeAccountId })
+            }
+
+            Repeater {
+                model: root.accounts.filter(function(id) { return id !== root.activeAccountId })
+                delegate: Rectangle {
+                    width: contentColumn.width
+                    height: units.gu(8)
+                    radius: units.gu(1)
+                    color: root.surfaceColor
+                    property string accountId: modelData
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.backend)
+                                root.backend.switchMatrixAccount(accountId)
+                        }
+                    }
+
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        spacing: units.gu(1)
+
+                        Rectangle {
+                            width: units.gu(6)
+                            height: width
+                            radius: width / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            Text {
+                                anchors.centerIn: parent
+                                text: accountId.length ? accountId.charAt(0).toUpperCase() : "?"
+                                color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
+                                fontSize: "large"
+                                font.bold: true
+                            }
+                        }
+
+                        Label {
+                            width: parent.width - units.gu(16)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: accountId
+                            color: root.primaryText
+                            elide: Text.ElideMiddle
+                        }
+
+                        Label {
+                            text: "⭐"
+                            fontSize: "large"
+                            anchors.verticalCenter: parent.verticalCenter
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    if (root.backend)
+                                        root.backend.switchMatrixAccount(accountId)
+                                }
+                            }
+                        }
+
+                        Label {
+                            text: "🗑️"
+                            fontSize: "large"
+                            anchors.verticalCenter: parent.verticalCenter
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.pendingRemovalAccountId = accountId
+                                    removeAccountDialog.show()
+                                }
                             }
                         }
                     }
