@@ -756,4 +756,5 @@ private:
 
     // Storage may be unlocked without an authenticated Matrix session.
     bool m_matrixSessionActive = false;
+    bool m_onlySendToVerifiedUsers = false;
 };
