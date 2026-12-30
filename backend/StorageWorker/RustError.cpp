@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -194,6 +195,12 @@ QString rustErrorToQString(const char *error, const QString &fallback)
     const QJsonObject object = document.object();
     const QString code = object.value(QStringLiteral("code")).toString();
     const QString detail = object.value(QStringLiteral("detail")).toString();
+
+    // Keep the translated UI message concise, but retain the SDK diagnostic
+    // in the device journal so Matrix send/decryption failures can be traced.
+    if (!code.isEmpty() && !detail.isEmpty()) {
+        qWarning().noquote() << "ASTRO_RUST_ERROR:" << code << detail;
+    }
 
     if (code.isEmpty())
         return detail.isEmpty() ? fallback : detail;
