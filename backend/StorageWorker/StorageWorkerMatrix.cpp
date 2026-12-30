@@ -1923,36 +1923,140 @@ void StorageWorker::removeMatrixAccount(const QString &accountId)
         emit matrixActiveAccountChanged(accountId, tr("Account registry is not open"));
         return;
     }
-    const bool removingActive = accountId == m_activeAccountId;
-    if (removingActive) {
-        if (m_timelinePollTimer) m_timelinePollTimer->stop();
-        stopRtcScreenShareCapture();
-        stopRtcCamera();
-        m_matrixClient = nullptr;
-        m_matrixSessionActive = false;
+    if (m_matrixRestoreInProgress || !m_pendingAccountRemovalId.isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Another account operation is still in progress"));
+        return;
     }
+
     const QByteArray id = accountId.toUtf8();
     char *error = nullptr;
-    const int result = astro_account_handler_remove(m_accountHandler, id.constData(), &error);
-    if (result < 0) {
-        const QString message = error ? rustErrorToQString(error) : tr("Could not remove Matrix account");
+    AstroMatrixClient *client = astro_account_handler_get_client(
+        m_accountHandler, id.constData(), &error
+    );
+    if (error) {
+        const QString message = rustErrorToQString(error);
+        astro_string_free(error);
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+
+    // Saved accounts may not have a live SDK manager yet. Restore them first
+    // so logout is sent to the homeserver before any local data is removed.
+    if (!client) {
+        const QByteArray rootBytes = m_accountsRoot.toUtf8();
+        const QByteArray passphraseBytes = m_storagePassphrase;
+        const int restoreResult = astro_account_handler_restore(
+            m_accountHandler,
+            rootBytes.constData(),
+            id.constData(),
+            passphraseBytes.constData(),
+            m_onlySendToVerifiedUsers ? 1 : 0,
+            &error
+        );
+        if (restoreResult != 1) {
+            const QString message = error ? rustErrorToQString(error)
+                : (restoreResult == 0 ? tr("No saved session is available to sign out")
+                                      : tr("Could not restore the account before signing out"));
+            if (error) astro_string_free(error);
+            emit matrixActiveAccountChanged(accountId, message);
+            return;
+        }
         if (error) astro_string_free(error);
+        m_pendingAccountRemovalId = accountId;
+        m_matrixRestoreInProgress = true;
+        if (m_matrixRestorePollTimer)
+            m_matrixRestorePollTimer->start();
+        else {
+            m_matrixRestoreInProgress = false;
+            m_pendingAccountRemovalId.clear();
+            emit matrixActiveAccountChanged(accountId, tr("Account restore polling is unavailable"));
+        }
+        return;
+    }
+
+    completeMatrixAccountRemoval(accountId);
+}
+
+void StorageWorker::completeMatrixAccountRemoval(const QString &accountId)
+{
+    if (!m_accountHandler || accountId.isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Account registry is not open"));
+        return;
+    }
+
+    const bool removingActive = accountId == m_activeAccountId;
+    const QByteArray id = accountId.toUtf8();
+
+    if (removingActive) {
+        if (m_timelinePollTimer) m_timelinePollTimer->stop();
+        if (m_rtcAudioPollTimer) m_rtcAudioPollTimer->stop();
+        if (m_rtcVideoPollTimer) m_rtcVideoPollTimer->stop();
+        stopRtcScreenShareCapture();
+        stopRtcCamera();
+    }
+
+    AstroMatrixClient *client = astro_account_handler_get_client(
+        m_accountHandler, id.constData(), nullptr
+    );
+    if (!client) {
+        emit matrixActiveAccountChanged(accountId, tr("Could not access the account session for logout"));
+        if (removingActive && m_timelinePollTimer) m_timelinePollTimer->start();
+        return;
+    }
+
+    // Push relay registrations are device-scoped. Revoke this device's
+    // registration for the account before asking Matrix to log it out.
+    if (removingActive && !m_pushToken.isEmpty()) {
+        char *pushError = nullptr;
+        const int pushResult = astro_matrix_unregister_push_token(
+            client, m_pushToken.constData(), &pushError
+        );
+        if (pushError) astro_string_free(pushError);
+        if (pushResult != 0)
+            qWarning() << "ASTRO: call relay registration could not be revoked during account removal";
+    }
+
+    char *logoutError = nullptr;
+    const int logoutResult = astro_matrix_logout(client, &logoutError);
+    if (logoutResult != 0) {
+        const QString message = logoutError ? rustErrorToQString(logoutError)
+            : tr("Matrix logout failed; the account and its local data have been retained");
+        if (logoutError) astro_string_free(logoutError);
+        if (removingActive && m_timelinePollTimer) m_timelinePollTimer->start();
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+    if (logoutError) astro_string_free(logoutError);
+
+    // Only remove the registry entry after the homeserver accepted logout.
+    char *removeError = nullptr;
+    const int removeResult = astro_account_handler_remove(
+        m_accountHandler, id.constData(), &removeError
+    );
+    if (removeResult < 0) {
+        const QString message = removeError ? rustErrorToQString(removeError)
+            : tr("The account was signed out, but Astro could not remove its local registry entry");
+        if (removeError) astro_string_free(removeError);
         if (removingActive) {
-            char *restoreError = nullptr;
-            m_matrixClient = astro_account_handler_get_client(m_accountHandler, id.constData(), &restoreError);
-            m_matrixSessionActive = m_matrixClient != nullptr;
-            if (restoreError) astro_string_free(restoreError);
-            if (m_timelinePollTimer && m_matrixClient) m_timelinePollTimer->start();
+            m_matrixClient = nullptr;
+            m_matrixSessionActive = false;
         }
         emit matrixActiveAccountChanged(accountId, message);
         return;
     }
-    if (error) astro_string_free(error);
+    if (removeError) astro_string_free(removeError);
+
+    const QString accountPath = QDir(m_accountsRoot).filePath(accountId);
+    if (QDir(accountPath).exists() && !QDir(accountPath).removeRecursively())
+        qWarning() << "ASTRO_ACCOUNTS: signed out account, but could not delete local data at" << accountPath;
+
     if (removingActive) {
+        m_matrixClient = nullptr; // the removed manager owned the borrowed pointer
+        m_matrixSessionActive = false;
         char *listJson = nullptr;
-        error = nullptr;
+        char *listError = nullptr;
         AstroMatrixClient *fallback = nullptr;
-        if (astro_account_handler_list(m_accountHandler, &listJson, &error) == 0 && listJson) {
+        if (astro_account_handler_list(m_accountHandler, &listJson, &listError) == 0 && listJson) {
             const QJsonObject object = QJsonDocument::fromJson(QByteArray(listJson)).object();
             const QStringList loaded = object.value(QStringLiteral("loaded_account_ids")).toVariant().toStringList();
             astro_string_free(listJson);
@@ -1966,12 +2070,18 @@ void StorageWorker::removeMatrixAccount(const QString &accountId)
                 if (fallback) m_activeAccountId = next;
             }
         }
-        if (error) astro_string_free(error);
+        if (listError) astro_string_free(listError);
         m_matrixClient = fallback;
         m_matrixSessionActive = fallback != nullptr;
-        if (fallback) fetchMatrixRooms();
-        else { m_activeAccountId.clear(); emit matrixRoomsUpdated(QStringLiteral("[]"), true); }
+        if (fallback) {
+            if (m_timelinePollTimer) m_timelinePollTimer->start();
+            fetchMatrixRooms();
+        } else {
+            m_activeAccountId.clear();
+            emit matrixRoomsUpdated(QStringLiteral("[]"), true);
+        }
     }
+
     emit matrixActiveAccountChanged(m_activeAccountId, QString());
     listMatrixAccounts();
 }
