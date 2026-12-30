@@ -112,13 +112,18 @@ Item {
     }
 
     function refreshAccounts() {
-        if (backend)
-            backend.refreshMatrixAccounts()
+        if (!backend) {
+            console.warn("ASTRO_ACCOUNTS: backend is not assigned to AccountSettingsPage")
+            return
+        }
+        console.info("ASTRO_ACCOUNTS: requesting registered account list")
+        backend.refreshMatrixAccounts()
     }
 
     Connections {
         target: root.backend
         function onMatrixAccountsRetrieved(json, error) {
+            console.info("ASTRO_ACCOUNTS: account list response", json, error)
             if (error) {
                 root.accountError = error
                 return
@@ -372,7 +377,7 @@ Item {
                                     return name.length ? name.charAt(0).toUpperCase() : "?"
                                 }
                                 color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
-                                fontSize: "large"
+                                font.pixelSize: units.gu(2.5)
                                 font.bold: true
                                 visible: !root.profileFor(accountId).avatar_data
                             }
