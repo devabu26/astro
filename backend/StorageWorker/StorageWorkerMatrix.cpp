@@ -2058,6 +2058,19 @@ void StorageWorker::completeMatrixAccountRemoval(const QString &accountId)
     if (removingActive) {
         m_matrixClient = nullptr; // the removed manager owned the borrowed pointer
         m_matrixSessionActive = false;
+
+        // The legacy Astro room snapshot is currently shared at the app-data
+        // root. Clear it before loading another account so rooms from the
+        // removed account cannot flash in the newly selected account.
+        if (!m_storagePath.isEmpty()) {
+            const QByteArray cachePath = m_storagePath.toUtf8();
+            char *cacheError = nullptr;
+            if (astro_room_cache_delete(cachePath.constData(), &cacheError) < 0)
+                qWarning() << "ASTRO_STARTUP_CACHE: could not clear room snapshot after account removal:"
+                           << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
+            if (cacheError) astro_string_free(cacheError);
+        }
+
         char *listJson = nullptr;
         char *listError = nullptr;
         AstroMatrixClient *fallback = nullptr;
