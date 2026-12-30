@@ -12,6 +12,9 @@
 #include <QDebug>
 #include <QStringList>
 #include <QSettings>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QFile>
 
 namespace {
@@ -297,17 +300,33 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         return;
     }
 
-    // Each account owns its encrypted Astro room snapshot alongside its
-    // Matrix SDK store. The old application-root snapshot is read only as a
-    // one-time migration source for the legacy primary account.
+    // The registry's persisted active account is the account selected for
+    // the next launch. Fall back to "primary" for pre-multi-account installs
+    // and older indexes that do not yet record a selection.
     m_accountsRoot = QDir(dataPath).filePath(QStringLiteral("accounts"));
-    const QString primaryAccountPath = QDir(m_accountsRoot).filePath(QStringLiteral("primary"));
-    const QByteArray primaryCachePathBytes = primaryAccountPath.toUtf8();
+    QString startupAccountId = QStringLiteral("primary");
+    const QString accountIndexPath = QDir(m_accountsRoot).filePath(QStringLiteral("account-index.json"));
+    QFile accountIndexFile(accountIndexPath);
+    if (accountIndexFile.open(QIODevice::ReadOnly)) {
+        const QJsonObject index = QJsonDocument::fromJson(accountIndexFile.readAll()).object();
+        const QString candidate = index.value(QStringLiteral("active_account_id")).toString();
+        const QJsonArray ids = index.value(QStringLiteral("account_ids")).toArray();
+        bool validCandidate = !candidate.isEmpty()
+            && candidate.size() <= 128
+            && std::all_of(candidate.cbegin(), candidate.cend(), [](QChar ch) {
+                return ch.isLetterOrNumber() && ch.unicode() < 128
+                    || ch == QLatin1Char('-') || ch == QLatin1Char('_');
+            });
+        if (validCandidate && ids.contains(candidate))
+            startupAccountId = candidate;
+    }
+    const QString startupAccountPath = QDir(m_accountsRoot).filePath(startupAccountId);
+    const QByteArray startupCachePathBytes = startupAccountPath.toUtf8();
     const QByteArray legacyCachePathBytes = dataPath.toUtf8();
     char *cachedJson = nullptr;
     char *error = nullptr;
     int cacheResult = astro_room_cache_load(
-        primaryCachePathBytes.constData(),
+        startupCachePathBytes.constData(),
         passphraseBytes.constData(),
         &cachedJson,
         &error
@@ -335,8 +354,8 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     }
 
     m_storagePassphrase = passphraseBytes;
-    m_storagePath = primaryAccountPath;
-    m_activeAccountId = QStringLiteral("primary");
+    m_storagePath = startupAccountPath;
+    m_activeAccountId = startupAccountId;
     m_onlySendToVerifiedUsers = onlySendToVerifiedUsers;
     passphraseBytes.fill('\0');
 
@@ -349,12 +368,12 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
     if (cacheResult == 1 && cachedJson) {
         const QString snapshot = QString::fromUtf8(cachedJson);
         astro_string_free(cachedJson);
-        qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot for primary account";
+        qInfo() << "ASTRO_STARTUP_CACHE: loaded encrypted room snapshot for account" << startupAccountId;
         if (loadedLegacyCache) {
             const QByteArray snapshotBytes = snapshot.toUtf8();
             char *migrationError = nullptr;
             const int saved = astro_room_cache_save(
-                primaryCachePathBytes.constData(),
+                startupCachePathBytes.constData(),
                 m_storagePassphrase.constData(),
                 snapshotBytes.constData(),
                 &migrationError
@@ -416,7 +435,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         onlySendToVerifiedUsers ? 1 : 0,
         &error
     );
-    if (result == 0) {
+    if (result == 0 && startupAccountId == QStringLiteral("primary")) {
         if (error) { astro_string_free(error); error = nullptr; }
         QString migrationError;
         if (!migrateLegacyMatrixSession(dataPath, m_accountsRoot, &migrationError,
@@ -438,7 +457,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         result = astro_account_handler_restore(
             m_accountHandler,
             accountsRootBytes.constData(),
-            "primary",
+            startupAccountId.toUtf8().constData(),
             m_storagePassphrase.constData(),
             onlySendToVerifiedUsers ? 1 : 0,
             &error
