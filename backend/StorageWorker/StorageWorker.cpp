@@ -319,6 +319,7 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
 
     m_storagePassphrase = passphraseBytes;
     m_storagePath = dataPath;
+    m_onlySendToVerifiedUsers = onlySendToVerifiedUsers;
     passphraseBytes.fill('\0');
 
     // A successfully decrypted room snapshot independently verifies the
@@ -580,6 +581,8 @@ void StorageWorker::pollMatrixSessionRestore()
 
     qInfo() << "ASTRO_STARTUP_CACHE: Matrix session restore completed";
     emit sessionRestored(true);
+    emit matrixActiveAccountChanged(m_activeAccountId, QString());
+    listMatrixAccounts();
 }
 
 void StorageWorker::closeStorage()
