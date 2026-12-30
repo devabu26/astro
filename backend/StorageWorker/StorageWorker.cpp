@@ -13,7 +13,6 @@
 #include <QStringList>
 #include <QSettings>
 #include <QFile>
-#include <QDirIterator>
 
 namespace {
 
@@ -387,6 +386,16 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         if (!migrateLegacyMatrixSession(dataPath, m_accountsRoot, &migrationError,
                                         &m_legacySessionMigrationPending)) {
             m_matrixRestoreInProgress = false;
+            if (cacheResult < 0) {
+                m_storagePassphrase.fill('\0');
+                m_storagePassphrase.clear();
+                m_storagePath.clear();
+                if (m_accountHandler) {
+                    astro_account_handler_close(m_accountHandler);
+                    m_accountHandler = nullptr;
+                }
+                m_accountsRoot.clear();
+            }
             emit storageFailed(migrationError);
             return;
         }
