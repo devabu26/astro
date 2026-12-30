@@ -571,6 +571,8 @@ Item {
             Button {
                 width: parent.width
                 text: qsTranslate("LoginPage", "Sign in")
+                color: root.themeManager
+                    ? root.themeManager.values["settings.button_primary"] : "#8069C4"
 
                 enabled: !root.deletingData &&
                          homeserverField.text.trim().length > 0 &&
