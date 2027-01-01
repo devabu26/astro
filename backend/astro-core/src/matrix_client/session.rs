@@ -479,10 +479,10 @@ impl MatrixClientManager {
         if session.meta.user_id.to_string() != username {
             return Err("The credentials authenticated a different Matrix account; the saved account was not replaced".into());
         }
-        if soft_logout && session.meta.device_id.as_str() != saved.session.meta.device_id.as_str() {
+        if soft_logout && session.meta.device_id.to_string() != saved.session.meta.device_id.to_string() {
             return Err("The homeserver did not restore the existing device ID; refusing to attach the old encryption store to a different device".into());
         }
-        if !soft_logout && session.meta.device_id == saved.session.meta.device_id {
+        if !soft_logout && session.meta.device_id.to_string() == saved.session.meta.device_id.to_string() {
             return Err("The homeserver reused the invalidated device ID; refusing to attach a fresh encryption store to it".into());
         }
 
