@@ -51,6 +51,7 @@ MainView {
 
     // String state
     property string profileUserId: ""
+    property bool profileIsOwn: false
     property string profileUserName: ""
     property string profileAvatarUrl: ""
     property string profileAvatarMxcUri: ""
@@ -912,6 +913,7 @@ MainView {
                 }
                 root.profileUserId = userId
                 root.profileUserName = profile.display_name || userId
+                root.profileIsOwn = true
                 root.profileAvatarUrl = ""
                 root.profileAvatarMxcUri = profile.avatar_url || ""
                 root.profileReturnPage = "settings"
@@ -1413,6 +1415,7 @@ MainView {
                     return
                 root.profileUserId = userId
                 root.profileUserName = displayName
+                root.profileIsOwn = false
                 root.profileAvatarUrl = avatarUrl
                 root.profileAvatarMxcUri = avatarMxcUri || ""
                 root.profileReturnPage = "chat"
@@ -1451,6 +1454,7 @@ MainView {
             onUserProfileRequested: {
                 root.profileUserId = userId
                 root.profileUserName = displayName
+                root.profileIsOwn = false
                 root.profileAvatarUrl = avatarUrl
                 root.profileAvatarMxcUri = avatarMxcUri || ""
                 root.profileReturnPage = "room-information"
@@ -1468,6 +1472,7 @@ MainView {
                      root.showingProfileInformation
             enabled: visible
             userId: root.profileUserId
+            isOwnProfile: root.profileIsOwn
             userName: root.profileUserName
             avatarUrl: root.profileAvatarUrl
             avatarMediaSourceJson: root.profileAvatarMxcUri ? JSON.stringify({ url: root.profileAvatarMxcUri }) : ""
