@@ -169,6 +169,35 @@ impl MatrixClientManager {
             },
         );
 
+        // Watch the SDK's structured authentication events. Do not infer session
+        // expiry from arbitrary HTTP 401s: only UnknownToken after refresh failure
+        // moves this account into a re-authentication state.
+        let session_auth_state = Arc::new(AtomicU8::new(0));
+        let mut session_changes = client.subscribe_to_session_changes();
+        let session_auth_state_for_task = Arc::clone(&session_auth_state);
+        let session_change_task = runtime.spawn(async move {
+            loop {
+                match session_changes.recv().await {
+                    Ok(SessionChange::UnknownToken(unknown_token)) => {
+                        let state = if unknown_token.soft_logout { 1 } else { 2 };
+                        session_auth_state_for_task.store(state, Ordering::Release);
+                        eprintln!(
+                            "ASTRO_SESSION: homeserver rejected session token; soft_logout={}",
+                            unknown_token.soft_logout
+                        );
+                    }
+                    Ok(SessionChange::TokensRefreshed) => {
+                        session_auth_state_for_task.store(0, Ordering::Release);
+                        eprintln!("ASTRO_SESSION: access token refreshed successfully");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        eprintln!("ASTRO_SESSION: auth event watcher lagged; skipped {skipped} events");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
+
         let notification_queue = NotificationQueue::default();
         register_notification_handler(&client, notification_queue.clone());
         register_incoming_call_handler(&client, notification_queue.clone());
@@ -206,6 +235,8 @@ impl MatrixClientManager {
             rtc_modern_renewals: Arc::new(Mutex::new(HashMap::new())),
             rtc_renewals: Arc::new(Mutex::new(HashMap::new())),
             runtime: std::sync::Arc::new(runtime),
+            session_auth_state,
+            session_change_task: Some(session_change_task),
             restore_task: None,
             session_path,
             sync_task: None,
