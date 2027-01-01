@@ -235,3 +235,104 @@ pub unsafe extern "C" fn astro_matrix_remove_account_avatar(
         }
     }
 }
+
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_get_account_emails_json(
+    handle: *mut MatrixClientManager,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_account_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let manager = unsafe { &*handle };
+        manager.account_emails_json()
+    }));
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => { set_account_error(error_out, "Contact information contained an invalid null character"); ptr::null_mut() }
+        },
+        Ok(Err(message)) => { set_account_error(error_out, &message); ptr::null_mut() }
+        Err(_) => { set_account_error(error_out, "Unexpected Rust panic while retrieving Matrix contact information"); ptr::null_mut() }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_request_account_email_token(
+    handle: *mut MatrixClientManager,
+    email: *const c_char,
+    error_out: *mut *mut c_char,
+) -> *mut c_char {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_account_error(error_out, "Matrix client handle must not be null");
+        return ptr::null_mut();
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let email = read_input(email, "Email address")?;
+        let manager = unsafe { &*handle };
+        manager.request_account_email_token(&email)
+    }));
+    match result {
+        Ok(Ok(json)) => match CString::new(json) {
+            Ok(value) => value.into_raw(),
+            Err(_) => { set_account_error(error_out, "Email verification response contained an invalid null character"); ptr::null_mut() }
+        },
+        Ok(Err(message)) => { set_account_error(error_out, &message); ptr::null_mut() }
+        Err(_) => { set_account_error(error_out, "Unexpected Rust panic while requesting Matrix email verification"); ptr::null_mut() }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_complete_account_email(
+    handle: *mut MatrixClientManager,
+    client_secret: *const c_char,
+    sid: *const c_char,
+    password: *const c_char,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_account_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let client_secret = read_input(client_secret, "Email verification secret")?;
+        let sid = read_input(sid, "Email verification session")?;
+        let password = read_input(password, "Matrix password")?;
+        let manager = unsafe { &*handle };
+        manager.complete_account_email(&client_secret, &sid, &password)
+    }));
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => { set_account_error(error_out, &message); -1 }
+        Err(_) => { set_account_error(error_out, "Unexpected Rust panic while completing Matrix email verification"); -1 }
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn astro_matrix_remove_account_email(
+    handle: *mut MatrixClientManager,
+    email: *const c_char,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_account_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let email = read_input(email, "Email address")?;
+        let manager = unsafe { &*handle };
+        manager.remove_account_email(&email)
+    }));
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => { set_account_error(error_out, &message); -1 }
+        Err(_) => { set_account_error(error_out, "Unexpected Rust panic while removing Matrix email address"); -1 }
+    }
+}
