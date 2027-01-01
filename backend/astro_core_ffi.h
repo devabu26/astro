@@ -352,6 +352,12 @@ int32_t astro_matrix_set_account_pronouns(
     const char *pronouns,
     char **error_out
 );
+int32_t astro_matrix_set_account_time_zone(
+    AstroMatrixClient *handle,
+    const char *time_zone,
+    char **error_out
+);
+
 int32_t astro_matrix_set_account_description(
     AstroMatrixClient *handle,
     const char *description,
