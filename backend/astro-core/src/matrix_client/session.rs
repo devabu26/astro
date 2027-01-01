@@ -72,11 +72,16 @@ impl MatrixClientManager {
                 .with_decryption_settings(DecryptionSettings {
                     sender_device_trust_requirement: TrustRequirement::Untrusted,
                 })
-                // If an existing server-side backup key is available, retry
-                // a failed Megolm decryption against that backup. Do not
-                // automatically create backups or bootstrap cross-signing.
+                // Establish a cross-signing identity when the Matrix SDK can
+                // do so after login. This lets Astro's device-verification
+                // policy use the account's cryptographic identity instead of
+                // leaving new accounts permanently without one.
+                //
+                // Keep automatic backup creation disabled: recovery and
+                // Secret Storage setup must remain an explicit user-controlled
+                // step, rather than silently creating recovery material.
                 .with_encryption_settings(EncryptionSettings {
-                    auto_enable_cross_signing: false,
+                    auto_enable_cross_signing: true,
                     backup_download_strategy: BackupDownloadStrategy::AfterDecryptionFailure,
                     auto_enable_backups: false,
                 })
