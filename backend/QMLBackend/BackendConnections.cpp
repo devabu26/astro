@@ -655,6 +655,14 @@ Backend::Backend(QObject *parent)
 
    connect(
        this,
+       &Backend::requestLogoutAllMatrixDevices,
+       m_storageWorker,
+       &StorageWorker::logoutAllMatrixDevices,
+       Qt::QueuedConnection
+   );
+
+   connect(
+       this,
        &Backend::requestRevokeMatrixDevice,
        m_storageWorker,
        &StorageWorker::revokeMatrixDevice,
@@ -1761,6 +1769,14 @@ Backend::Backend(QObject *parent)
        Qt::QueuedConnection
    );
 
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixAllDevicesLogoutFinished,
+       this,
+       &Backend::matrixAllDevicesLogoutFinished,
+       Qt::QueuedConnection
+   );
 
    connect(
        m_storageWorker,
