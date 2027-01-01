@@ -1873,6 +1873,79 @@ void StorageWorker::addMatrixAccount(
     switchMatrixAccount(accountId);
 }
 
+void StorageWorker::reauthenticateMatrixAccount(
+    const QString &accountId,
+    const QString &password)
+{
+    if (!m_accountHandler || m_storagePassphrase.isEmpty()) {
+        emit matrixAccountReauthenticated(accountId, tr("Unlock encrypted storage before re-authenticating"));
+        return;
+    }
+    if (m_matrixRestoreInProgress || !m_pendingAccountRemovalId.isEmpty()) {
+        emit matrixAccountReauthenticated(accountId, tr("Another Matrix account operation is still in progress"));
+        return;
+    }
+    if (accountId != m_activeAccountId) {
+        emit matrixAccountReauthenticated(accountId, tr("Switch to this account before re-authenticating it"));
+        return;
+    }
+
+    const QByteArray id = accountId.toUtf8();
+    QByteArray secret = password.toUtf8();
+    if (id.isEmpty() || secret.isEmpty()) {
+        secret.fill('\\0');
+        emit matrixAccountReauthenticated(accountId, tr("Enter your Matrix password"));
+        return;
+    }
+
+    const QByteArray root = m_accountsRoot.toUtf8();
+    char *error = nullptr;
+    const int result = astro_account_handler_reauthenticate(
+        m_accountHandler,
+        root.constData(),
+        id.constData(),
+        m_storagePassphrase.constData(),
+        secret.constData(),
+        m_onlySendToVerifiedUsers ? 1 : 0,
+        &error
+    );
+    secret.fill('\\0');
+
+    if (result != 0) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not re-authenticate this Matrix account");
+        if (error) astro_string_free(error);
+        emit matrixAccountReauthenticated(accountId, message);
+        listMatrixAccounts();
+        return;
+    }
+    if (error) astro_string_free(error);
+
+    // The Rust handler replaced the manager. The old borrowed client pointer is
+    // invalid now; reacquire it before any further Matrix operation.
+    m_matrixClient = astro_account_handler_get_client(m_accountHandler, id.constData(), &error);
+    if (!m_matrixClient) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Re-authentication succeeded but the Matrix client could not be reopened");
+        if (error) astro_string_free(error);
+        m_matrixSessionActive = false;
+        emit matrixAccountReauthenticated(accountId, message);
+        listMatrixAccounts();
+        return;
+    }
+    if (error) astro_string_free(error);
+
+    m_matrixSessionActive = true;
+    m_storagePath = QDir(m_accountsRoot).filePath(accountId);
+    registerPushTokenIfReady();
+    if (m_timelinePollTimer) m_timelinePollTimer->start();
+    emit matrixAccountReauthenticated(accountId, QString());
+    listMatrixAccounts();
+    fetchMatrixRooms();
+}
+
 void StorageWorker::switchMatrixAccount(const QString &accountId)
 {
     if (!m_accountHandler || accountId.trimmed().isEmpty()) {
