@@ -771,7 +771,7 @@ Item {
 
         Label {
             width: parent.width
-            text: qsTranslate("ProfileSettings", "Your device time zone is pre-filled. Leave sharing disabled to keep it private, or edit the IANA identifier before saving.")
+            text: qsTranslate("ProfileSettings", "Your device time zone is pre-filled. Enable sharing to publish it; you can edit the IANA identifier first.")
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
         }
