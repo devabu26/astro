@@ -3234,10 +3234,13 @@ Item {
             messageComposer.sending = false
 
             if (error !== "") {
-                console.log(
+                console.warn(
                     "ASTRO: Message send failed:",
                     error
                 )
+                // The composer owns the visible status area. Logging alone
+                // leaves the user with no indication that an encrypted send failed.
+                messageComposer.statusText = error
                 return
             }
 
@@ -5016,6 +5019,8 @@ Item {
                         if (!root.backend || sending)
                             return
 
+                        // Clear the previous failure only when the user retries.
+                        statusText = ""
                         sending = true
 
                         if (contextMode === "edit") {
