@@ -1484,6 +1484,16 @@ MainView {
                 root.showingProfileInformation = false
                 root.showingRoomInformation = false
             }
+            onCallRoomRequested: {
+                root.showingProfileInformation = false
+                root.showingRoomInformation = false
+                root.openCallPage(roomId, roomName, true)
+            }
+            onEditProfileRequested: {
+                settingsPage.selectCategory("Profile")
+                root.showingProfileInformation = false
+                root.showingSettings = true
+            }
             onSharedRoomInformationRequested: {
                 if (chatPage.openRoomInformationForId(roomId)) {
                     root.showingProfileInformation = false
