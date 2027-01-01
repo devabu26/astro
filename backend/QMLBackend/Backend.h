@@ -110,8 +110,20 @@ public:
     );
 
     Q_INVOKABLE void logoutMatrix();
+    Q_INVOKABLE void refreshMatrixAccounts();
+    Q_INVOKABLE void addMatrixAccount(const QString &homeserver, const QString &username, const QString &password);
+    Q_INVOKABLE void switchMatrixAccount(const QString &accountId);
+    Q_INVOKABLE void reauthenticateMatrixAccount(const QString &accountId, const QString &password);
+    Q_INVOKABLE void removeMatrixAccount(const QString &accountId);
     Q_INVOKABLE void refreshMatrixAccountProfile();
+    Q_INVOKABLE void refreshMatrixAccountEmails();
+    Q_INVOKABLE void addMatrixAccountEmail(const QString &email);
+    Q_INVOKABLE void completeMatrixAccountEmail(const QString &password = QString());
+    Q_INVOKABLE void removeMatrixAccountEmail(const QString &email);
     Q_INVOKABLE void requestMatrixUserProfile(const QString &userId);
+    Q_INVOKABLE QString systemTimeZoneId() const;
+    Q_INVOKABLE QString formatTimeInTimeZone(const QString &timeZone) const;
+    Q_INVOKABLE void setMatrixAccountTimeZone(const QString &timeZone);
     Q_INVOKABLE void setMatrixAccountPronouns(const QString &pronouns);
     Q_INVOKABLE void setMatrixAccountDescription(const QString &description);
     Q_INVOKABLE void setMatrixAccountDisplayName(const QString &displayName);
@@ -308,6 +320,7 @@ public:
     Q_INVOKABLE void requestDeviceVerification(const QString &deviceId);
     Q_INVOKABLE void renameMatrixDevice(const QString &deviceId, const QString &displayName);
     Q_INVOKABLE void revokeMatrixDevice(const QString &deviceId, const QString &password);
+    Q_INVOKABLE void logoutAllMatrixDevices();
     Q_INVOKABLE void mismatchVerification(const QString &userId, const QString &flowId);
     Q_INVOKABLE QString matrixRoomKeyExportPath() const;
     Q_INVOKABLE void cleanupMatrixRoomKeyExport(const QString &path);
@@ -347,6 +360,9 @@ signals:
     void matrixSessionRestoreStarted();
     void matrixLoginSucceeded();
     void matrixLogoutSucceeded();
+    void matrixAccountsRetrieved(const QString &json, const QString &error);
+    void matrixActiveAccountChanged(const QString &accountId, const QString &error);
+    void matrixAccountReauthenticationFinished(const QString &accountId, const QString &error);
     void requestMatrixDeviceManagementUrl(const QString &deviceId);
     void matrixDeviceManagementUrlReady(
         const QString &deviceId,
@@ -360,6 +376,8 @@ signals:
     void matrixAccountProfileRetrieved(const QString &json, const QString &error);
     void matrixUserProfileRetrieved(const QString &userId, const QString &json, const QString &error);
     void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
+    void matrixAccountEmailsRetrieved(const QString &json, const QString &error);
+    void matrixAccountEmailActionFinished(const QString &action, const QString &email, const QString &error);
     void matrixDevicesRetrieved(const QString &json, const QString &error);
     void matrixRoomsRetrieved(const QString &json, bool finished);
 
@@ -484,6 +502,7 @@ signals:
 
     void matrixDeviceRenameFinished(const QString &deviceId, const QString &error);
     void matrixDeviceRevocationFinished(const QString &deviceId, const QString &error);
+    void matrixAllDevicesLogoutFinished(const QString &error);
     void matrixRoomKeysExported(const QString &path, const QString &error);
     void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
     void desktopFileDialogFinished(
@@ -603,14 +622,24 @@ signals:
     );
 
     void requestLogoutMatrix();
+    void requestListMatrixAccounts();
+    void requestAddMatrixAccount(const QString &accountId, const QString &homeserver, const QString &username, const QString &password, bool onlySendToVerifiedUsers);
+    void requestSwitchMatrixAccount(const QString &accountId);
+    void requestReauthenticateMatrixAccount(const QString &accountId, const QString &password);
+    void requestRemoveMatrixAccount(const QString &accountId);
     void requestSetPushToken(const QString &token);
     void requestSetPushPrivacyLevel(const QString &privacyLevel);
     void requestSetPushNotificationsEnabled(bool enabled);
 
     // Matrix room requests.
     void requestFetchMatrixAccountProfile();
+    void requestFetchMatrixAccountEmails();
+    void requestAddMatrixAccountEmail(const QString &email);
+    void requestCompleteMatrixAccountEmail(const QString &password);
+    void requestRemoveMatrixAccountEmail(const QString &email);
     void requestFetchMatrixUserProfile(const QString &userId);
     void requestSetMatrixAccountPronouns(const QString &pronouns);
+    void requestSetMatrixAccountTimeZone(const QString &timeZone);
     void requestSetMatrixAccountDescription(const QString &description);
     void requestSetMatrixAccountDisplayName(const QString &displayName);
     void requestUploadMatrixAccountAvatar(const QString &fileUrl);
@@ -619,6 +648,7 @@ signals:
     void requestStartDeviceVerification(const QString &deviceId);
     void requestRenameMatrixDevice(const QString &deviceId, const QString &displayName);
     void requestRevokeMatrixDevice(const QString &deviceId, const QString &password);
+    void requestLogoutAllMatrixDevices();
     void requestExportMatrixRoomKeys(const QString &path, const QString &password);
     void requestImportMatrixRoomKeys(const QString &path, const QString &password);
     void requestFetchMatrixRooms();

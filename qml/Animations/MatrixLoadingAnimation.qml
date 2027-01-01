@@ -167,7 +167,7 @@ Item {
         }
 
         onStopped: {
-            if (!root.active)
+            if (!root.resetting && !root.active)
                 root.visible = false
         }
     }
@@ -177,33 +177,33 @@ Item {
     // Animation recovery after page navigation
     // =========================================================
 
-    function resumeIfNeeded() {
-        if (!root.active || !root.parent || !root.parent.visible)
-            return
-
-        // Do not calculate positions until the anchored overlay has real
-        // geometry. A zero-sized parent otherwise places the diamond at the
-        // origin and can leave it stranded there after a navigation change.
-        if (root.width <= 0 || root.height <= 0)
-            return
-
-        if (travelAnimation.running || pulseAnimation.running)
-            return
-
+    // Stop every animation when its page or the application is suspended.
+    // This prevents a paused/interrupted animation from resuming at stale
+    // coordinates after the page stack changes its geometry.
+    function suspendForInterruption() {
         resetting = true
         travelAnimation.stop()
         pulseAnimation.stop()
         exitAnimation.stop()
         exitPending = false
-
-        visible = true
+        visible = false
         opacity = 1
-        diamond.x = targetX - diamond.width / 2
-        diamond.y = targetY - diamond.height / 2
-        diamond.scale = 0.65
-
         resetting = false
-        pulseAnimation.start()
+    }
+
+    function resumeIfNeeded() {
+        if (!root.active || !root.parent || !root.parent.visible ||
+                Qt.application.state !== Qt.ApplicationActive)
+            return
+
+        // Wait until the page stack has restored valid geometry.
+        if (root.width <= 0 || root.height <= 0)
+            return
+
+        // Always restart from a known centre position. Do not trust the
+        // running state: an animation may have been interrupted mid-flight.
+        suspendForInterruption()
+        scheduleTravelStart()
     }
 
     function scheduleTravelStart() {
@@ -211,7 +211,8 @@ Item {
             return
 
         Qt.callLater(function() {
-            if (!root.active)
+            if (!root.active || !root.parent || !root.parent.visible ||
+                    Qt.application.state !== Qt.ApplicationActive)
                 return
 
             // Anchors and the page stack can settle after active changes.
@@ -282,17 +283,29 @@ Item {
     }
 
     Connections {
-       target: root.parent
-       onVisibleChanged: {
-           if (!root.parent)
-               return
+        target: root.parent
+        onVisibleChanged: {
+            if (!root.parent)
+                return
 
-           if (root.parent.visible && root.active) {
-               // Let the page stack finish its layout pass first. The
-               // recovery timer will retry if geometry is not ready yet.
-               Qt.callLater(root.resumeIfNeeded)
-           }
-       }
+            if (root.parent.visible && root.active) {
+                // Let the page stack finish its layout pass first.
+                Qt.callLater(root.resumeIfNeeded)
+            } else if (!root.parent.visible) {
+                root.suspendForInterruption()
+            }
+        }
+    }
+
+    Connections {
+        target: Qt.application
+        onStateChanged: {
+            if (Qt.application.state === Qt.ApplicationActive) {
+                Qt.callLater(root.resumeIfNeeded)
+            } else {
+                root.suspendForInterruption()
+            }
+        }
     }
 
     // Animation state control

@@ -1,658 +1,750 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
-import Lomiri.Content 1.1
+import Qt.labs.settings 1.0
 
 Item {
     id: root
-
-    property var searchManager
-
-    // Boolean state
-    property bool profileActionBusy: false
-    property bool profileLoading: false
-
-    // String state
-    property string displayNameDraft: ""
-    property string pronounsDraft: ""
-    property string matrixPronouns: ""
-    property string descriptionDraft: ""
-    property string matrixDescription: ""
-    property string matrixAvatarData: ""
-    property string matrixAvatarUri: ""
-    property string matrixDisplayName: ""
-    property string matrixUserId: ""
-    property string profileError: ""
-    property string profileStatus: ""
-
-    // Object references
-    property var activeProfileTransfer: null
     property var backend
     property var themeManager
+    property var accounts: []
+    property var authenticationStates: ({})
+    property string activeAccountId: ""
+    property string primaryAccountId: ""
+    property string pendingPrimaryAccountId: ""
+    property string accountError: ""
+    property string reauthenticationError: ""
+    property string pendingRemovalAccountId: ""
+    property bool addAccountExpanded: false
+    property bool addingAccount: false
+    property var accountProfiles: ({})
+    property var pendingProfileAccountIds: []
 
-    function refreshAccountProfile() {
-        if (!root.backend)
-            return
+    readonly property color primaryText: themeManager ? themeManager.values["text.primary"] : "#F4F6F8"
+    readonly property color secondaryText: themeManager ? themeManager.values["text.secondary"] : "#A8B7C5"
+    readonly property color surfaceColor: themeManager ? themeManager.values["background.surface"] : "#1b2935"
 
-        root.profileLoading = true
-        root.profileError = ""
-        root.backend.refreshMatrixAccountProfile()
+    Settings {
+        id: accountSettings
+        category: "AstroMatrixAccounts"
+        property string primaryAccountId: ""
+        property string accountProfilesJson: "{}"
+        // "last" follows the last active account; "primary" always starts
+        // with the account designated by the user's PRIMARY section.
+        property string startupAccountMode: "last"
     }
 
-    function finishProfileAvatarTransfer() {
-        var transfer = root.activeProfileTransfer
-        root.activeProfileTransfer = null
 
-        if (transfer && transfer.state !== ContentTransfer.Finalized)
-            transfer.finalize()
+
+    function loadAccountProfiles() {
+        try {
+            var parsed = JSON.parse(accountSettings.accountProfilesJson || "{}")
+            root.accountProfiles = parsed && typeof parsed === "object" ? parsed : ({})
+        } catch (e) {
+            root.accountProfiles = ({})
+        }
     }
 
-    function openAvatarPicker() {
-        if (!root.backend || root.profileActionBusy ||
-                root.matrixUserId === "" || root.activeProfileTransfer)
-            return
 
-        root.profileError = ""
-        root.profileStatus = ""
-        root.activeProfileTransfer = imageSourcePeer.request()
-        if (!root.activeProfileTransfer)
-            root.profileError = "Could not open the image picker."
+    function pruneAccountProfiles(registeredIds) {
+        var updated = {}
+        for (var key in root.accountProfiles) {
+            if (registeredIds.indexOf(key) >= 0)
+                updated[key] = root.accountProfiles[key]
+        }
+        root.accountProfiles = updated
+        accountSettings.accountProfilesJson = JSON.stringify(updated)
     }
 
-    function saveDisplayName() {
-        if (!root.backend || root.profileActionBusy)
-            return
+    function profileFor(accountId) {
+        return root.accountProfiles[accountId] || ({})
+    }
 
-        var cleaned = root.displayNameDraft.trim()
-        if (cleaned.length === 0) {
-            root.profileStatus = ""
-            root.profileError = "Display name must not be empty."
+    function saveProfile(accountId, profile) {
+        if (!accountId || !profile)
+            return
+        var updated = {}
+        for (var key in root.accountProfiles)
+            updated[key] = root.accountProfiles[key]
+        updated[accountId] = profile
+        root.accountProfiles = updated
+        accountSettings.accountProfilesJson = JSON.stringify(updated)
+    }
+
+    function requestActiveAccountProfile() {
+        if (root.backend && root.activeAccountId) {
+            var pending = root.pendingProfileAccountIds.slice(0)
+            pending.push(root.activeAccountId)
+            root.pendingProfileAccountIds = pending
+            root.backend.refreshMatrixAccountProfile()
+        }
+    }
+
+    function updateActiveAccountProfile(accountId, json, error) {
+        if (!accountId || error || !json)
+            return
+        try {
+            var profile = JSON.parse(json)
+            var previous = root.profileFor(accountId)
+            var next = {
+                user_id: profile.user_id || previous.user_id || "",
+                display_name: profile.display_name || "",
+                avatar_url: profile.avatar_url || "",
+                avatar_data: previous.avatar_url === (profile.avatar_url || "")
+                    ? (previous.avatar_data || "") : ""
+            }
+            root.saveProfile(accountId, next)
+            if (next.avatar_url && !next.avatar_data && root.backend)
+                root.backend.requestSenderAvatar("account-list-avatar:" + accountId, next.avatar_url)
+        } catch (e) {
+            console.warn("ASTRO_ACCOUNTS: could not parse account profile", e)
+        }
+    }
+
+    function updateAccountAvatar(requestKey, dataUrl) {
+        var prefix = "account-list-avatar:"
+        if (requestKey.indexOf(prefix) !== 0 || !dataUrl)
+            return
+        var accountId = requestKey.substring(prefix.length)
+        var profile = root.profileFor(accountId)
+        if (!profile.avatar_url)
+            return
+        root.saveProfile(accountId, {
+            user_id: profile.user_id || "",
+            display_name: profile.display_name || "",
+            avatar_url: profile.avatar_url,
+            avatar_data: dataUrl
+        })
+    }
+
+    function refreshAccounts() {
+        if (!backend) {
+            console.warn("ASTRO_ACCOUNTS: backend is not assigned to AccountSettingsPage")
             return
         }
-
-        if (cleaned === root.matrixDisplayName)
-            return
-
-        root.profileError = ""
-        root.profileStatus = "Saving display name…"
-        root.profileActionBusy = true
-        root.backend.setMatrixAccountDisplayName(cleaned)
-    }
-
-    function savePronouns() {
-        if (!root.backend || root.profileActionBusy)
-            return
-        root.profileError = ""
-        root.profileStatus = qsTranslate("AccountSettingsPage", "Saving pronouns…")
-        root.profileActionBusy = true
-        root.backend.setMatrixAccountPronouns(root.pronounsDraft.trim())
-    }
-
-    function saveDescription() {
-        if (!root.backend || root.profileActionBusy) return
-        root.profileError = ""
-        root.profileStatus = qsTranslate("AccountSettingsPage", "Saving description…")
-        root.profileActionBusy = true
-        root.backend.setMatrixAccountDescription(root.descriptionDraft.trim())
-    }
-
-    function removeProfilePicture() {
-        if (!root.backend || root.profileActionBusy || root.matrixAvatarUri === "")
-            return
-
-        root.profileError = ""
-        root.profileStatus = "Removing profile picture…"
-        root.profileActionBusy = true
-        root.backend.removeMatrixAccountAvatar()
-    }
-
-    Component.onCompleted: refreshAccountProfile()
-
-    onVisibleChanged: {
-        if (visible)
-            refreshAccountProfile()
+        console.info("ASTRO_ACCOUNTS: requesting registered account list")
+        backend.refreshMatrixAccounts()
     }
 
     Connections {
         target: root.backend
-
-        onMatrixAccountProfileRetrieved: {
-            root.profileLoading = false
-            root.profileError = ""
-
-            if (error !== "") {
-                root.profileError = error
+        function onMatrixAccountsRetrieved(json, error) {
+            console.info("ASTRO_ACCOUNTS: account list response", json, error)
+            if (error) {
+                root.accountError = error
                 return
             }
-
             try {
-                var profile = JSON.parse(json || "{}")
-                root.matrixUserId = profile.user_id || ""
-                root.matrixDisplayName =
-                    profile.display_name || root.matrixUserId
-                root.displayNameDraft = root.matrixDisplayName
-                root.matrixPronouns = profile.pronouns || ""
-                root.pronounsDraft = root.matrixPronouns
-                root.matrixDescription = profile.description || ""
-                root.descriptionDraft = root.matrixDescription
-                root.matrixAvatarUri = profile.avatar_url || ""
-                root.matrixAvatarData = ""
-
-                if (profile.avatar_url && root.backend)
-                    root.backend.requestSenderAvatar(
-                        "account-profile",
-                        profile.avatar_url
-                    )
-            } catch (parseError) {
-                root.profileError = "Could not read your Matrix account profile."
-                console.warn("ASTRO: Could not parse Matrix account profile:", parseError)
+                var result = JSON.parse(json)
+                root.accounts = result.account_ids || []
+                root.authenticationStates = result.authentication_states || ({})
+                root.pruneAccountProfiles(root.accounts)
+                root.activeAccountId = result.active_account_id || ""
+                if (root.accounts.indexOf(accountSettings.primaryAccountId) >= 0) {
+                    root.primaryAccountId = accountSettings.primaryAccountId
+                } else {
+                    root.primaryAccountId = root.activeAccountId || (root.accounts.length ? root.accounts[0] : "")
+                    accountSettings.primaryAccountId = root.primaryAccountId
+                }
+                root.accountError = ""
+                if (root.pendingProfileAccountIds.length === 0 && !root.profileFor(root.activeAccountId).user_id)
+                    root.requestActiveAccountProfile()
+                if (Number(root.authenticationStates[root.activeAccountId] || 0) === 0)
+                    root.reauthenticationError = ""
+            } catch (e) {
+                root.accountError = qsTranslate("AccountSettingsPage", "Could not read account list.")
             }
         }
-
-        onMatrixAccountProfileChangeFinished: {
-            root.profileActionBusy = false
-            root.finishProfileAvatarTransfer()
-
-            if (error !== "") {
-                root.profileError = error
-                root.profileStatus = ""
+        function onMatrixActiveAccountChanged(accountId, error) {
+            if (error) {
+                root.accountError = error
+                root.addingAccount = false
+                root.pendingPrimaryAccountId = ""
                 return
             }
-
-            if (action === "display-name")
-                root.profileStatus = "Display name updated."
-            else if (action === "pronouns")
-                root.profileStatus = qsTranslate("AccountSettingsPage", "Pronouns updated.")
-            else if (action === "description")
-                root.profileStatus = qsTranslate("AccountSettingsPage", "Description updated.")
-            else if (action === "avatar")
-                root.profileStatus = "Profile picture updated."
-            else
-                root.profileStatus = "Profile picture removed."
-
-            root.refreshAccountProfile()
+            if (root.pendingPrimaryAccountId === accountId) {
+                accountSettings.primaryAccountId = accountId
+                root.primaryAccountId = accountId
+                root.pendingPrimaryAccountId = ""
+            }
+            root.activeAccountId = accountId
+            root.requestActiveAccountProfile()
+            if (root.addingAccount) {
+                root.addingAccount = false
+                root.addAccountExpanded = false
+                usernameField.text = ""
+                passwordField.text = ""
+            }
+            root.refreshAccounts()
+        }
+        function onMatrixAccountReauthenticationFinished(accountId, error) {
+            if (error) {
+                root.reauthenticationError = error
+                return
+            }
+            root.reauthenticationError = ""
+            root.accountError = ""
+            root.refreshAccounts()
+        }
+        function onMatrixLoginSucceeded() {
+            root.refreshAccounts()
+        }
+        function onMatrixSessionRestored(restored) {
+            root.refreshAccounts()
+        }
+        function onMatrixAccountProfileRetrieved(json, error) {
+            var pending = root.pendingProfileAccountIds.slice(0)
+            var accountId = pending.length ? pending.shift() : root.activeAccountId
+            root.pendingProfileAccountIds = pending
+            root.updateActiveAccountProfile(accountId, json, error)
+        }
+        function onSenderAvatarRetrieved(requestKey, dataUrl) {
+            root.updateAccountAvatar(requestKey, dataUrl)
         }
 
-        onSenderAvatarRetrieved: {
-            if (requestKey === "account-profile")
-                root.matrixAvatarData = dataUrl
-        }
+    }
 
-        onSenderAvatarFailed: {
-            if (requestKey === "account-profile")
-                root.matrixAvatarData = ""
-        }
+    // SettingsPage injects the backend after the Loader creates this page.
+    // Refresh again when that happens, otherwise the initial request is skipped.
+    Timer {
+        id: reauthenticationPollTimer
+        interval: 3000
+        repeat: true
+        running: root.backend !== null && root.backend !== undefined
+        onTriggered: root.refreshAccounts()
+    }
 
-        onMatrixLogoutSucceeded: {
-            root.matrixUserId = ""
-            root.matrixDisplayName = ""
-            root.displayNameDraft = ""
-            root.pronounsDraft = ""
-            root.matrixPronouns = ""
-            root.descriptionDraft = ""
-            root.matrixDescription = ""
-            root.matrixAvatarUri = ""
-            root.matrixAvatarData = ""
-            root.profileError = ""
-            root.profileStatus = ""
-        }
-
-        onMatrixLoginSucceeded: root.refreshAccountProfile()
-        onMatrixSessionRestored: {
-            if (restored)
-                root.refreshAccountProfile()
-        }
-        onStorageReadyChanged: {
-            if (root.backend && root.backend.storageReady)
-                root.refreshAccountProfile()
-        }
+    onBackendChanged: refreshAccounts()
+    Component.onCompleted: {
+        loadAccountProfiles()
+        refreshAccounts()
     }
 
     Flickable {
-        id: accountScroll
         anchors.fill: parent
-        contentWidth: width
-        contentHeight: accountContent.implicitHeight
+        contentHeight: contentColumn.implicitHeight
         clip: true
-        boundsBehavior: Flickable.StopAtBounds
 
         Column {
-            id: accountContent
-            width: accountScroll.width
+            id: contentColumn
+            width: parent.width
             spacing: units.gu(2)
 
-        Rectangle {
-            width: parent.width
-            height: Math.max(units.gu(17), accountProfileContent.height + units.gu(4))
-            radius: units.gu(root.themeManager ? root.themeManager.values["components.corner_radius"] : 2)
-            color: root.themeManager ? root.themeManager.values["background.surface"] : "#1b2935"
+            Row {
+                width: parent.width
+                height: units.gu(6)
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTranslate("AccountSettingsPage", "Signed-in accounts")
+                    color: root.primaryText
+                    fontSize: "large"
+                }
+                Item { width: units.gu(1); height: 1 }
+                Button {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: units.gu(5)
+                    height: units.gu(5)
+                    text: "+"
+                    color: root.themeManager
+                        ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+                    onClicked: {
+                        root.addAccountExpanded = !root.addAccountExpanded
+                        root.accountError = ""
+                    }
+                }
+            }
+
+            Label {
+                width: parent.width
+                text: qsTranslate("AccountSettingsPage", "Start Astro with")
+                color: root.primaryText
+                font.bold: true
+            }
 
             Row {
-                id: accountProfileContent
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: parent.verticalCenter
-                    margins: units.gu(2)
+                width: parent.width
+                spacing: units.gu(1)
+
+                Repeater {
+                    model: [
+                        { label: qsTranslate("AccountSettingsPage", "Primary account"), mode: "primary" },
+                        { label: qsTranslate("AccountSettingsPage", "Last used account"), mode: "last" }
+                    ]
+
+                    delegate: Rectangle {
+                        width: (parent.width - units.gu(1)) / 2
+                        height: units.gu(5)
+                        radius: units.gu(1)
+                        color: accountSettings.startupAccountMode === modelData.mode
+                            ? (root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4")
+                            : root.surfaceColor
+                        border.width: units.dp(1)
+                        border.color: accountSettings.startupAccountMode === modelData.mode
+                            ? (root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4")
+                            : (root.themeManager ? root.themeManager.values["background.border"] : root.secondaryText)
+
+                        Label {
+                            anchors.fill: parent
+                            anchors.margins: units.gu(0.5)
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.WordWrap
+                            text: modelData.label
+                            color: accountSettings.startupAccountMode === modelData.mode
+                                ? (root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF")
+                                : root.primaryText
+                            font.bold: accountSettings.startupAccountMode === modelData.mode
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: accountSettings.startupAccountMode = modelData.mode
+                        }
+                    }
                 }
-                spacing: units.gu(2)
+            }
 
-                SearchableSetting {
-                    width: units.gu(12)
-                    searchManager: root.searchManager
-                    registerDefinition: false
-                    settingId: "account.profilePicture"
-                Item {
-                    id: profileAvatar
-                    width: units.gu(12)
-                    height: width
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: accountSettings.startupAccountMode === "primary"
+                    ? qsTranslate("AccountSettingsPage", "Astro will open your PRIMARY account each time it starts.")
+                    : qsTranslate("AccountSettingsPage", "Astro will reopen the account you were using when you last closed it.")
+                color: root.secondaryText
+                fontSize: "small"
+            }
 
-                    Rectangle {
+            Label {
+                width: parent.width
+                text: qsTranslate("AccountSettingsPage", "PRIMARY")
+                color: root.primaryText
+                fontSize: "large"
+                font.bold: true
+            }
+
+            Repeater {
+                model: root.accounts.filter(function(id) { return id === root.primaryAccountId })
+                delegate: Rectangle {
+                    width: contentColumn.width
+                    height: units.gu(8)
+                    radius: units.gu(1)
+                    color: root.surfaceColor
+                    border.width: accountId === root.activeAccountId ? units.dp(2) : 0
+                    border.color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                    property string accountId: modelData
+
+                    MouseArea {
                         anchors.fill: parent
-                        radius: root.themeManager && root.themeManager.values["avatars.radius"] === "square" ? 0
-                              : root.themeManager && root.themeManager.values["avatars.radius"] === "rounded" ? units.gu(2)
-                              : width / 2
-                        color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#344451"
-                        clip: true
-
-                        Image {
-                            anchors.fill: parent
-                            source: root.matrixAvatarData
-                            visible: source !== ""
-                            fillMode: Image.PreserveAspectCrop
-                            smooth: true
-                        }
-
-                        Label {
-                            anchors.centerIn: parent
-                            visible: root.matrixAvatarData === ""
-                            text: root.matrixDisplayName.length > 0
-                                  ? root.matrixDisplayName.charAt(0).toUpperCase()
-                                  : "?"
-                            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-                            fontSize: "x-large"
+                        onClicked: {
+                            if (root.backend && accountId !== root.activeAccountId)
+                                root.backend.switchMatrixAccount(accountId)
                         }
                     }
 
-                    Rectangle {
-                        width: units.gu(4)
-                        height: width
-                        radius: width / 2
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
-                        border.color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-                        border.width: units.dp(1)
-                        z: 2
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        spacing: units.gu(1)
+
+                        Rectangle {
+                            width: units.gu(6)
+                            height: width
+                            radius: width / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: root.profileFor(accountId).avatar_data || ""
+                                fillMode: Image.PreserveAspectCrop
+                                visible: source !== ""
+                                asynchronous: true
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: {
+                                    var profile = root.profileFor(accountId)
+                                    var name = profile.display_name || profile.user_id || accountId
+                                    return name.length ? name.charAt(0).toUpperCase() : "?"
+                                }
+                                color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
+                                font.pixelSize: units.gu(2.5)
+                                font.bold: true
+                                visible: !root.profileFor(accountId).avatar_data
+                            }
+                        }
+
+                        Column {
+                            width: parent.width - units.gu(17)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: units.gu(0.2)
+                            Label {
+                                width: parent.width
+                                text: root.profileFor(accountId).display_name || root.profileFor(accountId).user_id || accountId
+                                color: root.primaryText
+                                elide: Text.ElideMiddle
+                            }
+                            Label {
+                                width: parent.width
+                                visible: !!root.profileFor(accountId).user_id && root.profileFor(accountId).user_id !== root.profileFor(accountId).display_name
+                                text: root.profileFor(accountId).user_id || ""
+                                color: root.secondaryText
+                                fontSize: "x-small"
+                                elide: Text.ElideMiddle
+                            }
+                        }
 
                         Label {
-                            anchors.centerIn: parent
-                            text: "✏️"
+                            text: qsTranslate("AccountSettingsPage", "ACTIVE")
+                            visible: accountId === root.activeAccountId
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            fontSize: "x-small"
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+                        Label {
+                            text: qsTranslate("AccountSettingsPage", "EXPIRED")
+                            visible: Number(root.authenticationStates[accountId] || 0) > 0
+                            color: "#D99A35"
+                            fontSize: "x-small"
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
+
+                        Label {
+                            text: "🗑️"
                             fontSize: "large"
-                        }
+                            anchors.verticalCenter: parent.verticalCenter
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.pendingRemovalAccountId = accountId
 
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !root.profileActionBusy &&
-                                     root.matrixUserId !== ""
-                            onClicked: root.openAvatarPicker()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Label {
+                width: parent.width
+                text: qsTranslate("AccountSettingsPage", "OTHER")
+                color: root.primaryText
+                fontSize: "large"
+                font.bold: true
+                visible: root.accounts.some(function(id) { return id !== root.primaryAccountId })
+            }
+
+            Repeater {
+                model: root.accounts.filter(function(id) { return id !== root.primaryAccountId })
+                delegate: Rectangle {
+                    width: contentColumn.width
+                    height: units.gu(8)
+                    radius: units.gu(1)
+                    color: root.surfaceColor
+                    border.width: accountId === root.activeAccountId ? units.dp(2) : 0
+                    border.color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                    property string accountId: modelData
+
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: {
+                            if (root.backend)
+                                root.backend.switchMatrixAccount(accountId)
                         }
                     }
 
-                    Rectangle {
-                        width: units.gu(4)
-                        height: width
-                        radius: width / 2
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        color: root.themeManager ? root.themeManager.values["account.danger_action"] : "#D96B75"
-                        border.color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-                        border.width: units.dp(1)
-                        visible: root.matrixAvatarUri !== ""
-                        z: 2
+                    Row {
+                        anchors.fill: parent
+                        anchors.margins: units.gu(1)
+                        spacing: units.gu(1)
+
+                        Rectangle {
+                            width: units.gu(6)
+                            height: width
+                            radius: width / 2
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            clip: true
+                            Image {
+                                anchors.fill: parent
+                                source: root.profileFor(accountId).avatar_data || ""
+                                fillMode: Image.PreserveAspectCrop
+                                visible: source !== ""
+                                asynchronous: true
+                            }
+                            Text {
+                                anchors.centerIn: parent
+                                text: {
+                                    var profile = root.profileFor(accountId)
+                                    var name = profile.display_name || profile.user_id || accountId
+                                    return name.length ? name.charAt(0).toUpperCase() : "?"
+                                }
+                                color: root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF"
+                                font.pixelSize: units.gu(2.5)
+                                font.bold: true
+                                visible: !root.profileFor(accountId).avatar_data
+                            }
+                        }
+
+                        Column {
+                            width: parent.width - units.gu(23)
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: units.gu(0.2)
+                            Label {
+                                width: parent.width
+                                text: root.profileFor(accountId).display_name || root.profileFor(accountId).user_id || accountId
+                                color: root.primaryText
+                                elide: Text.ElideMiddle
+                            }
+                            Label {
+                                width: parent.width
+                                visible: !!root.profileFor(accountId).user_id && root.profileFor(accountId).user_id !== root.profileFor(accountId).display_name
+                                text: root.profileFor(accountId).user_id || ""
+                                color: root.secondaryText
+                                fontSize: "x-small"
+                                elide: Text.ElideMiddle
+                            }
+                        }
 
                         Label {
-                            anchors.centerIn: parent
-                            text: "❌"
-                            fontSize: "small"
+                            text: qsTranslate("AccountSettingsPage", "ACTIVE")
+                            visible: accountId === root.activeAccountId
+                            color: root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4"
+                            fontSize: "x-small"
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
                         }
 
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !root.profileActionBusy &&
-                                     root.matrixAvatarUri !== ""
-                            onClicked: root.removeProfilePicture()
+                        Label {
+                            text: "⭐"
+                            fontSize: "large"
+                            anchors.verticalCenter: parent.verticalCenter
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.pendingPrimaryAccountId = accountId
+                                    if (root.backend)
+                                        root.backend.switchMatrixAccount(accountId)
+                                }
+                            }
+                        }
+
+                        Label {
+                            text: "🗑️"
+                            fontSize: "large"
+                            anchors.verticalCenter: parent.verticalCenter
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    root.pendingRemovalAccountId = accountId
+
+                                }
+                            }
                         }
                     }
                 }
-                }
+            }
+
+            Rectangle {
+                width: parent.width
+                visible: Number(root.authenticationStates[root.activeAccountId] || 0) > 0
+                height: visible ? recoveryColumn.implicitHeight + units.gu(4) : 0
+                radius: units.gu(2)
+                color: root.surfaceColor
+                border.width: units.dp(1)
+                border.color: "#D99A35"
 
                 Column {
-                    width: parent.width - units.gu(14)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: units.gu(0.7)
-
-                    Label {
-                        text: qsTranslate("AccountSettingsPage", "Matrix account")
-                        color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
-                        fontSize: "small"
-                    }
+                    id: recoveryColumn
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: units.gu(2)
+                    spacing: units.gu(1)
 
                     Label {
                         width: parent.width
-                        text: root.matrixDisplayName !== ""
-                              ? root.matrixDisplayName
-                              : (root.profileLoading
-                                 ? "Loading account…"
-                                 : "Account profile unavailable")
-                        color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
+                        text: qsTranslate("AccountSettingsPage", "Matrix session expired")
+                        color: root.primaryText
                         fontSize: "large"
-                        wrapMode: Text.WordWrap
                     }
-
                     Label {
                         width: parent.width
-                        text: root.matrixUserId
-                        color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
                         wrapMode: Text.WordWrap
-                        visible: text !== ""
+                        color: root.secondaryText
+                        text: Number(root.authenticationStates[root.activeAccountId] || 0) === 1
+                            ? qsTranslate("AccountSettingsPage", "The homeserver requires you to sign in again. Astro will keep this device ID and its encryption keys.")
+                            : qsTranslate("AccountSettingsPage", "The homeserver invalidated this device session. Astro will create a new device and will not reuse the old device’s encryption keys. Some encrypted history may need recovery from another verified device.")
                     }
-
-                    Label {
+                    TextField {
+                        id: reauthenticationPasswordField
                         width: parent.width
-                        text: root.profileError
-                        color: root.themeManager ? root.themeManager.values["account.error_text"] : "#FF8585"
-                        wrapMode: Text.WordWrap
-                        visible: text !== ""
+                        placeholderText: qsTranslate("AccountSettingsPage", "Matrix account password")
+                        echoMode: TextInput.Password
                     }
-
-                    Label {
-                        width: parent.width
-                        text: root.profileStatus
-                        color: root.themeManager ? root.themeManager.values["account.success_text"] : "#9BD6B0"
-                        wrapMode: Text.WordWrap
-                        visible: text !== ""
-                    }
-
                     Button {
-                        text: root.profileLoading
-                              ? "Refreshing…"
-                              : "Refresh account profile"
-                        color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-                        enabled: !root.profileLoading && !root.profileActionBusy
-                        onClicked: root.refreshAccountProfile()
+                        width: parent.width
+                        text: qsTranslate("AccountSettingsPage", "Sign in again")
+                        color: root.themeManager
+                            ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+                        enabled: reauthenticationPasswordField.text.length > 0
+                            && root.activeAccountId.length > 0
+                        onClicked: {
+                            root.accountError = ""
+                            root.reauthenticationError = ""
+                            root.backend.reauthenticateMatrixAccount(
+                                root.activeAccountId,
+                                reauthenticationPasswordField.text
+                            )
+                            reauthenticationPasswordField.text = ""
+                        }
+                    }
+                    Label {
+                        width: parent.width
+                        visible: root.reauthenticationError.length > 0
+                        text: root.reauthenticationError
+                        color: "#D9534F"
+                        wrapMode: Text.WordWrap
                     }
                 }
             }
-        }
 
-        Label {
-            text: qsTranslate("AccountSettingsPage", "PROFILE")
-            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
-            fontSize: "small"
-        }
-
-        Label {
-            text: qsTranslate("AccountSettingsPage", "Display name")
-            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-        }
-
-        SearchableSetting {
-            width: parent.width
-            searchManager: root.searchManager
-            registerDefinition: false
-            settingId: "account.displayName"
-            Rectangle {
-            width: parent.width
-            height: units.gu(5)
-            radius: units.gu(1)
-            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-            border.width: 1
-            border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
-
-            TextInput {
-                id: displayNameField
-                anchors.fill: parent
-                anchors.leftMargin: units.gu(1)
-                anchors.rightMargin: units.gu(1)
-                verticalAlignment: TextInput.AlignVCenter
-                color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
-                selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                text: root.displayNameDraft
-                enabled: !root.profileActionBusy && root.matrixUserId !== ""
-                onTextChanged: root.displayNameDraft = text
-
-                Text {
-                    anchors.fill: parent
-                    text: qsTranslate("AccountSettingsPage", "Your Matrix display name")
-                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                    verticalAlignment: Text.AlignVCenter
-                    visible: displayNameField.text.length === 0
-                    enabled: false
-                }
+            Label {
+                width: parent.width
+                visible: root.accounts.length === 0
+                text: qsTranslate("AccountSettingsPage", "No Matrix accounts are currently registered.")
+                color: root.secondaryText
+                wrapMode: Text.WordWrap
             }
-        
-            }
-        }
 
-        Button {
-            width: parent.width
-            text: root.profileActionBusy ? "Please wait…" : "Save display name"
-            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-            enabled: !root.profileActionBusy &&
-                     !root.profileLoading &&
-                     root.matrixUserId !== "" &&
-                     root.displayNameDraft.trim() !== "" &&
-                     root.displayNameDraft.trim() !== root.matrixDisplayName
-            onClicked: root.saveDisplayName()
-        }
-
-        Label {
-            text: qsTranslate("AccountSettingsPage", "Pronouns")
-            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-        }
-
-        SearchableSetting {
-            width: parent.width
-            searchManager: root.searchManager
-            registerDefinition: false
-            settingId: "account.pronouns"
             Rectangle {
                 width: parent.width
-                height: units.gu(5)
-                radius: units.gu(1)
-                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-                border.width: 1
-                border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
-
-                TextInput {
-                    id: pronounsField
+                visible: root.addAccountExpanded
+                height: visible ? units.gu(27) : 0
+                radius: units.gu(2)
+                color: root.surfaceColor
+                Column {
                     anchors.fill: parent
-                    anchors.leftMargin: units.gu(1)
-                    anchors.rightMargin: units.gu(1)
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                    selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
-                    selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                    text: root.pronounsDraft
-                    enabled: !root.profileActionBusy && root.matrixUserId !== ""
-                    onTextChanged: root.pronounsDraft = text
-                    Text {
-                        anchors.fill: parent
-                        text: qsTranslate("AccountSettingsPage", "e.g. they/them")
-                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                        verticalAlignment: Text.AlignVCenter
-                        visible: pronounsField.text.length === 0
-                        enabled: false
+                    anchors.margins: units.gu(2)
+                    spacing: units.gu(1)
+                    Label {
+                        text: qsTranslate("AccountSettingsPage", "Add an account")
+                        color: root.primaryText
+                        fontSize: "large"
+                    }
+                    TextField {
+                        id: usernameField
+                        width: parent.width
+                        placeholderText: qsTranslate("AccountSettingsPage", "username:homeserver.org")
+                    }
+                    TextField {
+                        id: passwordField
+                        width: parent.width
+                        placeholderText: qsTranslate("AccountSettingsPage", "Password")
+                        echoMode: TextInput.Password
+                    }
+                    Button {
+                        text: qsTranslate("AccountSettingsPage", "Sign in and add account")
+                        color: root.themeManager
+                            ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+                        enabled: usernameField.text.indexOf(":") > 0 && usernameField.text.lastIndexOf(":") < usernameField.text.length - 1 && passwordField.text.length > 0
+                        onClicked: {
+                            var login = usernameField.text.trim()
+                            var separator = login.lastIndexOf(":")
+                            var username = login.substring(0, separator)
+                            var homeserver = login.substring(separator + 1)
+                            if (username.charAt(0) === "@")
+                                username = username.substring(1)
+                            root.addingAccount = true
+                            root.accountError = ""
+                            root.backend.addMatrixAccount("https://" + homeserver, username, passwordField.text)
+                            passwordField.text = ""
+                        }
                     }
                 }
             }
-        }
 
-        Button {
-            width: parent.width
-            text: root.profileActionBusy ? qsTranslate("AccountSettingsPage", "Please wait…") : qsTranslate("AccountSettingsPage", "Save pronouns")
-            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-            enabled: !root.profileActionBusy &&
-                     !root.profileLoading &&
-                     root.matrixUserId !== "" &&
-                     root.pronounsDraft.trim() !== root.matrixPronouns
-            onClicked: root.savePronouns()
-        }
-
-        Label {
-            width: parent.width
-            text: qsTranslate("AccountSettingsPage", "Leave pronouns empty and save to remove them from your Matrix profile.")
-            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
-            wrapMode: Text.WordWrap
-        }
-
-        Label {
-            text: qsTranslate("AccountSettingsPage", "About me")
-            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-        }
-        SearchableSetting {
-            width: parent.width
-            searchManager: root.searchManager
-            registerDefinition: false
-            settingId: "account.description"
-            Rectangle {
+            Label {
                 width: parent.width
-                height: units.gu(14)
-                radius: units.gu(1)
-                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
-                border.width: 1
-                border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
-                TextEdit {
-                    id: descriptionField
-                    anchors.fill: parent
-                    anchors.margins: units.gu(1)
-                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                    selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
-                    selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
-                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                    wrapMode: TextEdit.Wrap
-                    text: root.descriptionDraft
-                    enabled: !root.profileActionBusy && root.matrixUserId !== ""
-                    onTextChanged: root.descriptionDraft = text
-                    Text {
-                        anchors.fill: parent
-                        text: qsTranslate("AccountSettingsPage", "Write a little about yourself…")
-                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
-                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                        wrapMode: Text.Wrap
-                        visible: descriptionField.text.length === 0
-                        enabled: false
-                    }
-                }
+                visible: root.accountError.length > 0
+                text: root.accountError
+                color: "#D9534F"
+                wrapMode: Text.WordWrap
             }
-        }
-        Label {
-            width: parent.width
-            text: qsTranslate("AccountSettingsPage", "Up to 2000 characters. Leave empty and save to remove your description.")
-            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
-            wrapMode: Text.WordWrap
-        }
-        Button {
-            width: parent.width
-            text: root.profileActionBusy ? qsTranslate("AccountSettingsPage", "Please wait…") : qsTranslate("AccountSettingsPage", "Save description")
-            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-            enabled: !root.profileActionBusy && !root.profileLoading && root.matrixUserId !== "" &&
-                     root.descriptionDraft.trim() !== root.matrixDescription
-            onClicked: root.saveDescription()
-        }
 
-        Label {
-            text: qsTranslate("AccountSettingsPage", "Profile picture")
-            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-        }
-
-        Label {
-            width: parent.width
-            text: qsTranslate("AccountSettingsPage", "Your display name, pronouns and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Pronouns require support for Matrix extended profile fields (v1.16). Images up to 10 MiB are supported.")
-            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
-            wrapMode: Text.WordWrap
-        }
-
-        Label {
-            text: qsTranslate("AccountSettingsPage", "SESSION")
-            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
-            fontSize: "small"
-        }
-
-        SearchableSetting {
-            width: parent.width
-            searchManager: root.searchManager
-            registerDefinition: false
-            settingId: "account.logout"
-            Button {
-            width: parent.width
-            text: qsTranslate("AccountSettingsPage", "Log out of Matrix")
-            color: UbuntuColors.orange
-
-            onClicked: {
-                if (root.backend)
-                    root.backend.logoutMatrix()
-            }
-        
-            }
-        }
-
-        Label {
-            text: qsTranslate("AccountSettingsPage", "Logging out ends your current Matrix session.")
-            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
-            wrapMode: Text.WordWrap
-        }
-        }
-    }
-
-    ContentPeer {
-        id: imageSourcePeer
-        contentType: ContentType.Pictures
-        handler: ContentHandler.Source
-        selectionType: ContentTransfer.Single
-    }
-
-
-    Connections {
-        target: root.activeProfileTransfer
-
-        onStateChanged: {
-            var transfer = root.activeProfileTransfer
-            if (!transfer)
-                return
-
-            if (transfer.state === ContentTransfer.Charged) {
-                var items = transfer.items
-                if (!items || items.length === 0 || !items[0].url) {
-                    root.profileError = "No image was selected."
-                    root.finishProfileAvatarTransfer()
-                    return
-                }
-
-                if (!root.backend || root.profileActionBusy) {
-                    root.finishProfileAvatarTransfer()
-                    return
-                }
-
-                root.profileError = ""
-                root.profileStatus = "Uploading profile picture…"
-                root.profileActionBusy = true
-                root.backend.uploadMatrixAccountAvatar(String(items[0].url))
-            } else if (transfer.state === ContentTransfer.Aborted) {
-                root.profileError = "Image selection was cancelled."
-                root.finishProfileAvatarTransfer()
+            Label {
+                width: parent.width
+                text: qsTranslate("AccountSettingsPage", "Removing an account signs it out on the homeserver and deletes its locally stored Astro session data. Other devices remain signed in.")
+                color: root.secondaryText
+                wrapMode: Text.WordWrap
             }
         }
     }
-
-    ContentTransferHint {
+    
+    Rectangle {
         anchors.fill: parent
-        z: 10001
-        activeTransfer: root.activeProfileTransfer
+        visible: root.pendingRemovalAccountId.length > 0
+        color: "#99000000"
+        z: 100
+
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Rectangle {
+            width: Math.min(parent.width - units.gu(6), units.gu(44))
+            height: units.gu(30)
+            anchors.centerIn: parent
+            radius: units.gu(2)
+            color: root.surfaceColor
+            border.color: root.secondaryText
+            border.width: 1
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: units.gu(3)
+                spacing: units.gu(2)
+
+                Label {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Sign out and remove account?")
+                    color: root.primaryText
+                    fontSize: "large"
+                    wrapMode: Text.WordWrap
+                }
+
+                Label {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Astro will sign this device out of the Matrix account and delete its locally stored session data. Other devices will remain signed in.")
+                    color: root.secondaryText
+                    wrapMode: Text.WordWrap
+                }
+
+                Item {
+                    width: parent.width
+                    height: units.gu(1)
+                }
+
+                Button {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Cancel")
+                    onClicked: root.pendingRemovalAccountId = ""
+                }
+
+                Button {
+                    width: parent.width
+                    text: qsTranslate("AccountSettingsPage", "Sign out and remove")
+                    color: UbuntuColors.red
+                    onClicked: {
+                        var accountId = root.pendingRemovalAccountId
+                        root.pendingRemovalAccountId = ""
+                        if (root.backend && accountId.length > 0)
+                            root.backend.removeMatrixAccount(accountId)
+                    }
+                }
+            }
+        }
     }
 }

@@ -8,6 +8,7 @@ Item {
     id: root
 
     signal backRequested()
+    signal ownProfileRequested()
 
     // Boolean state
     property bool wideLayout: width >= units.gu(90)
@@ -47,6 +48,7 @@ Item {
 
         { name: "General", displayName: qsTranslate("SettingsPage", "General"), subtitle: qsTranslate("SettingsPage", "Language and accessibility"), symbol: "⚙" },
         { name: "Account", displayName: qsTranslate("SettingsPage", "Account"), subtitle: qsTranslate("SettingsPage", "Matrix identity and sign-in"), symbol: "♙" },
+        { name: "Profile", displayName: qsTranslate("SettingsPage", "Profile"), subtitle: qsTranslate("SettingsPage", "Display name, avatar and personal details"), symbol: "◉" },
         { name: "Appearance", displayName: qsTranslate("SettingsPage", "Appearance"), subtitle: qsTranslate("SettingsPage", "Themes, colours and chat layout"), symbol: "◐" },
         { name: "Notifications", displayName: qsTranslate("SettingsPage", "Notifications"), subtitle: qsTranslate("SettingsPage", "Messages, alerts and sounds"), symbol: "♢" },
         { name: "Privacy & Security", displayName: qsTranslate("SettingsPage", "Privacy & Security"), subtitle: qsTranslate("SettingsPage", "Encryption and account security"), symbol: "◆" },
@@ -88,6 +90,16 @@ Item {
         searchManager: settingsSearchManager
         pageKey: "Account"
         definitionsComponent: accountSettingsDefinitionsComponent
+        discoveryActive: true
+    }
+
+    SettingsPageDiscovery {
+        id: profileSettingsDiscovery
+        width: 0
+        height: 0
+        searchManager: settingsSearchManager
+        pageKey: "Profile"
+        definitionsComponent: profileSettingsDefinitionsComponent
         discoveryActive: true
     }
 
@@ -208,13 +220,6 @@ Item {
 
     Component.onCompleted: {
         updateSettingsSearch()
-        if (wideLayout)
-            selectedCategory = "General"
-    }
-
-    onWidthChanged: {
-        if (wideLayout && selectedCategory === "")
-            selectedCategory = "General"
     }
 
 
@@ -547,12 +552,33 @@ Item {
                             source: Qt.resolvedUrl("AccountSettingsPage.qml")
 
                             onLoaded: {
-                                if (item) {
-                                    item.backend = root.backend
-                                    item.searchManager = settingsSearchManager
-                                }
+                                if (!item)
+                                    return
+                                item.backend = root.backend
                                 item.themeManager = root.themeManager
                             }
+                        }
+
+                        // PROFILE
+                        Loader {
+                            id: profileSettingsLoader
+                            width: parent.width
+                            height: active ? Math.max(units.gu(10), detailViewport.height - units.gu(9)) : 0
+                            active: root.selectedCategory === "Profile"
+                            source: Qt.resolvedUrl("ProfileSettings.qml")
+
+                            onLoaded: {
+                                if (!item)
+                                    return
+                                item.backend = root.backend
+                                item.searchManager = settingsSearchManager
+                                item.themeManager = root.themeManager
+                            }
+                        }
+
+                        Connections {
+                            target: profileSettingsLoader.item
+                            onOwnProfileRequested: root.ownProfileRequested()
                         }
 
                         // APPEARANCE
@@ -904,19 +930,21 @@ Item {
                                             font.family: root.themeFont
                                             font.pixelSize: units.gu(1.6 * root.bodyTextSize / 1.8)
                                         }
-                                        OptionSelector {
+                                        ThemeAwareDropdown {
                                             id: microphoneSourceSelector
                                             width: parent.width
+                                            themeManager: root.themeManager
                                             model: root.backend ? root.backend.rtcMicrophoneDevices() : [qsTranslate("SettingsPage", "Default (system microphone)")]
                                             selectedIndex: {
                                                 if (!root.backend) return 0
+                                                var devices = root.backend.rtcMicrophoneDevices()
                                                 var selectedDevice = root.backend.rtcMicrophoneDevice()
-                                                var index = model.indexOf(selectedDevice)
+                                                var index = devices.indexOf(selectedDevice)
                                                 return index > 0 ? index : 0
                                             }
-                                            onSelectedIndexChanged: {
-                                                if (root.backend && selectedIndex >= 0)
-                                                    root.backend.setRtcMicrophoneDevice(selectedIndex === 0 ? "" : model[selectedIndex])
+                                            onActivated: {
+                                                if (root.backend && index >= 0 && index < model.length)
+                                                    root.backend.setRtcMicrophoneDevice(index === 0 ? "" : model[index])
                                             }
                                         }
                                         Text {
@@ -1135,38 +1163,63 @@ Component {
 
     Component {
         id: accountSettingsDefinitionsComponent
-
         Item {
             SearchableSetting {
-                            searchManager: settingsSearchManager
-                            settingId: "account.displayName"
-                            title: qsTranslate("SettingsPage", "Display name")
-                            description: qsTranslate("SettingsPage", "Change the Matrix display name shown to other people.")
-                            keywords: "profile name identity matrix"
-                            category: "Account"
-                            pageKey: "Account"
-                            sectionId: "Profile"
-                        }
+                searchManager: settingsSearchManager
+                settingId: "account.logout"
+                title: qsTranslate("SettingsPage", "Log out of Matrix")
+                description: qsTranslate("SettingsPage", "Sign out of the active Matrix account.")
+                keywords: "sign out session logout"
+                category: "Account"
+                pageKey: "Account"
+                sectionId: "Session"
+            }
+        }
+    }
+
+    Component {
+        id: profileSettingsDefinitionsComponent
+        Item {
             SearchableSetting {
-                            searchManager: settingsSearchManager
-                            settingId: "account.profilePicture"
-                            title: qsTranslate("SettingsPage", "Profile picture")
-                            description: qsTranslate("SettingsPage", "Change the profile picture associated with your Matrix account.")
-                            keywords: "avatar photo image upload"
-                            category: "Account"
-                            pageKey: "Account"
-                            sectionId: "Profile"
-                        }
+                searchManager: settingsSearchManager
+                settingId: "account.displayName"
+                title: qsTranslate("SettingsPage", "Display name")
+                description: qsTranslate("SettingsPage", "Change the Matrix display name shown to other people.")
+                keywords: "profile name identity matrix"
+                category: "Profile"
+                pageKey: "Profile"
+                sectionId: "Profile"
+            }
             SearchableSetting {
-                            searchManager: settingsSearchManager
-                            settingId: "account.logout"
-                            title: qsTranslate("SettingsPage", "Log out of Matrix")
-                            description: qsTranslate("SettingsPage", "Sign out of the active Matrix account.")
-                            keywords: "sign out session logout"
-                            category: "Account"
-                            pageKey: "Account"
-                            sectionId: "Session"
-                        }
+                searchManager: settingsSearchManager
+                settingId: "account.profilePicture"
+                title: qsTranslate("SettingsPage", "Profile picture")
+                description: qsTranslate("SettingsPage", "Change the profile picture associated with your Matrix account.")
+                keywords: "avatar photo image upload"
+                category: "Profile"
+                pageKey: "Profile"
+                sectionId: "Profile"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "account.pronouns"
+                title: qsTranslate("SettingsPage", "Pronouns")
+                description: qsTranslate("SettingsPage", "Set the pronouns shown on your Matrix profile.")
+                keywords: "profile identity pronouns"
+                category: "Profile"
+                pageKey: "Profile"
+                sectionId: "Profile"
+            }
+            SearchableSetting {
+                searchManager: settingsSearchManager
+                settingId: "account.description"
+                title: qsTranslate("SettingsPage", "Profile description")
+                description: qsTranslate("SettingsPage", "Edit the description shown on your Matrix profile.")
+                keywords: "profile bio about description"
+                category: "Profile"
+                pageKey: "Profile"
+                sectionId: "Profile"
+            }
         }
     }
 

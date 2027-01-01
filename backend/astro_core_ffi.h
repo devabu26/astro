@@ -8,6 +8,7 @@ extern "C" {
 
 typedef struct AstroStorageManager AstroStorageManager;
 typedef struct AstroMatrixClient AstroMatrixClient;
+typedef struct AccountHandler AstroAccountHandler;
 typedef struct AstroRtcI420Frame AstroRtcI420Frame;
 
 typedef void (*AstroAttachmentProgressCallback)(
@@ -41,6 +42,88 @@ int32_t astro_room_cache_save(
 );
 int32_t astro_room_cache_delete(
     const char *path,
+    char **error_out
+);
+
+/*
+ * Multi-account Matrix registry. Account IDs are stable Astro-local IDs.
+ * The list result is JSON and must be released with astro_string_free().
+ */
+AstroAccountHandler *astro_account_handler_open(
+    const char *accounts_root,
+    char **error_out
+);
+void astro_account_handler_close(AstroAccountHandler *handle);
+int32_t astro_account_handler_list(
+    const AstroAccountHandler *handle,
+    char **json_out,
+    char **error_out
+);
+/* Borrowed client pointers are owned by the handler. Do not pass them to
+ * astro_matrix_close(); they become invalid when the account is removed or
+ * the handler is closed.
+ */
+AstroMatrixClient *astro_account_handler_get_client(
+    AstroAccountHandler *handle,
+    const char *account_id,
+    char **error_out
+);
+AstroMatrixClient *astro_account_handler_get_active_client(
+    AstroAccountHandler *handle,
+    char **error_out
+);
+int32_t astro_account_handler_set_active(
+    AstroAccountHandler *handle,
+    const char *account_id,
+    char **error_out
+);
+int32_t astro_account_handler_login(
+    AstroAccountHandler *handle,
+    const char *accounts_root,
+    const char *account_id,
+    const char *passphrase,
+    const char *homeserver,
+    const char *username,
+    const char *password,
+    int32_t only_send_to_verified_users,
+    char **error_out
+);
+/* Returns 1 when restore starts, 0 when no session exists, -1 on error. */
+int32_t astro_account_handler_restore(
+    AstroAccountHandler *handle,
+    const char *accounts_root,
+    const char *account_id,
+    const char *passphrase,
+    int32_t only_send_to_verified_users,
+    char **error_out
+);
+/* Returns 1 when ready, 0 while pending, -1 on error. */
+int32_t astro_account_handler_restore_poll(
+    AstroAccountHandler *handle,
+    const char *account_id,
+    char **error_out
+);
+/* Authentication states are included in account-handler JSON:
+ * 0=healthy/unknown, 1=soft logout, 2=hard logout.
+ * Re-authentication must be performed on a loaded account.
+ */
+int32_t astro_account_handler_reauthenticate(
+    AstroAccountHandler *handle,
+    const char *accounts_root,
+    const char *account_id,
+    const char *passphrase,
+    const char *password,
+    int32_t only_send_to_verified_users,
+    char **error_out
+);
+
+/* Removes the account from the index and closes its local manager.
+ * It does not delete encrypted account data or log out remotely.
+ * Returns 1 when removed, 0 when not found, -1 on error.
+ */
+int32_t astro_account_handler_remove(
+    AstroAccountHandler *handle,
+    const char *account_id,
     char **error_out
 );
 
@@ -205,6 +288,9 @@ int32_t astro_matrix_rename_device(
     char **error_out
 );
 
+/* Sign out every device and session for the authenticated Matrix account. */
+int32_t astro_matrix_logout_all_devices(AstroMatrixClient *handle, char **error_out);
+
 /* Sign out another registered Matrix device using account password UIAA. */
 int32_t astro_matrix_revoke_device(
     AstroMatrixClient *handle,
@@ -232,6 +318,29 @@ char *astro_matrix_get_account_profile_json(
     char **error_out
 );
 
+/* Matrix account contact information. */
+char *astro_matrix_get_account_emails_json(
+    AstroMatrixClient *handle,
+    char **error_out
+);
+char *astro_matrix_request_account_email_token(
+    AstroMatrixClient *handle,
+    const char *email,
+    char **error_out
+);
+int32_t astro_matrix_complete_account_email(
+    AstroMatrixClient *handle,
+    const char *client_secret,
+    const char *sid,
+    const char *password,
+    char **error_out
+);
+int32_t astro_matrix_remove_account_email(
+    AstroMatrixClient *handle,
+    const char *email,
+    char **error_out
+);
+
 /* Matrix extended profile fields. */
 char *astro_matrix_get_user_profile_json(
     AstroMatrixClient *handle,
@@ -243,6 +352,12 @@ int32_t astro_matrix_set_account_pronouns(
     const char *pronouns,
     char **error_out
 );
+int32_t astro_matrix_set_account_time_zone(
+    AstroMatrixClient *handle,
+    const char *time_zone,
+    char **error_out
+);
+
 int32_t astro_matrix_set_account_description(
     AstroMatrixClient *handle,
     const char *description,

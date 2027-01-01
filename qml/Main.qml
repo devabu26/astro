@@ -32,7 +32,8 @@ MainView {
     property bool showingCallPage: false
     property bool showingRoomInformation: false
     property bool showingProfileInformation: false
-    property bool profileReturnToRoomInformation: false
+    property string profileReturnPage: "chat"
+    property bool ownProfileRequestPending: false
     property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
         (chatPage && chatPage.initialRoomPopulationComplete)
@@ -50,8 +51,10 @@ MainView {
 
     // String state
     property string profileUserId: ""
+    property bool profileIsOwn: false
     property string profileUserName: ""
     property string profileAvatarUrl: ""
+    property string profileAvatarMxcUri: ""
     property string callRoomId: ""
     property string callRoomName: ""
     property string lastNotificationUrl: ""
@@ -153,10 +156,23 @@ MainView {
         christmasThemePrompt.visible = true
     }
 
-    function openCallPage(roomId, roomName, startImmediately) {
+    function openSettingsPage() {
+        // Start at the settings category menu, not inside a category.
+        // This keeps the submenu list visible on both narrow and wide layouts.
+        settingsPage.settingsSearchText = ""
+        settingsPage.settingsSearchResults = []
+        settingsPage.pendingSearchSettingId = ""
+        settingsPage.selectCategory("")
+        showingProfileInformation = false
+        showingRoomInformation = false
+        showingSettings = true
+    }
+
+    function openCallPage(roomId, roomName, startImmediately, startWithVideo) {
         if (!roomId)
             return
 
+        callPage.startWithVideo = startWithVideo === true
         root.callRoomId = roomId
         root.callRoomName = roomName || ""
         root.showingRoomInformation = false
@@ -760,6 +776,11 @@ MainView {
     Connections {
         target: astroBackend
         onSenderAvatarRetrieved: {
+            if (requestKey === "own-profile") {
+                root.profileAvatarUrl = dataUrl
+                return
+            }
+
             var expectedKey = "incoming-call:" +
                     String(incomingCallBanner.eventId || "")
             if (!incomingCallBanner.eventId
@@ -779,6 +800,11 @@ MainView {
         }
 
         onSenderAvatarFailed: {
+            if (requestKey === "own-profile") {
+                console.warn("ASTRO_PROFILE: Could not load own profile avatar:", error)
+                return
+            }
+
             var expectedKey = "incoming-call:" +
                     String(incomingCallBanner.eventId || "")
             if (requestKey !== root.pendingIncomingCallAvatarRequestKey)
@@ -878,6 +904,41 @@ MainView {
 
     Connections {
         target: astroBackend
+
+        // -----------------------------------------------------
+        // Current account profile
+        // -----------------------------------------------------
+
+        onMatrixAccountProfileRetrieved: {
+            if (!root.ownProfileRequestPending)
+                return
+            root.ownProfileRequestPending = false
+            if (error && error.length > 0) {
+                console.warn("ASTRO_PROFILE: Could not open own profile:", error)
+                return
+            }
+            try {
+                var profile = JSON.parse(json || "{}")
+                var userId = String(profile.user_id || "").trim()
+                if (!userId) {
+                    console.warn("ASTRO_PROFILE: Account profile did not include a Matrix user ID")
+                    return
+                }
+                root.profileUserId = userId
+                root.profileUserName = profile.display_name || userId
+                root.profileIsOwn = true
+                root.profileAvatarUrl = ""
+                root.profileAvatarMxcUri = profile.avatar_url || ""
+                root.profileReturnPage = "settings"
+                root.showingSettings = false
+                root.showingRoomInformation = false
+                root.showingProfileInformation = true
+                if (root.profileAvatarMxcUri)
+                    astroBackend.requestSenderAvatar("own-profile", root.profileAvatarMxcUri)
+            } catch (profileError) {
+                console.warn("ASTRO_PROFILE: Could not parse own account profile:", profileError)
+            }
+        }
 
         // -----------------------------------------------------
         // Storage status
@@ -1316,6 +1377,14 @@ MainView {
             onBackRequested: {
                 root.showingSettings = false
             }
+
+            onOwnProfileRequested: {
+                if (root.matrixRestoring || root.showingCallPage ||
+                    root.ownProfileRequestPending)
+                    return
+                root.ownProfileRequestPending = true
+                astroBackend.refreshMatrixAccountProfile()
+            }
         }
 
         // =====================================================
@@ -1359,8 +1428,10 @@ MainView {
                     return
                 root.profileUserId = userId
                 root.profileUserName = displayName
+                root.profileIsOwn = false
                 root.profileAvatarUrl = avatarUrl
-                root.profileReturnToRoomInformation = false
+                root.profileAvatarMxcUri = avatarMxcUri || ""
+                root.profileReturnPage = "chat"
                 root.showingRoomInformation = false
                 root.showingProfileInformation = true
             }
@@ -1383,6 +1454,7 @@ MainView {
             roomName: chatPage.selectedRoom
             roomId: chatPage.selectedRoomId
             avatarUrl: chatPage.selectedRoomAvatarUrl
+            avatarMxcUri: chatPage.roomAvatarMxcUriForId(chatPage.selectedRoomId)
             roomKind: chatPage.selectedRoomKind
             childRooms: chatPage.roomChildrenForId(chatPage.selectedRoomId)
             parentSpace: chatPage.roomParentForId(chatPage.selectedRoomId)
@@ -1395,8 +1467,10 @@ MainView {
             onUserProfileRequested: {
                 root.profileUserId = userId
                 root.profileUserName = displayName
+                root.profileIsOwn = false
                 root.profileAvatarUrl = avatarUrl
-                root.profileReturnToRoomInformation = true
+                root.profileAvatarMxcUri = avatarMxcUri || ""
+                root.profileReturnPage = "room-information"
                 root.showingProfileInformation = true
             }
         }
@@ -1411,8 +1485,10 @@ MainView {
                      root.showingProfileInformation
             enabled: visible
             userId: root.profileUserId
+            isOwnProfile: root.profileIsOwn
             userName: root.profileUserName
             avatarUrl: root.profileAvatarUrl
+            avatarMediaSourceJson: root.profileAvatarMxcUri ? JSON.stringify({ url: root.profileAvatarMxcUri }) : ""
             backend: astroBackend
             roomCandidates: chatPage.sharedRoomCandidates()
             themeManager: astroThemeManager
@@ -1420,6 +1496,16 @@ MainView {
                 chatPage.openNotification(roomId, "")
                 root.showingProfileInformation = false
                 root.showingRoomInformation = false
+            }
+            onCallRoomRequested: {
+                root.showingProfileInformation = false
+                root.showingRoomInformation = false
+                root.openCallPage(roomId, roomName, true, startWithVideo)
+            }
+            onEditProfileRequested: {
+                settingsPage.selectCategory("Profile")
+                root.showingProfileInformation = false
+                root.showingSettings = true
             }
             onSharedRoomInformationRequested: {
                 if (chatPage.openRoomInformationForId(roomId)) {
@@ -1429,7 +1515,8 @@ MainView {
             }
             onBackRequested: {
                 root.showingProfileInformation = false
-                root.showingRoomInformation = root.profileReturnToRoomInformation
+                root.showingSettings = root.profileReturnPage === "settings"
+                root.showingRoomInformation = root.profileReturnPage === "room-information"
             }
         }
 

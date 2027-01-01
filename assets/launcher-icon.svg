@@ -13,7 +13,7 @@
   <title
      id="title">Astro</title>
   <desc
-     id="desc">Astro satellite wearing a small festive Santa hat on a softly shaded purple background.</desc>
+     id="desc">Minimal line-art satellite symbol on a softly shaded purple background.</desc>
   <defs
      id="defs9">
     <radialGradient
@@ -26,15 +26,15 @@
        gradientUnits="userSpaceOnUse">
       <stop
          offset="0"
-         stop-color="#D34B54"
+         stop-color="#8d16a6"
          id="stop1" />
       <stop
          offset="0.48"
-         stop-color="#8F182E"
+         stop-color="#720080"
          id="stop2" />
       <stop
          offset="1"
-         stop-color="#3D1025"
+         stop-color="#3b075d"
          id="stop3" />
     </radialGradient>
     <linearGradient
@@ -45,15 +45,15 @@
        y2="1">
       <stop
          offset="0"
-         stop-color="#A0D8A5"
+         stop-color="#fff2f3"
          id="stop4" />
       <stop
          offset="0.55"
-         stop-color="#397A4B"
+         stop-color="#f7dce9"
          id="stop5" />
       <stop
          offset="1"
-         stop-color="#174A32"
+         stop-color="#eac9f4"
          id="stop6" />
     </linearGradient>
     <linearGradient
@@ -153,95 +153,6 @@
      x="0"
      y="0"
      style="fill:url(#background)" />
-  <!-- Small snowflakes scattered across the cranberry sky -->
-  <g id="icon-snow" fill="none" stroke="#F4F0E7" stroke-width="3.5" stroke-linecap="round" opacity=".9">
-    <g transform="translate(153 112)">
-      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
-    </g>
-    <g transform="translate(354 137) scale(.78)">
-      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
-    </g>
-    <g transform="translate(108 254) scale(.62)">
-      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
-    </g>
-    <g transform="translate(408 310) scale(.82)">
-      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
-    </g>
-    <g transform="translate(256 392) scale(.7)">
-      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
-    </g>
-    <g transform="translate(175 416) scale(.48)">
-      <path d="M -8,0 H 8 M 0,-8 V 8 M -5.7,-5.7 L 5.7,5.7 M -5.7,5.7 L 5.7,-5.7" />
-    </g>
-  </g>
-  <g id="icon-snow-dots" fill="#FFF9F0" opacity=".95">
-    <circle cx="198" cy="105" r="3.5" />
-    <circle cx="390" cy="202" r="3" />
-    <circle cx="91" cy="180" r="2.5" />
-    <circle cx="322" cy="380" r="3.5" />
-    <circle cx="126" cy="376" r="3" />
-    <circle cx="438" cy="390" r="2.5" />
-    <circle cx="292" cy="95" r="2.5" />
-  </g>
-  <!-- Corner mistletoe sprigs framing the icon -->
-  <g id="corner-mistletoe" stroke-linecap="round" stroke-linejoin="round">
-    <g transform="translate(24 24) rotate(-8 70 70)">
-      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
-      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
-        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
-        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
-        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
-        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
-      </g>
-      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
-        <circle cx="48" cy="55" r="5.5" />
-        <circle cx="57" cy="59" r="4.5" />
-        <circle cx="53" cy="67" r="4" />
-      </g>
-    </g>
-    <g transform="translate(488 24) scale(-1 1) rotate(-8 70 70)">
-      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
-      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
-        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
-        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
-        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
-        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
-      </g>
-      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
-        <circle cx="48" cy="55" r="5.5" />
-        <circle cx="57" cy="59" r="4.5" />
-        <circle cx="53" cy="67" r="4" />
-      </g>
-    </g>
-    <g transform="translate(24 488) scale(1 -1) rotate(-8 70 70)">
-      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
-      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
-        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
-        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
-        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
-        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
-      </g>
-      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
-        <circle cx="48" cy="55" r="5.5" />
-        <circle cx="57" cy="59" r="4.5" />
-        <circle cx="53" cy="67" r="4" />
-      </g>
-    </g>
-    <g transform="translate(488 488) scale(-1 -1) rotate(-8 70 70)">
-      <path d="M 18,92 C 37,69 55,48 91,17" fill="none" stroke="#174A32" stroke-width="7" />
-      <g fill="#286341" stroke="#78A982" stroke-width="2.5">
-        <path d="M 39,69 C 18,70 10,56 12,43 C 31,42 43,53 39,69 Z" />
-        <path d="M 40,68 C 36,48 47,35 62,34 C 67,52 56,66 40,68 Z" />
-        <path d="M 63,45 C 48,31 51,15 62,7 C 77,20 76,36 63,45 Z" />
-        <path d="M 64,44 C 66,26 81,19 95,25 C 91,42 79,49 64,44 Z" />
-      </g>
-      <g fill="#F4E8D0" stroke="#D5C49E" stroke-width="2">
-        <circle cx="48" cy="55" r="5.5" />
-        <circle cx="57" cy="59" r="4.5" />
-        <circle cx="53" cy="67" r="4" />
-      </g>
-    </g>
-  </g>
   <path
      d="M 34,340 C 77.662345,210.51856 183.66239,119.00643 324.2701,88.07433 337.35277,85.196291 349.745,62.756556 361.91756,61.088106 372.60736,59.622892 383.20123,78.806473 392.94051,78.073082 418.78481,76.126944 445.51784,76.064637 473,78"
      fill="none"
@@ -304,36 +215,5 @@
        style="stroke:url(#linearGradient7)" />
     <!-- Antenna loop -->
     <!-- Dish antenna -->
-    <!-- A small Santa hat for the Christmas launcher icon -->
-    <path
-       d="M 222,190 C 234,173 249,150 260,132 C 266,151 278,174 290,190 Z"
-       fill="#B83D48"
-       stroke="#FFF2F3"
-       stroke-width="5"
-       stroke-linejoin="round"
-       id="christmas-hat" />
-    <path
-       d="M 222,190 C 240,184 272,184 290,190"
-       fill="none"
-       stroke="#FFF2F3"
-       stroke-width="13"
-       stroke-linecap="round"
-       id="christmas-hat-brim" />
-    <path
-       d="M 242,169 C 249,157 256,144 260,134"
-       fill="none"
-       stroke="#E98286"
-       stroke-width="3"
-       stroke-linecap="round"
-       opacity=".8"
-       id="christmas-hat-highlight" />
-    <circle
-       cx="260"
-       cy="132"
-       r="10"
-       fill="#FFF2F3"
-       stroke="#EAC9F4"
-       stroke-width="3"
-       id="christmas-hat-pom" />
   </g>
 </svg>

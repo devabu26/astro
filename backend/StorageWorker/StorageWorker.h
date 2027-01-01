@@ -98,6 +98,11 @@ public slots:
     );
 
     void logoutMatrix();
+    void listMatrixAccounts();
+    void addMatrixAccount(const QString &accountId, const QString &homeserver, const QString &username, const QString &password, bool onlySendToVerifiedUsers);
+    void reauthenticateMatrixAccount(const QString &accountId, const QString &password);
+    void switchMatrixAccount(const QString &accountId);
+    void removeMatrixAccount(const QString &accountId);
 
     void setPushToken(const QString &token);
     void setPushPrivacyLevel(const QString &privacyLevel);
@@ -110,8 +115,13 @@ public slots:
     // ---------------------------------------------------------
 
     void fetchMatrixAccountProfile();
+    void fetchMatrixAccountEmails();
+    void requestAddMatrixAccountEmail(const QString &email);
+    void completeMatrixAccountEmail(const QString &password);
+    void removeMatrixAccountEmail(const QString &email);
     void fetchMatrixUserProfile(const QString &userId);
     void setMatrixAccountPronouns(const QString &pronouns);
+    void setMatrixAccountTimeZone(const QString &timeZone);
     void setMatrixAccountDescription(const QString &description);
     void setMatrixAccountDisplayName(const QString &displayName);
     void uploadMatrixAccountAvatar(const QString &fileUrl);
@@ -127,6 +137,7 @@ public slots:
         const QString &deviceId,
         const QString &password
     );
+    void logoutAllMatrixDevices();
     void exportMatrixRoomKeys(const QString &path, const QString &password);
     void importMatrixRoomKeys(const QString &path, const QString &password);
 
@@ -344,6 +355,9 @@ signals:
 
     void matrixLoginSucceeded();
     void matrixLogoutSucceeded();
+    void matrixAccountsUpdated(const QString &json, const QString &error);
+    void matrixAccountReauthenticated(const QString &accountId, const QString &error);
+    void matrixActiveAccountChanged(const QString &accountId, const QString &error);
 
 
     // ---------------------------------------------------------
@@ -353,6 +367,8 @@ signals:
     void matrixAccountProfileUpdated(const QString &json, const QString &error);
     void matrixUserProfileUpdated(const QString &userId, const QString &json, const QString &error);
     void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
+    void matrixAccountEmailsUpdated(const QString &json, const QString &error);
+    void matrixAccountEmailActionFinished(const QString &action, const QString &email, const QString &error);
     void matrixDevicesUpdated(const QString &json, const QString &error);
 
     /*
@@ -477,6 +493,7 @@ signals:
         const QString &deviceId,
         const QString &error
     );
+    void matrixAllDevicesLogoutFinished(const QString &error);
     void matrixRoomKeysExported(const QString &path, const QString &error);
     void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
 
@@ -601,6 +618,7 @@ private:
     // Register the retained push token when the Matrix client
     // and authenticated session are ready.
     void registerPushTokenIfReady();
+    void completeMatrixAccountRemoval(const QString &accountId);
 
 
     // ---------------------------------------------------------
@@ -608,7 +626,12 @@ private:
     // ---------------------------------------------------------
 
     // Rust Matrix client; its lifecycle is managed through the FFI.
+    // The registry owns every Matrix manager; m_matrixClient is a borrowed active-account pointer.
+    AstroAccountHandler *m_accountHandler = nullptr;
     AstroMatrixClient *m_matrixClient = nullptr;
+    QString m_accountsRoot;
+    QString m_activeAccountId = QStringLiteral("primary");
+    bool m_legacySessionMigrationPending = false;
     QOpenGLContext *m_rtcCameraOpenGLContext = nullptr;
     QOffscreenSurface *m_rtcCameraOffscreenSurface = nullptr;
     QMutex m_rtcCameraFrameMutex;
@@ -742,7 +765,13 @@ private:
     bool m_storageOpenedNotified = false;
     QTimer *m_matrixRestorePollTimer = nullptr;
     bool m_matrixRestoreInProgress = false;
+    QString m_pendingAccountRemovalId;
+    // Short-lived Matrix 3PID verification state; never persisted or exposed to QML.
+    QByteArray m_pendingContactEmailSecret;
+    QString m_pendingContactEmailSid;
+    QString m_pendingContactEmailAddress;
 
     // Storage may be unlocked without an authenticated Matrix session.
     bool m_matrixSessionActive = false;
+    bool m_onlySendToVerifiedUsers = false;
 };

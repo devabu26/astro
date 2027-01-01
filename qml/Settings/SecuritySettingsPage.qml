@@ -11,12 +11,19 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
 
 
+    Component.onCompleted: {
+        refreshActiveMatrixAccountLabel()
+        refreshDevices()
+    }
+
     // Boolean state
-    property bool backgroundActivityExpanded: true
+    property bool backgroundActivityExpanded: false
     property bool matrixSecurityExpanded: false
     property bool dangerZoneExpanded: false
     property bool deviceRenameInProgress: false
     property bool deviceRevocationInProgress: false
+    property bool allDevicesLogoutInProgress: false
+    property bool allDevicesLogoutDialogVisible: false
     property bool keyExportDialogVisible: false
     property bool keyExportPickerVisible: false
     property bool keyExportUsingDesktopDialog: false
@@ -33,6 +40,8 @@ Flickable {
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
     property string deviceRevocationError: ""
+    property string allDevicesLogoutError: ""
+    property string activeMatrixAccountLabel: "this Matrix account"
     property string keyExportPath: ""
     property string keyImportUrl: ""
     property string keyTransferError: ""
@@ -65,9 +74,12 @@ Flickable {
     }
 
     function refreshDevices() {
-        if (!backend)
+        if (!backend) {
+            console.warn("ASTRO_MATRIX_DEVICE: SecuritySettingsPage refresh skipped: backend is null")
             return
+        }
 
+        console.info("ASTRO_MATRIX_DEVICE: SecuritySettingsPage requesting device refresh")
         matrixDevicesLoading = true
         matrixDevicesError = ""
         deviceActionMessage = ""
@@ -92,6 +104,35 @@ Flickable {
         backend.checkMatrixDeviceManagementUrl(
             devicePendingRevocationId
         )
+    }
+
+
+    function refreshActiveMatrixAccountLabel() {
+        if (backend)
+            backend.refreshMatrixAccountProfile()
+    }
+
+    Connections {
+        target: root.backend
+        function onMatrixAccountProfileRetrieved(json, error) {
+            if (error || !json)
+                return
+            try {
+                var profile = JSON.parse(json)
+                root.activeMatrixAccountLabel =
+                    profile.display_name || profile.user_id || "this Matrix account"
+            } catch (e) {
+                console.warn("ASTRO_MATRIX_DEVICE: could not read active account identity", e)
+            }
+        }
+    }
+
+    function confirmLogoutAllDevices() {
+        if (!backend || allDevicesLogoutInProgress) return
+        allDevicesLogoutError = ""
+        allDevicesLogoutInProgress = true
+        allDevicesLogoutDialogVisible = false
+        backend.logoutAllMatrixDevices()
     }
 
     function submitDeviceRevocation() {
@@ -186,7 +227,6 @@ Flickable {
     }
 
 
-    Component.onCompleted: refreshDevices()
 
     // Keep the registered-device list current while this settings page is
     // loaded. The Loader in SettingsPage only activates this component for
@@ -286,6 +326,18 @@ Flickable {
             root.deviceRenameError = ""
             root.deviceActionMessage = "Device name updated."
             root.refreshDevices()
+        }
+
+        onMatrixAllDevicesLogoutFinished: {
+            root.allDevicesLogoutInProgress = false
+            root.allDevicesLogoutDialogVisible = false
+            if (error !== "") {
+                root.allDevicesLogoutError = error
+                return
+            }
+            root.allDevicesLogoutError = ""
+            root.deviceActionMessage = "All devices for this Matrix account have been signed out. Sign in again to use this account."
+            if (root.backend) root.backend.refreshMatrixAccounts()
         }
 
         onMatrixDeviceRevocationFinished: {
@@ -677,6 +729,31 @@ Flickable {
                                 }
                             }
 
+                            Rectangle {
+                                width: parent.width
+                                height: allDevicesLogoutCard.implicitHeight + units.gu(4)
+                                radius: units.gu(1.5)
+                                color: root.panelColor
+                                Column {
+                                    id: allDevicesLogoutCard
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "SIGN OUT ALL DEVICES"); color: root.primaryText; font.pixelSize: units.gu(1.8); font.bold: true }
+                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out of %1 on every device and client. Other Matrix accounts in Astro are unaffected. You will need to sign in again here.").arg(root.activeMatrixAccountLabel); color: root.secondaryText; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
+                                    Button {
+                                        width: parent.width
+                                        text: root.allDevicesLogoutInProgress ? qsTranslate("SecuritySettingsPage", "Signing out all devices…") : qsTranslate("SecuritySettingsPage", "Sign out all devices")
+                                        color: root.dangerButtonColor
+                                        enabled: !root.allDevicesLogoutInProgress
+                                        onClicked: { root.allDevicesLogoutError = ""; root.allDevicesLogoutDialogVisible = true }
+                                    }
+                                    Text { width: parent.width; visible: root.allDevicesLogoutError !== ""; text: root.allDevicesLogoutError; color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"; font.pixelSize: units.gu(1.35); wrapMode: Text.WordWrap }
+                                }
+                            }
+
                             Text {
                                 font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                                 width: parent.width
@@ -935,10 +1012,15 @@ Flickable {
                                 searchManager: root.searchManager
                                 registerDefinition: false
                                 settingId: "security.registeredDevices"
-                                Repeater {
-                                model: root.matrixDevices
 
-                                delegate: Rectangle {
+                                Column {
+                                    width: parent.width
+                                    spacing: units.gu(1)
+
+                                    Repeater {
+                                        model: root.matrixDevices
+
+                                        delegate: Rectangle {
                                     width: parent.width
                                     height: deviceInfo.height +
                                             units.gu(3)
@@ -1041,8 +1123,8 @@ Flickable {
                                                 root.beginDeviceRevocation(modelData)
                                         }
                                     }
-                                }
-                            
+                                        }
+                                    }
                                 }
                             }
 
@@ -1308,6 +1390,40 @@ Flickable {
             }
         }
     }
+    Rectangle {
+        x: 0
+        y: root.contentY
+        width: root.width
+        height: root.height
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
+        opacity: 0.78
+        visible: root.allDevicesLogoutDialogVisible
+        z: 115
+        MouseArea { anchors.fill: parent }
+    }
+
+    Rectangle {
+        width: Math.min(parent.width - units.gu(6), units.gu(58))
+        height: units.gu(30)
+        x: (root.width - width) / 2
+        y: root.contentY + (root.height - height) / 2
+        radius: units.gu(2)
+        color: root.panelColor
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
+        border.width: 1
+        visible: root.allDevicesLogoutDialogVisible
+        z: 116
+        Column {
+            anchors.fill: parent
+            anchors.margins: units.gu(3)
+            spacing: units.gu(2)
+            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out of %1 everywhere?").arg(root.activeMatrixAccountLabel); color: root.primaryText; font.pixelSize: units.gu(2.3); font.bold: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "This will invalidate every access token for %1. All devices and clients using this account will be signed out, and this Astro session will also stop working. Other Matrix accounts are not affected. This cannot be undone without signing in again.").arg(root.activeMatrixAccountLabel); color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"; font.pixelSize: units.gu(1.55); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+            Button { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Cancel"); color: root.cancelButtonColor; enabled: !root.allDevicesLogoutInProgress; onClicked: root.allDevicesLogoutDialogVisible = false }
+            Button { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out everywhere"); color: root.dangerButtonColor; enabled: !root.allDevicesLogoutInProgress; onClicked: root.confirmLogoutAllDevices() }
+        }
+    }
+
     // Matrix device rename dialog
     Rectangle {
         id: deviceRenameOverlay
@@ -1358,12 +1474,47 @@ Flickable {
                 wrapMode: Text.WordWrap
             }
 
-            TextField {
-                id: deviceRenameInput
+            Item {
                 width: parent.width
-                placeholderText: qsTranslate("SecuritySettingsPage", "Device display name")
-                enabled: !root.deviceRenameInProgress
-                onAccepted: root.submitDeviceRename()
+                height: units.gu(6)
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: units.gu(1)
+                    color: root.raisedColor
+                    border.width: deviceRenameInput.activeFocus ? units.dp(2) : units.dp(1)
+                    border.color: deviceRenameInput.activeFocus
+                        ? root.accentColor
+                        : (root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78")
+                }
+
+                TextInput {
+                    id: deviceRenameInput
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.5)
+                    anchors.rightMargin: units.gu(1.5)
+                    verticalAlignment: TextInput.AlignVCenter
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(1.8)
+                    color: root.primaryText
+                    selectedTextColor: root.primaryText
+                    selectionColor: root.accentColor
+                    selectByMouse: true
+                    enabled: !root.deviceRenameInProgress
+                    onAccepted: root.submitDeviceRename()
+                }
+
+                Text {
+                    anchors.left: deviceRenameInput.left
+                    anchors.right: deviceRenameInput.right
+                    anchors.verticalCenter: deviceRenameInput.verticalCenter
+                    text: qsTranslate("SecuritySettingsPage", "Enter a name for this device")
+                    color: root.secondaryText
+                    font.family: deviceRenameInput.font.family
+                    font.pixelSize: deviceRenameInput.font.pixelSize
+                    visible: deviceRenameInput.text.length === 0 && !deviceRenameInput.activeFocus
+                    elide: Text.ElideRight
+                }
             }
 
             Text {

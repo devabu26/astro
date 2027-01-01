@@ -27,6 +27,7 @@ use matrix_sdk::encryption::verification::{
 };
 use matrix_sdk::room::edit::EditedContent;
 use matrix_sdk::ruma::api::client::device::delete_device;
+use matrix_sdk::ruma::api::client::session::logout_all;
 use matrix_sdk::ruma::api::client::filter::{FilterDefinition, LazyLoadOptions};
 use matrix_sdk::ruma::api::client::push::{PusherIds, PusherInit, PusherKind};
 use matrix_sdk::ruma::api::client::receipt::create_receipt::v3::ReceiptType;
@@ -60,7 +61,7 @@ use matrix_sdk::{
     encryption::{BackupDownloadStrategy, EncryptionSettings},
     ruma::room::RoomType,
     store::RoomLoadSettings,
-    Client, LoopCtrl, Room, RoomMemberships, SqliteStoreConfig, TransmissionProgress,
+    Client, LoopCtrl, Room, RoomMemberships, SessionChange, SqliteStoreConfig, TransmissionProgress,
 };
 use matrix_sdk_base::crypto::{CollectStrategy, DecryptionSettings, TrustRequirement};
 
@@ -77,7 +78,7 @@ use std::ffi::c_void;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -1043,6 +1044,10 @@ pub struct MatrixClientManager {
     rtc_modern_renewals: Arc<Mutex<HashMap<String, serde_json::Value>>>,
     rtc_renewals: Arc<Mutex<HashMap<String, String>>>,
     runtime: std::sync::Arc<Runtime>,
+    // 0=healthy/unknown, 1=soft logout (re-authenticate with existing crypto store),
+    // 2=hard logout (the homeserver invalidated this device session).
+    session_auth_state: Arc<AtomicU8>,
+    session_change_task: Option<tokio::task::JoinHandle<()>>,
     restore_task: Option<tokio::task::JoinHandle<Result<(), String>>>,
     session_path: PathBuf,
     sync_task: Option<SyncTask>,
@@ -1138,6 +1143,10 @@ fn create_new_store(database_path: &Path) -> Result<(String, PathBuf), String> {
 }
 
 mod account;
+mod account_handler;
+pub use account_handler::AccountHandler;
+mod account_index;
+pub use account_index::AccountIndex;
 mod devices;
 mod key_export;
 mod messaging;
@@ -1146,8 +1155,18 @@ mod session;
 mod sync;
 mod verification;
 
+impl MatrixClientManager {
+    /// Current authentication state: 0=healthy/unknown, 1=soft logout, 2=hard logout.
+    pub fn session_auth_state(&self) -> u8 {
+        self.session_auth_state.load(Ordering::Acquire)
+    }
+}
+
 impl Drop for MatrixClientManager {
     fn drop(&mut self) {
+        if let Some(task) = self.session_change_task.take() {
+            task.abort();
+        }
         // Stop MatrixRTC sticky-event syncing before destroying the Matrix client.
         if let Some(task) = self.rtc_sticky_task.take() {
             task.stop();

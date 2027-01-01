@@ -72,11 +72,16 @@ impl MatrixClientManager {
                 .with_decryption_settings(DecryptionSettings {
                     sender_device_trust_requirement: TrustRequirement::Untrusted,
                 })
-                // If an existing server-side backup key is available, retry
-                // a failed Megolm decryption against that backup. Do not
-                // automatically create backups or bootstrap cross-signing.
+                // Establish a cross-signing identity when the Matrix SDK can
+                // do so after login. This lets Astro's device-verification
+                // policy use the account's cryptographic identity instead of
+                // leaving new accounts permanently without one.
+                //
+                // Keep automatic backup creation disabled: recovery and
+                // Secret Storage setup must remain an explicit user-controlled
+                // step, rather than silently creating recovery material.
                 .with_encryption_settings(EncryptionSettings {
-                    auto_enable_cross_signing: false,
+                    auto_enable_cross_signing: true,
                     backup_download_strategy: BackupDownloadStrategy::AfterDecryptionFailure,
                     auto_enable_backups: false,
                 })
@@ -164,6 +169,35 @@ impl MatrixClientManager {
             },
         );
 
+        // Watch the SDK's structured authentication events. Do not infer session
+        // expiry from arbitrary HTTP 401s: only UnknownToken after refresh failure
+        // moves this account into a re-authentication state.
+        let session_auth_state = Arc::new(AtomicU8::new(0));
+        let mut session_changes = client.subscribe_to_session_changes();
+        let session_auth_state_for_task = Arc::clone(&session_auth_state);
+        let session_change_task = runtime.spawn(async move {
+            loop {
+                match session_changes.recv().await {
+                    Ok(SessionChange::UnknownToken(unknown_token)) => {
+                        let state = if unknown_token.soft_logout { 1 } else { 2 };
+                        session_auth_state_for_task.store(state, Ordering::Release);
+                        eprintln!(
+                            "ASTRO_SESSION: homeserver rejected session token; soft_logout={}",
+                            unknown_token.soft_logout
+                        );
+                    }
+                    Ok(SessionChange::TokensRefreshed) => {
+                        session_auth_state_for_task.store(0, Ordering::Release);
+                        eprintln!("ASTRO_SESSION: access token refreshed successfully");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(skipped)) => {
+                        eprintln!("ASTRO_SESSION: auth event watcher lagged; skipped {skipped} events");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
+
         let notification_queue = NotificationQueue::default();
         register_notification_handler(&client, notification_queue.clone());
         register_incoming_call_handler(&client, notification_queue.clone());
@@ -201,6 +235,8 @@ impl MatrixClientManager {
             rtc_modern_renewals: Arc::new(Mutex::new(HashMap::new())),
             rtc_renewals: Arc::new(Mutex::new(HashMap::new())),
             runtime: std::sync::Arc::new(runtime),
+            session_auth_state,
+            session_change_task: Some(session_change_task),
             restore_task: None,
             session_path,
             sync_task: None,
@@ -232,32 +268,53 @@ impl MatrixClientManager {
         client
             .set_session_callbacks(
                 Box::new(move |_client: Client| {
-                    let saved = load_session(&reload_path, &reload_passphrase)
-                        .map_err(std::io::Error::other)?
-                        .ok_or_else(|| {
-                            std::io::Error::new(
+                    eprintln!("ASTRO_SESSION: refresh callback requested saved tokens");
+                    let saved = match load_session(&reload_path, &reload_passphrase) {
+                        Ok(Some(saved)) => saved,
+                        Ok(None) => {
+                            eprintln!("ASTRO_SESSION: refresh callback found no saved session");
+                            return Err(Box::new(std::io::Error::new(
                                 std::io::ErrorKind::NotFound,
                                 "No saved Matrix session is available",
-                            )
-                        })?;
-
+                            )));
+                        }
+                        Err(error) => {
+                            eprintln!("ASTRO_SESSION: refresh callback could not load session: {error}");
+                            return Err(Box::new(std::io::Error::other(error)));
+                        }
+                    };
+                    eprintln!(
+                        "ASTRO_SESSION: refresh callback loaded user_id={} device_id={} has_refresh_token={}",
+                        saved.session.meta.user_id,
+                        saved.session.meta.device_id,
+                        saved.session.tokens.refresh_token.is_some()
+                    );
                     Ok(saved.session.tokens)
                 }),
                 Box::new(move |client: Client| {
                     let session = client.matrix_auth().session().ok_or_else(|| {
+                        eprintln!("ASTRO_SESSION: refresh callback has no active session to persist");
                         std::io::Error::other("No active Matrix session to persist")
                     })?;
+                    eprintln!(
+                        "ASTRO_SESSION: persisting refreshed session user_id={} device_id={} has_refresh_token={}",
+                        session.meta.user_id,
+                        session.meta.device_id,
+                        session.tokens.refresh_token.is_some()
+                    );
 
-                    save_session(
+                    if let Err(error) = save_session(
                         &save_path,
                         &save_passphrase,
                         &homeserver,
                         store_id.as_deref(),
                         &session,
-                    )
-                    .map_err(std::io::Error::other)?;
+                    ) {
+                        eprintln!("ASTRO_SESSION: failed to persist refreshed session: {error}");
+                        return Err(Box::new(std::io::Error::other(error)));
+                    }
 
-                    eprintln!("ASTRO: Refreshed Matrix session saved");
+                    eprintln!("ASTRO_SESSION: refreshed session persisted successfully");
                     Ok(())
                 }),
             )
@@ -327,6 +384,14 @@ impl MatrixClientManager {
             .session()
             .ok_or_else(|| "Matrix login returned no session".to_string())?;
 
+        // Device IDs are not credentials, and are essential when diagnosing
+        // a session that authenticates successfully but is absent from /devices.
+        eprintln!(
+            "ASTRO_MATRIX_DEVICE: login session user_id={} device_id={}",
+            session.meta.user_id,
+            session.meta.device_id
+        );
+
         eprintln!("ASTRO DEBUG: Matrix session obtained");
 
         manager.runtime.block_on(async {
@@ -346,6 +411,101 @@ impl MatrixClientManager {
         Ok(manager)
     }
 
+    /// Re-authenticate an account after the SDK reports an invalid session token.
+    /// Soft logout reuses the existing device ID and crypto store. Hard logout
+    /// creates a new device and a fresh store; the old store is deliberately retained
+    /// as an inert recovery copy and is never attached to the new device.
+    pub fn reauthenticate(
+        &self,
+        database_path: &Path,
+        passphrase: &str,
+        password: &str,
+        only_send_to_verified_users: bool,
+    ) -> Result<(Self, Option<PathBuf>), String> {
+        let auth_state = self.session_auth_state();
+        if auth_state == 0 {
+            return Err("This Matrix account does not currently require re-authentication".into());
+        }
+
+        let session_path = database_path.join("astro-session.bin");
+        let saved = load_session(&session_path, passphrase)?
+            .ok_or_else(|| "No saved Matrix session is available for re-authentication".to_string())?;
+        let soft_logout = auth_state == 1;
+        let invalidated_store_path = if soft_logout {
+            None
+        } else {
+            saved.store_id.as_deref().map(|id| database_path.join("matrix-stores").join(id))
+        };
+        let username = saved.session.meta.user_id.to_string();
+        let homeserver = saved.homeserver.clone();
+
+        let (store_id, store_path, device_id) = if soft_logout {
+            let path = match saved.store_id.as_deref() {
+                Some(id) => database_path.join("matrix-stores").join(id),
+                None => database_path.to_path_buf(),
+            };
+            if !path.is_dir() {
+                return Err("The existing Matrix encryption store is missing; refusing to reuse this device ID".into());
+            }
+            (saved.store_id.clone(), path, Some(saved.session.meta.device_id.to_string()))
+        } else {
+            let (id, path) = create_new_store(database_path)?;
+            (Some(id), path, None)
+        };
+
+        let manager = Self::create(
+            &store_path,
+            passphrase,
+            &homeserver,
+            session_path,
+            only_send_to_verified_users,
+        )?;
+        manager.configure_session_callbacks(passphrase, &homeserver, store_id.clone())?;
+
+        let client = manager.client.as_ref().ok_or_else(|| "Matrix client is unavailable".to_string())?;
+        let login_result = manager.runtime.block_on(async {
+            let mut login = client
+                .matrix_auth()
+                .login_username(&username, password)
+                .initial_device_display_name(&matrix_device_display_name())
+                .request_refresh_token();
+            if let Some(device_id) = device_id.as_deref() {
+                login = login.device_id(device_id);
+            }
+            login.send().await
+        });
+
+        if let Err(error) = login_result {
+            return Err(format!("Matrix re-login failed: {error}"));
+        }
+
+        let session = client.matrix_auth().session()
+            .ok_or_else(|| "Matrix re-login returned no session".to_string())?;
+        if session.meta.user_id.to_string() != username {
+            return Err("The credentials authenticated a different Matrix account; the saved account was not replaced".into());
+        }
+        if soft_logout && session.meta.device_id.to_string() != saved.session.meta.device_id.to_string() {
+            return Err("The homeserver did not restore the existing device ID; refusing to attach the old encryption store to a different device".into());
+        }
+        if !soft_logout && session.meta.device_id.to_string() == saved.session.meta.device_id.to_string() {
+            return Err("The homeserver reused the invalidated device ID; refusing to attach a fresh encryption store to it".into());
+        }
+
+        save_session(
+            &manager.session_path,
+            passphrase,
+            &homeserver,
+            store_id.as_deref(),
+            &session,
+        )?;
+
+        eprintln!(
+            "ASTRO_SESSION: re-authenticated account user_id={} device_id={} soft_logout={}",
+            session.meta.user_id, session.meta.device_id, soft_logout
+        );
+        Ok((manager, invalidated_store_path))
+    }
+
     pub fn restore(
         database_path: &Path,
         passphrase: &str,
@@ -363,6 +523,12 @@ impl MatrixClientManager {
         };
 
         eprintln!("ASTRO DEBUG: Saved Matrix session found");
+        eprintln!(
+            "ASTRO_SESSION: restoring saved session user_id={} device_id={} has_refresh_token={}",
+            saved.session.meta.user_id,
+            saved.session.meta.device_id,
+            saved.session.tokens.refresh_token.is_some()
+        );
 
         // Version 2 sessions use the original database path.
         // Version 3 sessions use their own isolated store directory.

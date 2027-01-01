@@ -22,6 +22,8 @@
 #include <QAbstractVideoSurface>
 #include <QCameraInfo>
 #include <QTimer>
+#include <QTimeZone>
+#include <QDateTime>
 #include <QUrl>
 #include <QMetaObject>
 #include <functional>
@@ -87,6 +89,69 @@ void Backend::loginMatrix(
 // =============================================================
 
 
+void Backend::refreshMatrixAccounts()
+{
+    if (!m_storageReady) {
+        emit matrixAccountsRetrieved(QString(), tr("Unlock encrypted storage first"));
+        return;
+    }
+    emit requestListMatrixAccounts();
+}
+
+void Backend::addMatrixAccount(const QString &homeserver, const QString &username, const QString &password)
+{
+    if (!m_storageReady) { emit storageStatusChanged(tr("Unlock encrypted storage first")); return; }
+    if (m_storageOperationInProgress) { emit storageStatusChanged(tr("Another operation is already in progress")); return; }
+    QString localId;
+    for (const QChar character : username.trimmed()) {
+        const ushort value = character.unicode();
+        const bool safe = (value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
+                          (value >= '0' && value <= '9') || value == '-' || value == '_';
+        if (safe) localId.append(character);
+        else if (!localId.isEmpty() && !localId.endsWith('_')) localId.append('_');
+        if (localId.size() >= 40) break;
+    }
+    while (localId.endsWith('_')) localId.chop(1);
+    if (localId.isEmpty()) localId = QStringLiteral("account");
+    const QString id = localId + QStringLiteral("_") + QUuid::createUuid().toString(QUuid::WithoutBraces).remove('-').left(8);
+    m_storageOperationInProgress = true;
+    emit requestAddMatrixAccount(id, homeserver.trimmed(), username.trimmed(), password, m_onlySendToVerifiedUsers);
+}
+
+void Backend::switchMatrixAccount(const QString &accountId)
+{
+    if (!m_storageReady || m_storageOperationInProgress) return;
+    m_storageOperationInProgress = true;
+    emit requestSwitchMatrixAccount(accountId);
+}
+
+void Backend::reauthenticateMatrixAccount(
+    const QString &accountId,
+    const QString &password)
+{
+    if (!m_storageReady) {
+        emit matrixAccountReauthenticationFinished(accountId, tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (m_storageOperationInProgress) {
+        emit matrixAccountReauthenticationFinished(accountId, tr("Another operation is already in progress"));
+        return;
+    }
+    if (accountId.trimmed().isEmpty() || password.isEmpty()) {
+        emit matrixAccountReauthenticationFinished(accountId, tr("Enter your Matrix password"));
+        return;
+    }
+    m_storageOperationInProgress = true;
+    emit requestReauthenticateMatrixAccount(accountId, password);
+}
+
+void Backend::removeMatrixAccount(const QString &accountId)
+{
+    if (!m_storageReady || m_storageOperationInProgress) return;
+    m_storageOperationInProgress = true;
+    emit requestRemoveMatrixAccount(accountId);
+}
+
 void Backend::refreshMatrixAccountProfile()
 {
     
@@ -102,12 +167,93 @@ void Backend::refreshMatrixAccountProfile()
 }
 
 
+void Backend::refreshMatrixAccountEmails()
+{
+    if (!m_storageReady) {
+        emit matrixAccountEmailsRetrieved(QString(), tr("Unlock encrypted storage first"));
+        return;
+    }
+    emit requestFetchMatrixAccountEmails();
+}
+
+void Backend::addMatrixAccountEmail(const QString &email)
+{
+    const QString cleaned = email.trimmed();
+    if (!m_storageReady) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (cleaned.isEmpty() || cleaned.size() > 254 || !cleaned.contains(QLatin1Char('@'))) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, tr("Enter a valid email address"));
+        return;
+    }
+    emit requestAddMatrixAccountEmail(cleaned);
+}
+
+void Backend::completeMatrixAccountEmail(const QString &password)
+{
+    if (!m_storageReady) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("complete"), QString(), tr("Unlock encrypted storage first"));
+        return;
+    }
+    emit requestCompleteMatrixAccountEmail(password);
+}
+
+void Backend::removeMatrixAccountEmail(const QString &email)
+{
+    const QString cleaned = email.trimmed();
+    if (!m_storageReady || cleaned.isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("remove"), cleaned,
+            !m_storageReady ? tr("Unlock encrypted storage first") : tr("Email address is empty"));
+        return;
+    }
+    emit requestRemoveMatrixAccountEmail(cleaned);
+}
+
+
 void Backend::requestMatrixUserProfile(const QString &userId)
 {
     const QString id = userId.trimmed();
     if (id.isEmpty() || !m_storageReady)
         return;
     emit requestFetchMatrixUserProfile(id);
+}
+
+QString Backend::systemTimeZoneId() const
+{
+    return QString::fromUtf8(QTimeZone::systemTimeZoneId());
+}
+
+QString Backend::formatTimeInTimeZone(const QString &timeZone) const
+{
+    const QByteArray zoneId = timeZone.trimmed().toUtf8();
+    if (zoneId.isEmpty())
+        return QString();
+
+    const QTimeZone zone(zoneId);
+    if (!zone.isValid())
+        return QString();
+
+    return QDateTime::currentDateTimeUtc()
+        .toTimeZone(zone)
+        .toString(QStringLiteral("h:mm AP"));
+}
+
+void Backend::setMatrixAccountTimeZone(const QString &timeZone)
+{
+    const QString cleaned = timeZone.trimmed();
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("time-zone"),
+            tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (!cleaned.isEmpty() &&
+            !QTimeZone::isTimeZoneIdAvailable(cleaned.toUtf8())) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("time-zone"),
+            tr("Enter a valid IANA time-zone identifier, such as Australia/Sydney."));
+        return;
+    }
+    emit requestSetMatrixAccountTimeZone(cleaned);
 }
 
 void Backend::setMatrixAccountDescription(const QString &description)
@@ -198,8 +344,12 @@ void Backend::removeMatrixAccountAvatar()
 
 void Backend::refreshMatrixDevices()
 {
-    
+    qInfo() << "ASTRO_MATRIX_DEVICE: Backend::refreshMatrixDevices"
+            << "storageReady=" << m_storageReady
+            << "sessionActive=" << m_matrixSessionActive;
+
     if (!m_storageReady) {
+        qWarning() << "ASTRO_MATRIX_DEVICE: device refresh blocked: storage is not ready";
         emit matrixDevicesRetrieved(
             QString(),
             tr("Encrypted storage is not open")
@@ -312,6 +462,15 @@ void Backend::checkMatrixDeviceManagementUrl(
     emit requestMatrixDeviceManagementUrl(deviceId);
 }
 
+
+void Backend::logoutAllMatrixDevices()
+{
+    if (!m_storageReady) {
+        emit matrixAllDevicesLogoutFinished(tr("Encrypted storage is not open"));
+        return;
+    }
+    emit requestLogoutAllMatrixDevices();
+}
 
 void Backend::revokeMatrixDevice(
     const QString &deviceId,

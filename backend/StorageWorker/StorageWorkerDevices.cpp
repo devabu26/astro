@@ -251,6 +251,22 @@ void StorageWorker::revokeMatrixDevice(
     emit matrixDeviceRevocationFinished(deviceId, errorMessage);
 }
 
+void StorageWorker::logoutAllMatrixDevices()
+{
+    if (!m_matrixClient) {
+        emit matrixAllDevicesLogoutFinished(tr("No active Matrix session"));
+        return;
+    }
+    char *error = nullptr;
+    const int32_t result = astro_matrix_logout_all_devices(m_matrixClient, &error);
+    QString errorMessage;
+    if (result != 1)
+        errorMessage = error ? rustErrorToQString(error) : tr("Could not sign out all Matrix devices");
+    if (error)
+        astro_string_free(error);
+    emit matrixAllDevicesLogoutFinished(errorMessage);
+}
+
 void StorageWorker::checkMatrixDeviceManagementUrl(
     const QString &deviceId
 )

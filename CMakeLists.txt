@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5.0)
-project(astro VERSION 1.5.2 LANGUAGES C CXX)
+project(astro VERSION 1.6.0 LANGUAGES C CXX)
 
 # Automatically create moc files
 # Clickable supplies ARCH_RUST for Ubuntu Touch cross-builds. Native desktop
@@ -653,6 +653,7 @@ add_custom_command(
         backend/astro-core/src/ffi/verification.rs
         backend/astro-core/src/matrix_client.rs
         backend/astro-core/src/matrix_client/account.rs
+        backend/astro-core/src/matrix_client/account_handler.rs
         backend/astro-core/src/matrix_client/devices.rs
         backend/astro-core/src/matrix_client/messaging.rs
         backend/astro-core/src/matrix_client/rtc.rs

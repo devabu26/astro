@@ -516,6 +516,12 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    connect(this, &Backend::requestListMatrixAccounts, m_storageWorker, &StorageWorker::listMatrixAccounts, Qt::QueuedConnection);
+    connect(this, &Backend::requestAddMatrixAccount, m_storageWorker, &StorageWorker::addMatrixAccount, Qt::QueuedConnection);
+    connect(this, &Backend::requestSwitchMatrixAccount, m_storageWorker, &StorageWorker::switchMatrixAccount, Qt::QueuedConnection);
+    connect(this, &Backend::requestReauthenticateMatrixAccount, m_storageWorker, &StorageWorker::reauthenticateMatrixAccount, Qt::QueuedConnection);
+    connect(this, &Backend::requestRemoveMatrixAccount, m_storageWorker, &StorageWorker::removeMatrixAccount, Qt::QueuedConnection);
+
     connect(
         this,
         &Backend::requestLogoutMatrix,
@@ -568,11 +574,28 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    connect(this, &Backend::requestFetchMatrixAccountEmails, m_storageWorker,
+            &StorageWorker::fetchMatrixAccountEmails, Qt::QueuedConnection);
+    connect(this, &Backend::requestAddMatrixAccountEmail, m_storageWorker,
+            &StorageWorker::requestAddMatrixAccountEmail, Qt::QueuedConnection);
+    connect(this, &Backend::requestCompleteMatrixAccountEmail, m_storageWorker,
+            &StorageWorker::completeMatrixAccountEmail, Qt::QueuedConnection);
+    connect(this, &Backend::requestRemoveMatrixAccountEmail, m_storageWorker,
+            &StorageWorker::removeMatrixAccountEmail, Qt::QueuedConnection);
+
     connect(
         this,
         &Backend::requestFetchMatrixUserProfile,
         m_storageWorker,
         &StorageWorker::fetchMatrixUserProfile,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
+        &Backend::requestSetMatrixAccountTimeZone,
+        m_storageWorker,
+        &StorageWorker::setMatrixAccountTimeZone,
         Qt::QueuedConnection
     );
 
@@ -646,6 +669,14 @@ Backend::Backend(QObject *parent)
         &Backend::matrixDeviceManagementUrlReady,
         Qt::QueuedConnection
     );
+
+   connect(
+       this,
+       &Backend::requestLogoutAllMatrixDevices,
+       m_storageWorker,
+       &StorageWorker::logoutAllMatrixDevices,
+       Qt::QueuedConnection
+   );
 
    connect(
        this,
@@ -1585,6 +1616,28 @@ Backend::Backend(QObject *parent)
         }
     );
 
+    connect(m_storageWorker, &StorageWorker::matrixAccountsUpdated, this,
+        [this](const QString &json, const QString &error) { emit matrixAccountsRetrieved(json, error); }, Qt::QueuedConnection);
+    connect(m_storageWorker, &StorageWorker::matrixAccountReauthenticated, this,
+        [this](const QString &accountId, const QString &error) {
+            m_storageOperationInProgress = false;
+            if (error.isEmpty()) {
+                m_matrixSessionActive = true;
+                emit matrixAccountReauthenticationFinished(accountId, QString());
+            } else {
+                emit matrixAccountReauthenticationFinished(accountId, error);
+            }
+        }, Qt::QueuedConnection);
+    connect(m_storageWorker, &StorageWorker::matrixActiveAccountChanged, this,
+        [this](const QString &accountId, const QString &error) {
+            m_storageOperationInProgress = false;
+            if (error.isEmpty()) {
+                m_matrixSessionActive = !accountId.isEmpty();
+                emit matrixActiveAccountChanged(accountId, QString());
+                if (!accountId.isEmpty()) emit matrixLoginSucceeded();
+            } else emit matrixActiveAccountChanged(accountId, error);
+        }, Qt::QueuedConnection);
+
     // ---------------------------------------------------------
     // Matrix logout
     // ---------------------------------------------------------
@@ -1697,6 +1750,15 @@ Backend::Backend(QObject *parent)
        Qt::QueuedConnection
    );
 
+   connect(m_storageWorker, &StorageWorker::matrixAccountEmailsUpdated, this,
+       [this](const QString &json, const QString &error) {
+           emit matrixAccountEmailsRetrieved(json, error);
+       }, Qt::QueuedConnection);
+   connect(m_storageWorker, &StorageWorker::matrixAccountEmailActionFinished, this,
+       [this](const QString &action, const QString &email, const QString &error) {
+           emit matrixAccountEmailActionFinished(action, email, error);
+       }, Qt::QueuedConnection);
+
    connect(
        m_storageWorker,
        &StorageWorker::matrixUserProfileUpdated,
@@ -1733,6 +1795,14 @@ Backend::Backend(QObject *parent)
        Qt::QueuedConnection
    );
 
+
+   connect(
+       m_storageWorker,
+       &StorageWorker::matrixAllDevicesLogoutFinished,
+       this,
+       &Backend::matrixAllDevicesLogoutFinished,
+       Qt::QueuedConnection
+   );
 
    connect(
        m_storageWorker,

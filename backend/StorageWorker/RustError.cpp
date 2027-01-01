@@ -2,6 +2,7 @@
 
 #include <QByteArray>
 #include <QCoreApplication>
+#include <QDebug>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -131,9 +132,14 @@ QString translatedRustError(const QString &code, const QString &detail)
     }
 
     if (code == QStringLiteral("devices.operation_failed")) {
-        return QCoreApplication::translate(
-            "RustErrors", "Could not complete the device management operation"
-        );
+        // Device-management failures need their server/UIAA detail: the generic
+        // message concealed whether the homeserver rejected authentication,
+        // lacks a supported UIAA stage, or failed the request for another reason.
+        return detail.isEmpty()
+            ? QCoreApplication::translate(
+                "RustErrors", "Could not complete the device management operation"
+            )
+            : detail;
     }
 
     if (code == QStringLiteral("verification.operation_failed")) {
@@ -194,6 +200,12 @@ QString rustErrorToQString(const char *error, const QString &fallback)
     const QJsonObject object = document.object();
     const QString code = object.value(QStringLiteral("code")).toString();
     const QString detail = object.value(QStringLiteral("detail")).toString();
+
+    // Keep the translated UI message concise, but retain the SDK diagnostic
+    // in the device journal so Matrix send/decryption failures can be traced.
+    if (!code.isEmpty() && !detail.isEmpty()) {
+        qWarning().noquote() << "ASTRO_RUST_ERROR:" << code << detail;
+    }
 
     if (code.isEmpty())
         return detail.isEmpty() ? fallback : detail;

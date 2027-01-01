@@ -70,21 +70,6 @@ Item {
                                             }
                                         }
 
-                                        function languageProgressColor(percent) {
-                                            if (percent < 20)
-                                                return "#F44336"
-                                            if (percent >= 90)
-                                                return "#4CAF50"
-
-                                            var amount = (percent - 20) / 70
-                                            return Qt.rgba(
-                                                (244 + (76 - 244) * amount) / 255,
-                                                (67 + (175 - 67) * amount) / 255,
-                                                (54 + (80 - 54) * amount) / 255,
-                                                1
-                                            )
-                                        }
-
                                         function languageOptionsForSelector() {
                                             var options = root.translationManager
                                                 ? root.translationManager.languageOptions : []
@@ -116,37 +101,20 @@ Item {
                                             return ordered
                                         }
 
-                                        function refreshLanguageSelection() {
-                                            // The active language is always the first menu item.
-                                            languageSelector.selectedIndex = 0
-                                        }
-
-                                        OptionSelector {
+                                        ThemeAwareDropdown {
                                             id: languageSelector
                                             width: parent.width
                                             model: languageColumn.languageOptionsForSelector()
-                                            delegate: Component {
-                                                OptionSelectorDelegate {
-                                                    text: modelData ? modelData.label : ""
-                                                    subText: modelData && modelData.percent >= 0
-                                                        && modelData.percent < 100
-                                                        ? "<font color='" +
-                                                            languageColumn.languageProgressColor(modelData.percent) +
-                                                            "'>" + modelData.percent + "%</font>"
-                                                        : " "
-                                                }
-                                            }
-                                            Component.onCompleted: Qt.callLater(languageColumn.refreshLanguageSelection)
-                                            onDelegateClicked: {
+                                            themeManager: root.themeManager
+                                            selectedIndex: 0
+
+                                            onActivated: {
                                                 if (!root.generalPreferences || index < 0)
                                                     return
 
                                                 var options = languageColumn.languageOptionsForSelector()
-                                                if (index < options.length) {
-                                                    if (root.saveLanguagePreference)
-                                                        root.saveLanguagePreference(options[index].code)
-                                                    Qt.callLater(languageColumn.refreshLanguageSelection)
-                                                }
+                                                if (index < options.length && root.saveLanguagePreference)
+                                                    root.saveLanguagePreference(options[index].code)
                                             }
                                         }
 

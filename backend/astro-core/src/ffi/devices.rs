@@ -79,6 +79,30 @@ pub unsafe extern "C" fn astro_matrix_revoke_device(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_logout_all_devices(
+    handle: *mut MatrixClientManager,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_device_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let manager = unsafe { &mut *handle };
+        manager.logout_all_devices()
+    }));
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => { set_device_error(error_out, &message); -1 }
+        Err(_) => {
+            set_device_error(error_out, "Unexpected Rust panic while signing out all Matrix devices");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_get_devices_json(
     handle: *mut MatrixClientManager,
     error_out: *mut *mut c_char,

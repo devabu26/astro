@@ -55,7 +55,14 @@ Rectangle {
     height: inputFrame.height + units.gu(3) +
             (root.formattingVisible ? units.gu(5.5) : 0) +
             ((root.statusText !== "" || root.voiceRecording ||
-              root.voiceRecordingFileUrl !== "") ? units.gu(2.5) : 0) +
+              root.voiceRecordingFileUrl !== "")
+             ? (root.statusText !== ""
+                ? Math.min(units.gu(7), Math.max(
+                    units.gu(2.5),
+                    attachmentStatusLabel.implicitHeight + units.gu(0.5)
+                  ))
+                : units.gu(2.5))
+             : 0) +
             (root.contextLabel !== "" ? units.gu(2.5) : 0) +
             (root.typingText !== "" ? units.gu(2.5) : 0)
     color: root.composerBackground
@@ -1023,7 +1030,9 @@ Rectangle {
             bottomMargin: units.gu(0.2)
         }
 
-        height: units.gu(2.2)
+        height: root.statusText !== ""
+                ? Math.min(units.gu(7), Math.max(units.gu(2.2), implicitHeight))
+                : units.gu(2.2)
         text: root.voiceRecording
               ? qsTranslate("MessageComposer", "Recording voice message · %1").arg(
                 Math.floor(root.voiceRecordingElapsedMs / 60000) + ":" +
@@ -1037,8 +1046,9 @@ Rectangle {
                   : ""
         color: root.themeManager ? root.themeManager.values["text.secondary"] : (root.themeManager ? root.themeManager.values["text.secondary"] : "#B8CBD8")
         font.pixelSize: units.gu(1.4 * root.themeTextScale)
-        elide: Text.ElideRight
-        verticalAlignment: Text.AlignVCenter
+        wrapMode: root.statusText !== "" ? Text.WordWrap : Text.NoWrap
+        elide: Text.ElideNone
+        verticalAlignment: root.statusText !== "" ? Text.AlignTop : Text.AlignVCenter
         visible: root.statusText !== "" || root.voiceRecording || root.voiceRecordingFileUrl !== ""
     }
 

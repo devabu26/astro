@@ -5,7 +5,7 @@ use matrix_sdk::ruma::api::client::room::{
     Visibility,
 };
 
-async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<String>, Option<String>), String> {
+async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<String>, Option<String>, Option<String>), String> {
     let mut url = client.homeserver();
     {
         let mut segments = url.path_segments_mut()
@@ -17,7 +17,7 @@ async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<
     let response = client.http_client().raw().get(url).send().await
         .map_err(|error| format!("Could not retrieve Matrix user profile: {error}"))?;
     if response.status().as_u16() == 403 || response.status().as_u16() == 404 {
-        return Ok((None, None));
+        return Ok((None, None, None));
     }
     if !response.status().is_success() {
         return Err(format!("Matrix profile request failed with HTTP {}", response.status()));
@@ -34,7 +34,8 @@ async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<
         .map(str::to_owned);
     Ok((
         field("madabu.astro.pronouns").or_else(|| field("m.pronouns")),
-        field("madabu.astro.description")
+        field("madabu.astro.description"),
+        field("m.tz")
     ))
 }
 
@@ -329,18 +330,135 @@ impl MatrixClientManager {
                 .get_avatar_url()
                 .await
                 .map_err(|error| format!("Could not retrieve Matrix avatar: {error}"))?;
-            let (pronouns, description) = fetch_profile_fields(client, &user_id).await?;
+            let (pronouns, description, time_zone) = fetch_profile_fields(client, &user_id).await?;
 
             Ok(serde_json::json!({
                 "user_id": user_id,
                 "display_name": display_name,
                 "avatar_url": avatar_url.map(|url| url.to_string()),
                 "pronouns": pronouns.unwrap_or_default(),
-                "description": description.unwrap_or_default()
+                "description": description.unwrap_or_default(),
+                "time_zone": time_zone.unwrap_or_default()
             })
             .to_string())
         })
     }
+
+
+    /// Return email addresses registered as Matrix third-party identifiers.
+    pub fn account_emails_json(&self) -> Result<String, String> {
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        self.runtime.block_on(async {
+            let response = client.account().get_3pids().await
+                .map_err(|error| format!("Could not retrieve linked Matrix contact information: {error}"))?;
+            let emails: Vec<String> = response.threepids.into_iter()
+                .filter(|item| item.medium.to_string() == "email")
+                .map(|item| item.address)
+                .collect();
+            Ok(serde_json::json!({ "emails": emails }).to_string())
+        })
+    }
+
+    /// Begin Matrix's native email 3PID verification flow.
+    /// The generated client secret is returned only to the local worker for
+    /// temporary storage; it must never be exposed to QML or persisted.
+    pub fn request_account_email_token(&self, email: &str) -> Result<String, String> {
+        let email = email.trim();
+        if email.is_empty() || !email.contains('@') || email.len() > 254 {
+            return Err("Enter a valid email address".into());
+        }
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let mut secret_bytes = [0u8; 32];
+        getrandom::getrandom(&mut secret_bytes)
+            .map_err(|error| format!("Could not generate a secure email verification secret: {error}"))?;
+        let secret_string: String = secret_bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        secret_bytes.fill(0);
+        let secret = matrix_sdk::ruma::ClientSecret::parse(secret_string.as_str())
+            .map_err(|error| format!("Could not prepare email verification: {error}"))?;
+        self.runtime.block_on(async {
+            let response = client.account()
+                .request_3pid_email_token(&secret, email, matrix_sdk::ruma::uint!(0))
+                .await
+                .map_err(|error| format!("Could not send the Matrix email verification: {error}"))?;
+            Ok(serde_json::json!({
+                "client_secret": secret_string,
+                "sid": response.sid.to_string(),
+                "email": email,
+                "submit_url": response.submit_url.map(|url| url.to_string())
+            }).to_string())
+        })
+    }
+
+    /// Complete the pending email link verification, handling homeserver UIAA
+    /// with the account password when required.
+    pub fn complete_account_email(
+        &self, client_secret: &str, sid: &str, password: &str
+    ) -> Result<(), String> {
+        let secret = matrix_sdk::ruma::ClientSecret::parse(client_secret)
+            .map_err(|error| format!("Invalid email verification session: {error}"))?;
+        let session_id = matrix_sdk::ruma::SessionId::parse(sid)
+            .map_err(|error| format!("Invalid email verification session: {error}"))?;
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let user_id = client.user_id()
+            .ok_or_else(|| "Matrix user ID is unavailable".to_string())?
+            .to_owned();
+        self.runtime.block_on(async {
+            let account = client.account();
+            match account.add_3pid(&secret, &session_id, None).await {
+                Ok(_) => Ok(()),
+                Err(error) => {
+                    if error.to_string().contains("M_THREEPID_AUTH_FAILED") ||
+                       error.to_string().contains("threepid_auth_failed") {
+                        return Err("Email address has not been verified yet. Open the verification link sent to your email, then try again.".into());
+                    }
+                    let uiaa = error.as_uiaa_response()
+                        .ok_or_else(|| format!("Could not link email address: {error}"))?;
+                    let session = uiaa.session.clone()
+                        .ok_or_else(|| "The homeserver requested authentication but did not provide a session".to_string())?;
+                    if password.is_empty() {
+                        return Err("This homeserver requires your Matrix password to finish linking the email address.".into());
+                    }
+                    let mut password_auth = matrix_sdk::ruma::api::client::uiaa::Password::new(
+                        user_id.into(), password.to_owned()
+                    );
+                    password_auth.session = Some(session);
+                    let auth = matrix_sdk::ruma::api::client::uiaa::AuthData::Password(password_auth);
+                    account.add_3pid(&secret, &session_id, Some(auth)).await
+                        .map(|_| ())
+                        .map_err(|error| {
+                            let detail = error.to_string();
+                            if detail.contains("M_THREEPID_AUTH_FAILED") ||
+                               detail.contains("threepid_auth_failed") {
+                                "Email address has not been verified yet. Open the verification link sent to your email, then try again.".into()
+                            } else {
+                                format!("Could not complete email verification: {error}")
+                            }
+                        })
+                }
+            }
+        })
+    }
+
+    /// Remove a linked email address from the Matrix account.
+    pub fn remove_account_email(&self, email: &str) -> Result<(), String> {
+        let email = email.trim();
+        if email.is_empty() {
+            return Err("Email address is empty".into());
+        }
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        self.runtime.block_on(async {
+            client.account()
+                .delete_3pid(email, matrix_sdk::ruma::thirdparty::Medium::Email, None)
+                .await
+                .map(|_| ())
+                .map_err(|error| format!("Could not remove linked email address: {error}"))
+        })
+    }
+
 
     /// Retrieve the public pronouns field for any Matrix user.
     pub fn user_profile_json(&self, user_id: &str) -> Result<String, String> {
@@ -351,12 +469,54 @@ impl MatrixClientManager {
         let user_id_string = user_id.to_string();
 
         self.runtime.block_on(async {
-            let (pronouns, description) = fetch_profile_fields(client, &user_id_string).await?;
+            let (pronouns, description, time_zone) = fetch_profile_fields(client, &user_id_string).await?;
             Ok(serde_json::json!({
                 "user_id": user_id_string,
                 "pronouns": pronouns.unwrap_or_default(),
-                "description": description.unwrap_or_default()
+                "description": description.unwrap_or_default(),
+                "time_zone": time_zone.unwrap_or_default()
             }).to_string())
+        })
+    }
+
+    /// Set or clear the current Matrix account's standard time-zone profile field.
+    pub fn set_account_time_zone(&self, time_zone: &str) -> Result<(), String> {
+        let time_zone = time_zone.trim();
+        if time_zone.len() > 255 {
+            return Err("Time zone identifier is too long".into());
+        }
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let user_id = client.user_id()
+            .ok_or_else(|| "Matrix user ID is unavailable".to_string())?
+            .to_string();
+        let token = client.access_token()
+            .ok_or_else(|| "Matrix access token is unavailable".to_string())?;
+        self.runtime.block_on(async {
+            let mut url = client.homeserver();
+            {
+                let mut segments = url.path_segments_mut()
+                    .map_err(|_| "Matrix homeserver URL cannot be used for profile updates".to_string())?;
+                segments.pop_if_empty();
+                segments.extend(["_matrix", "client", "v3", "profile", user_id.as_str(), "m.tz"]);
+            }
+            let request = if time_zone.is_empty() {
+                client.http_client().raw().delete(url).bearer_auth(token)
+            } else {
+                let body = serde_json::to_vec(&serde_json::json!({ "m.tz": time_zone }))
+                    .map_err(|error| format!("Could not encode Matrix time zone: {error}"))?;
+                client.http_client().raw().put(url).bearer_auth(token)
+                    .header("content-type", "application/json").body(body)
+            };
+            let response = request.send().await
+                .map_err(|error| format!("Could not update Matrix time zone: {error}"))?;
+            if response.status().is_success() || (time_zone.is_empty() && response.status().as_u16() == 404) {
+                Ok(())
+            } else {
+                let status = response.status();
+                let body = response.text().await.unwrap_or_default();
+                Err(format!("Matrix homeserver rejected the time-zone update (HTTP {status}): {body}"))
+            }
         })
     }
 

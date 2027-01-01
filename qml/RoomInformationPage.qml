@@ -15,8 +15,10 @@ Item {
     property string cachedMembersError: ""
 
     property string avatarUrl: ""
+    property string avatarMxcUri: ""
     property bool avatarViewerOpen: false
     property string viewedAvatarUrl: ""
+    property string viewedAvatarMediaSourceJson: ""
     property string roomName: ""
     property string roomId: ""
     property string roomKind: "room"
@@ -37,7 +39,7 @@ Item {
 
     signal backRequested()
     signal childRoomInformationRequested(string roomId)
-    signal userProfileRequested(string userId, string displayName, string avatarUrl)
+    signal userProfileRequested(string userId, string displayName, string avatarUrl, string avatarMxcUri)
 
     ListModel {
         id: membersListModel
@@ -415,6 +417,7 @@ Item {
                         enabled: parentSpaceAvatar.status === Image.Ready
                         onClicked: {
                             root.viewedAvatarUrl = root.parentSpace.avatarUrl || ""
+                            root.viewedAvatarMediaSourceJson = root.parentSpace.avatarMxcUri ? JSON.stringify({ url: root.parentSpace.avatarMxcUri }) : ""
                             root.avatarViewerOpen = true
                         }
                     }
@@ -480,6 +483,7 @@ Item {
                         enabled: roomAvatarImage.status === Image.Ready
                         onClicked: {
                             root.viewedAvatarUrl = root.avatarUrl
+                            root.viewedAvatarMediaSourceJson = root.avatarMxcUri ? JSON.stringify({ url: root.avatarMxcUri }) : ""
                             root.avatarViewerOpen = true
                         }
                     }
@@ -687,6 +691,7 @@ Item {
                                     enabled: childRoomAvatarImage.status === Image.Ready
                                     onClicked: {
                                         root.viewedAvatarUrl = modelData.avatarUrl || ""
+                                        root.viewedAvatarMediaSourceJson = modelData.avatarMxcUri ? JSON.stringify({ url: modelData.avatarMxcUri }) : ""
                                         root.avatarViewerOpen = true
                                     }
                                 }
@@ -829,6 +834,7 @@ Item {
                                     enabled: memberAvatarImage.status === Image.Ready
                                     onClicked: {
                                         root.viewedAvatarUrl = avatar_data_url || ""
+                                        root.viewedAvatarMediaSourceJson = avatar_url ? JSON.stringify({ url: avatar_url }) : ""
                                         root.avatarViewerOpen = true
                                     }
                                 }
@@ -860,7 +866,8 @@ Item {
                             onClicked: root.userProfileRequested(
                                 user_id,
                                 display_name || user_id,
-                                avatar_data_url || avatar_url || ""
+                                avatar_data_url || "",
+                                avatar_url || ""
                             )
                         }
                     }
@@ -878,9 +885,11 @@ Item {
         themeManager: root.themeManager
         mediaMimeType: "image/jpeg"
         mediaFileName: "avatar.jpg"
+        mediaSourceJson: root.viewedAvatarMediaSourceJson
         onCloseRequested: {
             root.avatarViewerOpen = false
             root.viewedAvatarUrl = ""
+            root.viewedAvatarMediaSourceJson = ""
         }
     }
 }

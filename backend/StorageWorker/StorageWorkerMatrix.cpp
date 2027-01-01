@@ -156,6 +156,135 @@ void StorageWorker::fetchMatrixAccountProfile()
     emit matrixAccountProfileUpdated(result, QString());
 }
 
+void StorageWorker::fetchMatrixAccountEmails()
+{
+    if (!m_matrixClient) {
+        emit matrixAccountEmailsUpdated(QString(), tr("No active Matrix session"));
+        return;
+    }
+    char *error = nullptr;
+    char *json = astro_matrix_get_account_emails_json(m_matrixClient, &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not retrieve linked email addresses");
+        if (error) astro_string_free(error);
+        emit matrixAccountEmailsUpdated(QString(), message);
+        return;
+    }
+    const QString result = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixAccountEmailsUpdated(result, QString());
+}
+
+void StorageWorker::requestAddMatrixAccountEmail(const QString &email)
+{
+    if (!m_matrixClient) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), email, tr("No active Matrix session"));
+        return;
+    }
+    const QString cleaned = email.trimmed();
+    if (cleaned.isEmpty() || cleaned.size() > 254 || !cleaned.contains(QLatin1Char('@'))) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), email, tr("Enter a valid email address"));
+        return;
+    }
+    const QByteArray emailBytes = cleaned.toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_request_account_email_token(m_matrixClient, emailBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not send email verification");
+        if (error) astro_string_free(error);
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, message);
+        return;
+    }
+    const QJsonDocument document = QJsonDocument::fromJson(QByteArray(json));
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    if (!document.isObject()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned,
+            tr("The homeserver returned an invalid email verification response"));
+        return;
+    }
+    const QJsonObject object = document.object();
+    const QString secret = object.value(QStringLiteral("client_secret")).toString();
+    const QString sid = object.value(QStringLiteral("sid")).toString();
+    if (!object.value(QStringLiteral("submit_url")).toString().isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned,
+            tr("This homeserver requires a separate verification-code submission step that Astro does not support yet."));
+        return;
+    }
+    if (secret.isEmpty() || sid.isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned,
+            tr("The homeserver did not return a usable email verification session"));
+        return;
+    }
+    m_pendingContactEmailSecret.fill('\0');
+    m_pendingContactEmailSecret = secret.toUtf8();
+    m_pendingContactEmailSid = sid;
+    m_pendingContactEmailAddress = cleaned;
+    emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, QString());
+}
+
+void StorageWorker::completeMatrixAccountEmail(const QString &password)
+{
+    const QString email = m_pendingContactEmailAddress;
+    if (!m_matrixClient || m_pendingContactEmailSecret.isEmpty() ||
+            m_pendingContactEmailSid.isEmpty() || email.isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("complete"), email,
+            tr("There is no pending email verification. Request a new verification email."));
+        return;
+    }
+    const QByteArray passwordBytes = password.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_complete_account_email(
+        m_matrixClient,
+        m_pendingContactEmailSecret.constData(),
+        m_pendingContactEmailSid.toUtf8().constData(),
+        passwordBytes.constData(),
+        &error
+    );
+    QString message;
+    if (result < 0)
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not complete email verification");
+    if (error) astro_string_free(error);
+    if (result > 0) {
+        m_pendingContactEmailSecret.fill('\0');
+        m_pendingContactEmailSecret.clear();
+        m_pendingContactEmailSid.clear();
+        m_pendingContactEmailAddress.clear();
+        fetchMatrixAccountEmails();
+    }
+    emit matrixAccountEmailActionFinished(QStringLiteral("complete"), email, message);
+}
+
+void StorageWorker::removeMatrixAccountEmail(const QString &email)
+{
+    if (!m_matrixClient) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("remove"), email, tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray emailBytes = email.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_remove_account_email(m_matrixClient, emailBytes.constData(), &error);
+    QString message;
+    if (result < 0)
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not remove linked email address");
+    if (error) astro_string_free(error);
+    if (result > 0) {
+        if (m_pendingContactEmailAddress == email.trimmed()) {
+            m_pendingContactEmailSecret.fill('\0');
+            m_pendingContactEmailSecret.clear();
+            m_pendingContactEmailSid.clear();
+            m_pendingContactEmailAddress.clear();
+        }
+        fetchMatrixAccountEmails();
+    }
+    emit matrixAccountEmailActionFinished(QStringLiteral("remove"), email, message);
+}
+
 void StorageWorker::fetchMatrixUserProfile(const QString &userId)
 {
     if (!m_matrixClient) {
@@ -187,6 +316,29 @@ void StorageWorker::setMatrixAccountDescription(const QString &description)
     const int result = astro_matrix_set_account_description(m_matrixClient, bytes.constData(), &error);
     QString message;
     if (result < 0) message = error ? rustErrorToQString(error) : tr("Could not update Matrix description");
+    if (error) astro_string_free(error);
+    finish(message);
+}
+
+void StorageWorker::setMatrixAccountTimeZone(const QString &timeZone)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("time-zone"), error);
+    };
+    if (!m_matrixClient) {
+        finish(tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray timeZoneBytes = timeZone.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_time_zone(
+        m_matrixClient, timeZoneBytes.constData(), &error
+    );
+    QString message;
+    if (result < 0) {
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not update Matrix time zone");
+    }
     if (error) astro_string_free(error);
     finish(message);
 }
@@ -338,7 +490,12 @@ void StorageWorker::removeMatrixAccountAvatar()
 
 void StorageWorker::fetchMatrixDevices()
 {
+    qInfo() << "ASTRO_MATRIX_DEVICE: StorageWorker::fetchMatrixDevices"
+            << "hasClient=" << (m_matrixClient != nullptr)
+            << "restoreInProgress=" << m_matrixRestoreInProgress;
+
     if (!m_matrixClient) {
+        qWarning() << "ASTRO_MATRIX_DEVICE: device refresh has no active Matrix client";
         emit matrixDevicesUpdated(
             QString(),
             tr("No active Matrix session")
@@ -1812,6 +1969,386 @@ void StorageWorker::redactRoomEvent(
     );
 }
 
+// Matrix account registry operations.
+
+void StorageWorker::listMatrixAccounts()
+{
+    if (!m_accountHandler) {
+        emit matrixAccountsUpdated(QString(), tr("Account registry is not open"));
+        return;
+    }
+    char *json = nullptr;
+    char *error = nullptr;
+    const int result = astro_account_handler_list(m_accountHandler, &json, &error);
+    if (result != 0 || !json) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not list Matrix accounts");
+        if (error) astro_string_free(error);
+        emit matrixAccountsUpdated(QString(), message);
+        return;
+    }
+    const QString value = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixAccountsUpdated(value, QString());
+}
+
+void StorageWorker::addMatrixAccount(
+    const QString &accountId, const QString &homeserver, const QString &username,
+    const QString &password, bool onlySendToVerifiedUsers)
+{
+    if (!m_accountHandler || m_storagePassphrase.isEmpty()) {
+        emit storageFailed(tr("Unlock encrypted storage before adding an account"));
+        return;
+    }
+    const QByteArray id = accountId.toUtf8();
+    const QByteArray server = homeserver.toUtf8();
+    const QByteArray user = username.toUtf8();
+    QByteArray secret = password.toUtf8();
+    if (id.isEmpty() || server.isEmpty() || user.isEmpty() || secret.isEmpty()) {
+        secret.fill('\0');
+        emit storageFailed(tr("Enter an account ID, homeserver, username and password"));
+        return;
+    }
+    const QByteArray root = m_accountsRoot.toUtf8();
+    char *error = nullptr;
+    const int result = astro_account_handler_login(m_accountHandler, root.constData(), id.constData(),
+        m_storagePassphrase.constData(), server.constData(), user.constData(), secret.constData(),
+        onlySendToVerifiedUsers ? 1 : 0, &error);
+    secret.fill('\0');
+    if (result != 0) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not add Matrix account");
+        if (error) astro_string_free(error);
+        emit storageFailed(message);
+        return;
+    }
+    if (error) astro_string_free(error);
+    switchMatrixAccount(accountId);
+}
+
+void StorageWorker::reauthenticateMatrixAccount(
+    const QString &accountId,
+    const QString &password)
+{
+    if (!m_accountHandler || m_storagePassphrase.isEmpty()) {
+        emit matrixAccountReauthenticated(accountId, tr("Unlock encrypted storage before re-authenticating"));
+        return;
+    }
+    if (m_matrixRestoreInProgress || !m_pendingAccountRemovalId.isEmpty()) {
+        emit matrixAccountReauthenticated(accountId, tr("Another Matrix account operation is still in progress"));
+        return;
+    }
+    if (accountId != m_activeAccountId) {
+        emit matrixAccountReauthenticated(accountId, tr("Switch to this account before re-authenticating it"));
+        return;
+    }
+
+    const QByteArray id = accountId.toUtf8();
+    QByteArray secret = password.toUtf8();
+    if (id.isEmpty() || secret.isEmpty()) {
+        secret.fill('\0');
+        emit matrixAccountReauthenticated(accountId, tr("Enter your Matrix password"));
+        return;
+    }
+
+    const QByteArray root = m_accountsRoot.toUtf8();
+    char *error = nullptr;
+    const int result = astro_account_handler_reauthenticate(
+        m_accountHandler,
+        root.constData(),
+        id.constData(),
+        m_storagePassphrase.constData(),
+        secret.constData(),
+        m_onlySendToVerifiedUsers ? 1 : 0,
+        &error
+    );
+    secret.fill('\0');
+
+    if (result != 0) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Could not re-authenticate this Matrix account");
+        if (error) astro_string_free(error);
+        emit matrixAccountReauthenticated(accountId, message);
+        return;
+    }
+    if (error) astro_string_free(error);
+
+    // The Rust handler replaced the manager. The old borrowed client pointer is
+    // invalid now; reacquire it before any further Matrix operation.
+    m_matrixClient = astro_account_handler_get_client(m_accountHandler, id.constData(), &error);
+    if (!m_matrixClient) {
+        const QString message = error
+            ? rustErrorToQString(error)
+            : tr("Re-authentication succeeded but the Matrix client could not be reopened");
+        if (error) astro_string_free(error);
+        m_matrixSessionActive = false;
+        emit matrixAccountReauthenticated(accountId, message);
+        listMatrixAccounts();
+        return;
+    }
+    if (error) astro_string_free(error);
+
+    m_matrixSessionActive = true;
+    m_storagePath = QDir(m_accountsRoot).filePath(accountId);
+    registerPushTokenIfReady();
+    if (m_timelinePollTimer) m_timelinePollTimer->start();
+    emit matrixAccountReauthenticated(accountId, QString());
+    listMatrixAccounts();
+    fetchMatrixRooms();
+}
+
+void StorageWorker::switchMatrixAccount(const QString &accountId)
+{
+    if (!m_accountHandler || accountId.trimmed().isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Account registry is not open"));
+        return;
+    }
+    const QByteArray id = accountId.toUtf8();
+    char *error = nullptr;
+    AstroMatrixClient *client = astro_account_handler_get_client(m_accountHandler, id.constData(), &error);
+    if (error) { astro_string_free(error); error = nullptr; }
+    if (!client) {
+        if (m_matrixRestoreInProgress) {
+            emit matrixActiveAccountChanged(accountId, tr("Another account is still restoring"));
+            return;
+        }
+        const QByteArray root = m_accountsRoot.toUtf8();
+        const int restoreResult = astro_account_handler_restore(m_accountHandler, root.constData(),
+            id.constData(), m_storagePassphrase.constData(), m_onlySendToVerifiedUsers ? 1 : 0, &error);
+        if (restoreResult != 1) {
+            const QString message = error ? rustErrorToQString(error) : tr("Could not restore the selected Matrix account");
+            if (error) astro_string_free(error);
+            emit matrixActiveAccountChanged(accountId, message);
+            return;
+        }
+        if (error) astro_string_free(error);
+        m_pendingContactEmailSecret.fill('\0');
+        m_pendingContactEmailSecret.clear();
+        m_pendingContactEmailSid.clear();
+        m_pendingContactEmailAddress.clear();
+        m_activeAccountId = accountId;
+        m_matrixRestoreInProgress = true;
+        if (m_matrixRestorePollTimer) m_matrixRestorePollTimer->start();
+        return;
+    }
+    if (astro_account_handler_set_active(m_accountHandler, id.constData(), &error) != 0) {
+        const QString message = error ? rustErrorToQString(error) : tr("Could not switch Matrix account");
+        if (error) astro_string_free(error);
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+    if (error) astro_string_free(error);
+    m_pendingContactEmailSecret.fill('\0');
+    m_pendingContactEmailSecret.clear();
+    m_pendingContactEmailSid.clear();
+    m_pendingContactEmailAddress.clear();
+    if (m_timelinePollTimer) m_timelinePollTimer->stop();
+    if (m_rtcAudioPollTimer) m_rtcAudioPollTimer->stop();
+    if (m_rtcVideoPollTimer) m_rtcVideoPollTimer->stop();
+    if (!m_typingRoomId.isEmpty()) { m_typingRoomId.clear(); }
+    m_matrixClient = client;
+    m_activeAccountId = accountId;
+    m_storagePath = QDir(m_accountsRoot).filePath(accountId);
+    m_matrixSessionActive = true;
+    if (m_timelinePollTimer) m_timelinePollTimer->start();
+    emit matrixActiveAccountChanged(accountId, QString());
+    fetchMatrixRooms();
+}
+
+void StorageWorker::removeMatrixAccount(const QString &accountId)
+{
+    if (!m_accountHandler || accountId.trimmed().isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Account registry is not open"));
+        return;
+    }
+    if (m_matrixRestoreInProgress || !m_pendingAccountRemovalId.isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Another account operation is still in progress"));
+        return;
+    }
+
+    const QByteArray id = accountId.toUtf8();
+    char *error = nullptr;
+    AstroMatrixClient *client = astro_account_handler_get_client(
+        m_accountHandler, id.constData(), &error
+    );
+    if (error) {
+        const QString message = rustErrorToQString(error);
+        astro_string_free(error);
+        // A missing in-memory manager is expected for saved accounts. Only
+        // abort for other registry/FFI errors; unloaded accounts are restored
+        // below before attempting the remote logout.
+        if (!message.startsWith(QStringLiteral("Account not loaded:"))) {
+            emit matrixActiveAccountChanged(accountId, message);
+            return;
+        }
+    }
+
+    // Saved accounts may not have a live SDK manager yet. Restore them first
+    // so logout is sent to the homeserver before any local data is removed.
+    if (!client) {
+        const QByteArray rootBytes = m_accountsRoot.toUtf8();
+        const QByteArray passphraseBytes = m_storagePassphrase;
+        const int restoreResult = astro_account_handler_restore(
+            m_accountHandler,
+            rootBytes.constData(),
+            id.constData(),
+            passphraseBytes.constData(),
+            m_onlySendToVerifiedUsers ? 1 : 0,
+            &error
+        );
+        if (restoreResult != 1) {
+            const QString message = error ? rustErrorToQString(error)
+                : (restoreResult == 0 ? tr("No saved session is available to sign out")
+                                      : tr("Could not restore the account before signing out"));
+            if (error) astro_string_free(error);
+            emit matrixActiveAccountChanged(accountId, message);
+            return;
+        }
+        if (error) astro_string_free(error);
+        m_pendingAccountRemovalId = accountId;
+        m_matrixRestoreInProgress = true;
+        if (m_matrixRestorePollTimer)
+            m_matrixRestorePollTimer->start();
+        else {
+            m_matrixRestoreInProgress = false;
+            m_pendingAccountRemovalId.clear();
+            emit matrixActiveAccountChanged(accountId, tr("Account restore polling is unavailable"));
+        }
+        return;
+    }
+
+    completeMatrixAccountRemoval(accountId);
+}
+
+void StorageWorker::completeMatrixAccountRemoval(const QString &accountId)
+{
+    if (!m_accountHandler || accountId.isEmpty()) {
+        emit matrixActiveAccountChanged(accountId, tr("Account registry is not open"));
+        return;
+    }
+
+    const bool removingActive = accountId == m_activeAccountId;
+    if (removingActive) {
+        m_pendingContactEmailSecret.fill('\0');
+        m_pendingContactEmailSecret.clear();
+        m_pendingContactEmailSid.clear();
+        m_pendingContactEmailAddress.clear();
+    }
+    const QByteArray id = accountId.toUtf8();
+
+    if (removingActive) {
+        if (m_timelinePollTimer) m_timelinePollTimer->stop();
+        if (m_rtcAudioPollTimer) m_rtcAudioPollTimer->stop();
+        if (m_rtcVideoPollTimer) m_rtcVideoPollTimer->stop();
+        stopRtcScreenShareCapture();
+        stopRtcCamera();
+    }
+
+    AstroMatrixClient *client = astro_account_handler_get_client(
+        m_accountHandler, id.constData(), nullptr
+    );
+    if (!client) {
+        emit matrixActiveAccountChanged(accountId, tr("Could not access the account session for logout"));
+        if (removingActive && m_timelinePollTimer) m_timelinePollTimer->start();
+        return;
+    }
+
+    // Push relay registrations are device-scoped. Revoke this device's
+    // registration for the account before asking Matrix to log it out.
+    if (removingActive && !m_pushToken.isEmpty()) {
+        char *pushError = nullptr;
+        const int pushResult = astro_matrix_unregister_push_token(
+            client, m_pushToken.constData(), &pushError
+        );
+        if (pushError) astro_string_free(pushError);
+        if (pushResult != 0)
+            qWarning() << "ASTRO: call relay registration could not be revoked during account removal";
+    }
+
+    char *logoutError = nullptr;
+    const int logoutResult = astro_matrix_logout(client, &logoutError);
+    if (logoutResult != 0) {
+        const QString message = logoutError ? rustErrorToQString(logoutError)
+            : tr("Matrix logout failed; the account and its local data have been retained");
+        if (logoutError) astro_string_free(logoutError);
+        if (removingActive && m_timelinePollTimer) m_timelinePollTimer->start();
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+    if (logoutError) astro_string_free(logoutError);
+
+    // Only remove the registry entry after the homeserver accepted logout.
+    char *removeError = nullptr;
+    const int removeResult = astro_account_handler_remove(
+        m_accountHandler, id.constData(), &removeError
+    );
+    if (removeResult < 0) {
+        const QString message = removeError ? rustErrorToQString(removeError)
+            : tr("The account was signed out, but Astro could not remove its local registry entry");
+        if (removeError) astro_string_free(removeError);
+        if (removingActive) {
+            m_matrixClient = nullptr;
+            m_matrixSessionActive = false;
+        }
+        emit matrixActiveAccountChanged(accountId, message);
+        return;
+    }
+    if (removeError) astro_string_free(removeError);
+
+    const QString accountPath = QDir(m_accountsRoot).filePath(accountId);
+    if (QDir(accountPath).exists() && !QDir(accountPath).removeRecursively())
+        qWarning() << "ASTRO_ACCOUNTS: signed out account, but could not delete local data at" << accountPath;
+
+    if (removingActive) {
+        m_matrixClient = nullptr; // the removed manager owned the borrowed pointer
+        m_matrixSessionActive = false;
+
+        // The legacy Astro room snapshot is currently shared at the app-data
+        // root. Clear it before loading another account so rooms from the
+        // removed account cannot flash in the newly selected account.
+        if (!m_storagePath.isEmpty()) {
+            const QByteArray cachePath = m_storagePath.toUtf8();
+            char *cacheError = nullptr;
+            if (astro_room_cache_delete(cachePath.constData(), &cacheError) < 0)
+                qWarning() << "ASTRO_STARTUP_CACHE: could not clear room snapshot after account removal:"
+                           << (cacheError ? rustErrorToQString(cacheError) : QStringLiteral("unknown error"));
+            if (cacheError) astro_string_free(cacheError);
+        }
+
+        char *listJson = nullptr;
+        char *listError = nullptr;
+        AstroMatrixClient *fallback = nullptr;
+        if (astro_account_handler_list(m_accountHandler, &listJson, &listError) == 0 && listJson) {
+            const QJsonObject object = QJsonDocument::fromJson(QByteArray(listJson)).object();
+            const QStringList loaded = object.value(QStringLiteral("loaded_account_ids")).toVariant().toStringList();
+            astro_string_free(listJson);
+            if (!loaded.isEmpty()) {
+                const QString next = loaded.first();
+                const QByteArray nextBytes = next.toUtf8();
+                char *selectError = nullptr;
+                if (astro_account_handler_set_active(m_accountHandler, nextBytes.constData(), &selectError) == 0)
+                    fallback = astro_account_handler_get_active_client(m_accountHandler, &selectError);
+                if (selectError) astro_string_free(selectError);
+                if (fallback) m_activeAccountId = next;
+            }
+        }
+        if (listError) astro_string_free(listError);
+        m_matrixClient = fallback;
+        m_matrixSessionActive = fallback != nullptr;
+        if (fallback) {
+            m_storagePath = QDir(m_accountsRoot).filePath(m_activeAccountId);
+            if (m_timelinePollTimer) m_timelinePollTimer->start();
+            fetchMatrixRooms();
+        } else {
+            m_activeAccountId.clear();
+            emit matrixRoomsUpdated(QStringLiteral("[]"), true);
+        }
+    }
+
+    emit matrixActiveAccountChanged(m_activeAccountId, QString());
+    listMatrixAccounts();
+}
+
 // Matrix account login and logout.
 
 
@@ -1829,28 +2366,15 @@ void StorageWorker::loginMatrix(
         return;
     }
 
+    if (!m_accountHandler) {
+        emit storageFailed(tr("Encrypted storage account registry is not open"));
+        return;
+    }
     if (m_matrixClient) {
-        emit storageFailed(
-            tr("A Matrix session is already active")
-        );
+        emit storageFailed(tr("A Matrix session is already active"));
         return;
     }
 
-    const QString dataPath =
-        QStandardPaths::writableLocation(
-            QStandardPaths::AppDataLocation
-        );
-
-    if (dataPath.isEmpty()) {
-        emit storageFailed(
-            QStringLiteral(
-                "Could not determine the application data directory"
-            )
-        );
-        return;
-    }
-
-    const QByteArray pathBytes = dataPath.toUtf8();
     const QByteArray homeserverBytes = homeserver.toUtf8();
     const QByteArray usernameBytes = username.toUtf8();
 
@@ -1870,11 +2394,13 @@ void StorageWorker::loginMatrix(
         return;
     }
 
-    // Authenticate through the Rust Matrix backend.
+    // Authenticate and register the first account through the registry.
     char *error = nullptr;
-
-    AstroMatrixClient *client = astro_matrix_login(
-        pathBytes.constData(),
+    const QByteArray accountsRootBytes = m_accountsRoot.toUtf8();
+    const int loginResult = astro_account_handler_login(
+        m_accountHandler,
+        accountsRootBytes.constData(),
+        "primary",
         m_storagePassphrase.constData(),
         homeserverBytes.constData(),
         usernameBytes.constData(),
@@ -1886,7 +2412,7 @@ void StorageWorker::loginMatrix(
     // The password is no longer needed after the FFI call.
     passwordBytes.fill('\0');
 
-    if (!client) {
+    if (loginResult != 0) {
         QString message =
             tr("Matrix login failed");
 
@@ -1906,7 +2432,22 @@ void StorageWorker::loginMatrix(
         astro_string_free(error);
     }
 
-    m_matrixClient = client;
+    char *selectError = nullptr;
+    if (astro_account_handler_set_active(m_accountHandler, "primary", &selectError) != 0) {
+        const QString message = selectError ? rustErrorToQString(selectError) : tr("Could not select Matrix account");
+        if (selectError) astro_string_free(selectError);
+        emit storageFailed(message);
+        return;
+    }
+    if (selectError) astro_string_free(selectError);
+    m_matrixClient = astro_account_handler_get_active_client(m_accountHandler, &selectError);
+    if (!m_matrixClient) {
+        const QString message = selectError ? rustErrorToQString(selectError) : tr("Could not access Matrix account");
+        if (selectError) astro_string_free(selectError);
+        emit storageFailed(message);
+        return;
+    }
+    if (selectError) astro_string_free(selectError);
     m_matrixSessionActive = true;
 
     registerPushTokenIfReady();
@@ -1973,6 +2514,11 @@ void StorageWorker::logoutMatrix()
         astro_string_free(error);
     }
 
+    m_pendingContactEmailSecret.fill('\0');
+    m_pendingContactEmailSecret.clear();
+    m_pendingContactEmailSid.clear();
+    m_pendingContactEmailAddress.clear();
+
     // Stop screen capture before releasing the LiveKit client.
     stopRtcScreenShareCapture();
 
@@ -1981,7 +2527,20 @@ void StorageWorker::logoutMatrix()
         m_timelinePollTimer->stop();
     }
 
-    astro_matrix_close(m_matrixClient);
+    // The registry owns the client. Remove it only after server logout succeeds.
+    char *removeError = nullptr;
+    const QByteArray accountIdBytes = m_activeAccountId.toUtf8();
+    const int removeResult = astro_account_handler_remove(
+        m_accountHandler, accountIdBytes.constData(), &removeError
+    );
+    if (removeResult < 0) {
+        const QString message = removeError ? rustErrorToQString(removeError)
+                                            : tr("Could not remove the logged-out account");
+        if (removeError) astro_string_free(removeError);
+        emit storageFailed(message);
+        return;
+    }
+    if (removeError) astro_string_free(removeError);
     m_matrixClient = nullptr;
     m_matrixSessionActive = false;
 
