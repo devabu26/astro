@@ -232,32 +232,53 @@ impl MatrixClientManager {
         client
             .set_session_callbacks(
                 Box::new(move |_client: Client| {
-                    let saved = load_session(&reload_path, &reload_passphrase)
-                        .map_err(std::io::Error::other)?
-                        .ok_or_else(|| {
-                            std::io::Error::new(
+                    eprintln!("ASTRO_SESSION: refresh callback requested saved tokens");
+                    let saved = match load_session(&reload_path, &reload_passphrase) {
+                        Ok(Some(saved)) => saved,
+                        Ok(None) => {
+                            eprintln!("ASTRO_SESSION: refresh callback found no saved session");
+                            return Err(std::io::Error::new(
                                 std::io::ErrorKind::NotFound,
                                 "No saved Matrix session is available",
-                            )
-                        })?;
-
+                            ));
+                        }
+                        Err(error) => {
+                            eprintln!("ASTRO_SESSION: refresh callback could not load session: {error}");
+                            return Err(std::io::Error::other(error));
+                        }
+                    };
+                    eprintln!(
+                        "ASTRO_SESSION: refresh callback loaded user_id={} device_id={} has_refresh_token={}",
+                        saved.session.meta.user_id,
+                        saved.session.meta.device_id,
+                        saved.session.tokens.refresh_token.is_some()
+                    );
                     Ok(saved.session.tokens)
                 }),
                 Box::new(move |client: Client| {
                     let session = client.matrix_auth().session().ok_or_else(|| {
+                        eprintln!("ASTRO_SESSION: refresh callback has no active session to persist");
                         std::io::Error::other("No active Matrix session to persist")
                     })?;
+                    eprintln!(
+                        "ASTRO_SESSION: persisting refreshed session user_id={} device_id={} has_refresh_token={}",
+                        session.meta.user_id,
+                        session.meta.device_id,
+                        session.tokens.refresh_token.is_some()
+                    );
 
-                    save_session(
+                    if let Err(error) = save_session(
                         &save_path,
                         &save_passphrase,
                         &homeserver,
                         store_id.as_deref(),
                         &session,
-                    )
-                    .map_err(std::io::Error::other)?;
+                    ) {
+                        eprintln!("ASTRO_SESSION: failed to persist refreshed session: {error}");
+                        return Err(std::io::Error::other(error));
+                    }
 
-                    eprintln!("ASTRO: Refreshed Matrix session saved");
+                    eprintln!("ASTRO_SESSION: refreshed session persisted successfully");
                     Ok(())
                 }),
             )
