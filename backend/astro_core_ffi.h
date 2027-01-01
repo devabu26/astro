@@ -288,6 +288,9 @@ int32_t astro_matrix_rename_device(
     char **error_out
 );
 
+/* Sign out every device and session for the authenticated Matrix account. */
+int32_t astro_matrix_logout_all_devices(AstroMatrixClient *handle, char **error_out);
+
 /* Sign out another registered Matrix device using account password UIAA. */
 int32_t astro_matrix_revoke_device(
     AstroMatrixClient *handle,
