@@ -1385,6 +1385,7 @@ MainView {
             roomName: chatPage.selectedRoom
             roomId: chatPage.selectedRoomId
             avatarUrl: chatPage.selectedRoomAvatarUrl
+            avatarMxcUri: chatPage.roomAvatarMxcUriForId(chatPage.selectedRoomId)
             roomKind: chatPage.selectedRoomKind
             childRooms: chatPage.roomChildrenForId(chatPage.selectedRoomId)
             parentSpace: chatPage.roomParentForId(chatPage.selectedRoomId)
