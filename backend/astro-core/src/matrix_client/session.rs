@@ -237,14 +237,14 @@ impl MatrixClientManager {
                         Ok(Some(saved)) => saved,
                         Ok(None) => {
                             eprintln!("ASTRO_SESSION: refresh callback found no saved session");
-                            return Err(std::io::Error::new(
+                            return Err(Box::new(std::io::Error::new(
                                 std::io::ErrorKind::NotFound,
                                 "No saved Matrix session is available",
-                            ));
+                            )));
                         }
                         Err(error) => {
                             eprintln!("ASTRO_SESSION: refresh callback could not load session: {error}");
-                            return Err(std::io::Error::other(error));
+                            return Err(Box::new(std::io::Error::other(error)));
                         }
                     };
                     eprintln!(
@@ -275,7 +275,7 @@ impl MatrixClientManager {
                         &session,
                     ) {
                         eprintln!("ASTRO_SESSION: failed to persist refreshed session: {error}");
-                        return Err(std::io::Error::other(error));
+                        return Err(Box::new(std::io::Error::other(error)));
                     }
 
                     eprintln!("ASTRO_SESSION: refreshed session persisted successfully");
