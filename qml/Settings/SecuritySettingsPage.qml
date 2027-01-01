@@ -11,7 +11,10 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
 
 
-    Component.onCompleted: refreshActiveMatrixAccountLabel()
+    Component.onCompleted: {
+        refreshActiveMatrixAccountLabel()
+        refreshDevices()
+    }
 
     // Boolean state
     property bool backgroundActivityExpanded: false
@@ -224,7 +227,6 @@ Flickable {
     }
 
 
-    Component.onCompleted: refreshDevices()
 
     // Keep the registered-device list current while this settings page is
     // loaded. The Loader in SettingsPage only activates this component for
