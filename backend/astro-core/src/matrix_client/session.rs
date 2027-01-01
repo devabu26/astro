@@ -392,6 +392,12 @@ impl MatrixClientManager {
         };
 
         eprintln!("ASTRO DEBUG: Saved Matrix session found");
+        eprintln!(
+            "ASTRO_SESSION: restoring saved session user_id={} device_id={} has_refresh_token={}",
+            saved.session.meta.user_id,
+            saved.session.meta.device_id,
+            saved.session.tokens.refresh_token.is_some()
+        );
 
         // Version 2 sessions use the original database path.
         // Version 3 sessions use their own isolated store directory.
