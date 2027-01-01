@@ -103,6 +103,20 @@ int32_t astro_account_handler_restore_poll(
     const char *account_id,
     char **error_out
 );
+/* Authentication states are included in account-handler JSON:
+ * 0=healthy/unknown, 1=soft logout, 2=hard logout.
+ * Re-authentication must be performed on a loaded account.
+ */
+int32_t astro_account_handler_reauthenticate(
+    AstroAccountHandler *handle,
+    const char *accounts_root,
+    const char *account_id,
+    const char *passphrase,
+    const char *password,
+    int32_t only_send_to_verified_users,
+    char **error_out
+);
+
 /* Removes the account from the index and closes its local manager.
  * It does not delete encrypted account data or log out remotely.
  * Returns 1 when removed, 0 when not found, -1 on error.
