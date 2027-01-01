@@ -362,6 +362,8 @@ Item {
             root.contactEmailPassword = ""
             root.contactEmailError = ""
             root.contactEmailStatus = ""
+            root.contactEmailBusy = false
+            root.contactEmailRemovePromptOpen = false
             root.refreshAccountProfile()
             root.refreshContactEmail()
         }
