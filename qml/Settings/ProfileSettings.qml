@@ -196,6 +196,7 @@ Item {
         onMatrixAccountProfileChangeFinished: {
             root.profileActionBusy = false
             root.finishProfileAvatarTransfer()
+            root.pendingAvatarUrl = ""
 
             if (error !== "") {
                 root.profileError = error
