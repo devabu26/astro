@@ -443,6 +443,17 @@ function roomAvatarForId(id) {
     return ""
 }
 
+function roomAvatarMxcUriForId(id) {
+    if (!id)
+        return ""
+    for (var i = 0; i < roomModel.count; ++i) {
+        var room = roomModel.get(i)
+        if (room.roomId === id)
+            return String(room.avatarMxcUri || "")
+    }
+    return ""
+}
+
 function roomIsEncrypted(id) {
     if (!id)
         return false
