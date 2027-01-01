@@ -28,6 +28,9 @@ Item {
         category: "AstroMatrixAccounts"
         property string primaryAccountId: ""
         property string accountProfilesJson: "{}"
+        // "last" follows the last active account; "primary" always starts
+        // with the account designated by the user's PRIMARY section.
+        property string startupAccountMode: "last"
     }
 
 
@@ -248,6 +251,36 @@ Item {
                         root.accountError = ""
                     }
                 }
+            }
+
+            Label {
+                width: parent.width
+                text: qsTranslate("AccountSettingsPage", "Start Astro with")
+                color: root.primaryText
+                font.bold: true
+            }
+
+            OptionSelector {
+                width: parent.width
+                model: [
+                    qsTranslate("AccountSettingsPage", "Primary account"),
+                    qsTranslate("AccountSettingsPage", "Last used account")
+                ]
+                selectedIndex: accountSettings.startupAccountMode === "primary" ? 0 : 1
+                onSelectedIndexChanged: {
+                    accountSettings.startupAccountMode =
+                        selectedIndex === 0 ? "primary" : "last"
+                }
+            }
+
+            Label {
+                width: parent.width
+                wrapMode: Text.WordWrap
+                text: accountSettings.startupAccountMode === "primary"
+                    ? qsTranslate("AccountSettingsPage", "Astro will open your PRIMARY account each time it starts.")
+                    : qsTranslate("AccountSettingsPage", "Astro will reopen the account you were using when you last closed it.")
+                color: root.secondaryText
+                fontSize: "small"
             }
 
             Label {
