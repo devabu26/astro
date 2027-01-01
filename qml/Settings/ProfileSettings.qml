@@ -905,18 +905,6 @@ Item {
             wrapMode: Text.WordWrap
         }
 
-        Label {
-            text: qsTranslate("ProfileSettings", "Profile picture")
-            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-        }
-
-        Label {
-            width: parent.width
-            text: qsTranslate("ProfileSettings", "Your display name, pronouns and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Pronouns require support for Matrix extended profile fields (v1.16). Images up to 10 MiB are supported.")
-            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
-            wrapMode: Text.WordWrap
-        }
-
         Button {
             width: parent.width
             text: root.profileActionBusy
