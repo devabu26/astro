@@ -22,6 +22,7 @@
 #include <QAbstractVideoSurface>
 #include <QCameraInfo>
 #include <QTimer>
+#include <QTimeZone>
 #include <QUrl>
 #include <QMetaObject>
 #include <functional>
@@ -215,6 +216,28 @@ void Backend::requestMatrixUserProfile(const QString &userId)
     if (id.isEmpty() || !m_storageReady)
         return;
     emit requestFetchMatrixUserProfile(id);
+}
+
+QString Backend::systemTimeZoneId() const
+{
+    return QString::fromUtf8(QTimeZone::systemTimeZoneId());
+}
+
+void Backend::setMatrixAccountTimeZone(const QString &timeZone)
+{
+    const QString cleaned = timeZone.trimmed();
+    if (!m_storageReady) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("time-zone"),
+            tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (!cleaned.isEmpty() &&
+            !QTimeZone::isTimeZoneIdAvailable(cleaned.toUtf8())) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("time-zone"),
+            tr("Enter a valid IANA time-zone identifier, such as Australia/Sydney."));
+        return;
+    }
+    emit requestSetMatrixAccountTimeZone(cleaned);
 }
 
 void Backend::setMatrixAccountDescription(const QString &description)
