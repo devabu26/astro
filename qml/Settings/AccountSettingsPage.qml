@@ -521,6 +521,7 @@ Item {
                             && root.activeAccountId.length > 0
                         onClicked: {
                             root.accountError = ""
+                            root.reauthenticationError = ""
                             root.backend.reauthenticateMatrixAccount(
                                 root.activeAccountId,
                                 reauthenticationPasswordField.text
