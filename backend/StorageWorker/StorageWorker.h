@@ -132,6 +132,7 @@ public slots:
         const QString &deviceId,
         const QString &password
     );
+    void logoutAllMatrixDevices();
     void exportMatrixRoomKeys(const QString &path, const QString &password);
     void importMatrixRoomKeys(const QString &path, const QString &password);
 
@@ -485,6 +486,7 @@ signals:
         const QString &deviceId,
         const QString &error
     );
+    void matrixAllDevicesLogoutFinished(const QString &error);
     void matrixRoomKeysExported(const QString &path, const QString &error);
     void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
 
