@@ -1064,6 +1064,8 @@ Item {
         themeManager: root.themeManager
         mediaMimeType: "image/jpeg"
         mediaFileName: "profile-avatar.jpg"
+        mediaSourceJson: root.matrixAvatarUri !== ""
+                         ? JSON.stringify({ url: root.matrixAvatarUri }) : ""
         onCloseRequested: root.avatarViewerOpen = false
     }
 
