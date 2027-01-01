@@ -139,15 +139,32 @@ impl MatrixClientManager {
 
         let device_id: matrix_sdk::ruma::OwnedDeviceId = device_id.into();
 
+        // Matrix.org provides a hosted account/device-management interface.
+        // Use it as a safe manual fallback for Matrix.org accounts when discovery
+        // is unavailable; never guess a management URL for another homeserver.
+        let matrix_org_fallback = client
+            .user_id()
+            .filter(|user_id| user_id.server_name().as_str() == "matrix.org")
+            .map(|_| "https://account.matrix.org/".to_owned());
+
         self.runtime.block_on(async move {
             let response = match client.send(Request::new()).await {
                 Ok(response) => response,
                 Err(error) => {
-                    // An unsupported endpoint means this is a legacy server.
-                    if error
+                    let endpoint_unsupported = error
                         .as_client_api_error()
-                        .is_some_and(|api_error| api_error.is_endpoint_not_implemented())
-                    {
+                        .is_some_and(|api_error| api_error.is_endpoint_not_implemented());
+
+                    if let Some(url) = matrix_org_fallback.as_ref() {
+                        eprintln!(
+                            "ASTRO_MATRIX_DEVICE: account-management discovery unavailable for Matrix.org; using hosted management page: {error}"
+                        );
+                        return Ok(Some(url.clone()));
+                    }
+
+                    // An unsupported endpoint on another homeserver means this
+                    // is a legacy server: retain the native UIAA deletion flow.
+                    if endpoint_unsupported {
                         return Ok(None);
                     }
 
@@ -157,27 +174,44 @@ impl MatrixClientManager {
                 }
             };
 
-            let metadata = response.metadata.deserialize().map_err(|error| {
-                format!("Could not read homeserver authorization metadata: {error}")
-            })?;
+            let metadata = match response.metadata.deserialize() {
+                Ok(metadata) => metadata,
+                Err(error) => {
+                    if let Some(url) = matrix_org_fallback.as_ref() {
+                        eprintln!(
+                            "ASTRO_MATRIX_DEVICE: could not parse Matrix.org account-management metadata; using hosted management page: {error}"
+                        );
+                        return Ok(Some(url.clone()));
+                    }
+                    return Err(format!(
+                        "Could not read homeserver authorization metadata: {error}"
+                    ));
+                }
+            };
 
             // Only use the web-management route when device deletion is
             // explicitly advertised (stable or its recognised unstable alias).
             if !metadata
                 .is_account_management_action_supported(&AccountManagementAction::DeviceDelete)
             {
-                return Ok(None);
+                return Ok(matrix_org_fallback);
             }
 
             let action =
                 AccountManagementActionData::DeviceDelete(DeviceDeleteData::new(&device_id));
 
-            let url = metadata
-                .account_management_url_with_action(action)
-                .ok_or_else(|| {
-                    "Homeserver advertises device deletion but has no account-management URL."
-                        .to_string()
-                })?;
+            let url = match metadata.account_management_url_with_action(action) {
+                Some(url) => url,
+                None => {
+                    if let Some(url) = matrix_org_fallback {
+                        return Ok(Some(url));
+                    }
+                    return Err(
+                        "Homeserver advertises device deletion but has no account-management URL."
+                            .to_string(),
+                    );
+                }
+            };
 
             Ok(Some(url.to_string()))
         })
