@@ -14,6 +14,7 @@ Item {
     property bool profileSaveQueueActive: false
     property bool avatarViewerOpen: false
     property bool contactEmailBusy: false
+    property bool timeZoneEnabled: false
     property bool contactEmailRemovePromptOpen: false
     property var profileSaveQueue: []
     property int profileSaveQueueIndex: 0
@@ -24,6 +25,8 @@ Item {
     property string matrixPronouns: ""
     property string descriptionDraft: ""
     property string matrixDescription: ""
+    property string timeZoneDraft: ""
+    property string matrixTimeZone: ""
     property string matrixAvatarData: ""
     property string matrixAvatarUri: ""
     property string matrixDisplayName: ""
@@ -151,6 +154,10 @@ Item {
             queue.push({ action: "pronouns", value: root.pronounsDraft.trim() })
         if (root.descriptionDraft.trim() !== root.matrixDescription)
             queue.push({ action: "description", value: root.descriptionDraft.trim() })
+        if (root.timeZoneEnabled && root.timeZoneDraft.trim() !== root.matrixTimeZone)
+            queue.push({ action: "time-zone", value: root.timeZoneDraft.trim() })
+        else if (!root.timeZoneEnabled && root.matrixTimeZone !== "")
+            queue.push({ action: "time-zone", value: "" })
 
         if (queue.length === 0) {
             root.profileStatus = qsTranslate("ProfileSettings", "No profile changes to save.")
@@ -187,6 +194,8 @@ Item {
             root.backend.setMatrixAccountPronouns(item.value)
         else if (item.action === "description")
             root.backend.setMatrixAccountDescription(item.value)
+        else if (item.action === "time-zone")
+            root.backend.setMatrixAccountTimeZone(item.value)
     }
 
     function removeProfilePicture() {
@@ -228,6 +237,11 @@ Item {
                 root.pronounsDraft = root.matrixPronouns
                 root.matrixDescription = profile.description || ""
                 root.descriptionDraft = root.matrixDescription
+                root.matrixTimeZone = profile.time_zone || ""
+                root.timeZoneEnabled = root.matrixTimeZone !== ""
+                root.timeZoneDraft = root.matrixTimeZone !== ""
+                        ? root.matrixTimeZone
+                        : (root.backend ? root.backend.systemTimeZoneId() : "")
                 root.matrixAvatarUri = profile.avatar_url || ""
                 root.matrixAvatarData = ""
                 root.refreshContactEmail()
@@ -314,6 +328,8 @@ Item {
                 root.profileStatus = qsTranslate("ProfileSettings", "Pronouns updated.")
             else if (action === "description")
                 root.profileStatus = qsTranslate("ProfileSettings", "Description updated.")
+            else if (action === "time-zone")
+                root.profileStatus = qsTranslate("ProfileSettings", "Time zone updated.")
             else if (action === "avatar")
                 root.profileStatus = "Profile picture updated."
             else
@@ -348,6 +364,9 @@ Item {
             root.matrixPronouns = ""
             root.descriptionDraft = ""
             root.matrixDescription = ""
+            root.matrixTimeZone = ""
+            root.timeZoneEnabled = false
+            root.timeZoneDraft = root.backend ? root.backend.systemTimeZoneId() : ""
             root.matrixAvatarUri = ""
             root.matrixAvatarData = ""
             root.pendingAvatarUrl = ""
@@ -690,6 +709,69 @@ Item {
         Label {
             width: parent.width
             text: qsTranslate("ProfileSettings", "Up to 2000 characters. Leave empty and save to remove your description.")
+            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+            wrapMode: Text.WordWrap
+        }
+
+        Label {
+            text: qsTranslate("ProfileSettings", "TIME ZONE")
+            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
+            fontSize: "small"
+        }
+
+        CheckBox {
+            text: qsTranslate("ProfileSettings", "Share my time zone with other Matrix users")
+            checked: root.timeZoneEnabled
+            enabled: !root.profileActionBusy && root.matrixUserId !== ""
+            onCheckedChanged: root.timeZoneEnabled = checked
+        }
+
+        Label {
+            text: qsTranslate("ProfileSettings", "IANA time-zone identifier")
+            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
+        }
+
+        SearchableSetting {
+            width: parent.width
+            searchManager: root.searchManager
+            registerDefinition: false
+            settingId: "account.timeZone"
+            Rectangle {
+                width: parent.width
+                height: units.gu(5)
+                radius: units.gu(1)
+                color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+                border.width: 1
+                border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+                TextInput {
+                    id: timeZoneField
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1)
+                    anchors.rightMargin: units.gu(1)
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    selectionColor: root.themeManager ? root.themeManager.values["components.selection"] : "#477FA0"
+                    selectedTextColor: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    text: root.timeZoneDraft
+                    enabled: root.timeZoneEnabled && !root.profileActionBusy && root.matrixUserId !== ""
+                    onTextChanged: root.timeZoneDraft = text
+                    Text {
+                        anchors.fill: parent
+                        text: qsTranslate("ProfileSettings", "For example, Australia/Sydney")
+                        color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                        font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                        verticalAlignment: Text.AlignVCenter
+                        visible: timeZoneField.text.length === 0
+                        enabled: false
+                    }
+                }
+            }
+        }
+
+        Label {
+            width: parent.width
+            text: qsTranslate("ProfileSettings", "Your device time zone is pre-filled. Leave sharing disabled to keep it private, or edit the IANA identifier before saving.")
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
         }
