@@ -27,6 +27,7 @@ use matrix_sdk::encryption::verification::{
 };
 use matrix_sdk::room::edit::EditedContent;
 use matrix_sdk::ruma::api::client::device::delete_device;
+use matrix_sdk::ruma::api::client::session::logout_all;
 use matrix_sdk::ruma::api::client::filter::{FilterDefinition, LazyLoadOptions};
 use matrix_sdk::ruma::api::client::push::{PusherIds, PusherInit, PusherKind};
 use matrix_sdk::ruma::api::client::receipt::create_receipt::v3::ReceiptType;
