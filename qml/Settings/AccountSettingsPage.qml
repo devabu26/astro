@@ -12,6 +12,7 @@ Item {
     property string primaryAccountId: ""
     property string pendingPrimaryAccountId: ""
     property string accountError: ""
+    property string reauthenticationError: ""
     property string pendingRemovalAccountId: ""
     property bool addAccountExpanded: false
     property bool addingAccount: false
@@ -172,9 +173,10 @@ Item {
         }
         function onMatrixAccountReauthenticationFinished(accountId, error) {
             if (error) {
-                root.accountError = error
+                root.reauthenticationError = error
                 return
             }
+            root.reauthenticationError = ""
             root.accountError = ""
             root.refreshAccounts()
         }
@@ -523,6 +525,13 @@ Item {
                             )
                             reauthenticationPasswordField.text = ""
                         }
+                    }
+                    Label {
+                        width: parent.width
+                        visible: root.reauthenticationError.length > 0
+                        text: root.reauthenticationError
+                        color: "#D9534F"
+                        wrapMode: Text.WordWrap
                     }
                 }
             }
