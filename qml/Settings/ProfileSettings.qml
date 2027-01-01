@@ -715,7 +715,7 @@ Item {
             text: qsTranslate("ProfileSettings", "Remove email address")
             visible: root.contactEmail !== ""
             color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-            enabled: !root.contactEmailBusy
+            enabled: !root.contactEmailBusy && root.matrixUserId !== ""
             onClicked: root.removeContactEmail()
         }
         Label {
@@ -739,6 +739,7 @@ Item {
                 anchors.margins: units.gu(1)
                 verticalAlignment: TextInput.AlignVCenter
                 echoMode: TextInput.Password
+                enabled: !root.contactEmailBusy && root.matrixUserId !== ""
                 color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
                 text: root.contactEmailPassword
                 onTextChanged: root.contactEmailPassword = text
@@ -760,7 +761,7 @@ Item {
                 ? qsTranslate("ProfileSettings", "Please wait…")
                 : qsTranslate("ProfileSettings", "I've verified my email")
             color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
-            enabled: !root.contactEmailBusy
+            enabled: !root.contactEmailBusy && root.matrixUserId !== ""
             onClicked: root.completeContactEmail()
         }
         Rectangle {
@@ -777,6 +778,7 @@ Item {
                 anchors.margins: units.gu(1)
                 verticalAlignment: TextInput.AlignVCenter
                 inputMethodHints: Qt.ImhEmailCharactersOnly
+                enabled: !root.contactEmailBusy && root.matrixUserId !== ""
                 color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
                 text: root.contactEmailDraft
                 onTextChanged: root.contactEmailDraft = text
@@ -798,7 +800,7 @@ Item {
                 ? qsTranslate("ProfileSettings", "Please wait…")
                 : qsTranslate("ProfileSettings", "Send verification email")
             color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
-            enabled: !root.contactEmailBusy && root.contactEmailDraft.trim() !== ""
+            enabled: !root.contactEmailBusy && root.matrixUserId !== "" && root.contactEmailDraft.trim() !== ""
             onClicked: root.requestContactEmail()
         }
 
@@ -967,7 +969,7 @@ Item {
                         width: (parent.width - units.gu(1)) / 2
                         text: qsTranslate("ProfileSettings", "Remove")
                         color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
-                        enabled: !root.contactEmailBusy
+                        enabled: !root.contactEmailBusy && root.matrixUserId !== ""
                         onClicked: {
                             root.contactEmailRemovePromptOpen = false
                             root.contactEmailBusy = true
