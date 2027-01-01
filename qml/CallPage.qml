@@ -33,6 +33,7 @@ Item {
     property bool callControlsVisible: true
     property bool poppedOutParticipantIsLocal: false
     property bool videoStarted: false
+    property bool startWithVideo: false
 
     property int callDurationSeconds: 0
     property int cameraResolutionHeight: 640
@@ -63,6 +64,26 @@ Item {
     readonly property string themeHeadingFontFamily: themeManager ? (themeManager.values["text.heading_font_family"] || themeManager.values["text.font_family"]) : "Ubuntu"
 
     property var audioPreferences: null
+
+    // A video call joins MatrixRTC audio first, then starts the camera once
+    // the call is active and no other media operation is in progress.
+    Timer {
+        id: startVideoWhenReadyTimer
+        interval: 250
+        repeat: true
+        running: root.startWithVideo
+        onTriggered: {
+            if (!root.startWithVideo) {
+                stop()
+                return
+            }
+            if (root.callActive && root.pendingOperation.length === 0) {
+                stop()
+                root.startWithVideo = false
+                root.toggleCamera()
+            }
+        }
+    }
     property var audioState: ({})
     property var backend
     property var cameraResolutions: []
