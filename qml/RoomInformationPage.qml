@@ -15,6 +15,7 @@ Item {
     property string cachedMembersError: ""
 
     property string avatarUrl: ""
+    property string avatarMxcUri: ""
     property bool avatarViewerOpen: false
     property string viewedAvatarUrl: ""
     property string viewedAvatarMediaSourceJson: ""
@@ -416,6 +417,7 @@ Item {
                         enabled: parentSpaceAvatar.status === Image.Ready
                         onClicked: {
                             root.viewedAvatarUrl = root.parentSpace.avatarUrl || ""
+                            root.viewedAvatarMediaSourceJson = root.parentSpace.avatarMxcUri ? JSON.stringify({ url: root.parentSpace.avatarMxcUri }) : ""
                             root.avatarViewerOpen = true
                         }
                     }
@@ -481,6 +483,7 @@ Item {
                         enabled: roomAvatarImage.status === Image.Ready
                         onClicked: {
                             root.viewedAvatarUrl = root.avatarUrl
+                            root.viewedAvatarMediaSourceJson = root.avatarMxcUri ? JSON.stringify({ url: root.avatarMxcUri }) : ""
                             root.avatarViewerOpen = true
                         }
                     }
@@ -688,6 +691,7 @@ Item {
                                     enabled: childRoomAvatarImage.status === Image.Ready
                                     onClicked: {
                                         root.viewedAvatarUrl = modelData.avatarUrl || ""
+                                        root.viewedAvatarMediaSourceJson = modelData.avatarMxcUri ? JSON.stringify({ url: modelData.avatarMxcUri }) : ""
                                         root.avatarViewerOpen = true
                                     }
                                 }
