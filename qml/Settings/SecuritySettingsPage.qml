@@ -716,7 +716,7 @@ Flickable {
                                     anchors.margins: units.gu(2)
                                     spacing: units.gu(1)
                                     Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "SIGN OUT ALL DEVICES"); color: root.primaryText; font.pixelSize: units.gu(1.8); font.bold: true }
-                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out this Matrix account on every device and client, including Astro, Element and Cinny. Other Matrix accounts in Astro are unaffected. You will need to sign in again here."); color: root.secondaryText; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
+                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out this Matrix account on every device and client. Other Matrix accounts in Astro are unaffected. You will need to sign in again here."); color: root.secondaryText; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
                                     Button {
                                         width: parent.width
                                         text: root.allDevicesLogoutInProgress ? qsTranslate("SecuritySettingsPage", "Signing out all devices…") : qsTranslate("SecuritySettingsPage", "Sign out all devices")
