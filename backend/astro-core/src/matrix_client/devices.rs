@@ -183,6 +183,30 @@ impl MatrixClientManager {
         })
     }
 
+    /// Sign out every device and session belonging to this Matrix account.
+    /// The homeserver invalidates all access tokens, including Astro's current one.
+    /// Treat this as a hard logout: the next login must use a fresh device and crypto store.
+    pub fn logout_all_devices(&mut self) -> Result<(), String> {
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+
+        self.runtime.block_on(async {
+            client
+                .send(logout_all::v3::Request::new())
+                .await
+                .map(|_| ())
+                .map_err(|error| format!("Could not sign out all Matrix devices: {error}"))
+        })?;
+
+        self.session_auth_state.store(2, Ordering::Release);
+        if let Some(task) = self.sync_task.take() {
+            task.stop();
+        }
+        Ok(())
+    }
+
     /// Sign out another registered Matrix device using UIAA password authentication.
 
     pub fn revoke_device(&self, device_id: &str, password: &str) -> Result<(), String> {
