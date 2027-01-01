@@ -157,9 +157,12 @@ MainView {
     }
 
     function openSettingsPage() {
-        // The sidebar Settings entry is a fresh entry point, not a resume
-        // action. Never reopen a previously selected category or editor.
-        settingsPage.selectCategory("General")
+        // Start at the settings category menu, not inside a category.
+        // This keeps the submenu list visible on both narrow and wide layouts.
+        settingsPage.settingsSearchText = ""
+        settingsPage.settingsSearchResults = []
+        settingsPage.pendingSearchSettingId = ""
+        settingsPage.selectCategory("")
         showingProfileInformation = false
         showingRoomInformation = false
         showingSettings = true
