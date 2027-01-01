@@ -938,10 +938,15 @@ Flickable {
                                 searchManager: root.searchManager
                                 registerDefinition: false
                                 settingId: "security.registeredDevices"
-                                Repeater {
-                                model: root.matrixDevices
 
-                                delegate: Rectangle {
+                                Column {
+                                    width: parent.width
+                                    spacing: units.gu(1)
+
+                                    Repeater {
+                                        model: root.matrixDevices
+
+                                        delegate: Rectangle {
                                     width: parent.width
                                     height: deviceInfo.height +
                                             units.gu(3)
@@ -1044,8 +1049,8 @@ Flickable {
                                                 root.beginDeviceRevocation(modelData)
                                         }
                                     }
-                                }
-                            
+                                        }
+                                    }
                                 }
                             }
 
