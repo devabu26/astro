@@ -7,6 +7,7 @@ fn account_handler_json(handler: &AccountHandler) -> serde_json::Value {
         "account_ids": handler.indexed_account_ids(),
         "loaded_account_ids": handler.account_ids(),
         "active_account_id": handler.active_account_id(),
+        "authentication_states": handler.authentication_states(),
     })
 }
 
@@ -248,6 +249,56 @@ pub unsafe extern "C" fn astro_account_handler_restore_poll(
         }
         Err(_) => {
             set_error_with_code(error_out, "session.restore_failed", Some("Unexpected Rust panic while polling account restore"));
+            -1
+        }
+    }
+}
+
+/// Re-authenticate a loaded account. Soft logout preserves the existing
+/// device ID and crypto store; hard logout creates a new device/store.
+#[no_mangle]
+pub unsafe extern "C" fn astro_account_handler_reauthenticate(
+    handle: *mut AccountHandler,
+    accounts_root: *const c_char,
+    account_id: *const c_char,
+    passphrase: *const c_char,
+    password: *const c_char,
+    only_send_to_verified_users: i32,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() {
+        *error_out = ptr::null_mut();
+    }
+    if handle.is_null() {
+        set_account_error(error_out, "Account handler must not be null");
+        return -1;
+    }
+
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let root = read_input(accounts_root, "Accounts storage path")?;
+        let id = read_input(account_id, "Account ID")?;
+        let pass = read_input(passphrase, "Storage passphrase")?;
+        let secret = read_input(password, "Matrix password")?;
+        if root.is_empty() || pass.is_empty() || secret.is_empty() {
+            return Err("Re-authentication credentials must not be empty".to_string());
+        }
+        (&mut *handle).reauthenticate_account(
+            Path::new(root),
+            id,
+            pass,
+            secret,
+            only_send_to_verified_users != 0,
+        )
+    }));
+
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(message)) => {
+            set_auth_error(error_out, &message);
+            -1
+        }
+        Err(_) => {
+            set_error_with_code(error_out, "auth.reauthentication_failed", Some("Unexpected Rust panic during account re-authentication"));
             -1
         }
     }
