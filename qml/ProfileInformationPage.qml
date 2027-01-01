@@ -40,7 +40,11 @@ Item {
     readonly property color accentColour: themeManager
         ? themeManager.values["components.accent"] : "#65B9D6"
 
-    function startConversation() {
+    property bool startCallAfterDirectChat: false
+    signal callRoomRequested(string roomId, string roomName)
+    signal editProfileRequested()
+
+    function startConversation(startCall) {
         if (root.conversationRequestActive)
             return
         if (!root.backend) {
@@ -51,6 +55,7 @@ Item {
         }
 
         root.conversationError = ""
+        root.startCallAfterDirectChat = startCall === true
         root.conversationRequestActive = true
         root.backend.createDirectChat(root.userId, true)
     }
@@ -92,7 +97,12 @@ Item {
                 return
             }
             root.conversationError = ""
-            root.conversationRoomRequested(roomId)
+            if (root.startCallAfterDirectChat) {
+                root.startCallAfterDirectChat = false
+                root.callRoomRequested(roomId, root.userName || root.userId)
+            } else {
+                root.conversationRoomRequested(roomId)
+            }
         }
     }
 
@@ -242,38 +252,98 @@ Item {
                     wrapMode: Text.Wrap
                 }
 
-                Rectangle {
+                Column {
                     width: parent.width
-                    height: units.gu(5.5)
-                    visible: !root.isOwnProfile
-                    radius: units.gu(1.2)
-                    color: root.accentColour
-                    opacity: root.conversationRequestActive ? 0.65 : 1.0
+                    spacing: units.gu(1.2)
 
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: units.gu(1)
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: "💬"
-                            font.pixelSize: units.gu(2)
+                    Rectangle {
+                        width: parent.width
+                        height: units.gu(5.5)
+                        visible: root.isOwnProfile
+                        radius: units.gu(1.2)
+                        color: root.accentColour
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: units.gu(1)
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "✎"
+                                color: root.primaryText
+                                font.pixelSize: units.gu(2.1)
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: qsTranslate("ProfileInformationPage", "Edit profile")
+                                color: root.primaryText
+                                font.family: root.fontFamily
+                                font.pixelSize: units.gu(1.8 * root.textScale)
+                                font.bold: true
+                            }
                         }
-                        Text {
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: root.conversationRequestActive
-                                ? qsTranslate("ProfileInformationPage", "Starting conversation…")
-                                : qsTranslate("ProfileInformationPage", "Start conversation")
-                            color: root.primaryText
-                            font.family: root.fontFamily
-                            font.pixelSize: units.gu(1.8 * root.textScale)
-                            font.bold: true
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: root.editProfileRequested()
                         }
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !root.conversationRequestActive
-                        onClicked: root.startConversation()
+                    Row {
+                        width: parent.width
+                        spacing: units.gu(1.2)
+                        visible: !root.isOwnProfile
+
+                        Rectangle {
+                            width: parent.width - callButton.width - parent.spacing
+                            height: units.gu(5.5)
+                            radius: units.gu(1.2)
+                            color: root.accentColour
+                            opacity: root.conversationRequestActive ? 0.65 : 1.0
+                            Row {
+                                anchors.centerIn: parent
+                                spacing: units.gu(1)
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "💬"
+                                    font.pixelSize: units.gu(2)
+                                }
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: root.conversationRequestActive
+                                        ? qsTranslate("ProfileInformationPage", "Starting…")
+                                        : qsTranslate("ProfileInformationPage", "Start conversation")
+                                    color: root.primaryText
+                                    font.family: root.fontFamily
+                                    font.pixelSize: units.gu(1.8 * root.textScale)
+                                    font.bold: true
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !root.conversationRequestActive
+                                onClicked: root.startConversation(false)
+                            }
+                        }
+
+                        Rectangle {
+                            id: callButton
+                            width: units.gu(6)
+                            height: units.gu(5.5)
+                            radius: units.gu(1.2)
+                            color: root.surface
+                            border.color: root.cardBorder
+                            border.width: units.gu(0.15)
+                            opacity: root.conversationRequestActive ? 0.55 : 1.0
+                            Text {
+                                anchors.centerIn: parent
+                                text: "☎"
+                                color: root.primaryText
+                                font.pixelSize: units.gu(2.3)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !root.conversationRequestActive
+                                onClicked: root.startConversation(true)
+                            }
+                        }
                     }
                 }
 
