@@ -10,6 +10,9 @@ Item {
     // Boolean state
     property bool profileActionBusy: false
     property bool profileLoading: false
+    property bool profileSaveQueueActive: false
+    property var profileSaveQueue: []
+    property int profileSaveQueueIndex: 0
 
     // String state
     property string displayNameDraft: ""
@@ -58,41 +61,65 @@ Item {
             root.profileError = "Could not open the image picker."
     }
 
-    function saveDisplayName() {
-        if (!root.backend || root.profileActionBusy)
+    function saveAllProfileFields() {
+        if (!root.backend || root.profileActionBusy || root.profileLoading)
             return
 
-        var cleaned = root.displayNameDraft.trim()
-        if (cleaned.length === 0) {
+        var displayName = root.displayNameDraft.trim()
+        if (displayName.length === 0) {
+            root.profileError = qsTranslate("ProfileSettings", "Display name must not be empty.")
             root.profileStatus = ""
-            root.profileError = "Display name must not be empty."
+            return
+        }
+        if (root.descriptionDraft.length > 2000) {
+            root.profileError = qsTranslate("ProfileSettings", "About me must be 2000 characters or fewer.")
+            root.profileStatus = ""
             return
         }
 
-        if (cleaned === root.matrixDisplayName)
-            return
+        var queue = []
+        if (displayName !== root.matrixDisplayName)
+            queue.push({ action: "display-name", value: displayName })
+        if (root.pronounsDraft.trim() !== root.matrixPronouns)
+            queue.push({ action: "pronouns", value: root.pronounsDraft.trim() })
+        if (root.descriptionDraft.trim() !== root.matrixDescription)
+            queue.push({ action: "description", value: root.descriptionDraft.trim() })
 
-        root.profileError = ""
-        root.profileStatus = "Saving display name…"
+        if (queue.length === 0) {
+            root.profileStatus = qsTranslate("ProfileSettings", "No profile changes to save.")
+            root.profileError = ""
+            return
+        }
+
+        root.profileSaveQueue = queue
+        root.profileSaveQueueIndex = 0
+        root.profileSaveQueueActive = true
         root.profileActionBusy = true
-        root.backend.setMatrixAccountDisplayName(cleaned)
+        root.profileError = ""
+        root.profileStatus = qsTranslate("ProfileSettings", "Saving profile changes…")
+        root.saveNextProfileField()
     }
 
-    function savePronouns() {
-        if (!root.backend || root.profileActionBusy)
+    function saveNextProfileField() {
+        if (!root.profileSaveQueueActive || !root.backend)
             return
-        root.profileError = ""
-        root.profileStatus = qsTranslate("ProfileSettings", "Saving pronouns…")
-        root.profileActionBusy = true
-        root.backend.setMatrixAccountPronouns(root.pronounsDraft.trim())
-    }
+        if (root.profileSaveQueueIndex >= root.profileSaveQueue.length) {
+            root.profileSaveQueueActive = false
+            root.profileSaveQueue = []
+            root.profileSaveQueueIndex = 0
+            root.profileActionBusy = false
+            root.profileStatus = qsTranslate("ProfileSettings", "All profile changes saved.")
+            root.refreshAccountProfile()
+            return
+        }
 
-    function saveDescription() {
-        if (!root.backend || root.profileActionBusy) return
-        root.profileError = ""
-        root.profileStatus = qsTranslate("ProfileSettings", "Saving description…")
-        root.profileActionBusy = true
-        root.backend.setMatrixAccountDescription(root.descriptionDraft.trim())
+        var item = root.profileSaveQueue[root.profileSaveQueueIndex]
+        if (item.action === "display-name")
+            root.backend.setMatrixAccountDisplayName(item.value)
+        else if (item.action === "pronouns")
+            root.backend.setMatrixAccountPronouns(item.value)
+        else if (item.action === "description")
+            root.backend.setMatrixAccountDescription(item.value)
     }
 
     function removeProfilePicture() {
@@ -155,6 +182,18 @@ Item {
             if (error !== "") {
                 root.profileError = error
                 root.profileStatus = ""
+                if (root.profileSaveQueueActive) {
+                    root.profileSaveQueueActive = false
+                    root.profileSaveQueue = []
+                    root.profileSaveQueueIndex = 0
+                    root.profileActionBusy = false
+                }
+                return
+            }
+
+            if (root.profileSaveQueueActive) {
+                root.profileSaveQueueIndex += 1
+                root.saveNextProfileField()
                 return
             }
 
@@ -331,10 +370,23 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: units.gu(0.7)
 
-                    Label {
-                        text: qsTranslate("ProfileSettings", "Matrix account")
-                        color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
-                        fontSize: "small"
+                    Row {
+                        width: parent.width
+                        Label {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: qsTranslate("ProfileSettings", "Matrix account")
+                            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
+                            fontSize: "small"
+                        }
+                        Item { width: Math.max(0, parent.width - units.gu(10)); height: 1 }
+                        Button {
+                            width: units.gu(5)
+                            height: units.gu(4)
+                            text: "🔄"
+                            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+                            enabled: !root.profileLoading && !root.profileActionBusy
+                            onClicked: root.refreshAccountProfile()
+                        }
                     }
 
                     Label {
@@ -373,14 +425,6 @@ Item {
                         visible: text !== ""
                     }
 
-                    Button {
-                        text: root.profileLoading
-                              ? "Refreshing…"
-                              : "Refresh account profile"
-                        color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-                        enabled: !root.profileLoading && !root.profileActionBusy
-                        onClicked: root.refreshAccountProfile()
-                    }
                 }
             }
         }
@@ -437,18 +481,6 @@ Item {
             }
         }
 
-        Button {
-            width: parent.width
-            text: root.profileActionBusy ? "Please wait…" : "Save display name"
-            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-            enabled: !root.profileActionBusy &&
-                     !root.profileLoading &&
-                     root.matrixUserId !== "" &&
-                     root.displayNameDraft.trim() !== "" &&
-                     root.displayNameDraft.trim() !== root.matrixDisplayName
-            onClicked: root.saveDisplayName()
-        }
-
         Label {
             text: qsTranslate("ProfileSettings", "Pronouns")
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
@@ -491,17 +523,6 @@ Item {
                     }
                 }
             }
-        }
-
-        Button {
-            width: parent.width
-            text: root.profileActionBusy ? qsTranslate("ProfileSettings", "Please wait…") : qsTranslate("ProfileSettings", "Save pronouns")
-            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-            enabled: !root.profileActionBusy &&
-                     !root.profileLoading &&
-                     root.matrixUserId !== "" &&
-                     root.pronounsDraft.trim() !== root.matrixPronouns
-            onClicked: root.savePronouns()
         }
 
         Label {
@@ -557,14 +578,6 @@ Item {
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
         }
-        Button {
-            width: parent.width
-            text: root.profileActionBusy ? qsTranslate("ProfileSettings", "Please wait…") : qsTranslate("ProfileSettings", "Save description")
-            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-            enabled: !root.profileActionBusy && !root.profileLoading && root.matrixUserId !== "" &&
-                     root.descriptionDraft.trim() !== root.matrixDescription
-            onClicked: root.saveDescription()
-        }
 
         Label {
             text: qsTranslate("ProfileSettings", "Profile picture")
@@ -576,6 +589,19 @@ Item {
             text: qsTranslate("ProfileSettings", "Your display name, pronouns and profile picture are stored on your Matrix homeserver and are visible to other people according to that server’s profile rules. Pronouns require support for Matrix extended profile fields (v1.16). Images up to 10 MiB are supported.")
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
+        }
+
+        Button {
+            width: parent.width
+            text: root.profileActionBusy
+                ? qsTranslate("ProfileSettings", "Please wait…")
+                : qsTranslate("ProfileSettings", "Save all changes")
+            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
+            enabled: !root.profileActionBusy && !root.profileLoading && root.matrixUserId !== "" &&
+                (root.displayNameDraft.trim() !== root.matrixDisplayName ||
+                 root.pronounsDraft.trim() !== root.matrixPronouns ||
+                 root.descriptionDraft.trim() !== root.matrixDescription)
+            onClicked: root.saveAllProfileFields()
         }
 
 
