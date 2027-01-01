@@ -455,9 +455,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: root.themeManager && root.themeManager.values["avatars.radius"] === "square" ? 0
-                              : root.themeManager && root.themeManager.values["avatars.radius"] === "rounded" ? units.gu(2)
-                              : width / 2
+                        radius: width / 2
                         color: root.themeManager ? root.themeManager.values["navigation.avatar_background"] : "#344451"
                         clip: true
 
