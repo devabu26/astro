@@ -342,6 +342,114 @@ impl MatrixClientManager {
         })
     }
 
+
+    /// Return email addresses registered as Matrix third-party identifiers.
+    pub fn account_emails_json(&self) -> Result<String, String> {
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        self.runtime.block_on(async {
+            let response = client.account().get_3pids().await
+                .map_err(|error| format!("Could not retrieve linked Matrix contact information: {error}"))?;
+            let emails: Vec<String> = response.threepids.into_iter()
+                .filter(|item| item.medium.to_string() == "email")
+                .map(|item| item.address)
+                .collect();
+            Ok(serde_json::json!({ "emails": emails }).to_string())
+        })
+    }
+
+    /// Begin Matrix's native email 3PID verification flow.
+    /// The generated client secret is returned only to the local worker for
+    /// temporary storage; it must never be exposed to QML or persisted.
+    pub fn request_account_email_token(&self, email: &str) -> Result<String, String> {
+        let email = email.trim();
+        if email.is_empty() || !email.contains('@') || email.len() > 254 {
+            return Err("Enter a valid email address".into());
+        }
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let mut secret_bytes = [0u8; 32];
+        getrandom::getrandom(&mut secret_bytes)
+            .map_err(|error| format!("Could not generate a secure email verification secret: {error}"))?;
+        let secret_string: String = secret_bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+        secret_bytes.fill(0);
+        let secret = matrix_sdk::ruma::ClientSecret::parse(secret_string.as_str())
+            .map_err(|error| format!("Could not prepare email verification: {error}"))?;
+        self.runtime.block_on(async {
+            let response = client.account()
+                .request_3pid_email_token(&secret, email, matrix_sdk::ruma::uint!(0))
+                .await
+                .map_err(|error| format!("Could not send the Matrix email verification: {error}"))?;
+            Ok(serde_json::json!({
+                "client_secret": secret_string,
+                "sid": response.sid.to_string(),
+                "email": email,
+                "submit_url": response.submit_url.map(|url| url.to_string())
+            }).to_string())
+        })
+    }
+
+    /// Complete the pending email link verification, handling homeserver UIAA
+    /// with the account password when required.
+    pub fn complete_account_email(
+        &self, client_secret: &str, sid: &str, password: &str
+    ) -> Result<(), String> {
+        let secret = matrix_sdk::ruma::ClientSecret::parse(client_secret)
+            .map_err(|error| format!("Invalid email verification session: {error}"))?;
+        let session_id = matrix_sdk::ruma::SessionId::parse(sid)
+            .map_err(|error| format!("Invalid email verification session: {error}"))?;
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let user_id = client.user_id()
+            .ok_or_else(|| "Matrix user ID is unavailable".to_string())?
+            .to_owned();
+        self.runtime.block_on(async {
+            let account = client.account();
+            match account.add_3pid(&secret, &session_id, None).await {
+                Ok(_) => Ok(()),
+                Err(error) => {
+                    if error.to_string().contains("M_THREEPID_AUTH_FAILED") ||
+                       error.to_string().contains("threepid_auth_failed") {
+                        return Err("Email address has not been verified yet. Open the verification link sent to your email, then try again.".into());
+                    }
+                    let uiaa = error.as_uiaa_response()
+                        .ok_or_else(|| format!("Could not link email address: {error}"))?;
+                    let session = uiaa.session.clone()
+                        .ok_or_else(|| "The homeserver requested authentication but did not provide a session".to_string())?;
+                    if password.is_empty() {
+                        return Err("This homeserver requires your Matrix password to finish linking the email address.".into());
+                    }
+                    let mut password_auth = matrix_sdk::ruma::api::client::uiaa::Password::new(
+                        user_id.into(), password.to_owned()
+                    );
+                    password_auth.session = Some(session);
+                    let auth = matrix_sdk::ruma::api::client::uiaa::AuthData::Password(password_auth);
+                    account.add_3pid(&secret, &session_id, Some(auth)).await
+                        .map(|_| ())
+                        .map_err(|error| format!("Could not complete email verification: {error}"))
+                }
+            }
+        })
+    }
+
+    /// Remove a linked email address from the Matrix account.
+    pub fn remove_account_email(&self, email: &str) -> Result<(), String> {
+        let email = email.trim();
+        if email.is_empty() {
+            return Err("Email address is empty".into());
+        }
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        self.runtime.block_on(async {
+            client.account()
+                .delete_3pid(email, matrix_sdk::ruma::thirdparty::Medium::Email, None)
+                .await
+                .map(|_| ())
+                .map_err(|error| format!("Could not remove linked email address: {error}"))
+        })
+    }
+
+
     /// Retrieve the public pronouns field for any Matrix user.
     pub fn user_profile_json(&self, user_id: &str) -> Result<String, String> {
         let user_id = matrix_sdk::ruma::OwnedUserId::try_from(user_id.trim())
