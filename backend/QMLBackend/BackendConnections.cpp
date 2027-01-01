@@ -519,6 +519,7 @@ Backend::Backend(QObject *parent)
     connect(this, &Backend::requestListMatrixAccounts, m_storageWorker, &StorageWorker::listMatrixAccounts, Qt::QueuedConnection);
     connect(this, &Backend::requestAddMatrixAccount, m_storageWorker, &StorageWorker::addMatrixAccount, Qt::QueuedConnection);
     connect(this, &Backend::requestSwitchMatrixAccount, m_storageWorker, &StorageWorker::switchMatrixAccount, Qt::QueuedConnection);
+    connect(this, &Backend::requestReauthenticateMatrixAccount, m_storageWorker, &StorageWorker::reauthenticateMatrixAccount, Qt::QueuedConnection);
     connect(this, &Backend::requestRemoveMatrixAccount, m_storageWorker, &StorageWorker::removeMatrixAccount, Qt::QueuedConnection);
 
     connect(
@@ -1592,6 +1593,16 @@ Backend::Backend(QObject *parent)
 
     connect(m_storageWorker, &StorageWorker::matrixAccountsUpdated, this,
         [this](const QString &json, const QString &error) { emit matrixAccountsRetrieved(json, error); }, Qt::QueuedConnection);
+    connect(m_storageWorker, &StorageWorker::matrixAccountReauthenticated, this,
+        [this](const QString &accountId, const QString &error) {
+            m_storageOperationInProgress = false;
+            if (error.isEmpty()) {
+                m_matrixSessionActive = true;
+                emit matrixAccountReauthenticationFinished(accountId, QString());
+            } else {
+                emit matrixAccountReauthenticationFinished(accountId, error);
+            }
+        }, Qt::QueuedConnection);
     connect(m_storageWorker, &StorageWorker::matrixActiveAccountChanged, this,
         [this](const QString &accountId, const QString &error) {
             m_storageOperationInProgress = false;
