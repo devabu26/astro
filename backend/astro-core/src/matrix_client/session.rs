@@ -476,8 +476,14 @@ impl MatrixClientManager {
 
         let session = client.matrix_auth().session()
             .ok_or_else(|| "Matrix re-login returned no session".to_string())?;
-        if session.meta.user_id.as_str() != username {
+        if session.meta.user_id.to_string() != username {
             return Err("The credentials authenticated a different Matrix account; the saved account was not replaced".into());
+        }
+        if soft_logout && session.meta.device_id.as_str() != saved.session.meta.device_id.as_str() {
+            return Err("The homeserver did not restore the existing device ID; refusing to attach the old encryption store to a different device".into());
+        }
+        if !soft_logout && session.meta.device_id == saved.session.meta.device_id {
+            return Err("The homeserver reused the invalidated device ID; refusing to attach a fresh encryption store to it".into());
         }
 
         save_session(
