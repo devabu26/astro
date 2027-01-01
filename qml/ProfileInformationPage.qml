@@ -8,6 +8,7 @@ Item {
     property string userId: ""
     property string userName: ""
     property string avatarUrl: ""
+    property string avatarMediaSourceJson: ""
     property string userPronouns: ""
     property string userDescription: ""
     property bool avatarViewerOpen: false
@@ -344,6 +345,7 @@ Item {
         themeManager: root.themeManager
         mediaMimeType: "image/jpeg"
         mediaFileName: "avatar.jpg"
+        mediaSourceJson: root.avatarMediaSourceJson
         onCloseRequested: root.avatarViewerOpen = false
     }
 }
