@@ -121,17 +121,40 @@ impl AccountHandler {
         Self::validate_account_id(account_id)?;
         self.ensure_index_root(accounts_root)?;
         let account_path = accounts_root.join(account_id);
-        let current = self.accounts.get(account_id)
+        let current = self.accounts.remove(account_id)
             .ok_or_else(|| format!("Account not loaded: {account_id}"))?;
-        let replacement = current.reauthenticate(
+        let result = current.reauthenticate(
             &account_path,
             passphrase,
             password,
             only_send_to_verified_users,
-        )?;
-        let previous = self.accounts.insert(account_id.to_owned(), replacement);
-        drop(previous);
-        Ok(())
+        );
+
+        match result {
+            Ok((replacement, invalidated_store_path)) => {
+                // Close the old SDK client before deleting any store it owned.
+                drop(current);
+                self.accounts.insert(account_id.to_owned(), replacement);
+
+                if let Some(path) = invalidated_store_path {
+                    if let Err(error) = std::fs::remove_dir_all(&path) {
+                        if error.kind() != std::io::ErrorKind::NotFound {
+                            eprintln!(
+                                "ASTRO_SESSION: could not discard invalidated crypto store {}: {error}",
+                                path.display()
+                            );
+                        }
+                    }
+                }
+                Ok(())
+            }
+            Err(error) => {
+                // A failed password attempt leaves the original manager and
+                // saved session available for another attempt.
+                self.accounts.insert(account_id.to_owned(), current);
+                Err(error)
+            }
+        }
     }
 
     /// Authentication state for every loaded account: 0=healthy, 1=soft logout,
