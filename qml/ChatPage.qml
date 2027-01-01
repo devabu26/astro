@@ -339,7 +339,8 @@ function roomChildrenForId(id) {
                 roomId: room.roomId,
                 name: room.name,
                 kind: room.kind || "room",
-                avatarUrl: room.avatarUrl || ""
+                avatarUrl: room.avatarUrl || "",
+                avatarMxcUri: room.avatarMxcUri || ""
             })
         }
     }
@@ -401,7 +402,8 @@ function roomParentForId(id) {
                     return {
                         roomId: parentId,
                         name: parent.name || parentId,
-                        avatarUrl: parent.avatarUrl || ""
+                        avatarUrl: parent.avatarUrl || "",
+                        avatarMxcUri: parent.avatarMxcUri || ""
                     }
                 }
             }
@@ -552,6 +554,7 @@ function roomDataForModel(room) {
         colour: kind === "space" ? (root.themeManager ? root.themeManager.values["chat.room_space"] : "#5265A4") :
                 kind === "dm" ? (root.themeManager ? root.themeManager.values["chat.room_direct"] : "#398875") : (root.themeManager ? root.themeManager.values["chat.room_group"] : "#A16B9B"),
         roomId: room.room_id || "",
+        avatarMxcUri: room.avatar_url || "",
         kind: kind,
         memberCount: memberCount,
         isEncrypted: room.is_encrypted === true,
