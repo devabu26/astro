@@ -155,6 +155,32 @@ fn contains_supported_formatting(message: &str) -> bool {
         .any(|marker| message.match_indices(marker).count() >= 2)
 }
 
+/// Convert the Matrix SDK's sender-device trust failure into an actionable
+/// message. The SDK currently exposes this condition through its error text,
+/// so keep the match narrow and preserve the original error for all other cases.
+fn matrix_message_send_error(error: &impl std::fmt::Display) -> String {
+    let detail = error.to_string();
+    let normalized = detail.to_ascii_lowercase();
+
+    if normalized.contains("your device is not verified")
+        || normalized.contains("sender device is not verified")
+    {
+        eprintln!(
+            "ASTRO E2EE: refusing encrypted message because the sender device is not verified: {}",
+            detail
+        );
+        return concat!(
+            "Cannot send this encrypted message because this Astro session (the sender device) ",
+            "is not verified. Verify this device from another trusted Matrix session, ",
+            "then try again. Open Settings → Privacy & Security → Matrix Security to ",
+            "review this session's verification status."
+        )
+        .to_owned();
+    }
+
+    format!("Could not send Matrix message: {detail}")
+}
+
 fn plain_text_from_formatting(message: &str) -> String {
     let mut output = String::new();
     let mut cursor = 0usize;
@@ -252,6 +278,22 @@ mod mention_format_tests {
     fn escapes_untrusted_message_text() {
         let html = formatted_mention_body("<script>alert(1)</script>", &[]);
         assert_eq!(html, "&lt;script&gt;alert(1)&lt;/script&gt;");
+    }
+
+    #[test]
+    fn identifies_unverified_sender_device_error() {
+        let message = matrix_message_send_error(
+            &"Encryption failed because your device is not verified"
+        );
+        assert!(message.contains("sender device"));
+        assert!(message.contains("Verify this device"));
+        assert!(message.contains("Matrix Security"));
+    }
+
+    #[test]
+    fn preserves_unrelated_matrix_send_errors() {
+        let message = matrix_message_send_error(&"network unavailable");
+        assert_eq!(message, "Could not send Matrix message: network unavailable");
     }
 }
 
@@ -615,7 +657,7 @@ impl MatrixClientManager {
             let response = room
                 .send(content)
                 .await
-                .map_err(|error| format!("Could not send Matrix message: {error}"))?;
+                .map_err(|error| matrix_message_send_error(&error))?;
 
             Ok(response.response.event_id.to_string())
         })
