@@ -2188,7 +2188,8 @@ function loadRooms(json, finished) {
                                 enabled: !root.mainRoot || !root.mainRoot.matrixRestoring
 
                                 onClicked: {
-                                    root.mainRoot.showingSettings = true
+                                    if (root.mainRoot && root.mainRoot.openSettingsPage)
+                                        root.mainRoot.openSettingsPage()
                                 }
                             }
                         }
