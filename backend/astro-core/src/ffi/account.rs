@@ -77,6 +77,32 @@ pub unsafe extern "C" fn astro_matrix_get_user_profile_json(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn astro_matrix_set_account_time_zone(
+    handle: *mut MatrixClientManager,
+    time_zone: *const c_char,
+    error_out: *mut *mut c_char,
+) -> i32 {
+    if !error_out.is_null() { *error_out = ptr::null_mut(); }
+    if handle.is_null() {
+        set_account_error(error_out, "Matrix client handle must not be null");
+        return -1;
+    }
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let time_zone = read_input(time_zone, "Time zone")?;
+        let manager = unsafe { &*handle };
+        manager.set_account_time_zone(time_zone)
+    }));
+    match result {
+        Ok(Ok(())) => 1,
+        Ok(Err(message)) => { set_account_error(error_out, &message); -1 }
+        Err(_) => {
+            set_account_error(error_out, "Unexpected Rust panic while updating Matrix time zone");
+            -1
+        }
+    }
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn astro_matrix_set_account_description(
     handle: *mut MatrixClientManager,
     description: *const c_char,
