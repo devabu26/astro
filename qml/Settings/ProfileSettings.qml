@@ -193,6 +193,7 @@ Item {
 
             if (root.profileSaveQueueActive) {
                 root.profileSaveQueueIndex += 1
+                root.profileActionBusy = true
                 root.saveNextProfileField()
                 return
             }
@@ -373,12 +374,12 @@ Item {
                     Row {
                         width: parent.width
                         Label {
+                            width: parent.width - units.gu(6)
                             anchors.verticalCenter: parent.verticalCenter
                             text: qsTranslate("ProfileSettings", "Matrix account")
                             color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
                             fontSize: "small"
                         }
-                        Item { width: Math.max(0, parent.width - units.gu(10)); height: 1 }
                         Button {
                             width: units.gu(5)
                             height: units.gu(4)
