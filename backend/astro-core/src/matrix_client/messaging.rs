@@ -204,7 +204,7 @@ fn matrix_message_send_error(error: &impl std::fmt::Display) -> String {
         return concat!(
             "A verified room member has an unverified device. Astro cannot safely ",
             "share the room's encryption key with it. Ask that member to verify or ",
-            "remove the unverified device, then try again."
+            "review the new device from a trusted Matrix session, then try again."
         ).to_owned();
     }
 
