@@ -156,6 +156,130 @@ void StorageWorker::fetchMatrixAccountProfile()
     emit matrixAccountProfileUpdated(result, QString());
 }
 
+void StorageWorker::fetchMatrixAccountEmails()
+{
+    if (!m_matrixClient) {
+        emit matrixAccountEmailsUpdated(QString(), tr("No active Matrix session"));
+        return;
+    }
+    char *error = nullptr;
+    char *json = astro_matrix_get_account_emails_json(m_matrixClient, &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not retrieve linked email addresses");
+        if (error) astro_string_free(error);
+        emit matrixAccountEmailsUpdated(QString(), message);
+        return;
+    }
+    const QString result = QString::fromUtf8(json);
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    emit matrixAccountEmailsUpdated(result, QString());
+}
+
+void StorageWorker::requestAddMatrixAccountEmail(const QString &email)
+{
+    if (!m_matrixClient) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), email, tr("No active Matrix session"));
+        return;
+    }
+    const QString cleaned = email.trimmed();
+    if (cleaned.isEmpty() || cleaned.size() > 254 || !cleaned.contains(QLatin1Char('@'))) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), email, tr("Enter a valid email address"));
+        return;
+    }
+    const QByteArray emailBytes = cleaned.toUtf8();
+    char *error = nullptr;
+    char *json = astro_matrix_request_account_email_token(m_matrixClient, emailBytes.constData(), &error);
+    if (!json) {
+        const QString message = error ? rustErrorToQString(error)
+                                      : tr("Could not send email verification");
+        if (error) astro_string_free(error);
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, message);
+        return;
+    }
+    const QJsonDocument document = QJsonDocument::fromJson(QByteArray(json));
+    astro_string_free(json);
+    if (error) astro_string_free(error);
+    if (!document.isObject()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned,
+            tr("The homeserver returned an invalid email verification response"));
+        return;
+    }
+    const QJsonObject object = document.object();
+    const QString secret = object.value(QStringLiteral("client_secret")).toString();
+    const QString sid = object.value(QStringLiteral("sid")).toString();
+    if (secret.isEmpty() || sid.isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned,
+            tr("The homeserver did not return a usable email verification session"));
+        return;
+    }
+    m_pendingContactEmailSecret.fill('\0');
+    m_pendingContactEmailSecret = secret.toUtf8();
+    m_pendingContactEmailSid = sid;
+    m_pendingContactEmailAddress = cleaned;
+    emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, QString());
+}
+
+void StorageWorker::completeMatrixAccountEmail(const QString &password)
+{
+    const QString email = m_pendingContactEmailAddress;
+    if (!m_matrixClient || m_pendingContactEmailSecret.isEmpty() ||
+            m_pendingContactEmailSid.isEmpty() || email.isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("complete"), email,
+            tr("There is no pending email verification. Request a new verification email."));
+        return;
+    }
+    const QByteArray passwordBytes = password.toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_complete_account_email(
+        m_matrixClient,
+        m_pendingContactEmailSecret.constData(),
+        m_pendingContactEmailSid.toUtf8().constData(),
+        passwordBytes.constData(),
+        &error
+    );
+    QString message;
+    if (result < 0)
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not complete email verification");
+    if (error) astro_string_free(error);
+    if (result > 0) {
+        m_pendingContactEmailSecret.fill('\0');
+        m_pendingContactEmailSecret.clear();
+        m_pendingContactEmailSid.clear();
+        m_pendingContactEmailAddress.clear();
+        fetchMatrixAccountEmails();
+    }
+    emit matrixAccountEmailActionFinished(QStringLiteral("complete"), email, message);
+}
+
+void StorageWorker::removeMatrixAccountEmail(const QString &email)
+{
+    if (!m_matrixClient) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("remove"), email, tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray emailBytes = email.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_remove_account_email(m_matrixClient, emailBytes.constData(), &error);
+    QString message;
+    if (result < 0)
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not remove linked email address");
+    if (error) astro_string_free(error);
+    if (result > 0) {
+        if (m_pendingContactEmailAddress == email.trimmed()) {
+            m_pendingContactEmailSecret.fill('\0');
+            m_pendingContactEmailSecret.clear();
+            m_pendingContactEmailSid.clear();
+            m_pendingContactEmailAddress.clear();
+        }
+        fetchMatrixAccountEmails();
+    }
+    emit matrixAccountEmailActionFinished(QStringLiteral("remove"), email, message);
+}
+
 void StorageWorker::fetchMatrixUserProfile(const QString &userId)
 {
     if (!m_matrixClient) {
