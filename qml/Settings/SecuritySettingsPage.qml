@@ -1365,7 +1365,10 @@ Flickable {
         }
     }
     Rectangle {
-        anchors.fill: parent
+        x: 0
+        y: root.contentY
+        width: root.width
+        height: root.height
         color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
         opacity: 0.78
         visible: root.allDevicesLogoutDialogVisible
@@ -1376,7 +1379,8 @@ Flickable {
     Rectangle {
         width: Math.min(parent.width - units.gu(6), units.gu(58))
         height: units.gu(30)
-        anchors.centerIn: parent
+        x: (root.width - width) / 2
+        y: root.contentY + (root.height - height) / 2
         radius: units.gu(2)
         color: root.panelColor
         border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
