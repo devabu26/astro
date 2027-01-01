@@ -247,7 +247,7 @@ Item {
                     font.family: root.themeManager
                         ? (root.themeManager.values["text.heading_font_family"] || root.fontFamily)
                         : root.fontFamily
-                    font.pixelSize: units.gu(2.5 * root.textScale)
+                    font.pixelSize: units.gu(3.0 * root.textScale)
                     font.bold: true
                 }
 
@@ -261,15 +261,46 @@ Item {
                     font.pixelSize: units.gu(1.65 * root.textScale)
                     wrapMode: Text.Wrap
                 }
-                Text {
+                Column {
                     width: parent.width
-                    text: root.userDescription
+                    spacing: units.gu(0.75)
                     visible: root.userDescription.length > 0
-                    horizontalAlignment: Text.AlignHCenter
-                    color: root.secondaryText
-                    font.family: root.fontFamily
-                    font.pixelSize: units.gu(1.7 * root.textScale)
-                    wrapMode: Text.Wrap
+
+                    Text {
+                        width: parent.width
+                        text: qsTranslate("ProfileInformationPage", "ABOUT")
+                        color: root.secondaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.35 * root.textScale)
+                        font.bold: true
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        radius: units.gu(1.1)
+                        color: root.surface
+                        border.color: root.cardBorder
+                        border.width: units.gu(0.1)
+                        implicitHeight: descriptionText.implicitHeight + units.gu(2.5)
+
+                        Text {
+                            id: descriptionText
+                            anchors.fill: parent
+                            anchors.margins: units.gu(1.25)
+                            text: root.userDescription
+                            color: root.primaryText
+                            font.family: root.fontFamily
+                            font.pixelSize: units.gu(1.7 * root.textScale)
+                            wrapMode: Text.Wrap
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: parent.width
+                    height: units.gu(0.12)
+                    color: root.cardBorder
+                    opacity: 0.7
                 }
 
                 Column {
