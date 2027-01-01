@@ -726,6 +726,10 @@ void StorageWorker::closeStorage()
     m_storagePassphraseVerified = false;
     m_storageOpenedNotified = false;
     m_matrixSessionActive = false;
+    m_pendingContactEmailSecret.fill('\0');
+    m_pendingContactEmailSecret.clear();
+    m_pendingContactEmailSid.clear();
+    m_pendingContactEmailAddress.clear();
 
     m_matrixClient = nullptr; // account handler owns all loaded clients
     if (m_accountHandler) {
