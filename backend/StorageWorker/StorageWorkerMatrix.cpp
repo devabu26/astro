@@ -320,6 +320,29 @@ void StorageWorker::setMatrixAccountDescription(const QString &description)
     finish(message);
 }
 
+void StorageWorker::setMatrixAccountTimeZone(const QString &timeZone)
+{
+    auto finish = [&](const QString &error) {
+        emit matrixAccountProfileChangeFinished(QStringLiteral("time-zone"), error);
+    };
+    if (!m_matrixClient) {
+        finish(tr("No active Matrix session"));
+        return;
+    }
+    const QByteArray timeZoneBytes = timeZone.trimmed().toUtf8();
+    char *error = nullptr;
+    const int result = astro_matrix_set_account_time_zone(
+        m_matrixClient, timeZoneBytes.constData(), &error
+    );
+    QString message;
+    if (result < 0) {
+        message = error ? rustErrorToQString(error)
+                        : tr("Could not update Matrix time zone");
+    }
+    if (error) astro_string_free(error);
+    finish(message);
+}
+
 void StorageWorker::setMatrixAccountPronouns(const QString &pronouns)
 {
     auto finish = [&](const QString &error) {
