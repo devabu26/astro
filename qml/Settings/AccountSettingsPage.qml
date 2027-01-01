@@ -504,7 +504,7 @@ Item {
                         color: root.secondaryText
                         text: Number(root.authenticationStates[root.activeAccountId] || 0) === 1
                             ? qsTranslate("AccountSettingsPage", "The homeserver requires you to sign in again. Astro will keep this device ID and its encryption keys.")
-                            : qsTranslate("AccountSettingsPage", "The homeserver invalidated this device session. Astro will create a new device and encryption store; the old store will be retained but not reused.")
+                            : qsTranslate("AccountSettingsPage", "The homeserver invalidated this device session. Astro will create a new device and will not reuse the old device’s encryption keys. Some encrypted history may need recovery from another verified device.")
                     }
                     TextField {
                         id: reauthenticationPasswordField
