@@ -411,6 +411,90 @@ impl MatrixClientManager {
         Ok(manager)
     }
 
+    /// Re-authenticate an account after the SDK reports an invalid session token.
+    /// Soft logout reuses the existing device ID and crypto store. Hard logout
+    /// creates a new device and a fresh store; the old store is deliberately retained
+    /// as an inert recovery copy and is never attached to the new device.
+    pub fn reauthenticate(
+        &self,
+        database_path: &Path,
+        passphrase: &str,
+        password: &str,
+        only_send_to_verified_users: bool,
+    ) -> Result<Self, String> {
+        let auth_state = self.session_auth_state();
+        if auth_state == 0 {
+            return Err("This Matrix account does not currently require re-authentication".into());
+        }
+
+        let session_path = database_path.join("astro-session.bin");
+        let saved = load_session(&session_path, passphrase)?
+            .ok_or_else(|| "No saved Matrix session is available for re-authentication".to_string())?;
+        let soft_logout = auth_state == 1;
+        let username = saved.session.meta.user_id.to_string();
+        let homeserver = saved.homeserver.clone();
+
+        let (store_id, store_path, device_id) = if soft_logout {
+            let path = match saved.store_id.as_deref() {
+                Some(id) => database_path.join("matrix-stores").join(id),
+                None => database_path.to_path_buf(),
+            };
+            if !path.is_dir() {
+                return Err("The existing Matrix encryption store is missing; refusing to reuse this device ID".into());
+            }
+            (saved.store_id.clone(), path, Some(saved.session.meta.device_id.to_string()))
+        } else {
+            let (id, path) = create_new_store(database_path)?;
+            (Some(id), path, None)
+        };
+
+        let manager = Self::create(
+            &store_path,
+            passphrase,
+            &homeserver,
+            session_path,
+            only_send_to_verified_users,
+        )?;
+        manager.configure_session_callbacks(passphrase, &homeserver, store_id.clone())?;
+
+        let client = manager.client.as_ref().ok_or_else(|| "Matrix client is unavailable".to_string())?;
+        let login_result = manager.runtime.block_on(async {
+            let mut login = client
+                .matrix_auth()
+                .login_username(&username, password)
+                .initial_device_display_name(&matrix_device_display_name())
+                .request_refresh_token();
+            if let Some(device_id) = device_id.as_deref() {
+                login = login.device_id(device_id);
+            }
+            login.send().await
+        });
+
+        if let Err(error) = login_result {
+            return Err(format!("Matrix re-login failed: {error}"));
+        }
+
+        let session = client.matrix_auth().session()
+            .ok_or_else(|| "Matrix re-login returned no session".to_string())?;
+        if session.meta.user_id.as_str() != username {
+            return Err("The credentials authenticated a different Matrix account; the saved account was not replaced".into());
+        }
+
+        save_session(
+            &manager.session_path,
+            passphrase,
+            &homeserver,
+            store_id.as_deref(),
+            &session,
+        )?;
+
+        eprintln!(
+            "ASTRO_SESSION: re-authenticated account user_id={} device_id={} soft_logout={}",
+            session.meta.user_id, session.meta.device_id, soft_logout
+        );
+        Ok(manager)
+    }
+
     pub fn restore(
         database_path: &Path,
         passphrase: &str,
