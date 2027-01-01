@@ -52,6 +52,7 @@ MainView {
     property string profileUserId: ""
     property string profileUserName: ""
     property string profileAvatarUrl: ""
+    property string profileAvatarMxcUri: ""
     property string callRoomId: ""
     property string callRoomName: ""
     property string lastNotificationUrl: ""
@@ -1360,6 +1361,7 @@ MainView {
                 root.profileUserId = userId
                 root.profileUserName = displayName
                 root.profileAvatarUrl = avatarUrl
+                root.profileAvatarMxcUri = avatarMxcUri || ""
                 root.profileReturnToRoomInformation = false
                 root.showingRoomInformation = false
                 root.showingProfileInformation = true
@@ -1396,6 +1398,7 @@ MainView {
                 root.profileUserId = userId
                 root.profileUserName = displayName
                 root.profileAvatarUrl = avatarUrl
+                root.profileAvatarMxcUri = avatarMxcUri || ""
                 root.profileReturnToRoomInformation = true
                 root.showingProfileInformation = true
             }
@@ -1413,6 +1416,7 @@ MainView {
             userId: root.profileUserId
             userName: root.profileUserName
             avatarUrl: root.profileAvatarUrl
+            avatarMediaSourceJson: root.profileAvatarMxcUri ? JSON.stringify({ url: root.profileAvatarMxcUri }) : ""
             backend: astroBackend
             roomCandidates: chatPage.sharedRoomCandidates()
             themeManager: astroThemeManager
