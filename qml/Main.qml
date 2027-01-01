@@ -915,6 +915,7 @@ MainView {
                 root.profileAvatarUrl = ""
                 root.profileAvatarMxcUri = profile.avatar_url || ""
                 root.profileReturnToRoomInformation = false
+                root.showingSettings = false
                 root.showingRoomInformation = false
                 root.showingProfileInformation = true
                 if (root.profileAvatarMxcUri)
@@ -1361,6 +1362,14 @@ MainView {
             onBackRequested: {
                 root.showingSettings = false
             }
+
+            onOwnProfileRequested: {
+                if (root.matrixRestoring || root.showingCallPage ||
+                    root.ownProfileRequestPending)
+                    return
+                root.ownProfileRequestPending = true
+                astroBackend.refreshMatrixAccountProfile()
+            }
         }
 
         // =====================================================
@@ -1391,16 +1400,6 @@ MainView {
             z: root.showingCallPage ? 0 : 1
 
             onExternalLinkRequested: externalLinkConfirmation.request(url)
-
-            onOwnProfileRequested: {
-                if (root.matrixRestoring || root.showingSettings ||
-                    root.showingCallPage || root.ownProfileRequestPending)
-                    return
-                root.showingProfileInformation = false
-                root.showingRoomInformation = false
-                root.ownProfileRequestPending = true
-                astroBackend.refreshMatrixAccountProfile()
-            }
 
             onRoomInformationRequested: {
                 if (!root.matrixRestoring && !root.showingSettings &&
