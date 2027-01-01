@@ -2099,6 +2099,10 @@ void StorageWorker::switchMatrixAccount(const QString &accountId)
             return;
         }
         if (error) astro_string_free(error);
+        m_pendingContactEmailSecret.fill('\0');
+        m_pendingContactEmailSecret.clear();
+        m_pendingContactEmailSid.clear();
+        m_pendingContactEmailAddress.clear();
         m_activeAccountId = accountId;
         m_matrixRestoreInProgress = true;
         if (m_matrixRestorePollTimer) m_matrixRestorePollTimer->start();
@@ -2111,6 +2115,10 @@ void StorageWorker::switchMatrixAccount(const QString &accountId)
         return;
     }
     if (error) astro_string_free(error);
+    m_pendingContactEmailSecret.fill('\0');
+    m_pendingContactEmailSecret.clear();
+    m_pendingContactEmailSid.clear();
+    m_pendingContactEmailAddress.clear();
     if (m_timelinePollTimer) m_timelinePollTimer->stop();
     if (m_rtcAudioPollTimer) m_rtcAudioPollTimer->stop();
     if (m_rtcVideoPollTimer) m_rtcVideoPollTimer->stop();
@@ -2476,6 +2484,11 @@ void StorageWorker::logoutMatrix()
     if (error) {
         astro_string_free(error);
     }
+
+    m_pendingContactEmailSecret.fill('\0');
+    m_pendingContactEmailSecret.clear();
+    m_pendingContactEmailSid.clear();
+    m_pendingContactEmailAddress.clear();
 
     // Stop screen capture before releasing the LiveKit client.
     stopRtcScreenShareCapture();
