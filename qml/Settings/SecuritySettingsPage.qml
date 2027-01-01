@@ -1474,21 +1474,12 @@ Flickable {
                 wrapMode: Text.WordWrap
             }
 
-            TextField {
-                id: deviceRenameInput
+            Item {
                 width: parent.width
                 height: units.gu(6)
-                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
-                font.pixelSize: units.gu(1.8)
-                color: root.primaryText
-                placeholderText: qsTranslate("SecuritySettingsPage", "Enter a name for this device")
-                placeholderTextColor: root.secondaryText
-                selectedTextColor: root.primaryText
-                selectionColor: root.accentColor
-                leftPadding: units.gu(1.5)
-                rightPadding: units.gu(1.5)
-                enabled: !root.deviceRenameInProgress
-                background: Rectangle {
+
+                Rectangle {
+                    anchors.fill: parent
                     radius: units.gu(1)
                     color: root.raisedColor
                     border.width: deviceRenameInput.activeFocus ? units.dp(2) : units.dp(1)
@@ -1496,7 +1487,23 @@ Flickable {
                         ? root.accentColor
                         : (root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78")
                 }
-                onAccepted: root.submitDeviceRename()
+
+                TextInput {
+                    id: deviceRenameInput
+                    anchors.fill: parent
+                    anchors.leftMargin: units.gu(1.5)
+                    anchors.rightMargin: units.gu(1.5)
+                    verticalAlignment: TextInput.AlignVCenter
+                    font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                    font.pixelSize: units.gu(1.8)
+                    color: root.primaryText
+                    placeholderText: qsTranslate("SecuritySettingsPage", "Enter a name for this device")
+                    placeholderTextColor: root.secondaryText
+                    selectedTextColor: root.primaryText
+                    selectionColor: root.accentColor
+                    enabled: !root.deviceRenameInProgress
+                    onAccepted: root.submitDeviceRename()
+                }
             }
 
             Text {
