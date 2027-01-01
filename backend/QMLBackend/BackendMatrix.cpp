@@ -380,6 +380,15 @@ void Backend::checkMatrixDeviceManagementUrl(
 }
 
 
+void Backend::logoutAllMatrixDevices()
+{
+    if (!m_storageReady) {
+        emit matrixAllDevicesLogoutFinished(tr("Encrypted storage is not open"));
+        return;
+    }
+    emit requestLogoutAllMatrixDevices();
+}
+
 void Backend::revokeMatrixDevice(
     const QString &deviceId,
     const QString &password
