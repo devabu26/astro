@@ -1917,7 +1917,6 @@ void StorageWorker::reauthenticateMatrixAccount(
             : tr("Could not re-authenticate this Matrix account");
         if (error) astro_string_free(error);
         emit matrixAccountReauthenticated(accountId, message);
-        listMatrixAccounts();
         return;
     }
     if (error) astro_string_free(error);
