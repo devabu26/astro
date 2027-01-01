@@ -699,30 +699,32 @@ Item {
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
 
-        {#if root.contactEmail !== ""}
         Label {
             width: parent.width
             text: root.contactEmail
+            visible: root.contactEmail !== ""
             color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
             wrapMode: Text.WordWrap
         }
         Button {
             width: parent.width
             text: qsTranslate("ProfileSettings", "Remove email address")
+            visible: root.contactEmail !== ""
             color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
             enabled: !root.contactEmailBusy
             onClicked: root.removeContactEmail()
         }
-        {:else if root.pendingContactEmail !== ""}
         Label {
             width: parent.width
             text: qsTranslate("ProfileSettings", "Pending verification: ") + root.pendingContactEmail
+            visible: root.pendingContactEmail !== ""
             color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
             wrapMode: Text.WordWrap
         }
         Rectangle {
             width: parent.width
             height: units.gu(5)
+            visible: root.pendingContactEmail !== ""
             radius: units.gu(1)
             color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
             border.width: 1
@@ -749,6 +751,7 @@ Item {
         }
         Button {
             width: parent.width
+            visible: root.pendingContactEmail !== ""
             text: root.contactEmailBusy
                 ? qsTranslate("ProfileSettings", "Please wait…")
                 : qsTranslate("ProfileSettings", "I've verified my email")
@@ -756,10 +759,10 @@ Item {
             enabled: !root.contactEmailBusy
             onClicked: root.completeContactEmail()
         }
-        {:else}
         Rectangle {
             width: parent.width
             height: units.gu(5)
+            visible: root.contactEmail === "" && root.pendingContactEmail === ""
             radius: units.gu(1)
             color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
             border.width: 1
@@ -786,6 +789,7 @@ Item {
         }
         Button {
             width: parent.width
+            visible: root.contactEmail === "" && root.pendingContactEmail === ""
             text: root.contactEmailBusy
                 ? qsTranslate("ProfileSettings", "Please wait…")
                 : qsTranslate("ProfileSettings", "Send verification email")
@@ -793,7 +797,6 @@ Item {
             enabled: !root.contactEmailBusy && root.contactEmailDraft.trim() !== ""
             onClicked: root.requestContactEmail()
         }
-        {/if}
 
         Label {
             width: parent.width
