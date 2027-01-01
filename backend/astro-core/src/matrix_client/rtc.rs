@@ -839,6 +839,12 @@ impl MatrixClientManager {
             .ok_or_else(|| "LiveKit credentials contain no JWT".to_string())?
             .to_owned();
 
+        // LiveKit and Matrix SDK can enable different rustls crypto backends.
+        // When both aws-lc-rs and ring are linked, rustls cannot infer a default
+        // provider and panics during the first TLS connection. Astro pins
+        // aws-lc-rs in Cargo.toml, so install that provider before LiveKit connects.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+
         let platform_audio = PlatformAudio::new()
             .map_err(|error| format!("Could not initialise platform audio: {error}"))?;
         let audio_processing = AudioProcessingModule::new(
