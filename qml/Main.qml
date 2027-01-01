@@ -156,10 +156,11 @@ MainView {
         christmasThemePrompt.visible = true
     }
 
-    function openCallPage(roomId, roomName, startImmediately) {
+    function openCallPage(roomId, roomName, startImmediately, startWithVideo) {
         if (!roomId)
             return
 
+        callPage.startWithVideo = startWithVideo === true
         root.callRoomId = roomId
         root.callRoomName = roomName || ""
         root.showingRoomInformation = false
@@ -1487,7 +1488,7 @@ MainView {
             onCallRoomRequested: {
                 root.showingProfileInformation = false
                 root.showingRoomInformation = false
-                root.openCallPage(roomId, roomName, true)
+                root.openCallPage(roomId, roomName, true, startWithVideo)
             }
             onEditProfileRequested: {
                 settingsPage.selectCategory("Profile")
