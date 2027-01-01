@@ -66,6 +66,8 @@ Item {
     }
 
     onUserIdChanged: {
+        root.startCallAfterDirectChat = false
+        root.conversationRequestActive = false
         root.userPronouns = ""
         root.userDescription = ""
         if (root.backend && root.userId)
@@ -93,6 +95,7 @@ Item {
                 return
             root.conversationRequestActive = false
             if (error && error.length > 0) {
+                root.startCallAfterDirectChat = false
                 root.conversationError = error
                 return
             }
