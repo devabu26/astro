@@ -122,6 +122,7 @@ public:
     Q_INVOKABLE void removeMatrixAccountEmail(const QString &email);
     Q_INVOKABLE void requestMatrixUserProfile(const QString &userId);
     Q_INVOKABLE QString systemTimeZoneId() const;
+    Q_INVOKABLE QString formatTimeInTimeZone(const QString &timeZone) const;
     Q_INVOKABLE void setMatrixAccountTimeZone(const QString &timeZone);
     Q_INVOKABLE void setMatrixAccountPronouns(const QString &pronouns);
     Q_INVOKABLE void setMatrixAccountDescription(const QString &description);
