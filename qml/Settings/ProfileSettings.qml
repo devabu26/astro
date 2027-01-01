@@ -24,6 +24,7 @@ Item {
     property string matrixAvatarUri: ""
     property string matrixDisplayName: ""
     property string matrixUserId: ""
+    property string pendingAvatarUrl: ""
     property string profileError: ""
     property string profileStatus: ""
 
@@ -59,6 +60,23 @@ Item {
         root.activeProfileTransfer = imageSourcePeer.request()
         if (!root.activeProfileTransfer)
             root.profileError = "Could not open the image picker."
+    }
+
+    function cancelAvatarPreview() {
+        root.pendingAvatarUrl = ""
+        root.profileStatus = ""
+        root.finishProfileAvatarTransfer()
+    }
+
+    function confirmAvatarUpload() {
+        if (!root.pendingAvatarUrl || !root.backend ||
+                root.profileActionBusy)
+            return
+
+        root.profileError = ""
+        root.profileStatus = qsTranslate("ProfileSettings", "Uploading profile picture…")
+        root.profileActionBusy = true
+        root.backend.uploadMatrixAccountAvatar(root.pendingAvatarUrl)
     }
 
     function saveAllProfileFields() {
@@ -232,6 +250,7 @@ Item {
             root.matrixDescription = ""
             root.matrixAvatarUri = ""
             root.matrixAvatarData = ""
+            root.pendingAvatarUrl = ""
             root.profileError = ""
             root.profileStatus = ""
         }
@@ -609,6 +628,81 @@ Item {
         }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        z: 10000
+        visible: root.pendingAvatarUrl !== ""
+        color: "#B8000000"
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: root.cancelAvatarPreview()
+        }
+
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - units.gu(4), units.gu(42))
+            height: Math.min(parent.height - units.gu(8), units.gu(58))
+            radius: units.gu(2)
+            color: root.themeManager ? root.themeManager.values["background.surface"] : "#1b2935"
+            border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+            border.width: units.dp(1)
+
+            Column {
+                anchors.fill: parent
+                anchors.margins: units.gu(2)
+                spacing: units.gu(2)
+
+                Label {
+                    width: parent.width
+                    text: qsTranslate("ProfileSettings", "Preview profile picture")
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                    fontSize: "large"
+                    wrapMode: Text.WordWrap
+                }
+
+                Image {
+                    width: parent.width
+                    height: parent.height - units.gu(15)
+                    source: root.pendingAvatarUrl
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    asynchronous: true
+                }
+
+                Label {
+                    width: parent.width
+                    text: qsTranslate("ProfileSettings", "This photo will be uploaded to your Matrix homeserver only after you confirm.")
+                    color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+                    wrapMode: Text.WordWrap
+                }
+
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+
+                    Button {
+                        width: (parent.width - units.gu(1)) / 2
+                        text: qsTranslate("ProfileSettings", "Cancel")
+                        color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+                        enabled: !root.profileActionBusy
+                        onClicked: root.cancelAvatarPreview()
+                    }
+
+                    Button {
+                        width: (parent.width - units.gu(1)) / 2
+                        text: root.profileActionBusy
+                            ? qsTranslate("ProfileSettings", "Uploading…")
+                            : qsTranslate("ProfileSettings", "Use photo")
+                        color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
+                        enabled: !root.profileActionBusy
+                        onClicked: root.confirmAvatarUpload()
+                    }
+                }
+            }
+        }
+    }
+
     ContentPeer {
         id: imageSourcePeer
         contentType: ContentType.Pictures
@@ -638,12 +732,12 @@ Item {
                     return
                 }
 
+                root.pendingAvatarUrl = String(items[0].url)
                 root.profileError = ""
-                root.profileStatus = "Uploading profile picture…"
-                root.profileActionBusy = true
-                root.backend.uploadMatrixAccountAvatar(String(items[0].url))
+                root.profileStatus = ""
             } else if (transfer.state === ContentTransfer.Aborted) {
                 root.profileError = "Image selection was cancelled."
+                root.pendingAvatarUrl = ""
                 root.finishProfileAvatarTransfer()
             }
         }
