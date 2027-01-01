@@ -32,7 +32,7 @@ MainView {
     property bool showingCallPage: false
     property bool showingRoomInformation: false
     property bool showingProfileInformation: false
-    property bool profileReturnToRoomInformation: false
+    property string profileReturnPage: "chat"
     property bool ownProfileRequestPending: false
     property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
@@ -914,7 +914,7 @@ MainView {
                 root.profileUserName = profile.display_name || userId
                 root.profileAvatarUrl = ""
                 root.profileAvatarMxcUri = profile.avatar_url || ""
-                root.profileReturnToRoomInformation = false
+                root.profileReturnPage = "settings"
                 root.showingSettings = false
                 root.showingRoomInformation = false
                 root.showingProfileInformation = true
@@ -1415,7 +1415,7 @@ MainView {
                 root.profileUserName = displayName
                 root.profileAvatarUrl = avatarUrl
                 root.profileAvatarMxcUri = avatarMxcUri || ""
-                root.profileReturnToRoomInformation = false
+                root.profileReturnPage = "chat"
                 root.showingRoomInformation = false
                 root.showingProfileInformation = true
             }
@@ -1453,7 +1453,7 @@ MainView {
                 root.profileUserName = displayName
                 root.profileAvatarUrl = avatarUrl
                 root.profileAvatarMxcUri = avatarMxcUri || ""
-                root.profileReturnToRoomInformation = true
+                root.profileReturnPage = "room-information"
                 root.showingProfileInformation = true
             }
         }
@@ -1487,7 +1487,8 @@ MainView {
             }
             onBackRequested: {
                 root.showingProfileInformation = false
-                root.showingRoomInformation = root.profileReturnToRoomInformation
+                root.showingSettings = root.profileReturnPage === "settings"
+                root.showingRoomInformation = root.profileReturnPage === "room-information"
             }
         }
 
