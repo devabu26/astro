@@ -12,11 +12,13 @@ Flickable {
 
 
     // Boolean state
-    property bool backgroundActivityExpanded: true
+    property bool backgroundActivityExpanded: false
     property bool matrixSecurityExpanded: false
     property bool dangerZoneExpanded: false
     property bool deviceRenameInProgress: false
     property bool deviceRevocationInProgress: false
+    property bool allDevicesLogoutInProgress: false
+    property bool allDevicesLogoutDialogVisible: false
     property bool keyExportDialogVisible: false
     property bool keyExportPickerVisible: false
     property bool keyExportUsingDesktopDialog: false
@@ -33,6 +35,7 @@ Flickable {
     property string devicePendingRevocationId: ""
     property string devicePendingRevocationName: ""
     property string deviceRevocationError: ""
+    property string allDevicesLogoutError: ""
     property string keyExportPath: ""
     property string keyImportUrl: ""
     property string keyTransferError: ""
@@ -95,6 +98,14 @@ Flickable {
         backend.checkMatrixDeviceManagementUrl(
             devicePendingRevocationId
         )
+    }
+
+    function confirmLogoutAllDevices() {
+        if (!backend || allDevicesLogoutInProgress) return
+        allDevicesLogoutError = ""
+        allDevicesLogoutInProgress = true
+        allDevicesLogoutDialogVisible = false
+        backend.logoutAllMatrixDevices()
     }
 
     function submitDeviceRevocation() {
@@ -289,6 +300,18 @@ Flickable {
             root.deviceRenameError = ""
             root.deviceActionMessage = "Device name updated."
             root.refreshDevices()
+        }
+
+        onMatrixAllDevicesLogoutFinished: {
+            root.allDevicesLogoutInProgress = false
+            root.allDevicesLogoutDialogVisible = false
+            if (error !== "") {
+                root.allDevicesLogoutError = error
+                return
+            }
+            root.allDevicesLogoutError = ""
+            root.deviceActionMessage = "All devices for this Matrix account have been signed out. Sign in again to use this account."
+            if (root.backend) root.backend.refreshMatrixAccounts()
         }
 
         onMatrixDeviceRevocationFinished: {
@@ -677,6 +700,31 @@ Flickable {
                                     }
                                 }
                             
+                                }
+                            }
+
+                            Rectangle {
+                                width: parent.width
+                                height: allDevicesLogoutCard.implicitHeight + units.gu(4)
+                                radius: units.gu(1.5)
+                                color: root.panelColor
+                                Column {
+                                    id: allDevicesLogoutCard
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.top: parent.top
+                                    anchors.margins: units.gu(2)
+                                    spacing: units.gu(1)
+                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "SIGN OUT ALL DEVICES"); color: root.primaryText; font.pixelSize: units.gu(1.8); font.bold: true }
+                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out this Matrix account on every device and client, including Astro, Element and Cinny. Other Matrix accounts in Astro are unaffected. You will need to sign in again here."); color: root.secondaryText; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
+                                    Button {
+                                        width: parent.width
+                                        text: root.allDevicesLogoutInProgress ? qsTranslate("SecuritySettingsPage", "Signing out all devices…") : qsTranslate("SecuritySettingsPage", "Sign out all devices")
+                                        color: root.dangerButtonColor
+                                        enabled: !root.allDevicesLogoutInProgress
+                                        onClicked: { root.allDevicesLogoutError = ""; root.allDevicesLogoutDialogVisible = true }
+                                    }
+                                    Text { width: parent.width; visible: root.allDevicesLogoutError !== ""; text: root.allDevicesLogoutError; color: root.themeManager ? root.themeManager.values["settings.status_error"] : "#FF8585"; font.pixelSize: units.gu(1.35); wrapMode: Text.WordWrap }
                                 }
                             }
 
@@ -1316,6 +1364,36 @@ Flickable {
             }
         }
     }
+    Rectangle {
+        anchors.fill: parent
+        color: root.themeManager ? root.themeManager.values["overlay.scrim"] : "#99000000"
+        opacity: 0.78
+        visible: root.allDevicesLogoutDialogVisible
+        z: 115
+        MouseArea { anchors.fill: parent }
+    }
+
+    Rectangle {
+        width: Math.min(parent.width - units.gu(6), units.gu(58))
+        height: units.gu(30)
+        anchors.centerIn: parent
+        radius: units.gu(2)
+        color: root.panelColor
+        border.color: root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78"
+        border.width: 1
+        visible: root.allDevicesLogoutDialogVisible
+        z: 116
+        Column {
+            anchors.fill: parent
+            anchors.margins: units.gu(3)
+            spacing: units.gu(2)
+            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out this Matrix account everywhere?"); color: root.primaryText; font.pixelSize: units.gu(2.3); font.bold: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Astro will invalidate every access token for the currently active Matrix account. All devices and clients using this account will be signed out, and this Astro session will also stop working. Other Matrix accounts are not affected. This cannot be undone without signing in again."); color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"; font.pixelSize: units.gu(1.55); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+            Button { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Cancel"); color: root.cancelButtonColor; enabled: !root.allDevicesLogoutInProgress; onClicked: root.allDevicesLogoutDialogVisible = false }
+            Button { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out everywhere"); color: root.dangerButtonColor; enabled: !root.allDevicesLogoutInProgress; onClicked: root.confirmLogoutAllDevices() }
+        }
+    }
+
     // Matrix device rename dialog
     Rectangle {
         id: deviceRenameOverlay
