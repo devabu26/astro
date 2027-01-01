@@ -356,8 +356,12 @@ Item {
         }
 
         onMatrixLoginSucceeded: {
+            root.contactEmail = ""
+            root.contactEmailDraft = ""
             root.pendingContactEmail = ""
             root.contactEmailPassword = ""
+            root.contactEmailError = ""
+            root.contactEmailStatus = ""
             root.refreshAccountProfile()
             root.refreshContactEmail()
         }
