@@ -209,6 +209,11 @@ void StorageWorker::requestAddMatrixAccountEmail(const QString &email)
     const QJsonObject object = document.object();
     const QString secret = object.value(QStringLiteral("client_secret")).toString();
     const QString sid = object.value(QStringLiteral("sid")).toString();
+    if (!object.value(QStringLiteral("submit_url")).toString().isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned,
+            tr("This homeserver requires a separate verification-code submission step that Astro does not support yet."));
+        return;
+    }
     if (secret.isEmpty() || sid.isEmpty()) {
         emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned,
             tr("The homeserver did not return a usable email verification session"));
