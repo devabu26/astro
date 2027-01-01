@@ -42,22 +42,35 @@ impl MatrixClientManager {
                     current_device_id.as_deref() == Some(device_id.as_str())
                 );
 
-                let is_verified = client
+                // Device-list retrieval must not depend on every device having
+                // a locally available encryption identity. A single lookup error
+                // should never hide the other registered sessions (including this
+                // Astro session) from the settings page.
+                let (is_verified, verification_error) = match client
                     .encryption()
                     .get_device(user_id, &session.device_id)
                     .await
-                    .map_err(|error| {
-                        format!(
-                            "Could not retrieve encryption status for device {device_id}: {error}"
-                        )
-                    })?
-                    .map(|device| device.is_verified());
+                {
+                    Ok(Some(device)) => (Some(device.is_verified()), None),
+                    Ok(None) => (None, None),
+                    Err(error) => {
+                        eprintln!(
+                            "ASTRO_MATRIX_DEVICE: encryption status lookup failed user_id={} device_id={} is_current={} error={}",
+                            user_id,
+                            device_id,
+                            current_device_id.as_deref() == Some(device_id.as_str()),
+                            error
+                        );
+                        (None, Some(error.to_string()))
+                    }
+                };
 
                 devices.push(serde_json::json!({
                     "device_id": device_id,
                     "display_name": session.display_name,
                     "is_current": current_device_id.as_deref() == Some(device_id.as_str()),
                     "is_verified": is_verified,
+                    "verification_error": verification_error,
                     "last_seen_ts": session.last_seen_ts
                 }));
             }
