@@ -8,6 +8,7 @@ Item {
     id: root
 
     signal backRequested()
+    signal ownProfileRequested()
 
     // Boolean state
     property bool wideLayout: width >= units.gu(90)
@@ -580,6 +581,11 @@ Item {
                                 item.searchManager = settingsSearchManager
                                 item.themeManager = root.themeManager
                             }
+                        }
+
+                        Connections {
+                            target: profileSettingsLoader.item
+                            onOwnProfileRequested: root.ownProfileRequested()
                         }
 
                         // APPEARANCE
