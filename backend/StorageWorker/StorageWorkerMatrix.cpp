@@ -2205,6 +2205,12 @@ void StorageWorker::completeMatrixAccountRemoval(const QString &accountId)
     }
 
     const bool removingActive = accountId == m_activeAccountId;
+    if (removingActive) {
+        m_pendingContactEmailSecret.fill('\0');
+        m_pendingContactEmailSecret.clear();
+        m_pendingContactEmailSid.clear();
+        m_pendingContactEmailAddress.clear();
+    }
     const QByteArray id = accountId.toUtf8();
 
     if (removingActive) {
