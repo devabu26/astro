@@ -132,9 +132,14 @@ QString translatedRustError(const QString &code, const QString &detail)
     }
 
     if (code == QStringLiteral("devices.operation_failed")) {
-        return QCoreApplication::translate(
-            "RustErrors", "Could not complete the device management operation"
-        );
+        // Device-management failures need their server/UIAA detail: the generic
+        // message concealed whether the homeserver rejected authentication,
+        // lacks a supported UIAA stage, or failed the request for another reason.
+        return detail.isEmpty()
+            ? QCoreApplication::translate(
+                "RustErrors", "Could not complete the device management operation"
+            )
+            : detail;
     }
 
     if (code == QStringLiteral("verification.operation_failed")) {
