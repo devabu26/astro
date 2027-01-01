@@ -23,6 +23,7 @@
 #include <QCameraInfo>
 #include <QTimer>
 #include <QTimeZone>
+#include <QDateTime>
 #include <QUrl>
 #include <QMetaObject>
 #include <functional>
@@ -221,6 +222,21 @@ void Backend::requestMatrixUserProfile(const QString &userId)
 QString Backend::systemTimeZoneId() const
 {
     return QString::fromUtf8(QTimeZone::systemTimeZoneId());
+}
+
+QString Backend::formatTimeInTimeZone(const QString &timeZone) const
+{
+    const QByteArray zoneId = timeZone.trimmed().toUtf8();
+    if (zoneId.isEmpty())
+        return QString();
+
+    const QTimeZone zone(zoneId);
+    if (!zone.isValid())
+        return QString();
+
+    return QDateTime::currentDateTimeUtc()
+        .toTimeZone(zone)
+        .toString(QStringLiteral("h:mm AP"));
 }
 
 void Backend::setMatrixAccountTimeZone(const QString &timeZone)
