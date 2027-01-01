@@ -1477,8 +1477,25 @@ Flickable {
             TextField {
                 id: deviceRenameInput
                 width: parent.width
-                placeholderText: qsTranslate("SecuritySettingsPage", "Device display name")
+                height: units.gu(6)
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                font.pixelSize: units.gu(1.8)
+                color: root.primaryText
+                placeholderText: qsTranslate("SecuritySettingsPage", "Enter a name for this device")
+                placeholderTextColor: root.secondaryText
+                selectedTextColor: root.primaryText
+                selectionColor: root.accentColor
+                leftPadding: units.gu(1.5)
+                rightPadding: units.gu(1.5)
                 enabled: !root.deviceRenameInProgress
+                background: Rectangle {
+                    radius: units.gu(1)
+                    color: root.raisedColor
+                    border.width: deviceRenameInput.activeFocus ? units.dp(2) : units.dp(1)
+                    border.color: deviceRenameInput.activeFocus
+                        ? root.accentColor
+                        : (root.themeManager ? root.themeManager.values["settings.dialog_border"] : "#596A78")
+                }
                 onAccepted: root.submitDeviceRename()
             }
 
