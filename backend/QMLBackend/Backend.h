@@ -113,6 +113,7 @@ public:
     Q_INVOKABLE void refreshMatrixAccounts();
     Q_INVOKABLE void addMatrixAccount(const QString &homeserver, const QString &username, const QString &password);
     Q_INVOKABLE void switchMatrixAccount(const QString &accountId);
+    Q_INVOKABLE void reauthenticateMatrixAccount(const QString &accountId, const QString &password);
     Q_INVOKABLE void removeMatrixAccount(const QString &accountId);
     Q_INVOKABLE void refreshMatrixAccountProfile();
     Q_INVOKABLE void requestMatrixUserProfile(const QString &userId);
@@ -353,6 +354,7 @@ signals:
     void matrixLogoutSucceeded();
     void matrixAccountsRetrieved(const QString &json, const QString &error);
     void matrixActiveAccountChanged(const QString &accountId, const QString &error);
+    void matrixAccountReauthenticationFinished(const QString &accountId, const QString &error);
     void requestMatrixDeviceManagementUrl(const QString &deviceId);
     void matrixDeviceManagementUrlReady(
         const QString &deviceId,
@@ -612,6 +614,7 @@ signals:
     void requestListMatrixAccounts();
     void requestAddMatrixAccount(const QString &accountId, const QString &homeserver, const QString &username, const QString &password, bool onlySendToVerifiedUsers);
     void requestSwitchMatrixAccount(const QString &accountId);
+    void requestReauthenticateMatrixAccount(const QString &accountId, const QString &password);
     void requestRemoveMatrixAccount(const QString &accountId);
     void requestSetPushToken(const QString &token);
     void requestSetPushPrivacyLevel(const QString &privacyLevel);
