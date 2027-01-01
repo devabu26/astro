@@ -7,6 +7,8 @@ import "../Components/Rooms"
 Item {
     id: root
 
+    signal ownProfileRequested()
+
     property var searchManager
 
     // Boolean state
@@ -432,6 +434,21 @@ Item {
                     right: parent.right
                     topMargin: units.gu(1)
                     rightMargin: units.gu(1)
+                }
+                width: units.gu(5)
+                height: units.gu(4)
+                text: "👤"
+                color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+                enabled: root.matrixUserId !== ""
+                onClicked: root.ownProfileRequested()
+            }
+
+            Button {
+                anchors {
+                    top: parent.top
+                    right: parent.right
+                    topMargin: units.gu(1)
+                    rightMargin: units.gu(7)
                 }
                 width: units.gu(5)
                 height: units.gu(4)
