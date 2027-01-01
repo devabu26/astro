@@ -318,6 +318,29 @@ char *astro_matrix_get_account_profile_json(
     char **error_out
 );
 
+/* Matrix account contact information. */
+char *astro_matrix_get_account_emails_json(
+    AstroMatrixClient *handle,
+    char **error_out
+);
+char *astro_matrix_request_account_email_token(
+    AstroMatrixClient *handle,
+    const char *email,
+    char **error_out
+);
+int32_t astro_matrix_complete_account_email(
+    AstroMatrixClient *handle,
+    const char *client_secret,
+    const char *sid,
+    const char *password,
+    char **error_out
+);
+int32_t astro_matrix_remove_account_email(
+    AstroMatrixClient *handle,
+    const char *email,
+    char **error_out
+);
+
 /* Matrix extended profile fields. */
 char *astro_matrix_get_user_profile_json(
     AstroMatrixClient *handle,
