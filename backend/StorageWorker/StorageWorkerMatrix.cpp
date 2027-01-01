@@ -1893,7 +1893,7 @@ void StorageWorker::reauthenticateMatrixAccount(
     const QByteArray id = accountId.toUtf8();
     QByteArray secret = password.toUtf8();
     if (id.isEmpty() || secret.isEmpty()) {
-        secret.fill('\\0');
+        secret.fill('\0');
         emit matrixAccountReauthenticated(accountId, tr("Enter your Matrix password"));
         return;
     }
@@ -1909,7 +1909,7 @@ void StorageWorker::reauthenticateMatrixAccount(
         m_onlySendToVerifiedUsers ? 1 : 0,
         &error
     );
-    secret.fill('\\0');
+    secret.fill('\0');
 
     if (result != 0) {
         const QString message = error
