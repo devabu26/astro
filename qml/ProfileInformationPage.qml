@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtGraphicalEffects 1.0
 import Lomiri.Components 1.3
 import "Components"
 import "Components/Rooms"
@@ -189,6 +190,15 @@ Item {
                         asynchronous: true
                         cache: true
                         visible: status === Image.Ready
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: OpacityMask {
+                            maskSource: Rectangle {
+                                width: profileAvatar.width
+                                height: profileAvatar.height
+                                radius: width / 2
+                            }
+                        }
                     }
                     MouseArea {
                         anchors.fill: parent
