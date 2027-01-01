@@ -35,6 +35,13 @@ Item {
     property var backend
     property var themeManager
 
+    function dismissProfileKeyboard() {
+        displayNameField.focus = false
+        pronounsField.focus = false
+        descriptionField.focus = false
+        Qt.inputMethod.hide()
+    }
+
     function refreshAccountProfile() {
         if (!root.backend)
             return
@@ -276,6 +283,13 @@ Item {
         contentHeight: accountContent.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
+
+        // Receive taps on unused profile-page space without covering controls.
+        MouseArea {
+            anchors.fill: parent
+            z: -1
+            onClicked: root.dismissProfileKeyboard()
+        }
 
         Column {
             id: accountContent
