@@ -123,6 +123,30 @@ void Backend::switchMatrixAccount(const QString &accountId)
     emit requestSwitchMatrixAccount(accountId);
 }
 
+void Backend::reauthenticateMatrixAccount(
+    const QString &accountId,
+    const QString &password)
+{
+    if (!m_storageReady) {
+        emit matrixAccountReauthenticationFinished(accountId, tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (m_storageOperationInProgress) {
+        emit matrixAccountReauthenticationFinished(accountId, tr("Another operation is already in progress"));
+        return;
+    }
+    if (accountId.trimmed().isEmpty() || password.isEmpty()) {
+        emit matrixAccountReauthenticationFinished(accountId, tr("Enter your Matrix password"));
+        return;
+    }
+    if (accountId != m_activeAccountId) {
+        emit matrixAccountReauthenticationFinished(accountId, tr("Switch to this account before re-authenticating it"));
+        return;
+    }
+    m_storageOperationInProgress = true;
+    emit requestReauthenticateMatrixAccount(accountId, password);
+}
+
 void Backend::removeMatrixAccount(const QString &accountId)
 {
     if (!m_storageReady || m_storageOperationInProgress) return;
