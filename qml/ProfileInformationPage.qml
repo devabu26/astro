@@ -12,6 +12,8 @@ Item {
     property string avatarMediaSourceJson: ""
     property string userPronouns: ""
     property string userDescription: ""
+    property string userTimeZone: ""
+    property string userLocalTime: ""
     property bool avatarViewerOpen: false
     property var backend
     property var roomCandidates: []
@@ -44,6 +46,21 @@ Item {
     property bool startCallAfterDirectChat: false
     signal callRoomRequested(string roomId, string roomName, bool startWithVideo)
     signal editProfileRequested()
+
+    function refreshUserLocalTime() {
+        if (!root.backend || !root.userTimeZone) {
+            root.userLocalTime = ""
+            return
+        }
+        root.userLocalTime = root.backend.formatTimeInTimeZone(root.userTimeZone)
+    }
+
+    Timer {
+        interval: 30000
+        repeat: true
+        running: root.userTimeZone.length > 0
+        onTriggered: root.refreshUserLocalTime()
+    }
 
     function copyMatrixId() {
         if (root.backend && root.backend.copyTextToClipboard(root.userId)) {
@@ -87,6 +104,8 @@ Item {
         root.conversationRequestActive = false
         root.userPronouns = ""
         root.userDescription = ""
+        root.userTimeZone = ""
+        root.userLocalTime = ""
         if (root.backend && root.userId)
             root.backend.requestMatrixUserProfile(root.userId)
     }
@@ -101,9 +120,13 @@ Item {
                 var profile = JSON.parse(json || "{}")
                 root.userPronouns = (profile.pronouns || "").trim()
                 root.userDescription = (profile.description || "").trim()
+                root.userTimeZone = (profile.time_zone || "").trim()
+                root.refreshUserLocalTime()
             } catch (e) {
                 root.userPronouns = ""
                 root.userDescription = ""
+                root.userTimeZone = ""
+                root.userLocalTime = ""
             }
         }
 
@@ -260,6 +283,32 @@ Item {
                     font.family: root.fontFamily
                     font.pixelSize: units.gu(1.65 * root.textScale)
                     wrapMode: Text.Wrap
+                }
+
+                Column {
+                    width: parent.width
+                    spacing: units.gu(0.35)
+                    visible: root.userTimeZone.length > 0 && root.userLocalTime.length > 0
+
+                    Text {
+                        width: parent.width
+                        text: qsTranslate("ProfileInformationPage", "LOCAL TIME")
+                        horizontalAlignment: Text.AlignHCenter
+                        color: root.secondaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.3 * root.textScale)
+                        font.bold: true
+                    }
+
+                    Text {
+                        width: parent.width
+                        text: root.userLocalTime + " · " + root.userTimeZone
+                        horizontalAlignment: Text.AlignHCenter
+                        color: root.secondaryText
+                        font.family: root.fontFamily
+                        font.pixelSize: units.gu(1.55 * root.textScale)
+                        wrapMode: Text.Wrap
+                    }
                 }
                 Column {
                     width: parent.width
