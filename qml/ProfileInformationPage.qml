@@ -385,7 +385,7 @@ Item {
                             opacity: root.conversationRequestActive ? 0.55 : 1.0
                             Text {
                                 anchors.centerIn: parent
-                                text: "☎"
+                                text: "📞"
                                 color: root.primaryText
                                 font.pixelSize: units.gu(2.3)
                             }
