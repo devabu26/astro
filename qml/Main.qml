@@ -156,6 +156,15 @@ MainView {
         christmasThemePrompt.visible = true
     }
 
+    function openSettingsPage() {
+        // The sidebar Settings entry is a fresh entry point, not a resume
+        // action. Never reopen a previously selected category or editor.
+        settingsPage.selectCategory("General")
+        showingProfileInformation = false
+        showingRoomInformation = false
+        showingSettings = true
+    }
+
     function openCallPage(roomId, roomName, startImmediately, startWithVideo) {
         if (!roomId)
             return
