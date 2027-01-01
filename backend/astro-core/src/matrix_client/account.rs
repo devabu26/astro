@@ -5,7 +5,7 @@ use matrix_sdk::ruma::api::client::room::{
     Visibility,
 };
 
-async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<String>, Option<String>), String> {
+async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<String>, Option<String>, Option<String>), String> {
     let mut url = client.homeserver();
     {
         let mut segments = url.path_segments_mut()
@@ -17,7 +17,7 @@ async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<
     let response = client.http_client().raw().get(url).send().await
         .map_err(|error| format!("Could not retrieve Matrix user profile: {error}"))?;
     if response.status().as_u16() == 403 || response.status().as_u16() == 404 {
-        return Ok((None, None));
+        return Ok((None, None, None));
     }
     if !response.status().is_success() {
         return Err(format!("Matrix profile request failed with HTTP {}", response.status()));
@@ -34,7 +34,8 @@ async fn fetch_profile_fields(client: &Client, user_id: &str) -> Result<(Option<
         .map(str::to_owned);
     Ok((
         field("madabu.astro.pronouns").or_else(|| field("m.pronouns")),
-        field("madabu.astro.description")
+        field("madabu.astro.description"),
+        field("m.tz")
     ))
 }
 
@@ -329,14 +330,15 @@ impl MatrixClientManager {
                 .get_avatar_url()
                 .await
                 .map_err(|error| format!("Could not retrieve Matrix avatar: {error}"))?;
-            let (pronouns, description) = fetch_profile_fields(client, &user_id).await?;
+            let (pronouns, description, time_zone) = fetch_profile_fields(client, &user_id).await?;
 
             Ok(serde_json::json!({
                 "user_id": user_id,
                 "display_name": display_name,
                 "avatar_url": avatar_url.map(|url| url.to_string()),
                 "pronouns": pronouns.unwrap_or_default(),
-                "description": description.unwrap_or_default()
+                "description": description.unwrap_or_default(),
+                "time_zone": time_zone.unwrap_or_default()
             })
             .to_string())
         })
@@ -467,12 +469,54 @@ impl MatrixClientManager {
         let user_id_string = user_id.to_string();
 
         self.runtime.block_on(async {
-            let (pronouns, description) = fetch_profile_fields(client, &user_id_string).await?;
+            let (pronouns, description, time_zone) = fetch_profile_fields(client, &user_id_string).await?;
             Ok(serde_json::json!({
                 "user_id": user_id_string,
                 "pronouns": pronouns.unwrap_or_default(),
-                "description": description.unwrap_or_default()
+                "description": description.unwrap_or_default(),
+                "time_zone": time_zone.unwrap_or_default()
             }).to_string())
+        })
+    }
+
+    /// Set or clear the current Matrix account's standard time-zone profile field.
+    pub fn set_account_time_zone(&self, time_zone: &str) -> Result<(), String> {
+        let time_zone = time_zone.trim();
+        if time_zone.len() > 255 {
+            return Err("Time zone identifier is too long".into());
+        }
+        let client = self.client.as_ref()
+            .ok_or_else(|| "No active Matrix session".to_string())?;
+        let user_id = client.user_id()
+            .ok_or_else(|| "Matrix user ID is unavailable".to_string())?
+            .to_string();
+        let token = client.access_token()
+            .ok_or_else(|| "Matrix access token is unavailable".to_string())?;
+        self.runtime.block_on(async {
+            let mut url = client.homeserver();
+            {
+                let mut segments = url.path_segments_mut()
+                    .map_err(|_| "Matrix homeserver URL cannot be used for profile updates".to_string())?;
+                segments.pop_if_empty();
+                segments.extend(["_matrix", "client", "v3", "profile", user_id.as_str(), "m.tz"]);
+            }
+            let request = if time_zone.is_empty() {
+                client.http_client().raw().delete(url).bearer_auth(token)
+            } else {
+                let body = serde_json::to_vec(&serde_json::json!({ "m.tz": time_zone }))
+                    .map_err(|error| format!("Could not encode Matrix time zone: {error}"))?;
+                client.http_client().raw().put(url).bearer_auth(token)
+                    .header("content-type", "application/json").body(body)
+            };
+            let response = request.send().await
+                .map_err(|error| format!("Could not update Matrix time zone: {error}"))?;
+            if response.status().is_success() || (time_zone.is_empty() && response.status().as_u16() == 404) {
+                Ok(())
+            } else {
+                let status = response.status();
+                let body = response.text().await.unwrap_or_default();
+                Err(format!("Matrix homeserver rejected the time-zone update (HTTP {status}): {body}"))
+            }
         })
     }
 
