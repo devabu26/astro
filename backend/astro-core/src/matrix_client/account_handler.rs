@@ -109,6 +109,39 @@ impl AccountHandler {
         Ok(())
     }
 
+    /// Re-authenticate a loaded account without disturbing any other account.
+    pub fn reauthenticate_account(
+        &mut self,
+        accounts_root: &Path,
+        account_id: &str,
+        passphrase: &str,
+        password: &str,
+        only_send_to_verified_users: bool,
+    ) -> Result<(), String> {
+        Self::validate_account_id(account_id)?;
+        self.ensure_index_root(accounts_root)?;
+        let account_path = accounts_root.join(account_id);
+        let current = self.accounts.get(account_id)
+            .ok_or_else(|| format!("Account not loaded: {account_id}"))?;
+        let replacement = current.reauthenticate(
+            &account_path,
+            passphrase,
+            password,
+            only_send_to_verified_users,
+        )?;
+        let previous = self.accounts.insert(account_id.to_owned(), replacement);
+        drop(previous);
+        Ok(())
+    }
+
+    /// Authentication state for every loaded account: 0=healthy, 1=soft logout,
+    /// 2=hard logout. Unloaded accounts are intentionally omitted.
+    pub fn authentication_states(&self) -> HashMap<String, u8> {
+        self.accounts.iter()
+            .map(|(id, manager)| (id.clone(), manager.session_auth_state()))
+            .collect()
+    }
+
     /// Restore and register a saved account from its isolated storage directory.
     pub fn restore_account(
         &mut self,
