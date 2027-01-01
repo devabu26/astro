@@ -18,6 +18,7 @@ Item {
     property bool conversationRequestActive: false
     property bool isOwnProfile: false
     property string conversationError: ""
+    property bool matrixIdCopied: false
     property var themeManager
     signal backRequested()
     signal conversationRoomRequested(string roomId)
@@ -43,6 +44,22 @@ Item {
     property bool startCallAfterDirectChat: false
     signal callRoomRequested(string roomId, string roomName)
     signal editProfileRequested()
+
+    function copyMatrixId() {
+        if (root.backend && root.backend.copyTextToClipboard(root.userId)) {
+            root.matrixIdCopied = true
+            matrixIdCopiedTimer.restart()
+        } else {
+            root.matrixIdCopied = false
+        }
+    }
+
+    Timer {
+        id: matrixIdCopiedTimer
+        interval: 1800
+        repeat: false
+        onTriggered: root.matrixIdCopied = false
+    }
 
     function startConversation(startCall) {
         if (root.conversationRequestActive)
@@ -375,7 +392,7 @@ Item {
 
                     Rectangle {
                         width: parent.width
-                        height: matrixIdText.implicitHeight + units.gu(2.5)
+                        height: Math.max(matrixIdText.implicitHeight + units.gu(2.5), units.gu(6))
                         radius: units.gu(1.1)
                         color: root.surface
                         border.color: root.cardBorder
@@ -383,8 +400,14 @@ Item {
 
                         TextEdit {
                             id: matrixIdText
-                            anchors.fill: parent
-                            anchors.margins: units.gu(1.25)
+                            anchors.left: parent.left
+                            anchors.right: copyMatrixIdButton.left
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.leftMargin: units.gu(1.25)
+                            anchors.rightMargin: units.gu(0.5)
+                            anchors.topMargin: units.gu(1.25)
+                            anchors.bottomMargin: units.gu(1.25)
                             text: root.userId
                             color: root.primaryText
                             font.family: "monospace"
@@ -396,11 +419,37 @@ Item {
                             persistentSelection: true
                             activeFocusOnPress: true
                         }
+
+                        Rectangle {
+                            id: copyMatrixIdButton
+                            width: units.gu(4.5)
+                            height: units.gu(4.5)
+                            anchors.right: parent.right
+                            anchors.rightMargin: units.gu(0.5)
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: units.gu(0.9)
+                            color: copyMatrixIdMouse.pressed ? root.cardBorder : "transparent"
+
+                            Text {
+                                anchors.centerIn: parent
+                                text: "⧉"
+                                color: root.primaryText
+                                font.pixelSize: units.gu(2.2)
+                            }
+
+                            MouseArea {
+                                id: copyMatrixIdMouse
+                                anchors.fill: parent
+                                onClicked: root.copyMatrixId()
+                            }
+                        }
                     }
 
                     Text {
                         width: parent.width
-                        text: qsTranslate("ProfileInformationPage", "Your unique Matrix account identifier. Long-press or select the text to copy it.")
+                        text: root.matrixIdCopied
+                            ? qsTranslate("ProfileInformationPage", "Copied")
+                            : qsTranslate("ProfileInformationPage", "Your unique Matrix account identifier. Long-press or select the text to copy it.")
                         color: root.secondaryText
                         font.family: root.fontFamily
                         font.pixelSize: units.gu(1.35 * root.textScale)
