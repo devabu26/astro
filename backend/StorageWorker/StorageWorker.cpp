@@ -301,25 +301,51 @@ void StorageWorker::openStorage(const QString &passphrase, bool onlySendToVerifi
         return;
     }
 
-    // The registry's persisted active account is the account selected for
-    // the next launch. Fall back to "primary" for pre-multi-account installs
-    // and older indexes that do not yet record a selection.
+    // Choose the startup account using the preference stored by the
+    // Account settings page. "last" follows the registry's active account;
+    // "primary" follows the user's designated PRIMARY account.
     m_accountsRoot = QDir(dataPath).filePath(QStringLiteral("accounts"));
+    QSettings accountPreferences;
+    accountPreferences.beginGroup(QStringLiteral("AstroMatrixAccounts"));
+    const QString startupMode = accountPreferences.value(
+        QStringLiteral("startupAccountMode"), QStringLiteral("last")
+    ).toString();
+    const QString preferredPrimaryId = accountPreferences.value(
+        QStringLiteral("primaryAccountId")
+    ).toString();
+    accountPreferences.endGroup();
+
     QString startupAccountId = QStringLiteral("primary");
     const QString accountIndexPath = QDir(m_accountsRoot).filePath(QStringLiteral("account-index.json"));
     QFile accountIndexFile(accountIndexPath);
     if (accountIndexFile.open(QIODevice::ReadOnly)) {
         const QJsonObject index = QJsonDocument::fromJson(accountIndexFile.readAll()).object();
-        const QString candidate = index.value(QStringLiteral("active_account_id")).toString();
+        const QString lastActiveId = index.value(QStringLiteral("active_account_id")).toString();
         const QJsonArray ids = index.value(QStringLiteral("account_ids")).toArray();
-        bool validCandidate = !candidate.isEmpty()
-            && candidate.size() <= 128
-            && std::all_of(candidate.cbegin(), candidate.cend(), [](QChar ch) {
-                return ch.isLetterOrNumber() && ch.unicode() < 128
-                    || ch == QLatin1Char('-') || ch == QLatin1Char('_');
-            });
-        if (validCandidate && ids.contains(candidate))
-            startupAccountId = candidate;
+        auto isValidRegisteredId = [&ids](const QString &candidate) {
+            const bool valid = !candidate.isEmpty()
+                && candidate.size() <= 128
+                && std::all_of(candidate.cbegin(), candidate.cend(), [](QChar ch) {
+                    return (ch.isLetterOrNumber() && ch.unicode() < 128)
+                        || ch == QLatin1Char('-') || ch == QLatin1Char('_');
+                });
+            return valid && ids.contains(candidate);
+        };
+
+        if (startupMode == QStringLiteral("primary")
+            && isValidRegisteredId(preferredPrimaryId)) {
+            startupAccountId = preferredPrimaryId;
+        } else if (isValidRegisteredId(lastActiveId)) {
+            startupAccountId = lastActiveId;
+        } else if (isValidRegisteredId(preferredPrimaryId)) {
+            // If the last-used account was removed, prefer the configured
+            // primary account rather than an arbitrary account.
+            startupAccountId = preferredPrimaryId;
+        } else if (ids.contains(QStringLiteral("primary"))) {
+            startupAccountId = QStringLiteral("primary");
+        } else if (!ids.isEmpty()) {
+            startupAccountId = ids.first().toString();
+        }
     }
     const QString startupAccountPath = QDir(m_accountsRoot).filePath(startupAccountId);
     const QByteArray startupCachePathBytes = startupAccountPath.toUtf8();
