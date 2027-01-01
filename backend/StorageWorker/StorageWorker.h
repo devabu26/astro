@@ -115,6 +115,10 @@ public slots:
     // ---------------------------------------------------------
 
     void fetchMatrixAccountProfile();
+    void fetchMatrixAccountEmails();
+    void requestAddMatrixAccountEmail(const QString &email);
+    void completeMatrixAccountEmail(const QString &password);
+    void removeMatrixAccountEmail(const QString &email);
     void fetchMatrixUserProfile(const QString &userId);
     void setMatrixAccountPronouns(const QString &pronouns);
     void setMatrixAccountDescription(const QString &description);
@@ -362,6 +366,8 @@ signals:
     void matrixAccountProfileUpdated(const QString &json, const QString &error);
     void matrixUserProfileUpdated(const QString &userId, const QString &json, const QString &error);
     void matrixAccountProfileChangeFinished(const QString &action, const QString &error);
+    void matrixAccountEmailsUpdated(const QString &json, const QString &error);
+    void matrixAccountEmailActionFinished(const QString &action, const QString &email, const QString &error);
     void matrixDevicesUpdated(const QString &json, const QString &error);
 
     /*
@@ -759,6 +765,10 @@ private:
     QTimer *m_matrixRestorePollTimer = nullptr;
     bool m_matrixRestoreInProgress = false;
     QString m_pendingAccountRemovalId;
+    // Short-lived Matrix 3PID verification state; never persisted or exposed to QML.
+    QByteArray m_pendingContactEmailSecret;
+    QString m_pendingContactEmailSid;
+    QString m_pendingContactEmailAddress;
 
     // Storage may be unlocked without an authenticated Matrix session.
     bool m_matrixSessionActive = false;
