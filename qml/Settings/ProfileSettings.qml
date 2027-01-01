@@ -1,4 +1,5 @@
 import QtQuick 2.7
+import QtGraphicalEffects 1.0
 import Lomiri.Components 1.3
 import Lomiri.Content 1.1
 import "../Components/Rooms"
@@ -466,6 +467,14 @@ Item {
                             visible: status === Image.Ready
                             fillMode: Image.PreserveAspectCrop
                             smooth: true
+                            layer.enabled: true
+                            layer.effect: OpacityMask {
+                                maskSource: Rectangle {
+                                    width: profileAvatarImage.width
+                                    height: profileAvatarImage.height
+                                    radius: width / 2
+                                }
+                            }
                         }
 
                         Label {
