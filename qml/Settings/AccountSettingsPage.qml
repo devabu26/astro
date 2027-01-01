@@ -260,16 +260,46 @@ Item {
                 font.bold: true
             }
 
-            OptionSelector {
+            Row {
                 width: parent.width
-                model: [
-                    qsTranslate("AccountSettingsPage", "Primary account"),
-                    qsTranslate("AccountSettingsPage", "Last used account")
-                ]
-                selectedIndex: accountSettings.startupAccountMode === "primary" ? 0 : 1
-                onSelectedIndexChanged: {
-                    accountSettings.startupAccountMode =
-                        selectedIndex === 0 ? "primary" : "last"
+                spacing: units.gu(1)
+
+                Repeater {
+                    model: [
+                        { label: qsTranslate("AccountSettingsPage", "Primary account"), mode: "primary" },
+                        { label: qsTranslate("AccountSettingsPage", "Last used account"), mode: "last" }
+                    ]
+
+                    delegate: Rectangle {
+                        width: (parent.width - units.gu(1)) / 2
+                        height: units.gu(5)
+                        radius: units.gu(1)
+                        color: accountSettings.startupAccountMode === modelData.mode
+                            ? (root.themeManager ? root.themeManager.values["settings.button_primary"] : "#8069C4")
+                            : root.surfaceColor
+                        border.width: units.dp(1)
+                        border.color: accountSettings.startupAccountMode === modelData.mode
+                            ? (root.themeManager ? root.themeManager.values["components.accent"] : "#8069C4")
+                            : (root.themeManager ? root.themeManager.values["background.border"] : root.secondaryText)
+
+                        Label {
+                            anchors.fill: parent
+                            anchors.margins: units.gu(0.5)
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            wrapMode: Text.WordWrap
+                            text: modelData.label
+                            color: accountSettings.startupAccountMode === modelData.mode
+                                ? (root.themeManager ? root.themeManager.values["components.accent_text"] : "#FFFFFF")
+                                : root.primaryText
+                            font.bold: accountSettings.startupAccountMode === modelData.mode
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+                            onClicked: accountSettings.startupAccountMode = modelData.mode
+                        }
+                    }
                 }
             }
 
