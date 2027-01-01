@@ -143,8 +143,10 @@ Item {
                     accountSettings.primaryAccountId = root.primaryAccountId
                 }
                 root.accountError = ""
-                if (root.pendingProfileAccountIds.length === 0)
+                if (root.pendingProfileAccountIds.length === 0 && !root.profileFor(root.activeAccountId).user_id)
                     root.requestActiveAccountProfile()
+                if (Number(root.authenticationStates[root.activeAccountId] || 0) === 0)
+                    root.reauthenticationError = ""
             } catch (e) {
                 root.accountError = qsTranslate("AccountSettingsPage", "Could not read account list.")
             }
