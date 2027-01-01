@@ -16,6 +16,7 @@ Item {
     property var backend
     property var roomCandidates: []
     property bool conversationRequestActive: false
+    property bool isOwnProfile: false
     property string conversationError: ""
     property var themeManager
     signal backRequested()
@@ -244,6 +245,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: units.gu(5.5)
+                    visible: !root.isOwnProfile
                     radius: units.gu(1.2)
                     color: root.accentColour
                     opacity: root.conversationRequestActive ? 0.65 : 1.0
