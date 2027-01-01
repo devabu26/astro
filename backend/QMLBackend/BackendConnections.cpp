@@ -574,6 +574,15 @@ Backend::Backend(QObject *parent)
         Qt::QueuedConnection
     );
 
+    connect(this, &Backend::requestFetchMatrixAccountEmails, m_storageWorker,
+            &StorageWorker::fetchMatrixAccountEmails, Qt::QueuedConnection);
+    connect(this, &Backend::requestAddMatrixAccountEmail, m_storageWorker,
+            &StorageWorker::requestAddMatrixAccountEmail, Qt::QueuedConnection);
+    connect(this, &Backend::requestCompleteMatrixAccountEmail, m_storageWorker,
+            &StorageWorker::completeMatrixAccountEmail, Qt::QueuedConnection);
+    connect(this, &Backend::requestRemoveMatrixAccountEmail, m_storageWorker,
+            &StorageWorker::removeMatrixAccountEmail, Qt::QueuedConnection);
+
     connect(
         this,
         &Backend::requestFetchMatrixUserProfile,
@@ -1732,6 +1741,15 @@ Backend::Backend(QObject *parent)
        },
        Qt::QueuedConnection
    );
+
+   connect(m_storageWorker, &StorageWorker::matrixAccountEmailsUpdated, this,
+       [this](const QString &json, const QString &error) {
+           emit matrixAccountEmailsRetrieved(json, error);
+       }, Qt::QueuedConnection);
+   connect(m_storageWorker, &StorageWorker::matrixAccountEmailActionFinished, this,
+       [this](const QString &action, const QString &email, const QString &error) {
+           emit matrixAccountEmailActionFinished(action, email, error);
+       }, Qt::QueuedConnection);
 
    connect(
        m_storageWorker,
