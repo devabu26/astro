@@ -42,7 +42,7 @@ Item {
         ? themeManager.values["components.accent"] : "#65B9D6"
 
     property bool startCallAfterDirectChat: false
-    signal callRoomRequested(string roomId, string roomName)
+    signal callRoomRequested(string roomId, string roomName, bool startWithVideo)
     signal editProfileRequested()
 
     function copyMatrixId() {
@@ -61,7 +61,7 @@ Item {
         onTriggered: root.matrixIdCopied = false
     }
 
-    function startConversation(startCall) {
+    function startConversation(startCall, startWithVideo) {
         if (root.conversationRequestActive)
             return
         if (!root.backend) {
@@ -119,7 +119,7 @@ Item {
             root.conversationError = ""
             if (root.startCallAfterDirectChat) {
                 root.startCallAfterDirectChat = false
-                root.callRoomRequested(roomId, root.userName || root.userId)
+                root.callRoomRequested(roomId, root.userName || root.userId, startWithVideo === true)
             } else {
                 root.conversationRoomRequested(roomId)
             }
@@ -343,7 +343,7 @@ Item {
                         visible: !root.isOwnProfile
 
                         Rectangle {
-                            width: parent.width - callButton.width - parent.spacing
+                            width: parent.width - callButton.width - videoButton.width - parent.spacing * 2
                             height: units.gu(5.5)
                             radius: units.gu(1.2)
                             color: root.accentColour
@@ -393,6 +393,28 @@ Item {
                                 anchors.fill: parent
                                 enabled: !root.conversationRequestActive
                                 onClicked: root.startConversation(true)
+                            }
+                        }
+
+                        Rectangle {
+                            id: videoButton
+                            width: units.gu(6)
+                            height: units.gu(5.5)
+                            radius: units.gu(1.2)
+                            color: root.surface
+                            border.color: root.cardBorder
+                            border.width: units.gu(0.15)
+                            opacity: root.conversationRequestActive ? 0.55 : 1.0
+                            Text {
+                                anchors.centerIn: parent
+                                text: "📹"
+                                color: root.primaryText
+                                font.pixelSize: units.gu(2.3)
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !root.conversationRequestActive
+                                onClicked: root.startConversation(true, true)
                             }
                         }
                     }
