@@ -220,13 +220,6 @@ Item {
 
     Component.onCompleted: {
         updateSettingsSearch()
-        if (wideLayout)
-            selectedCategory = "General"
-    }
-
-    onWidthChanged: {
-        if (wideLayout && selectedCategory === "")
-            selectedCategory = "General"
     }
 
 
