@@ -7,6 +7,7 @@ Item {
     property var backend
     property var themeManager
     property var accounts: []
+    property var authenticationStates: ({})
     property string activeAccountId: ""
     property string primaryAccountId: ""
     property string pendingPrimaryAccountId: ""
@@ -131,6 +132,7 @@ Item {
             try {
                 var result = JSON.parse(json)
                 root.accounts = result.account_ids || []
+                root.authenticationStates = result.authentication_states || ({})
                 root.pruneAccountProfiles(root.accounts)
                 root.activeAccountId = result.active_account_id || ""
                 if (root.accounts.indexOf(accountSettings.primaryAccountId) >= 0) {
@@ -168,6 +170,14 @@ Item {
             }
             root.refreshAccounts()
         }
+        function onMatrixAccountReauthenticationFinished(accountId, error) {
+            if (error) {
+                root.accountError = error
+                return
+            }
+            root.accountError = ""
+            root.refreshAccounts()
+        }
         function onMatrixLoginSucceeded() {
             root.refreshAccounts()
         }
@@ -188,6 +198,14 @@ Item {
 
     // SettingsPage injects the backend after the Loader creates this page.
     // Refresh again when that happens, otherwise the initial request is skipped.
+    Timer {
+        id: reauthenticationPollTimer
+        interval: 3000
+        repeat: true
+        running: root.backend !== null && root.backend !== undefined
+        onTriggered: root.refreshAccounts()
+    }
+
     onBackendChanged: refreshAccounts()
     Component.onCompleted: {
         loadAccountProfiles()
@@ -448,6 +466,62 @@ Item {
 
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                width: parent.width
+                visible: Number(root.authenticationStates[root.activeAccountId] || 0) > 0
+                height: visible ? recoveryColumn.implicitHeight + units.gu(4) : 0
+                radius: units.gu(2)
+                color: root.surfaceColor
+                border.width: units.dp(1)
+                border.color: "#D99A35"
+
+                Column {
+                    id: recoveryColumn
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.margins: units.gu(2)
+                    spacing: units.gu(1)
+
+                    Label {
+                        width: parent.width
+                        text: qsTranslate("AccountSettingsPage", "Matrix session expired")
+                        color: root.primaryText
+                        fontSize: "large"
+                    }
+                    Label {
+                        width: parent.width
+                        wrapMode: Text.WordWrap
+                        color: root.secondaryText
+                        text: Number(root.authenticationStates[root.activeAccountId] || 0) === 1
+                            ? qsTranslate("AccountSettingsPage", "The homeserver requires you to sign in again. Astro will keep this device ID and its encryption keys.")
+                            : qsTranslate("AccountSettingsPage", "The homeserver invalidated this device session. Astro will create a new device and encryption store; the old store will be retained but not reused.")
+                    }
+                    TextField {
+                        id: reauthenticationPasswordField
+                        width: parent.width
+                        placeholderText: qsTranslate("AccountSettingsPage", "Matrix account password")
+                        echoMode: TextInput.Password
+                    }
+                    Button {
+                        width: parent.width
+                        text: qsTranslate("AccountSettingsPage", "Sign in again")
+                        color: root.themeManager
+                            ? root.themeManager.values["settings.button_primary"] : "#8069C4"
+                        enabled: reauthenticationPasswordField.text.length > 0
+                            && root.activeAccountId.length > 0
+                        onClicked: {
+                            root.accountError = ""
+                            root.backend.reauthenticateMatrixAccount(
+                                root.activeAccountId,
+                                reauthenticationPasswordField.text
+                            )
+                            reauthenticationPasswordField.text = ""
                         }
                     }
                 }
