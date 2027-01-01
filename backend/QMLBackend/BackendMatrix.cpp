@@ -165,6 +165,50 @@ void Backend::refreshMatrixAccountProfile()
 }
 
 
+void Backend::refreshMatrixAccountEmails()
+{
+    if (!m_storageReady) {
+        emit matrixAccountEmailsRetrieved(QString(), tr("Unlock encrypted storage first"));
+        return;
+    }
+    emit requestFetchMatrixAccountEmails();
+}
+
+void Backend::addMatrixAccountEmail(const QString &email)
+{
+    const QString cleaned = email.trimmed();
+    if (!m_storageReady) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, tr("Unlock encrypted storage first"));
+        return;
+    }
+    if (cleaned.isEmpty() || cleaned.size() > 254 || !cleaned.contains(QLatin1Char('@'))) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("request"), cleaned, tr("Enter a valid email address"));
+        return;
+    }
+    emit requestAddMatrixAccountEmail(cleaned);
+}
+
+void Backend::completeMatrixAccountEmail(const QString &password)
+{
+    if (!m_storageReady) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("complete"), QString(), tr("Unlock encrypted storage first"));
+        return;
+    }
+    emit requestCompleteMatrixAccountEmail(password);
+}
+
+void Backend::removeMatrixAccountEmail(const QString &email)
+{
+    const QString cleaned = email.trimmed();
+    if (!m_storageReady || cleaned.isEmpty()) {
+        emit matrixAccountEmailActionFinished(QStringLiteral("remove"), cleaned,
+            !m_storageReady ? tr("Unlock encrypted storage first") : tr("Email address is empty"));
+        return;
+    }
+    emit requestRemoveMatrixAccountEmail(cleaned);
+}
+
+
 void Backend::requestMatrixUserProfile(const QString &userId)
 {
     const QString id = userId.trimmed();
