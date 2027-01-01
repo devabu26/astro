@@ -383,7 +383,7 @@ Item {
                         Button {
                             width: units.gu(5)
                             height: units.gu(4)
-                            text: "🔄"
+                            text: "⟳"
                             color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
                             enabled: !root.profileLoading && !root.profileActionBusy
                             onClicked: root.refreshAccountProfile()
