@@ -139,10 +139,6 @@ void Backend::reauthenticateMatrixAccount(
         emit matrixAccountReauthenticationFinished(accountId, tr("Enter your Matrix password"));
         return;
     }
-    if (accountId != m_activeAccountId) {
-        emit matrixAccountReauthenticationFinished(accountId, tr("Switch to this account before re-authenticating it"));
-        return;
-    }
     m_storageOperationInProgress = true;
     emit requestReauthenticateMatrixAccount(accountId, password);
 }
