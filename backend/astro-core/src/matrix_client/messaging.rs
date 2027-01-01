@@ -155,30 +155,111 @@ fn contains_supported_formatting(message: &str) -> bool {
         .any(|marker| message.match_indices(marker).count() >= 2)
 }
 
-/// Convert the Matrix SDK's sender-device trust failure into an actionable
-/// message. The SDK currently exposes this condition through its error text,
-/// so keep the match narrow and preserve the original error for all other cases.
+/// Turn Matrix SDK send failures into user-facing guidance while retaining
+/// the full SDK detail in the application log. Match narrow, known error
+/// descriptions; unknown errors get a safe generic message rather than leaking
+/// raw implementation details into the composer.
 fn matrix_message_send_error(error: &impl std::fmt::Display) -> String {
     let detail = error.to_string();
     let normalized = detail.to_ascii_lowercase();
 
-    if normalized.contains("your device is not verified")
-        || normalized.contains("sender device is not verified")
+    eprintln!("ASTRO_MATRIX_SEND_ERROR: {}", detail);
+
+    if normalized.contains("cross-signing is not set up on your account")
+        || normalized.contains("crosssigningnotsetup")
     {
-        eprintln!(
-            "ASTRO E2EE: refusing encrypted message because the sender device is not verified: {}",
-            detail
-        );
         return concat!(
-            "Cannot send this encrypted message because this Astro session (the sender device) ",
-            "is not verified. Verify this device from another trusted Matrix session, ",
-            "then try again. Open Settings → Privacy & Security → Matrix Security to ",
-            "review this session's verification status."
-        )
-        .to_owned();
+            "This Matrix account has not finished setting up cross-signing, which is ",
+            "required to send encrypted messages securely. Open Settings → Privacy & ",
+            "Security → Matrix Security and complete the account security setup, ",
+            "then try sending again."
+        ).to_owned();
     }
 
-    format!("Could not send Matrix message: {detail}")
+    if normalized.contains("your device is not verified")
+        || normalized.contains("sender device is not verified")
+        || normalized.contains("sendingfromunverifieddevice")
+    {
+        return concat!(
+            "This Astro session is not verified as part of your Matrix identity, so ",
+            "it cannot send encrypted messages. Verify this device from another ",
+            "trusted Matrix session, then try again. Open Settings → Privacy & ",
+            "Security → Matrix Security to review this session."
+        ).to_owned();
+    }
+
+    if normalized.contains("verifieduserchangedidentity")
+        || normalized.contains("users that were verified have changed their identity")
+    {
+        return concat!(
+            "A member's previously verified Matrix identity has changed. Astro has ",
+            "blocked this message to protect the room. Ask the affected member to ",
+            "verify their current device or confirm their identity change, then retry."
+        ).to_owned();
+    }
+
+    if normalized.contains("verifieduserhasunsigneddevice")
+        || normalized.contains("verified users have unsigned devices")
+    {
+        return concat!(
+            "A verified room member has an unverified device. Astro cannot safely ",
+            "share the room's encryption key with it. Ask that member to verify or ",
+            "remove the unverified device, then try again."
+        ).to_owned();
+    }
+
+    if normalized.contains("encryption failed due to an error collecting the recipient devices")
+        || normalized.contains("sessionrecipientcollectionerror")
+    {
+        return concat!(
+            "Astro could not prepare the encryption keys for this room's devices. ",
+            "Check your connection, allow the room to finish syncing, and try again. ",
+            "If it continues, review Matrix Security and the device verification state."
+        ).to_owned();
+    }
+
+    if normalized.contains("m_unknown_token")
+        || normalized.contains("unknown token")
+        || normalized.contains("401 unauthorized")
+    {
+        return concat!(
+            "Your Matrix session has expired or been rejected by the homeserver. ",
+            "Open Settings → Accounts and sign in to this account again. Your message ",
+            "has not been sent."
+        ).to_owned();
+    }
+
+    if normalized.contains("m_limit_exceeded")
+        || normalized.contains("rate limit")
+        || normalized.contains("too many requests")
+    {
+        return "The homeserver is temporarily rate-limiting messages. Wait a short while, then try again.".to_owned();
+    }
+
+    if normalized.contains("m_forbidden")
+        || normalized.contains("403 forbidden")
+        || normalized.contains("not allowed to send")
+    {
+        return "The homeserver refused this message. You may no longer have permission to send in this room; check your room membership and permissions.".to_owned();
+    }
+
+    if normalized.contains("timeout")
+        || normalized.contains("network")
+        || normalized.contains("connection")
+        || normalized.contains("dns")
+        || normalized.contains("transport")
+    {
+        return "Astro could not reach the homeserver to send this message. Check your internet connection and try again. Your message is still in the composer.".to_owned();
+    }
+
+    if normalized.contains("room not found")
+        || normalized.contains("not joined")
+        || normalized.contains("m_not_found")
+    {
+        return "Astro could not send to this room. It may have been left, removed, or is no longer available to this account. Refresh your room list and try again.".to_owned();
+    }
+
+    "Astro could not send this message. It has not been sent and remains in the composer. Check your connection and Matrix Security settings, then try again. Technical details have been recorded in the log.".to_owned()
 }
 
 fn plain_text_from_formatting(message: &str) -> String {
@@ -281,19 +362,54 @@ mod mention_format_tests {
     }
 
     #[test]
-    fn identifies_unverified_sender_device_error() {
+    fn explains_unverified_sender_device_error() {
         let message = matrix_message_send_error(
             &"Encryption failed because your device is not verified"
         );
-        assert!(message.contains("sender device"));
+        assert!(message.contains("This Astro session is not verified"));
         assert!(message.contains("Verify this device"));
         assert!(message.contains("Matrix Security"));
     }
 
     #[test]
-    fn preserves_unrelated_matrix_send_errors() {
-        let message = matrix_message_send_error(&"network unavailable");
-        assert_eq!(message, "Could not send Matrix message: network unavailable");
+    fn explains_missing_cross_signing() {
+        let message = matrix_message_send_error(
+            &"Encryption failed because cross-signing is not set up on your account"
+        );
+        assert!(message.contains("has not finished setting up cross-signing"));
+        assert!(message.contains("Matrix Security"));
+    }
+
+    #[test]
+    fn explains_changed_recipient_identity() {
+        let message = matrix_message_send_error(
+            &"one or more users that were verified have changed their identity"
+        );
+        assert!(message.contains("previously verified Matrix identity has changed"));
+        assert!(message.contains("blocked this message"));
+    }
+
+    #[test]
+    fn explains_recipient_device_collection_failure() {
+        let message = matrix_message_send_error(
+            &"encryption failed due to an error collecting the recipient devices: timeout"
+        );
+        assert!(message.contains("could not prepare the encryption keys"));
+        assert!(message.contains("finish syncing"));
+    }
+
+    #[test]
+    fn explains_expired_matrix_session() {
+        let message = matrix_message_send_error(&"M_UNKNOWN_TOKEN");
+        assert!(message.contains("session has expired"));
+        assert!(message.contains("sign in"));
+    }
+
+    #[test]
+    fn gives_friendly_fallback_for_unknown_errors() {
+        let message = matrix_message_send_error(&"some unexpected SDK failure");
+        assert!(message.contains("Astro could not send this message"));
+        assert!(message.contains("Technical details have been recorded"));
     }
 }
 
