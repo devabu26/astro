@@ -313,6 +313,7 @@ public:
     Q_INVOKABLE void requestDeviceVerification(const QString &deviceId);
     Q_INVOKABLE void renameMatrixDevice(const QString &deviceId, const QString &displayName);
     Q_INVOKABLE void revokeMatrixDevice(const QString &deviceId, const QString &password);
+    Q_INVOKABLE void logoutAllMatrixDevices();
     Q_INVOKABLE void mismatchVerification(const QString &userId, const QString &flowId);
     Q_INVOKABLE QString matrixRoomKeyExportPath() const;
     Q_INVOKABLE void cleanupMatrixRoomKeyExport(const QString &path);
@@ -492,6 +493,7 @@ signals:
 
     void matrixDeviceRenameFinished(const QString &deviceId, const QString &error);
     void matrixDeviceRevocationFinished(const QString &deviceId, const QString &error);
+    void matrixAllDevicesLogoutFinished(const QString &error);
     void matrixRoomKeysExported(const QString &path, const QString &error);
     void matrixRoomKeysImported(quint64 imported, quint64 total, const QString &error);
     void desktopFileDialogFinished(
@@ -632,6 +634,7 @@ signals:
     void requestStartDeviceVerification(const QString &deviceId);
     void requestRenameMatrixDevice(const QString &deviceId, const QString &displayName);
     void requestRevokeMatrixDevice(const QString &deviceId, const QString &password);
+    void requestLogoutAllMatrixDevices();
     void requestExportMatrixRoomKeys(const QString &path, const QString &password);
     void requestImportMatrixRoomKeys(const QString &path, const QString &password);
     void requestFetchMatrixRooms();
