@@ -593,6 +593,14 @@ Backend::Backend(QObject *parent)
 
     connect(
         this,
+        &Backend::requestSetMatrixAccountTimeZone,
+        m_storageWorker,
+        &StorageWorker::setMatrixAccountTimeZone,
+        Qt::QueuedConnection
+    );
+
+    connect(
+        this,
         &Backend::requestSetMatrixAccountPronouns,
         m_storageWorker,
         &StorageWorker::setMatrixAccountPronouns,
