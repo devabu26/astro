@@ -33,6 +33,7 @@ MainView {
     property bool showingRoomInformation: false
     property bool showingProfileInformation: false
     property bool profileReturnToRoomInformation: false
+    property bool ownProfileRequestPending: false
     property bool showingSettings: false
     readonly property bool startupEffectsReady: !root.matrixAuthenticated ||
         (chatPage && chatPage.initialRoomPopulationComplete)
@@ -761,6 +762,11 @@ MainView {
     Connections {
         target: astroBackend
         onSenderAvatarRetrieved: {
+            if (requestKey === "own-profile") {
+                root.profileAvatarUrl = dataUrl
+                return
+            }
+
             var expectedKey = "incoming-call:" +
                     String(incomingCallBanner.eventId || "")
             if (!incomingCallBanner.eventId
@@ -780,6 +786,11 @@ MainView {
         }
 
         onSenderAvatarFailed: {
+            if (requestKey === "own-profile") {
+                console.warn("ASTRO_PROFILE: Could not load own profile avatar:", error)
+                return
+            }
+
             var expectedKey = "incoming-call:" +
                     String(incomingCallBanner.eventId || "")
             if (requestKey !== root.pendingIncomingCallAvatarRequestKey)
@@ -879,6 +890,39 @@ MainView {
 
     Connections {
         target: astroBackend
+
+        // -----------------------------------------------------
+        // Current account profile
+        // -----------------------------------------------------
+
+        onMatrixAccountProfileRetrieved: {
+            if (!root.ownProfileRequestPending)
+                return
+            root.ownProfileRequestPending = false
+            if (error && error.length > 0) {
+                console.warn("ASTRO_PROFILE: Could not open own profile:", error)
+                return
+            }
+            try {
+                var profile = JSON.parse(json || "{}")
+                var userId = String(profile.user_id || "").trim()
+                if (!userId) {
+                    console.warn("ASTRO_PROFILE: Account profile did not include a Matrix user ID")
+                    return
+                }
+                root.profileUserId = userId
+                root.profileUserName = profile.display_name || userId
+                root.profileAvatarUrl = ""
+                root.profileAvatarMxcUri = profile.avatar_url || ""
+                root.profileReturnToRoomInformation = false
+                root.showingRoomInformation = false
+                root.showingProfileInformation = true
+                if (root.profileAvatarMxcUri)
+                    astroBackend.requestSenderAvatar("own-profile", root.profileAvatarMxcUri)
+            } catch (profileError) {
+                console.warn("ASTRO_PROFILE: Could not parse own account profile:", profileError)
+            }
+        }
 
         // -----------------------------------------------------
         // Storage status
@@ -1347,6 +1391,16 @@ MainView {
             z: root.showingCallPage ? 0 : 1
 
             onExternalLinkRequested: externalLinkConfirmation.request(url)
+
+            onOwnProfileRequested: {
+                if (root.matrixRestoring || root.showingSettings ||
+                    root.showingCallPage || root.ownProfileRequestPending)
+                    return
+                root.showingProfileInformation = false
+                root.showingRoomInformation = false
+                root.ownProfileRequestPending = true
+                astroBackend.refreshMatrixAccountProfile()
+            }
 
             onRoomInformationRequested: {
                 if (!root.matrixRestoring && !root.showingSettings &&
