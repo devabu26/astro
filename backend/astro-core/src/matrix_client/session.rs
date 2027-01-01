@@ -421,7 +421,7 @@ impl MatrixClientManager {
         passphrase: &str,
         password: &str,
         only_send_to_verified_users: bool,
-    ) -> Result<Self, String> {
+    ) -> Result<(Self, Option<PathBuf>), String> {
         let auth_state = self.session_auth_state();
         if auth_state == 0 {
             return Err("This Matrix account does not currently require re-authentication".into());
@@ -431,6 +431,11 @@ impl MatrixClientManager {
         let saved = load_session(&session_path, passphrase)?
             .ok_or_else(|| "No saved Matrix session is available for re-authentication".to_string())?;
         let soft_logout = auth_state == 1;
+        let invalidated_store_path = if soft_logout {
+            None
+        } else {
+            saved.store_id.as_deref().map(|id| database_path.join("matrix-stores").join(id))
+        };
         let username = saved.session.meta.user_id.to_string();
         let homeserver = saved.homeserver.clone();
 
@@ -498,7 +503,7 @@ impl MatrixClientManager {
             "ASTRO_SESSION: re-authenticated account user_id={} device_id={} soft_logout={}",
             session.meta.user_id, session.meta.device_id, soft_logout
         );
-        Ok(manager)
+        Ok((manager, invalidated_store_path))
     }
 
     pub fn restore(
