@@ -11,6 +11,8 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
 
 
+    Component.onCompleted: refreshActiveMatrixAccountLabel()
+
     // Boolean state
     property bool backgroundActivityExpanded: false
     property bool matrixSecurityExpanded: false
@@ -36,6 +38,7 @@ Flickable {
     property string devicePendingRevocationName: ""
     property string deviceRevocationError: ""
     property string allDevicesLogoutError: ""
+    property string activeMatrixAccountLabel: "this Matrix account"
     property string keyExportPath: ""
     property string keyImportUrl: ""
     property string keyTransferError: ""
@@ -98,6 +101,27 @@ Flickable {
         backend.checkMatrixDeviceManagementUrl(
             devicePendingRevocationId
         )
+    }
+
+
+    function refreshActiveMatrixAccountLabel() {
+        if (backend)
+            backend.refreshMatrixAccountProfile()
+    }
+
+    Connections {
+        target: root.backend
+        function onMatrixAccountProfileRetrieved(json, error) {
+            if (error || !json)
+                return
+            try {
+                var profile = JSON.parse(json)
+                root.activeMatrixAccountLabel =
+                    profile.display_name || profile.user_id || "this Matrix account"
+            } catch (e) {
+                console.warn("ASTRO_MATRIX_DEVICE: could not read active account identity", e)
+            }
+        }
     }
 
     function confirmLogoutAllDevices() {
@@ -716,7 +740,7 @@ Flickable {
                                     anchors.margins: units.gu(2)
                                     spacing: units.gu(1)
                                     Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "SIGN OUT ALL DEVICES"); color: root.primaryText; font.pixelSize: units.gu(1.8); font.bold: true }
-                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out this Matrix account on every device and client. Other Matrix accounts in Astro are unaffected. You will need to sign in again here."); color: root.secondaryText; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
+                                    Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out of %1 on every device and client. Other Matrix accounts in Astro are unaffected. You will need to sign in again here.").arg(root.activeMatrixAccountLabel); color: root.secondaryText; font.pixelSize: units.gu(1.4); wrapMode: Text.WordWrap }
                                     Button {
                                         width: parent.width
                                         text: root.allDevicesLogoutInProgress ? qsTranslate("SecuritySettingsPage", "Signing out all devices…") : qsTranslate("SecuritySettingsPage", "Sign out all devices")
@@ -1391,8 +1415,8 @@ Flickable {
             anchors.fill: parent
             anchors.margins: units.gu(3)
             spacing: units.gu(2)
-            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out this Matrix account everywhere?"); color: root.primaryText; font.pixelSize: units.gu(2.3); font.bold: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
-            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Astro will invalidate every access token for the currently active Matrix account. All devices and clients using this account will be signed out, and this Astro session will also stop working. Other Matrix accounts are not affected. This cannot be undone without signing in again."); color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"; font.pixelSize: units.gu(1.55); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out of %1 everywhere?").arg(root.activeMatrixAccountLabel); color: root.primaryText; font.pixelSize: units.gu(2.3); font.bold: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
+            Text { width: parent.width; text: qsTranslate("SecuritySettingsPage", "This will invalidate every access token for %1. All devices and clients using this account will be signed out, and this Astro session will also stop working. Other Matrix accounts are not affected. This cannot be undone without signing in again.").arg(root.activeMatrixAccountLabel); color: root.themeManager ? root.themeManager.values["settings.dialog_text"] : "#C4CED6"; font.pixelSize: units.gu(1.55); horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap }
             Button { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Cancel"); color: root.cancelButtonColor; enabled: !root.allDevicesLogoutInProgress; onClicked: root.allDevicesLogoutDialogVisible = false }
             Button { width: parent.width; text: qsTranslate("SecuritySettingsPage", "Sign out everywhere"); color: root.dangerButtonColor; enabled: !root.allDevicesLogoutInProgress; onClicked: root.confirmLogoutAllDevices() }
         }
