@@ -338,6 +338,15 @@ Item {
                             font.bold: true
                             anchors.verticalCenter: parent.verticalCenter
                         }
+                        Label {
+                            text: qsTranslate("AccountSettingsPage", "EXPIRED")
+                            visible: Number(root.authenticationStates[accountId] || 0) > 0
+                            color: "#D99A35"
+                            fontSize: "x-small"
+                            font.bold: true
+                            anchors.verticalCenter: parent.verticalCenter
+                        }
+
 
                         Label {
                             text: "🗑️"
