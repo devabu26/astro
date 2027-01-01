@@ -160,6 +160,11 @@ pub unsafe extern "C" fn astro_matrix_start_rtc_audio(
     automatic_microphone_gain_enabled: i32,
     error_out: *mut *mut c_char,
 ) -> i32 {
+    // Restored multi-account sessions can reach RTC without passing through
+    // the login path. Ensure rustls has an explicitly selected provider before
+    // LiveKit creates TLS work on its background runtime.
+    crate::init_tracing();
+
     if !error_out.is_null() {
         *error_out = ptr::null_mut();
     }
