@@ -1,6 +1,7 @@
 import QtQuick 2.7
 import Lomiri.Components 1.3
 import Lomiri.Content 1.1
+import "../Components/Rooms"
 
 Item {
     id: root
@@ -11,6 +12,7 @@ Item {
     property bool profileActionBusy: false
     property bool profileLoading: false
     property bool profileSaveQueueActive: false
+    property bool avatarViewerOpen: false
     property var profileSaveQueue: []
     property int profileSaveQueueIndex: 0
 
@@ -282,29 +284,37 @@ Item {
 
         Rectangle {
             width: parent.width
-            height: Math.max(units.gu(17), accountProfileContent.height + units.gu(4))
+            height: units.gu(31)
             radius: units.gu(root.themeManager ? root.themeManager.values["components.corner_radius"] : 2)
             color: root.themeManager ? root.themeManager.values["background.surface"] : "#1b2935"
 
-            Row {
-                id: accountProfileContent
+            Button {
                 anchors {
-                    left: parent.left
+                    top: parent.top
                     right: parent.right
-                    verticalCenter: parent.verticalCenter
-                    margins: units.gu(2)
+                    topMargin: units.gu(1)
+                    rightMargin: units.gu(1)
                 }
-                spacing: units.gu(2)
+                width: units.gu(5)
+                height: units.gu(4)
+                text: "⟳"
+                color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+                enabled: !root.profileLoading && !root.profileActionBusy
+                onClicked: root.refreshAccountProfile()
+            }
 
-                SearchableSetting {
-                    width: units.gu(12)
-                    searchManager: root.searchManager
-                    registerDefinition: false
-                    settingId: "account.profilePicture"
+            Column {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: parent.top
+                anchors.topMargin: units.gu(2)
+                width: parent.width - units.gu(4)
+                spacing: units.gu(0.8)
+
                 Item {
                     id: profileAvatar
-                    width: units.gu(12)
+                    width: units.gu(16)
                     height: width
+                    anchors.horizontalCenter: parent.horizontalCenter
 
                     Rectangle {
                         anchors.fill: parent
@@ -316,136 +326,102 @@ Item {
 
                         Image {
                             anchors.fill: parent
+                            id: profileAvatarImage
                             source: root.matrixAvatarData
-                            visible: source !== ""
+                            visible: status === Image.Ready
                             fillMode: Image.PreserveAspectCrop
                             smooth: true
                         }
 
                         Label {
                             anchors.centerIn: parent
-                            visible: root.matrixAvatarData === ""
+                            visible: profileAvatarImage.status !== Image.Ready
                             text: root.matrixDisplayName.length > 0
-                                  ? root.matrixDisplayName.charAt(0).toUpperCase()
-                                  : "?"
+                                  ? root.matrixDisplayName.charAt(0).toUpperCase() : "?"
                             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
                             fontSize: "x-large"
                         }
+
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: root.matrixAvatarData !== ""
+                        onClicked: root.avatarViewerOpen = true
                     }
 
                     Rectangle {
-                        width: units.gu(4)
+                        width: units.gu(5)
                         height: width
                         radius: width / 2
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
-                        border.color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-                        border.width: units.dp(1)
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
+                        border.color: root.themeManager ? root.themeManager.values["background.surface"] : "#1b2935"
+                        border.width: units.dp(2)
                         z: 2
 
                         Label {
                             anchors.centerIn: parent
-                            text: "✏️"
+                            text: "✎"
+                            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
                             fontSize: "large"
                         }
 
                         MouseArea {
                             anchors.fill: parent
-                            enabled: !root.profileActionBusy &&
-                                     root.matrixUserId !== ""
+                            enabled: !root.profileActionBusy && root.matrixUserId !== ""
                             onClicked: root.openAvatarPicker()
                         }
                     }
-
-                    Rectangle {
-                        width: units.gu(4)
-                        height: width
-                        radius: width / 2
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        color: root.themeManager ? root.themeManager.values["account.danger_action"] : "#D96B75"
-                        border.color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-                        border.width: units.dp(1)
-                        visible: root.matrixAvatarUri !== ""
-                        z: 2
-
-                        Label {
-                            anchors.centerIn: parent
-                            text: "❌"
-                            fontSize: "small"
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !root.profileActionBusy &&
-                                     root.matrixAvatarUri !== ""
-                            onClicked: root.removeProfilePicture()
-                        }
-                    }
-                }
                 }
 
-                Column {
-                    width: parent.width - units.gu(14)
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: units.gu(0.7)
+                Label {
+                    width: parent.width
+                    text: root.matrixDisplayName !== ""
+                          ? root.matrixDisplayName
+                          : (root.profileLoading
+                             ? qsTranslate("ProfileSettings", "Loading account…")
+                             : qsTranslate("ProfileSettings", "Account profile unavailable"))
+                    color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
+                    fontSize: "x-large"
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                }
 
-                    Row {
-                        width: parent.width
-                        Label {
-                            width: parent.width - units.gu(6)
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: qsTranslate("ProfileSettings", "Matrix account")
-                            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
-                            fontSize: "small"
-                        }
-                        Button {
-                            width: units.gu(5)
-                            height: units.gu(4)
-                            text: "⟳"
-                            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
-                            enabled: !root.profileLoading && !root.profileActionBusy
-                            onClicked: root.refreshAccountProfile()
-                        }
+                Label {
+                    width: parent.width
+                    text: root.matrixUserId
+                    color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+                    fontSize: "small"
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WrapAnywhere
+                    visible: text !== ""
+                }
+
+                Row {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    spacing: units.gu(2)
+                    visible: root.matrixAvatarUri !== ""
+
+                    Button {
+                        text: qsTranslate("ProfileSettings", "Remove photo")
+                        color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+                        enabled: !root.profileActionBusy
+                        onClicked: root.removeProfilePicture()
                     }
+                }
 
-                    Label {
-                        width: parent.width
-                        text: root.matrixDisplayName !== ""
-                              ? root.matrixDisplayName
-                              : (root.profileLoading
-                                 ? "Loading account…"
-                                 : "Account profile unavailable")
-                        color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
-                        fontSize: "large"
-                        wrapMode: Text.WordWrap
-                    }
-
-                    Label {
-                        width: parent.width
-                        text: root.matrixUserId
-                        color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
-                        wrapMode: Text.WordWrap
-                        visible: text !== ""
-                    }
-
-                    Label {
-                        width: parent.width
-                        text: root.profileError
-                        color: root.themeManager ? root.themeManager.values["account.error_text"] : "#FF8585"
-                        wrapMode: Text.WordWrap
-                        visible: text !== ""
-                    }
-
-                    Label {
-                        width: parent.width
-                        text: root.profileStatus
-                        color: root.themeManager ? root.themeManager.values["account.success_text"] : "#9BD6B0"
-                        wrapMode: Text.WordWrap
-                        visible: text !== ""
-                    }
-
+                Label {
+                    width: parent.width
+                    text: root.profileError !== "" ? root.profileError : root.profileStatus
+                    color: root.profileError !== ""
+                           ? (root.themeManager ? root.themeManager.values["account.error_text"] : "#FF8585")
+                           : (root.themeManager ? root.themeManager.values["account.success_text"] : "#9BD6B0")
+                    wrapMode: Text.WordWrap
+                    horizontalAlignment: Text.AlignHCenter
+                    visible: text !== ""
                 }
             }
         }
@@ -702,6 +678,19 @@ Item {
                 }
             }
         }
+    }
+
+
+    ImageViewer {
+        anchors.fill: parent
+        z: 10002
+        imageUrl: root.matrixAvatarData
+        opened: root.avatarViewerOpen
+        backend: root.backend
+        themeManager: root.themeManager
+        mediaMimeType: "image/jpeg"
+        mediaFileName: "profile-avatar.jpg"
+        onCloseRequested: root.avatarViewerOpen = false
     }
 
     ContentPeer {
