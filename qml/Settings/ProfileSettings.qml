@@ -13,6 +13,8 @@ Item {
     property bool profileLoading: false
     property bool profileSaveQueueActive: false
     property bool avatarViewerOpen: false
+    property bool contactEmailBusy: false
+    property bool contactEmailRemovePromptOpen: false
     property var profileSaveQueue: []
     property int profileSaveQueueIndex: 0
 
@@ -29,6 +31,12 @@ Item {
     property string pendingAvatarUrl: ""
     property string profileError: ""
     property string profileStatus: ""
+    property string contactEmail: ""
+    property string contactEmailDraft: ""
+    property string pendingContactEmail: ""
+    property string contactEmailPassword: ""
+    property string contactEmailError: ""
+    property string contactEmailStatus: ""
 
     // Object references
     property var activeProfileTransfer: null
@@ -40,6 +48,38 @@ Item {
         pronounsField.focus = false
         descriptionField.focus = false
         Qt.inputMethod.hide()
+    }
+
+    function refreshContactEmail() {
+        if (root.backend && root.matrixUserId !== "")
+            root.backend.refreshMatrixAccountEmails()
+    }
+
+    function requestContactEmail() {
+        var email = root.contactEmailDraft.trim()
+        if (!email || email.indexOf("@") <= 0) {
+            root.contactEmailError = qsTranslate("ProfileSettings", "Enter a valid email address.")
+            return
+        }
+        root.contactEmailBusy = true
+        root.contactEmailError = ""
+        root.contactEmailStatus = ""
+        root.backend.addMatrixAccountEmail(email)
+    }
+
+    function completeContactEmail() {
+        if (!root.pendingContactEmail || root.contactEmailBusy)
+            return
+        root.contactEmailBusy = true
+        root.contactEmailError = ""
+        root.contactEmailStatus = qsTranslate("ProfileSettings", "Checking email verification…")
+        root.backend.completeMatrixAccountEmail(root.contactEmailPassword)
+    }
+
+    function removeContactEmail() {
+        if (!root.contactEmail || root.contactEmailBusy)
+            return
+        root.contactEmailRemovePromptOpen = true
     }
 
     function refreshAccountProfile() {
@@ -190,6 +230,7 @@ Item {
                 root.descriptionDraft = root.matrixDescription
                 root.matrixAvatarUri = profile.avatar_url || ""
                 root.matrixAvatarData = ""
+                root.refreshContactEmail()
 
                 if (profile.avatar_url && root.backend)
                     root.backend.requestSenderAvatar(
@@ -199,6 +240,47 @@ Item {
             } catch (parseError) {
                 root.profileError = "Could not read your Matrix account profile."
                 console.warn("ASTRO: Could not parse Matrix account profile:", parseError)
+            }
+        }
+
+        onMatrixAccountEmailsRetrieved: {
+            if (error !== "") {
+                root.contactEmailError = error
+                return
+            }
+            try {
+                var contact = JSON.parse(json || "{}")
+                var emails = contact.emails || []
+                root.contactEmail = emails.length > 0 ? String(emails[0]) : ""
+                if (root.contactEmail !== "")
+                    root.contactEmailDraft = ""
+            } catch (parseError) {
+                root.contactEmailError = qsTranslate("ProfileSettings", "Could not read linked email information.")
+                console.warn("ASTRO: Could not parse Matrix contact information:", parseError)
+            }
+        }
+
+        onMatrixAccountEmailActionFinished: {
+            root.contactEmailBusy = false
+            if (error !== "") {
+                root.contactEmailError = error
+                root.contactEmailStatus = ""
+                return
+            }
+            root.contactEmailError = ""
+            if (action === "request") {
+                root.pendingContactEmail = email
+                root.contactEmailStatus = qsTranslate("ProfileSettings", "A verification email was sent. Open its link, then return here and confirm below.")
+            } else if (action === "complete") {
+                root.pendingContactEmail = ""
+                root.contactEmailPassword = ""
+                root.contactEmailStatus = qsTranslate("ProfileSettings", "Email address linked to your Matrix account.")
+                root.refreshContactEmail()
+            } else if (action === "remove") {
+                root.contactEmail = ""
+                root.contactEmailDraft = ""
+                root.contactEmailStatus = qsTranslate("ProfileSettings", "Email address removed.")
+                root.refreshContactEmail()
             }
         }
 
@@ -251,6 +333,14 @@ Item {
         }
 
         onMatrixLogoutSucceeded: {
+            root.contactEmail = ""
+            root.contactEmailDraft = ""
+            root.pendingContactEmail = ""
+            root.contactEmailPassword = ""
+            root.contactEmailError = ""
+            root.contactEmailStatus = ""
+            root.contactEmailBusy = false
+            root.contactEmailRemovePromptOpen = false
             root.matrixUserId = ""
             root.matrixDisplayName = ""
             root.displayNameDraft = ""
@@ -265,14 +355,22 @@ Item {
             root.profileStatus = ""
         }
 
-        onMatrixLoginSucceeded: root.refreshAccountProfile()
+        onMatrixLoginSucceeded: {
+            root.pendingContactEmail = ""
+            root.contactEmailPassword = ""
+            root.refreshAccountProfile()
+            root.refreshContactEmail()
+        }
         onMatrixSessionRestored: {
-            if (restored)
+            if (restored) {
                 root.refreshAccountProfile()
+                root.refreshContactEmail()
+            }
         }
         onStorageReadyChanged: {
             if (root.backend && root.backend.storageReady)
                 root.refreshAccountProfile()
+                root.refreshContactEmail()
         }
     }
 
@@ -591,6 +689,130 @@ Item {
         }
 
         Label {
+            text: qsTranslate("ProfileSettings", "CONTACT INFORMATION")
+            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#A78BFA"
+            fontSize: "small"
+        }
+
+        Label {
+            text: qsTranslate("ProfileSettings", "Email address")
+            color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
+        }
+
+        {#if root.contactEmail !== ""}
+        Label {
+            width: parent.width
+            text: root.contactEmail
+            color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+            wrapMode: Text.WordWrap
+        }
+        Button {
+            width: parent.width
+            text: qsTranslate("ProfileSettings", "Remove email address")
+            color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+            enabled: !root.contactEmailBusy
+            onClicked: root.removeContactEmail()
+        }
+        {:else if root.pendingContactEmail !== ""}
+        Label {
+            width: parent.width
+            text: qsTranslate("ProfileSettings", "Pending verification: ") + root.pendingContactEmail
+            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+            wrapMode: Text.WordWrap
+        }
+        Rectangle {
+            width: parent.width
+            height: units.gu(5)
+            radius: units.gu(1)
+            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+            border.width: 1
+            border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+            TextInput {
+                id: contactEmailPasswordField
+                anchors.fill: parent
+                anchors.margins: units.gu(1)
+                verticalAlignment: TextInput.AlignVCenter
+                echoMode: TextInput.Password
+                color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                text: root.contactEmailPassword
+                onTextChanged: root.contactEmailPassword = text
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                Text {
+                    anchors.fill: parent
+                    text: qsTranslate("ProfileSettings", "Matrix password (only if requested)")
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                    verticalAlignment: Text.AlignVCenter
+                    visible: contactEmailPasswordField.text.length === 0
+                    enabled: false
+                }
+            }
+        }
+        Button {
+            width: parent.width
+            text: root.contactEmailBusy
+                ? qsTranslate("ProfileSettings", "Please wait…")
+                : qsTranslate("ProfileSettings", "I've verified my email")
+            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
+            enabled: !root.contactEmailBusy
+            onClicked: root.completeContactEmail()
+        }
+        {:else}
+        Rectangle {
+            width: parent.width
+            height: units.gu(5)
+            radius: units.gu(1)
+            color: root.themeManager ? root.themeManager.values["background.surface_raised"] : "#223342"
+            border.width: 1
+            border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+            TextInput {
+                id: contactEmailField
+                anchors.fill: parent
+                anchors.margins: units.gu(1)
+                verticalAlignment: TextInput.AlignVCenter
+                inputMethodHints: Qt.ImhEmailCharactersOnly
+                color: root.themeManager ? root.themeManager.values["text.primary"] : "#F4F6F8"
+                text: root.contactEmailDraft
+                onTextChanged: root.contactEmailDraft = text
+                font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
+                Text {
+                    anchors.fill: parent
+                    text: qsTranslate("ProfileSettings", "name@example.com")
+                    color: root.themeManager ? root.themeManager.values["text.secondary"] : "#A8B7C5"
+                    verticalAlignment: Text.AlignVCenter
+                    visible: contactEmailField.text.length === 0
+                    enabled: false
+                }
+            }
+        }
+        Button {
+            width: parent.width
+            text: root.contactEmailBusy
+                ? qsTranslate("ProfileSettings", "Please wait…")
+                : qsTranslate("ProfileSettings", "Send verification email")
+            color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
+            enabled: !root.contactEmailBusy && root.contactEmailDraft.trim() !== ""
+            onClicked: root.requestContactEmail()
+        }
+        {/if}
+
+        Label {
+            width: parent.width
+            text: root.contactEmailError !== "" ? root.contactEmailError : root.contactEmailStatus
+            color: root.contactEmailError !== ""
+                ? (root.themeManager ? root.themeManager.values["account.error_text"] : "#FF8585")
+                : (root.themeManager ? root.themeManager.values["account.success_text"] : "#9BD6B0")
+            wrapMode: Text.WordWrap
+            visible: text !== ""
+        }
+
+        Label {
+            width: parent.width
+            text: qsTranslate("ProfileSettings", "Your linked email is held by your Matrix homeserver for account contact and authentication. It is not automatically published as part of your public Matrix profile.")
+            color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+            wrapMode: Text.WordWrap
+        }
+
+        Label {
             text: qsTranslate("ProfileSettings", "Profile picture")
             color: root.themeManager ? root.themeManager.values["account.primary_action_text"] : "#FFFFFF"
         }
@@ -694,6 +916,63 @@ Item {
         }
     }
 
+
+    Rectangle {
+        anchors.fill: parent
+        z: 10001
+        visible: root.contactEmailRemovePromptOpen
+        color: "#B8000000"
+        MouseArea { anchors.fill: parent; onClicked: root.contactEmailRemovePromptOpen = false }
+        Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(parent.width - units.gu(4), units.gu(42))
+            height: units.gu(24)
+            radius: units.gu(2)
+            color: root.themeManager ? root.themeManager.values["background.surface"] : "#1b2935"
+            border.color: root.themeManager ? root.themeManager.values["components.border"] : "#30414E"
+            Column {
+                anchors.fill: parent
+                anchors.margins: units.gu(2)
+                spacing: units.gu(2)
+                Label {
+                    width: parent.width
+                    text: qsTranslate("ProfileSettings", "Remove linked email?")
+                    color: root.themeManager ? root.themeManager.values["text.primary"] : "#FFFFFF"
+                    fontSize: "large"
+                    wrapMode: Text.WordWrap
+                }
+                Label {
+                    width: parent.width
+                    text: qsTranslate("ProfileSettings", "This removes the email address from your Matrix account. It does not delete the email account itself.")
+                    color: root.themeManager ? root.themeManager.values["account.muted_text"] : "#91A4B5"
+                    wrapMode: Text.WordWrap
+                }
+                Row {
+                    width: parent.width
+                    spacing: units.gu(1)
+                    Button {
+                        width: (parent.width - units.gu(1)) / 2
+                        text: qsTranslate("ProfileSettings", "Cancel")
+                        color: root.themeManager ? root.themeManager.values["account.secondary_action"] : "#385267"
+                        onClicked: root.contactEmailRemovePromptOpen = false
+                    }
+                    Button {
+                        width: (parent.width - units.gu(1)) / 2
+                        text: qsTranslate("ProfileSettings", "Remove")
+                        color: root.themeManager ? root.themeManager.values["account.primary_action"] : "#8069C4"
+                        enabled: !root.contactEmailBusy
+                        onClicked: {
+                            root.contactEmailRemovePromptOpen = false
+                            root.contactEmailBusy = true
+                            root.contactEmailError = ""
+                            root.contactEmailStatus = ""
+                            root.backend.removeMatrixAccountEmail(root.contactEmail)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     ImageViewer {
         anchors.fill: parent
