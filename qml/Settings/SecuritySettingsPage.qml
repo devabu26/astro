@@ -1497,12 +1497,23 @@ Flickable {
                     font.family: root.themeManager ? root.themeManager.values["text.font_family"] : "Ubuntu"
                     font.pixelSize: units.gu(1.8)
                     color: root.primaryText
-                    placeholderText: qsTranslate("SecuritySettingsPage", "Enter a name for this device")
-                    placeholderTextColor: root.secondaryText
                     selectedTextColor: root.primaryText
                     selectionColor: root.accentColor
+                    selectByMouse: true
                     enabled: !root.deviceRenameInProgress
                     onAccepted: root.submitDeviceRename()
+                }
+
+                Text {
+                    anchors.left: deviceRenameInput.left
+                    anchors.right: deviceRenameInput.right
+                    anchors.verticalCenter: deviceRenameInput.verticalCenter
+                    text: qsTranslate("SecuritySettingsPage", "Enter a name for this device")
+                    color: root.secondaryText
+                    font.family: deviceRenameInput.font.family
+                    font.pixelSize: deviceRenameInput.font.pixelSize
+                    visible: deviceRenameInput.text.length === 0 && !deviceRenameInput.activeFocus
+                    elide: Text.ElideRight
                 }
             }
 
