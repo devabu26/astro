@@ -426,7 +426,15 @@ impl MatrixClientManager {
                     let auth = matrix_sdk::ruma::api::client::uiaa::AuthData::Password(password_auth);
                     account.add_3pid(&secret, &session_id, Some(auth)).await
                         .map(|_| ())
-                        .map_err(|error| format!("Could not complete email verification: {error}"))
+                        .map_err(|error| {
+                            let detail = error.to_string();
+                            if detail.contains("M_THREEPID_AUTH_FAILED") ||
+                               detail.contains("threepid_auth_failed") {
+                                "Email address has not been verified yet. Open the verification link sent to your email, then try again.".into()
+                            } else {
+                                format!("Could not complete email verification: {error}")
+                            }
+                        })
                 }
             }
         })
